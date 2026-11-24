@@ -34,6 +34,8 @@
 //       written on html, body or #pscroll (SHEET-2)
 //   [9] the opening, which the Home Screen app plays at every open: over the whole window, the bar's place included,
 //       with the frame on under it from the first drawing
+//  [10] a chart drawn just under the frame's foot (a row of MARKETS opened at the screen's lower edge) asks for its
+//       history at once, as it does under a window's foot: it is near the box the page scrolls in
 // Run from web/:  node e2e/run.cjs phone-frame   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
@@ -47,7 +49,7 @@ const OUT = { om_paper: "0" }, PREVIEW = { om_paper: "preview" };
 
 /** A page. `home`: opened from the Home Screen; `ls`: storage set before the page loads (the account, OUT or PREVIEW,
  *  and what else a case needs); `phone`: false for a computer; `person`: not a browser driven by a program, so that
- *  the opening plays (e2e/opening.cjs). */
+ *  the opening plays (e2e/opening.cjs), and the page is handed over as soon as `sel` is drawn, while it plays. */
 async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle", person = false } = {}) {
   const ctx = await b.newContext(phone ? { ...devices["iPhone 15 Pro"], viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await ctx.addInitScript(([now, ls, home, person]) => {
@@ -67,6 +69,7 @@ async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash =
   await p.goto(url + "#" + hash, { waitUntil: wait });
   if (sel) await p.waitForSelector(sel, { timeout: 20000 });
   await p.addStyleTag({ content: "#mockbar{display:none!important}" });
+  if (person) return { ctx, p, errs };
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(400);
   return { ctx, p, errs };
 }
@@ -473,6 +476,24 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     ck(`while it plays, the opening lies over the whole window (${during.box?.map(Math.round).join(", ")} of ${during.iw} x ${during.ih}), the tab bar's place included, with the frame on under it (pframe ${during.on}, the bar ${during.bar?.map(Math.round).join("-")}), the document at ${during.winY}`,
       !!during.box && near(during.box[0], 0, 0.5) && near(during.box[1], 0, 0.5) && near(during.box[2], during.iw, 0.5) && near(during.box[3], during.ih, 0.5) && during.over && during.on && during.pos === "relative" && near(during.bar[1], during.ih, 0.5) && during.winY === 0 && during.docH <= during.ih, during);
     ck(`a tap ends it: the page in the frame, the bar ${Math.round(s1.bar?.top)}-${Math.round(s1.bar?.bottom)} on the foot, and a wheel scrolls the frame (to ${Math.round(s2.top)}), the document at ${s2.winY}; no error on the page`, s1.on && near(s1.bar.bottom, s1.ih, 0.5) && s1.top === 0 && s2.top >= Math.min(100, s2.max) - 0.5 && s2.winY === 0 && !errs.length, { s1, s2, errs });
+    await ctx.close();
+  }
+
+  console.log("\n[10] a chart drawn just under the frame's foot is drawn at once");
+  for (const [who, ls] of [["an account outside the list", OUT], ["the preview account", PREVIEW]]) {
+    const { ctx, p, errs } = await open(b, { hash: "market", sel: "button.mp-row.inst", ls });
+    // a row of MARKETS brought to the frame's lower edge, 40 px of it above the bar, and opened: its chart's tile is
+    // then created wholly under the frame's foot, where the reader scrolls to next
+    const row = await p.evaluate(() => { const s = document.getElementById("pscroll"), nav = document.getElementById("pnav").getBoundingClientRect(), rows = [...document.querySelectorAll("button.mp-row.inst")], r = rows[Math.min(14, rows.length - 1)];
+      r.setAttribute("data-pick", "1"); s.scrollTop += r.getBoundingClientRect().top + 40 - nav.top; const a = r.getBoundingClientRect(); return { top: a.top, bottom: a.bottom, name: (r.innerText || "").split("\n")[0] }; });
+    await frames(p); const s0 = await state(p);
+    await p.mouse.click(120, row.top + 20); await p.waitForSelector('[data-pick][aria-expanded="true"]', { timeout: 8000 }).catch(() => undefined);
+    const tile = () => p.evaluate(() => { const r = document.querySelector("[data-pick]"), d = r.nextElementSibling?.matches(".mp-det") ? r.nextElementSibling : r.parentElement.querySelector(".mp-det"), t = d?.querySelector(".mtile.cp"), c = t?.querySelector(".chartbox"), q = t?.getBoundingClientRect();
+      return { open: !!d, top: q ? q.top : null, bottom: q ? q.bottom : null, box: c ? c.className : null, words: c ? c.textContent.slice(0, 24) : null, drawn: !!t?.querySelector("canvas") }; });
+    await p.waitForFunction(() => { const r = document.querySelector("[data-pick]"); return !!r?.parentElement.querySelector(".mp-det .mtile.cp canvas"); }, null, { timeout: 4000 }).catch(() => undefined);
+    const t = await tile(), s1 = await state(p);
+    ck(`${who}: "${row.name}" at ${Math.round(row.top)}-${Math.round(row.bottom)} over the frame's foot ${Math.round(s0.sBottom)}, opened: its chart's tile ${Math.round(t.top)}-${Math.round(t.bottom)}, wholly under the foot, is drawn without being scrolled to (${t.drawn ? "the chart" : `"${t.words}"`}); the frame did not move (${Math.round(s1.top)})`,
+      s0.on && row.top < s0.sBottom && t.open && t.top >= s0.sBottom && t.drawn && near(s1.top, s0.top) && s1.winY === 0 && !errs.length, { row, t, s0: { on: s0.on, top: s0.top, sBottom: s0.sBottom }, errs });
     await ctx.close();
   }
 

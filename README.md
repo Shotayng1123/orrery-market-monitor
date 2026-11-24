@@ -48,7 +48,9 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             gate reads and follows nothing, so a computer's window does all it did before). Where the phone layout
             reads or moves the page's scroll, it does so through this file (a scrollIntoView finds the frame by
             itself), and a sheet's hold on the page is counted here, so that sheets closed in any order leave the
-            page scrolling. While a box is typed into in the frame (search, the watchlist's add box, the order
+            page scrolling; a chart's tile, which asks for its history once it is near the screen
+            (src/components/ChartPanel.tsx), measures that against the frame too, where it is on. While a box is
+            typed into in the frame (search, the watchlist's add box, the order
             ticket), the on-screen keyboard covers the tab bar (on an iPhone; not checked there: the browser checks
             draw no keyboard). The fault the frame mends was seen on an iPhone; an Android phone's installed app
             reports display-mode standalone too and gets the frame (not checked on one).
@@ -166,7 +168,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,637 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,639 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -201,7 +203,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
   nothing of it under the bar, and closes by Overview and by Back, the page is in the frame before the server has
   said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
-  screen without the frame, and the opening plays over the frame, the bar's place included; Chromium only, which
+  screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
+  MARKETS opened at the screen's lower edge, its tile wholly under the frame's foot, is drawn without being scrolled
+  to; Chromium only, which
   cannot draw the iOS fault the frame is for, nor the
   on-screen keyboard, which on an iPhone covers the tab bar while a box is typed into in the frame), results
   dates (`results-dates`: the day in each company's own market and no time of day, in KEY DATA, on WATCHLIST and in
@@ -415,7 +419,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   28 minutes on the engineer's machine (the whole run for the 57 suites and 3,539 checks of P-2.1, the Home Screen
   frame and slice 11 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
   since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
-  120 to 129 s and slice 11's new suite, `tour`, 85 to 88 s; the whole run of P-2.1's 55 suites and 3,319 checks,
+  151 to 152 s and `tour` 107 s since the Home Screen frame is every account's (120 to 129 s and, as slice 11's new
+  suite, 85 to 88 s before); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
