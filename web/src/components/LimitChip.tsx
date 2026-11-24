@@ -8,7 +8,8 @@ import { useApi } from "../lib/useApi";
 import type { Series } from "../lib/types";
 import { LIM_JA, LIM_WORD, limCard, limitsLine, limSince, useLimitChip, type Lim, type Limits } from "../lib/limit";
 
-/** `short`: "LIMIT" with its triangle, only beside a signed move in the same row (D §2). `tap`: the phone's form. */
+/** `short`: "LIMIT" with its triangle, only beside a signed move in the same row (D §2). `tap`: the form for a phone's
+ *  screen, in the phone layout and in the classic one (no tooltip there either: PM A's B-2 of L-3). */
 export function LimitChip({ lim, short = false, tap = false, baseDay, since, delayMin }: { lim: Lim; short?: boolean; tap?: boolean; baseDay?: string | null; since?: string | null; delayMin?: number }) {
   const [open, setOpen] = useState(false);
   const card = limCard(lim, { baseDay, since, delayMin }), cls = `badge lim ${lim.side === "up" ? "up" : "dn"}`, text = short ? "LIMIT" : LIM_WORD[lim.side];

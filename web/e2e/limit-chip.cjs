@@ -16,6 +16,7 @@
 //       nothing cut or sideways, a tap on it opens its card; its reach 44 px and over no figure; Key data's line.
 //       WATCHLIST's phone rows carry none (the plan's fallback: under the price the line "7203.T · close 24 Nov" would
 //       not fit beside the chip at 320 px); a row opens the stock page, which does
+//   [3b] the classic phone layout: the chip in the head, a tap on it opens its card (PM A's B-2); WATCHLIST without it
 //   [4] the next print off the limit removes it (10:40 JST), on WATCHLIST and on the page; NVDA and the
 //       ETF 1306.T never show one; a session closed at its limit reads "closed at LIMIT UP · 24 Nov"; limits not known
 //       today say why (7182.T: its session before ended before the closing auction)
@@ -148,13 +149,20 @@ const ROWCARD = CARD.filter((x) => !x.startsWith("since"));
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
     }
 
-    console.log("\n[3b] the classic phone layout (the computer's pages on a phone): the chip in the stock page's head, at most one line more; WATCHLIST's rows without it, as tall as before");
+    console.log("\n[3b] the classic phone layout (the computer's pages on a phone): the chip in the stock page's head, at most one line more, its card a tap away; WATCHLIST's rows without it, as tall as before");
     for (const [what, opts] of [["iPhone 13", { ...devices["iPhone 13"] }], ["320x640", { ...devices["iPhone SE"], viewport: { width: 320, height: 640 } }]]) {
       const { ctx, p, errs } = await open(b, opts, { hash: "?phone=old#asset/7203.T" });
       await p.waitForSelector(".mtile.cp.large .badge.lim", { timeout: 8000 }).catch(() => undefined);
       const h = await p.evaluate(HEAD); await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150); const h0 = await p.evaluate(HEAD);
+      await p.evaluate(() => { const s = document.querySelector("style:last-of-type"); if (s && /badge\.lim/.test(s.textContent)) s.remove(); }); await p.waitForTimeout(150);
       const grew = (h.chart?.y ?? 0) - (h0.chart?.y ?? 0), ox = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
       ck(`${what}: the chip first among the head's tags (${h.first}), whole and inside the tile, the head at most one line taller (${r1(grew)} px), nothing sideways (${ox})`, !!h.chip && /\bbadge lim up\b/.test(h.first ?? "") && h.chip.whole && h.chip.r <= h.tile.r + 0.5 && grew >= 0 && grew <= 16 && ox <= 0, { chip: h.chip, grew, ox });
+      // a phone has no tooltip: a tap on the chip opens its card, as in the phone layout (PM A's B-2 of L-3: it opened nothing)
+      if (h.chip) { await p.locator(".mtile.cp.large .badge.lim").tap().catch(() => undefined); await p.waitForSelector("#lim-card", { timeout: 5000 }).catch(() => undefined); }
+      const card = await p.evaluate(() => { const s = document.getElementById("lim-card"); return s ? s.textContent : null; });
+      const missing = card ? CARD.filter((x) => !card.includes(x)) : CARD;
+      ck(`${what}: a tap on the chip opens its card with every part (${missing.length} missing), ストップ高 in it`, !!card && missing.length === 0 && card.includes("ストップ高"), { card, missing });
+      await p.keyboard.press("Escape"); await p.waitForTimeout(200);
       await p.goto(MOCK + "?phone=old#watch", { waitUntil: "networkidle" }); await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(400);
       const wl = await p.evaluate(ROWS);
       ck(`${what}: WATCHLIST's rows carry no chip on a phone's screen (${wl.filter((r) => r.chip).length}); 7203.T's row ${wl.find((r) => r.sym === "7203.T")?.h} px`, wl.length >= 6 && wl.every((r) => !r.chip), wl.map((r) => [r.sym, r.h]));
