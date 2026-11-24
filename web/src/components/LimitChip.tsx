@@ -23,9 +23,9 @@ export function LimitChip({ lim, short = false, tap = false, baseDay, since, del
   );
 }
 
-/** The stock page's chip and line (Asset.tsx, AssetPhone.tsx): what the switch lets it draw of the answer's `lim` and
- *  `limits`, and "since" from the page's own one-minute bars of the print's session, asked for only while the page's
- *  print is at its limit (A §2.8; the chart asks for its own bars by its PERIOD). */
+/** The stock page's chip (Asset.tsx, AssetPhone.tsx): what the switch lets it draw of the answer's `lim`, with `limits`
+ *  for the session of its base's close, and "since" from the page's own one-minute bars of the print's session, asked
+ *  for only while the page's print is at its limit (A §2.8; the chart asks for its own bars by its PERIOD). */
 export function useStockLimit(d: { symbol: string; lim?: Lim; limits?: Limits } | null, tick: number): { lim: Lim | null; limits: Limits | null; since: string | null } {
   const on = useLimitChip(), lim = on ? d?.lim ?? null : null;
   const s = useApi<Series>(lim && d ? "series" : null, { symbol: d?.symbol ?? "", range: "1D" }, Math.floor(tick / 5));

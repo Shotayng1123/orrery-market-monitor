@@ -2205,10 +2205,3 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
 .badge.lim.tap::after{content:"";position:absolute;left:-4px;right:-4px;top:-21px;bottom:-6px}
 .badge.lim.tap:focus{outline:none}
 .badge.lim.tap:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
-/* WATCHLIST, the scrolling layout: the full form after the symbol (the name wraps under itself as before, D-25). The
-   one-screen layout draws none until the owner has said whether a name may shorten for it (views/Watchlist.tsx) */
-table.wlT td.nm .badge.lim{margin-left:4px}
-/* KEY DATA: a line under a label (the daily limits' base, or in a few words why they are not known; slice L-3). It takes
-   the width the other labels give the label column and never widens it: no width of its own in the table's layout
-   (width 0, at least its cell's), so no label wraps and no value moves for it (the page verifier's B-1 of L-3) */
-.kvT td.l .ks{display:block;width:0;min-width:100%;margin-top:1px;font-size:10px;line-height:1.35;color:var(--mut)}

@@ -1,4 +1,4 @@
-import { termMode, zoomNow } from "../lib/prefs";
+import { zoomNow } from "../lib/prefs";
 import { useAddBox } from "../lib/candidates";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Empty, Panel, SrcParts } from "../components/Panel";
@@ -18,9 +18,6 @@ import { marketSession, panelRowOf, symbolMarket, type PanelRow } from "../lib/o
 import { ClosedNow } from "../components/ClosedNow";
 import { NAV_WAIT } from "../lib/nav";
 import type { TableRow } from "../lib/types";
-import { LimitChip } from "../components/LimitChip";
-import { useLimitChip, type Lim } from "../lib/limit";
-import { usePhone } from "../lib/phone";
 
 /** A row of the watch_list route. Since 19 Nov 2026 a market instrument's row also carries the change of its level
  *  over each window (`chg1d` …, points for a yield: the page prints them in bp, as MARKETS does) and a yield's
@@ -36,9 +33,6 @@ export interface WatchRow {
   /** The instrument's own decimals (the instruments table), for a market instrument; since 20 Nov 2026. A stock and an
    *  older server's rows have none: the page's rule for them (lib/fmt.ts). */
   decimals?: number | null;
-  /** A Tokyo member's row while the print it shows is at its daily limit (since 24 Nov 2026, slice L-2; drawn since L-3
-   *  behind its switch, lib/limit.ts): the chip after the symbol. */
-  lim?: Lim;
 }
 /** The windows of a watchlist row: its per-cent field for a price, its level field for a yield, its label. */
 export const WINDOWS = [["pct1d", "chg1d", "1D"], ["pct1w", "chg1w", "1W"], ["pct1m", "chg1m", "1M"], ["pct3m", "chg3m", "3M"], ["pct12m", "chg12m", "12M"]] as const;
@@ -119,11 +113,6 @@ export function WatchlistView({ tick }: { tick: number }) {
   const how = "Press the star beside a name on its own page, in the screener or in the results calendar, or type part of a name or of a symbol above (toyota, nvid, 7203, ^N225) and choose from the list.";
   const sources = sourcesOf(rows);
   const market = useWatchMarkets(tick);
-  // the limit chip's switch (lib/limit.ts); on a phone's screen (the classic phone layout draws this page there) a name's
-  // line has no room for it, as in the phone layout's WATCHLIST: the stock page the line opens carries it. Nor in the
-  // one-screen layout, whose one-line row would have to shorten the name for it ("Toyota Mot…"), which is the owner's to
-  // decide (a card: the designer's LK-2 of L-3); until then the row is drawn as without the switch
-  const limChip = useLimitChip(), phone = usePhone(), limOn = limChip && !phone && !termMode();
   return (
     <>
       {/* until the names and their markets have come, Back holds the page where it stood (lib/nav.ts; B-33) */}
@@ -164,7 +153,7 @@ export function WatchlistView({ tick }: { tick: number }) {
               return (
                 <tr key={r.symbol}>
                   <td className="l"><Star symbol={r.symbol} name={r.name} /></td>
-                  <td className="l nm" title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span>{limOn && r.lim && <LimitChip lim={r.lim} />}</td>
+                  <td className="l nm" title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span></td>
                   <td className="l mut">{r.sector ?? classLabel(r.kind)}</td>
                   <td className="num"><b>{lastOf(r)}</b></td>
                   <td className="l mut asof" title={`${asOfTitle(a, r.source)}${closedWords(market(r))}`}>{asOfCell(a)}</td>
