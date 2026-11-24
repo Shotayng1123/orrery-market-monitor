@@ -139,9 +139,13 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const [view, setView] = useState<"annual" | "quarterly">("annual");
   const [even, setEven] = useState(false);   // the two columns end together: NEWS says so once it has fitted (StockNews `fit`)
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));   // the figures every five minutes; the chart refreshes each minute
-  // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
-  const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
-  const phone = usePhone();   // the classic phone layout draws this page on a phone's screen: no tooltip there, the chip takes a tap
+  // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts), on a computer.
+  // The classic phone layout, which draws this page on a phone's screen, shows none and asks for nothing of it: it is
+  // the live site's page there whatever the switch. Its head has no line for the chip that the chart or the first view
+  // does not pay for (check/L3/verify-ship.md S-2, verify-ship2.md S2-1 and S2-2; BRIEF rule 16, a second B): the chip
+  // returns there as a slice of its own
+  const phone = usePhone();
+  const lm = useStockLimit(!phone && a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
   if (a.error === "unknown action") return <AssetViewLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   if (!symbol) return <Panel no="01" title="ASSET" span={12}><Empty title="No symbol">Use the search box at the top right.</Empty></Panel>;
@@ -172,7 +176,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
       <div className="pcols" data-even={even && feed ? "" : undefined} data-page="stock" data-screen={term ? scr : undefined}>
         <div className="pcol w8">
           {on("chart") && <Panel no={no("chart")} k="st-chart" title={d.name.toUpperCase()} span={8} aux={<StockLine d={d} />} auxDrop>
-            <div className="bigwrap"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} lead={lm.lim ? <LimitChip lim={lm.lim} baseDay={lm.limits?.baseDay} since={lm.since} tap={phone} /> : undefined} /></div>
+            <div className="bigwrap"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} lead={lm.lim ? <LimitChip lim={lm.lim} baseDay={lm.limits?.baseDay} since={lm.since} /> : undefined} /></div>
           </Panel>}
           {on("perf") && <Panel no={no("perf")} k="st-perf" title={bms.length ? `PERFORMANCE VS ${title.toUpperCase()}` : "PERFORMANCE"} span={8} aux="price change, dividends not included">
             <table className="secT perfT" id="st-perf">

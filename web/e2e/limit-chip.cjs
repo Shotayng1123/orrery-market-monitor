@@ -5,7 +5,8 @@
 // off it from 10:40 and at it again from 15:00 to the close (lib/mock.ts). Lengths are CSS px of the page's own layout.
 // KEY DATA's "Daily limits" line and WATCHLIST's chip went back to the live site's form after a second B each (BRIEF
 // rule 16; check/L3/reverify.md, R-1 and R-2) and return as slices of their own: until then the switch changes neither,
-// though the answers carry what they would draw ([1b], [2]).
+// though the answers carry what they would draw ([1b], [2]). So did the chip in the classic phone layout
+// (check/L3/verify-ship.md S-2, verify-ship2.md S2-1 and S2-2): there the switch changes nothing of the stock page ([3b]).
 //   [1] the stock page on a computer, scrolling and one-screen at 1440x900 and scrolling at 1280x720, at Tue 24 Nov
 //       10:50 JST (the print of 10:30): the chip first among the head's tags, its card with every part of the plan's §1
 //       (ストップ高, the print in SGT and JST, "since" from the page's one-minute bars, the limits and their base with its
@@ -24,19 +25,32 @@
 //       Thursday's close, by date
 //   [3] the stock page on a phone (iPhone 13, 320 px): the chip first among the tags, the head at most 19 px taller,
 //       nothing cut or sideways, a tap on it opens its card; its reach 44 px and over no figure
-//   [3b] the classic phone layout: the chip in the head, at most one line more, a tap on it opens its card (PM A's B-2)
-//   [3c] the stock page's chart as tall as with the switch off (the live site's page), within 2 px, wherever the chip
-//       shows on a phone's screen: the Home Screen frame at 430x932, 393x852, 390x844, 375x667 and 320x568, the phone
-//       layout and the classic one on iPhone 13 and at 320 px, at the limit (10:50 JST) and closed at it (08:50 JST); the
-//       head a line taller only where the chip takes it to another line, nothing outside the tile or sideways, and the
-//       same rows, cards and tiles whole in the first view (check/L3/verify-ship.md S-1 and S-2: the chart gave the frame
-//       19 px and the classic layout 13.2 px, where the screen sets the tile's height)
+//   [3b] the classic phone layout (the computer's pages on a phone's screen): no chip and nothing of it. At 320x568,
+//       360x640, 375x667 and 390x664, at the limit (10:50 JST) and closed at it (08:50 JST), 7203.T's page with the
+//       switch on is its page with the switch off on the same answers: no chip, no tile grown for one, nothing that
+//       opens its card; every word and every element's box the same, the page as high; and the same rows, panels and
+//       tiles whole in the first view, with the foot of the chart's panel where it was (check/L3/verify-ship2.md S2-1
+//       and S2-2: there the chip took the head one line more, two at 360 px closed at the limit, and the chart's panel
+//       or a KEY DATA row left the first view)
+//   [3c] the stock page's chart as tall as with the switch off on the same answers (the live site's page), within 2 px,
+//       wherever the chip shows on a phone's screen: the Home Screen frame at 430x932, 393x852, 390x844, 375x667 and
+//       320x568 and the phone layout on iPhone 13 and at 320 px, at the limit (10:50 JST) and closed at it (08:50 JST);
+//       the head a line taller only where the chip takes it to another line, nothing outside the tile or sideways, and
+//       the same rows, cards and tiles whole in the first view (check/L3/verify-ship.md S-1: the chart gave the frame
+//       19 px, where the screen sets the tile's height)
+//   The switch off "on the same answers" ([3b], [3c]): the server sends every account the same fields, and the switch
+//   only decides what the page draws of them; the local copy puts its stand-in limit day in only with `om_limit` = "1",
+//   so with the switch plainly off 7203.T's figures are other figures (57,000, not 3,487) and its head wraps otherwise.
+//   For these comparisons `om_limit` therefore reads "1" to the stand-in feed alone (lib/mock.ts) and "0" to the page
+//   (lib/limit.ts): the page of an account outside the preview list on a limit day. Each side is checked for it.
+//   First views ([3b], [3c]) are read with the local copy's MOCK PREVIEW bar hidden, as the live site has none: its 93
+//   to 110 px in the classic layout put what S2-1 found below the fold on both sides.
 //   [4] the next print off the limit removes it (the page opened again at the print of 10:40 JST); NVDA and the ETF
 //       1306.T never show one; a session closed at its limit reads "closed at LIMIT UP · 24 Nov"; 7182.T, whose limits
 //       are not known (its session before ended before the closing auction), none
 //   [5] the switch off (as on the live site for everyone outside the preview list): no chip, no Help paragraph, and no
 //       stand-in day in the local copy's figures; on, Help's paragraph with ストップ高 and ストップ安, of the stock page's
-//       head alone
+//       head alone, on a computer and in the layout made for phones, and that the classic layout on a phone shows none
 // It must pass as installed and GitHub's way (letters on whole px).
 // Run from web/:  node e2e/run.cjs limit-chip   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -44,20 +58,25 @@ const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
 const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST: the print of 10:30 JST is at the limit since 10:12
 const HIDE = ".badge.lim{display:none!important}";
+const NOBAR = "#mockbar{display:none!important}";   // the local copy's MOCK PREVIEW bar, which the live site does not have
 const r1 = (x) => Math.round(x * 10) / 10;
 const j = (x) => JSON.stringify(x);
 // `home`: opened from the Home Screen (navigator.standalone and display-mode standalone, as e2e/phone-frame.cjs stands
-// them in) by an account in the frame's preview list (om_paper = "preview"), which draws the page in the frame
-async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T", home = false } = {}) {
+// them in) by an account in the frame's preview list (om_paper = "preview"), which draws the page in the frame.
+// `feed`, with the switch off: the stand-in limit day's answers all the same, as the server sends them to an account
+// outside the preview list: `om_limit` reads "1" to the stand-in feed alone (lib/mock.ts, found by its place in the
+// call's stack) and what is stored, "0", to the page (lib/limit.ts)
+async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T", home = false, feed = false } = {}) {
   const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
-  await ctx.addInitScript(([at, on, prefs, home]) => {
+  await ctx.addInitScript(([at, on, prefs, home, feed]) => {
     try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", home ? "preview" : "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); } catch {}
+    if (feed) { const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === "om_limit" && /\/src\/lib\/mock\.ts/.test(new Error().stack || "") ? "1" : get.call(this, k); }; }
     if (home) {
       Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
       const mm = window.matchMedia.bind(window);
       window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; };
     }
-  }, [at, on, prefs, home]);
+  }, [at, on, prefs, home, feed]);
   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(MOCK + hash, { waitUntil: "networkidle" });
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700);
@@ -76,7 +95,7 @@ const HEAD = () => {
 // the stock page's chart and its head: the chart's own height (uPlot's canvas), the head's, how many lines the head's
 // price and tags take (a part starts a line when it stands below every part of the line before it), any of them outside
 // the tile, the page's width; and the rows, cards and tiles whole in the first view (in the Home Screen frame the page's
-// own scroller, else the window above a fixed tab bar)
+// own scroller, else the window above a fixed tab bar), and the height the MOCK PREVIEW bar takes (0 once hidden)
 const CHART = () => {
   const tile = document.querySelector(".mtile.cp.large"), vl = tile?.querySelector(".vl"), tags = tile?.querySelector(".tags"), canvas = tile?.querySelector(".uplot canvas");
   const parts = vl ? [vl.querySelector(".px"), ...(tags ? tags.children : [])].filter((e) => e && e.getBoundingClientRect().height > 0) : [];
@@ -86,7 +105,26 @@ const CHART = () => {
   const frame = document.documentElement.classList.contains("pframe"), sc = document.getElementById("pscroll"), nav = document.getElementById("pnav");
   const top = frame ? sc.getBoundingClientRect().top : 0, foot = frame ? sc.getBoundingClientRect().bottom : nav && getComputedStyle(nav).position === "fixed" && nav.getBoundingClientRect().height > 0 ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight;
   const whole = [...document.querySelectorAll("tr, .mp-card, .mp-note, .panel, .mtile, .mp-row")].filter((e) => { const q = e.getBoundingClientRect(); return q.height > 0 && q.top >= top - 0.5 && q.bottom <= foot + 0.5; }).map((e) => `${e.tagName.toLowerCase()}.${e.classList[0] ?? ""}${e.dataset.k ? `[${e.dataset.k}]` : ""}`);
-  return { chip: !!tags?.querySelector(".badge.lim"), first: tags?.firstElementChild?.className ?? null, canvas: canvas ? canvas.getBoundingClientRect().height : null, head: vl ? vl.getBoundingClientRect().height : null, lines, out, docW: document.documentElement.scrollWidth, frame, whole };
+  return { chip: !!tags?.querySelector(".badge.lim"), first: tags?.firstElementChild?.className ?? null, canvas: canvas ? canvas.getBoundingClientRect().height : null, head: vl ? vl.getBoundingClientRect().height : null, lines, out, docW: document.documentElement.scrollWidth, frame, whole, bar: document.getElementById("mockbar")?.getBoundingClientRect().height ?? null };
+};
+// which side a page is: the switch as the page reads it (lib/limit.ts), and whether the answer the stand-in feed gives
+// for 7203.T's page carries its print at the limit (lib/mock.ts), as the server's does for every account
+const SIDE = async () => { const L = await import("/orrery-market-monitor/src/lib/limit.ts"), M = await import("/orrery-market-monitor/src/lib/mock.ts"); return { sw: L.devLimitOn(), sent: M.mockAction("stock", { symbol: "7203.T" })?.lim?.side ?? null }; };
+// the classic phone layout's page as a whole (the MOCK PREVIEW bar hidden and left out): anything of the chip (a chip,
+// a tile grown for one and what it grew by, a card); every word (a clock's seconds left out) and every element's box,
+// with its name for a report; the head's price, the head's, the tile's and the chart's heights; the page's height and
+// width; and the rows, panels and tiles whole in the first view, a row by its words, with the foot of the chart's panel
+const PAGE = () => {
+  const tile = document.querySelector(".mtile.cp.large"), vl = tile?.querySelector(".vl"), panel = document.querySelector('.panel[data-k="st-chart"]');
+  const r2 = (v) => Math.round(v * 100) / 100, h = (e) => (e ? r2(e.getBoundingClientRect().height) : null);
+  const els = [...document.body.querySelectorAll("*")].filter((e) => !e.closest("#mockbar"));
+  const whole = [...document.querySelectorAll("tr, .panel, .mtile")].filter((e) => { const q = e.getBoundingClientRect(); return q.height > 0 && q.top >= -0.5 && q.bottom <= innerHeight + 0.5; })
+    .map((e) => (e.tagName === "TR" ? `row "${e.textContent.replace(/\s+/g, " ").trim().slice(0, 40)}"` : `${e.classList[0]}${e.dataset.k ? `[${e.dataset.k}]` : ""}`));
+  return { chips: document.querySelectorAll(".badge.lim, [data-lim]").length, lead: document.querySelectorAll(".mtile.lead").length, leadX: tile?.style.getPropertyValue("--lead-x") ?? "", card: !!document.getElementById("lim-card"),
+    words: document.body.innerText.replace(/\b(\d\d:\d\d):\d\d\b/g, "$1").split("\n"), boxes: els.map((e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map((v) => Math.round(v * 10) / 10).join(" "); }),
+    names: els.map((e) => e.tagName.toLowerCase() + (e.id ? `#${e.id}` : "") + (typeof e.className === "string" && e.className.trim() ? `.${e.className.trim().split(/\s+/).join(".")}` : "")),
+    px: tile?.querySelector(".px")?.textContent ?? null, tags: [...(tile?.querySelectorAll(".tags > *") ?? [])].map((e) => e.textContent), head: h(vl), tile: h(tile), canvas: h(tile?.querySelector(".uplot canvas")),
+    foot: panel ? r2(panel.getBoundingClientRect().bottom) : null, vh: innerHeight, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, whole, bar: document.getElementById("mockbar")?.getBoundingClientRect().height ?? null };
 };
 // KEY DATA (#st-key: the computer's table and the classic layout's, or the phone's card): each row's label (its words
 // above any line under it), its words, its box and its cells'; whether any part of a "Daily limits" line is drawn; the
@@ -223,39 +261,49 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
     }
 
-    console.log("\n[3b] the classic phone layout (the computer's pages on a phone): the chip in the stock page's head, at most one line more, its card a tap away");
-    for (const [what, opts] of [["iPhone 13", PHONE], ["320x640", P320]]) {
-      const { ctx, p, errs } = await open(b, opts, { hash: "?phone=old#asset/7203.T" });
-      await p.waitForSelector(".mtile.cp.large .badge.lim", { timeout: 8000 }).catch(() => undefined);
-      const h = await p.evaluate(HEAD); await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150); const h0 = await p.evaluate(HEAD);
-      await p.evaluate(() => { const s = document.querySelector("style:last-of-type"); if (s && /badge\.lim/.test(s.textContent)) s.remove(); }); await p.waitForTimeout(150);
-      const grew = (h.chart?.y ?? 0) - (h0.chart?.y ?? 0), ox = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-      ck(`${what}: the chip first among the head's tags (${h.first}), whole and inside the tile, the head at most one line taller (${r1(grew)} px), nothing sideways (${ox})`, !!h.chip && /\bbadge lim up\b/.test(h.first ?? "") && h.chip.whole && h.chip.r <= h.tile.r + 0.5 && grew >= 0 && grew <= 16 && ox <= 0, { chip: h.chip, grew, ox });
-      // a phone has no tooltip: a tap on the chip opens its card, as in the phone layout (PM A's B-2 of L-3: it opened nothing)
-      if (h.chip) { await p.locator(".mtile.cp.large .badge.lim").tap().catch(() => undefined); await p.waitForSelector("#lim-card", { timeout: 5000 }).catch(() => undefined); }
-      const card = await p.evaluate(() => { const s = document.getElementById("lim-card"); return s ? s.textContent : null; });
-      const missing = card ? CARD.filter((x) => !card.includes(x)) : CARD;
-      ck(`${what}: a tap on the chip opens its card with every part (${missing.length} missing), ストップ高 in it`, !!card && missing.length === 0 && card.includes("ストップ高"), { card, missing });
-      await p.keyboard.press("Escape"); await p.waitForTimeout(200);
-      ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    console.log("\n[3b] the classic phone layout (the computer's pages on a phone's screen): no chip and nothing of it; with the switch on the page is the page with the switch off on the same answers, word for word and box for box, and so is its first view (the MOCK PREVIEW bar hidden, as the live site has none)");
+    const CLOCKS = [["at the limit, 10:50 JST", AT], ["closed at it, 08:50 JST", "2026-11-23T23:50:00Z"]];
+    for (const [w, tall] of [[320, 568], [360, 640], [375, 667], [390, 664]]) for (const [when, at] of CLOCKS) {
+      const what = `${w}x${tall}, ${when}`, got = {};
+      for (const sw of [true, false]) {
+        const { ctx, p, errs } = await open(b, { ...devices["iPhone 13"], viewport: { width: w, height: tall } }, { at, on: sw, feed: !sw, hash: "?phone=old#asset/7203.T" });
+        await p.waitForSelector(".mtile.cp.large .uplot canvas", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
+        await p.addStyleTag({ content: NOBAR }); await p.waitForTimeout(300);
+        const side = await p.evaluate(SIDE).catch((e) => ({ error: String(e) })), m = await p.evaluate(PAGE).catch((e) => ({ error: String(e) }));
+        // a tap where the chip stood, on the first of the head's tags: nothing of the chip opens
+        await p.locator(".mtile.cp.large .tags > *").first().tap({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(250);
+        const tapCard = await p.evaluate(() => !!document.getElementById("lim-card")).catch(() => null);
+        got[sw] = { words: [], boxes: [], names: [], tags: [], whole: [], ...m, side, tapCard, errs }; await ctx.close();
+      }
+      const on = got[true], off = got[false];
+      ck(`${what}: with the switch on (the page reads it on: ${on.side.sw}; its answer carries the print at its limit: ${on.side.sent}; the head's price ${on.px}) no chip and nothing of it: ${on.chips} chips, ${on.lead} tiles grown for one (--lead-x "${on.leadX}"), and a tap on the first of the head's tags ("${on.tags[0]}") opens no card (${on.card || on.tapCard})`,
+        on.side.sw === true && on.side.sent === "up" && on.px === "3,487" && on.chips === 0 && on.lead === 0 && on.leadX === "" && on.card === false && on.tapCard === false, { side: on.side, px: on.px, chips: on.chips, lead: on.lead, leadX: on.leadX, card: [on.card, on.tapCard], tags: on.tags, error: on.error });
+      const words = on.words.map((x, i) => [x, off.words[i]]).filter(([x, y]) => x !== y), boxes = on.boxes.map((x, i) => [on.names[i], x, off.boxes[i]]).filter(([, x, y]) => x !== y);
+      ck(`${what}: every word and every box as with the switch off on the same answers (that page reads the switch off: ${off.side.sw === false}; its answer carries the same print at its limit: ${off.side.sent}, the head's price ${off.px}): ${words.length} of ${on.words.length} lines of words differ and ${boxes.length} of ${on.boxes.length} elements' boxes (${off.boxes.length} elements with it off); the head ${on.head} px against ${off.head}, the chart's tile ${on.tile} against ${off.tile}, the chart ${on.canvas} against ${off.canvas}, the page ${on.docH} px high against ${off.docH} and ${on.docW} wide against ${off.docW}`,
+        off.side.sw === false && off.side.sent === "up" && off.px === "3,487" && off.chips === 0 && on.words.length > 50 && on.words.length === off.words.length && words.length === 0 && on.boxes.length > 500 && on.boxes.length === off.boxes.length && boxes.length === 0
+          && on.head > 0 && on.head === off.head && on.tile === off.tile && on.canvas > 0 && on.canvas === off.canvas && on.docH === off.docH && on.docW === off.docW, { side: off.side, words: words.slice(0, 6), boxes: boxes.slice(0, 8), n: [on.boxes.length, off.boxes.length], tags: [on.tags, off.tags], head: [on.head, off.head], tile: [on.tile, off.tile], canvas: [on.canvas, off.canvas], docH: [on.docH, off.docH], error: on.error ?? off.error });
+      const lost = off.whole.filter((x) => !on.whole.includes(x)), gained = on.whole.filter((x) => !off.whole.includes(x));
+      ck(`${what}: the first view as with the switch off, the MOCK PREVIEW bar hidden as the live site has none (its height ${on.bar}/${off.bar} px): the same ${off.whole.length} rows, panels and tiles whole in its ${on.vh} px (${on.whole.length}; lost ${lost.length}${lost.length ? `: ${lost.join("; ")}` : ""}; more ${gained.length}), the foot of the chart's panel at ${on.foot} px against ${off.foot} (${on.foot <= on.vh + 0.5 ? "whole" : "cut"}, ${off.foot <= off.vh + 0.5 ? "whole" : "cut"} with it off)`,
+        on.bar === 0 && off.bar === 0 && on.vh === tall && off.vh === tall && j(on.whole) === j(off.whole) && on.foot > 0 && on.foot === off.foot, { bar: [on.bar, off.bar], lost, gained, foot: [on.foot, off.foot], vh: [on.vh, off.vh], whole: [on.whole, off.whole] });
+      ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
     }
 
-    console.log("\n[3c] the stock page's chart as tall as with the switch off (the live site's page) wherever the chip shows on a phone's screen, at the limit and closed at it; the head a line taller only where the chip takes it to another line");
+    console.log("\n[3c] the stock page's chart as tall as with the switch off on the same answers (the live site's page) wherever the chip shows on a phone's screen, at the limit and closed at it; the head a line taller only where the chip takes it to another line; first views with the MOCK PREVIEW bar hidden");
     const FRAME = (w, h, dev = devices["iPhone 13"]) => [`the Home Screen frame, ${w}x${h}`, { ...dev, viewport: { width: w, height: h } }, "", true];
-    const CLOCKS = [["at the limit, 10:50 JST", AT], ["closed at it, 08:50 JST", "2026-11-23T23:50:00Z"]];
-    for (const [what, opts, q, home] of [FRAME(430, 932), FRAME(393, 852, devices["iPhone 15 Pro"]), FRAME(390, 844), FRAME(375, 667), FRAME(320, 568), ["the phone layout, iPhone 13", PHONE, "", false], ["the phone layout, 320x640", P320, "", false], ["the classic layout, iPhone 13", PHONE, "?phone=old", false], ["the classic layout, 320x640", P320, "?phone=old", false]]) {
-      // the switch on and off side by side, at the same size, at both clocks
+    for (const [what, opts, q, home] of [FRAME(430, 932), FRAME(393, 852, devices["iPhone 15 Pro"]), FRAME(390, 844), FRAME(375, 667), FRAME(320, 568), ["the phone layout, iPhone 13", PHONE, "", false], ["the phone layout, 320x640", P320, "", false]]) {
+      // the switch on and off side by side, at the same size, at both clocks, the off side on the same answers
       const got = await Promise.all(CLOCKS.flatMap(([, at]) => [true, false].map(async (sw) => {
-        const { ctx, p, errs } = await open(b, opts, { at, on: sw, home, hash: `${q}#asset/7203.T` });
+        const { ctx, p, errs } = await open(b, opts, { at, on: sw, feed: !sw, home, hash: `${q}#asset/7203.T` });
         await p.waitForSelector(".mtile.cp.large .uplot canvas", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
-        const m = await p.evaluate(CHART).catch((e) => ({ error: String(e) })); await ctx.close(); return { ...m, errs };
+        await p.addStyleTag({ content: NOBAR }); await p.waitForTimeout(300);
+        const side = await p.evaluate(SIDE).catch((e) => ({ error: String(e) })), m = await p.evaluate(CHART).catch((e) => ({ error: String(e) })); await ctx.close(); return { ...m, side, errs };
       })));
       for (const [k, [when]] of CLOCKS.entries()) {
         const on = got[2 * k], off = got[2 * k + 1], grew = (on.head ?? 0) - (off.head ?? 0), more = on.lines - off.lines;
-        ck(`${what}, ${when}: with the chip (${on.first}) the chart is ${r1(on.canvas ?? 0)} px tall, ${r1(off.canvas ?? 0)} with the switch off (within 2 px: ${r1((on.canvas ?? 0) - (off.canvas ?? 0))})`,
-          on.chip && /\bbadge lim\b/.test(on.first ?? "") && !off.chip && on.canvas > 0 && off.canvas > 0 && Math.abs(on.canvas - off.canvas) <= 2, { on, off });
-        ck(`${what}, ${when}: the head ${r1(grew)} px taller (${off.lines} lines of price and tags, ${on.lines} with the chip: at most one line more, 19 px, and none where the lines stay), nothing outside the tile (${on.out?.length}) or sideways (${on.docW} against ${off.docW}), the same ${off.whole?.length} rows, cards and tiles whole in the first view (${on.whole?.length}), ${home ? "in the frame" : "the window scrolling"} (${on.frame}/${off.frame}), no page errors`,
-          grew >= -0.5 && grew <= 19.05 && more >= 0 && more <= 1 && (more > 0 || Math.abs(grew) <= 0.5) && on.out?.length === 0 && on.docW <= off.docW && j(on.whole) === j(off.whole) && on.frame === home && off.frame === home && on.errs.length === 0 && off.errs.length === 0, { grew, lines: [off.lines, on.lines], out: on.out, docW: [on.docW, off.docW], whole: [on.whole, off.whole], frame: [on.frame, off.frame], errs: [on.errs, off.errs], error: on.error ?? off.error });
+        ck(`${what}, ${when}: with the chip (${on.first}) the chart is ${r1(on.canvas ?? 0)} px tall, ${r1(off.canvas ?? 0)} with the switch off on the same answers (the page reads it off: ${off.side.sw === false}; its answer carries the print at its limit: ${off.side.sent}) (within 2 px: ${r1((on.canvas ?? 0) - (off.canvas ?? 0))})`,
+          on.side.sw === true && on.side.sent === "up" && off.side.sw === false && off.side.sent === "up" && on.chip && /\bbadge lim\b/.test(on.first ?? "") && !off.chip && on.canvas > 0 && off.canvas > 0 && Math.abs(on.canvas - off.canvas) <= 2, { on, off });
+        ck(`${what}, ${when}: the head ${r1(grew)} px taller (${off.lines} lines of price and tags, ${on.lines} with the chip: at most one line more, 19 px, and none where the lines stay), nothing outside the tile (${on.out?.length}) or sideways (${on.docW} against ${off.docW}), the same ${off.whole?.length} rows, cards and tiles whole in the first view (${on.whole?.length}), the MOCK PREVIEW bar hidden (${on.bar}/${off.bar} px), ${home ? "in the frame" : "the window scrolling"} (${on.frame}/${off.frame}), no page errors`,
+          grew >= -0.5 && grew <= 19.05 && more >= 0 && more <= 1 && (more > 0 || Math.abs(grew) <= 0.5) && on.out?.length === 0 && on.docW <= off.docW && j(on.whole) === j(off.whole) && on.bar === 0 && off.bar === 0 && on.frame === home && off.frame === home && on.errs.length === 0 && off.errs.length === 0, { grew, lines: [off.lines, on.lines], out: on.out, docW: [on.docW, off.docW], whole: [on.whole, off.whole], bar: [on.bar, off.bar], frame: [on.frame, off.frame], errs: [on.errs, off.errs], error: on.error ?? off.error });
       }
     }
 
@@ -292,7 +340,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
       const help = await p.evaluate(() => { const dt = [...document.querySelectorAll(".helpbox dt")].find((x) => x.textContent === "LIMIT UP · LIMIT DOWN"); return dt ? dt.nextElementSibling.textContent : null; });
       if (!on) ck(`off: no chip, no Help paragraph (${page.chips + wl.chips} chips, Help ${!!help}); the stand-in figures are the local copy's own (7203.T's page ${page.px}, its WATCHLIST row ${wl.last})`, page.chips + wl.chips === 0 && !help && wl.last === "3,121" && page.px !== "3,487", { page, wl, help });
-      else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only, and nothing of KEY DATA or WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && !/KEY DATA|WATCHLIST|daily limits of/i.test(help), help);
+      else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only, and nothing of KEY DATA or WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && !/KEY DATA|WATCHLIST|daily limits of/i.test(help), help);
       ck(`${on ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
     }
   } finally { await b.close(); }

@@ -52,9 +52,10 @@ export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wi
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);
-  // The lead takes nothing from the chart (check/L3/verify-ship.md S-1 and S-2): where it puts the tags on one more line,
-  // the tile grows by that line, as a tile whose height the screen sets (the Home Screen frame's, the classic phone
-  // layout's) does not by itself. What the lead adds to the head is measured, the head's height with it against its
+  // The lead takes nothing from the chart (check/L3/verify-ship.md S-1): where it puts the tags on one more line, the
+  // tile grows by that line, as a tile whose height the screen sets (the Home Screen frame's and the phone layout's)
+  // does not by itself. No page gives a lead in the classic phone layout, where that line then came out of the first
+  // view (verify-ship2.md S2-1). What the lead adds to the head is measured, the head's height with it against its
   // height without it, in the tile's own px (the text size is a zoom), and the style sheet adds it to the tile's least
   // height (--lead-x). It is measured again only when something it rests on changes: the size of the head, its price,
   // its tags or any of them (a resize, the fonts), or the tags' words (a new stamp, an opening); never on a timer, so an

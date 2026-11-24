@@ -5,7 +5,8 @@
 // page's `lim`, as the chip in its head, with its base's session from `limits`, and works out nothing of its own but the
 // words, and "since" from the page's own one-minute bars. KEY DATA's line of the day's limits and WATCHLIST's chip went
 // back to the live site's form after a second B each (BRIEF rule 16; check/L3/reverify.md R-1 and R-2) and return as
-// slices of their own (L-3b, L-3c).
+// slices of their own (L-3b, L-3c); so did the chip in the classic phone layout (check/L3/verify-ship2.md S2-1 and S2-2):
+// the stock page draws it on a computer and in the phone layout, the Home Screen frame included.
 //
 // The switch (limitChip). LIMIT_CHIP_FOR_EVERYONE is false on the live site, as the Home Screen app's frame is
 // (lib/scroller.ts FRAME_FOR_EVERYONE): the chip and Help's paragraph are drawn only for an account in the server's

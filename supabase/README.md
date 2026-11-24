@@ -572,7 +572,8 @@ The welcome email still says "the six tabs": it is to say seven in the pull requ
 The LIMIT UP / LIMIT DOWN chip (the owner's request of 24 Nov 2026; the rule is `_shared/rules/pricelimit.ts`). The server works out
 whether the print a Tokyo row shows is at its daily price limit, from that row of `constituent_stats`
 (`_shared/rules/limitrow.ts`, checked in `sim/logic.test.ts` section [AP]). The page draws it in a stock page's head
-since L-3, behind its switch, for an account in the preview list only (README.md, "The LIMIT UP / LIMIT DOWN chip").
+since L-3, on a computer and in the phone layout and not in the classic phone layout, behind its switch, for an account
+in the preview list only (README.md, "The LIMIT UP / LIMIT DOWN chip").
 - **Kept by the jobs.** The flow and statistics jobs store the quote's day high and low (`q_high`, `q_low`) with its
   price. When a quote of a later session comes in, the stored quote's volume and time move to `prev_vol` and `prev_qt`,
   and `prev_vol` to `prev2_vol`: the base session's volume and last trade. At booking, a Nikkei 225 or TOPIX row gets
@@ -592,7 +593,7 @@ since L-3, behind its switch, for an account in the preview list only (README.md
   for a placed name (upper, lower, base, its session, width, and `why` where the limits cannot be known) and `lim` at
   a limit, for the page's own quote on the row the lists read. A page from before L-3, and the page with its switch off,
   ignores these fields; with it on, the page draws `stock`'s `lim` (the chip in the stock page's head, its card naming
-  the session of its base from `limits`) and ignores the rest.
+  the session of its base from `limits`) and ignores the rest, and in the classic phone layout it ignores them all.
 - **A print beyond its computed limits** (the Monitor's base or width is not JPX's that day) gets one line in the
   flow job's log per name and day, values only, and its symbol in the run's detail.
 - **A database without the columns** is read and written as before: each read asks for them and falls back to the
