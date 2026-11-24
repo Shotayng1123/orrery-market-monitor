@@ -12,9 +12,10 @@
 // in, lib/mock.ts), or when started with VITE_DEV_LIMIT=1, so that no other check changes. To turn it on for everyone, once the PMs have accepted it, a
 // five-lens review has read what it shows and the owner has said yes (slice L-S): LIMIT_CHIP_FOR_EVERYONE = true.
 import { usePreviewAccount } from "./paper";
-import { EQUAL_YEN, LIMIT_SOURCE, tseDay, type LimitWhy } from "./rules/pricelimit";
+import { EQUAL_YEN, LIMIT_SOURCE, prevSession, tseDay, type LimitWhy } from "./rules/pricelimit";
 import { fmtNum, stockDecimals } from "./fmt";
-import { fmtDate, fmtStamp, fmtWhen, SGT } from "./time";
+import { haveHolidays, holidaysNow } from "./sessions";
+import { fmtDate, fmtDayMon, fmtStamp, fmtWhen, SGT } from "./time";
 
 export const LIMIT_CHIP_FOR_EVERYONE = false;
 
@@ -66,16 +67,26 @@ export function limSince(points: ReadonlyArray<{ t: number; v: number }> | null 
   while (k > 0 && Math.abs(bars[k - 1].v - lim.price) < EQUAL_YEN) k--;
   return bothZones(new Date(bars[k].t * 1000).toISOString());
 }
+/** The session whose close a `lim` rests on: the TSE's session before the print's, which is the only base the rule gives a
+ *  chip on (pricelimit.ts: no-base otherwise), from the holidays the page holds (the server's own rows of sessions_cal,
+ *  through the health answer); null until they have come. A row's `lim` carries no day of its own (PM A's F1-1 of L-3). */
+export function limBaseDay(lim: Lim): string | null {
+  const hol = holidaysNow().TSE;
+  return haveHolidays() && hol ? prevSession(tseDay(lim.at), hol) || null : null;
+}
 /** The chip's card, part by part (C/limit-chip-plan.md §1, in the designer's order): what it is, in Japanese too; the
- *  print and its time in both zones; "since" where the stock page's bars give it; the day's limits from their base; the
- *  source; the delay; what is never shown. `baseDay`: the base's session, where the answer gives it (the stock page). */
+ *  print and its time in both zones; "since" where the stock page's bars give it; the day's limits from their base and its
+ *  close's date; the source; the delay; what is never shown. `baseDay`: the base's session where the answer gives it (the
+ *  stock page); otherwise the session before the print's by the page's calendar, or, before the calendar has come, named
+ *  as that (WATCHLIST's rows, and the lists' of L-4). */
 export function limCard(lim: Lim, o: { baseDay?: string | null; since?: string | null; delayMin?: number } = {}): string[] {
   const word = LIM_WORD[lim.side], ja = LIM_JA[lim.side], lower = lim.base > lim.width ? yen(lim.base - lim.width) : "–";   // a base of 30 yen or less has none known
+  const day = tseDay(lim.at), baseDay = o.baseDay ?? limBaseDay(lim);
   return [
-    lim.closed ? `closed at ${word} (${ja}) · ${fmtDate(tseDay(lim.at)).replace(/ \d{4}$/, "")}` : `${word} (${ja})`,
+    lim.closed ? `closed at ${word} (${ja}) · ${fmtDayMon(day)}` : `${word} (${ja})`,
     `last ${yen(lim.price)} JPY at ${bothZones(lim.at)} is the day's ${lim.side === "up" ? "upper" : "lower"} limit`,
     ...(o.since ? [`since ${o.since}`] : []),
-    `daily limits ${lower}–${yen(lim.base + lim.width)}: base ${yen(lim.base)} (${o.baseDay ? `close of ${fmtDate(o.baseDay).replace(/ \d{4}$/, "")}` : "the session before's close"}) ± ${width(lim.width)}`,
+    `daily limits ${lower}–${yen(lim.base + lim.width)}: base ${yen(lim.base)} (${baseDay ? `close of ${fmtDayMon(baseDay)}` : `close of the session before ${fmtDayMon(day)}`}) ± ${width(lim.width)}`,
     LIMIT_SOURCE.replace(/ \(page of [^)]*\)/, ""),
     `Yahoo Finance, about ${o.delayMin ?? 20} min late: it may have left the limit since`,
     "a bid at the limit with no trade is not shown",

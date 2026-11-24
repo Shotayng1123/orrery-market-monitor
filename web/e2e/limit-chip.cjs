@@ -7,8 +7,11 @@
 //       first among the head's tags, its card with every part of the plan's §1 (ストップ高, the print in SGT and JST,
 //       "since" from the page's one-minute bars, the limits and their base, JPX's credit, the delay, no bid shown), its
 //       height a badge's within 0.1 px, the head no taller and its figures unmoved; KEY DATA's "Daily limits"
-//   [2] WATCHLIST on a computer at AUTO, one-screen, S and XL: the chip after 7203.T's symbol, its card; every row as tall
-//       as without it and every figure where it was; in one-screen the name gives way, the symbol and the chip whole
+//   [2] WATCHLIST on a computer at AUTO, one-screen, S and XL: the chip after 7203.T's symbol, its card (the base with
+//       its close's date); every row as tall as without it and every figure where it was; in one-screen the name gives
+//       way, the symbol and the chip whole
+//   [2b] WATCHLIST's card before Tokyo opens (Tue 08:50 JST): Friday's close at the limit, on the base of Thursday's close
+//       (PM A's F1-1: the card gave no date)
 //   [3] the stock page on a phone (iPhone 13, 320 px): the chip first among the tags, the head at most 19 px taller,
 //       nothing cut or sideways, a tap on it opens its card; its reach 44 px and over no figure; Key data's line.
 //       WATCHLIST's phone rows carry none (the plan's fallback: under the price the line "7203.T · close 24 Nov" would
@@ -54,7 +57,8 @@ const ROWS = () => [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')
     name: { text: lnk.textContent, cut: lnk.scrollWidth > lnk.clientWidth + 0.5 }, symWhole: sym ? sym.getBoundingClientRect().right <= nm.getBoundingClientRect().right + 0.5 : false };
 });
 const CARD = ["LIMIT UP (ストップ高)", "last 3,487 JPY at 09:30 SGT (10:30 JST) is the day's upper limit", "since 09:12 SGT (10:12 JST)", "daily limits 2,487–3,487: base 2,987 (close of 20 Nov) ± 500", "JPX daily price limits, read 21 Nov 2026 · personal use", "Yahoo Finance, about 20 min late: it may have left the limit since", "a bid at the limit with no trade is not shown"];
-const ROWCARD = CARD.filter((x) => !x.startsWith("since")).map((x) => x.replace("(close of 20 Nov)", "(the session before's close)"));
+// WATCHLIST's card: the stock page's but "since" (the list keeps no one-minute bars); its base with its close's date too
+const ROWCARD = CARD.filter((x) => !x.startsWith("since"));
 
 (async () => {
   const b = await chromium.launch();
@@ -85,12 +89,21 @@ const ROWCARD = CARD.filter((x) => !x.startsWith("since")).map((x) => x.replace(
       const off = await p.evaluate(ROWS);
       const t = on.find((r) => r.sym === "7203.T"), chips = on.filter((r) => r.chip).map((r) => r.sym);
       const missing = t?.chip ? ROWCARD.filter((x) => !t.chip.title.includes(x)) : ROWCARD;
-      ck(`${what}: one chip, after 7203.T's symbol ("${t?.chip?.text}", ${chips.join(", ") || "none"}), whole, inside its cell; its card holds the print, the limits and their base, the credit, the delay (${missing.length} missing)`, chips.join() === "7203.T" && t.chip.text === "LIMIT UP" && t.chip.whole && t.chip.r <= t.chip.cell + 0.5 && missing.length === 0, { t, missing });
+      ck(`${what}: one chip, after 7203.T's symbol ("${t?.chip?.text}", ${chips.join(", ") || "none"}), whole, inside its cell; its card holds the print, the limits and their base with its close's date, the credit, the delay (${missing.length} missing: ${missing.join(" | ")})`, chips.join() === "7203.T" && t.chip.text === "LIMIT UP" && t.chip.whole && t.chip.r <= t.chip.cell + 0.5 && missing.length === 0, { t, missing });
       const moved = on.filter((r, i) => !off[i] || Math.abs(r.h - off[i].h) > 0.1 || r.figs.some((f, j) => Math.abs(f[0] - off[i].figs[j][0]) > 0.1 || Math.abs(f[1] - off[i].figs[j][1]) > 0.1)).map((r) => r.sym);
       const hs = [...new Set(on.map((r) => r.h))].sort((a, c) => a - c);
       ck(`${what}: every row as tall as without the chip (heights ${hs.join(", ")} px; 7203.T's ${t?.h}) and every figure of every row where it was (${moved.length} moved)`, moved.length === 0 && on.length === off.length && on.length >= 6, { moved, on: on.map((r) => [r.sym, r.h]), off: off.map((r) => [r.sym, r.h]) });
       if (prefs?.compact) ck(`one-screen: 7203.T's row stays one line: the name gives way ("${t?.name.text}", cut ${t?.name.cut}), the symbol and the chip whole (${t?.symWhole}, ${t?.chip?.whole})`, !!t && t.symWhole && t.chip?.whole && t.h === off.find((r) => r.sym === "7203.T")?.h, t);
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[2b] WATCHLIST's card before Tokyo opens: Friday's close at the limit, its base Thursday's close, by date");
+    {
+      const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { at: "2026-11-23T23:50:00Z", hash: "#watch" });
+      await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(300);
+      const t = (await p.evaluate(ROWS)).find((r) => r.sym === "7203.T");
+      ck(`Tue 24 Nov 08:50 JST: 7203.T's chip reads Friday's close at the limit on the base of Thursday's close, by date (${t?.chip ? `"${t.chip.title}"` : "no chip"})`, !!t?.chip && t.chip.title.startsWith("closed at LIMIT UP (ストップ高) · 20 Nov") && t.chip.title.includes("base 2,987 (close of 19 Nov) ± 500"), t);
+      ck("no page errors", errs.length === 0, errs); await ctx.close();
     }
 
     console.log("\n[3] the stock page on a phone: the chip first among the tags, the head at most 19 px taller, nothing cut, its card a tap away");
