@@ -24,6 +24,9 @@
 //       the bar at the end and nothing of it under the bar; closed by Overview, then Back twice: the ticket's page,
 //       then Overview where it stood; on an iPhone SE's screen the size box, below the fold, typed into above the bar.
 //       (On an iPhone the on-screen keyboard then covers the bar: not drawn here.)
+//   [8] two sheets open at once and closed in the order they opened (by script: no reader's path to that is known), in
+//       Safari's tab and in the frame: the page behind holds still until the last one has gone, and nothing is left
+//       written on html, body or #pscroll (SHEET-2)
 // Run from web/:  node e2e/run.cjs phone-frame   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
@@ -365,6 +368,29 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     ck(`an iPhone SE's screen: the size box first below the bar's top (${Math.round(below.top)} against ${Math.round(below.bar)}), then typed into in view above it (${Math.round(f1.fbox?.top)}-${Math.round(f1.fbox?.bottom)}, the bar ${Math.round(e1.bar.top)}-${Math.round(e1.bar.bottom)}): "${f1.qty}"`,
       below.top > below.bar && f1.focus === "pf-t-value" && f1.fbox.top >= e1.sTop && f1.fbox.bottom <= e1.bar.top && f1.qty === "→ Buy 200 shares (100-share lots)" && f1.under.length === 0 && framed(e1) && !se.errs.length, { below, e1, f1, errs: se.errs });
     await se.ctx.close();
+  }
+
+  console.log("\n[8] two sheets open at once, closed in the order they opened (by script: no reader's path to it is known)");
+  for (const [where, home] of [["Safari's tab, where the window scrolls", false], ["the Home Screen app's frame", true]]) {
+    // two source lines of one page, each with a sheet of its own; the first, brought to the middle of the screen, is
+    // opened by a click of the script's and so is the second, which a finger could not reach under the first's sheet
+    const { ctx, p, errs } = await open(b, { home, hash: "equities/topix", sel: ".psrc" });
+    const at = () => p.evaluate(() => { const s = document.getElementById("pscroll"), on = document.documentElement.classList.contains("pframe");
+      return { on, y: on ? s.scrollTop : window.scrollY, left: [document.documentElement.style.overflow, document.body.style.overflow, s.style.overflow], page: getComputedStyle(document.documentElement).overflowY, frame: getComputedStyle(s).overflowY, sheets: document.querySelectorAll(".sheet").length, hash: location.hash }; });
+    const lines = await p.evaluate(() => { const l = document.querySelectorAll(".psrc"); l[0].scrollIntoView({ block: "center" }); return l.length; }); await frames(p);
+    const before = await at();
+    await p.evaluate(() => document.querySelectorAll(".psrc")[0].click()); await p.waitForSelector(".sheet", { timeout: 8000 });
+    await p.evaluate(() => document.querySelectorAll(".psrc")[1].click()); await p.waitForFunction(() => document.querySelectorAll(".sheet").length === 2, null, { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(350);
+    const two = await at();
+    // the first to open (the first in the page) is closed first; a wheel over the dimmed page then moves nothing
+    await p.evaluate(() => document.querySelector(".sheet .sheet-head .x").click()); await p.waitForFunction(() => document.querySelectorAll(".sheet").length === 1, null, { timeout: 5000 }).catch(() => undefined); await p.waitForTimeout(350);
+    await p.mouse.move(196, 60); await p.mouse.wheel(0, 400); await p.waitForTimeout(300); const one = await at();
+    await p.evaluate(() => document.querySelector(".sheet .sheet-head .x").click()); await p.waitForFunction(() => !document.querySelector(".sheet"), null, { timeout: 5000 }).catch(() => undefined); await p.waitForTimeout(700);
+    const none = await at(); await p.mouse.move(196, 420); await p.mouse.wheel(0, 300); await p.waitForTimeout(350); const moved = await at();
+    const locked = (x) => (home ? x.frame === "hidden" : x.page === "hidden");
+    ck(`${where} (${lines} source lines on the page, at ${Math.round(before.y)}): with two sheets open the page holds still, and still does once the first has been closed (${Math.round(one.y)} under a wheel, ${one.sheets} sheet open)`, before.on === home && lines >= 2 && before.y > 100 && two.sheets === 2 && locked(two) && one.sheets === 1 && locked(one) && near(one.y, before.y), { before, two, one });
+    ck(`${where}: the second closed too, nothing is left written on html, body or #pscroll (${JSON.stringify(none.left)}), the page is where it was (${Math.round(none.y)}) at the same address and scrolls again (to ${Math.round(moved.y)})`, none.sheets === 0 && none.left.every((x) => x === "") && none.page === (home ? "hidden" : "visible") && (!home || none.frame === "auto") && near(none.y, before.y) && none.hash === before.hash && moved.y > none.y + 50 && !errs.length, { none, moved, errs });
+    await ctx.close();
   }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);

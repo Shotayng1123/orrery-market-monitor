@@ -43,9 +43,10 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             added to an iPhone's Home Screen the document does not scroll, the page scrolls in #pscroll and the tab
             bar stands under it at the screen's foot (until the phone layout is drawn, the gate reads and follows
             nothing, so a computer's window does all it did before). Where the phone layout reads or moves the page's
-            scroll, it does so through this file (a scrollIntoView finds the frame by itself). While a box is typed
-            into in the frame (search, the watchlist's add box, the order ticket), the on-screen keyboard covers the
-            tab bar (on an iPhone; not checked there: the browser checks draw no keyboard).
+            scroll, it does so through this file (a scrollIntoView finds the frame by itself), and a sheet's hold on
+            the page is counted here, so that sheets closed in any order leave the page scrolling. While a box is
+            typed into in the frame (search, the watchlist's add box, the order ticket), the on-screen keyboard
+            covers the tab bar (on an iPhone; not checked there: the browser checks draw no keyboard).
             src/components/Sheet.tsx: a phone's sheet from the bottom edge (a dialog: focus stays inside it, the
             page behind does not scroll, and ✕, Esc, a tap on the dimmed page or the browser's Back closes it).
             Help, drawn at the page's root, takes the same one history entry in the phone layout, so Back closes it
@@ -160,7 +161,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,584 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,588 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -185,7 +186,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   foot and the sticky heads at the top, at the top, middle and end, a form's sticky foot on the bar, also with the
   window turned, and a piece prints in full; a tab
   opens at its top, Back returns WATCHLIST and RESEARCH where they stood, every kind of sheet holds the page still and
-  closes three ways, the paper book's order ticket, opened from a book, typed into and sized by shares (on an iPhone
+  closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
+  has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
+  order ticket, opened from a book, typed into and sized by shares (on an iPhone
   SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
   nothing of it under the bar, and closes by Overview and by Back, and the preview flag arriving after the page is
   drawn moves nothing on the screen; Chromium only, which cannot draw the iOS fault the frame is for, nor the

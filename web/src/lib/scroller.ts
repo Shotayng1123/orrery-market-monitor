@@ -76,14 +76,19 @@ export function setFrame(on: boolean): void {
   if (on) { if (el) el.scrollTop = y; } else window.scrollTo(0, y);
 }
 
-/** The page does not scroll while a sheet is open (components/Sheet.tsx sets html and body itself, as before): in the
- *  frame that is #pscroll, which is given `overflow: hidden` while any sheet is open. Counted, so that sheets closed in
- *  any order leave it scrolling. Outside the frame the element is no box and the style does nothing. */
-let locks = 0, kept = "";
+/** The page does not scroll while a sheet is open (components/Sheet.tsx): html and body are given `overflow: hidden`,
+ *  and so is #pscroll, which is what scrolls in the frame (outside it the element is no box and the style does
+ *  nothing). Counted: the first sheet to open keeps what was written on the three and the last to close puts it back,
+ *  so that sheets open together hold the page until the last has gone, and leave it scrolling in whatever order they
+ *  close. (SHEET-2 of the check of 23 Nov 2026: each sheet used to write html and body itself and put back what it had
+ *  found, so of two sheets closed in the order they opened the first let the page scroll under the second, and the
+ *  second left `hidden` written on both. No reader's path to two open sheets is known.) */
+let locks = 0, kept: Array<[HTMLElement, string]> = [];
 export function lockScroll(): () => void {
-  const el = document.getElementById(ID);
-  if (!el) return () => undefined;
-  if (locks++ === 0) { kept = el.style.overflow; el.style.overflow = "hidden"; }
+  if (locks++ === 0) {
+    kept = [document.documentElement, document.body, document.getElementById(ID)].filter((e): e is HTMLElement => !!e).map((e) => [e, e.style.overflow]);
+    for (const [e] of kept) e.style.overflow = "hidden";
+  }
   let done = false;
-  return () => { if (done) return; done = true; if (--locks === 0) el.style.overflow = kept; };
+  return () => { if (done) return; done = true; if (--locks === 0) { for (const [e, was] of kept) e.style.overflow = was; kept = []; } };
 }

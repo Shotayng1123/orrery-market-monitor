@@ -79,9 +79,8 @@ export function Sheet({ title, onClose, children, id, modal = false, foot }: { t
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const el = panel.current;
-    // the page behind does not scroll while the sheet is open: the window's, and the Home Screen app's frame (lib/scroller.ts)
-    const root = document.documentElement, was = { root: root.style.overflow, body: document.body.style.overflow };
-    root.style.overflow = "hidden"; document.body.style.overflow = "hidden";
+    // the page behind does not scroll while a sheet is open: the window's, and the Home Screen app's frame. One lock
+    // for every sheet on the page, so that the last to close gives the scroll back (lib/scroller.ts)
     const unlock = lockScroll();
     sheetShown();
     el?.focus({ preventScroll: true });
@@ -101,7 +100,6 @@ export function Sheet({ title, onClose, children, id, modal = false, foot }: { t
     return () => {
       document.removeEventListener("keydown", key, true);
       window.removeEventListener("popstate", pop);
-      root.style.overflow = was.root; document.body.style.overflow = was.body;
       unlock();
       sheetGone();
       if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
