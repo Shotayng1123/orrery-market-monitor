@@ -507,7 +507,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   a print and a booked close are set against), and the widths the browser jobs print (section [AM]: `web/e2e/widths.cjs`
   run as a job runs it, over records written as `run.cjs` writes them, and its step after the run in each of
   `deploy-web`'s four browser jobs, which never fails the job), and Tokyo's daily price limits (section [AO], since 24 Nov
-  2026; `_shared/rules/pricelimit.ts`, which no screen uses yet: JPX's 34 bands as `pf_jpx` printed them and every
+  2026; `_shared/rules/pricelimit.ts`, which no screen uses yet: JPX's 34 bands as `pf_jpx` printed them, every one read
+  twice since its compare run 45324389607 of 24 Nov 2026, and every
   band's edge, the worked bases, a print at a limit, one tick inside it and each reason for no chip, the page's copy,
   and `pf_jpx`'s compare run), and the limit chip's inputs on the server (section [AP], since L-2,
   `_shared/rules/limitrow.ts`: the session before a row's quote kept with each new session's quote, the run from the
