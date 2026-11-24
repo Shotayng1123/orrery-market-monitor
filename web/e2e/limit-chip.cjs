@@ -7,9 +7,10 @@
 //       first among the head's tags, its card with every part of the plan's §1 (ストップ高, the print in SGT and JST,
 //       "since" from the page's one-minute bars, the limits and their base, JPX's credit, the delay, no bid shown), its
 //       height a badge's within 0.1 px, the head no taller and its figures unmoved; KEY DATA's "Daily limits"
-//   [2] WATCHLIST on a computer at AUTO, one-screen, S and XL: the chip after 7203.T's symbol, its card (the base with
-//       its close's date); every row as tall as without it and every figure where it was; in one-screen the name gives
-//       way, the symbol and the chip whole
+//   [2] WATCHLIST on a computer at AUTO, S and XL: the chip after 7203.T's symbol, its card (the base with its close's
+//       date); every row as tall as without it and every figure where it was. In the one-screen layout (1440x900 and
+//       1280x720) no chip until the owner answers the card on shortening the name (D's LK-2): rows, figures and names as
+//       without the switch (the page verifier's B-2: 7203.T's row 13.56 px against 12.25 at 1280x720)
 //   [2b] WATCHLIST's card before Tokyo opens (Tue 08:50 JST): Friday's close at the limit, on the base of Thursday's close
 //       (PM A's F1-1: the card gave no date)
 //   [3] the stock page on a phone (iPhone 13, 320 px): the chip first among the tags, the head at most 19 px taller,
@@ -81,8 +82,8 @@ const ROWCARD = CARD.filter((x) => !x.startsWith("since"));
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
     }
 
-    console.log("\n[2] WATCHLIST on a computer: the chip after 7203.T's symbol, every row as tall as without it and every figure where it was");
-    for (const [what, prefs] of [["AUTO", null], ["one-screen", { size: "AUTO", compact: true, v: 2 }], ["S", { size: "S", compact: false, v: 2 }], ["XL", { size: "XL", compact: false, v: 2 }]]) {
+    console.log("\n[2] WATCHLIST on a computer: the chip after 7203.T's symbol, every row as tall as without it and every figure where it was; none in the one-screen layout until the owner's card");
+    for (const [what, prefs] of [["AUTO", null], ["S", { size: "S", compact: false, v: 2 }], ["XL", { size: "XL", compact: false, v: 2 }]]) {
       const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { prefs, hash: "#watch" });
       await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(300);
       const on = await p.evaluate(ROWS);
@@ -94,8 +95,24 @@ const ROWCARD = CARD.filter((x) => !x.startsWith("since"));
       const moved = on.filter((r, i) => !off[i] || Math.abs(r.h - off[i].h) > 0.1 || r.figs.some((f, j) => Math.abs(f[0] - off[i].figs[j][0]) > 0.1 || Math.abs(f[1] - off[i].figs[j][1]) > 0.1)).map((r) => r.sym);
       const hs = [...new Set(on.map((r) => r.h))].sort((a, c) => a - c);
       ck(`${what}: every row as tall as without the chip (heights ${hs.join(", ")} px; 7203.T's ${t?.h}) and every figure of every row where it was (${moved.length} moved)`, moved.length === 0 && on.length === off.length && on.length >= 6, { moved, on: on.map((r) => [r.sym, r.h]), off: off.map((r) => [r.sym, r.h]) });
-      if (prefs?.compact) ck(`one-screen: 7203.T's row stays one line: the name gives way ("${t?.name.text}", cut ${t?.name.cut}), the symbol and the chip whole (${t?.symWhole}, ${t?.chip?.whole})`, !!t && t.symWhole && t.chip?.whole && t.h === off.find((r) => r.sym === "7203.T")?.h, t);
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+    // the one-screen layout: shortening a name for the chip ("Toyota Motor Corp" to "Toyota Mot…") is the owner's to
+    // decide by a card (rule 17; D's LK-2); until then the row is drawn as without the switch, and the 1,280 x 720 row
+    // that grew 1.31 px with the chip (the page verifier's B-2) cannot grow
+    for (const [what, vp] of [["one-screen 1440x900", [1440, 900]], ["one-screen 1280x720", [1280, 720]]]) {
+      const prefs = { size: "AUTO", compact: true, v: 2 }, rows = {};
+      for (const sw of [true, false]) {
+        const { ctx, p, errs } = await open(b, { viewport: { width: vp[0], height: vp[1] } }, { prefs, hash: "#watch", on: sw });
+        await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(300);
+        rows[sw] = await p.evaluate(ROWS);
+        ck(`${what}, switch ${sw ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
+      }
+      // with the switch off the local copy's 7203.T is its own (no stand-in limit day: lib/mock.ts), so its figures are other
+      // figures, of other widths: of its row the height, the name and the figures' line are compared; of every other row all
+      const on = rows[true], off = rows[false], t = on.find((r) => r.sym === "7203.T");
+      const diff = on.filter((r, i) => !off[i] || r.sym !== off[i].sym || Math.abs(r.h - off[i].h) > 0.05 || r.name.text !== off[i].name.text || r.name.cut !== off[i].name.cut || r.figs.some((f, j) => (r.sym !== "7203.T" && Math.abs(f[0] - off[i].figs[j][0]) > 0.05) || Math.abs(f[1] - off[i].figs[j][1]) > 0.05)).map((r) => r.sym);
+      ck(`${what}: no chip in a row until the owner's card (${on.filter((r) => r.chip).length}); every row, name and figure as with the switch off (${diff.length} differ: ${diff.join(", ") || "none"}; 7203.T's row ${t?.h} px, its name "${t?.name.text}" ${t?.name.cut ? "cut" : "whole"})`, on.length === off.length && on.length >= 6 && on.every((r) => !r.chip) && diff.length === 0, { diff, on: on.map((r) => [r.sym, r.h, r.name.cut, r.figs]), off: off.map((r) => [r.sym, r.h, r.name.cut, r.figs]) });
     }
 
     console.log("\n[2b] WATCHLIST's card before Tokyo opens: Friday's close at the limit, its base Thursday's close, by date");

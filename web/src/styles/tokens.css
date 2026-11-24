@@ -2206,11 +2206,5 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
 .badge.lim.tap:focus{outline:none}
 .badge.lim.tap:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 /* WATCHLIST, the scrolling layout: the full form after the symbol (the name wraps under itself as before, D-25). The
-   one-screen layout keeps the row on one line: the name gives way with an ellipsis, as in MOVERS, and the symbol and the
-   chip stay whole (C/limit-chip-plan.md §5 item 9) */
+   one-screen layout draws none until the owner has said whether a name may shorten for it (views/Watchlist.tsx) */
 table.wlT td.nm .badge.lim{margin-left:4px}
-body.term table.wlT td.nm.lim{white-space:nowrap}
-body.term table.wlT td.nm.lim>.nml{display:flex;align-items:baseline;min-width:0;max-width:240px}
-body.term table.wlT td.nm.lim>.nml>.lnk{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-body.term table.wlT td.nm.lim>.nml>.mut,body.term table.wlT td.nm.lim>.nml>.badge{flex:none}
-body.term table.wlT td.nm.lim>.nml>.mut{margin-left:.5ch}

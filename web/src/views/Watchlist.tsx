@@ -1,4 +1,4 @@
-import { zoomNow } from "../lib/prefs";
+import { termMode, zoomNow } from "../lib/prefs";
 import { useAddBox } from "../lib/candidates";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Empty, Panel, SrcParts } from "../components/Panel";
@@ -120,8 +120,10 @@ export function WatchlistView({ tick }: { tick: number }) {
   const sources = sourcesOf(rows);
   const market = useWatchMarkets(tick);
   // the limit chip's switch (lib/limit.ts); on a phone's screen (the classic phone layout draws this page there) a name's
-  // line has no room for it, as in the phone layout's WATCHLIST: the stock page the line opens carries it
-  const limChip = useLimitChip(), phone = usePhone(), limOn = limChip && !phone;
+  // line has no room for it, as in the phone layout's WATCHLIST: the stock page the line opens carries it. Nor in the
+  // one-screen layout, whose one-line row would have to shorten the name for it ("Toyota Mot…"), which is the owner's to
+  // decide (a card: the designer's LK-2 of L-3); until then the row is drawn as without the switch
+  const limChip = useLimitChip(), phone = usePhone(), limOn = limChip && !phone && !termMode();
   return (
     <>
       {/* until the names and their markets have come, Back holds the page where it stood (lib/nav.ts; B-33) */}
@@ -162,9 +164,7 @@ export function WatchlistView({ tick }: { tick: number }) {
               return (
                 <tr key={r.symbol}>
                   <td className="l"><Star symbol={r.symbol} name={r.name} /></td>
-                  {/* the limit chip after the symbol (slice L-3): in the one-screen layout the name gives way, never the symbol or the chip */}
-                  {limOn && r.lim ? <td className="l nm lim" title={`${r.name} (${r.symbol})`}><span className="nml"><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span><LimitChip lim={r.lim} /></span></td>
-                    : <td className="l nm" title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span></td>}
+                  <td className="l nm" title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span>{limOn && r.lim && <LimitChip lim={r.lim} />}</td>
                   <td className="l mut">{r.sector ?? classLabel(r.kind)}</td>
                   <td className="num"><b>{lastOf(r)}</b></td>
                   <td className="l mut asof" title={`${asOfTitle(a, r.source)}${closedWords(market(r))}`}>{asOfCell(a)}</td>
