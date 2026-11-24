@@ -12,8 +12,10 @@ import { useApi } from "../lib/useApi";
 import { pageY, scrollToY } from "../lib/scroller";
 import { fmtNum, fmtPct, signCls } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { avgTurnover, avgVolume, JPX_REPORTS_FILE, LARGEST_FALL, MKT_CAP, NEWS, NEXT_RESULTS, PERIOD, REALISED_VOL, SIGMA_WINDOW } from "../lib/labels";
+import { avgTurnover, avgVolume, JPX_REPORTS_FILE, LARGEST_FALL, MKT_CAP, NEWS, NEXT_RESULTS, PERIOD, PERSONAL_USE, REALISED_VOL, SIGMA_WINDOW } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
+import { LimitChip, LimitsValue, useStockLimit } from "../components/LimitChip";
+import { limitsLine } from "../lib/limit";
 import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveRule, siteOf, whyText, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
@@ -40,6 +42,8 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const [view, setView] = useState<"annual" | "quarterly">("annual");
   const [focus, setFocus] = useState<{ t: number; n: number } | null>(null);
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));
+  // the limit chip and Key data's daily limits (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
+  const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
   if (a.error === "unknown action") return <AssetPhoneLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
@@ -75,7 +79,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
         <Pick label={SIGMA_WINDOW} value={sigmaWindow} options={WINDOWS} onChange={setSigmaWindow} />
         <JumpPick dep={`${d.symbol}|${d.moves.eligible}|${!!f}|${!!feed}`} />
       </div>
-      <div className="mp-card pad mp-hero"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} focus={focus} /></div>
+      <div className="mp-card pad mp-hero"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} focus={focus} lead={lm.lim ? <LimitChip lim={lm.lim} baseDay={lm.limits?.baseDay} since={lm.since} tap /> : undefined} /></div>
       {d.moves.eligible && d.moves.rows.length > 0 ? <p className="mp-note">Circles on the daily charts (3M to 10Y) are the big moves of the last three years: tap one for the reason, or a move in the list under Big moves. A tap anywhere else on a chart reads that day.</p>
         : <p className="mp-note">A tap on the chart reads that day: date, level and σ under it.</p>}
 
@@ -90,6 +94,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
             <Stat k="From 52W high" cls={signCls(d.range.fromHi, 1)}>{fmtPc(d.range.fromHi, true)}</Stat>
           </div>
           <table className="mp-t left kv"><tbody>
+            {lm.limits && <KV k="Daily limits" sub={<span id="st-limits-src">{limitsLine(lm.limits).sub}{limitsLine(lm.limits).known ? ` · JPX · ${PERSONAL_USE}` : ""}</span>}><LimitsValue limits={lm.limits} phone /></KV>}
             <KV k="Shares outstanding" sub={[d.shares.source, d.shares.asOf ? fmtDate(d.shares.asOf) : null].filter(Boolean).join(" · ") || undefined}>{fmtCount(d.shares.outstanding)}</KV>
             <KV k="Diluted shares" sub={d.shares.dilutedNote ?? undefined}>{fmtCount(d.shares.diluted)}</KV>
             <KV k={avgVolume(60)}>{fmtCount(d.turnover.d60.shares)}</KV>

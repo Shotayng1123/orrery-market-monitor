@@ -1,0 +1,190 @@
+// The LIMIT UP / LIMIT DOWN chip on the stock page and WATCHLIST (slice L-3 of C/limit-chip-plan.md, 24 Nov 2026; the
+// owner's cards of 24 Nov: "Yes, that", and English on the chip with ストップ高 / ストップ安 in its card). On the local copy
+// (5179), behind the chip's switch (lib/limit.ts: the local copy draws it with `om_limit` = "1"), at a set clock
+// (`om_mock_now`), where the stand-in 7203.T trades at its upper limit 3,487 (base 2,987 ± 500) from 10:12 to 10:39 JST,
+// off it from 10:40 and at it again from 15:00 to the close (lib/mock.ts). Lengths are CSS px of the page's own layout.
+//   [1] the stock page on a computer, scrolling and one-screen, at Tue 24 Nov 10:50 JST (the print of 10:30): the chip
+//       first among the head's tags, its card with every part of the plan's §1 (ストップ高, the print in SGT and JST,
+//       "since" from the page's one-minute bars, the limits and their base, JPX's credit, the delay, no bid shown), its
+//       height a badge's within 0.1 px, the head no taller and its figures unmoved; KEY DATA's "Daily limits"
+//   [2] WATCHLIST on a computer at AUTO, one-screen, S and XL: the chip after 7203.T's symbol, its card; every row as tall
+//       as without it and every figure where it was; in one-screen the name gives way, the symbol and the chip whole
+//   [3] the stock page on a phone (iPhone 13, 320 px): the chip first among the tags, the head at most 19 px taller,
+//       nothing cut or sideways, a tap on it opens its card; its reach 44 px and over no figure; Key data's line.
+//       WATCHLIST's phone rows carry none (the plan's fallback: under the price the line "7203.T · close 24 Nov" would
+//       not fit beside the chip at 320 px); a row opens the stock page, which does
+//   [4] the next print off the limit removes it (10:40 JST), on WATCHLIST and on the page; NVDA and the
+//       ETF 1306.T never show one; a session closed at its limit reads "closed at LIMIT UP · 24 Nov"; limits not known
+//       today say why (7182.T: its session before ended before the closing auction)
+//   [5] the switch off (as on the live site for everyone outside the preview list): no chip, no line, no Help paragraph,
+//       and no stand-in day in the local copy's figures; on, Help's paragraph with ストップ高 and ストップ安
+// It must pass as installed and GitHub's way (letters on whole px).
+// Run from web/:  node e2e/run.cjs limit-chip   (the runner starts the server this needs; see e2e/run.cjs)
+const { chromium, devices } = require("playwright");
+const MOCK = "http://localhost:5179/orrery-market-monitor/";
+let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
+const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST: the print of 10:30 JST is at the limit since 10:12
+const HIDE = ".badge.lim{display:none!important}";
+const r1 = (x) => Math.round(x * 10) / 10;
+async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T" } = {}) {
+  const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
+  await ctx.addInitScript(([at, on, prefs]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); } catch {} }, [at, on, prefs]);
+  const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await p.goto(MOCK + hash, { waitUntil: "networkidle" });
+  await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700);
+  return { ctx, p, errs };
+}
+// the head of the page's chart: its tags, the chip, the badges' heights, the head's box and its figures' places
+const HEAD = () => {
+  const tile = document.querySelector(".mtile.cp.large"), tags = tile?.querySelector(".tags"), chip = tags?.querySelector(".badge.lim");
+  const R = (e) => { if (!e) return null; const q = e.getBoundingClientRect(); return { x: q.left, y: q.top, w: q.width, h: q.height, r: q.right, b: q.bottom }; };
+  // whole: its words inside its own box (the phone's form has a reach drawn outside it, which scrollWidth counts)
+  const inBox = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const t = rg.getBoundingClientRect(), q = e.getBoundingClientRect(); return t.left >= q.left - 0.5 && t.right <= q.right + 0.5; };
+  const vl = tile?.querySelector(".vl"), px = tile?.querySelector(".px"), ch = tile?.querySelector(".ch .chv");
+  return { first: tags?.firstElementChild?.className ?? null, chip: chip ? { text: chip.textContent, title: chip.getAttribute("title"), cls: chip.className, ...R(chip), whole: inBox(chip) } : null,
+    badge: R(tags?.querySelector(".badge.delay")), vl: R(vl), px: R(px), ch: R(ch), chart: R(tile?.querySelector(".chartbox, .uplot")), tags: R(tags), tile: R(tile) };
+};
+const KEY = () => ({ v: document.getElementById("st-limits")?.textContent ?? null, src: document.getElementById("st-limits-src")?.textContent ?? null });
+// WATCHLIST's rows: each row's height, its name cell's parts, and where each figure stands
+const ROWS = () => [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')].map((tr) => {
+  const nm = tr.querySelector("td.nm"), chip = nm.querySelector(".badge.lim"), lnk = nm.querySelector(".lnk"), sym = nm.querySelector(".mut");
+  const figs = [...tr.querySelectorAll("td")].slice(3).map((td) => { const rg = document.createRange(); rg.selectNodeContents(td); const q = rg.getBoundingClientRect(); return [Math.round(q.left * 10) / 10, Math.round(q.top * 10) / 10]; });
+  const h = tr.getBoundingClientRect().height;
+  return { sym: sym?.textContent, h: Math.round(h * 10) / 10, figs, chip: chip ? { text: chip.textContent, title: chip.getAttribute("title"), whole: chip.scrollWidth <= chip.clientWidth + 0.5, ch: chip.getBoundingClientRect().height, r: chip.getBoundingClientRect().right, cell: nm.getBoundingClientRect().right } : null,
+    name: { text: lnk.textContent, cut: lnk.scrollWidth > lnk.clientWidth + 0.5 }, symWhole: sym ? sym.getBoundingClientRect().right <= nm.getBoundingClientRect().right + 0.5 : false };
+});
+const CARD = ["LIMIT UP (ストップ高)", "last 3,487 JPY at 09:30 SGT (10:30 JST) is the day's upper limit", "since 09:12 SGT (10:12 JST)", "daily limits 2,487–3,487: base 2,987 (close of 20 Nov) ± 500", "JPX daily price limits, read 21 Nov 2026 · personal use", "Yahoo Finance, about 20 min late: it may have left the limit since", "a bid at the limit with no trade is not shown"];
+const ROWCARD = CARD.filter((x) => !x.startsWith("since")).map((x) => x.replace("(close of 20 Nov)", "(the session before's close)"));
+
+(async () => {
+  const b = await chromium.launch();
+  try {
+    console.log("\n[1] the stock page on a computer at Tue 24 Nov 10:50 JST: the chip first among the head's tags, its card, its box a badge's; KEY DATA's daily limits");
+    for (const [what, prefs] of [["1440x900, scrolling", null], ["1440x900, one-screen", { size: "AUTO", compact: true, v: 2 }]]) {
+      const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { prefs });
+      await p.waitForSelector(".mtile.cp.large .badge.lim", { timeout: 8000 }).catch(() => undefined);
+      const h = await p.evaluate(HEAD), k = await p.evaluate(KEY);
+      await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150);
+      const h0 = await p.evaluate(HEAD);
+      const parts = h.chip ? CARD.filter((x) => !h.chip.title?.includes(x)) : CARD;
+      ck(`${what}: the chip "${h.chip?.text}" is first among the head's tags (${h.first}), filled, up; its card holds every part (${parts.length} missing): "${h.chip?.title}"`, !!h.chip && h.chip.text === "LIMIT UP" && /\bbadge lim up\b/.test(h.first ?? "") && parts.length === 0, { chip: h.chip, first: h.first, parts });
+      ck(`${what}: the chip is ${r1(h.chip?.h ?? 0)} px tall, the DELAYED badge beside it ${r1(h.badge?.h ?? 0)} px (within 0.1 px), and whole`, !!h.chip && !!h.badge && Math.abs(h.chip.h - h.badge.h) <= 0.1 && h.chip.whole, { chip: h.chip, badge: h.badge });
+      const dy = (a, b0) => (a && b0 ? Math.abs(a.y - b0.y) + Math.abs(a.x - b0.x) : 99);
+      ck(`${what}: the head is no taller with the chip (${r1(h.vl?.h ?? 0)} px against ${r1(h0.vl?.h ?? 0)}), the price and the change where they stand without it (moved ${r1(dy(h.px, h0.px))} and ${r1(dy(h.ch, h0.ch))} px), the chart at the same top (${r1(h.chart?.y ?? 0)} against ${r1(h0.chart?.y ?? 0)})`,
+        !!h.vl && Math.abs(h.vl.h - h0.vl.h) <= 0.5 && dy(h.px, h0.px) <= 0.5 && dy(h.ch, h0.ch) <= 0.5 && Math.abs(h.chart.y - h0.chart.y) <= 0.5, { vl: [h.vl, h0.vl], px: [h.px, h0.px], ch: [h.ch, h0.ch], chart: [h.chart?.y, h0.chart?.y] });
+      if (!prefs) ck(`${what}: KEY DATA's daily limits on a placed name: "${k.v}" · "${k.src}"`, k.v === "2,487–3,487 JPY" && k.src === "base 2,987 ± 500, close of 20 Nov · JPX · personal use", k);
+      ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[2] WATCHLIST on a computer: the chip after 7203.T's symbol, every row as tall as without it and every figure where it was");
+    for (const [what, prefs] of [["AUTO", null], ["one-screen", { size: "AUTO", compact: true, v: 2 }], ["S", { size: "S", compact: false, v: 2 }], ["XL", { size: "XL", compact: false, v: 2 }]]) {
+      const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { prefs, hash: "#watch" });
+      await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(300);
+      const on = await p.evaluate(ROWS);
+      await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150);
+      const off = await p.evaluate(ROWS);
+      const t = on.find((r) => r.sym === "7203.T"), chips = on.filter((r) => r.chip).map((r) => r.sym);
+      const missing = t?.chip ? ROWCARD.filter((x) => !t.chip.title.includes(x)) : ROWCARD;
+      ck(`${what}: one chip, after 7203.T's symbol ("${t?.chip?.text}", ${chips.join(", ") || "none"}), whole, inside its cell; its card holds the print, the limits and their base, the credit, the delay (${missing.length} missing)`, chips.join() === "7203.T" && t.chip.text === "LIMIT UP" && t.chip.whole && t.chip.r <= t.chip.cell + 0.5 && missing.length === 0, { t, missing });
+      const moved = on.filter((r, i) => !off[i] || Math.abs(r.h - off[i].h) > 0.1 || r.figs.some((f, j) => Math.abs(f[0] - off[i].figs[j][0]) > 0.1 || Math.abs(f[1] - off[i].figs[j][1]) > 0.1)).map((r) => r.sym);
+      const hs = [...new Set(on.map((r) => r.h))].sort((a, c) => a - c);
+      ck(`${what}: every row as tall as without the chip (heights ${hs.join(", ")} px; 7203.T's ${t?.h}) and every figure of every row where it was (${moved.length} moved)`, moved.length === 0 && on.length === off.length && on.length >= 6, { moved, on: on.map((r) => [r.sym, r.h]), off: off.map((r) => [r.sym, r.h]) });
+      if (prefs?.compact) ck(`one-screen: 7203.T's row stays one line: the name gives way ("${t?.name.text}", cut ${t?.name.cut}), the symbol and the chip whole (${t?.symWhole}, ${t?.chip?.whole})`, !!t && t.symWhole && t.chip?.whole && t.h === off.find((r) => r.sym === "7203.T")?.h, t);
+      ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[3] the stock page on a phone: the chip first among the tags, the head at most 19 px taller, nothing cut, its card a tap away");
+    for (const [what, opts] of [["iPhone 13", { ...devices["iPhone 13"] }], ["320x640", { ...devices["iPhone SE"], viewport: { width: 320, height: 640 } }]]) {
+      const { ctx, p, errs } = await open(b, opts);
+      await p.waitForSelector(".mp-hero .badge.lim", { timeout: 8000 }).catch(() => undefined);
+      const h = await p.evaluate(HEAD), k = await p.evaluate(KEY);
+      // what takes a tap on the chip, as e2e/layout-guard.cjs measures it (its ::after reach), and whether that reach lies
+      // over any figure of the head (hit-tested in the middle of each figure's line, as the guard's occlusion probe does)
+      const reach = await p.evaluate(() => {
+        const c = document.querySelector(".mp-hero .badge.lim"); if (!c) return null;
+        const q = c.getBoundingClientRect(), s = getComputedStyle(c, "::after"), px = (v) => parseFloat(v);
+        const L = q.left + px(s.left), R = q.right - px(s.right), T = q.top + px(s.top), B = q.bottom - px(s.bottom);
+        const over = [];
+        const tw = document.createTreeWalker(document.querySelector(".mp-hero"), NodeFilter.SHOW_TEXT);
+        for (let n = tw.nextNode(); n; n = tw.nextNode()) { if (!/\d/.test(n.data) || c.contains(n)) continue; const rg = document.createRange(); rg.selectNodeContents(n);
+          for (const r of rg.getClientRects()) for (const fx of [0.12, 0.5, 0.88]) { const x = r.left + r.width * fx, y = r.top + r.height / 2; if (x >= L && x <= R && y >= T && y <= B) over.push(n.data.trim()); } }
+        // and what is above the chip (the drop-downs over the card): the reach must not lie over them
+        const picks = [...document.querySelectorAll(".mp-picks .pick, .mp-picks select")].map((e) => e.getBoundingClientRect()).filter((r) => r.bottom > T && r.top < B && r.right > L && r.left < R).length;
+        return { w: R - L, h: B - T, over: [...new Set(over)], picks };
+      });
+      await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150);
+      const h0 = await p.evaluate(HEAD);
+      await p.evaluate(() => { const s = document.querySelector("style:last-of-type"); if (s && /badge\.lim/.test(s.textContent)) s.remove(); }); await p.waitForTimeout(150);
+      const grew = (h.chart?.y ?? 0) - (h0.chart?.y ?? 0);
+      ck(`${what}: the chip "${h.chip?.text}" first among the tags (${h.first}), ${r1(h.chip?.h ?? 0)} px tall against the DELAYED badge's ${r1(h.badge?.h ?? 0)} (within 0.1 px), whole and inside the card (${r1(h.chip?.r ?? 0)} <= ${r1(h.tile?.r ?? 0)})`, !!h.chip && /\bbadge lim up\b/.test(h.first ?? "") && Math.abs(h.chip.h - h.badge.h) <= 0.1 && h.chip.whole && h.chip.r <= h.tile.r + 0.5 && h.chip.x >= h.tile.x - 0.5, { chip: h.chip, badge: h.badge, tile: h.tile });
+      const tagsIn = await p.evaluate(() => { const t = document.querySelector(".mp-hero .mtile.cp"), q = t.getBoundingClientRect(); return [...t.querySelectorAll(".tags > *")].every((e) => { const r = e.getBoundingClientRect(); return r.left >= q.left - 0.5 && r.right <= q.right + 0.5; }); });
+      ck(`${what}: every badge and the stamp of the head inside the card (${tagsIn})`, tagsIn, h.tags);
+      ck(`${what}: the head grows ${r1(grew)} px with the chip (at most 19: the price and the chart move down by it), nothing sideways (${await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)})`, grew >= 0 && grew <= 19 && (await p.evaluate(() => document.documentElement.scrollWidth - innerWidth)) <= 0, { grew, vl: [h.vl, h0.vl] });
+      ck(`${what}: what takes a tap on the chip is ${r1(reach?.w ?? 0)} x ${r1(reach?.h ?? 0)} px (44 x 44 or more), over no figure (${reach?.over.join(", ") || "none"}) and no drop-down (${reach?.picks})`, !!reach && reach.w >= 43.5 && reach.h >= 43.5 && reach.over.length === 0 && reach.picks === 0, reach);
+      if (h.chip) { await p.locator(".mp-hero .badge.lim").click(); await p.waitForSelector("#lim-card", { timeout: 5000 }).catch(() => undefined); }
+      const card = await p.evaluate(() => { const s = document.getElementById("lim-card"); return s ? { text: s.textContent, ox: s.scrollWidth - s.clientWidth } : null; });
+      const missing = card ? CARD.filter((x) => !card.text.includes(x)) : CARD;
+      ck(`${what}: a tap on the chip opens its card with every part (${missing.length} missing), ストップ高 in it`, !!card && missing.length === 0 && card.text.includes("ストップ高"), { card, missing });
+      await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+      ck(`${what}: Key data's daily limits: "${k.v}" · "${k.src}"`, k.v === "2,487–3,487 JPY" && k.src === "base 2,987 ± 500, close of 20 Nov · JPX · personal use", k);
+      // WATCHLIST: the plan's fallback (under the price does not measure in at 320 px): no chip in the rows, which keep
+      // their height; the row opens the stock page, whose head carries it
+      await p.goto(MOCK + "#watch", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(400);
+      const wl = await p.evaluate(() => ({ chips: document.querySelectorAll(".mp-row .badge.lim").length, rows: [...document.querySelectorAll(".mp-row.starred")].map((r) => Math.round(r.getBoundingClientRect().height)), st: [...document.querySelectorAll(".mp-row.starred .mp-st")].every((s) => s.scrollWidth <= s.clientWidth + 1) }));
+      ck(`${what}: WATCHLIST's lines carry no chip (the plan's fallback), keep their height (${[...new Set(wl.rows)].join(", ")} px) and their as-of whole`, wl.chips === 0 && wl.rows.every((x) => x >= 50 && x <= 52) && wl.st, wl);
+      ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[3b] the classic phone layout (the computer's pages on a phone): the chip in the stock page's head, at most one line more; WATCHLIST's rows without it, as tall as before");
+    for (const [what, opts] of [["iPhone 13", { ...devices["iPhone 13"] }], ["320x640", { ...devices["iPhone SE"], viewport: { width: 320, height: 640 } }]]) {
+      const { ctx, p, errs } = await open(b, opts, { hash: "?phone=old#asset/7203.T" });
+      await p.waitForSelector(".mtile.cp.large .badge.lim", { timeout: 8000 }).catch(() => undefined);
+      const h = await p.evaluate(HEAD); await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150); const h0 = await p.evaluate(HEAD);
+      const grew = (h.chart?.y ?? 0) - (h0.chart?.y ?? 0), ox = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+      ck(`${what}: the chip first among the head's tags (${h.first}), whole and inside the tile, the head at most one line taller (${r1(grew)} px), nothing sideways (${ox})`, !!h.chip && /\bbadge lim up\b/.test(h.first ?? "") && h.chip.whole && h.chip.r <= h.tile.r + 0.5 && grew >= 0 && grew <= 16 && ox <= 0, { chip: h.chip, grew, ox });
+      await p.goto(MOCK + "?phone=old#watch", { waitUntil: "networkidle" }); await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(400);
+      const wl = await p.evaluate(ROWS);
+      ck(`${what}: WATCHLIST's rows carry no chip on a phone's screen (${wl.filter((r) => r.chip).length}); 7203.T's row ${wl.find((r) => r.sym === "7203.T")?.h} px`, wl.length >= 6 && wl.every((r) => !r.chip), wl.map((r) => [r.sym, r.h]));
+      ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[4] the next print off the limit; names that never show one; a close at the limit; limits not known today");
+    {
+      // 10:59:57 JST: the print of 10:39:57 is at the limit; past 11:00 the next print (10:40) is off it
+      const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { at: "2026-11-24T01:59:57Z", hash: "#watch" });
+      await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(200);
+      const before = await p.evaluate(() => { const tr = [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')].find((x) => x.querySelector("td.nm .mut")?.textContent === "7203.T"); return { chip: !!tr?.querySelector(".badge.lim"), last: tr?.children[3].textContent, as: tr?.querySelector("td.asof")?.textContent }; });
+      await p.waitForFunction(() => Date.now() >= Date.parse("2026-11-24T02:00:01Z"), null, { timeout: 15000 });
+      // the next answer (the local copy's list is asked again when the tab is opened again): the next print
+      await p.evaluate(() => { location.hash = "#market"; }); await p.waitForTimeout(400); await p.evaluate(() => { location.hash = "#watch"; });
+      await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(500);
+      const after = await p.evaluate(() => { const tr = [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')].find((x) => x.querySelector("td.nm .mut")?.textContent === "7203.T"); return { chip: !!tr?.querySelector(".badge.lim"), last: tr?.children[3].textContent, as: tr?.querySelector("td.asof")?.textContent, nvda: !![...document.querySelectorAll('.panel[data-k="wl"] tbody tr')].find((x) => x.querySelector("td.nm .mut")?.textContent === "NVDA")?.querySelector(".badge.lim") }; });
+      ck(`WATCHLIST: at the print of 10:39 JST 7203.T is at its limit (${before.last} at ${before.as}, chip ${before.chip}); the next print, 10:40 JST, read when the tab is opened again, is off it and the chip goes (${after.last} at ${after.as}, chip ${after.chip}); NVDA never (${after.nvda})`, before.chip && before.last === "3,487" && !after.chip && after.last !== "3,487" && after.as !== before.as && !after.nvda, { before, after });
+      ck("no page errors", errs.length === 0, errs); await ctx.close();
+    }
+    for (const [what, at, sym, want] of [["the page's next print, 10:40 JST", "2026-11-24T02:00:30Z", "7203.T", "off"], ["NVDA", AT, "NVDA", "none"], ["the ETF 1306.T", AT, "1306.T", "none"], ["a session closed at its limit, read at 16:10 JST", "2026-11-24T07:10:00Z", "7203.T", "closed"], ["7182.T (its session before ended at 14:52 JST)", AT, "7182.T", "unknown"]]) {
+      const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { at, hash: `#asset/${sym}` });
+      await p.waitForFunction(() => document.querySelector(".asof .st")?.textContent, null, { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(300);
+      const h = await p.evaluate(HEAD), k = await p.evaluate(KEY);
+      const ok = want === "off" ? !h.chip && k.v === "2,487–3,487 JPY" : want === "none" ? !h.chip && k.v === null : want === "closed" ? !!h.chip && h.chip.title.startsWith("closed at LIMIT UP (ストップ高) · 24 Nov · last 3,487 JPY at 14:30 SGT (15:30 JST)") : !h.chip && k.v === "not known today" && /closing auction/.test(k.src ?? "");
+      ck(`${what}: ${want === "off" ? "no chip, the day's limits still in KEY DATA" : want === "none" ? "no chip and no daily limits" : want === "closed" ? "the chip, its card \"closed at LIMIT UP · 24 Nov\"" : "no chip; KEY DATA says why the limits are not known"} (chip ${h.chip ? `"${h.chip.title?.slice(0, 90)}…"` : "none"}; KEY DATA "${k.v}" · "${k.src}")`, ok, { chip: h.chip, k });
+      ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[5] the switch: off (as on the live site outside the preview list) nothing of it is drawn and the local copy's figures are its own; on, Help's paragraph");
+    for (const on of [false, true]) {
+      const { ctx, p, errs } = await open(b, { viewport: { width: 1440, height: 900 } }, { on });
+      await p.waitForFunction(() => document.querySelector(".asof .st")?.textContent, null, { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(300);
+      const page = await p.evaluate(() => ({ chips: document.querySelectorAll(".badge.lim").length, line: !!document.getElementById("st-limits"), px: document.querySelector(".mtile.cp.large .px")?.textContent }));
+      await p.goto(MOCK + "#watch", { waitUntil: "networkidle" }); await p.waitForSelector('.panel[data-k="wl"] tbody tr'); await p.waitForTimeout(300);
+      const wl = await p.evaluate(() => { const tr = [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')].find((x) => x.querySelector("td.nm .mut")?.textContent === "7203.T"); return { chips: document.querySelectorAll(".badge.lim").length, last: tr?.children[3].textContent }; });
+      await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
+      const help = await p.evaluate(() => { const dt = [...document.querySelectorAll(".helpbox dt")].find((x) => x.textContent === "LIMIT UP · LIMIT DOWN"); return dt ? dt.nextElementSibling.textContent : null; });
+      if (!on) ck(`off: no chip, no daily limits line, no Help paragraph (${page.chips + wl.chips} chips, line ${page.line}, Help ${!!help}); the stand-in figures are the local copy's own (7203.T's page ${page.px}, its WATCHLIST row ${wl.last})`, page.chips + wl.chips === 0 && !page.line && !help && wl.last === "3,121" && page.px !== "3,487", { page, wl, help });
+      else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is, its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)), help);
+      ck(`${on ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+  } finally { await b.close(); }
+  console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed");
+  process.exit(fails ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

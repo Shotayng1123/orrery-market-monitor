@@ -59,7 +59,8 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             src/lib/pf/ is a copy of the server's engine (supabase/functions/_shared/pf/), written by
             `node tools/sync-pf.cjs` from web/ and never edited by hand; the logic checks fail when the two differ.
             src/lib/rules/ is written the same way from supabase/functions/_shared/rules/: Tokyo's daily price limits
-            (pricelimit.ts, since 24 Nov 2026), which no screen uses yet; limitrow.ts there, which reads the server's
+            (pricelimit.ts, since 24 Nov 2026), which the page runs only for the local copy's stand-in rows of the
+            LIMIT UP / LIMIT DOWN chip (src/lib/limit.ts, since L-3); limitrow.ts there, which reads the server's
             rows for that rule (since L-2), is the server's alone and is not copied.
 supabase/   migrations/ and functions/ (tick, daily, api), cron.sql.
 jobs/       TypeScript scripts for GitHub Actions.
@@ -160,13 +161,21 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,584 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,644 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, and slice L-3's new suite `limit-chip` (60)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
   booked close by that session's date otherwise, on a computer, a phone and in the Home Screen frame; the window, or the day of a figure that is not today's, under every phone change; σ never shown as Σ; headed tables; an older server's answer still read), one
   format (`one-format`: USD/JPY with the same decimals in nine places on both layouts, a yield's level in "%", no
   "11/19", "16-Nov-26", "2026-11-19" or "−0.0" on any screen or tooltip, the glossary's words alike on both layouts), the
+  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, since L-3: at a set clock where the stand-in 7203.T trades
+  at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and on two
+  phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base, the source and the
+  delay, its box a badge's within 0.1 px, the head no taller on a computer and at most 19 px taller on a phone, nothing
+  cut at 320 px, a tap on it and its 44-px reach over no figure; the same head in the classic phone layout, at most one
+  line taller; on WATCHLIST after the symbol, every row as tall and every figure where it was at AUTO, one-screen, S
+  and XL, and on a phone's screen, in either layout, no chip in a line; the next print off the limit; NVDA and 1306.T
+  never; a close at the limit; limits not known; the switch off as on the live site), the
   stock page (chart marks, performance, statements; its NEWS of headlines and alerts, the document behind each
   statements column, big moves in their sign's colours, a move opened on the phone's chart, a tap on a phone chart,
   5Y and 10Y, the two-column page and a server from before NEWS), an instrument's page (`instrument-pages`: a pair, two
@@ -394,8 +403,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 57 suites and 3,539 checks of P-2.1, the Home Screen
-  frame and slice 11 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
+  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,644 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1 and L-3 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
   since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
   120 to 129 s and slice 11's new suite, `tour`, 85 to 88 s; the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
@@ -507,8 +516,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   a print and a booked close are set against), and the widths the browser jobs print (section [AM]: `web/e2e/widths.cjs`
   run as a job runs it, over records written as `run.cjs` writes them, and its step after the run in each of
   `deploy-web`'s four browser jobs, which never fails the job), and Tokyo's daily price limits (section [AO], since 24 Nov
-  2026; `_shared/rules/pricelimit.ts`, which no screen uses yet: JPX's 34 bands as `pf_jpx` printed them, every one read
-  twice since its compare run 45324389607 of 24 Nov 2026, and every
+  2026; `_shared/rules/pricelimit.ts`: JPX's 34 bands as `pf_jpx` printed them, every one read twice since its compare
+  run 45324389607 of 24 Nov 2026, and every
   band's edge, the worked bases, a print at a limit, one tick inside it and each reason for no chip, the page's copy,
   and `pf_jpx`'s compare run), and the limit chip's inputs on the server (section [AP], since L-2,
   `_shared/rules/limitrow.ts`: the session before a row's quote kept with each new session's quote, the run from the
@@ -950,6 +959,24 @@ and the probes of Yahoo read on.
 | Fiscal year end, accounting standard, annual report (Tokyo) | The latest 有価証券報告書 in EDINET DB's answer |
 | News: headlines and alerts naming the stock (since 2026-11-20) | The Monitor's own tables: headlines from the publishers' feeds on NEWS whose companies include the stock, and the Monitor's alerts on it, over 90 days |
 | Big moves and why (companies of 1tn yen / 10bn US dollars and above) | From the bars (`_shared/bigmoves.ts`): a day of 10% or more, and the peaks and bottoms of the closes (large circles: turns of 15%; small circles: turns of 10%; the circles and dots: a peak red, a bottom green; the figures in their sign's colour). Each reason from a web search by the `move-causes` job, kept only with the reports behind it |
+
+### The LIMIT UP / LIMIT DOWN chip (since 2026-11-24, behind its switch)
+
+A Tokyo stock whose last trade is at its daily price limit (ストップ高, ストップ安; JPX's Daily Price Limits page, read 21 Nov
+2026 and again 24 Nov 2026, personal use) carries a filled chip: first among the badges of its page's head, and after
+its symbol on a computer's WATCHLIST. Its card, the tooltip (a tap on a phone), gives the print, its time in SGT and
+JST, since when the page's one-minute bars have stood there, the day's limits and their base, and the delay. KEY DATA
+gives every Nikkei 225 or TOPIX stock's daily limits, or why they are not known that day. The page draws what the
+server sends (`lim` and `limits`, supabase/README.md "The limit chip's inputs") and works out only the words
+(`web/src/lib/limit.ts`, `components/LimitChip.tsx`). On a phone's screen WATCHLIST's lines carry no chip, in either
+phone layout: under the price it would make the line 2.4 px taller and, at 320 px, cut its "7203.T · close 24 Nov" to
+81 of its 118 px, and after the symbol in the classic layout it took the row a line more; the line opens the stock
+page, which carries it. Its switch, `LIMIT_CHIP_FOR_EVERYONE` in `web/src/lib/limit.ts`, is false: the chip,
+KEY DATA's line and Help's paragraph are drawn only for an account in the paper book's preview list (the repository
+secret `PF_PREVIEW_EMAILS`), as the Home Screen app's frame is; everyone else sees the page as before. The local copy
+draws them with `om_limit` = "1" in the browser's storage (or a development server started with `VITE_DEV_LIMIT=1`,
+where `om_limit` = "0" turns them off), and with `om_mock_now` set it puts in a stand-in limit day
+(7203.T at its upper limit from 10:12 to 10:39 JST and from 15:00 to the close; `web/src/lib/mock.ts`).
 
 ### An instrument's page (`#asset/USDJPY%3DX`, `#asset/JGB10Y`, `#asset/GC%3DF` …, since 2026-11-20)
 

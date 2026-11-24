@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DN, FLAT, fmtVol, SigmaChart, UP, type ChartMark, type SigmaWindow } from "./SigmaChart";
 import { useApi, DEV_MOCK } from "../lib/useApi";
 import type { Series, TableRow } from "../lib/types";
@@ -34,8 +34,9 @@ function sessionWindow(points: Array<{ t: number }>): number {
 const WIN_LABEL: Record<SigmaWindow, string> = { m1: "1M", m12: "12M", m36: "36M" };
 /** `focus`: a mark to open on the chart (its day, `t`), each new `n` once: a big move tapped in the phone's list
  *  (A-25). `link`: the title opens the instrument's own page, in the teal of everything that opens something (the
- *  designer's D-15 and B-23: the tiles of MARKETS and RATES & FX). */
-export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wide", axes = false, volume = false, marks, chartHeight = 150, focus, link = false }: { row: TableRow; period: ChartPeriod; tick: number; sigmaWindow?: SigmaWindow; shape?: "wide" | "square" | "large"; axes?: boolean; volume?: boolean; marks?: ChartMark[]; chartHeight?: number /* the "wide" shape's chart, in px */; focus?: { t: number; n: number } | null; link?: boolean }) {
+ *  designer's D-15 and B-23: the tiles of MARKETS and RATES & FX). `lead`: what goes first among the tags, before the
+ *  badges (a stock page's LIMIT UP / LIMIT DOWN chip, slice L-3). */
+export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wide", axes = false, volume = false, marks, chartHeight = 150, focus, link = false, lead }: { row: TableRow; period: ChartPeriod; tick: number; sigmaWindow?: SigmaWindow; shape?: "wide" | "square" | "large"; axes?: boolean; volume?: boolean; marks?: ChartMark[]; chartHeight?: number /* the "wide" shape's chart, in px */; focus?: { t: number; n: number } | null; link?: boolean; lead?: ReactNode }) {
   // The tile's price and change come from the table row, refreshed every minute. The line itself is refetched
   // as often as its bars change: one-minute bars every minute, 15-minute and hourly bars every five minutes,
   // daily closes every quarter of an hour (a full history per tile per minute is megabytes of traffic an hour).
@@ -106,6 +107,7 @@ export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wi
       <div className="vl">
         <span className="px"><Flash value={row.last}>{lvl(row.last)}</Flash></span>
         <span className="tags">
+          {lead}
           {row.proxyFor && <span className="badge proxy" title={`${row.name} stands in for ${row.proxyFor}`}>PROXY</span>}
           {live && m && m.delayMin > 0 && <span className="badge delay" title={`${m.name} feed is delayed about ${m.delayMin} minutes`}>{delayed(m.delayMin, true)}</span>}
           {DEV_MOCK && <span className="badge est">MOCK</span>}

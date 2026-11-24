@@ -99,6 +99,7 @@ const SUITES = [
   { name: "letter-placement", needs: [] },
   { name: "pf-preview", needs: ["mock"] },
   { name: "phone-frame", needs: ["mock", "gate"] },
+  { name: "limit-chip", needs: ["mock"] },
 ];
 // The publish's browser checks run on GitHub in two parts, each with its own 30-minute limit (deploy-web.yml; since
 // slice 8 each part in both letter placements, four jobs): at the fixes after the final review of pull request #50

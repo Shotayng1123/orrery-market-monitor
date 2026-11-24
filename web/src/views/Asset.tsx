@@ -16,6 +16,8 @@ import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
 import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
+import { LimitChip, LimitsValue, useStockLimit } from "../components/LimitChip";
+import { LIMIT_SOURCE } from "../lib/rules/pricelimit";
 import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveParts, moveRule, noDocWhy, periodDoc, siteOf, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
 import { fmtResultsDate, resultsTip, resultsWords } from "../lib/results";
 import { AssetViewLegacy, stockMarketOf } from "./AssetLegacy";
@@ -137,6 +139,8 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const [view, setView] = useState<"annual" | "quarterly">("annual");
   const [even, setEven] = useState(false);   // the two columns end together: NEWS says so once it has fitted (StockNews `fit`)
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));   // the figures every five minutes; the chart refreshes each minute
+  // the limit chip and KEY DATA's daily limits (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
+  const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
   if (a.error === "unknown action") return <AssetViewLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   if (!symbol) return <Panel no="01" title="ASSET" span={12}><Empty title="No symbol">Use the search box at the top right.</Empty></Panel>;
@@ -167,7 +171,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
       <div className="pcols" data-even={even && feed ? "" : undefined} data-page="stock" data-screen={term ? scr : undefined}>
         <div className="pcol w8">
           {on("chart") && <Panel no={no("chart")} k="st-chart" title={d.name.toUpperCase()} span={8} aux={<StockLine d={d} />} auxDrop>
-            <div className="bigwrap"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} /></div>
+            <div className="bigwrap"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} lead={lm.lim ? <LimitChip lim={lm.lim} baseDay={lm.limits?.baseDay} since={lm.since} /> : undefined} /></div>
           </Panel>}
           {on("perf") && <Panel no={no("perf")} k="st-perf" title={bms.length ? `PERFORMANCE VS ${title.toUpperCase()}` : "PERFORMANCE"} span={8} aux="price change, dividends not included">
             <table className="secT perfT" id="st-perf">
@@ -215,6 +219,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
             <table className="secT kvT" id="st-key"><tbody>
               <KV k="Previous close · open">{fmtNum(d.prevClose, dec)} · {fmtNum(d.open, dec)}</KV>
               <KV k="Day's range">{fmtNum(d.low, dec)} – {fmtNum(d.high, dec)}</KV>
+              {lm.limits && <KV k="Daily limits" title={LIMIT_SOURCE} cls="wv"><LimitsValue limits={lm.limits} /></KV>}
               <KV k="Shares outstanding" title={[d.shares.source, d.shares.asOf ? `as of ${fmtDate(d.shares.asOf)}` : null, d.shares.treasury != null ? `of which treasury shares ${fmtCount(d.shares.treasury)}` : null].filter(Boolean).join(" · ")}>{fmtCount(d.shares.outstanding)}</KV>
               <KV k="Diluted shares" title={d.shares.dilutedNote ?? undefined}>{fmtCount(d.shares.diluted)}</KV>
               <KV k={avgVolume(60)} title="Average daily volume over the 60 sessions before the latest">{fmtCount(d.turnover.d60.shares)}</KV>
