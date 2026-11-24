@@ -2205,3 +2205,9 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
 .badge.lim.tap::after{content:"";position:absolute;left:-4px;right:-4px;top:-21px;bottom:-6px}
 .badge.lim.tap:focus{outline:none}
 .badge.lim.tap:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+/* the chart keeps its height beside the chip (check/L3/verify-ship.md S-1 and S-2): where the chip puts a page's tags on
+   one more line, the tile grows by it, instead of the chart giving it where the tile's height is set by the screen (the
+   Home Screen frame's and the phone layout's clamp, the classic phone layout's least 260 px). --lead-x is what the chip
+   adds to the head, measured by ChartPanel in the tile's own px; 0 where the tags keep their lines (every computer) */
+.mtile.cp.large.lead{min-height:calc(260px + var(--lead-x,0px))}
+.mp-hero .mtile.cp.large.lead{min-height:calc(clamp(410px,58vh,540px) + var(--lead-x,0px))}

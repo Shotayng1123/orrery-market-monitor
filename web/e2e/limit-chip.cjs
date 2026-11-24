@@ -6,10 +6,11 @@
 // KEY DATA's "Daily limits" line and WATCHLIST's chip went back to the live site's form after a second B each (BRIEF
 // rule 16; check/L3/reverify.md, R-1 and R-2) and return as slices of their own: until then the switch changes neither,
 // though the answers carry what they would draw ([1b], [2]).
-//   [1] the stock page on a computer, scrolling and one-screen, at Tue 24 Nov 10:50 JST (the print of 10:30): the chip
-//       first among the head's tags, its card with every part of the plan's §1 (ストップ高, the print in SGT and JST,
-//       "since" from the page's one-minute bars, the limits and their base with its close's date, JPX's credit, the
-//       delay, no bid shown), its height a badge's within 0.1 px, the head no taller and its figures unmoved
+//   [1] the stock page on a computer, scrolling and one-screen at 1440x900 and scrolling at 1280x720, at Tue 24 Nov
+//       10:50 JST (the print of 10:30): the chip first among the head's tags, its card with every part of the plan's §1
+//       (ストップ高, the print in SGT and JST, "since" from the page's one-minute bars, the limits and their base with its
+//       close's date, JPX's credit, the delay, no bid shown), its height a badge's within 0.1 px, the head no taller,
+//       its figures unmoved and the chart as tall
 //   [1b] KEY DATA with the switch on as with it off (the live site's), though the stock answers carry the day's limits
 //       (`limits`) and 7203.T's `lim`: no "Daily limits" row; for 6758.T (limits known) and 7182.T (not known) every
 //       row's words and box, the panel's, the page's height and NEWS's place the same; for 7203.T, whose figures are
@@ -24,6 +25,12 @@
 //   [3] the stock page on a phone (iPhone 13, 320 px): the chip first among the tags, the head at most 19 px taller,
 //       nothing cut or sideways, a tap on it opens its card; its reach 44 px and over no figure
 //   [3b] the classic phone layout: the chip in the head, at most one line more, a tap on it opens its card (PM A's B-2)
+//   [3c] the stock page's chart as tall as with the switch off (the live site's page), within 2 px, wherever the chip
+//       shows on a phone's screen: the Home Screen frame at 430x932, 393x852, 390x844, 375x667 and 320x568, the phone
+//       layout and the classic one on iPhone 13 and at 320 px, at the limit (10:50 JST) and closed at it (08:50 JST); the
+//       head a line taller only where the chip takes it to another line, nothing outside the tile or sideways, and the
+//       same rows, cards and tiles whole in the first view (check/L3/verify-ship.md S-1 and S-2: the chart gave the frame
+//       19 px and the classic layout 13.2 px, where the screen sets the tile's height)
 //   [4] the next print off the limit removes it (the page opened again at the print of 10:40 JST); NVDA and the ETF
 //       1306.T never show one; a session closed at its limit reads "closed at LIMIT UP · 24 Nov"; 7182.T, whose limits
 //       are not known (its session before ended before the closing auction), none
@@ -39,9 +46,18 @@ const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST: the pri
 const HIDE = ".badge.lim{display:none!important}";
 const r1 = (x) => Math.round(x * 10) / 10;
 const j = (x) => JSON.stringify(x);
-async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T" } = {}) {
+// `home`: opened from the Home Screen (navigator.standalone and display-mode standalone, as e2e/phone-frame.cjs stands
+// them in) by an account in the frame's preview list (om_paper = "preview"), which draws the page in the frame
+async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T", home = false } = {}) {
   const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
-  await ctx.addInitScript(([at, on, prefs]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); } catch {} }, [at, on, prefs]);
+  await ctx.addInitScript(([at, on, prefs, home]) => {
+    try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", home ? "preview" : "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); } catch {}
+    if (home) {
+      Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+      const mm = window.matchMedia.bind(window);
+      window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; };
+    }
+  }, [at, on, prefs, home]);
   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(MOCK + hash, { waitUntil: "networkidle" });
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700);
@@ -55,7 +71,22 @@ const HEAD = () => {
   const inBox = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const t = rg.getBoundingClientRect(), q = e.getBoundingClientRect(); return t.left >= q.left - 0.5 && t.right <= q.right + 0.5; };
   const vl = tile?.querySelector(".vl"), px = tile?.querySelector(".px"), ch = tile?.querySelector(".ch .chv");
   return { first: tags?.firstElementChild?.className ?? null, chip: chip ? { text: chip.textContent, title: chip.getAttribute("title"), cls: chip.className, ...R(chip), whole: inBox(chip) } : null,
-    badge: R(tags?.querySelector(".badge.delay")), vl: R(vl), px: R(px), pxText: px?.textContent ?? null, ch: R(ch), chart: R(tile?.querySelector(".chartbox, .uplot")), tags: R(tags), tile: R(tile) };
+    badge: R(tags?.querySelector(".badge.delay")), vl: R(vl), px: R(px), pxText: px?.textContent ?? null, ch: R(ch), chart: R(tile?.querySelector(".chartbox, .uplot")), canvas: R(tile?.querySelector(".uplot canvas")), tags: R(tags), tile: R(tile) };
+};
+// the stock page's chart and its head: the chart's own height (uPlot's canvas), the head's, how many lines the head's
+// price and tags take (a part starts a line when it stands below every part of the line before it), any of them outside
+// the tile, the page's width; and the rows, cards and tiles whole in the first view (in the Home Screen frame the page's
+// own scroller, else the window above a fixed tab bar)
+const CHART = () => {
+  const tile = document.querySelector(".mtile.cp.large"), vl = tile?.querySelector(".vl"), tags = tile?.querySelector(".tags"), canvas = tile?.querySelector(".uplot canvas");
+  const parts = vl ? [vl.querySelector(".px"), ...(tags ? tags.children : [])].filter((e) => e && e.getBoundingClientRect().height > 0) : [];
+  let lines = 0, bottom = -Infinity;
+  for (const r of parts.map((e) => e.getBoundingClientRect()).sort((a, c) => a.top - c.top)) { if (r.top >= bottom - 0.5) { lines++; bottom = r.bottom; } else bottom = Math.max(bottom, r.bottom); }
+  const t = tile?.getBoundingClientRect(), out = t ? parts.filter((e) => { const q = e.getBoundingClientRect(); return q.left < t.left - 0.5 || q.right > t.right + 0.5; }).map((e) => e.textContent) : ["no tile"];
+  const frame = document.documentElement.classList.contains("pframe"), sc = document.getElementById("pscroll"), nav = document.getElementById("pnav");
+  const top = frame ? sc.getBoundingClientRect().top : 0, foot = frame ? sc.getBoundingClientRect().bottom : nav && getComputedStyle(nav).position === "fixed" && nav.getBoundingClientRect().height > 0 ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight;
+  const whole = [...document.querySelectorAll("tr, .mp-card, .mp-note, .panel, .mtile, .mp-row")].filter((e) => { const q = e.getBoundingClientRect(); return q.height > 0 && q.top >= top - 0.5 && q.bottom <= foot + 0.5; }).map((e) => `${e.tagName.toLowerCase()}.${e.classList[0] ?? ""}${e.dataset.k ? `[${e.dataset.k}]` : ""}`);
+  return { chip: !!tags?.querySelector(".badge.lim"), first: tags?.firstElementChild?.className ?? null, canvas: canvas ? canvas.getBoundingClientRect().height : null, head: vl ? vl.getBoundingClientRect().height : null, lines, out, docW: document.documentElement.scrollWidth, frame, whole };
 };
 // KEY DATA (#st-key: the computer's table and the classic layout's, or the phone's card): each row's label (its words
 // above any line under it), its words, its box and its cells'; whether any part of a "Daily limits" line is drawn; the
@@ -89,10 +120,11 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
 (async () => {
   const b = await chromium.launch();
   try {
-    console.log("\n[1] the stock page on a computer at Tue 24 Nov 10:50 JST: the chip first among the head's tags, its card, its box a badge's");
-    for (const [what, prefs] of [["1440x900, scrolling", null], ["1440x900, one-screen", ONE]]) {
-      const { ctx, p, errs } = await open(b, C1440, { prefs });
+    console.log("\n[1] the stock page on a computer at Tue 24 Nov 10:50 JST: the chip first among the head's tags, its card, its box a badge's, the head and the chart as without it");
+    for (const [what, opts, prefs] of [["1440x900, scrolling", C1440, null], ["1440x900, one-screen", C1440, ONE], ["1280x720, scrolling", C1280, null]]) {
+      const { ctx, p, errs } = await open(b, opts, { prefs });
       await p.waitForSelector(".mtile.cp.large .badge.lim", { timeout: 8000 }).catch(() => undefined);
+      await p.waitForSelector(".mtile.cp.large .uplot canvas", { timeout: 8000 }).catch(() => undefined);
       const h = await p.evaluate(HEAD);
       await p.addStyleTag({ content: HIDE }); await p.waitForTimeout(150);
       const h0 = await p.evaluate(HEAD);
@@ -100,8 +132,8 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       ck(`${what}: the chip "${h.chip?.text}" is first among the head's tags (${h.first}), filled, up; its card holds every part (${parts.length} missing): "${h.chip?.title}"`, !!h.chip && h.chip.text === "LIMIT UP" && /\bbadge lim up\b/.test(h.first ?? "") && parts.length === 0, { chip: h.chip, first: h.first, parts });
       ck(`${what}: the chip is ${r1(h.chip?.h ?? 0)} px tall, the DELAYED badge beside it ${r1(h.badge?.h ?? 0)} px (within 0.1 px), and whole`, !!h.chip && !!h.badge && Math.abs(h.chip.h - h.badge.h) <= 0.1 && h.chip.whole, { chip: h.chip, badge: h.badge });
       const dy = (a, b0) => (a && b0 ? Math.abs(a.y - b0.y) + Math.abs(a.x - b0.x) : 99);
-      ck(`${what}: the head is no taller with the chip (${r1(h.vl?.h ?? 0)} px against ${r1(h0.vl?.h ?? 0)}), the price and the change where they stand without it (moved ${r1(dy(h.px, h0.px))} and ${r1(dy(h.ch, h0.ch))} px), the chart at the same top (${r1(h.chart?.y ?? 0)} against ${r1(h0.chart?.y ?? 0)})`,
-        !!h.vl && Math.abs(h.vl.h - h0.vl.h) <= 0.5 && dy(h.px, h0.px) <= 0.5 && dy(h.ch, h0.ch) <= 0.5 && Math.abs(h.chart.y - h0.chart.y) <= 0.5, { vl: [h.vl, h0.vl], px: [h.px, h0.px], ch: [h.ch, h0.ch], chart: [h.chart?.y, h0.chart?.y] });
+      ck(`${what}: the head is no taller with the chip (${r1(h.vl?.h ?? 0)} px against ${r1(h0.vl?.h ?? 0)}), the price and the change where they stand without it (moved ${r1(dy(h.px, h0.px))} and ${r1(dy(h.ch, h0.ch))} px), the chart at the same top (${r1(h.chart?.y ?? 0)} against ${r1(h0.chart?.y ?? 0)}) and as tall (${r1(h.canvas?.h ?? 0)} against ${r1(h0.canvas?.h ?? 0)})`,
+        !!h.vl && Math.abs(h.vl.h - h0.vl.h) <= 0.5 && dy(h.px, h0.px) <= 0.5 && dy(h.ch, h0.ch) <= 0.5 && Math.abs(h.chart.y - h0.chart.y) <= 0.5 && !!h.canvas && !!h0.canvas && Math.abs(h.canvas.h - h0.canvas.h) <= 0.5, { vl: [h.vl, h0.vl], px: [h.px, h0.px], ch: [h.ch, h0.ch], chart: [h.chart?.y, h0.chart?.y], canvas: [h.canvas, h0.canvas] });
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
     }
 
@@ -206,6 +238,25 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       ck(`${what}: a tap on the chip opens its card with every part (${missing.length} missing), ストップ高 in it`, !!card && missing.length === 0 && card.includes("ストップ高"), { card, missing });
       await p.keyboard.press("Escape"); await p.waitForTimeout(200);
       ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+
+    console.log("\n[3c] the stock page's chart as tall as with the switch off (the live site's page) wherever the chip shows on a phone's screen, at the limit and closed at it; the head a line taller only where the chip takes it to another line");
+    const FRAME = (w, h, dev = devices["iPhone 13"]) => [`the Home Screen frame, ${w}x${h}`, { ...dev, viewport: { width: w, height: h } }, "", true];
+    const CLOCKS = [["at the limit, 10:50 JST", AT], ["closed at it, 08:50 JST", "2026-11-23T23:50:00Z"]];
+    for (const [what, opts, q, home] of [FRAME(430, 932), FRAME(393, 852, devices["iPhone 15 Pro"]), FRAME(390, 844), FRAME(375, 667), FRAME(320, 568), ["the phone layout, iPhone 13", PHONE, "", false], ["the phone layout, 320x640", P320, "", false], ["the classic layout, iPhone 13", PHONE, "?phone=old", false], ["the classic layout, 320x640", P320, "?phone=old", false]]) {
+      // the switch on and off side by side, at the same size, at both clocks
+      const got = await Promise.all(CLOCKS.flatMap(([, at]) => [true, false].map(async (sw) => {
+        const { ctx, p, errs } = await open(b, opts, { at, on: sw, home, hash: `${q}#asset/7203.T` });
+        await p.waitForSelector(".mtile.cp.large .uplot canvas", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
+        const m = await p.evaluate(CHART).catch((e) => ({ error: String(e) })); await ctx.close(); return { ...m, errs };
+      })));
+      for (const [k, [when]] of CLOCKS.entries()) {
+        const on = got[2 * k], off = got[2 * k + 1], grew = (on.head ?? 0) - (off.head ?? 0), more = on.lines - off.lines;
+        ck(`${what}, ${when}: with the chip (${on.first}) the chart is ${r1(on.canvas ?? 0)} px tall, ${r1(off.canvas ?? 0)} with the switch off (within 2 px: ${r1((on.canvas ?? 0) - (off.canvas ?? 0))})`,
+          on.chip && /\bbadge lim\b/.test(on.first ?? "") && !off.chip && on.canvas > 0 && off.canvas > 0 && Math.abs(on.canvas - off.canvas) <= 2, { on, off });
+        ck(`${what}, ${when}: the head ${r1(grew)} px taller (${off.lines} lines of price and tags, ${on.lines} with the chip: at most one line more, 19 px, and none where the lines stay), nothing outside the tile (${on.out?.length}) or sideways (${on.docW} against ${off.docW}), the same ${off.whole?.length} rows, cards and tiles whole in the first view (${on.whole?.length}), ${home ? "in the frame" : "the window scrolling"} (${on.frame}/${off.frame}), no page errors`,
+          grew >= -0.5 && grew <= 19.05 && more >= 0 && more <= 1 && (more > 0 || Math.abs(grew) <= 0.5) && on.out?.length === 0 && on.docW <= off.docW && j(on.whole) === j(off.whole) && on.frame === home && off.frame === home && on.errs.length === 0 && off.errs.length === 0, { grew, lines: [off.lines, on.lines], out: on.out, docW: [on.docW, off.docW], whole: [on.whole, off.whole], frame: [on.frame, off.frame], errs: [on.errs, off.errs], error: on.error ?? off.error });
+      }
     }
 
     console.log("\n[4] the next print off the limit; names that never show one; a close at the limit; limits not known today");

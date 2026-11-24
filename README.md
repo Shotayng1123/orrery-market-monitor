@@ -162,7 +162,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,704 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, and slice L-3's new suite `limit-chip` (120)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,744 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, and slice L-3's new suite `limit-chip` (160)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -172,9 +172,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, since L-3: at a set clock where the stand-in 7203.T trades
   at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and on two
   phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base with its close's
-  date, the source and the delay, its box a badge's within 0.1 px, the head no taller on a computer and at most 19 px
-  taller on a phone, nothing cut at 320 px, a tap on it, and the reach its style sheet gives it (44 px) over no
-  figure; the same head in the classic phone layout, at most one line taller, its card a tap away; the card's base by
+  date, the source and the delay, its box a badge's within 0.1 px, the head and the chart no taller and no shorter on a
+  computer (1,440 x 900, scrolling and one-screen, and 1,280 x 720) and the head at most 19 px taller on a phone,
+  nothing cut at 320 px, a tap on it, and the reach its style sheet gives it (44 px) over no figure; the same head in
+  the classic phone layout, at most one line taller, its card a tap away; the chart as tall as with the switch off,
+  within 2 px, in the Home Screen frame at 430 x 932, 393 x 852, 390 x 844, 375 x 667 and 320 x 568 and in both phone
+  layouts on iPhone 13 and at 320 px, at the limit and closed at it, the head a line taller only where the chip takes
+  it to another line; the card's base by
   date before Tokyo opens; the next print off the limit; NVDA, 1306.T and a name whose limits are not known never; a
   close at the limit; with the switch on, KEY DATA and WATCHLIST as with it off, though the answers carry the day's
   limits and a row's `lim`, at 1,440 x 900 and 1,280 x 720, scrolling (WATCHLIST at S, L and XL too) and one-screen, on
@@ -279,7 +283,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   layout guard again with the clock on a weekend, when every closed market's line carries its opening); and the room
   the chart keeps at the top of a phone's page of one name (`stock-page` and `instrument-pages`, through
   `e2e/hero.cjs`): at least 290 px whatever the lines after its stamp, the tile growing with its head between 410 and
-  540 px and no further than the head needs, at set moments of the same clock (a weekend, a Friday evening, an open
+  540 px and no further than the head needs (and by the line a LIMIT UP / LIMIT DOWN chip adds to its head, so that the
+  chart keeps its height beside it: `limit-chip`), at set moments of the same clock (a weekend, a Friday evening, an open
   market), in the machine's fonts and in a wide one, and with every badge, the stamp and the opening forced onto a
   line of its own. These checks read no clock but that one and trust no font: the stamp's line that takes one line
   on the engineer's machine took two on GitHub's, and it carries a date on some days and none on others (the check
@@ -406,7 +411,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,704 checks of P-2.1, the Home Screen
+  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,744 checks of P-2.1, the Home Screen
   frame, slice 11, W-1 and L-3 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
   since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
   120 to 129 s and slice 11's new suite, `tour`, 85 to 88 s; the whole run of P-2.1's 55 suites and 3,319 checks,
@@ -977,7 +982,9 @@ paragraph are drawn only for an account in the paper book's preview list (the re
 as the Home Screen app's frame is; everyone else sees the page as before. The local copy draws them with `om_limit` =
 "1" in the browser's storage (or a development server started with `VITE_DEV_LIMIT=1`, where `om_limit` = "0" turns
 them off), and with `om_mock_now` set it puts in a stand-in limit day (7203.T at its upper limit from 10:12 to 10:39 JST
-and from 15:00 to the close; `web/src/lib/mock.ts`).
+and from 15:00 to the close; `web/src/lib/mock.ts`). Where the chip puts the head's tags on one more line (on a phone's
+screen), the chart's tile grows by that line, so that the chart keeps the height it has without the chip
+(`web/src/components/ChartPanel.tsx`, `lead`).
 
 ### An instrument's page (`#asset/USDJPY%3DX`, `#asset/JGB10Y`, `#asset/GC%3DF` …, since 2026-11-20)
 
