@@ -3,10 +3,9 @@
 // tap on the chip opens it in a sheet, as a source line's card is opened (components/PersonalUse.tsx SourceLine).
 import { useState } from "react";
 import { Sheet } from "./Sheet";
-import { PersonalUse } from "./PersonalUse";
 import { useApi } from "../lib/useApi";
 import type { Series } from "../lib/types";
-import { LIM_JA, LIM_WORD, limCard, limitsLine, limSince, useLimitChip, type Lim, type Limits } from "../lib/limit";
+import { LIM_JA, LIM_WORD, limCard, limSince, useLimitChip, type Lim, type Limits } from "../lib/limit";
 
 /** `short`: "LIMIT" with its triangle, only beside a signed move in the same row (D §2). `tap`: the form for a phone's
  *  screen, in the phone layout and in the classic one (no tooltip there either: PM A's B-2 of L-3). */
@@ -31,11 +30,4 @@ export function useStockLimit(d: { symbol: string; lim?: Lim; limits?: Limits } 
   const on = useLimitChip(), lim = on ? d?.lim ?? null : null;
   const s = useApi<Series>(lim && d ? "series" : null, { symbol: d?.symbol ?? "", range: "1D" }, Math.floor(tick / 5));
   return { lim, limits: on ? d?.limits ?? null : null, since: lim ? limSince(s.data?.points, lim) : null };
-}
-/** KEY DATA's "Daily limits" for a placed Tokyo name, every day: the limits, their base and its session, and JPX's
- *  credit; or "not known today" and why. */
-export function LimitsValue({ limits, phone = false }: { limits: Limits; phone?: boolean }) {
-  const x = limitsLine(limits);
-  if (phone) return <span id="st-limits">{x.value}</span>;
-  return <><span className="vl1" id="st-limits">{x.value}</span><small className="vl2" id="st-limits-src">{x.sub}{x.known && <> · JPX · <PersonalUse /></>}</small></>;
 }

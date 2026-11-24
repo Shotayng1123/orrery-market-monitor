@@ -16,8 +16,8 @@ import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
 import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
-import { LimitChip, LimitsValue, useStockLimit } from "../components/LimitChip";
-import { LIMIT_SOURCE } from "../lib/rules/pricelimit";
+import { LimitChip, useStockLimit } from "../components/LimitChip";
+import { limitsLine } from "../lib/limit";
 import { usePhone } from "../lib/phone";
 import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveParts, moveRule, noDocWhy, periodDoc, siteOf, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
 import { fmtResultsDate, resultsTip, resultsWords } from "../lib/results";
@@ -118,8 +118,10 @@ export function profileOf(f: Fin | null): { label: string; month: string; std: s
   return { label: fy.label, month: MONTH[Number(fy.end.slice(5, 7)) - 1] ?? "–", std: (fy.std && STD[fy.std]) ?? "–", doc: periodDoc(fy), none: noDocWhy(fy) };
 }
 
-function KV({ k, children, title, cls }: { k: ReactNode; children: ReactNode; title?: string; cls?: string }) {
-  return <tr title={title}><td className="l">{k}</td><td className={`num${cls ? ` ${cls}` : ""}`}>{children}</td></tr>;
+/** A row of KEY DATA: its label, and under it a line of its own where one is given (`sub`: the daily limits' base, or why
+ *  they are not known), which never widens the table; its value; its tooltip. */
+function KV({ k, children, title, cls, sub }: { k: ReactNode; children: ReactNode; title?: string; cls?: string; sub?: ReactNode }) {
+  return <tr title={title}><td className="l">{k}{sub != null && <small className="ks">{sub}</small>}</td><td className={`num${cls ? ` ${cls}` : ""}`}>{children}</td></tr>;
 }
 
 /** A stock's page in the one-screen layout (the designer's §4.6, its compact screens with the panels that exist today):
@@ -167,6 +169,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const sections: Array<ScreenSection<StockScreen>> = [{ k: "key", label: "Key data", screen: "overview" }, { k: "perf", label: "Performance", screen: "overview" }, ...(feed ? [{ k: "news", label: "News", screen: "news" as const }] : []), ...(d.moves.eligible ? [{ k: "moves", label: "Big moves", screen: "news" as const }] : []), { k: "short", label: "Short interest", screen: "news" }, { k: "fin", label: "Financials", screen: "fin" }];
   const term = termMode(), scr: StockScreen = screensOf(sections).includes(screen) ? screen : "overview";
   const on = (k: string) => !term || (k === "chart" ? "overview" : sections.find((x) => x.k === k)?.screen) === scr;
+  const lx = lm.limits ? limitsLine(lm.limits) : null;   // KEY DATA's daily limits (slice L-3): the value, under the label the base or why not, the tooltip
   return (
     <>
       <div className="c12"><PeriodBar periods={ASSET_PERIODS} period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} extra={term ? <ScreenChips sections={sections} screen={scr} onScreen={setScreen} /> : undefined} /></div>
@@ -221,7 +224,6 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
             <table className="secT kvT" id="st-key"><tbody>
               <KV k="Previous close · open">{fmtNum(d.prevClose, dec)} · {fmtNum(d.open, dec)}</KV>
               <KV k="Day's range">{fmtNum(d.low, dec)} – {fmtNum(d.high, dec)}</KV>
-              {lm.limits && <KV k="Daily limits" title={LIMIT_SOURCE} cls="wv"><LimitsValue limits={lm.limits} /></KV>}
               <KV k="Shares outstanding" title={[d.shares.source, d.shares.asOf ? `as of ${fmtDate(d.shares.asOf)}` : null, d.shares.treasury != null ? `of which treasury shares ${fmtCount(d.shares.treasury)}` : null].filter(Boolean).join(" · ")}>{fmtCount(d.shares.outstanding)}</KV>
               <KV k="Diluted shares" title={d.shares.dilutedNote ?? undefined}>{fmtCount(d.shares.diluted)}</KV>
               <KV k={avgVolume(60)} title="Average daily volume over the 60 sessions before the latest">{fmtCount(d.turnover.d60.shares)}</KV>
@@ -244,6 +246,9 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
               <KV k={NEXT_RESULTS} title={d.earningsAt ? resultsTip(d.symbol, d.earningsEst) : undefined}>{d.earningsAt ? <><span className="vl1" id="st-results">{fmtResultsDate(d.earningsAt, d.symbol)}</span><small className="vl2" id="st-results-src">{resultsWords(d.earningsEst, d.symbol)}</small></> : "–"}</KV>
               {prof && <KV k="Fiscal year end · standard" title={`From the 有価証券報告書 for ${prof.label} (EDINET DB)`}>{prof.month} · {prof.std}</KV>}
               {prof && <KV k="Annual report" title={prof.doc?.tip ?? prof.none}>{prof.doc ? <a href={prof.doc.href} target="_blank" rel="noreferrer" id="st-yuho">有報 {prof.label} ↗</a> : `有報 ${prof.label}`}</KV>}
+              {/* the daily limits last (slice L-3): below every row of live, so that none leaves the first view for them (at text
+                  M at 1,280 x 720 and at the one-screen floor a row after "Day's range" pushed out rows live shows) */}
+              {lx && <KV k="Daily limits" sub={<span id="st-limits-src">{lx.sub}</span>} title={lx.tip}><span id="st-limits">{lx.value}</span></KV>}
             </tbody></table>
             </div>
           </Panel>}

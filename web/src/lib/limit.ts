@@ -15,7 +15,7 @@ import { usePreviewAccount } from "./paper";
 import { EQUAL_YEN, LIMIT_SOURCE, prevSession, tseDay, type LimitWhy } from "./rules/pricelimit";
 import { fmtNum, stockDecimals } from "./fmt";
 import { haveHolidays, holidaysNow } from "./sessions";
-import { fmtDate, fmtDayMon, fmtStamp, fmtWhen, SGT } from "./time";
+import { fmtDayMon, fmtStamp, fmtWhen } from "./time";
 
 export const LIMIT_CHIP_FOR_EVERYONE = false;
 
@@ -45,16 +45,32 @@ export function bothZones(at: string): string {
   const sgt = fmtWhen(at), jst = fmtStamp(at, "Asia/Tokyo").replace(/^\d+ \w{3} /, "");
   return `${sgt} SGT (${jst})`;
 }
-/** Why the day's limits are not known, as KEY DATA and the card say it (pricelimit.ts LimitWhy). */
+/** Why the day's limits are not known, whole: the row's tooltip on a computer and Help's list (pricelimit.ts LimitWhy).
+ *  Each names every case the rule gives that reason for, those where the Monitor does not hold what the rule needs among
+ *  them (the server's limitrow.ts: a base session whose quote was not kept gives base-in-doubt, a run not booked gives run,
+ *  or no-base for the booked session's own print; PM A's B-1 of L-3, 24 Nov 2026: the words named causes that had not
+ *  happened). */
 export const WHY_WORDS: Record<LimitWhy, string> = {
   "not-placed": "not a stock of the Monitor's Nikkei 225 or TOPIX lists",
   "no-print": "no trade of a Tokyo session to work them out for",
-  "no-base": "the close they rest on, the session before's, is not booked",
+  "no-base": "the close they rest on, the session before's, is not booked, or the run it rests on is not known",
   unconfirmed: "JPX's band for this base rests on one read of its page",
-  "base-in-doubt": "the base may not be JPX's (the quote's previous close is not the booked one, or that session's last trade was before the closing auction or it had none)",
+  "base-in-doubt": "the base may not be JPX's: the quote's previous close is not the booked one, that session's last trade was before the closing auction or it had none, or the Monitor does not hold that session's last trade or volume",
   "ex-day": "the month's second-to-last session, when dividends and splits go ex and JPX's base may take a dividend off",
-  run: "two sessions in a row closed at a limit or without a trade, and the limit may be broadened",
+  run: "two sessions in a row closed at a limit or without a trade, or the run of sessions before is not known: the limit may be broadened",
   beyond: "a trade outside the limits worked out, so JPX's are not those today",
+};
+/** The same in a few words, on KEY DATA's line under its label (the designer's LK-1 of L-3: the whole sentence ran two or
+ *  three words a line on a phone, and on a computer widened the table): true of every case of its reason. */
+export const WHY_SHORT: Record<LimitWhy, string> = {
+  "not-placed": "not in the Monitor's lists",
+  "no-print": "no trade in a session",
+  "no-base": "base not known",
+  unconfirmed: "band read once",
+  "base-in-doubt": "base in doubt",
+  "ex-day": "month's ex-date",
+  run: "limit may be broadened",
+  beyond: "traded outside them",
 };
 /** "since 10:12 SGT (11:12 JST)": the first one-minute bar from which every bar of the print's session up to the print
  *  closed at the limit (A §2.8), from the stock page's own intraday series; null where the bars do not show it: none of
@@ -92,9 +108,21 @@ export function limCard(lim: Lim, o: { baseDay?: string | null; since?: string |
     "a bid at the limit with no trade is not shown",
   ];
 }
-/** KEY DATA's line, every day for a placed name: "2,487–3,487 JPY" and "base 2,987 ± 500, close of 20 Nov", or "not known
- *  today" and why. */
-export function limitsLine(l: Limits): { value: string; sub: string; known: boolean } {
-  if (l.why !== null || l.upper === null || l.base === null || l.width === null) return { value: "not known today", sub: WHY_WORDS[l.why ?? "no-base"], known: false };
-  return { value: `${l.lower === null ? "–" : yen(l.lower)}–${yen(l.upper)} JPY`, sub: `base ${yen(l.base)} ± ${width(l.width)}${l.baseDay ? `, close of ${fmtDate(l.baseDay, SGT).replace(/ \d{4}$/, "")}` : ""}`, known: true };
+const NB = "\u00a0";
+/** KEY DATA's line, every day for a placed name: its value ("2,487–3,487 JPY", or "not known today"); under its label
+ *  (`sub`) the base, its width and its close's day ("base 2,987 ± 500 · 20 Nov"), or in a few words why the limits
+ *  are not known; and the row's tooltip (`tip`) with all of it and JPX's credit. The value is no wider than KEY DATA's
+ *  own, and the line under the label never widens the table (the page verifier's B-1 of L-3). No-break spaces keep a
+ *  figure with its sign, unit or day where a phone's line wraps (the designer's LK-4). */
+export function limitsLine(l: Limits): { value: string; sub: string; tip: string; known: boolean } {
+  if (l.why !== null || l.upper === null || l.base === null || l.width === null) {
+    const why = l.why ?? "no-base";
+    return { value: "not known today", sub: WHY_SHORT[why], tip: `Daily limits not known today · ${WHY_WORDS[why]} · ${LIMIT_SOURCE}`, known: false };
+  }
+  const range = `${l.lower === null ? "–" : yen(l.lower)}–${yen(l.upper)}`, day = l.baseDay ? fmtDayMon(l.baseDay) : null;
+  return {
+    value: `${range}${NB}JPY`, known: true,
+    sub: `base${NB}${yen(l.base)}${NB}±${NB}${width(l.width)}${day ? ` · ${day.replace(" ", NB)}` : ""}`,
+    tip: `Daily limits ${range} JPY: base ${yen(l.base)}${day ? `, the close of ${day},` : ""} ± ${width(l.width)} · ${LIMIT_SOURCE}`,
+  };
 }
