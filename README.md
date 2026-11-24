@@ -57,7 +57,11 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             src/components/Sheet.tsx: a phone's sheet from the bottom edge (a dialog: focus stays inside it, the
             page behind does not scroll, and ✕, Esc, a tap on the dimmed page or the browser's Back closes it).
             Help, drawn at the page's root, takes the same one history entry in the phone layout, so Back closes it
-            there and the tab under it stays (since the final review of pull request #50).
+            there and the tab under it stays (since the final review of pull request #50); a click or a tap on the
+            dimmed page around its box closes it too, and the box itself has no click handler: a phone's browser
+            gives a tap to the innermost thing near the finger that answers one, and gave a tap in the 10 px above
+            the box to the box whenever a row of the page behind lay near the finger and not under it (S2-N1 of the
+            check of 23 Nov 2026; src/components/Help.tsx).
             "Add Orrery to your Home Screen" opens in it, from its line on MARKETS or from the menu.
             public/tour/: the 1-minute tour, its film, still and page (see "The tour"); src/components/Tour.tsx
             plays it over the Monitor from Help's first row.
@@ -168,7 +172,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,639 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,648 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -256,9 +260,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   preview list and for one in it, Back,
   Esc, CLOSE and a tap outside closing the player first and Help after it, with the bar on the window's foot and the
   frame where it stood, also scrolled down and with Help opened at a row, and the page scrolling again after, no
-  overflow left on html, body or #pscroll; and the page's two small taps, "Read the tour instead" and the mark with the
-  name, 44 px to the finger on an iPhone 13, an SE and an iPhone 13 on its side, a tap at the top of the first's reach
-  opening the words).
+  overflow left on html, body or #pscroll; on a phone, in the frame for both kinds of account and in a browser's tab,
+  a tap in the 10 px of dimmed page above Help's box closing Help whatever of the page lies under it (a row of MARKETS
+  within the finger's reach and not under it, after PLAY and a tap above the film: the tap used to be moved into the
+  box there, and Help stayed open; the row under the finger itself; the page at its top), and a tap on the box
+  leaving it open and the page behind as it was; and the page's two small taps, "Read the tour instead" and the mark
+  with the name, 44 px to the finger on an iPhone 13, an SE and an iPhone 13 on its side, a tap at the top of the
+  first's reach opening the words).
   The **layout guard** (`layout-guard`) opens all eight screens at five computer sizes (1280×720 to 2560×1440, and
   1440×900 with small text), at 1440×900 with large text (every screen but EQUITIES, which joins once it is fixed
   there) and on two phones, and a stock's two pages at three more windows (1366×768 and 1536×864 at text L,
@@ -419,8 +427,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   28 minutes on the engineer's machine (the whole run for the 57 suites and 3,539 checks of P-2.1, the Home Screen
   frame and slice 11 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
   since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
-  151 to 152 s and `tour` 107 s since the Home Screen frame is every account's (120 to 129 s and, as slice 11's new
-  suite, 85 to 88 s before); the whole run of P-2.1's 55 suites and 3,319 checks,
+  150 to 154 s since the Home Screen frame is every account's (120 to 129 s before) and `tour` 128 to 131 s since it
+  taps above Help's box (107 s before that, and 85 to 88 s as slice 11's new suite, before it opened the frame for
+  both kinds of account); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
