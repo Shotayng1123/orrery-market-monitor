@@ -16,16 +16,19 @@
 // changed.
 //
 // When it is on: the phone layout (lib/phone.ts), in the Home Screen app (display-mode standalone, or Safari's own
-// navigator.standalone), on the Monitor's page (not the sign-in screens), and, for this first release, for an account in
-// the server's preview list (lib/paper.ts: the API's `me`, `paperPreview`). That word comes after the page is first
-// drawn: the frame then takes over the reader's place in the page before the next paint, and gives it back to the
-// window when it goes. The local copy and the checks' development servers stand in for such an account with
-// `om_paper = "preview"`, as for the paper book's preview (web/e2e/phone-frame.cjs).
-// To turn it on for everyone in the Home Screen app, once the owner has tried it: FRAME_FOR_EVERYONE = true.
+// navigator.standalone), on the Monitor's page (not the sign-in screens), for every account (since 24 Nov 2026). None
+// of the three is the server's word, so the page is in the frame from its first drawing. When one of them changes (a
+// sign-in, a sign-out, the layout chosen in the menu) the frame takes over the reader's place in the page before the
+// next paint, or gives it back to the window.
+// Its first day, 23 to 24 Nov 2026, it was on only for the accounts in the server's preview list (lib/paper.ts: the
+// API's `me`, `paperPreview`), until the owner had tried it there and called it good. FRAME_FOR_EVERYONE = false would
+// make it theirs alone again: that word comes after the page is first drawn, and the frame is then switched on under
+// the reader as described above (web/e2e/phone-frame.cjs opens both kinds of account: the local copy and the checks'
+// development servers stand in for one in the list with `om_paper = "preview"`, and for one outside it with "0").
 import { useLayoutEffect, useState } from "react";
 import { usePreviewAccount } from "./paper";
 
-export const FRAME_FOR_EVERYONE = false;
+export const FRAME_FOR_EVERYONE = true;
 
 const CLASS = "pframe", ID = "pscroll", STANDALONE = "(display-mode: standalone)";
 
@@ -50,20 +53,24 @@ export const homeScreenApp = (): boolean => {
 
 /** Whether the page should be drawn in the frame. `page`: the phone layout with the Monitor's page drawn. Until it
  *  is, the gate reads and follows nothing: a computer's window, wider than a phone's, does all it did before the frame
- *  (no display-mode read, no listener). Once it is, display-mode is read before the page is painted and followed. */
+ *  (no display-mode read, no listener). Once it is, display-mode is read before the page is painted and followed: in a
+ *  browser's tab as well, which can become the app's window. With FRAME_FOR_EVERYONE off the same holds for the
+ *  preview list's accounts alone, and no other account's page reads or follows anything (FB-N1 of the check of 23 Nov
+ *  2026: the listener was then put on every account's phone page, and only the answer looked at the list). */
 export function useFrame(page: boolean): boolean {
   const preview = usePreviewAccount();
-  const [home, setHome] = useState(() => page && homeScreenApp());
+  const mine = page && (FRAME_FOR_EVERYONE || preview);   // a page the frame is for
+  const [home, setHome] = useState(() => mine && homeScreenApp());
   useLayoutEffect(() => {
-    if (!page) return;
+    if (!mine) return;
     const f = () => setHome(homeScreenApp());
     f();
     let mq: MediaQueryList | null = null;
     try { mq = window.matchMedia(STANDALONE); } catch { return; }
     mq.addEventListener?.("change", f);
     return () => mq?.removeEventListener?.("change", f);
-  }, [page]);
-  return page && home && (FRAME_FOR_EVERYONE || preview);
+  }, [mine]);
+  return mine && home;
 }
 
 /** Turns the frame on or off (App's layout effect, before the page is painted). The reader's place in the page goes

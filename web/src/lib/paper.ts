@@ -52,7 +52,8 @@ export const paperShown = (): boolean => paperState() !== "off";
 const subscribe = (f: () => void): (() => void) => { subs.add(f); return () => { subs.delete(f); }; };
 /** The state, for a component that draws by it: it is drawn again when the server's word arrives or changes. */
 export const usePaper = (): PaperState => useSyncExternalStore(subscribe, paperState, paperState);
-/** Whether this account is in the server's preview list, whatever the switch says: the Home Screen app's frame is
- *  tried by these accounts first (lib/scroller.ts). The local copy stands in for one with `om_paper = "preview"`. */
+/** Whether this account is in the server's preview list, whatever the switch says. The Home Screen app's frame was
+ *  tried by these accounts first and is every account's since 24 Nov 2026: lib/scroller.ts asks this only while its
+ *  own switch, FRAME_FOR_EVERYONE, is off. The local copy stands in for such an account with `om_paper = "preview"`. */
 export const previewAccount = (): boolean => serverPreview || (import.meta.env.DEV && devState() === "preview");
 export const usePreviewAccount = (): boolean => useSyncExternalStore(subscribe, previewAccount, previewAccount);

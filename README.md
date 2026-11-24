@@ -39,14 +39,19 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             and finds a phone list's open line still open (each history entry carries a key in history.state). Which pages
             open at their top is the rule in src/lib/pagetop.ts, a file with no imports, so that the logic checks
             can read it where React is not installed.
-            src/lib/scroller.ts: the Home Screen app's frame, for the accounts in the preview list first: in the app
-            added to an iPhone's Home Screen the document does not scroll, the page scrolls in #pscroll and the tab
-            bar stands under it at the screen's foot (until the phone layout is drawn, the gate reads and follows
-            nothing, so a computer's window does all it did before). Where the phone layout reads or moves the page's
-            scroll, it does so through this file (a scrollIntoView finds the frame by itself), and a sheet's hold on
-            the page is counted here, so that sheets closed in any order leave the page scrolling. While a box is
-            typed into in the frame (search, the watchlist's add box, the order ticket), the on-screen keyboard
-            covers the tab bar (on an iPhone; not checked there: the browser checks draw no keyboard).
+            src/lib/scroller.ts: the Home Screen app's frame, every account's since 24 Nov 2026 (on its first day
+            the preview list's accounts alone had it; the switch is FRAME_FOR_EVERYONE in this file): in the phone
+            layout of the app added to a phone's Home Screen (display-mode standalone, or Safari's
+            navigator.standalone) the document does not scroll, the page scrolls in #pscroll and the tab bar
+            stands under it at the screen's foot, from the page's first drawing. A browser's tab, the classic phone
+            layout, the sign-in screens and a computer are drawn as before (until the phone layout is drawn, the
+            gate reads and follows nothing, so a computer's window does all it did before). Where the phone layout
+            reads or moves the page's scroll, it does so through this file (a scrollIntoView finds the frame by
+            itself), and a sheet's hold on the page is counted here, so that sheets closed in any order leave the
+            page scrolling. While a box is typed into in the frame (search, the watchlist's add box, the order
+            ticket), the on-screen keyboard covers the tab bar (on an iPhone; not checked there: the browser checks
+            draw no keyboard). The fault the frame mends was seen on an iPhone; an Android phone's installed app
+            reports display-mode standalone too and gets the frame (not checked on one).
             src/components/Sheet.tsx: a phone's sheet from the bottom edge (a dialog: focus stays inside it, the
             page behind does not scroll, and ✕, Esc, a tap on the dimmed page or the browser's Back closes it).
             Help, drawn at the page's root, takes the same one history entry in the phone layout, so Back closes it
@@ -161,7 +166,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,588 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,637 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -180,18 +185,24 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   fresh contexts of ten, with the list's answers late, and with the market table a second after the names; MARKETS
   the same when the morning note's answer comes a second after the table's; `nav-hold`: that hold gives way to the
   reader, a wheel or a key while the list is still on its way ending it, and is over once the answers have come, so
-  a later move of the page stays), the Home Screen app's frame, for an account in the preview list only (`phone-frame`:
-  in an iPhone's Home Screen app the document does not scroll and the tab bar is the last item of a column under the
-  page (on a computer the frame's gate follows nothing), so on the nine phone screens the bar stands on the window's
-  foot and the sticky heads at the top, at the top, middle and end, a form's sticky foot on the bar, also with the
+  a later move of the page stays), the Home Screen app's frame, every account's (`phone-frame`:
+  in the Home Screen app's phone layout the document does not scroll and the tab bar is the last item of a column
+  under the page, for an account outside the paper book's preview list, six items in its bar, as for one in it, seven,
+  and not in a browser's tab, in the classic layout or on a computer (where the phone layout is not drawn the frame's
+  gate follows nothing); CLASSIC LAYOUT in the menu gives the page back to the window and NEW LAYOUT takes it into
+  the frame again; so on everyone's six tabs and a company's page, and on the preview account's MARKETS and
+  PORTFOLIO, the bar stands on the window's foot and the sticky heads at the top, at the top, middle and end and
+  through a long scroll and back by the wheel, a form's sticky foot on the bar, also with the
   window turned, and a piece prints in full; a tab
   opens at its top, Back returns WATCHLIST and RESEARCH where they stood, every kind of sheet holds the page still and
   closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
   has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
   order ticket, opened from a book, typed into and sized by shares (on an iPhone
   SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
-  nothing of it under the bar, and closes by Overview and by Back, and the preview flag arriving after the page is
-  drawn moves nothing on the screen; Chromium only, which cannot draw the iOS fault the frame is for, nor the
+  nothing of it under the bar, and closes by Overview and by Back, the page is in the frame before the server has
+  said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
+  screen without the frame, and the opening plays over the frame, the bar's place included; Chromium only, which
+  cannot draw the iOS fault the frame is for, nor the
   on-screen keyboard, which on an iPhone covers the tab bar while a box is typed into in the frame), results
   dates (`results-dates`: the day in each company's own market and no time of day, in KEY DATA, on WATCHLIST and in
   NEWS › Results calendar, both layouts; the mark after each date as its source gives it, "conf.", "est." or a dash
@@ -237,7 +248,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   itself for a reader who has asked for less motion; Help's first row and its PLAY, the film over the Monitor whole
   inside the window at eleven windows and layouts (text S, AUTO and XL, the one-screen layout's floor and XL's least
   window, phones of 320 to 390 px, one on its side, the classic phone layout), Esc and on a phone Back closing the
-  player first and Help after it, with no navigation; in the Home Screen app's frame, for the preview account, Back,
+  player first and Help after it, with no navigation; in the Home Screen app's frame, for an account outside the
+  preview list and for one in it, Back,
   Esc, CLOSE and a tap outside closing the player first and Help after it, with the bar on the window's foot and the
   frame where it stood, also scrolled down and with Help opened at a row, and the page scrolling again after, no
   overflow left on html, body or #pscroll; and the page's two small taps, "Read the tour instead" and the mark with the
@@ -387,7 +399,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   for an account outside the preview list, a server of before the preview and nobody signed in, six tabs, no
   "PORTFOLIO" or "Portfolio" anywhere, `#portfolio/new` showing MARKETS, no portfolio route asked and the screens' file
   never fetched; for an account in the list, the seventh tab, the form from the screens' own file, and the preview
-  line; and no file of the portfolio's stand-in books among the published files. `pf-preview` draws the preview on the
+  line; opened once more as the Home Screen app opens it (an iPhone 15 Pro's whole screen), the Home Screen app's
+  frame on for each of those signed-in accounts, whatever the server says of the preview, and off for nobody signed
+  in, in a browser's tab and on a computer; and no file of the portfolio's stand-in books among the published files.
+  `pf-preview` draws the preview on the
   local copy (`om_paper = "preview"`): the line first on every screen of the tab, the whole sentence on a computer, one
   line in a 44-px tap on an iPhone 13 and an iPhone SE (and whole, in its tap, with a wide font forced) that opens the
   sentence in a sheet, the statement still asked at the first CREATE, Help's Preview row, the classic phone layout, and

@@ -1,24 +1,29 @@
-// The Home Screen app's frame (PNAV-1, 23 Nov 2026; web/src/lib/scroller.ts): in the app added to an iPhone's Home
-// Screen the document no longer scrolls; the page scrolls in #pscroll and the tab bar is the last item of a column, so
-// it stands at the window's foot whatever the page's scroll. On the owner's iPhone the fixed bar and the sticky heads
-// moved with iOS's lagging layout viewport; this Chromium cannot draw that fault, so these checks say what the frame
-// does here, not that it mends iOS. An iPhone 15 Pro at its whole screen, 393 x 852, opened from the Home Screen
-// (navigator.standalone and display-mode standalone, as an iPhone reports them); the local copy stands in for an
-// account in the preview list with `om_paper = "preview"`, as pf-preview.cjs does. Nothing here reads the machine's
-// clock: every page sets `om_mock_now`.
-//   [1] when it is on: the Home Screen app, the phone layout, the Monitor's page and the preview flag, all four; Safari's
-//       tab, an account outside the list, the classic layout and a computer keep the page as it was, and on a computer
-//       the gate follows nothing (no listener on display-mode)
-//   [2] the nine phone screens (the six tabs, a company page, PORTFOLIO with and without books) at the top, the middle
-//       and the end: the bar's foot on the window's foot, the document never scrolled, the sticky head at the frame's
-//       top, the footer whole above the bar at the end; a wheel scrolls the frame; a form's sticky foot on the bar
-//       (2b), the window turned (2c), and printing, where the frame gives way (2d)
+// The Home Screen app's frame (PNAV-1, 23 Nov 2026; every account's since 24 Nov 2026; web/src/lib/scroller.ts): in the
+// app added to a phone's Home Screen the document no longer scrolls; the page scrolls in #pscroll and the tab bar is the
+// last item of a column, so it stands at the window's foot whatever the page's scroll. On the owner's iPhone the fixed
+// bar and the sticky heads moved with iOS's lagging layout viewport; this Chromium cannot draw that fault, so these
+// checks say what the frame does here, not that it mends iOS. An iPhone 15 Pro at its whole screen, 393 x 852, opened
+// from the Home Screen (navigator.standalone and display-mode standalone, as an iPhone reports them). The local copy
+// stands in for the two kinds of account there are (web/src/lib/paper.ts): `om_paper = "0"` draws the page as published
+// for an account outside the paper book's preview list, six items in its bar, and `om_paper = "preview"` as for one in
+// it, seven (pf-preview.cjs). The frame is the same for both; the first is every check's account here unless the check
+// needs the paper book. Nothing here reads the machine's clock: every page sets `om_mock_now`.
+//   [1] when it is on: the Home Screen app, the phone layout and the Monitor's page, all three, whatever the account;
+//       Safari's tab, the classic layout and a computer keep the page as it was, and where the phone layout is not
+//       drawn the gate follows nothing (no listener on display-mode)
+//   [2] everyone's six tabs and a company's page, then MARKETS under the seven-item bar and PORTFOLIO with and without
+//       books, at the top, the middle and the end, and through a long scroll and back by the wheel: the bar's foot on
+//       the window's foot, the document never scrolled, the sticky head at the frame's top, the footer whole above the
+//       bar at the end; a form's sticky foot on the bar (2b), the window turned (2c), and printing, where the frame
+//       gives way (2d)
 //   [3] a tab from the bar opens at its top; Back returns WATCHLIST and RESEARCH's list to where they stood
 //   [4] every kind of sheet opens, holds the page still, and closes by ✕, by Back and by a tap outside, with the page
 //       where it was and scrolling again
 //   [5] search and the watchlist's add box; the connection bar and the paper book's notice stand above the bar
-//   [6] the preview flag arriving after the page is drawn (the sign-in server, `me` answered late): the frame takes
-//       over the reader's place, and the content stays where it was on the screen; signing out gives the window back
+//   [6] a signed-in page before the server has said whose it is (the sign-in server, `me` answered late): the frame
+//       is on from the first drawing, and the answer, whatever it says of the preview, moves nothing on the screen;
+//       signing out gives the window back; an account that must first replace its password gets that screen without
+//       the frame
 //   [7] the paper book's order ticket (P-2.1), a page of the book on a phone: opened by Buy / Sell at its top, a name
 //       typed and looked up, sized by shares, the boxes taking the typing in view above the bar, the whole ticket above
 //       the bar at the end and nothing of it under the bar; closed by Overview, then Back twice: the ticket's page,
@@ -27,6 +32,8 @@
 //   [8] two sheets open at once and closed in the order they opened (by script: no reader's path to that is known), in
 //       Safari's tab and in the frame: the page behind holds still until the last one has gone, and nothing is left
 //       written on html, body or #pscroll (SHEET-2)
+//   [9] the opening, which the Home Screen app plays at every open: over the whole window, the bar's place included,
+//       with the frame on under it from the first drawing
 // Run from web/:  node e2e/run.cjs phone-frame   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
@@ -35,23 +42,26 @@ let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${
 const NOW = "2026-11-23T15:10:00Z", EMPTY = JSON.stringify({ seq: 0, consents: {}, books: [] });
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const near = (a, b, d = 1) => Math.abs(a - b) <= d;
+// the two accounts (the header): outside the paper book's preview list, as everyone but the owner is today, and in it
+const OUT = { om_paper: "0" }, PREVIEW = { om_paper: "preview" };
 
-/** A page. `home`: opened from the Home Screen; `ls`: storage set before the page loads (om_paper "preview" is the
- *  preview account); `phone`: false for a computer. */
-async function open(b, { home = true, ls = { om_paper: "preview" }, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle" } = {}) {
+/** A page. `home`: opened from the Home Screen; `ls`: storage set before the page loads (the account, OUT or PREVIEW,
+ *  and what else a case needs); `phone`: false for a computer; `person`: not a browser driven by a program, so that
+ *  the opening plays (e2e/opening.cjs). */
+async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle", person = false } = {}) {
   const ctx = await b.newContext(phone ? { ...devices["iPhone 15 Pro"], viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
-  await ctx.addInitScript(([now, ls, home]) => {
+  await ctx.addInitScript(([now, ls, home, person]) => {
     try { localStorage.setItem("om_mock_now", now); localStorage.setItem("om_a2hs_hide", "1"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {}
-    if (home) {
-      Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
-      const mm = window.matchMedia.bind(window);
-      // display-mode standalone as the Home Screen app reports it; the listeners put on it are counted (only the frame's
-      // gate follows it). Its properties are defined, not assigned: `matches` and `media` are getters of the real
-      // query, and assigning one throws, which made every read of display-mode here throw until 23 Nov 2026.
-      window.__dmFollow = 0;
-      window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value(t) { if (t === "change") window.__dmFollow++; } }, removeEventListener: { value() {} } }) : m; };
-    }
-  }, [NOW, ls, home]);
+    if (person) Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
+    if (home) Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+    const mm = window.matchMedia.bind(window);
+    // display-mode standalone as the Home Screen app reports it, and not standalone as a browser's tab does; the
+    // listeners put on it are counted (only the frame's gate follows it). Its properties are defined, not assigned:
+    // `matches` and `media` are getters of the real query, and assigning one throws, which made every read of
+    // display-mode here throw until 23 Nov 2026.
+    window.__dmFollow = 0;
+    window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: home }, media: { value: q }, addEventListener: { value(t) { if (t === "change") window.__dmFollow++; } }, removeEventListener: { value() {} } }) : m; };
+  }, [NOW, ls, home, person]);
   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   if (route) await route(p);
   await p.goto(url + "#" + hash, { waitUntil: wait });
@@ -66,13 +76,14 @@ const go = async (p, hash, sel) => {
   if (sel) await p.waitForSelector(sel, { timeout: 20000 });
   await p.waitForTimeout(500);
 };
-/** The frame as drawn: whether it is on, the page's and the window's scroll, the bar, the first sticky head, the footer. */
+/** The frame as drawn: whether it is on, the page's and the window's scroll, the bar and its items, the first sticky
+ *  head, the footer. */
 const state = (p) => p.evaluate(() => {
   const s = document.getElementById("pscroll"), n = document.getElementById("pnav"), R = (e) => (e ? e.getBoundingClientRect() : null);
   const head = document.querySelector("#grid .mp-head"), foot = document.querySelector("#wrap > footer"), cs = s ? getComputedStyle(s) : null;
   const hr = R(head), nr = R(n), fr = R(foot), sr = R(s);
   return {
-    on: document.documentElement.classList.contains("pframe"), box: cs ? cs.display : null, ov: cs ? cs.overflowY : null,
+    on: document.documentElement.classList.contains("pframe"), box: cs ? cs.display : null, ov: cs ? cs.overflowY : null, tabs: n ? [...n.querySelectorAll("a")].map((a) => a.textContent) : [],
     winY: window.scrollY, docH: document.documentElement.scrollHeight, ih: innerHeight, top: s ? s.scrollTop : null, max: s ? s.scrollHeight - s.clientHeight : null,
     sTop: sr ? sr.top : null, sBottom: sr ? sr.bottom : null, bar: nr ? { top: nr.top, bottom: nr.bottom, pos: getComputedStyle(n).position } : null,
     head: hr ? { top: hr.top, h: hr.height, sticky: getComputedStyle(head).position, natural: head.offsetTop } : null, foot: fr ? { top: fr.top, bottom: fr.bottom } : null,
@@ -85,50 +96,83 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
 
   console.log("\n[1] when the frame is on");
   {
+    // [the case, how it is opened, whether the frame is on, the items in the bar (0: no bar is drawn)]
     const cases = [
-      ["the Home Screen app, the phone layout, the preview account", {}, true],
-      ["Safari's tab (not the Home Screen app), the preview account", { home: false }, false],
-      ["the Home Screen app, an account outside the list (the local copy's default state)", { ls: {} }, false],
-      ["the Home Screen app, the classic phone layout, the preview account", { ls: { om_paper: "preview", om_phone_v2: "0" }, sel: "#topbar" }, false],
-      ["the Home Screen app on a computer (1440x900), the preview account", { phone: false, sel: "#topbar" }, false],
+      ["the Home Screen app, the phone layout, an account outside the list", {}, true, 6],
+      ["the Home Screen app, the phone layout, the preview account", { ls: PREVIEW }, true, 7],
+      ["the Home Screen app, the phone layout, the local copy as it starts (the paper book on)", { ls: {} }, true, 7],
+      ["Safari's tab (not the Home Screen app), an account outside the list", { home: false }, false, 6],
+      ["Safari's tab (not the Home Screen app), the preview account", { home: false, ls: PREVIEW }, false, 7],
+      ["the Home Screen app, the classic phone layout, an account outside the list", { ls: { ...OUT, om_phone_v2: "0" }, sel: "#topbar" }, false, 0],
+      ["the Home Screen app, the classic phone layout, the preview account", { ls: { ...PREVIEW, om_phone_v2: "0" }, sel: "#topbar" }, false, 0],
+      ["the Home Screen app on a computer (1440x900), an account outside the list", { phone: false, sel: "#topbar" }, false, 0],
+      ["the Home Screen app on a computer (1440x900), the preview account", { phone: false, ls: PREVIEW, sel: "#topbar" }, false, 0],
     ];
     const follow = [];
-    for (const [name, o, want] of cases) {
+    for (const [name, o, want, items] of cases) {
       const { ctx, p, errs } = await open(b, o); const s = await state(p);
       const off = !s.on && s.box === "contents" && (s.bar == null || s.bar.pos === "fixed");
-      ck(`${name}: ${want ? "on" : "off"} (pframe ${s.on}, #pscroll ${s.box}, the bar ${s.bar ? s.bar.pos : "not drawn"})`, (want ? s.on && s.box === "block" && s.bar?.pos === "relative" : off) && !errs.length, { s, errs });
-      follow.push([name, await p.evaluate(() => window.__dmFollow ?? null), o.phone === false]);
+      ck(`${name}: ${want ? "on" : "off"} (pframe ${s.on}, #pscroll ${s.box}, the bar ${s.bar ? `${s.bar.pos}, ${s.tabs.length} items` : "not drawn"})`, (want ? s.on && s.box === "block" && s.bar?.pos === "relative" : off) && s.tabs.length === items && !errs.length, { s, errs });
+      follow.push([name, await p.evaluate(() => window.__dmFollow ?? null), o.phone === false ? "computer" : o.ls?.om_phone_v2 === "0" ? "classic" : "phone"]);
       await ctx.close();
     }
-    // the gate follows display-mode where the phone layout is drawn, and reads nothing on a computer, whose window
-    // then does all it did before the frame
-    const comp = follow.find((f) => f[2]), home = follow[0];
-    ck(`the gate follows display-mode in the Home Screen app on a phone (${home[1]} listener(s)) and puts no listener on it on a computer (${comp[1]})`, home[1] >= 1 && comp[1] === 0, follow);
+    // the gate follows display-mode wherever the phone layout is drawn, each of them a page the frame is for now that
+    // it is every account's (in a browser's tab as well: a tab can become the app's window), and reads nothing where
+    // it is not drawn: the classic layout and a computer, whose window then does all it did before the frame
+    const of = (k) => follow.filter((f) => f[2] === k).map((f) => f[1]);
+    ck(`the gate follows display-mode where the phone layout is drawn (listeners: ${of("phone").join(", ")}) and puts no listener on it in the classic layout (${of("classic").join(", ")}) or on a computer (${of("computer").join(", ")})`, of("phone").every((n) => n >= 1) && of("classic").every((n) => n === 0) && of("computer").every((n) => n === 0), follow);
+    // the layout changed in the menu, in the Home Screen app: CLASSIC LAYOUT gives the page back to the window, and
+    // NEW LAYOUT, in the classic header, takes it into the frame again (the menu is in the header, at the page's top:
+    // the page is at its top whenever the layout is changed)
+    const { ctx, p, errs } = await open(b, { hash: "news" }), f0 = await state(p);
+    const drawn = () => p.evaluate(() => ({ on: document.documentElement.classList.contains("pframe"), pv2: document.body.classList.contains("pv2"), box: getComputedStyle(document.getElementById("pscroll")).display, ov: getComputedStyle(document.documentElement).overflowY, winY: window.scrollY, docH: document.documentElement.scrollHeight, ih: innerHeight, bar: !!document.getElementById("pnav") }));
+    await p.locator("#pv2-btns button").last().click(); await p.waitForTimeout(300); await p.locator("#pv2-off").click(); await p.waitForSelector("#pv2-on", { timeout: 8000 }); await p.waitForTimeout(700);
+    const c0 = await drawn(); await p.mouse.move(150, 26); await p.mouse.wheel(0, 240); await p.waitForTimeout(350); const c1 = await drawn();
+    ck(`CLASSIC LAYOUT chosen in the menu of the page in the frame: the classic layout without the frame (pframe ${c0.on}, #pscroll ${c0.box}, html overflow ${c0.ov}, no bar), and the window scrolls by the wheel (from ${Math.round(c0.winY)} to ${Math.round(c1.winY)}, the page ${c0.docH} px long)`,
+      f0.on && !c0.pv2 && !c0.on && c0.box === "contents" && c0.ov === "visible" && !c0.bar && c0.docH > c0.ih && c1.winY > c0.winY, { f0, c0, c1 });
+    await p.locator("#pv2-on").click(); await p.waitForSelector("#pnav", { timeout: 8000 }); await p.waitForTimeout(700); const f1 = await state(p);
+    ck(`NEW LAYOUT: the phone layout in the frame again (pframe ${f1.on}, the bar ${f1.bar?.pos}, ${Math.round(f1.bar?.top)}-${Math.round(f1.bar?.bottom)} on the window's foot ${f1.ih}, the document at ${f1.winY}); no error on the page`, f1.on && f1.box === "block" && f1.bar?.pos === "relative" && near(f1.bar.bottom, f1.ih, 0.5) && f1.winY === 0 && f1.docH <= f1.ih && !errs.length, { f1, errs });
+    await ctx.close();
   }
 
-  console.log("\n[2] the nine phone screens at the top, the middle and the end");
+  console.log("\n[2] the phone's screens at the top, the middle and the end, and through a long scroll and back");
   {
-    const SCREENS = [["MARKETS", "market", ".mp"], ["NEWS", "news", ".mp"], ["RESEARCH", "research", ".rs-row"], ["EQUITIES", "equities", ".mp"], ["RATES & FX", "rates", ".mp"],
-      ["WATCHLIST", "watch", ".mp-row.tap"], ["a company page (7203.T)", "asset/7203.T", ".mp-hero"], ["PORTFOLIO without books", "portfolio", "#pf-cards", { om_paper: "preview", om_mock_pf: EMPTY }], ["PORTFOLIO with books", "portfolio/all", "#pf-list, .pfp-list, .mp"]];
+    // everyone's six tabs and a company's page for an account outside the list; MARKETS under the seven-item bar and
+    // PORTFOLIO for the preview account
+    const SCREENS = [["MARKETS", "market", ".mp", OUT], ["NEWS", "news", ".mp", OUT], ["RESEARCH", "research", ".rs-row", OUT], ["EQUITIES", "equities", ".mp", OUT], ["RATES & FX", "rates", ".mp", OUT],
+      ["WATCHLIST", "watch", ".mp-row.tap", OUT], ["a company page (7203.T)", "asset/7203.T", ".mp-hero", OUT],
+      ["MARKETS, the preview account", "market", ".mp", PREVIEW], ["PORTFOLIO without books", "portfolio", "#pf-cards", { ...PREVIEW, om_mock_pf: EMPTY }], ["PORTFOLIO with books", "portfolio/all", "#pf-list, .pfp-list, .mp", PREVIEW]];
     for (const [name, hash, sel, ls] of SCREENS) {
-      const { ctx, p, errs } = await open(b, { hash, sel, ls: ls ?? { om_paper: "preview" } });
-      const seen = [];
+      const { ctx, p, errs } = await open(b, { hash, sel, ls }), items = ls.om_paper === "preview" ? 7 : 6;
       for (const where of ["top", "middle", "end"]) {
         const m0 = await state(p), y = where === "top" ? 0 : where === "middle" ? Math.round(m0.max / 2) : "end";
-        await scrollFrame(p, y); await frames(p); const s = await state(p); seen.push({ where, ...s });
-        const barOk = s.bar && near(s.bar.bottom, s.ih, 0.5) && near(s.bar.bottom - s.bar.top, 59, 0.5) && near(s.sBottom, s.bar.top, 0.5);
+        await scrollFrame(p, y); await frames(p); const s = await state(p);
+        const barOk = s.bar && near(s.bar.bottom, s.ih, 0.5) && near(s.bar.bottom - s.bar.top, 59, 0.5) && near(s.sBottom, s.bar.top, 0.5) && s.tabs.length === items;
         const still = s.winY === 0 && s.docH <= s.ih;
         // the head sticks at the frame's top once the page has scrolled past its own place; above that it stands in it
         const headOk = !s.head || s.head.sticky !== "sticky" || (s.top > s.head.natural + 1 ? near(s.head.top, s.sTop, 0.5) : s.head.top >= s.sTop - 0.5);
         const footOk = where !== "end" || (s.foot && s.foot.top >= s.sTop - 0.5 && s.foot.bottom <= s.bar.top + 0.5 && near(s.top, s.max, 1));
-        ck(`${name}, ${where} (frame at ${Math.round(s.top)} of ${s.max}): the bar ${Math.round(s.bar?.top)}-${Math.round(s.bar?.bottom)} on the window's foot ${s.ih}, the document at ${s.winY}${s.head ? `, the head at ${Math.round(s.head.top)}` : ""}${where === "end" && s.foot ? `, the footer ${Math.round(s.foot.top)}-${Math.round(s.foot.bottom)} above the bar` : ""}`,
+        ck(`${name}, ${where} (frame at ${Math.round(s.top)} of ${s.max}): the bar ${Math.round(s.bar?.top)}-${Math.round(s.bar?.bottom)} on the window's foot ${s.ih}, ${s.tabs.length} items, the document at ${s.winY}${s.head ? `, the head at ${Math.round(s.head.top)}` : ""}${where === "end" && s.foot ? `, the footer ${Math.round(s.foot.top)}-${Math.round(s.foot.bottom)} above the bar` : ""}`,
           s.on && barOk && still && headOk && footOk, s);
       }
-      // a wheel over the page scrolls the frame and never the document
-      // (over the header: a box of the page that scrolls by itself, a calendar or a table, takes a wheel first)
-      await scrollFrame(p, 0); await p.mouse.move(150, 26); for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, 120); await p.waitForTimeout(40); }
-      await p.waitForTimeout(350); const w = await state(p);
-      ck(`${name}: a wheel scrolls the frame (to ${Math.round(w.top)} of ${w.max}), the document stays at ${w.winY}, the bar stays on the foot`, w.top >= Math.min(100, w.max) - 0.5 && w.winY === 0 && near(w.bar.bottom, w.ih, 0.5), w);
+      // a long scroll and back by the wheel, to the frame's end and to its top again, looked at after every turn: the
+      // frame scrolls and never the document, the bar stays on the foot, and the head stays at the frame's top wherever
+      // the page has passed the head's own place. (The wheel over the header: a box of the page that scrolls by itself,
+      // a calendar or a table, takes a wheel first; once the page has moved, the sticky head is under that point.)
+      await scrollFrame(p, 0); await frames(p); const t0 = await state(p), own = t0.head ? t0.head.top - t0.sTop : null, seen = [];
+      await p.mouse.move(150, 26);
+      for (const dir of [1, -1]) for (let i = 0; i < 60; i++) {
+        await p.mouse.wheel(0, dir * 800); await p.waitForTimeout(50); const s = await state(p); seen.push(s);
+        if (dir > 0 ? s.top >= s.max - 1 : s.top <= 0) break;
+      }
+      await p.waitForTimeout(300); const t1 = await state(p), far = Math.max(...seen.map((s) => s.top));
+      const sticks = (s) => !!s.head && s.head.sticky === "sticky" && own != null;
+      const bad = seen.filter((s) => !(s.on && s.bar && near(s.bar.bottom, s.ih, 0.5) && near(s.sBottom, s.bar.top, 0.5) && s.winY === 0 && s.docH <= s.ih && (!sticks(s) || (s.top > own + 1 ? near(s.head.top, s.sTop, 0.5) : near(s.head.top - s.sTop, own - s.top, 1)))));
+      const stuck = seen.filter((s) => sticks(s) && s.top > own + 1).length;
+      // and the document has nowhere to go: asked to scroll, it stays
+      const asked = await p.evaluate(() => { window.scrollTo(0, 400); document.documentElement.scrollTop = 400; const y = [window.scrollY, document.documentElement.scrollTop, document.body.scrollTop]; window.scrollTo(0, 0); return y; });
+      ck(`${name}: a long scroll and back by the wheel (${seen.length} turns: to ${Math.round(far)} of ${t0.max}, then back to ${Math.round(t1.top)}): at every turn the bar on the window's foot and the document at 0${sticks(t0) ? `, the head at the frame's top wherever the page has passed its place (${stuck} turns)` : ""}; the document asked to scroll to 400 stays at ${asked.join(", ")}`,
+        t0.on && far >= t0.max - 1 && t1.top === 0 && bad.length === 0 && (t0.max < 100 || far >= 100) && (!sticks(t0) || t0.max <= own + 800 || stuck >= 1) && asked.every((y) => y === 0), { bad: bad.slice(0, 2), far, max: t0.max, back: t1.top, own, stuck, asked });
       ck(`${name}: no error on the page`, !errs.length, errs);
       await ctx.close();
     }
@@ -136,7 +180,7 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
 
   console.log("\n[2b] a form's foot (sticky to the bottom) stands on the tab bar");
   {
-    const { ctx, p, errs } = await open(b, { hash: "portfolio/new/ar-ls-jp", sel: "#pf-review" });
+    const { ctx, p, errs } = await open(b, { hash: "portfolio/new/ar-ls-jp", sel: "#pf-review", ls: PREVIEW });
     for (const where of ["top", "middle", "end"]) {
       const m0 = await state(p); await scrollFrame(p, where === "top" ? 0 : where === "middle" ? Math.round(m0.max / 2) : "end"); await frames(p);
       const s = await state(p), f = await p.evaluate(() => { const e = document.querySelector(".pfp-foot"), r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, natural: e.offsetTop + e.offsetHeight }; });
@@ -224,10 +268,10 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
       ["the book switch", `portfolio/${ID(1)}`, "#pf-switch", "#pf-switch"],
       ["Whose it is (a value's tag)", "portfolio/new/ar-ls-jp/edit/targets", "#pf-equiv", '[data-row="band"] .pf-tap.by'],
       ["a setting's change (a sheet with a foot)", `portfolio/${ID(1)}/settings`, "[data-sec]", '[data-sec="limits"] button.pfp-set[data-row="one_long"]'],
-      ["Source (a \"personal use\" line)", "equities/topix", ".psrc", ".psrc"],
+      ["Source (a \"personal use\" line), an account outside the list", "equities/topix", ".psrc", ".psrc", null, OUT],
     ];
-    for (const [name, hash, ready, trigger, store] of SHEETS) {
-      const { ctx, p, errs } = await open(b, { hash, sel: ready, ls: { om_paper: "preview", ...(store ? { om_mock_pf: store } : {}) } });
+    for (const [name, hash, ready, trigger, store, account] of SHEETS) {
+      const { ctx, p, errs } = await open(b, { hash, sel: ready, ls: { ...(account ?? PREVIEW), ...(store ? { om_mock_pf: store } : {}) } });
       const res = [];
       for (const how of ["✕", "Back", "a tap outside"]) {
         const t = p.locator(trigger).first(); await t.scrollIntoViewIfNeeded();
@@ -273,7 +317,12 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     const fb = await p.evaluate(() => { const f = document.querySelector("#footbars > div").getBoundingClientRect(), n = document.querySelector("#pnav").getBoundingClientRect(); return { bottom: f.bottom, top: f.top, bar: n.top }; });
     ck(`the connection bar stands above the tab bar (its foot ${Math.round(fb.bottom)}, the bar's top ${Math.round(fb.bar)})`, fb.bottom <= fb.bar && fb.top > 0, fb);
     await ctx.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event("online")));
-    await go(p, "portfolio/all", "#pf-list, .mp");
+    ck("no error on the page", !errs.length, errs);
+    await ctx.close();
+  }
+  {
+    // the paper book's notice, on a page of the preview account
+    const { ctx, p, errs } = await open(b, { hash: "portfolio/all", sel: "#pf-list, .mp", ls: PREVIEW });
     // the notice through the page's own module (the address the page loaded it from: a development server that has
     // hot-updated a file serves it with a ?t= stamp, and a bare import would be another copy with no notice on screen)
     await p.evaluate(async () => {
@@ -287,37 +336,57 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     await ctx.close();
   }
 
-  console.log("\n[6] the preview flag arriving after the page is drawn (the sign-in server; `me` answered late)");
+  console.log("\n[6] a signed-in page before the server has said whose it is (the sign-in server; `me` answered late)");
   {
-    let release; const held = new Promise((r) => { release = r; });
     const tokenFor = (id) => Buffer.from(JSON.stringify({ id })).toString("base64") + ".sig";
-    const route = async (p) => {
-      await routes(p);
-      await p.route("**/fakeapi?*", async (r) => {
-        if (new URL(r.request().url()).searchParams.get("action") !== "me") return r.fallback();
-        if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
-        await held;
-        return r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ email: "preview@example.com", role: "user", mustChange: false, paperPreview: true }) });
-      });
+    // `me` held until it is let go, then answered with `answer` (the page is never idle on the network until then)
+    const late = (answer) => {
+      let release; const held = new Promise((r) => { release = r; }), told = { done: false };
+      const route = async (p) => {
+        await routes(p);
+        await p.route("**/fakeapi?*", async (r) => {
+          if (new URL(r.request().url()).searchParams.get("action") !== "me") return r.fallback();
+          if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } });
+          await held;
+          await r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ email: "reader@example.com", role: "user", mustChange: false, ...answer }) });
+          told.done = true;
+        });
+      };
+      return { route, release, told };
     };
-    // (`me` is held, so the page is never idle on the network until it is let go)
-    const { ctx, p, errs } = await open(b, { url: GATE, hash: "news", sel: ".mp .mp-sec", ls: { om_token: tokenFor("preview@example.com") }, route, wait: "domcontentloaded" });
-    await p.waitForTimeout(1200);
-    const s0 = await state(p);
-    await p.evaluate(() => window.scrollTo(0, 700)); await frames(p);
-    // what stands at the middle of the screen, and the header, before the word comes
-    const mark = await p.evaluate(() => { const e = document.elementFromPoint(196, 420); e.setAttribute("data-mark", "1"); const t = document.querySelector("#topbar").getBoundingClientRect(); return { top: e.getBoundingClientRect().top, tag: e.tagName, head: t.height, y: window.scrollY }; });
-    release(); await p.waitForFunction(() => document.documentElement.classList.contains("pframe"), null, { timeout: 8000 }).catch(() => undefined); await frames(p, 3);
-    const s1 = await state(p), after = await p.evaluate(() => ({ top: document.querySelector("[data-mark]")?.getBoundingClientRect().top ?? null, head: document.querySelector("#topbar").getBoundingClientRect().height }));
-    const moved = after.top - mark.top, headChange = after.head - mark.head;
-    ck(`before the word: the window scrolls, the bar fixed at the foot (frame ${s0.on}, bar ${Math.round(s0.bar?.bottom)} of ${s0.ih})`, !s0.on && s0.bar?.pos === "fixed" && near(s0.bar.bottom, s0.ih, 0.5), s0);
-    ck(`the word comes at the window's ${mark.y}: the frame is on and holds the place (frame at ${Math.round(s1.top)}, the document at ${s1.winY}), the content moved ${moved.toFixed(1)} px on the screen (the header changed ${headChange.toFixed(1)} px)`,
-      s1.on && s1.winY === 0 && near(s1.top, mark.y, 1) && after.top != null && Math.abs(moved) <= Math.abs(headChange) + 1 && near(s1.bar.bottom, s1.ih, 0.5), { s1, mark, after });
-    await p.evaluate(() => window.dispatchEvent(new Event("om:unauth"))); await p.waitForSelector(".gatewrap .modal", { timeout: 8000 }); await p.waitForTimeout(300);
-    const out = await p.evaluate(() => ({ on: document.documentElement.classList.contains("pframe"), ov: getComputedStyle(document.documentElement).overflowY }));
-    ck(`signing out: the sign-in screen without the frame (pframe ${out.on}, html overflow ${out.ov})`, !out.on && out.ov === "visible", out);
-    ck("no error on the page", !errs.length, errs);
-    await ctx.close();
+    const said = async (p, told) => { for (let i = 0; i < 80 && !told.done; i++) await p.waitForTimeout(100); await frames(p, 3); await p.waitForTimeout(300); };
+    for (const [who, answer] of [["an account outside the list", { paperPreview: false }], ["an account in the list", { paperPreview: true }]]) {
+      const { route, release, told } = late(answer);
+      const { ctx, p, errs } = await open(b, { url: GATE, hash: "news", sel: ".mp .mp-sec", ls: { ...OUT, om_token: tokenFor("reader@example.com") }, route, wait: "domcontentloaded" });
+      await p.waitForTimeout(1200);
+      const s0 = await state(p);
+      ck(`${who}, before the server's word: the frame is on from the first drawing (pframe ${s0.on}, the bar ${s0.bar?.pos}, its foot ${Math.round(s0.bar?.bottom)} of ${s0.ih}), the document at ${s0.winY}`, !told.done && s0.on && s0.box === "block" && s0.bar?.pos === "relative" && near(s0.bar.bottom, s0.ih, 0.5) && s0.winY === 0 && s0.docH <= s0.ih, s0);
+      await scrollFrame(p, 700); await frames(p);
+      // what stands at the middle of the screen, and the header, before the word comes
+      const mark = await p.evaluate(() => { const e = document.elementFromPoint(196, 420); e.setAttribute("data-mark", "1"); const t = document.querySelector("#topbar").getBoundingClientRect(); return { top: e.getBoundingClientRect().top, tag: e.tagName, head: t.height, y: document.getElementById("pscroll").scrollTop }; });
+      release(); await said(p, told);
+      const s1 = await state(p), after = await p.evaluate(() => ({ top: document.querySelector("[data-mark]")?.getBoundingClientRect().top ?? null, head: document.querySelector("#topbar").getBoundingClientRect().height }));
+      const moved = after.top - mark.top, headChange = after.head - mark.head;
+      ck(`${who}: the word comes with the frame at ${Math.round(mark.y)}: the frame stays on and holds the place (at ${Math.round(s1.top)}, the document at ${s1.winY}), the content moved ${moved.toFixed(1)} px on the screen (the header changed ${headChange.toFixed(1)} px), the bar on the foot`,
+        told.done && mark.y > 100 && s1.on && s1.winY === 0 && near(s1.top, mark.y, 1) && after.top != null && Math.abs(moved) <= Math.abs(headChange) + 1 && near(s1.bar.bottom, s1.ih, 0.5), { s1, mark, after });
+      await p.evaluate(() => window.dispatchEvent(new Event("om:unauth"))); await p.waitForSelector(".gatewrap .modal", { timeout: 8000 }); await p.waitForTimeout(300);
+      const out = await p.evaluate(() => ({ on: document.documentElement.classList.contains("pframe"), ov: getComputedStyle(document.documentElement).overflowY, frame: !!document.getElementById("pscroll") }));
+      ck(`${who}, signing out: the sign-in screen without the frame (pframe ${out.on}, html overflow ${out.ov})`, !out.on && out.ov === "visible" && !out.frame, out);
+      ck("no error on the page", !errs.length, errs);
+      await ctx.close();
+    }
+    // an account whose password was set for it: once the server says so, the page gives way to the screen that asks for
+    // a new one, and the frame goes with the page
+    {
+      const { route, release, told } = late({ mustChange: true });
+      const { ctx, p, errs } = await open(b, { url: GATE, hash: "market", sel: "#pnav", ls: { ...OUT, om_token: tokenFor("reader@example.com") }, route, wait: "domcontentloaded" });
+      await p.waitForTimeout(800); const s0 = await state(p);
+      release(); await p.waitForSelector(".gatewrap .modal", { timeout: 8000 }); await said(p, told);
+      const out = await p.evaluate(() => { const m = document.querySelector(".gatewrap .modal").getBoundingClientRect(); return { on: document.documentElement.classList.contains("pframe"), ov: getComputedStyle(document.documentElement).overflowY, frame: !!document.getElementById("pscroll"), bar: !!document.getElementById("pnav"), title: document.querySelector(".gatewrap .modal h3")?.textContent ?? null, modal: [m.top, m.bottom], ih: innerHeight, winY: scrollY }; });
+      ck(`an account that must replace its password: the page in the frame until the server says so (pframe ${s0.on}), then "${out.title}" without the frame (pframe ${out.on}, html overflow ${out.ov}, no bar), its box ${Math.round(out.modal[0])}-${Math.round(out.modal[1])} in the window's ${out.ih}`,
+        s0.on && !out.on && out.ov === "visible" && !out.frame && !out.bar && /new password/i.test(out.title ?? "") && out.modal[0] >= 0 && out.modal[1] <= out.ih && out.winY === 0 && !errs.length, { s0, out, errs });
+      await ctx.close();
+    }
   }
 
   console.log("\n[7] the order ticket, a page of the book: opened, typed into, sized by shares, closed, Back");
@@ -330,7 +399,7 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
       const under = []; for (const x of [8, innerWidth / 4, innerWidth / 2, innerWidth * 3 / 4, innerWidth - 8]) for (const y of [n.top + 2, n.top + 30, n.bottom - 2]) { const e = document.elementFromPoint(x, y); if (!e || !e.closest("#pnav")) under.push(`${x},${Math.round(y)}:${e ? e.tagName + (e.id ? "#" + e.id : "") : "none"}`); }
       return { open: !!t, sec: r ? { top: r.top, bottom: r.bottom } : null, focus: a?.id ?? "", fbox: ar ? { top: ar.top, bottom: ar.bottom } : null, under, hash: location.hash, overview: !!document.getElementById("pf-overview"), qty: document.getElementById("pf-t-qty")?.innerText ?? null };
     });
-    const { ctx, p, errs } = await open(b, { hash: `portfolio/${ID(1)}`, sel: "#pf-overview #pf-book" });
+    const { ctx, p, errs } = await open(b, { hash: `portfolio/${ID(1)}`, sel: "#pf-overview #pf-book", ls: PREVIEW });
     // Overview a little scrolled, Buy / Sell still in view: Back must find it there
     await scrollFrame(p, 150); await frames(p); const o0 = await state(p);
     await p.locator("#pf-buysell").click(); await p.waitForSelector("#pf-ticket", { timeout: 15000 }); await p.waitForTimeout(400);
@@ -360,7 +429,7 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     await ctx.close();
     // an iPhone SE's screen (375 x 667): the size box below the fold once the name is looked up; the frame brings it up
     // above the bar to be typed into
-    const se = await open(b, { hash: `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, sel: '.pf-ticket-form[data-asked="7203.T"]' });
+    const se = await open(b, { hash: `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, sel: '.pf-ticket-form[data-asked="7203.T"]', ls: PREVIEW });
     await se.p.setViewportSize({ width: 375, height: 667 }); await se.p.waitForTimeout(400);
     const below = await se.p.evaluate(() => { const v = document.getElementById("pf-t-value").getBoundingClientRect(), n = document.getElementById("pnav").getBoundingClientRect(); return { top: v.top, bar: n.top }; });
     await se.p.selectOption("#pf-t-by", "shares"); await se.p.locator("#pf-t-value").click(); await se.p.keyboard.type("250"); await se.p.waitForTimeout(300);
@@ -390,6 +459,20 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     const locked = (x) => (home ? x.frame === "hidden" : x.page === "hidden");
     ck(`${where} (${lines} source lines on the page, at ${Math.round(before.y)}): with two sheets open the page holds still, and still does once the first has been closed (${Math.round(one.y)} under a wheel, ${one.sheets} sheet open)`, before.on === home && lines >= 2 && before.y > 100 && two.sheets === 2 && locked(two) && one.sheets === 1 && locked(one) && near(one.y, before.y), { before, two, one });
     ck(`${where}: the second closed too, nothing is left written on html, body or #pscroll (${JSON.stringify(none.left)}), the page is where it was (${Math.round(none.y)}) at the same address and scrolls again (to ${Math.round(moved.y)})`, none.sheets === 0 && none.left.every((x) => x === "") && none.page === (home ? "hidden" : "visible") && (!home || none.frame === "auto") && near(none.y, before.y) && none.hash === before.hash && moved.y > none.y + 50 && !errs.length, { none, moved, errs });
+    await ctx.close();
+  }
+
+  console.log("\n[9] the opening, played at every open of the Home Screen app, over the frame");
+  {
+    const { ctx, p, errs } = await open(b, { person: true, wait: "domcontentloaded", sel: "#opening canvas" });
+    const during = await p.evaluate(() => { const o = document.querySelector("#opening"), r = o ? o.getBoundingClientRect() : null, nav = document.getElementById("pnav"), n = nav ? nav.getBoundingClientRect() : null, hit = n ? document.elementFromPoint(innerWidth / 2, (n.top + n.bottom) / 2) : null;
+      return { box: r ? [r.left, r.top, r.right, r.bottom] : null, over: !!hit && !!hit.closest("#opening"), on: document.documentElement.classList.contains("pframe"), bar: n ? [n.top, n.bottom] : null, pos: nav ? getComputedStyle(nav).position : null, iw: innerWidth, ih: innerHeight, winY: scrollY, docH: document.documentElement.scrollHeight }; });
+    await p.touchscreen.tap(195, 400); await p.waitForFunction(() => !document.querySelector("#opening"), null, { timeout: 5000 }).catch(() => undefined);
+    await p.waitForSelector(".mp-row", { timeout: 20000 }); await p.waitForTimeout(600);
+    const s1 = await state(p); await p.mouse.move(150, 26); for (let i = 0; i < 4; i++) { await p.mouse.wheel(0, 120); await p.waitForTimeout(40); } await p.waitForTimeout(350); const s2 = await state(p);
+    ck(`while it plays, the opening lies over the whole window (${during.box?.map(Math.round).join(", ")} of ${during.iw} x ${during.ih}), the tab bar's place included, with the frame on under it (pframe ${during.on}, the bar ${during.bar?.map(Math.round).join("-")}), the document at ${during.winY}`,
+      !!during.box && near(during.box[0], 0, 0.5) && near(during.box[1], 0, 0.5) && near(during.box[2], during.iw, 0.5) && near(during.box[3], during.ih, 0.5) && during.over && during.on && during.pos === "relative" && near(during.bar[1], during.ih, 0.5) && during.winY === 0 && during.docH <= during.ih, during);
+    ck(`a tap ends it: the page in the frame, the bar ${Math.round(s1.bar?.top)}-${Math.round(s1.bar?.bottom)} on the foot, and a wheel scrolls the frame (to ${Math.round(s2.top)}), the document at ${s2.winY}; no error on the page`, s1.on && near(s1.bar.bottom, s1.ih, 0.5) && s1.top === 0 && s2.top >= Math.min(100, s2.max) - 0.5 && s2.winY === 0 && !errs.length, { s1, s2, errs });
     await ctx.close();
   }
 
