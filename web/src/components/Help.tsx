@@ -5,6 +5,7 @@ import { NOT_USED_TEXT, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../lib/labe
 import { HELP_EVENT, HELP_PERSONAL_USE } from "./PersonalUse";
 import { backEntry } from "./Sheet";
 import { TourPlay } from "./Tour";
+import { useLimitChip } from "../lib/limit";
 
 /** The legend behind the "?" in the header: what every column, colour and badge on the Monitor means, in one
  *  place and readable on a phone (the same explanations otherwise sit in hover tooltips, which a phone lacks). */
@@ -24,6 +25,9 @@ const PORTFOLIO_ROWS: Row[] = [
   ["Ladder", "The owner's rule, fixed at creation: capital is cut at a first drawdown, cut again at a second, and the book is out at a third; a cut is restored one step at a time. Its base is one of three: a yearly reset that is not made after a losing year (the default), a yearly reset, or the high since the start. Each row of the form says what its base does to capital and limits."],
   ["Fixed · changes · history", "Fixed at creation: the start, the base currency, the starting NAV, the Reference, the ladder and the house margin multiple. A limit or an assumption changes with a reason of 10 to 500 characters, in force from the session that opens next: on an equity book a change made before Tokyo or New York opens counts for that day's sessions, on the macro book from the next day. The value in force typed again takes back a change still waiting. HISTORY keeps every row with its reason. The targets may be re-set only from 1 Dec, 06:00 SGT (17:00 New York on 30 Nov), to a January reset, under a yearly base, and not in the January of a book's first year. A book holds at most 500 notes, 500 changes, 50 renamings and 20 entries of a year's targets (README). An amber A marks an assumption."],
 ];
+// The limit chip's paragraph (slice L-3, A's spec §3.4), in Help only where the chip is drawn (lib/limit.ts), after the
+// single-name page's LIVE · CLOSED row
+const LIMIT_ROW: Row = ["LIMIT UP · LIMIT DOWN", "A Tokyo stock whose last trade is at its daily price limit (ストップ高, ストップ安) carries a filled chip, ▲ LIMIT UP or ▼ LIMIT DOWN, in its page's head, first among the badges: on a computer and, on a phone, in the layout made for phones. The classic layout on a phone shows no chip. JPX sets the limits each day: the close of the session before, plus and minus a width by its price band (JPX's Daily Price Limits page, read 21 Nov 2026 and again 24 Nov 2026 · personal use). The Monitor works them out from its own booked close, shows the chip only where the last trade equals one of them, and works out nothing where it cannot be sure. Its card (hover over it, or tap it on a phone) gives the trade's price and time in SGT and in Tokyo's time, since when the stock has stood there by its page's one-minute bars, and the day's limits with their base and its close's day; after the session it reads closed at LIMIT UP with the session's day, until the next session's first trade. The prices are Yahoo Finance's, about 20 minutes late, so a stock may have left its limit since; the chip means traded at the limit, never quoted there: a bid at the limit with no trade shows none. No chip on a day whose base or limit may not be JPX's: the session before had no trade or none in its closing auction, Yahoo's previous close is not the booked one (a split), the month's second-to-last session (dividends and splits go ex), two limit days in a row (the limit may be broadened), or a trade outside the limits worked out; nor where the Monitor does not hold what it needs: the close of the session before, that session's last trade or volume, or the run of sessions before it. A dividend that goes ex on another day is not known to the Monitor, and on such a day a chip can be wrong. Tokyo's domestic stocks of the Nikkei 225 and TOPIX lists only: no ETF or REIT, and no chip on a US name, whose limit up–limit down pauses are not shown."];
 const SECTIONS: Array<{ title: string; rows: Row[] }> = [
   // the 1-minute tour first (slice 11, the designer's work order §5.3): PLAY under the row plays it over the Monitor
   { title: "Start here", rows: [
@@ -142,14 +146,14 @@ const SECTIONS: Array<{ title: string; rows: Row[] }> = [
 ];
 /** Help as drawn in the paper book's state (lib/paper.ts): the keys row, the last of "Data and timing", counts its
  *  tab, and its part follows. */
-const sectionsFor = (paper: PaperState): Array<{ title: string; rows: Row[] }> => [
-  ...SECTIONS.slice(0, -1),
+const sectionsFor = (paper: PaperState, limit = false): Array<{ title: string; rows: Row[] }> => [
+  ...SECTIONS.slice(0, -1).map((x) => (limit && x.title === "Single-name page" ? { ...x, rows: x.rows.flatMap((r) => (r[0] === "LIVE · CLOSED" ? [r, LIMIT_ROW] : [r])) } : x)),
   { ...SECTIONS[SECTIONS.length - 1], rows: [...SECTIONS[SECTIONS.length - 1].rows, ["Keys", `1 to ${paper === "off" ? 6 : 7} switch tabs; / jumps to search; Esc leaves full screen.`]] },
   ...(paper === "off" ? [] : [{ title: "Portfolio", rows: paper === "preview" ? [PREVIEW_ROW, ...PORTFOLIO_ROWS] : PORTFOLIO_ROWS }]),
 ];
 
 export function Help() {
-  const [open, setOpen] = useState(false), [at, setAt] = useState<string | null>(null), paper = usePaper();
+  const [open, setOpen] = useState(false), [at, setAt] = useState<string | null>(null), paper = usePaper(), limit = useLimitChip();
   useEffect(() => {
     if (!open) return;
     const k = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
@@ -187,7 +191,7 @@ export function Help() {
             <div className="helphead"><b>HOW TO READ THE MONITOR</b><span className="chip-sm" onClick={() => setOpen(false)}>CLOSE</span></div>
             <div className="helpbody">
               <div className="helpcols">
-                {sectionsFor(paper).map((s) => (
+                {sectionsFor(paper, limit).map((s) => (
                   <div key={s.title} className="helpsec">
                     <h4>{s.title}</h4>
                     <dl>{s.rows.map(([k, v, id]) => <div key={k} id={id ? `help-${id}` : undefined} className={id && id === at ? "at" : undefined}><dt>{k}</dt><dd>{v}{id === "tour" ? <TourPlay /> : null}</dd></div>)}</dl>

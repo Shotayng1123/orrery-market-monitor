@@ -153,7 +153,7 @@ const compareLimits = (html: string): void => {
   console.log(`  the table's head: ${rest.length ? rest[0].map((c) => piece(c) ?? "(not printed)").join(" | ") : "none"}`);
   if (rest.length > 1) console.log(`  ${rest.length - 1} other row(s) not read as a band: ${rest.slice(1, 6).map((r) => r.map((c) => piece(cellOut(c)) ?? "(not printed)").join(" | ")).join(" · ")}`);
   const once = LIMIT_TABLE.flatMap((b, k) => (b.confirmed ? [] : [k + 1]));
-  if (!diff.length) console.log(`  same: the page's ${read.length} rows are the Monitor's ${LIMIT_TABLE.length}, each band's bound and width; so this is a second read of the rows the Monitor holds from one read: ${once.join(", ")}`);
+  if (!diff.length) console.log(`  same: the page's ${read.length} rows are the Monitor's ${LIMIT_TABLE.length}, each band's bound and width${once.length ? `; so this is a second read of the rows the Monitor holds from one read: ${once.join(", ")}` : ""}`);
   else { console.log(`  DIFFERS from the Monitor's table in ${diff.length} line(s):`); for (const d of diff) console.log(`    ${d}`); }
   tables.forEach((o, k) => {
     if (k === at) return;

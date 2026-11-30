@@ -15,6 +15,8 @@
 //   om_mock_now = "now"               the machine's clock, with the market rows following the session table all the
 //                                     same: what the live Monitor would show at this hour (without the key the rows
 //                                     keep fixed states, which at most hours contradict the lines beside them)
+//   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
+//                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
 import { mockStock } from "./mockStock";
 import { mockInstrument, rowFromBars } from "./mockInstr";
 import standin from "./standin.json";
@@ -27,7 +29,9 @@ import type { EarningsRow } from "../components/Earnings";
 import type { PolicyRow } from "../views/RatesFx";
 import type { PolicyStep } from "../components/PolicyChart";
 import type { Hit } from "./candidates";
-import type { StockFeed } from "./stock";
+import type { StockFeed, StockPage } from "./stock";
+import type { Lim, Limits } from "./limit";
+import { isSession, limitState, prevSession, tseDay } from "./rules/pricelimit";
 
 const MASTER: Array<Pick<TableRow, "symbol" | "name" | "cls" | "group" | "market" | "currency" | "decimals" | "order"> & { base: number; vol: number; proxyFor?: string; marketTab?: boolean; chart?: boolean }> = [
   { symbol: "^N225", name: "Nikkei 225", cls: "Equities", group: "equity", market: "TSE", currency: "JPY", decimals: 2, order: 1, base: 57000, vol: 0.013 },
@@ -236,6 +240,73 @@ function hourlySeries(symbol: string, days: number, perHour = 1): Array<{ t: num
   return walkBack(times, m.base, m.vol / Math.sqrt(7 * perHour), seedOf(symbol) + 2);
 }
 
+// ---- the limit chip's stand-in day (slice L-3, 24 Nov 2026) ----
+// Only where this browser draws the chip (om_limit = "1", lib/limit.ts) and the clock is set (om_mock_now): everywhere
+// else the local copy is as it was. The Tokyo names of the stand-in lists get what the server sends (supabase/functions/
+// _shared/rules/limitrow.ts): the stock page `limits` every day and `lim` at a limit, WATCHLIST's row `lim` at a limit,
+// worked out by the rule the server runs (lib/rules/pricelimit.ts, the server's own file) from stand-in prints at the
+// session table's time. 7203.T trades a stand-in day in every Tokyo session: it opens at 3,070 on a base of 2,987 (the
+// designer's worked example, limits 2,487–3,487), is at its upper limit 3,487 from 10:12 to 10:39 JST, off it from 10:40
+// (3,477 to 3,481), and at it again from 15:00 to the close; its page's price, day, chart and WATCHLIST's last and 1D are
+// that day's. 7182.T's session before ended with a trade at 14:52 JST, before the closing auction: its limits are not
+// known. NVDA and the ETF 1306.T are not placed.
+const LIM_SYM = "7203.T", LIM_BASE = 2987, LIM_UP = 3487;
+const LIM_PLACED: ReadonlySet<string> = new Set(["7203.T", "6758.T", "7182.T"]);
+const tseHolidays = (): ReadonlySet<string> => new Set(HOLIDAYS.TSE ?? []);
+// the chip's own key in this browser (lib/limit.ts devLimitOn), read here and not imported: sim/logic.test.ts reads this
+// file with jobs/ alone installed, and lib/limit.ts imports React through lib/paper.ts
+const limitOn = (): boolean => { try { const v = localStorage.getItem("om_limit"); return v === "1" || (v !== "0" && import.meta.env.VITE_DEV_LIMIT === "1"); } catch { return false; } };
+const limDay = (): boolean => limitOn() && clockSet();
+/** 7203.T's stand-in price at a moment of its session (by the minute, in Tokyo's time). */
+function limPx(ms: number): number {
+  const j = new Date(ms + 9 * 3600e3), m = j.getUTCHours() * 60 + j.getUTCMinutes();
+  if (m >= 15 * 60 || (m >= 10 * 60 + 12 && m < 10 * 60 + 40)) return LIM_UP;
+  if (m < 10 * 60 + 12) return Math.round(3070 + ((LIM_UP - 3070) * Math.max(0, m - 9 * 60)) / 73);
+  return LIM_UP - 6 - (m % 5);
+}
+/** 7203.T's one-minute bars of a session up to a moment (Tokyo's two sessions), as the feed gives them. */
+function limBars(at: number): Array<{ t: number; v: number }> {
+  const day = tseDay(new Date(at)), t0 = Date.parse(`${day}T00:00:00Z`), out: Array<{ t: number; v: number }> = [];
+  for (let t = t0; t <= at && t < t0 + 6.5 * 3600e3; t += 60e3) { const m = (t - t0) / 60e3; if (m < 150 || m >= 210) out.push({ t: t / 1000, v: limPx(t) }); }
+  return out;
+}
+/** A placed Tokyo name's print at the session table's time, and the rule's state for it on the stand-in base: 7203.T's
+ *  stand-in day, or the stand-in's own price on its own previous close. null where the stand-in is not drawn. */
+function limState(symbol: string, own: { price: number; prevClose: number | null; high?: number | null; low?: number | null } | null): { price: number; at: string; high: number; low: number; base: number; state: ReturnType<typeof limitState> } | null {
+  if (!limDay() || !/\.T$/.test(symbol)) return null;
+  const pr = printAt("TSE", Date.now());
+  if (!pr) return null;
+  const at = Date.parse(pr.lastAt), hol = tseHolidays(), day = tseDay(pr.lastAt), baseDay = isSession(day, hol) ? prevSession(day, hol) : null;
+  const toyota = symbol === LIM_SYM, bars = toyota ? limBars(at) : [];
+  const price = toyota ? limPx(at) : own?.price ?? null, base = toyota ? LIM_BASE : own?.prevClose != null ? Math.round(own.prevClose) : null;
+  if (price === null || base === null) return null;
+  const high = toyota ? Math.max(...bars.map((b) => b.v), price) : own?.high ?? price, low = toyota ? Math.min(...bars.map((b) => b.v), price) : own?.low ?? price;
+  const state = limitState({ symbol, members: LIM_PLACED, price, at: pr.lastAt, high, low, base, baseDay, quotePrev: base, prevVolume: 1.2e7, prevLastAt: baseDay ? `${baseDay}T${symbol === "7182.T" ? "05:52" : "06:30"}:00Z` : null, run: 0, holidays: hol, now: new Date() });
+  return { price, at: pr.lastAt, high, low, base, state };
+}
+/** The fields the server sends (limitrow.ts limOf and stockLimitFields). */
+const limOf = (st: ReturnType<typeof limitState>): Lim | undefined => (st.side && st.why === null && st.price !== null && st.base !== null && st.width !== null && st.at ? { side: st.side, price: st.price, base: st.base, width: st.width, at: new Date(st.at).toISOString(), closed: st.closed } : undefined);
+const limitsOf = (st: ReturnType<typeof limitState>): Limits | undefined => (st.why === "not-placed" ? undefined : { upper: st.upper, lower: st.lower, base: st.base, baseDay: st.baseDay, width: st.width, why: st.why });
+/** 7203.T's stand-in figures on its stock page: its day's price, change, range and chart; `limits` and `lim` as the
+ *  server sends them for every placed name. */
+function withLimit(sym: string, st: StockPage): StockPage {
+  const x = limState(sym, { price: st.price ?? 0, prevClose: st.prevClose, high: st.high, low: st.low });
+  if (!x) return st;
+  const lim = limOf(x.state), limits = limitsOf(x.state);
+  const day = sym === LIM_SYM ? { price: x.price, prevClose: x.base, pct: (x.price / x.base - 1) * 100, open: 3070, high: x.high, low: x.low, perf: st.perf.map((r) => (r.h === "1D" ? { ...r, base: x.base, stock: (x.price / x.base - 1) * 100, rel: r.bench.map((b) => (b == null ? null : (x.price / x.base - 1) * 100 - b)) } : r)) } : {};
+  return { ...st, ...day, asOf: x.at, ...(limits ? { limits } : {}), ...(lim ? { lim } : {}) };
+}
+/** 7203.T's chart on its stand-in day: the bars of the session up to the print for 1D; any other period the stand-in
+ *  line set on the day's base and ending at the print. */
+function limSeries(symbol: string, range: string, pts: Array<{ t: number; v: number }>): Array<{ t: number; v: number }> {
+  const x = symbol === LIM_SYM ? limState(symbol, null) : null;
+  if (!x) return pts;
+  if (range === "1D") return limBars(Date.parse(x.at));
+  if (pts.length < 2) return pts;
+  const k = LIM_BASE / pts[pts.length - 2].v;
+  return pts.map((p, i) => ({ ...p, v: i === pts.length - 1 ? x.price : p.v * k }));
+}
+
 export function mockTable(): { rows: TableRow[]; asOf: string } {
   const atClock = clockSet(), now = Date.now();
   const rows: TableRow[] = MASTER.map((m) => {
@@ -292,14 +363,14 @@ function withVolume<T extends { t: number; v: number }>(symbol: string, pts: T[]
   return pts.map((p, i) => ({ ...p, q: Math.round(perBar * (0.45 + r() * 0.9) * (i % 37 === 0 ? 3.2 : 1)) }));
 }
 export function mockSeries(symbol: string, range: string): Series {
-  if (range === "1D") return { symbol, res: "1m", points: withVolume(symbol, intradaySeries(symbol), 6e4), asOf: new Date().toISOString() };
-  if (range === "1W") return { symbol, res: "15m", points: withVolume(symbol, hourlySeries(symbol, 14, 4), 9e5), asOf: new Date().toISOString() };
-  if (range === "1M") return { symbol, res: "1h", points: withVolume(symbol, hourlySeries(symbol, 62), 3.5e6), asOf: new Date().toISOString() };
+  if (range === "1D") return { symbol, res: "1m", points: withVolume(symbol, limSeries(symbol, range, intradaySeries(symbol)), 6e4), asOf: new Date().toISOString() };
+  if (range === "1W") return { symbol, res: "15m", points: withVolume(symbol, limSeries(symbol, range, hourlySeries(symbol, 14, 4)), 9e5), asOf: new Date().toISOString() };
+  if (range === "1M") return { symbol, res: "1h", points: withVolume(symbol, limSeries(symbol, range, hourlySeries(symbol, 62)), 3.5e6), asOf: new Date().toISOString() };
   // as the server: one more window to pan into and the σ window's history before it; 5Y and 10Y without the extra
   // window, and never more than the ten years Yahoo keeps of a stock (supabase/functions/_shared/assets.ts)
   const days: Record<string, number> = { "3M": 93, "12M": 366, "36M": 1096, "5Y": 1827, "10Y": 3653 }, d = days[range] ?? 366;
   const n = Math.min(Math.round(((d >= 1827 ? d : d * 2) + 1120) * 0.69), 2615);
-  const pts = withVolume(symbol, dailySeries(symbol, n), 2e7);
+  const pts = withVolume(symbol, limSeries(symbol, range, dailySeries(symbol, n)), 2e7);
   return { symbol, res: "1d", points: pts, asOf: new Date(pts[pts.length - 1].t * 1000).toISOString().slice(0, 10) };
 }
 
@@ -406,7 +477,10 @@ const yieldQuote = (symbol: string, name: string | null): boolean => ["^IRX", "^
 function memberAt(r: WatchRow, now: number): WatchRow {
   const mk = marketOf(stockMarket(r.symbol)), pr = mk ? printAt(mk.id, now) : null, days = mk ? bookedDays(mk.id, now, 1) : null;
   if (!mk || !pr || !days?.length) return r;
-  return Date.parse(pr.lastAt) > sessionEndMs(mk, days[0]) ? { ...r, asOf: pr.lastAt, asOfKind: "print" } : { ...r, asOf: days[0], asOfKind: "close" };
+  const row: WatchRow = Date.parse(pr.lastAt) > sessionEndMs(mk, days[0]) ? { ...r, asOf: pr.lastAt, asOfKind: "print" } : { ...r, asOf: days[0], asOfKind: "close" };
+  // the limit chip's stand-in day (above): 7203.T's last and 1D are its day's, and `lim` while that print is at its limit
+  const x = r.symbol === LIM_SYM ? limState(r.symbol, null) : null, lim = x ? limOf(x.state) : undefined;
+  return x ? { ...row, last: x.price, pct1d: (x.price / x.base - 1) * 100, ...(lim ? { lim } : {}) } : row;
 }
 /** watch_list: a market instrument from the mock table, as the server reads its table; a stand-in row where there
  *  is one; a name the page offered (it came with a name) gets made-up figures; a symbol typed in that the mock does
@@ -555,10 +629,10 @@ export function mockAction(action: string, params: Record<string, string | numbe
     case "stock": {
       const sym = String(params?.symbol ?? "7203.T");
       if (isInstrumentSymbol(sym)) return instrumentAnswer(sym);   // a currency, a yield, a commodity, a future or an index (I-4)
-      const pts = dailySeries(sym, 300), st = mockStock(sym, pts[pts.length - 1].v, pts);   // the price the mock chart ends at, and its days for the marks
+      const pts = limSeries(sym, "12M", dailySeries(sym, 300)), st = mockStock(sym, pts[pts.length - 1].v, pts);   // the price the mock chart ends at, and its days for the marks
       // with the clock set (om_mock_now), its quote's time by its exchange's hours: its last close while that is shut
       const pr = clockSet() ? printAt(stockMarket(sym), Date.now()) : null;
-      return { ...st, ...(pr ? { asOf: pr.lastAt } : {}), feed: stockFeed(sym) };
+      return withLimit(sym, { ...st, ...(pr ? { asOf: pr.lastAt } : {}), feed: stockFeed(sym) });
     }
     case "asset": {
       const symbol = String(params?.symbol ?? "7203.T"); const r = rng(seedOf(symbol)); const jp = /\.T$/.test(symbol);

@@ -11,17 +11,20 @@ export const LIMIT_SOURCE = "JPX daily price limits, read 21 Nov 2026 (page of 2
 
 /** One band of JPX's table: a base price below `below` yen (null: the last band, "50 million or more") has a limit of
  *  ± `width` yen. `confirmed`: a second read agrees with the probe's (C/limit-chip-source.md §1.1); a band read once
- *  gives no chip until pf_jpx's compare run reads it again (P-L1). */
+ *  gives no chip until pf_jpx's compare run reads it again (P-L1). Since 24 Nov 2026 every band is read twice: that
+ *  run (source-probe run 45324389607, 04:09 UTC) found the page's 34 rows these, "same", rows 13, 14, 16, 18, 19, 21,
+ *  22 and 24-33 among them. */
 export interface LimitBand { below: number | null; width: number; confirmed: boolean }
-// The 34 rows as pf_jpx printed JPX's page on 21 Nov 2026 (C/probes/pf_jpx.log l.93-126): [below, width, read twice]
+// The 34 rows as pf_jpx printed JPX's page on 21 Nov 2026 (C/probes/pf_jpx.log l.93-126), and again on 24 Nov 2026 in its
+// compare run (C/probes/pf_jpx_compare_tue24.log): [below, width, read twice]
 const ROWS: Array<[number | null, number, boolean]> = [
   [100, 30, true], [200, 50, true], [500, 80, true], [700, 100, true], [1_000, 150, true], [1_500, 300, true], [2_000, 400, true],
-  [3_000, 500, true], [5_000, 700, true], [7_000, 1_000, true], [10_000, 1_500, true], [15_000, 3_000, true], [20_000, 4_000, false],
-  [30_000, 5_000, false], [50_000, 7_000, true], [70_000, 10_000, false], [100_000, 15_000, true], [150_000, 30_000, false],
-  [200_000, 40_000, false], [300_000, 50_000, true], [500_000, 70_000, false], [700_000, 100_000, false], [1_000_000, 150_000, true],
-  [1_500_000, 300_000, false], [2_000_000, 400_000, false], [3_000_000, 500_000, false], [5_000_000, 700_000, false],
-  [7_000_000, 1_000_000, false], [10_000_000, 1_500_000, false], [15_000_000, 3_000_000, false], [20_000_000, 4_000_000, false],
-  [30_000_000, 5_000_000, false], [50_000_000, 7_000_000, false], [null, 10_000_000, true],
+  [3_000, 500, true], [5_000, 700, true], [7_000, 1_000, true], [10_000, 1_500, true], [15_000, 3_000, true], [20_000, 4_000, true],
+  [30_000, 5_000, true], [50_000, 7_000, true], [70_000, 10_000, true], [100_000, 15_000, true], [150_000, 30_000, true],
+  [200_000, 40_000, true], [300_000, 50_000, true], [500_000, 70_000, true], [700_000, 100_000, true], [1_000_000, 150_000, true],
+  [1_500_000, 300_000, true], [2_000_000, 400_000, true], [3_000_000, 500_000, true], [5_000_000, 700_000, true],
+  [7_000_000, 1_000_000, true], [10_000_000, 1_500_000, true], [15_000_000, 3_000_000, true], [20_000_000, 4_000_000, true],
+  [30_000_000, 5_000_000, true], [50_000_000, 7_000_000, true], [null, 10_000_000, true],
 ];
 export const LIMIT_TABLE: readonly LimitBand[] = ROWS.map(([below, width, confirmed]) => ({ below, width, confirmed }));
 

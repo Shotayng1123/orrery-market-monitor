@@ -14,6 +14,7 @@ import { fmtNum, fmtPct, signCls } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
 import { avgTurnover, avgVolume, JPX_REPORTS_FILE, LARGEST_FALL, MKT_CAP, NEWS, NEXT_RESULTS, PERIOD, REALISED_VOL, SIGMA_WINDOW } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
+import { LimitChip, useStockLimit } from "../components/LimitChip";
 import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveRule, siteOf, whyText, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
@@ -40,6 +41,8 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const [view, setView] = useState<"annual" | "quarterly">("annual");
   const [focus, setFocus] = useState<{ t: number; n: number } | null>(null);
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));
+  // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
+  const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
   if (a.error === "unknown action") return <AssetPhoneLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
@@ -75,7 +78,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
         <Pick label={SIGMA_WINDOW} value={sigmaWindow} options={WINDOWS} onChange={setSigmaWindow} />
         <JumpPick dep={`${d.symbol}|${d.moves.eligible}|${!!f}|${!!feed}`} />
       </div>
-      <div className="mp-card pad mp-hero"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} focus={focus} /></div>
+      <div className="mp-card pad mp-hero"><ChartPanel row={row} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes volume marks={marks} focus={focus} lead={lm.lim ? <LimitChip lim={lm.lim} baseDay={lm.limits?.baseDay} since={lm.since} tap /> : undefined} /></div>
       {d.moves.eligible && d.moves.rows.length > 0 ? <p className="mp-note">Circles on the daily charts (3M to 10Y) are the big moves of the last three years: tap one for the reason, or a move in the list under Big moves. A tap anywhere else on a chart reads that day.</p>
         : <p className="mp-note">A tap on the chart reads that day: date, level and σ under it.</p>}
 

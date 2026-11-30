@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DN, FLAT, fmtVol, SigmaChart, UP, type ChartMark, type SigmaWindow } from "./SigmaChart";
 import { useApi, DEV_MOCK } from "../lib/useApi";
 import type { Series, TableRow } from "../lib/types";
@@ -35,8 +35,9 @@ function sessionWindow(points: Array<{ t: number }>): number {
 const WIN_LABEL: Record<SigmaWindow, string> = { m1: "1M", m12: "12M", m36: "36M" };
 /** `focus`: a mark to open on the chart (its day, `t`), each new `n` once: a big move tapped in the phone's list
  *  (A-25). `link`: the title opens the instrument's own page, in the teal of everything that opens something (the
- *  designer's D-15 and B-23: the tiles of MARKETS and RATES & FX). */
-export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wide", axes = false, volume = false, marks, chartHeight = 150, focus, link = false }: { row: TableRow; period: ChartPeriod; tick: number; sigmaWindow?: SigmaWindow; shape?: "wide" | "square" | "large"; axes?: boolean; volume?: boolean; marks?: ChartMark[]; chartHeight?: number /* the "wide" shape's chart, in px */; focus?: { t: number; n: number } | null; link?: boolean }) {
+ *  designer's D-15 and B-23: the tiles of MARKETS and RATES & FX). `lead`: what goes first among the tags, before the
+ *  badges (a stock page's LIMIT UP / LIMIT DOWN chip, slice L-3). */
+export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wide", axes = false, volume = false, marks, chartHeight = 150, focus, link = false, lead }: { row: TableRow; period: ChartPeriod; tick: number; sigmaWindow?: SigmaWindow; shape?: "wide" | "square" | "large"; axes?: boolean; volume?: boolean; marks?: ChartMark[]; chartHeight?: number /* the "wide" shape's chart, in px */; focus?: { t: number; n: number } | null; link?: boolean; lead?: ReactNode }) {
   // The tile's price and change come from the table row, refreshed every minute. The line itself is refetched
   // as often as its bars change: one-minute bars every minute, 15-minute and hourly bars every five minutes,
   // daily closes every quarter of an hour (a full history per tile per minute is megabytes of traffic an hour).
@@ -57,6 +58,39 @@ export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wi
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);
+  // The lead takes nothing from the chart (check/L3/verify-ship.md S-1): where it puts the tags on one more line, the
+  // tile grows by that line, as a tile whose height the screen sets (the Home Screen frame's and the phone layout's)
+  // does not by itself. No page gives a lead in the classic phone layout, where that line then came out of the first
+  // view (verify-ship2.md S2-1). What the lead adds to the head is measured, the head's height with it against its
+  // height without it, in the tile's own px (the text size is a zoom), and the style sheet adds it to the tile's least
+  // height (--lead-x). It is measured again only when something it rests on changes: the size of the head, its price,
+  // its tags or any of them (a resize, the fonts), or the tags' words (a new stamp, an opening); never on a timer, so an
+  // idle page does no more than it did.
+  const head = useRef<HTMLDivElement>(null), hasLead = lead != null && lead !== false;
+  useLayoutEffect(() => {
+    const tile = box.current, vl = head.current, tags = vl?.querySelector<HTMLElement>(".tags"), px = vl?.querySelector<HTMLElement>(".px");
+    if (!hasLead || !tile || !vl || !tags) return;
+    let was = "";
+    const measure = () => {
+      const ld = tags.firstElementChild as HTMLElement | null;
+      if (!ld) return;
+      // without it: taken out of the tags' flow for the reading, and back before anything is drawn (out of the flow, not
+      // hidden, so that a chip that has the keyboard's focus keeps it)
+      const h = parseFloat(getComputedStyle(vl).height), d = ld.style.position;
+      ld.style.position = "absolute";
+      const h0 = parseFloat(getComputedStyle(vl).height);
+      ld.style.position = d;
+      const x = `${Number.isFinite(h - h0) ? Math.max(0, Math.round((h - h0) * 1000) / 1000) : 0}px`;
+      if (x !== was) { was = x; tile.style.setProperty("--lead-x", x); }
+    };
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    const watch = () => { if (!ro) return; ro.disconnect(); for (const el of [vl, px, tags, ...tags.children]) if (el) ro.observe(el); };
+    watch();
+    const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(watch);
+    mo?.observe(tags, { childList: true, subtree: true, characterData: true });
+    return () => { ro?.disconnect(); mo?.disconnect(); tile.style.removeProperty("--lead-x"); };
+  }, [hasLead]);
   const s = useApi<Series>(seen ? "series" : null, { symbol: row.symbol, range: period }, period === "1D" ? tick : INTRADAY.has(period) ? Math.floor(tick / 5) : Math.floor(tick / 15));
   const [rd, setRd] = useState<{ t: number; v: number; z: number | null; q?: number | null } | null>(null);
   const [pan, setPan] = useState(0);
@@ -104,14 +138,15 @@ export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wi
   const daily = `daily closes · σ corridors${volume ? " · volume" : ""}${LONG_PERIODS.has(period) && marks?.length ? " · circles: last three years" : ""}${shortFrom ? ` · history from ${shortFrom}` : ""}`;
   const panLabel = pan > 0 ? `← ${pan >= DAY ? `${Math.round(pan / DAY)}d` : `${Math.round(pan / 3600)}h`} back · double-click = latest` : "";
   return (
-    <div ref={box} className={`mtile cp ${shape}${live ? " live" : ""}`}>
+    <div ref={box} className={`mtile cp ${shape}${live ? " live" : ""}${hasLead ? " lead" : ""}`}>
       <div className="lb">
         {link ? <a className="lbtxt lnk" href={`#${pageHash(row.symbol)}`} title={`${row.name} (${row.symbol}): open its page`}>{row.name}</a>
           : <span className="lbtxt" title={`${row.name} (${row.symbol})`}>{row.name}</span>}
       </div>
-      <div className="vl">
+      <div className="vl" ref={head}>
         <span className="px"><Flash value={row.last}>{lvl(row.last)}</Flash></span>
         <span className="tags">
+          {lead}
           {row.proxyFor && <span className="badge proxy" title={`${row.name} stands in for ${row.proxyFor}`}>PROXY</span>}
           {live && m && m.delayMin > 0 && <span className="badge delay" title={`${m.name} feed is delayed about ${m.delayMin} minutes`}>{delayed(m.delayMin, true)}</span>}
           {DEV_MOCK && <span className="badge est">MOCK</span>}

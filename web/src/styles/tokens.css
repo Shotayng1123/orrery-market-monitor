@@ -2195,3 +2195,28 @@ body.term #topbar #more-btn:focus-visible{outline:1px solid var(--amber);outline
    The whole time is in the line's tooltip and in the list a tap opens */
 body.pv2 #alerts.a-nonew .alrt .k .kn{display:none}
 body.pv2 #alerts.a-noday .alrt .t .td{display:none}
+/* ---- the LIMIT UP / LIMIT DOWN chip (slice L-3, 24 Nov 2026; the designer's limit-chip-design.md §2; lib/limit.ts):
+   the only filled badge, black on the up and down colours (10.5:1 and 6.4:1), weight 700. It is a .badge in every other
+   respect, so its box is a badge's: the same type, border and padding, the line-height of where it stands. The triangle
+   is drawn by borders (no font is involved), 0.42em on each side and 0.7em high, set on the baseline so that it never
+   makes a line taller than the letters do. */
+.badge.lim{color:#000;font-weight:700;white-space:nowrap}
+.badge.lim.up{background:var(--up);border-color:var(--up)}
+.badge.lim.dn{background:var(--dn);border-color:var(--dn)}
+.badge.lim::before{content:"";display:inline-block;width:0;height:0;border-left:.42em solid transparent;border-right:.42em solid transparent;margin-right:.4em;vertical-align:0}
+.badge.lim.up::before{border-bottom:.7em solid currentColor}
+.badge.lim.dn::before{border-top:.7em solid currentColor}
+/* the phone layout's form takes a tap (it opens its card): a badge's box, and a reach of 44 px or more that runs up from it over
+   the card's own top margin (23 px to the drop-downs above it on a phone's stock page: it stops 2 px short of them) and
+   down only 6 px, short of the middle of the tags' second line, so that it lies over no figure */
+.badge.lim.tap{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.badge.lim.tap::after{content:"";position:absolute;left:-4px;right:-4px;top:-21px;bottom:-6px}
+.badge.lim.tap:focus{outline:none}
+.badge.lim.tap:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+/* the chart keeps its height beside the chip (check/L3/verify-ship.md S-1): where the chip puts a page's tags on one
+   more line, the tile grows by it, instead of the chart giving it where the tile's height is set by the screen (the
+   Home Screen frame's and the phone layout's clamp; elsewhere a tile's least 260 px). --lead-x is what the chip adds to
+   the head, measured by ChartPanel in the tile's own px; 0 where the tags keep their lines (every computer). The
+   classic phone layout draws no chip (views/Asset.tsx), so no tile there is a .lead */
+.mtile.cp.large.lead{min-height:calc(260px + var(--lead-x,0px))}
+.mp-hero .mtile.cp.large.lead{min-height:calc(clamp(410px,58vh,540px) + var(--lead-x,0px))}
