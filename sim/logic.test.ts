@@ -4621,6 +4621,1012 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     }
   }
 
+  console.log("\n[AW] SOX's members from Nasdaq's index site, Global Index Watch (IDX-0f, 30 Nov 2026; released by the owner on 24 Nov 2026 as personal use, at most 3 page reads): jobs/probes/ix_giw.ts run offline on a stand-in fetch: the site's robots.txt by ix_terms' RFC 9309 rules first, then SOX's Weighting, Overview and Breakdown pages, no redirect followed, and a public log of numbers, yes or no, the probe's own login words, tickers and date tokens alone");
+  {
+    // Why: ix_sox's run 45407902107 found no SOX list on Nasdaq's list endpoint, and the owner released Global Index
+    // Watch for SOX's members (24 Nov 2026, about 14:00 UTC: personal use, at most 3 page reads, stop where the list
+    // needs a login or is not there, no account). Before IDX-1 builds a SOX list, one run says whether a page of that
+    // site carries the constituents as a table, with weights, without a login. Every world answers by address and
+    // records each request; its answers carry sentinels (Zq…Xs) in robots.txt, headers, cookies, redirect targets,
+    // error messages, and in a page's title, headings, sentences, links, scripts, JSON, comments, fields and every cell
+    // that is no ticker, none of which may reach the log. Round 2 (30 Nov 2026, the orchestrator's rulings R1 to R4 and
+    // R6 after check/IDX0/f-adversary.md, f-correctness.md and f-recheck.md): the run on Nasdaq's site is scarce, so the
+    // probe stops at a login and at the list, and one log tells a table drawn by script from one that is not there.
+    // Round 3 (30 Nov 2026, the orchestrator's rulings S1 to S5 and S7 after check/IDX0/g-adversary.md, B-1, and
+    // g-correctness.md, F1-1): the next page is asked only after a page whose whole body was read as text and holds no
+    // password pattern and no meta refresh to another address, and on which no list was read; the password test is of
+    // the raw text; a page is never asked a second time; and the summary never answers for what was not read.
+    type GiwMod = typeof import("../jobs/probes/ix_giw.ts");
+    let gw: GiwMod | null = null, loadErr = "";
+    const onLoad: string[] = [], realFetch = globalThis.fetch, saidOnLoad: string[] = [], logOnLoad = console.log;
+    globalThis.fetch = (async (u: unknown) => { onLoad.push(String(u)); throw new Error("offline"); }) as typeof fetch;
+    console.log = (...a: unknown[]) => { saidOnLoad.push(a.map(String).join(" ")); };
+    try { gw = await import("../jobs/probes/ix_giw.ts"); } catch (e) { loadErr = String(e).slice(0, 160); } finally { globalThis.fetch = realFetch; console.log = logOnLoad; }
+    const SRC = (() => { try { return readText(new URL("../jobs/probes/ix_giw.ts", import.meta.url), "utf8") as string; } catch { return ""; } })();
+    const OWN = SRC + (readText(new URL("../jobs/probes/ix_terms.ts", import.meta.url), "utf8") as string);
+    ck(`the probe loads offline, and on loading asks nothing and prints nothing (${loadErr || `${onLoad.length} requests, ${saidOnLoad.length} lines`}): it runs only as the program run (deno run probes/ix_giw.ts)`, gw !== null && onLoad.length === 0 && saidOnLoad.length === 0, { loadErr, onLoad, saidOnLoad });
+    const ua = /^export const BROWSER_UA = "([^"]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/http.ts", import.meta.url), "utf8") as string)?.[1] ?? "";
+    const G_ROB = "https://indexes.nasdaqomx.com/robots.txt", G_W = "https://indexes.nasdaqomx.com/Index/Weighting/SOX", G_O = "https://indexes.nasdaqomx.com/Index/Overview/SOX", G_B = "https://indexes.nasdaqomx.com/Index/Breakdown/SOX", G_ALL = [G_ROB, G_W, G_O, G_B];
+    ck(`its fixed list is indexes.nasdaqomx.com's robots.txt and SOX's Weighting, Overview and Breakdown pages, in that order, all https: 3 pages, the most the owner released; its budget is ${gw?.BUDGET} requests, ${gw?.ROBOTS_ASKS_MAX} to robots.txt at most and ${gw?.PAGE_ASKS_MAX} to page addresses at most (S1 of round 3: a page is never asked a second time); its User-Agent is the Monitor's (http.ts' BROWSER_UA); a list is one with ${gw?.MEMBERS_MIN} symbols or more; a page's line prints ${gw?.SYMBOLS_MAX} symbols at most, each of a ticker's form with one dot at most (R4 of round 2, 30 Nov 2026)`,
+      !!gw && JSON.stringify(gw.FIXED.map((f) => f.url)) === JSON.stringify(G_ALL) && gw.FIXED.filter((f) => f.kind === "html").length === 3 && gw.BUDGET === 5 && gw.ROBOTS_ASKS_MAX === 2 && gw.PAGE_ASKS_MAX === 3 && gw.ROBOTS_ASKS_MAX + gw.PAGE_ASKS_MAX === gw.BUDGET && gw.PAGE_ASKS_MAX === gw.FIXED.filter((f) => f.kind === "html").length && ua !== "" && gw.UA === ua && gw.MEMBERS_MIN === 28 && gw.SYMBOLS_MAX === 40 && gw.TICKER.source === "^[A-Z][A-Z0-9]{0,5}(\\.[A-Z])?$",
+      { fixed: gw?.FIXED.map((f) => f.url), budget: gw?.BUDGET, ua: gw?.UA === ua, ticker: gw?.TICKER.source, most: gw?.SYMBOLS_MAX });
+
+    // ---- the stand-in world ----
+    const SZ: string[] = [], zs = (k: string): string => { const t = `Zq${k}Xs`; SZ.push(t); return t; };
+    type GA = { status: number; type?: string | null; body?: string; bytes?: Uint8Array; headers?: Record<string, string>; throws?: string };
+    type GWorld = Record<string, GA | GA[]>;
+    const GDATES = ["07 Mar 1998", "08:09:10", "08 Mar 1998", "09:10:11"];
+    const gh = (k: string): Record<string, string> => ({ server: zs(`Srv${k}`), "set-cookie": `ASP.NET_SessionId=${zs(`Ck${k}`)}; Path=/; HttpOnly`, "x-request-id": zs(`Req${k}`), "last-modified": "Sat, 07 Mar 1998 08:09:10 GMT", date: "Sun, 08 Mar 1998 09:10:11 GMT", link: `<https://${zs(`Lk${k}`)}.example/>; rel="preload"` });
+    const gok = (type: string | null, body: string, k: string): GA => ({ status: 200, type, body, headers: gh(k) });
+    const grob = (k: string, rules = "User-agent: *\nAllow: /\n"): GA => gok("text/plain; charset=utf-8", `# ${zs(`Note${k}`)}\nUser-agent: ${zs(`Bot${k}`).toLowerCase()}\nDisallow: /${zs(`Path${k}`)}\n\n${rules}\nSitemap: https://${zs(`Map${k}`)}.example/sitemap.xml\n`, `R${k}`);
+    const gst = (s: number, k: string): GA => ({ status: s, type: "text/html", body: `<html><title>${zs(`St${s}${k}`)}</title><body>Please log in ${zs(`StBody${s}${k}`)}</body></html>`, headers: { ...gh(`St${s}${k}`), "retry-after": "1" } });
+    const gre = (s: number, location: string, k: string): GA => ({ status: s, type: "text/html", body: `<a href="${location}">${zs(`Mv${k}`)} log in</a>`, headers: { ...gh(`Mv${k}`), location } });
+    // SOX's 30 symbols (one with a dot), their weights (they sum to 100.00) and a price each
+    const TICK = ["NVDA", "AVGO", "AMD", "TSM", "ASML", "QCOM", "TXN", "INTC", "MU", "ADI", "AMAT", "LRCX", "KLAC", "MRVL", "NXPI", "MCHP", "ON", "MPWR", "TER", "ENTG", "SWKS", "QRVO", "ARM", "GFS", "COHR", "STM", "AB.C", "LSCC", "OLED", "RMBS"];
+    // thirty strings of a ticker's form that stand only inside scripts and JSON (XAQ … XDZ), and three secrets of that
+    // form: none is a symbol of a table, so none may reach the log (R2: of a script or of JSON, counts alone)
+    const SCR = Array.from({ length: 30 }, (_, i) => `X${String.fromCharCode(65 + (i % 26))}${i < 26 ? "Q" : "Z"}`), HIDDEN = ["SECRT", "KEYQZ", "TOKQZ"];
+    const frame = (k: string, body: string): string => `<!doctype html><html><head><meta charset="utf-8"><title>${zs(`Title${k}`)}</title><meta name="description" content="${zs(`Meta${k}`)}"><script>var rows = "<table><tr><td>FAKE</td></tr></table>"; var t = "${zs(`Script${k}`)}";</script><style>.x::after { content: "${zs(`Style${k}`)}"; }</style></head><body><!-- ${zs(`Comment${k}`)} <table><tr><td>HIDE</td></tr></table> <script>var c = "WEIGHT";</script> --><h1>${zs(`Head${k}`)}</h1><p>${zs(`Sentence${k}`)} about the index.</p><a href="https://${zs(`Link${k}`)}.example/Index/Export?${zs(`Tok${k}`)}=1" title="${zs(`Tip${k}`)}">${zs(`Anchor${k}`)}</a><input type="hidden" name="__RequestVerificationToken" value="${zs(`Csrf${k}`)}">${body}</body></html>`;
+    type RowForm = "link" | "th" | "br" | "linkName" | "own";
+    const symCell = (k: string, s: string, i: number, form: RowForm): string => (form === "th" ? `<th scope="row">${s}</th>` : form === "br" ? `<td>${s}<br>${zs(`In${k}${i}`)} Inc</td>` : form === "linkName" ? `<td><a href="/Index/${zs(`Sym${k}${i}`)}">${s}</a> ${zs(`In${k}${i}`)} Holdings</td>` : form === "own" ? `<td><table><tr><td>${s}</td></tr></table></td>` : `<td><a href="/Index/${zs(`Sym${k}${i}`)}">${s}</a></td>`);
+    const rowsOf = (k: string, n: number, o: { weights?: "pct" | "fraction" | "none"; form?: RowForm | ((i: number) => RowForm); list?: string[] } = {}): string => (o.list ?? TICK).slice(0, n).map((s, i) => `<tr class="${zs(`Cls${k}`)}">${symCell(k, s, i, typeof o.form === "function" ? o.form(i) : o.form ?? "link")}<td>${zs(`Name${k}${i}`)} Corp &amp; Co</td>${o.weights === "none" ? "" : `<td>${o.weights === "fraction" ? (i < 29 ? "0.033" : "0.043") : `${i < 29 ? "3.30" : "4.30"}%`}</td>`}<td>1,234.50</td><td>${zs(`Px${k}${i}`)}</td></tr>`).join("");
+    const tableOf = (k: string, n: number, o: Parameters<typeof rowsOf>[2] = {}): string => `<table id="${zs(`Tid${k}`)}"><tr><th>SYMBOL</th><th>${zs(`Col${k}`)}</th><th>WEIGHT</th></tr>${rowsOf(k, n, o)}<tr><td>${zs(`NoTick${k}`)}</td><td>${zs(`Foot${k}`)}</td></tr></table>`;
+    const NAV = `<table><tr><td>SOX</td><td>NDX</td></tr><tr><td>COMP</td><td>${zs("NavCell")}</td></tr></table>`;
+    const html = (k: string, body: string): GA => gok("text/html; charset=utf-8", frame(k, body), k);
+    const listPage = (k: string, n = 30, o: Parameters<typeof rowsOf>[2] = {}): GA => html(k, `${NAV}<p>Weightings as of 11/27/2026 ${zs(`AsOf${k}`)}</p><label>Trade Date</label><input type="text" id="tradeDate" name="TradeDate" value="2026-11-27">${tableOf(k, n, o)}`);
+    const plainPage = (k: string): GA => html(k, `${NAV}<p>${zs(`Plain${k}`)} semiconductor index overview, updated ${zs(`Upd${k}`)}.</p>`);
+    const loginForm = (k: string): string => `<form action="https://${zs(`Form${k}`)}.example/Account/Login" method="post"><label>${zs(`User${k}`)}</label><input type="text" name="${zs(`Field${k}`)}"><label>Password</label><input type="password" name="${zs(`Pw${k}`)}"><input type="submit" value="Log in"></form>`;
+    const loginPage = (k: string): GA => html(k, `${loginForm(k)}<p>Please sign in to your subscription. ${zs(`Wall${k}`)}</p><a href="/${zs(`Reg${k}`)}">Subscribe</a>`);
+    // a public page that only links to a login and draws its table by script (R2): a "Log in" link in its menu, a
+    // trade-date field in a form, an empty holder and no table; a script with a src, a script that holds the rows and
+    // asks for more, a script of JSON, and the same rows as JSON in an attribute; sentinels and secrets in each
+    const navScripts = (k: string): string => `<script src="https://${zs(`Cdn${k}`)}.example/Scripts/${zs(`Js${k}`)}.js?v=${zs(`Ver${k}`)}"></script><script>var key = "${HIDDEN[0]}", note = "${zs(`Inline${k}`)}"; var rows = [${SCR.map((s, i) => `{"s":"${s}","n":"${zs(`Co${k}${i}`)}","w":3.3}`).join(",")}]; $.ajax({url:"/Index/${zs(`Ajax${k}`)}WeightingData",type:"POST",data:{id:"SOX",token:'${HIDDEN[1]}'}});</script><script type="application/json">{"constituents":[${SCR.slice(0, 5).map((s) => `"${s}"`).join(",")}],"title":"${zs(`Json${k}`)}"}</script>`;
+    const navPage = (k: string): GA => html(k, `<div id="nav"><a href="/Account/${zs(`LogOn${k}`)}">Log in</a></div><form><label>Trade Date</label><input type="text" id="tradeDate" name="tradeDate" value="11/27/2026"><select id="timeOfDay"><option value="SOD">${zs(`Opt${k}`)}</option></select></form><div id="weightingsDiv" data-rows="[${SCR.map((s) => `&quot;${s}&quot;`).join(", ")}, &quot;${HIDDEN[2]}&quot;]" data-note="${zs(`Data${k}`)}"></div><noscript>${zs(`NoScript${k}`)}</noscript>${navScripts(k)}`);
+    const G_BASE: GWorld = { [G_ROB]: gst(404, "Rob"), [G_W]: listPage("W"), [G_O]: plainPage("O"), [G_B]: listPage("B", 30, { weights: "none" }) };
+    const gAnswer = (a: GA): Response => { const h = new Headers(a.headers ?? {}); if (a.type) h.set("content-type", a.type); return new Response(a.bytes ?? (a.body === undefined ? null : new TextEncoder().encode(a.body)), { status: a.status, headers: h }); };
+    type GEv = { fetch: string } | { wait: number };
+    type GRun = { asked: Array<{ url: string; init: RequestInit | undefined }>; served: Array<{ url: string; status: number | null }>; events: GEv[]; lines: string[]; out: string; said: string[]; result: Awaited<ReturnType<GiwMod["ixGiw"]>> | null; threw: string };
+    let gWorlds = 0;
+    const runGiw = async (world: GWorld): Promise<GRun> => {
+      const run: GRun = { asked: [], served: [], events: [], lines: [], out: "", said: [], result: null, threw: "" };
+      if (!gw) return run;
+      gWorlds++;
+      const turn = new Map<string, number>(), keep = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+      const io = {
+        fetch: async (url: string, init?: RequestInit): Promise<Response> => {
+          run.asked.push({ url, init }); run.events.push({ fetch: url });
+          const k = turn.get(url) ?? 0; turn.set(url, k + 1);
+          const w = world[url] ?? { status: 404, type: "text/html", body: `<html><title>${zs("Nowhere")}</title></html>` }, a = Array.isArray(w) ? w[Math.min(k, w.length - 1)] : w;
+          run.served.push({ url, status: a.throws ? null : a.status });
+          if (a.throws) throw new TypeError(`fetch failed: ${a.throws}`, { cause: new Error(`${a.throws} at ${url}`) });
+          return gAnswer(a);
+        },
+        print: (l: string) => { run.lines.push(l); },
+        wait: async (ms: number) => { run.events.push({ wait: ms }); },
+      };
+      for (const k of Object.keys(keep) as Array<keyof typeof keep>) console[k] = (...a: unknown[]) => { run.said.push(a.map(String).join(" ")); };
+      try { run.result = await gw.ixGiw(io); } catch (e) { run.threw = String(e).slice(0, 200); } finally { Object.assign(console, keep); }
+      run.out = run.lines.join("\n");
+      return run;
+    };
+    // what holds in every world: the requests are `want` exactly, each a GET with redirect "manual", no body and no
+    // cookie, robots.txt with the Monitor's User-Agent and an accept for text, each page with it and an accept for
+    // HTML; each request `gap` ms or more after the last (10 s or more when it asks the same address again); 3 pages
+    // at most are asked, each once (S1 of round 3: 5 requests at most, 2 to robots.txt at most and 3 to page addresses
+    // at most), and a page is asked after another only where that one answered, with a status that is no 3xx, 401, 403
+    // or 429, was read whole as text, holds no password pattern and no meta refresh to another address and carries no
+    // list; the log names no sentinel and no date of the server's, every word in it is the probe's own, a
+    // number or a symbol a table of the world served, no string that stood only in a script or in JSON, at most 40
+    // symbols on a line, nothing was withheld, nothing reached the console, and its last line counts the requests
+    const BRACK = Array.from({ length: 30 }, (_, i) => `K${String.fromCharCode(65 + (i % 26))}${i < 26 ? "B" : "C"}`);
+    const MANY = Array.from({ length: 45 }, (_, i) => `T${String.fromCharCode(65 + (i % 26))}${String.fromCharCode(65 + Math.floor(i / 26))}`);
+    const served = new Set([...TICK, ...MANY, "BRK.B"].flatMap((t) => t.split(/[^\p{L}\p{N}*'’_-]+/u)));
+    const gOutside = (out: string): string[] => [...new Set(out.split(/[^\p{L}\p{N}*'’_-]+/u).filter((w) => w !== "" && !/^\d+$/.test(w) && !OWN.includes(w) && !served.has(w)))];
+    const gHolds = (name: string, r: GRun, want: string[], gap = 3_000): void => {
+      const urls = r.asked.map((a) => a.url);
+      const bad = r.asked.filter((a) => {
+        const i = a.init ?? {}, h = new Headers(i.headers as HeadersInit | undefined), exp: Record<string, string> = a.url === G_ROB ? { "user-agent": ua, accept: "text/plain,*/*;q=0.1" } : { "user-agent": ua, accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1" };
+        return i.redirect !== "manual" || (i.method ?? "GET") !== "GET" || i.body != null || JSON.stringify([...h.keys()].sort()) !== JSON.stringify(Object.keys(exp).sort()) || Object.entries(exp).some(([k, v]) => h.get(k) !== v);
+      }).map((a) => a.url);
+      const pace: string[] = [];
+      let since = 0, prev = "";
+      for (const e of r.events) {
+        if ("wait" in e) { since += e.wait; continue; }
+        if (prev !== "" && since < (e.fetch === prev ? 10_000 : gap)) pace.push(`${e.fetch} after ${since} ms`);
+        since = 0; prev = e.fetch;
+      }
+      const low = r.out.toLowerCase(), leaked = [...new Set(SZ)].filter((t) => low.includes(t.toLowerCase())), dates = GDATES.filter((d) => r.out.includes(d)), outside = gOutside(r.out), last = r.lines[r.lines.length - 1] ?? "";
+      const hidden = [...SCR, ...HIDDEN, ...BRACK, "FAKE", "HIDE"].filter((t) => new RegExp(`(?<![A-Za-z0-9])${t}(?![A-Za-z0-9])`).test(r.out)), long = r.lines.filter((l) => /^ {2}symbols of a ticker's form/.test(l) && (l.split(": ")[1] ?? "").split(";")[0].split(", ").length > 40).length;
+      const pageUrls = urls.filter((u) => u !== G_ROB), robotsAsks = urls.length - pageUrls.length, pagesAsked = new Set(pageUrls).size;
+      // S1: every page but the last one asked let the reading go on, by what the world served and by what the probe read
+      const went = pageUrls.slice(0, -1).filter((u) => {
+        const st = r.served.find((x) => x.url === u)?.status ?? null, t = r.result?.tested?.[u] ?? null, p = r.result?.pages[u] ?? null;
+        return st === null || (st >= 300 && st < 400) || st === 401 || st === 403 || st === 429 || t === null || t.password || t.refresh === "to another address" || (gw?.isList(p) ?? true);
+      });
+      ck(`${name}: the requests are ${want.length}, the probe's addresses in its order and nothing else (${urls.length} made: ${robotsAsks} to robots.txt, 2 at most, and ${pageUrls.length} to page addresses, 3 at most, no page a second time; ${went.length} pages asked after a page that had to end the reading), each a GET with redirect "manual", no body and no cookie; robots.txt with the Monitor's User-Agent and an accept for text, each page with it and an accept for HTML; each request ${gap / 1000} s or more after the last (10 s or more when an address is asked again)`,
+        !!gw && JSON.stringify(urls) === JSON.stringify(want) && urls.length <= 5 && robotsAsks <= 2 && pageUrls.length <= 3 && pagesAsked === pageUrls.length && went.length === 0 && r.result?.asked === pagesAsked && r.result.requests?.robots === robotsAsks && r.result.requests.pages === pageUrls.length && bad.length === 0 && pace.length === 0, { urls, bad, pace, went, asked: r.result?.asked, requests: r.result?.requests });
+      ck(`${name}: the log (${r.lines.length} lines) names none of the ${new Set(SZ).size} sentinels and no date of the server's, every word in it is the probe's own, a number or a symbol a table of the world served (${outside.length} others), no string that stood only in a script, in JSON or in a comment (${hidden.length}), no line of symbols holds more than 40, nothing reached the console (${r.said.length}), nothing was withheld, and its last line is "requests made: ${urls.length} of 5 (to robots.txt: ${robotsAsks} of 2; to page addresses: ${pageUrls.length} of 3)"`,
+        !!gw && r.lines.length > 0 && leaked.length === 0 && dates.length === 0 && outside.length === 0 && hidden.length === 0 && long === 0 && r.said.length === 0 && !r.out.includes("(withheld)") && last === `requests made: ${urls.length} of 5 (to robots.txt: ${robotsAsks} of 2; to page addresses: ${pageUrls.length} of 3)` && r.threw === "", { leaked: leaked.slice(0, 8), dates, outside: outside.slice(0, 12), hidden, long, said: r.said.slice(0, 4), last, threw: r.threw });
+    };
+    const gline = (r: GRun, re: RegExp): boolean => r.lines.some((l) => re.test(l));
+    // the summary's five lines: the pages asked and why the reading stopped, the list, the login, the weights, the scripts
+    const gsum = (r: GRun): string[] => { const at = r.lines.indexOf("== Summary"); return at < 0 ? [] : r.lines.slice(at + 1, at + 6); };
+    const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
+    const ASKED_LIST = (n: number): string => `pages asked: ${n} of 3; the reading stopped at the page that carries the list: a page on which the list is read ends the reading, and the pages after it are not asked`;
+    const ASKED_PW = (n: number): string => `pages asked: ${n} of 3; the reading stopped at a login: the last page asked holds the password pattern (type = password) in its text, and no list was read on it; no further page is asked`;
+    const ASKED_REFUSED = (n: number, status: number): string => `pages asked: ${n} of 3; the reading stopped at a refusal, read as a login: the last page asked answered ${status} (its body is not read); no further page is asked`;
+    const ASKED_MOVED = (n: number): string => `pages asked: ${n} of 3; the reading stopped as at a login: the last page asked redirected (not followed, so what it leads to is not read); no further page is asked`;
+    const ASKED_REFRESH = (n: number): string => `pages asked: ${n} of 3; the reading stopped as at a login: the last page asked names another address in a meta refresh or a Refresh header (not followed, so what it leads to is not read), and no list was read on it; no further page is asked`;
+    const ASKED_BUSY = (n: number): string => `pages asked: ${n} of 3; the reading stopped: the last page asked answered 429, and a page is never asked a second time; no further page is asked`;
+    const ASKED_SILENT = (n: number): string => `pages asked: ${n} of 3; the reading stopped: the last page asked gave no answer (an error of the network or no answer within 30 s); no further page is asked`;
+    const ASKED_UNREAD = (n: number, why: string): string => `pages asked: ${n} of 3; the reading stopped: the body of the last page asked could not be read whole as text (${why}), so the two tests could not be applied to it; no further page is asked`;
+    // S3: "none of the N pages read", never "none of them"
+    const ASKED_ALL = (n: number, held = 0): string => `pages asked: ${n} of 3; the reading did not stop early: none of the ${n} pages read carries the list, holds the password pattern or names another address in a meta refresh or a Refresh header (pages robots.txt holds: ${held})`;
+    const ASKED_NONE = "pages asked: 0 of 3; no page could be asked (robots.txt, above)";
+    const FOUND_YES = (u: string, n: number, headerLike = 0): string => `SOX's list found (28 or more symbols of a ticker's form in one column of one table): yes, on ${u}: ${n} symbols (header-like among them, counted and not printed: ${headerLike})`;
+    const FOUND_NO = (read: number, most: number): string => `SOX's list found (28 or more symbols of a ticker's form in one column of one table): no (pages read for the list: ${read} of 3; the most symbols on one: ${most})`;
+    const WEIGHTS_NO = "weights: no (no list was read with a column of 28 or more numbers that sums to about 100, or to about 1)";
+    const LOGIN_READ = "behind a login: no (the list was read without one)";
+    const LOGIN_UNKNOWN = (n: number): string => `behind a login: unknown (no list was read, and ${n} of the 3 pages were not read for the list: a page not asked, or one that did not answer 200 typed html, says nothing of a login)`;
+    // IDX-0f's check (F1, 30 Nov 2026): "yes" only where a page asks for a login (the password pattern, or a 401); a
+    // page that only links to or names one, with no list read, is "unknown" and says so; a redirect, not followed, too.
+    // Round 3: a 403 stops the reading as a login does and reads "unknown" (a refusal does not say a login would open it)
+    const LOGIN_PW = "behind a login: yes (no list was read, and the last page asked holds the password pattern; the test is of the page's text and may hold where a browser shows no field)", LOGIN_401 = "behind a login: yes (no list was read, and the last page asked answered 401)";
+    const LOGIN_403 = "behind a login: unknown (no list was read, and the last page asked answered 403: a refusal stops the reading as a login does, and does not say that a login would open the page)";
+    const LOGIN_MOVED = "behind a login: unknown (no list was read, and the last page asked redirected: a redirect is not followed, so whether it leads to a login is not read)";
+    const LOGIN_REFRESH = "behind a login: unknown (no list was read, and the last page asked names another address in a meta refresh or a Refresh header: it is not followed, so whether it leads to a login is not read)";
+    const LOGIN_STOPPED = "behind a login: unknown (no list was read, and the last page asked was not read, as the first line says: a page not read says nothing of a login)";
+    const LOGIN_NAMED = (n: number, read: number): string => `behind a login: unknown (no list was read; ${n} of the ${read} pages read for the list link to or name a login, and none asks for one: no password pattern, and no page answered 401 or 403; pages not read for the list: ${3 - read})`;
+    const NOT_ON = "the list is not on these pages", NOT_IN_HTML = "the list is not in these pages' HTML", NO_TABLE = "no table of these pages carries the list", IN_BRACKETS = "a table of these pages holds 28 or more cells with a token of a ticker's form in brackets, which the probe counts and does not read as the list";
+    const LOGIN_NO = (ending: string): string => `behind a login: no (the three pages were read for the list, and none holds a login word or the password pattern: ${ending})`;
+    const SCRIPT_TABLE = "the list may be drawn by script: no (it was read in a table)", SCRIPT_UNREAD = "the list may be drawn by script: not known (no list was read, and no page was read for the list)";
+    // S3: the two conditions of "yes" apart; "not known" where a script's file, never asked, may draw the list; "no"
+    // only of the pages read for the list
+    const SCRIPT_YES = (rows: number, names: number, read: number): string => `the list may be drawn by script: yes (no list was read; of the ${read} pages read for the list: pages whose scripts or JSON hold 28 or more distinct strings of a ticker's form: ${rows}; pages whose scripts name "weight" or "constituent" 1 time or more: ${names})`;
+    const SCRIPT_SRC = (n: number): string => `the list may be drawn by script: not known (script elements with a src on the pages read: ${n}; a script's file is never asked)`;
+    const SCRIPT_NO = (read: number): string => `the list may be drawn by script: no (no list was read; of the ${read} pages read for the list none has a script element with a src, none holds 28 or more distinct strings of a ticker's form in its scripts or JSON, and none names "weight" or "constituent" in a script)`;
+    const STOPPED_LIST = (u: string): string => `  ${u}: not asked (the list was read on a page before it, which ends the reading)`, STOPPED_LOGIN = (u: string): string => `  ${u}: not asked (the reading stopped on a page before it, as the summary says)`;
+    // the line of the two tests, printed for every page whose whole body was read as text
+    const TESTS = (password: boolean, refresh = "no"): string => `  the password pattern (type = password) in the page's text: ${password ? "yes" : "no"}; a meta refresh or a Refresh header: ${refresh}`;
+    const UNLISTED = (u: string, status: number, type: string): RegExp => new RegExp(`^GET ${esc(u)}: ${status}, ${type}, \\d+ bytes\\. NOT READ for the list \\(an answer of 200 typed html is\\); its whole text read for the two tests$`);
+    const sumIs = (r: GRun, want: string[]): boolean => JSON.stringify(gsum(r)) === JSON.stringify(want);
+
+    // (a) no robots.txt (404, as ix_terms' run 45402587747 found it), and the first page, the Weighting page, carries
+    // the table with weights: R1, a page on which the list is read ends the reading: 1 page asked, the other two not
+    const gBase = await runGiw(G_BASE);
+    gHolds("no robots.txt (404), the list with weights on the first page", gBase, [G_ROB, G_W]);
+    const pw = gBase.result?.pages[G_W];
+    ck("the Weighting page: 2 tables, none with no row, the largest of 32 rows; of the one whose column has the most distinct ticker cells 32 rows, 30 such cells (the header's SYMBOL is a heading cell and no symbol; a script's and a comment's tables are not read), 1 other value counted, the 30 symbols printed in their order, none header-like or of a longer form, 2 columns of numbers with a decimal point or %, the one that sums nearest 100 with 30 cells and the sum 100.00, and the date tokens after \"as of\" and in the field named for a date; no login word, no password pattern and no meta refresh",
+      pw?.tables === 2 && pw.emptyTables === 0 && pw.maxRows === 32 && pw.list?.rows === 32 && pw.list.cells === 30 && JSON.stringify(pw.list.symbols) === JSON.stringify(TICK) && pw.list.headerLike === 0 && pw.list.like === 0 && pw.list.others === 1 && pw.list.numeric?.columns === 2 && pw.list.numeric.cells === 30 && Math.abs(pw.list.numeric.sum - 100) < 1e-9 && JSON.stringify(pw.dates) === JSON.stringify(["11/27/2026", "2026-11-27"]) && Object.keys(pw.login).length === 0 && !pw.password
+      && gline(gBase, new RegExp(`^GET ${esc(G_W)}: 200, html, \\d+ bytes, \\d+ characters of visible text; redirected: no$`)) && gBase.lines.includes("  login words of the probe's list in the visible text: none") && gBase.lines.includes(TESTS(false))
+      && gline(gBase, /^ {2}tables: 2; with no row: 0; rows of the largest table \(whether or not it holds a ticker\): 32$/) && gline(gBase, /^ {2}the table whose one column has the most distinct cells of a ticker's form: 32 rows; in that column: 30 such cells, other values: 1$/) && gline(gBase, new RegExp(`^ {2}symbols of a ticker's form \\(30\\): ${TICK.map(esc).join(", ")}$`))
+      && gline(gBase, /^ {2}counted, not printed: header-like \(a cell of a ticker's form in a row whose other cells hold no number\): 0; of a ticker's letters but longer or with a second dot: 0$/)
+      && gline(gBase, /^ {2}a column of numbers with a decimal point or %: yes \(2\); the one that sums nearest 100: 30 numeric cells, sum 100\.00$/) && gline(gBase, /^ {2}a date-shaped token near "as of", "trade date" or "date", or in a field named for a date: yes: 11\/27\/2026, 2026-11-27$/),
+      { pw: pw && { ...pw, list: pw.list && { ...pw.list, symbols: pw.list.symbols.length } }, lines: gBase.lines.filter((l) => /^ {2}|^GET/.test(l)).slice(0, 14) });
+    ck("the Weighting page's counts (R2): 1 script element (the comment's is none), none with a src, no form, no noscript; no quoted string of a ticker's form in its script or as JSON; the probe's six words, each with its count, in the visible text (SOX in the menu, Weightings and the heading WEIGHT, the heading SYMBOL), in its tags outside scripts (none: a link's address is left out) and inside scripts (none); and S4 of round 3: no string between escaped quotes, 31 of the largest table's 32 rows hold a td (its heading row does not), no cell with a token in brackets",
+      pw?.scripts === 1 && pw.scriptsSrc === 0 && pw.forms === 0 && !pw.noscript && JSON.stringify(pw.quoted) === JSON.stringify({ scripts: 0, scriptsDistinct: 0, json: 0, jsonDistinct: 0, escaped: 0, escapedDistinct: 0 }) && pw.maxRowsTd === 31 && JSON.stringify(pw.bracketed) === JSON.stringify({ cells: 0, distinct: 0 })
+      && gBase.lines.includes("  strings of a ticker's form between escaped quotes inside scripts (counted apart, never printed): 0, distinct: 0") && gBase.lines.includes("  the probe's words for the list in tags outside scripts (attributes' names and values; link addresses left out): SOX (0), weight (0), constituent (0), component (0), symbol (0), ticker (0)")
+      && gBase.lines.includes("  rows of the largest table that hold a td: 31; cells that hold a token of a ticker's form in brackets, the shape Name (NVDA) (counted, never printed): 0, distinct: 0")
+      && gline(gBase, /^ {2}script elements: 1; with a src \(counted, no address printed\): 0; forms: 0; a noscript element: no$/) && gline(gBase, /^ {2}quoted strings of a ticker's form \(counted, never printed\): inside scripts: 0, distinct: 0; in JSON elsewhere in the page: 0, distinct: 0$/)
+      && gline(gBase, /^ {2}the probe's words for the list in the visible text: SOX \(1\), weight \(2\), constituent \(0\), component \(0\), symbol \(1\), ticker \(0\)$/) && gline(gBase, /^ {2}the probe's words for the list inside scripts: SOX \(0\), weight \(0\), constituent \(0\), component \(0\), symbol \(0\), ticker \(0\)$/), { words: pw?.words, lines: gBase.lines.filter((l) => /script|quoted|words for/.test(l)) });
+    ck("R1, a page on which the list is read ends the reading: the Overview and Breakdown pages are not asked, each saying why; the summary: 1 of 3 pages asked and why the reading stopped, the list found on the Weighting page with 30 symbols, not behind a login, with weights, not drawn by script",
+      sumIs(gBase, [ASKED_LIST(1), FOUND_YES(G_W, 30), LOGIN_READ, "weights: yes (a column of 30 numbers that sums to 100.00)", SCRIPT_TABLE]) && gBase.lines.includes(STOPPED_LIST(G_O)) && gBase.lines.includes(STOPPED_LIST(G_B))
+      && gBase.result?.found === G_W && gBase.result.login === "no" && gBase.result.weights === true && gBase.result.robots === "none" && gBase.result.asked === 1 && gBase.result.stop === "list" && gBase.result.script === "no" && gBase.result.pages[G_O] === null && gBase.result.statuses[G_O] === null, gsum(gBase));
+    // R6: the log's header, sentence by sentence; the worlds of this section hold each to what the probe does
+    const G_HEAD = [
+      "== ix_giw (IDX-0f, 30 Nov 2026): SOX's members from Nasdaq's index site, Global Index Watch (indexes.nasdaqomx.com)",
+      "Released by the owner on 24 Nov 2026: Global Index Watch may be read for SOX's members for personal use, at most 3 page reads; where the list needs a login or is not there the reading stops, and no account is created.",
+      "When the next page is asked: only after a page whose whole body was read as text, that holds no password pattern and names no other address in a meta refresh or a Refresh header, and on which no list was read. Everything else ends the reading, and the summary names the stop with the count of pages asked: the list (28 or more symbols) read on a page; an answer of 401 or of 403 (a refusal is read as a login; its body is not read); any answer of 3xx (not followed); a meta refresh in the page's text, or a Refresh header, to another address (compared without the fragment; one with no address or to the page's own address is none; one whose address the probe could not read counts as to another); an answer of 429 (a page is never asked a second time: the owner's \"at most 3 page reads\" is read as at most 3 requests to page addresses in all); no answer; a body that could not be read whole as text (over 4 MB, a type that is not text such as a PDF, an image or JSON, or bytes that do not decode); and the password pattern in the body. A login word alone (a link named \"Log in\") does not stop the reading.",
+      "The password pattern is \"type\", \"=\" and \"password\" in that order, in any letter case, with optional white space between them and an optional quote of either kind before \"password\". It is looked for in the whole body, as decoded and again with each of its bytes read as one character, comments, scripts, styles, templates, noscript and textareas included, with character references decoded first (up to four times over: an iframe's srcdoc is decoded again), and so is a meta refresh: the test is of the page's text and may stop where a browser shows no field (a script that sets .type = \"password\" stops the reading too). For every status but 401, 403, 429 and 3xx (200, 203, 404, 410, 5xx and the rest) the body is read, up to 4 MB, when it is typed HTML or text or carries no Content-Type, and the two tests are applied to it; the list, the counts and the symbols are read only from an answer of 200 typed HTML.",
+      "Its robots.txt first, read by RFC 9309 §2.3.1 (a 4xx other than 429: no file, every path allowed; a 5xx or no answer: complete disallow) and, stricter than the RFC, a 429 as complete disallow too, for every reader and for each product of the User-Agent; then only the pages it allows (no release despite robots.txt), 3 s apart, or its Crawl-delay where that is longer. No redirect is followed, no cookie is sent, no form is submitted, no link is read and no export or download address is built; no other address is asked.",
+      "At most 5 requests: at most 2 to robots.txt (one that answered 429, or that redirected to itself, is asked once more, after 10 s; no Crawl-delay is known before the file is read) and at most 3 to page addresses, each page once.",
+      "Read for the list: a script element is read to its first closing tag (the double-escaped form is not followed, so what a browser still holds as script there is read as the page); a noscript element's text counts as visible text; an empty comment written <!--> or <!---> is a closed comment. A cell's symbol is its text of a ticker's form, or its first piece between two tags of that form: a name of several words with no tag between them gives none, while a one-word name of six capitals or fewer, or a first word in a tag of its own, is of a ticker's form.",
+      "Printed: these addresses, status numbers, the type (html, pdf, json, text or other), counts of bytes and characters, yes or no, counts, the login words and the six words for the list of the probe's own lists, symbols of a ticker's form (40 a page at most, one dot at most), a sum to two places and date tokens of digits and separators. Nothing else of an answer: of a script or of JSON in a page, and of a body read for the two tests alone, counts and yes or no alone.",
+      `User-Agent: ${ua}`,
+    ];
+    ck("the log's first lines state the owner's release (Global Index Watch, for SOX's members, for personal use, at most 3 page reads, no account, on 24 Nov 2026) and, in the words of S1 and S2 of round 3, when the next page is asked and every stop (the list; 401 or 403; 3xx; a meta refresh to another address; 429, a page never asked a second time; no answer; a body not read whole as text; the password pattern), that the password test is of the page's text and may stop where a browser shows no field, the budget (5: 2 to robots.txt, 3 to page addresses) and how a script, a noscript element, an empty comment and a name in capitals are read (S5); its nine lines are these, word for word",
+      JSON.stringify(gBase.lines.slice(0, 9)) === JSON.stringify(G_HEAD) && /released by the owner on 24 Nov 2026/i.test(G_HEAD[1]) && /at most 3 page reads/.test(G_HEAD[1]) && /no account is created/.test(G_HEAD[1]), gBase.lines.slice(0, 9).filter((l, i) => l !== G_HEAD[i]));
+
+    // (a) R1, the first page asks for a login and carries no list: the reading stops there, 1 page asked
+    const gLogin = await runGiw({ ...G_BASE, [G_W]: loginPage("LgW") });
+    gHolds("the first page a login page (a password field, no list)", gLogin, [G_ROB, G_W]);
+    ck("a first page with a password field and no list: its login words, each once with its count (log in on its button, password, sign in, subscribe, subscription), its password field and its form; no table; then no further page is asked (each says so); the summary: 1 of 3 pages asked, stopped at a login, no list, behind a login: yes, no weights, not drawn by script as far as this page's scripts say",
+      gLogin.lines.includes("  login words of the probe's list in the visible text: log in (1), sign in (1), subscribe (1), subscription (1), password (1)") && gLogin.lines.includes(TESTS(true)) && gLogin.lines.includes("  tables: 0; with no row: 0; rows of the largest table (whether or not it holds a ticker): 0") && gLogin.lines.includes("  a table with a cell of a ticker's form: no")
+      && gline(gLogin, /^ {2}script elements: 1; with a src \(counted, no address printed\): 0; forms: 1; a noscript element: no$/) && gLogin.lines.includes(STOPPED_LOGIN(G_O)) && gLogin.lines.includes(STOPPED_LOGIN(G_B))
+      && sumIs(gLogin, [ASKED_PW(1), FOUND_NO(1, 0), LOGIN_PW, WEIGHTS_NO, SCRIPT_NO(1)]) && gLogin.result?.login === "yes" && gLogin.result.found === null && gLogin.result.stop === "password" && gLogin.result.asked === 1,
+      { lines: gLogin.lines.filter((l) => /login words|tables:|not asked/.test(l)), sum: gsum(gLogin) });
+    const g401f = await runGiw({ ...G_BASE, [G_W]: gst(401, "F1W") });
+    gHolds("the first page answers 401", g401f, [G_ROB, G_W]);
+    ck("a first page answering 401: NOT READ, with its status and no word of its body; no further page is asked; the summary: 1 of 3 pages asked, stopped at a login, behind a login: yes, and whether a script draws the list is not known (no page was read)",
+      gline(g401f, new RegExp(`^GET ${esc(G_W)}: 401\\. NOT READ$`)) && g401f.lines.includes(STOPPED_LOGIN(G_O)) && g401f.lines.includes(STOPPED_LOGIN(G_B)) && sumIs(g401f, [ASKED_REFUSED(1, 401), FOUND_NO(0, 0), LOGIN_401, WEIGHTS_NO, SCRIPT_UNREAD]) && g401f.result?.login === "yes" && g401f.result.stop === "refused" && g401f.result.script === "not known", gsum(g401f));
+    const gSame = await runGiw({ ...G_BASE, [G_W]: gre(302, `/Account/Login?ReturnUrl=%2FIndex%2F${zs("RetW")}`, "SmW") });
+    gHolds("the first page redirects to a login on the same host", gSame, [G_ROB, G_W]);
+    const gElse = await runGiw({ ...G_BASE, [G_W]: gre(307, `https://${zs("SsoW")}.example/login?${zs("TkW")}=1`, "ElW") });
+    gHolds("the first page redirects to a login on another host", gElse, [G_ROB, G_W]);
+    ck("a first page that redirects, to the same host or another: not followed (the page asked once, nothing more), reported as redirected to the same host or to another host and nothing of its target, NOT READ; no further page is asked; the summary: 1 of 3 pages asked, stopped as at a login, behind a login: unknown (what a redirect leads to is not read)",
+      gline(gSame, new RegExp(`^GET ${esc(G_W)}: 302, redirected: yes \\(not followed\\), to the same host\\. NOT READ$`)) && gline(gElse, new RegExp(`^GET ${esc(G_W)}: 307, redirected: yes \\(not followed\\), to another host\\. NOT READ$`))
+      && [gSame, gElse].every((r) => sumIs(r, [ASKED_MOVED(1), FOUND_NO(0, 0), LOGIN_MOVED, WEIGHTS_NO, SCRIPT_UNREAD]) && r.result?.login === "unknown" && r.result.stop === "redirect" && r.lines.includes(STOPPED_LOGIN(G_O)) && r.lines.includes(STOPPED_LOGIN(G_B)) && !r.lines.some((l) => /^ {2}login words/.test(l))), { same: gSame.lines.filter((l) => /^GET/.test(l)), sum: gsum(gElse) });
+    // S1 (b) of round 3: a 403 is read as a login too and ends the reading (its body is not read); a 404 does not, where
+    // its whole body is read as text and holds no password pattern; a 401 after one does, where it stands
+    const ST = (s: number, k: string): GWorld => ({ ...G_BASE, [G_W]: gst(s, `${k}W`), [G_O]: gst(s, `${k}O`), [G_B]: gst(s, `${k}B`) });
+    const g403 = await runGiw(ST(403, "F3")), g404 = await runGiw(ST(404, "F4")), g401 = await runGiw({ ...ST(404, "F1"), [G_O]: gst(401, "F1O") });
+    gHolds("every page answers 403", g403, [G_ROB, G_W]);
+    gHolds("every page answers 404, with a small body that holds no password pattern", g404, G_ALL);
+    gHolds("the pages answer 404 and 401", g401, [G_ROB, G_W, G_O]);
+    ck("403 on the first page: a refusal is read as a login and ends the reading, 1 of 3 pages asked, NOT READ with its status and no word of its body; behind a login: unknown (a refusal does not say that a login would open the page). 404 on every page, each with a small body that says \"log in\" and holds no password pattern: each body is read for the two tests and not for the list, and the three pages are asked; the summary says none of the 3 pages read holds the pattern, and of a login only that no page was read for the list. A 401 on the second page: the third is not asked, 2 of 3, behind a login: yes",
+      gline(g403, new RegExp(`^GET ${esc(G_W)}: 403\\. NOT READ$`)) && sumIs(g403, [ASKED_REFUSED(1, 403), FOUND_NO(0, 0), LOGIN_403, WEIGHTS_NO, SCRIPT_UNREAD]) && g403.result?.stop === "refused" && g403.result.login === "unknown" && g403.lines.includes(STOPPED_LOGIN(G_O)) && g403.lines.includes(STOPPED_LOGIN(G_B))
+      && [G_W, G_O, G_B].every((u) => gline(g404, UNLISTED(u, 404, "html"))) && g404.lines.filter((l) => l === TESTS(false)).length === 3 && sumIs(g404, [ASKED_ALL(3), FOUND_NO(0, 0), LOGIN_UNKNOWN(3), WEIGHTS_NO, SCRIPT_UNREAD]) && g404.result?.stop === null && Object.values(g404.result.tested ?? {}).length === 3 && Object.values(g404.result.tested ?? {}).every((t) => t !== null && !t.password) && Object.values(g404.result.pages).every((x) => x === null)
+      && sumIs(g401, [ASKED_REFUSED(2, 401), FOUND_NO(0, 0), LOGIN_401, WEIGHTS_NO, SCRIPT_UNREAD]) && g401.result?.login === "yes" && g401.lines.includes(STOPPED_LOGIN(G_B)) && !g401.lines.includes(STOPPED_LOGIN(G_O)), { s403: gsum(g403), s404: gsum(g404), s401: gsum(g401) });
+
+    // (a) R2, a page whose table is drawn by script: a public page with a "Log in" link in its menu (a login word
+    // alone, which does not stop the reading), no table, and scripts and JSON that hold the rows. One log tells this
+    // from "not there": counts of scripts, forms, quoted strings of a ticker's form and the probe's words, and the
+    // summary's "may be drawn by script: yes". No string of a script or of JSON is printed
+    const gNav = await runGiw({ ...G_BASE, [G_W]: navPage("NvW"), [G_O]: navPage("NvO"), [G_B]: navPage("NvB") });
+    gHolds("every page public, with a link named Log in in its menu and its table drawn by script", gNav, G_ALL);
+    const pn = gNav.result?.pages[G_W];
+    ck("a page whose table is drawn by script: tables 0; 4 script elements (the frame's, one with a src, one with the rows, one of JSON), 1 with a src (no address printed); 1 form; a noscript element; quoted strings of a ticker's form inside scripts 39 (34 distinct: the 30 rows, two secrets, POST and SOX) and in JSON elsewhere in the page 31 (the attribute's rows and one secret), each counted and none printed; the probe's words inside scripts counted (SOX 1, weight 1 for WeightingData, constituent 1); the login word log in once and no password field",
+      pn?.tables === 0 && pn.scripts === 4 && pn.scriptsSrc === 1 && pn.forms === 1 && pn.noscript && JSON.stringify(pn.quoted) === JSON.stringify({ scripts: 39, scriptsDistinct: 34, json: 31, jsonDistinct: 31, escaped: 0, escapedDistinct: 0 }) && JSON.stringify(pn.words.scripts) === JSON.stringify({ SOX: 1, weight: 1, constituent: 1, component: 0, symbol: 0, ticker: 0 }) && pn.list === null
+      && gNav.lines.filter((l) => l === "  login words of the probe's list in the visible text: log in (1)").length === 3 && gNav.lines.filter((l) => l === TESTS(false)).length === 3 && gNav.lines.filter((l) => l === "  script elements: 4; with a src (counted, no address printed): 1; forms: 1; a noscript element: yes").length === 3
+      && gNav.lines.filter((l) => l === "  quoted strings of a ticker's form (counted, never printed): inside scripts: 39, distinct: 34; in JSON elsewhere in the page: 31, distinct: 31").length === 3 && gNav.lines.filter((l) => l === "  the probe's words for the list inside scripts: SOX (1), weight (1), constituent (1), component (0), symbol (0), ticker (0)").length === 3
+      && gNav.lines.filter((l) => l === "  tables: 0; with no row: 0; rows of the largest table (whether or not it holds a ticker): 0").length === 3 && gNav.lines.filter((l) => l === "  a table with a cell of a ticker's form: no").length === 3, { pn: pn && { ...pn, login: pn.login }, lines: gNav.lines.filter((l) => /^ {2}(?:script|quoted|the probe|tables|login)/.test(l)).slice(0, 6) });
+    ck("a login word alone does not stop the reading (R1): the three pages are asked; the summary: 3 of 3, no list, behind a login: unknown (3 of the 3 pages read link to or name a login, and none asks for one), never yes, and the list may be drawn by script: yes, with its two conditions apart (the 3 pages hold the rows, and the 3 name the weights)",
+      sumIs(gNav, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NAMED(3, 3), WEIGHTS_NO, SCRIPT_YES(3, 3, 3)]) && gNav.result?.login === "unknown" && gNav.result.found === null && gNav.result.stop === null && gNav.result.script === "yes", { sum: gsum(gNav), login: gNav.result?.login });
+    const gNavMix = await runGiw({ ...G_BASE, [G_W]: navPage("NmW"), [G_O]: gst(404, "NmO"), [G_B]: plainPage("NmB") }), gNavPw = await runGiw({ ...G_BASE, [G_W]: navPage("NpW"), [G_O]: loginPage("NpO"), [G_B]: plainPage("NpB") });
+    gHolds("a page drawn by script with a link to a login, a 404 and a page with neither", gNavMix, G_ALL);
+    gHolds("a page drawn by script with a link to a login, then a login page", gNavPw, [G_ROB, G_W, G_O]);
+    ck("a login word on one page, a 404 (read for the two tests, not for the list) and a page with neither: unknown, with the pages read for the list and not read for it counted, drawn by script: yes (1 of the 2 read for the list, by both conditions); the same with a login page (the password pattern) second: the third page is not asked, 2 of 3, behind a login: yes, drawn by script: yes (1 of 2)",
+      sumIs(gNavMix, [ASKED_ALL(3), FOUND_NO(2, 2), LOGIN_NAMED(1, 2), WEIGHTS_NO, SCRIPT_YES(1, 1, 2)]) && gNavMix.result?.login === "unknown" && sumIs(gNavPw, [ASKED_PW(2), FOUND_NO(2, 0), LOGIN_PW, WEIGHTS_NO, SCRIPT_YES(1, 1, 2)]) && gNavPw.result?.login === "yes" && gNavPw.lines.includes(STOPPED_LOGIN(G_B)), { mix: gsum(gNavMix), pw: gsum(gNavPw) });
+    // a page with nothing: no table, no script, no form, no word of the probe's: "not there", and the log says so
+    const bare = (k: string): GA => gok("text/html; charset=utf-8", `<!doctype html><html><head><title>${zs(`BareT${k}`)}</title></head><body><p>${zs(`Bare${k}`)}</p></body></html>`, k);
+    const gNothing = await runGiw({ ...G_BASE, [G_W]: bare("NoW"), [G_O]: bare("NoO"), [G_B]: bare("NoB") });
+    gHolds("every page read, with nothing on it", gNothing, G_ALL);
+    ck("pages with nothing (R2): no script element, no form, no table, none of the probe's words; the summary: 3 of 3 asked, no list (the most symbols on one: 0), behind a login: no (the list is not on these pages), no weights, and the list may be drawn by script: no, said of the 3 pages read for the list (none has a script element with a src, S3)",
+      gNothing.lines.filter((l) => l === "  script elements: 0; with a src (counted, no address printed): 0; forms: 0; a noscript element: no").length === 3 && gNothing.lines.filter((l) => l === "  the probe's words for the list inside scripts: SOX (0), weight (0), constituent (0), component (0), symbol (0), ticker (0)").length === 3
+      && gNothing.lines.filter((l) => l === "  the probe's words for the list in the visible text: SOX (0), weight (0), constituent (0), component (0), symbol (0), ticker (0)").length === 3
+      && sumIs(gNothing, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NO(NOT_ON), WEIGHTS_NO, SCRIPT_NO(3)]) && gNothing.result?.script === "no" && gNothing.result.login === "no", gsum(gNothing));
+    const gPlain = await runGiw({ ...G_BASE, [G_W]: plainPage("PlW"), [G_B]: plainPage("PlB") });
+    gHolds("every page read, none with the table or a login word", gPlain, G_ALL);
+    ck("pages with the menu's table alone (2 cells of a ticker's form in a column, in rows with no number: header-like, counted and not printed) and a script that names no list: no list (the most symbols on one: 2), behind a login: no, not drawn by script",
+      sumIs(gPlain, [ASKED_ALL(3), FOUND_NO(3, 2), LOGIN_NO(NOT_ON), WEIGHTS_NO, SCRIPT_NO(3)]) && gPlain.result?.login === "no" && gPlain.result.found === null
+      && gPlain.lines.filter((l) => l === "  symbols of a ticker's form (0): none").length === 3 && gPlain.lines.filter((l) => l === "  counted, not printed: header-like (a cell of a ticker's form in a row whose other cells hold no number): 2; of a ticker's letters but longer or with a second dot: 0").length === 3, { sum: gsum(gPlain), lines: gPlain.lines.filter((l) => /symbols of|header-like/.test(l)) });
+    const gMix = await runGiw({ ...G_BASE, [G_W]: plainPage("MxW"), [G_O]: gst(404, "MxO") });
+    gHolds("the Weighting page without the list, the Overview page a 404, the Breakdown page the list without weights", gMix, G_ALL);
+    ck("the list on the third page alone, without weights: found there with 30 symbols after 3 pages asked, read without a login, weights: no (its one column of numbers sums far from 100)",
+      sumIs(gMix, [ASKED_LIST(3), FOUND_YES(G_B, 30), LOGIN_READ, WEIGHTS_NO, SCRIPT_TABLE]) && gMix.result?.found === G_B && gMix.result.weights === false && gline(gMix, /^ {2}a column of numbers with a decimal point or %: yes \(1\); the one that sums nearest 100: 30 numeric cells, sum 37035\.00$/), gsum(gMix));
+    const gFew = await runGiw({ ...G_BASE, [G_W]: listPage("FwW", 27), [G_B]: listPage("FwB", 30, { weights: "fraction" }) });
+    gHolds("27 symbols on the Weighting page, the list with weights as fractions on the Breakdown page", gFew, G_ALL);
+    ck("27 symbols are no list (fewer than 28), so the reading goes on; a list whose weights are fractions that sum to 1.00 has weights, and is the one the summary names",
+      gFew.result?.pages[G_W]?.list?.symbols.length === 27 && gFew.result.found === G_B && gFew.result.weights === true && gsum(gFew)[0] === ASKED_LIST(3) && gsum(gFew)[3] === "weights: yes (a column of 30 numbers that sums to 1.00)", gsum(gFew));
+    const gListPw = await runGiw({ ...G_BASE, [G_W]: html("LpW", `${loginForm("LpW")}${tableOf("LpW", 30)}${navScripts("LpW")}`) });
+    gHolds("the first page carries the list, a login form of its own and scripts that hold the rows", gListPw, [G_ROB, G_W]);
+    ck("a page with a password field on which the list is read is no stop at a login (R1: \"and on which no list was read\"): the list is found, behind a login: no, and the reading ends for the list; its scripts hold 34 distinct strings of a ticker's form and name the weights, yet the list was read in a table, so \"drawn by script\" is no, and the symbols printed are the table's alone (R2: of a script, counts)",
+      sumIs(gListPw, [ASKED_LIST(1), FOUND_YES(G_W, 30), LOGIN_READ, "weights: yes (a column of 30 numbers that sums to 100.00)", SCRIPT_TABLE]) && gListPw.result?.stop === "list" && gListPw.result.script === "no" && gListPw.result.pages[G_W]?.password === true && gListPw.result.pages[G_W]?.quoted?.scriptsDistinct === 34
+      && gListPw.lines.includes(`  symbols of a ticker's form (30): ${TICK.join(", ")}`), gsum(gListPw));
+    // ---- round 3, S1: when the next page may be asked. Every stop, each alone on the first page: 1 page asked, the
+    // stop named in the summary's first line with the count of pages asked, and the pages after it not asked (each
+    // says so). The Overview page of G_BASE is plain and the Breakdown page carries the list, so a probe that went on
+    // would be seen in its requests. The bodies of the 403, 404, 500 and 203 answers, now read for the two tests, carry
+    // a login form and sentinels in their title, text, links and fields (S7): none may reach the log
+    const busy = (k: string, ra?: string): GA => ({ status: 429, type: "text/html", body: `<html>${zs(`Busy${k}`)} ${loginForm(`Busy${k}`)}</html>`, headers: { ...gh(`Busy${k}`), ...(ra === undefined ? {} : { "retry-after": ra }) } });
+    const withForm = (status: number, type: string | null, k: string): GA => ({ status, type, body: frame(k, loginForm(k)), headers: gh(k) });
+    const utf16 = (t: string): Uint8Array => { const b = new Uint8Array(2 + t.length * 2); b[0] = 0xff; b[1] = 0xfe; for (let i = 0; i < t.length; i++) { b[2 + i * 2] = t.charCodeAt(i) & 0xff; b[3 + i * 2] = t.charCodeAt(i) >> 8; } return b; };
+    const UNL = (status: number, type: string): string => `: ${status}, ${type}, \\d+ bytes\\. NOT READ for the list \\(an answer of 200 typed html is\\); its whole text read for the two tests$`;
+    const READ_200 = ": 200, html, \\d+ bytes, \\d+ characters of visible text; redirected: no$", NOT_TEXT = (type: string): string => `: 200, ${type}\\. NOT READ: its type is not text$`, NOT_DECODED = ": 200, html, \\d+ bytes\\. NOT READ: its bytes do not decode as text$";
+    type First = { name: string; a: GA; asked: string; login: string; stop: string; get: string; read: 0 | 1; tests?: string; unread?: string; forms?: number };
+    const even = (t: string): string => t.slice(0, 2 * Math.floor(t.length / 2));
+    const FIRSTS: First[] = [
+      { name: "(b) a 403 that carries a login form", a: withForm(403, "text/html", "S403"), asked: ASKED_REFUSED(1, 403), login: LOGIN_403, stop: "refused", get: ": 403\\. NOT READ$", read: 0 },
+      { name: "(c) a 200 page that holds a meta refresh to another address", a: html("SRef", `<meta http-equiv="refresh" content="0; url=/Account/${zs("SRefTo")}?ReturnUrl=${zs("SRefBack")}">`), asked: ASKED_REFRESH(1), login: LOGIN_REFRESH, stop: "refresh", get: READ_200, read: 1, tests: TESTS(false, "to another address") },
+      { name: "(c) a 200 page whose Content-Type names UTF-16 while its bytes are ASCII with a meta refresh to another address (the tests also read each byte as one character)", a: gok("text/html; charset=utf-16le", even(`<html><head><meta http-equiv="refresh" content="0;url=/${zs("SR16To")}"></head><body>${zs("SR16")}</body></html> `), "SR16"), asked: ASKED_REFRESH(1), login: LOGIN_REFRESH, stop: "refresh", get: READ_200, read: 1, tests: TESTS(false, "to another address"), forms: 0 },
+      { name: "(c) a 200 page that carries a Refresh header to another host", a: { status: 200, type: "text/html; charset=utf-8", body: frame("SRfH", `<p>${zs("SRfHText")}</p>`), headers: { ...gh("SRfH"), refresh: `0; url=https://${zs("SRfHTo")}.example/login?${zs("SRfHTok")}=1` } }, asked: ASKED_REFRESH(1), login: LOGIN_REFRESH, stop: "refresh", get: READ_200, read: 1, tests: TESTS(false, "to another address") },
+      { name: "(c) a 404 whose body holds a meta refresh to another host, in capitals inside a noscript element", a: { status: 404, type: "text/html", body: frame("SRef4", `<noscript><META HTTP-EQUIV='Refresh' CONTENT='5;URL=https://${zs("SRef4To")}.example/login'></noscript>`), headers: gh("SRef4") }, asked: ASKED_REFRESH(1), login: LOGIN_REFRESH, stop: "refresh", get: UNL(404, "html"), read: 0, tests: TESTS(false, "to another address") },
+      { name: "(d) a 429 (a page is never asked a second time)", a: busy("S429", "1"), asked: ASKED_BUSY(1), login: LOGIN_STOPPED, stop: "429", get: ": 429\\. NOT READ$", read: 0 },
+      { name: "(e) no answer", a: { status: 200, throws: zs("SNet") }, asked: ASKED_SILENT(1), login: LOGIN_STOPPED, stop: "none", get: ": no answer \\(an error of the network or no answer within 30 s\\)\\. NOT READ$", read: 0 },
+      { name: "(f) a 200 page over the cap of 4 MB, a login form first", a: { status: 200, type: "text/html", body: `${frame("SBig", loginForm("SBig"))}<!--${"x".repeat(4 * 1024 * 1024)}-->`, headers: gh("SBig") }, asked: ASKED_UNREAD(1, "it is over 4 MB"), login: LOGIN_STOPPED, stop: "unread", unread: "over", get: ": 200, html, over 4194304 bytes \\(more than this probe reads\\)\\. NOT READ$", read: 0 },
+      { name: "(f) a PDF", a: gok("application/pdf", `%PDF-1.7 ${zs("SPdf")} ${loginForm("SPdf")}`, "SPdf"), asked: ASKED_UNREAD(1, "its type is not text"), login: LOGIN_STOPPED, stop: "unread", unread: "type", get: NOT_TEXT("pdf"), read: 0 },
+      { name: "(f) JSON", a: gok("application/json", JSON.stringify({ message: zs("SJson"), rows: TICK }), "SJson"), asked: ASKED_UNREAD(1, "its type is not text"), login: LOGIN_STOPPED, stop: "unread", unread: "type", get: NOT_TEXT("json"), read: 0 },
+      { name: "(f) an image", a: gok("image/png", zs("SPng"), "SPng"), asked: ASKED_UNREAD(1, "its type is not text"), login: LOGIN_STOPPED, stop: "unread", unread: "type", get: NOT_TEXT("other"), read: 0 },
+      { name: "(f) a 200 page whose bytes do not decode as the UTF-8 it names", a: { status: 200, type: "text/html; charset=utf-8", bytes: new Uint8Array([...new TextEncoder().encode(frame("SBad", loginForm("SBad"))), 0xff, 0xfe, 0x41]), headers: gh("SBad") }, asked: ASKED_UNREAD(1, "its bytes do not decode"), login: LOGIN_STOPPED, stop: "unread", unread: "bytes", get: NOT_DECODED, read: 0 },
+      { name: "(f) a 200 page in a charset this runtime does not know", a: { status: 200, type: `text/html; charset=x-${zs("SCs").toLowerCase()}`, body: frame("SCsP", loginForm("SCsP")), headers: gh("SCsP") }, asked: ASKED_UNREAD(1, "its bytes do not decode"), login: LOGIN_STOPPED, stop: "unread", unread: "bytes", get: NOT_DECODED, read: 0 },
+      { name: "(g) a 404 with a login form in its body", a: withForm(404, "text/html", "S404"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: UNL(404, "html"), read: 0, tests: TESTS(true) },
+      { name: "(g) a 500 with a login form in its body", a: withForm(500, "text/html", "S500"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: UNL(500, "html"), read: 0, tests: TESTS(true) },
+      { name: "(g) a 203 with a login form in its body", a: withForm(203, "text/html", "S203"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: UNL(203, "html"), read: 0, tests: TESTS(true) },
+      { name: "(g) a 200 with no Content-Type and a login form", a: withForm(200, null, "SNoT"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: UNL(200, "no Content-Type"), read: 0, tests: TESTS(true) },
+      { name: "(g) a 200 typed text/plain with a login form", a: withForm(200, "text/plain", "STxt"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: UNL(200, "text"), read: 0, tests: TESTS(true) },
+      { name: "(g) a 200 page in UTF-16 with a byte-order mark and a login form", a: { status: 200, type: "text/html", bytes: utf16(`<html><body>${loginForm("S16")}</body></html>`), headers: gh("S16") }, asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: READ_200, read: 1, tests: TESTS(true), forms: 1 },
+      { name: "(g) a 200 page whose meta names UTF-16 (read as UTF-8, as a browser does) and a login form", a: gok("text/html", `<meta charset="utf-16"><body>${loginForm("SM16")}</body>`, "SM16"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: READ_200, read: 1, tests: TESTS(true), forms: 1 },
+      { name: "(g) a 200 page whose meta names UTF-16 by another of its names, unicode, and a login form", a: gok("text/html", `<meta charset="unicode"><body>${loginForm("SMUn")}</body>`, "SMUn"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: READ_200, read: 1, tests: TESTS(true), forms: 1 },
+      { name: "(g) a 200 page whose Content-Type names UTF-16 while its bytes are ASCII with a login form (the tests also read each byte as one character)", a: gok("text/html; charset=utf-16le", even(`<html><body>${loginForm("SH16")}</body></html> `), "SH16"), asked: ASKED_PW(1), login: LOGIN_PW, stop: "password", get: READ_200, read: 1, tests: TESTS(true), forms: 0 },
+    ];
+    for (const f of FIRSTS) {
+      const r = await runGiw({ ...G_BASE, [G_W]: f.a });
+      gHolds(`S1 ${f.name}, as the first page`, r, [G_ROB, G_W]);
+      ck(`S1 ${f.name}, as the first page: 1 page asked and no further page (each says so); its line gives its status and no word of its body, and the line of the two tests is printed only where the whole body was read as text; the summary names the stop with the count of pages asked and answers for nothing that was not read`,
+        gline(r, new RegExp(`^GET ${esc(G_W)}${f.get}`)) && (f.tests === undefined ? !r.lines.some((l) => l.startsWith("  the password pattern")) && r.result?.tested?.[G_W] === null : r.lines.includes(f.tests) && r.result?.tested?.[G_W] != null)
+        && sumIs(r, [f.asked, FOUND_NO(f.read, 0), f.login, WEIGHTS_NO, f.read === 1 ? SCRIPT_NO(1) : SCRIPT_UNREAD]) && r.result?.stop === f.stop && r.result.asked === 1 && (r.result.unread ?? null) === (f.unread ?? null) && (r.result.pages[G_W] !== null) === (f.read === 1) && (f.forms === undefined || r.result.pages[G_W]?.forms === f.forms)
+        && r.lines.includes(STOPPED_LOGIN(G_O)) && r.lines.includes(STOPPED_LOGIN(G_B)), { get: r.lines.filter((l) => /^GET|password pattern/.test(l)), sum: gsum(r), stop: r.result?.stop, unread: r.result?.unread });
+    }
+    // a 404 on the first page with a small body and no pattern: its body is read for the two tests, and pages 2 and 3
+    // are asked (the third carries the list)
+    const g404then = await runGiw({ ...G_BASE, [G_W]: gst(404, "T4W") });
+    gHolds("a 404 with a small body and no password pattern on the first page, then the two other pages", g404then, G_ALL);
+    ck("a 404 with a small body and no password pattern on the first page does not end the reading: its body is read whole for the two tests (not for the list), pages 2 and 3 are asked, and the list is read on the third",
+      gline(g404then, UNLISTED(G_W, 404, "html")) && g404then.lines.includes(TESTS(false)) && g404then.result?.tested?.[G_W]?.password === false && g404then.result.pages[G_W] === null && g404then.result.found === G_B && gsum(g404then)[0] === ASKED_LIST(3), gsum(g404then));
+
+    // ---- round 3, S2: the password test is a test of the raw text, not a tag reader, and errs on the side of stopping.
+    // The adversary's spellings (check/IDX0/g-adversary.md, B-1 b): the 7 a tag reader missed and the 12 it caught, each
+    // a password field in a browser; 3 of the 5 that are none in a browser and still hold the pattern; a character
+    // reference with no semicolon; a script that sets .type = "password"; and a field inside a comment. Each alone on
+    // the first page: 1 page asked
+    const SPELL: Array<[string, string]> = [
+      ["missed 1, a > inside a quoted value before it", "<input placeholder=\"a>b\" type=\"password\">"],
+      ["missed 2, a decimal character reference in the value", "<input type=\"&#112;assword\">"],
+      ["missed 3, a hex character reference in the value", "<input type=\"pass&#x77;ord\">"],
+      ["missed 4, a tag of over 4,096 characters", `<input data-x="${"y".repeat(5000)}" type="password">`],
+      ["missed 5, \" type=\" inside another attribute's value before it", "<input title=\"x type=text y\" type=\"password\">"],
+      ["missed 6, after an empty comment written <!-->", "<!--><input type=\"password\">"],
+      ["missed 7, a slash and no space before type", "<input/type=\"password\">"],
+      ["caught 1, capitals and no quotes", "<INPUT TYPE=PASSWORD NAME=p>"],
+      ["caught 2, single quotes and spaces around the equals sign", "<input name='p' type = 'password' />"],
+      ["caught 3, new lines and a tab inside the tag", "<input\n\ttype=\"password\"\n>"],
+      ["caught 4, a tag that never closes", "<input type=password"],
+      ["caught 5, a space after the word", "<input type=\"password \"/>"],
+      ["caught 6, type=text inside a value before it", "<input value=\"type=text\" type=\"password\">"],
+      ["caught 7, an attribute right after the closing quote", "<input type='password'autocomplete=off>"],
+      ["caught 8, in a table's cell", "<table><tr><td><input type=\"password\"></td></tr></table>"],
+      ["caught 9, in a noscript element", "<noscript><input type=\"password\"></noscript>"],
+      ["caught 10, a capital letter in the word", "<input type=\"Password\">"],
+      ["caught 11, after an svg's title", "<svg><title>x</title></svg><input type=\"password\">"],
+      ["caught 12, in a textarea", "<textarea><input type=\"password\"></textarea>"],
+      ["no field in a browser and still the pattern, a space before the word", "<input type=\" password\">"],
+      ["no field in a browser and still the pattern, a second type attribute", "<input type=text type=password>"],
+      ["no field in a browser and still the pattern, a character reference in the attribute's name", "<input ty&#112;e=\"password\">"],
+      ["a character reference with no semicolon", "<input type=\"&#112assword\">"],
+      ["a script that sets .type = \"password\" (the test may stop where a browser shows no field)", `<script>document.getElementById("${zs("SpEl")}").type = "password";</script>`],
+      ["a field inside a comment", "<!-- <input type=\"password\"> -->"],
+    ];
+    const spellWrong: string[] = [];
+    for (const [i, [name, field]] of SPELL.entries()) {
+      const r = await runGiw({ ...G_BASE, [G_W]: html(`Sp${i}`, `<form action="/${zs(`SpAct${i}`)}">${field}</form>`) });
+      gHolds(`S2 the password pattern, ${name}`, r, [G_ROB, G_W]);
+      if (!(r.lines.includes(TESTS(true)) && sumIs(r, [ASKED_PW(1), FOUND_NO(1, 0), LOGIN_PW, WEIGHTS_NO, SCRIPT_NO(1)]) && r.result?.stop === "password" && r.result.pages[G_W]?.password === true && r.lines.includes(STOPPED_LOGIN(G_O)) && r.lines.includes(STOPPED_LOGIN(G_B)))) spellWrong.push(name);
+    }
+    ck(`S2: ${SPELL.length} spellings of the password pattern, each alone on the first page, end the reading there (1 page asked; the summary: stopped at a login, behind a login: yes, with the words that the test is of the page's text): the adversary's 7 that a tag reader missed, the 12 it caught, 3 that are no field in a browser, a character reference with no semicolon, a script that sets .type = "password" and a field inside a comment (${spellWrong.length} went on: ${spellWrong.join("; ")})`, !!gw && spellWrong.length === 0, spellWrong);
+    // and what is no pattern: the reading goes on (the three pages carry it)
+    const UNSPELL: Array<[string, string, string]> = [
+      ["autocomplete=\"current-password\" on a text field", "<input autocomplete=\"current-password\" type=\"text\">", LOGIN_NO(NOT_ON)],
+      ["a new line inside the word", "<input type=\"pass\nword\">", LOGIN_NO(NOT_ON)],
+      ["the word in a label, a placeholder and a field's name", "<label>Password</label><input type=\"text\" placeholder=\"Password\" name=\"password\">", LOGIN_NAMED(3, 3)],
+    ];
+    for (const [i, [name, field, login]] of UNSPELL.entries()) {
+      const r = await runGiw({ ...G_BASE, [G_W]: html(`Un${i}W`, field), [G_O]: html(`Un${i}O`, field), [G_B]: html(`Un${i}B`, field) });
+      gHolds(`S2 no password pattern, ${name}`, r, G_ALL);
+      ck(`S2 no password pattern, ${name}: the three pages are asked, each line of the two tests says no, and the summary says none of the 3 pages read holds the pattern`, r.lines.filter((l) => l === TESTS(false)).length === 3 && sumIs(r, [ASKED_ALL(3), FOUND_NO(3, 0), login, WEIGHTS_NO, SCRIPT_NO(3)]) && r.result?.stop === null, gsum(r));
+    }
+    // S1 (c): a meta refresh to the page's own address (compared without the fragment) or with no address is none
+    const refreshAll = (k: string, content: (u: string) => string): GWorld => ({ ...G_BASE, ...Object.fromEntries([G_W, G_O, G_B].map((u, i) => [u, html(`${k}${i}`, `<meta http-equiv="refresh" content="${content(u)}">`)])) });
+    const gRefSelf = await runGiw(refreshAll("RfS", (u) => `300; URL='${u}#${zs("RfFrag")}'`)), gRefNone = await runGiw(refreshAll("RfN", () => "300"));
+    const gRefHead = await runGiw({ ...G_BASE, ...Object.fromEntries([G_W, G_O, G_B].map((u, i) => [u, { status: 200, type: "text/html", body: frame(`RfH${i}`, ""), headers: { ...gh(`RfH${i}`), refresh: i === 0 ? "300" : `300; url=${u}#${zs("RfHFrag")}` } }])) });
+    gHolds("every page holds a meta refresh to its own address, with a fragment", gRefSelf, G_ALL);
+    gHolds("every page carries a Refresh header with no address or to its own address", gRefHead, G_ALL);
+    gHolds("every page holds a meta refresh with no address", gRefNone, G_ALL);
+    ck("S1 (c), a meta refresh to the page's own address (compared without the fragment) and one with no address are no stop, in the page's text or in a Refresh header: the three pages are asked, each line says \"to itself or with no address\" and never the address, and the summary says none of the 3 pages read names another address in a meta refresh or a Refresh header",
+      [gRefSelf, gRefNone, gRefHead].every((r) => r.lines.filter((l) => l === TESTS(false, "to itself or with no address")).length === 3 && sumIs(r, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NO(NOT_ON), WEIGHTS_NO, SCRIPT_NO(3)]) && r.result?.stop === null), { self: gsum(gRefSelf), none: gsum(gRefNone) });
+
+    // ---- round 3, S3 and S4 (g-correctness F1-1, F2-4, F2-5): a script's file is never asked, so "no" is said only
+    // where no page read has a script element with a src; the two conditions of "yes" are printed apart; and more
+    // counts, never values. An empty shell that loads two script files: "not known", and "not in these pages' HTML"
+    const shell = (k: string, more = ""): GA => gok("text/html; charset=utf-8", `<!doctype html><html><head><title>${zs(`ShT${k}`)}</title><script src="/bundles/${zs(`ShA${k}`)}.js"></script><script src="https://${zs(`ShB${k}`)}.example/app.js?v=${zs(`ShV${k}`)}"></script></head><body><div id="${zs(`ShRoot${k}`)}"></div>${more}<noscript>${zs(`ShNo${k}`)}</noscript></body></html>`, k);
+    const gShell = await runGiw({ ...G_BASE, [G_W]: shell("ShW"), [G_O]: shell("ShO"), [G_B]: shell("ShB") });
+    gHolds("every page an empty shell that loads two script files, with no list", gShell, G_ALL);
+    ck("S3, two script files with a src and no list on every page: neither condition is met, and a script's file is never asked, so the list may be drawn by script: not known (6 script elements with a src on the pages read), and the login line says \"not in these pages' HTML\" in place of \"the list is not on these pages\"",
+      sumIs(gShell, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NO(NOT_IN_HTML), WEIGHTS_NO, SCRIPT_SRC(6)]) && gShell.result?.script === "not known" && gShell.result.login === "no" && gShell.lines.filter((l) => l === "  script elements: 2; with a src (counted, no address printed): 2; forms: 0; a noscript element: yes").length === 3, gsum(gShell));
+    const holder = (k: string): string => `<div id="weightingsTable" class="constituent-list ${zs(`ShCls${k}`)}" data-symbol-col="1"><a href="/Index/Weighting/SOX" class="${zs(`ShLk${k}`)}">${zs(`ShLkT${k}`)}</a></div><table><tr><th>${zs(`ShH1${k}`)}</th><th>${zs(`ShH2${k}`)}</th></tr></table>`;
+    const gHolder = await runGiw({ ...G_BASE, [G_W]: shell("HoW", holder("HoW")), [G_O]: shell("HoO", holder("HoO")), [G_B]: shell("HoB", holder("HoB")) });
+    gHolds("every page a shell with a holder named for the weights and a table of its heading row only", gHolder, G_ALL);
+    ck("S4, the same shell with a holder named for the weights and a table of its heading row only: the probe's words are counted in the tags outside scripts (weight, constituent and symbol once each, in an id, a class and a data- attribute; the link's address, which names Weighting and SOX, is left out), and of the largest table's 1 row none holds a td; the summary is still \"not known\"",
+      gHolder.lines.filter((l) => l === "  the probe's words for the list in tags outside scripts (attributes' names and values; link addresses left out): SOX (0), weight (1), constituent (1), component (0), symbol (1), ticker (0)").length === 3 && gHolder.lines.filter((l) => l === "  tables: 1; with no row: 0; rows of the largest table (whether or not it holds a ticker): 1").length === 3
+      && gHolder.lines.filter((l) => l === "  rows of the largest table that hold a td: 0; cells that hold a token of a ticker's form in brackets, the shape Name (NVDA) (counted, never printed): 0, distinct: 0").length === 3 && sumIs(gHolder, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NO(NOT_IN_HTML), WEIGHTS_NO, SCRIPT_SRC(6)]), { lines: gHolder.lines.filter((l) => /in tags|hold a td|^ {2}tables/.test(l)).slice(0, 3), sum: gsum(gHolder) });
+    // the two conditions of "yes" apart: the first page's script holds 28 quoted strings, the second's 30 between
+    // escaped quotes (counted apart), the third's names the weights and holds none
+    const inl = (k: string, script: string): GA => html(k, `<div id="${zs(`In${k}`)}"></div><script>${script}</script>`);
+    const gApart = await runGiw({ ...G_BASE, [G_W]: inl("ApW", `var r = [${SCR.slice(0, 28).map((x) => `"${x}"`).join(",")}];`), [G_O]: inl("ApO", `var j = "[${SCR.map((x) => `{\\"s\\":\\"${x}\\"}`).join(",")}]"; render(JSON.parse(j));`), [G_B]: inl("ApB", `load("/Index/${zs("ApAjax")}WeightingData");`) });
+    gHolds("a page whose script holds 28 quoted strings, one whose script holds 30 between escaped quotes, one whose script names the weights", gApart, G_ALL);
+    ck("S3, \"yes\" with its two conditions apart: 2 pages whose scripts hold 28 or more distinct strings of a ticker's form (one quoted, one between escaped quotes, which are counted apart: 30, distinct 30, and 0 quoted) and 1 page whose scripts name \"weight\"; no string is printed; and the login line says no table of these pages carries the list",
+      sumIs(gApart, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NO(NO_TABLE), WEIGHTS_NO, SCRIPT_YES(2, 1, 3)]) && gApart.result?.script === "yes" && JSON.stringify(gApart.result.pages[G_O]?.quoted) === JSON.stringify({ scripts: 0, scriptsDistinct: 0, json: 0, jsonDistinct: 0, escaped: 30, escapedDistinct: 30 })
+      && gApart.lines.includes("  strings of a ticker's form between escaped quotes inside scripts (counted apart, never printed): 30, distinct: 30") && gApart.lines.includes("  quoted strings of a ticker's form (counted, never printed): inside scripts: 28, distinct: 28; in JSON elsewhere in the page: 0, distinct: 0"), { sum: gsum(gApart), q: gApart.result?.pages[G_O]?.quoted });
+    // "Name (NVDA)" in one cell is not read as a symbol: counted, never printed, and the summary says so
+    const brackets = (k: string): GA => html(k, `<table><tr><th>${zs(`BkH${k}`)}</th><th>WEIGHT</th></tr>${BRACK.map((t, i) => `<tr><td>${zs(`BkCo${k}${i}`)} Corp (${t})</td><td>${i < 29 ? "3.30" : "4.30"}%</td></tr>`).join("")}</table>`);
+    const gBrack = await runGiw({ ...G_BASE, [G_W]: brackets("BkW"), [G_O]: brackets("BkO"), [G_B]: brackets("BkB") });
+    gHolds("every page a table of 30 cells of the shape Name (SYM), with weights", gBrack, G_ALL);
+    ck("S4, 30 cells of the shape \"Name (NVDA)\": no cell is of a ticker's form, so no list is read and no token is printed; the cells are counted (30, distinct 30; 30 of the largest table's 31 rows hold a td), and the login line says a table holds 28 or more such cells, which the probe counts and does not read as the list",
+      gBrack.lines.filter((l) => l === "  rows of the largest table that hold a td: 30; cells that hold a token of a ticker's form in brackets, the shape Name (NVDA) (counted, never printed): 30, distinct: 30").length === 3 && gBrack.lines.filter((l) => l === "  a table with a cell of a ticker's form: no").length === 3
+      && sumIs(gBrack, [ASKED_ALL(3), FOUND_NO(3, 0), LOGIN_NO(IN_BRACKETS), WEIGHTS_NO, SCRIPT_NO(3)]) && BRACK.every((t) => !new RegExp(`(?<![A-Za-z0-9])${t}(?![A-Za-z0-9])`).test(gBrack.out)), { lines: gBrack.lines.filter((l) => /brackets/.test(l)).slice(0, 2), sum: gsum(gBrack) });
+
+    // (a) robots.txt by RFC 9309 §2.3.1, as ix_terms reads it, outcome by outcome; no release despite robots.txt here.
+    // Where the pages may be asked the first carries the list, so it alone is asked; where the Weighting page alone
+    // is held, the Overview page (no list) and the Breakdown page (the list) are
+    const G_READ = "200, text, \\d+ bytes\\. robots\\.txt read: yes; a group for every reader: yes; a group for a product its User-Agent names: no; a crawl-delay over 3 s: no";
+    const G_SELF = `GET ${G_ROB}: 301, redirected to this same address (https, this host, the path /robots.txt, no query): asked once more after 10 s (robots.txt is asked 2 times at most)`, G_ITSELF = "robots\\.txt: unreadable \\(a redirect to itself not followed: at most 5 are, each while the budget keeps a place for every address still to come\\): complete disallow";
+    const G_OUT: Array<{ name: string; a: GA | GA[]; want: string[]; held: number; re: string; why?: RegExp; line?: string }> = [
+      { name: "200, allowing every path", a: grob("Ok"), want: [G_ROB, G_W], held: 0, re: G_READ },
+      { name: "200, disallowing /Index/ for every reader", a: grob("Dis", "User-agent: *\nDisallow: /Index/\n"), want: [G_ROB], held: 3, re: G_READ, why: /: not asked \(robots\.txt disallows it\)$/ },
+      { name: "200, disallowing the Weighting page alone", a: grob("One", "User-agent: *\nDisallow: /Index/Weighting\n"), want: [G_ROB, G_O, G_B], held: 1, re: G_READ },
+      { name: "200, disallowing /Index/ for Mozilla and allowing every reader", a: grob("Moz", "User-agent: Mozilla\nDisallow: /Index/\n\nUser-agent: *\nAllow: /\n"), want: [G_ROB], held: 3, re: G_READ.replace("names: no", "names: yes"), why: /: not asked \(robots\.txt disallows it\)$/ },
+      { name: "200, asking a Crawl-delay of 45 s", a: grob("Slow", "User-agent: *\nAllow: /\nCrawl-delay: 45\n"), want: [G_ROB], held: 3, re: G_READ.replace("3 s: no", "3 s: yes"), why: /: not asked \(robots\.txt asks for more than 30 s between requests\)$/ },
+      { name: "200, an HTML page in its place", a: gok("text/plain", `<!doctype html><html><body>${zs("RobHtml")}</body></html>`, "RobHtml"), want: [G_ROB], held: 3, re: "200, text, \\d+ bytes\\. robots\\.txt read: no \\(an HTML page in its place\\): complete disallow" },
+      { name: "301 to this same address, then 200", a: [gre(301, G_ROB, "Self"), grob("After")], want: [G_ROB, G_ROB, G_W], held: 0, re: G_READ, line: G_SELF },
+      // S1 (d) of round 3: robots.txt keeps its one retry, and is asked 2 times at most
+      { name: "301 to this same address every time (asked 2 times at most)", a: gre(301, G_ROB, "Self2"), want: [G_ROB, G_ROB], held: 3, re: `301, redirected: yes \\(not followed\\), to the same host\\. ${G_ITSELF}`, line: G_SELF },
+      { name: "301 to this same address, then 429 (not asked a third time)", a: [gre(301, G_ROB, "Self3"), busy("RbS")], want: [G_ROB, G_ROB], held: 3, re: "429\\. Not asked again: robots\\.txt is asked 2 times at most \\(the budget keeps a place for every page\\)\\. robots\\.txt: unreachable \\(429\\): complete disallow", line: G_SELF },
+      { name: "429, asked once more after 10 s, then 200 (the retry kept)", a: [busy("RbA", "5"), grob("Again")], want: [G_ROB, G_ROB, G_W], held: 0, re: G_READ, line: `GET ${G_ROB}: 429. Asked once more after 10 s.` },
+      { name: "429 with a Retry-After given as a date (not asked again)", a: busy("RbD", "Sun, 08 Mar 1998 09:10:11 GMT"), want: [G_ROB], held: 3, re: "429\\. Not asked again: the site asks for a wait given as a date or longer than 10 s\\. robots\\.txt: unreachable \\(429\\): complete disallow" },
+      { name: "302 to another host", a: gre(302, `https://${zs("ElseHost")}.example/robots.txt`, "Host"), want: [G_ROB], held: 3, re: "302, redirected: yes \\(not followed\\), to another host\\. robots\\.txt: unreadable \\(a redirect elsewhere is not followed\\): complete disallow" },
+      { name: "403", a: gst(403, "r3"), want: [G_ROB, G_W], held: 0, re: "403\\. robots\\.txt: none \\(4xx\\): every path allowed by RFC 9309" },
+      { name: "429, asked once more, 429 again", a: [gst(429, "c"), gst(429, "d")], want: [G_ROB, G_ROB], held: 3, re: "429\\. robots\\.txt: unreachable \\(429\\): complete disallow", line: `GET ${G_ROB}: 429. Asked once more after 10 s.` },
+      { name: "500", a: gst(500, "e"), want: [G_ROB], held: 3, re: "500\\. robots\\.txt: unreachable \\(5xx\\): complete disallow by RFC 9309" },
+      { name: "no answer (a network error)", a: { status: 200, throws: zs("NetErr") }, want: [G_ROB], held: 3, re: "no answer \\(an error of the network or no answer within 30 s\\)\\. robots\\.txt: unreachable \\(no answer\\): complete disallow by RFC 9309" },
+    ];
+    for (const o of G_OUT) {
+      const r = await runGiw({ ...G_BASE, [G_ROB]: o.a });
+      gHolds(`robots.txt ${o.name}`, r, o.want);
+      const pages = o.want.filter((u) => u !== G_ROB && u !== o.want[o.want.indexOf(u) - 1] || u === G_W || u === G_O || u === G_B).filter((u) => u !== G_ROB).length;
+      ck(`robots.txt ${o.name} (RFC 9309 §2.3.1, as ix_terms reads it): its line says what the rule makes of it; ${o.held} pages held by it, each saying why (there is no release despite robots.txt for this probe), ${pages} asked${o.held === 3 ? ": the summary says no page could be asked" : o.held === 1 ? ": the Overview page (no list), then the Breakdown page, which carries the list" : ": the Weighting page, which carries the list and ends the reading"}`,
+        gline(r, new RegExp(`^GET ${esc(G_ROB)}: ${o.re}$`)) && (o.line === undefined || (r.lines.includes(o.line) && r.events.some((e) => "wait" in e && e.wait === 10_000))) && r.lines.filter((l) => (o.why ?? /: not asked \((?:this host's robots\.txt was not read|robots\.txt disallows it)\)$/).test(l)).length === o.held && !/released these|despite robots\.txt \(/.test(r.out) && r.result?.asked === pages
+        && (o.held === 0 ? r.result?.found === G_W && gsum(r)[0] === ASKED_LIST(1) : o.held === 1 ? r.result?.found === G_B && gsum(r)[0] === ASKED_LIST(2) && r.result.pages[G_W] === null : sumIs(r, [ASKED_NONE, FOUND_NO(0, 0), LOGIN_UNKNOWN(3), WEIGHTS_NO, SCRIPT_UNREAD])), r.lines.filter((l) => /robots|not asked|allowed|pages asked/.test(l)));
+    }
+    // S3: where the reading did not stop early the summary counts the pages read, not the three: the Weighting page
+    // held by robots.txt, the two others plain
+    const gHeld = await runGiw({ ...G_BASE, [G_ROB]: grob("Held", "User-agent: *\nDisallow: /Index/Weighting\n"), [G_B]: plainPage("HeB") });
+    gHolds("robots.txt holds the Weighting page, and the two other pages carry no list", gHeld, [G_ROB, G_O, G_B]);
+    ck("S3, a page held by robots.txt and two pages read with no list: the summary says none of the 2 pages read carries the list or holds either pattern (not \"none of the 3\"), counts 2 pages read for the list, and of a login says only that 1 of the 3 pages was not read for the list; drawn by script: no, said of the 2 pages read",
+      sumIs(gHeld, [ASKED_ALL(2, 1), FOUND_NO(2, 2), LOGIN_UNKNOWN(1), WEIGHTS_NO, SCRIPT_NO(2)]) && gHeld.result?.asked === 2 && gHeld.result.login === "unknown" && gHeld.result.script === "no", gsum(gHeld));
+    const gSlow = await runGiw({ ...G_BASE, [G_ROB]: grob("Seven", "User-agent: *\nAllow: /\nCrawl-delay: 7\n"), [G_W]: plainPage("SvW") });
+    gHolds("robots.txt asks a Crawl-delay of 7 s", gSlow, G_ALL, 7_000);
+    ck("a Crawl-delay of 7 s is waited before each of the three pages (the header's \"3 s apart, or its Crawl-delay where that is longer\")", gSlow.events.filter((e) => "wait" in e && e.wait === 7_000).length === 3 && gSlow.result?.found === G_B, gSlow.events);
+
+    // (a) R3, the table's shapes, each as the first page: symbols in th scope="row" cells; a symbol and a name in one
+    // cell (NVDA<br>Name, and a symbol in a link followed by a name); each symbol in a table of its own inside its
+    // cell, the list's table inside a layout table's cell. Each is the list, with its weights
+    const SHAPES: Array<[string, GA, number]> = [
+      ["symbols in th cells with scope=\"row\"", html("ThW", `${NAV}${tableOf("ThW", 30, { form: "th" })}`), 2],
+      ["a symbol and a name in one cell, NVDA<br>Name in the even rows and a symbol in a link followed by a name in the odd", html("CeW", `${NAV}${tableOf("CeW", 30, { form: (i) => (i % 2 === 0 ? "br" : "linkName") })}`), 2],
+      ["each symbol in a table of its own inside its cell, the list's table inside a cell of a layout table", html("NeW", `<table><tr><td>${zs("Layout")}</td><td>${tableOf("NeW", 30, { form: "own" })}</td></tr><tr><td>${zs("LayoutFoot")}</td></tr></table>`), 32],
+    ];
+    for (const [name, page, tables] of SHAPES) {
+      const r = await runGiw({ ...G_BASE, [G_W]: page }), p = r.result?.pages[G_W];
+      gHolds(`R3, ${name}`, r, [G_ROB, G_W]);
+      ck(`R3, ${name}: the list is read (${tables} tables on the page), its 30 symbols printed in their order and no name beside them, with weights that sum to 100.00; the reading ends there`,
+        p?.tables === tables && JSON.stringify(p.list?.symbols) === JSON.stringify(TICK) && p.list?.cells === 30 && p.list.headerLike === 0 && r.lines.includes(`  symbols of a ticker's form (30): ${TICK.join(", ")}`) && sumIs(r, [ASKED_LIST(1), FOUND_YES(G_W, 30), LOGIN_READ, "weights: yes (a column of 30 numbers that sums to 100.00)", SCRIPT_TABLE]), { tables: p?.tables, list: p?.list && { ...p.list, symbols: p.list.symbols.length }, sum: gsum(r) });
+    }
+
+    // (a) R4, the caps of a public log: 45 symbols (40 printed, 5 counted); a value with a second dot or of 7 letters
+    // or more (counted, not printed; BRK.B stays); a cell of a ticker's form in a row whose other cells hold no number
+    // (header-like: counted, not printed)
+    const manyTable = `<table>${MANY.map((t, i) => `<tr><td>${t}</td><td>${i}.5</td></tr>`).join("")}</table>`, many = gw ? gw.readPage(manyTable) : null;
+    const gMany = await runGiw({ ...G_BASE, [G_W]: gok("text/html", manyTable, "Many") });
+    gHolds("a column of 45 symbols on the first page", gMany, [G_ROB, G_W]);
+    ck("R4, a column of 45 symbols: all counted, 40 printed in their order and the other 5 counted as not printed; the list is found with 45", many?.list?.symbols.length === 45 && gMany.lines.includes(`  symbols of a ticker's form (45): ${MANY.slice(0, 40).join(", ")}; not printed (over 40): 5`) && gsum(gMany)[1] === FOUND_YES(G_W, 45) && MANY.slice(40).every((t) => !new RegExp(`\\b${t}\\b`).test(gMany.out)), gMany.lines.filter((l) => /symbols of|found/.test(l)));
+    const dotted = (list: string[]): string => `${NAV}<table><tr><th>SYMBOL</th><th>WEIGHT</th></tr>${list.map((s, i) => `<tr><td>${s}</td><td>${i < 29 ? "3.30" : "4.30"}%</td></tr>`).join("")}</table>`;
+    const DOTS = [...TICK.slice(0, 27), "BRK.B", "QQ.W.E", "LONGTICK"], gDots = await runGiw({ ...G_BASE, [G_W]: html("DtW", dotted(DOTS)) });
+    gHolds("a column with a value of two dots and one of eight letters", gDots, [G_ROB, G_W]);
+    ck("R4, a token with two dots (QQ.W.E) and a longer token (LONGTICK) are counted, not printed, and are no symbols; BRK.B, with one dot, stays: 28 symbols printed, 2 values of a longer form counted, and the list is found with 28",
+      gDots.lines.includes(`  symbols of a ticker's form (28): ${[...TICK.slice(0, 27), "BRK.B"].join(", ")}`) && gDots.lines.includes("  counted, not printed: header-like (a cell of a ticker's form in a row whose other cells hold no number): 0; of a ticker's letters but longer or with a second dot: 2") && !gDots.out.includes("QQ.W.E") && !gDots.out.includes("LONGTICK") && gDots.out.includes("BRK.B")
+      && gsum(gDots)[1] === FOUND_YES(G_W, 28) && gDots.result?.pages[G_W]?.list?.like === 2, gDots.lines.filter((l) => /symbols of|counted, not|found/.test(l)));
+    const headed = `${NAV}<table><tr><td>HDRSYM</td><td>${zs("HdName")}</td><td>HDRWT</td></tr>${TICK.map((s, i) => `<tr><td>${s}</td><td>${zs(`HdCo${i}`)}</td><td>${i < 29 ? "3.30" : "4.30"}%</td></tr>`).join("")}<tr><td>SEMIS</td><td></td><td></td></tr></table>`;
+    const gHeader = await runGiw({ ...G_BASE, [G_W]: html("HdW", headed) });
+    gHolds("a table whose heading row and a group row are data cells of a ticker's form", gHeader, [G_ROB, G_W]);
+    ck("R4, a header-like cell: a cell of a ticker's form in a row whose other cells hold no number (HDRSYM over the column, SEMIS on a row of its own) is counted as header-like and not printed; the 30 symbols, whose rows hold a weight, are printed; the list is found with 32 cells, 2 of them header-like",
+      gHeader.lines.includes(`  symbols of a ticker's form (30): ${TICK.join(", ")}`) && gHeader.lines.includes("  counted, not printed: header-like (a cell of a ticker's form in a row whose other cells hold no number): 2; of a ticker's letters but longer or with a second dot: 0") && !gHeader.out.includes("HDRSYM") && !gHeader.out.includes("SEMIS") && !gHeader.out.includes("HDRWT")
+      && gsum(gHeader)[1] === FOUND_YES(G_W, 32, 2) && gsum(gHeader)[3] === "weights: yes (a column of 30 numbers that sums to 100.00)", gHeader.lines.filter((l) => /symbols of|counted, not|found/.test(l)));
+    const NAMES = Array.from({ length: 30 }, (_, i) => `N${String.fromCharCode(65 + (i % 26))}${i < 26 ? "M" : "N"}`);
+    const gNames = await runGiw({ ...G_BASE, [G_W]: html("NmsW", `<table>${NAMES.map((s, i) => `<tr><td>${s}</td><td>${zs(`NmsCo${String.fromCharCode(65 + (i % 26))}`)}</td></tr>`).join("")}</table>`) });
+    gHolds("a table of 30 cells of a ticker's form and a name each, with no number in any row", gNames, [G_ROB, G_W]);
+    ck("R4, a list with no number in any row: its 30 cells are header-like by the rule, so none is printed, and the log says so; they are counted, so the list is found (30, all header-like), with no weights",
+      gNames.lines.includes("  symbols of a ticker's form (0): none") && gNames.lines.includes("  counted, not printed: header-like (a cell of a ticker's form in a row whose other cells hold no number): 30; of a ticker's letters but longer or with a second dot: 0") && NAMES.every((s) => !new RegExp(`\\b${s}\\b`).test(gNames.out))
+      && sumIs(gNames, [ASKED_LIST(1), FOUND_YES(G_W, 30, 30), LOGIN_READ, WEIGHTS_NO, SCRIPT_TABLE]), gNames.lines.filter((l) => /symbols of|counted, not|found/.test(l)));
+
+    // (b) the page reader alone: what a table is, which cells are symbols, and what never reaches a count
+    const rp = (html: string) => (gw ? gw.readPage(html) : null);
+    const TICK_CASES: Array<[string, boolean]> = [["NVDA", true], ["AB.C", true], ["BRK.B", true], ["A", true], ["ABCDEF", true], ["ABCDEFG", false], ["A.B.C", false], ["AB.CD", false], ["AB.1", false], ["nvda", false], ["1ABC", false], ["AB-C", false], ["AB C", false], ["", false], ["N&amp;V", false]];
+    const tickWrong = TICK_CASES.filter(([v, want]) => ((rp(`<table><tr><td>${v}</td><td>1.5</td></tr></table>`)?.list?.symbols.length ?? 0) === 1) !== want).map(([v]) => v);
+    ck(`(b) a cell is a symbol only in a ticker's form (${gw?.TICKER.source ?? "–"}: six letters and digits at most, then one dot and a letter at most): ${TICK_CASES.length} values, ${tickWrong.length} read otherwise`, !!gw && tickWrong.length === 0, tickWrong);
+    const three = (cell: (s: string) => string): string => `<table>${["ABC", "ABD", "ABE"].map((s) => `<tr>${cell(s)}<td>2.5</td></tr>`).join("")}</table>`;
+    const READS: Array<[string, string, (p: NonNullable<ReturnType<typeof rp>>) => boolean]> = [
+      ["a heading cell (a th in the first row) is no symbol and no number; a th outside the first row is a cell (R3)", "<table><tr><th>SYM</th><th>1.5</th></tr><tr><th>ABC</th><td>2.5</td></tr><tr><th scope=\"row\">ABD</th><th>3.5</th></tr></table>", (p) => p.list?.cells === 2 && JSON.stringify(p.list.symbols) === JSON.stringify(["ABC", "ABD"]) && p.list.numeric?.cells === 2 && p.list.numeric.sum === 6],
+      ["a th in the first row that says scope=\"row\" is a cell", three((s) => `<th scope="row">${s}</th>`), (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC", "ABD", "ABE"])],
+      ["a symbol and a name in one cell: its first piece between tags of a ticker's form (R3); a cell of several words with no tag between them gives none, so a name in capitals is no symbol", "<table><tr><td>NVIDIA CORP</td><td>1.5</td></tr><tr><td>ABC<br>Name here</td><td>2.5</td></tr><tr><td><a href=\"/x\">ABD</a> Name there</td><td>2.5</td></tr><tr><td><span>Name</span> <span>ABE</span></td><td>1.0</td></tr><tr><td>ABF Name</td><td>1.0</td></tr></table>", (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC", "ABD", "ABE"]) && p.list?.others === 2],
+      ["a table nested in a cell is read on its own, and its outer table goes on after it (R3)", "<table><tr><td>ABC</td><td>1.5</td></tr><tr><td>x<table><tr><td>INA</td><td>2.5</td></tr><tr><td>INB</td><td>2.5</td></tr><tr><td>INC</td><td>2.5</td></tr><tr><td>IND</td><td>2.5</td></tr><tr><td>INE</td><td>2.5</td></tr></table></td><td>y</td></tr><tr><td>ABD</td><td>2.5</td></tr><tr><td>ABE</td><td>2.5</td></tr></table>", (p) => p.tables === 2 && p.maxRows === 5 && JSON.stringify(p.list?.symbols) === JSON.stringify(["INA", "INB", "INC", "IND", "INE"]) && rp("<table><tr><td>ABC</td><td>1.5</td></tr><tr><td><table><tr><td>long text of more than sixty-four characters in a nested table's cells, which is no symbol</td></tr></table></td></tr><tr><td>ABD</td><td>2.5</td></tr><tr><td>ABE</td><td>2.5</td></tr></table>")?.list?.symbols.join() === "ABC,ABD,ABE"],
+      ["each symbol in a table of its own inside its cell: the outer table's column holds them", three((s) => `<td><table><tr><td>${s}</td></tr></table></td>`), (p) => p.tables === 4 && p.list?.rows === 3 && JSON.stringify(p.list.symbols) === JSON.stringify(["ABC", "ABD", "ABE"])],
+      ["the column with the most distinct symbols is the list's: a column that says NASDAQ in every row, before it, is not, nor one that says NYSE in one row more, after it", three((s) => `<td>NASDAQ</td><td>${s}</td>`), (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC", "ABD", "ABE"]) && p.list?.cells === 3 && rp(`<table>${["ABC", "ABD", "ABE", "n/a"].map((s) => `<tr><td>${s}</td><td>NYSE</td><td>2.5</td></tr>`).join("")}</table>`)?.list?.symbols.join() === "ABC,ABD,ABE"],
+      ["a value with a second dot or of seven letters or more is counted apart, not a symbol (R4)", "<table><tr><td>QQ.W.E</td><td>1.5</td></tr><tr><td>LONGTICK</td><td>1.5</td></tr><tr><td>BRK.B</td><td>1.5</td></tr><tr><td>some name</td><td>1.5</td></tr></table>", (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["BRK.B"]) && p.list?.like === 2 && p.list.others === 1],
+      ["a cell of a ticker's form in a row whose other cells hold no number (no digit) is header-like (R4); TOTAL beside a number is not, nor a symbol beside a name with a digit; its own digits do not count", "<table><tr><td>HDRSYM</td><td>Name</td></tr><tr><td>ABC</td><td>1.5</td></tr><tr><td>GROUP</td><td></td></tr><tr><td>TOTAL</td><td>100.00%</td></tr><tr><td>LONE</td></tr><tr><td>ABD</td><td>3M Co</td></tr><tr><td>AB1</td><td>Name</td></tr></table>", (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC", "TOTAL", "ABD"]) && p.list?.headerLike === 4 && p.list.cells === 7],
+      ["a table in a script, a style, a template or a comment is not read, and a comment's script is no script element", "<script>'<table><tr><td>ABC</td></tr></table>'</script><template><table><tr><td>ABC</td></tr></table></template><!-- <table><tr><td>ABC</td></tr></table> <script>var x;</script> --><p>x</p>", (p) => p.tables === 0 && p.list === null && p.scripts === 1],
+      ["a script that never closes takes the rest of the page", "<p>log in</p><script>var a = 1; <table><tr><td>ABC</td></tr></table><p>password</p>", (p) => p.tables === 0 && p.login["log in"] === 1 && p.login.password === undefined && p.scripts === 1],
+      ["login words are counted in the text, on buttons and in alt, title, placeholder and aria-label, not in a hidden field's value or a link's address", "<a href=\"/login\">Home</a><input type=\"hidden\" value=\"login\"><input type=\"submit\" value=\"Sign In\"><img alt=\"Register\"><input placeholder=\"Password\"><p>Login or LOG  IN; subscriptions</p>", (p) => JSON.stringify(p.login) === JSON.stringify({ "log in": 1, login: 1, "sign in": 1, subscription: 1, register: 1, password: 1 }) && !p.password],
+      ["a date token is read only after the probe's words, within 40 characters, or in a field named for a date; a token with letters is none", "<p>Updated 01/02/2026. As of Nov 27, 2026. Trade Date: 2026.11.27 and as of the close on the last trading day of the month 03/04/2026</p><input name=\"token\" value=\"05/06/2026\"><input id=\"asOfDate\" value=\"not-a-date\">", (p) => JSON.stringify(p.dates) === JSON.stringify(["2026.11.27"])],
+      ["numbers: a decimal point or a % makes one, a whole number or a word does not; commas group thousands", "<table><tr><td>ABC</td><td>12</td><td>1,234.5</td><td>7%</td><td>n/a</td></tr><tr><td>ABD</td><td>13</td><td>.5</td><td>8.25 %</td><td>1.2.3</td></tr></table>", (p) => p.list?.numeric?.columns === 2 && p.list.numeric.cells === 2 && Math.abs(p.list.numeric.sum - 15.25) < 1e-9],
+      ["entities and inline tags inside a cell are read as its text", "<table><tr><td><b>A</b>B&#67;</td><td>&nbsp;3.5&nbsp;</td></tr></table>", (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC"]) && p.list?.numeric?.sum === 3.5],
+      ["tables with no row are counted, and the rows of the largest whether or not it holds a ticker (R2)", "<table></table><table id=\"x\"></table><table><tr><td>one</td></tr><tr><td>two</td></tr><tr><td>three</td></tr></table>", (p) => p.tables === 3 && p.emptyTables === 2 && p.maxRows === 3 && p.list === null],
+      ["the counts that tell a table drawn by script (R2): script elements and those with a src, forms (not a script's or a comment's), a noscript element; quoted strings of a ticker's form inside scripts, and as a value in JSON elsewhere (an attribute's, entities decoded; not an attribute's own value, nor a quoted word of a sentence that only a comma follows or only a colon precedes); the probe's six words in the visible text and inside scripts, weight not after font",
+        "<script src=\"/js/Weighting.js?v=1\"></script><script>var a = [\"ABC\", 'ABD', \"ABC\", \"abc\", \"TOOLONGX\", \"A.B\"]; var s = \"x\", f = \"<form></form>\"; el.style.fontWeight = 1; css = \"font-weight: 2\"; getConstituents(); encodeURIComponent(a); var Symbol; ticker; SOX; sox;</script><script type=\"application/json\">{\"rows\":[{\"s\":\"ABE\"}]}</script><!-- <script>\"ZZZ\"</script> <form></form> --><form></form><form></form><noscript>x</noscript><div data-rows=\"[&quot;ABF&quot;, &quot;ABG&quot;,&quot;ABF&quot;]\" title=\"ABH\" class='ABI'></div><p>Symbols and weights of the SOX constituents; components; Ticker</p><p>Named \"ABK\", and so: \"ABM\" is one</p>",
+        (p) => p.scripts === 3 && p.scriptsSrc === 1 && p.forms === 2 && p.noscript && JSON.stringify(p.quoted) === JSON.stringify({ scripts: 5, scriptsDistinct: 4, json: 3, jsonDistinct: 2, escaped: 0, escapedDistinct: 0 }) && JSON.stringify(p.words.scripts) === JSON.stringify({ SOX: 1, weight: 1, constituent: 1, component: 1, symbol: 1, ticker: 1 }) && JSON.stringify(p.words.text) === JSON.stringify({ SOX: 1, weight: 1, constituent: 1, component: 1, symbol: 1, ticker: 1 })],
+      // round 3, S4 and S5
+      ["the probe's six words in the tags outside scripts (S4): in the names and values of attributes (an id, a class, data- attributes, a title, which the visible text counts too), the values of href, src, action and formaction left out",
+        "<div id=\"weightTable\" class=\"Constituents x\" data-symbol=\"1\" data-ticker-col><a href=\"/Index/Weighting/SOX?symbol=1\" title=\"SOX weights\">x</a><img src=\"/img/weight.png\"><form action=\"/constituent\"><button formaction='/ticker'>go</button></form><script src=\"/weight.js\" data-weight=\"1\"></script></div>",
+        (p) => JSON.stringify(p.words.tags) === JSON.stringify({ SOX: 1, weight: 2, constituent: 1, component: 0, symbol: 1, ticker: 1 }) && p.words.text.weight === 1 && p.words.text.SOX === 1 && p.words.scripts.weight === 2],
+      ["the rows of the largest table that hold a td, the cells with a token of a ticker's form in brackets (a td, or a th that is no heading; one token in capitals, spaces allowed inside the brackets) and the strings between escaped quotes inside scripts, counted apart from the quoted ones (S4)",
+        String.raw`<table><tr><th>Name (HDR)</th></tr><tr><td>One (ABC)</td></tr><tr><th>Two (ABD)</th></tr><tr><td>Three ( ABC )</td><td>(abc) (TOOLONGX)</td></tr></table><table><tr><td>x</td></tr></table><script>var j = "{\"a\":\"ABC\",\"b\":'ABD',\"c\":\"ABC\",\"d\":\"abc\"}";</script>`,
+        (p) => p.tables === 2 && p.maxRows === 4 && p.maxRowsTd === 2 && JSON.stringify(p.bracketed) === JSON.stringify({ cells: 3, distinct: 2 }) && p.list === null && JSON.stringify(p.quoted) === JSON.stringify({ scripts: 1, scriptsDistinct: 1, json: 0, jsonDistinct: 0, escaped: 2, escapedDistinct: 1 })],
+      ["a script element is read to its first closing tag (S5): the double-escaped form (a script inside a comment inside a script) is not followed, so the table a browser still holds as script there is read as the page",
+        "<script><!-- <script> var a = 1; </script><table><tr><td>ABC</td><td>1.5</td></tr></table> --></script>", (p) => p.scripts === 1 && p.tables === 1 && JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC"])],
+      ["a noscript element's text counts as visible text, and its table is read (S5)", "<noscript><p>Please log in</p><table><tr><td>ABC</td><td>1.5</td></tr></table></noscript>", (p) => p.noscript && p.login["log in"] === 1 && JSON.stringify(p.list?.symbols) === JSON.stringify(["ABC"])],
+      ["an empty comment written <!--> or <!---> is a closed comment for the table reader (S5): the tables after each are read, and a comment that does close still hides its table", "<!--><table><tr><td>ABC</td><td>1.5</td></tr></table><!---><table><tr><td>ABD</td><td>2.5</td></tr><tr><td>ABE</td><td>2.5</td></tr></table><!-- <table><tr><td>ABF</td><td>1</td></tr><tr><td>ABG</td><td>1</td></tr><tr><td>ABH</td><td>1</td></tr></table> --><p>x</p>", (p) => p.tables === 2 && JSON.stringify(p.list?.symbols) === JSON.stringify(["ABD", "ABE"])],
+      ["a name in capitals (S5, the README's sentence): a name of several words with no tag between them gives none; a one-word name of six capitals or fewer, or a first word in a tag of its own, is of a ticker's form and is read as a symbol; a one-word name of seven capitals or more is counted as a longer value",
+        "<table><tr><td>NVIDIA CORP</td><td>1.5</td></tr><tr><td>NVIDIA</td><td>1.5</td></tr><tr><td><b>INTEL</b> Corporation Inc</td><td>1.0</td></tr><tr><td>QUALCOMM</td><td>1.0</td></tr></table>", (p) => JSON.stringify(p.list?.symbols) === JSON.stringify(["NVIDIA", "INTEL"]) && p.list?.others === 1 && p.list.like === 1],
+    ];
+    const readsWrong = READS.filter(([, html, ok]) => { const p = rp(html); return p === null || !ok(p); }).map(([n, html]) => ({ n, p: rp(html) }));
+    ck(`(b) the page reader, ${READS.length} pages read alone (${readsWrong.length} wrong): ${READS.map(([n]) => n).join("; ")}`, !!gw && readsWrong.length === 0, readsWrong);
+    // round 3, S2: the two tests of a page's text, alone. The password pattern: the worlds' spellings and what is none
+    const hp = (t: string): boolean | null => (gw && typeof gw.hasPassword === "function" ? gw.hasPassword(t) : null);
+    const PWT: Array<[string, boolean]> = [...SPELL.map(([, f]): [string, boolean] => [f, true]), ...UNSPELL.map(([, f]): [string, boolean] => [f, false]),
+      ["TYPE\n=\n\"PASSWORD\"", true], ["type=&#0000000112;assword", true], ["type=&#X0000000070;assword", true], ["type=\fpassword", true], ["x.type='password'", true], ["type=&quot;password&quot;", true], ["type&equals;password", true], ["type=&#x70;&#97;ssword", true], ["prototype = \"passwords\"", true],
+      ["<iframe srcdoc=\"&lt;input type=&quot;&amp;#112;assword&quot;&gt;\"></iframe>", true], ["type=\"&amp;#112;assword\"", true], ["type=&amp;amp;amp;#112;assword", true], ["type=&amp;amp;amp;amp;#112;assword", false], ["\"type\",\"password\"", false], ["type: \"password\"", false], ["password type=text", false], ["type=\"pass word\"", false], ["type=\"\"password", false], ["typ=password", false], ["", false]];
+    const pwWrong = PWT.filter(([t, want]) => hp(t) !== want).map(([t]) => t.slice(0, 60));
+    ck(`(b) the password pattern alone (${gw?.PASSWORD?.source ?? "–"}, any letter case, on the text as it stands and with its character references decoded: named, decimal and hex, with or without a semicolon): ${PWT.length} texts, ${pwWrong.length} read otherwise; a reference that decodes to a reference is decoded again, four times at most (a field inside an iframe's srcdoc is decoded twice by a browser), and a comma, a colon or a second quote between the words is no pattern`, !!gw && gw.PASSWORD?.source === "type\\s*=\\s*[\"']?\\s*password" && gw.PASSWORD.flags === "i" && pwWrong.length === 0, pwWrong);
+    const mr = (t: string): string | null => (gw && typeof gw.metaRefresh === "function" ? gw.metaRefresh(t, G_W) : null), NONE = "to itself or with no address", ELSE = "to another address";
+    const MRT: Array<[string, string]> = [
+      ["<p>no meta here</p>", "no"], ["<meta http-equiv=\"content-type\" content=\"text/html\">", "no"], ["<meta name=\"refresh\" content=\"0;url=/x\">", "no"],
+      ["<meta http-equiv=\"refresh\" content=\"5\">", NONE], [`<meta http-equiv="refresh" content="0;url=${G_W}">`, NONE], [`<meta http-equiv="Refresh" content="0; URL='${G_W}#x'">`, NONE], ["<meta http-equiv=\"refresh\" content=\"0;url=#top\">", NONE], ["<meta http-equiv=\"refresh\" content=\"0;url=\">", NONE], ["<meta http-equiv=refresh content=\"3, /Index/Weighting/SOX\">", NONE], ["<meta content=\"5\" http-equiv=\"refresh\">", NONE],
+      ["<meta http-equiv=\"refresh\" content=\"0;url=/Account/Login\">", ELSE], ["<meta http-equiv=\"refresh\" content=\"0 /Index/Overview/SOX\">", ELSE], ["<meta content=\"0;url=/x\" http-equiv=refresh>", ELSE], ["<META HTTP-EQUIV=REFRESH CONTENT=0;URL=/x>", ELSE], ["<meta http-equiv = 'refresh' content = '0; url = \"/x\"'>", ELSE],
+      ["<meta http-equiv=\"refresh\" content=\"0;url=?a=1\">", ELSE], ["<meta http-equiv=\"refresh\" content=\"0;url=https://indexes.nasdaqomx.com/index/weighting/sox\">", ELSE], ["<meta http-equiv=\"refresh\" content=\"0;url=http://[\">", ELSE],
+      ["<meta http-equiv=\"&#114;efresh\" content=\"0;url=/x\">", ELSE], ["<meta data-content=\"5\" http-equiv=\"refresh\" content=\"0;url=/x\">", ELSE], ["<!-- <meta http-equiv=\"refresh\" content=\"0;url=/x\"> -->", ELSE], ["<script>document.write('<meta http-equiv=\"refresh\" content=\"0;url=/x\">')</script>", ELSE],
+      ["<meta http-equiv=\"refresh\">", ELSE], ["http-equiv=refresh content=5", ELSE], [`<meta http-equiv="refresh" content="5"><p>x</p><meta http-equiv="refresh" content="0;url=/x">`, ELSE], [`<meta http-equiv="refresh" content="0;url=/x"><meta http-equiv="refresh" content="5">`, ELSE], [`<meta http-equiv="refresh" title="${"y".repeat(5000)}" content="5">`, ELSE],
+    ];
+    const mrWrong = MRT.filter(([t, want]) => mr(t) !== want).map(([t]) => `${t.slice(0, 70)}: ${mr(t)}`);
+    ck(`(b) the meta refresh alone, a test of the text as raw as the password's (S1 c): ${MRT.length} texts, ${mrWrong.length} read otherwise: none; with no address or to the page's own address, compared without the fragment (no stop); to another address, and where the address could not be read (no "<" before it, no content beside it, a content further than 4,096 characters off), which counts as to another address; in any letter case, with either quote or none, content before or after, in a comment or a script, and the worst of several`, !!gw && mrWrong.length === 0, mrWrong);
+    // "the list may be drawn by script": the thresholds the probe states, each at its edge
+    const inScript = (n: number, more = ""): string => `<script>var r = [${SCR.slice(0, n).map((s) => `"${s}"`).join(",")}]; ${more}</script>`, draws = (h: string): boolean | null => { const p = rp(h); return gw && p && typeof gw.mayDraw === "function" && p.quoted !== undefined ? gw.mayDraw(p) : null; };
+    ck(`(b) a page's scripts may draw the list where they hold ${gw?.SCRIPT_TICKERS_MIN} distinct quoted strings of a ticker's form or more (27: no; 28: yes; 28 as JSON in an attribute: yes; 30 times the same one: no), or the word "weight" or "constituent" ${gw?.SCRIPT_WORDS_MIN} time or more (in a script's text or in the address of its src: yes; fontWeight and font-weight alone: no; the probe's other four words alone, SOX, component, symbol and ticker: no; in the visible text alone: no); and the two conditions apart (S3 of round 3): holdsRows for the strings (28 between escaped quotes too: yes; 27: no), namesList for the two words`,
+      !!gw && gw.SCRIPT_TICKERS_MIN === 28 && gw.SCRIPT_WORDS_MIN === 1 && draws(inScript(27)) === false && draws(inScript(28)) === true && draws(`<div data-x='[${SCR.slice(0, 28).map((s) => `"${s}"`).join(",")}]'></div>`) === true && draws(`<script>var r = [${Array.from({ length: 30 }, () => "\"XAQ\"").join(",")}];</script>`) === false
+      && draws(inScript(0, "load('/Index/WeightingData');")) === true && draws(inScript(0, "getConstituents();")) === true && draws("<script src=\"/Scripts/weighting.js\"></script>") === true && draws(inScript(0, "a.style.fontWeight = 'bold'; b = 'font-weight: 700';")) === false && draws(inScript(0, "var u = encodeURIComponent(q), id = 'SOX', symbol = 1, ticker = 2;")) === false && draws("<p>Weighting and constituents</p><script>var a = 1;</script>") === false
+      && typeof gw.holdsRows === "function" && typeof gw.namesList === "function" && ((e27, e28, n28, w) => !!e27 && !!e28 && !!n28 && !!w && !gw.holdsRows(e27) && !gw.namesList(e27) && gw.holdsRows(e28) && !gw.namesList(e28) && gw.holdsRows(n28) && !gw.namesList(n28) && !gw.holdsRows(w) && gw.namesList(w))(rp(`<script>var j = "[${SCR.slice(0, 27).map((x) => `\\"${x}\\"`).join(",")}]";</script>`), rp(`<script>var j = "[${SCR.slice(0, 28).map((x) => `\\"${x}\\"`).join(",")}]";</script>`), rp(inScript(28)), rp(inScript(0, "getConstituents();"))), { n27: draws(inScript(27)), n28: draws(inScript(28)) });
+    const t0 = Date.now(), hostile = [rp("<".repeat(2_000_000)), rp("<script ".repeat(250_000)), rp("<table><tr><td ".repeat(120_000)), rp(`<a ${"alt=\"".repeat(400_000)}>`), rp(`<table><tr>${"<td>A".repeat(150_000)}${"<tr><td>B".repeat(150_000)}</table>`), rp("<table><tr><td>A".repeat(120_000)), rp(`<script>${"\"AB\",'CD',".repeat(200_000)}</script><div data-x='[${"\"AB\", ".repeat(200_000)}]'>`), rp("<script>weight</script>".repeat(90_000)), rp(`<a ${" href=\"x".repeat(250_000)}>`), rp(`<div>${"<!-->".repeat(400_000)}</div>`)],
+      tests = [hp("type ".repeat(400_000)), hp(`type${" ".repeat(2_000_000)}=`), hp("&#".repeat(1_000_000)), hp(`&#${"9".repeat(2_000_000)};`), mr("<meta http-equiv=refresh content=5>".repeat(60_000)) === "to itself or with no address", mr(`<p>${"http-equiv=refresh content=5 ".repeat(70_000)}`) === "to another address", mr(`<meta ${"http-equiv=refresh ".repeat(100_000)}content=5>`) === "to another address"], took = Date.now() - t0;
+    ck(`(b) ten pages of about 2 MB made to stall a reader (unclosed tags, scripts, cells and attributes, a table of one row of 150,000 cells over 150,000 rows of one, 120,000 tables each inside the last one's cell, 600,000 quoted strings, 90,000 scripts, 250,000 link attributes in one tag, 400,000 empty comments) and seven texts made to stall the two tests (400,000 times "type", 2 MB of spaces after it, a million references, a number of 2 million digits, 60,000 refreshes, 70,000 with no tag and 100,000 in one) are read in ${took} ms (under 20 s: the reading takes time in proportion to a page's length)`,
+      hostile.every((p) => p !== null) && hostile[4]?.list?.cells === 150_001 && hostile[5]?.tables === 120_000 && hostile[6]?.quoted?.scripts === 400_000 && hostile[6]?.quoted?.scriptsDistinct === 2 && hostile[6]?.quoted?.json === 200_000 && hostile[7]?.scripts === 90_000 && hostile[7]?.words?.scripts.weight === 90_000 && JSON.stringify(tests) === JSON.stringify([false, false, false, false, true, true, true]) && took < 20_000, { took, t5: hostile[5]?.tables, q: hostile[6]?.quoted, s: hostile[7]?.scripts });
+
+    ck(`[AW] ran the probe in ${gWorlds} worlds (the README says ninety-nine)`, gWorlds === 99, { gWorlds });
+    ck(`[AW] holds ${FIRSTS.length} stops alone on the first page, ${SPELL.length} spellings of the password pattern and ${UNSPELL.length} texts that are none, robots.txt answering ${G_OUT.length} ways, the page reader in ${READS.length} pages, the password pattern in ${PWT.length} texts and the meta refresh in ${MRT.length} (the README says twenty-five spellings and three texts, sixteen ways, 22 pages, 48 texts and 27)`, FIRSTS.length === 22 && SPELL.length === 25 && UNSPELL.length === 3 && G_OUT.length === 16 && READS.length === 22 && PWT.length === 48 && MRT.length === 27, { firsts: FIRSTS.length, spell: SPELL.length, out: G_OUT.length, reads: READS.length, pwt: PWT.length, mrt: MRT.length });
+
+    // the file: one import, ix_terms' robots.txt rules and helpers (which print nothing); no dynamic import; no fetch
+    // but its io's; no address but its four; no cookie, no form and no method but GET
+    const gLit = [...SRC.matchAll(/https?:\/\/[^\s"'`)\]]+/g)].map((m) => m[0].replace(/[.,;:]+$/, "")), gForeign = [...new Set(gLit.filter((u) => !G_ALL.includes(u)))];
+    ck(`the file imports only ./ix_terms.ts (its robots.txt rules and helpers, which print nothing they read), has no dynamic import, calls no fetch but its io's, sends no cookie and no body, and writes no address but its four (${gForeign.length} other: ${gForeign.slice(0, 4).join(", ")})`,
+      SRC !== "" && (SRC.match(/^\s*import\s/gm) ?? []).length === 1 && /^import \{[^}]+\} from "\.\/ix_terms\.ts";$/m.test(SRC) && !/\bimport\(/.test(SRC) && !/\bfetch\(/.test(SRC.replace(/io\.fetch\(|globalThis\.fetch\(/g, "")) && gForeign.length === 0
+      && !/["']?cookie["']?\s*:/i.test(SRC) && !/\bbody\s*:/.test(SRC) && !/method: "(?!GET")/.test(SRC), { gForeign });
+    // R2 and R4 in the file itself: what a page's scripts and JSON give the log is numbers alone (the reader keeps no
+    // string of them: its sets of distinct values stay inside readPage), and a symbol reaches a line through tickers()
+    const pageType = /export interface PageRead \{([\s\S]*?)\n\}/.exec(SRC)?.[1] ?? "";
+    ck("the page reader hands on, of a page's scripts and JSON, numbers and yes or no alone (PageRead's quoted, words and bracketed are counts; its only strings are the login words' keys, the symbols and the dates), and the log prints a symbol only through tickers() and a date only through dates()",
+      /quoted: \{ scripts: number; scriptsDistinct: number; json: number; jsonDistinct: number; escaped: number; escapedDistinct: number \};/.test(pageType) && /words: \{ text: Record<string, number>; tags: Record<string, number>; scripts: Record<string, number> \};/.test(pageType) && /bracketed: \{ cells: number; distinct: number \};/.test(pageType) && (pageType.match(/string\[\]/g) ?? []).length === 2
+      && (SRC.match(/\$\{tickers\(/g) ?? []).length === 1 && (SRC.match(/\$\{dates\(/g) ?? []).length === 1 && !/\$\{[^}]*\.symbols\.join/.test(SRC) && /const ok = list\.filter\(\(t\) => TICKER\.test\(t\)\);/.test(SRC), { pageType: pageType.slice(0, 200) });
+    // ---- the hold (30 Nov 2026) ----
+    // The re-check of round 3 found the stop rule of S1 not strict in cases a server would have to construct on
+    // purpose: a page on which a browser shows a password field, or one with a meta refresh to another address, could
+    // be followed by a further page. The orchestrator had ruled before that re-check that such a finding puts ix_giw
+    // on hold in this slice: it is not run from here and returns as IDX-0g, one page a run. So, while HELD is true,
+    // the program asks nothing and prints one line. The worlds above call ixGiw() itself, the logic as reviewed, which
+    // the hold does not touch. Here the program is run three ways on a stand-in fetch that would answer every address
+    // (robots.txt allowing every path, each page a login form): through its own function, as the program in a process
+    // of its own, and, in a copy with the constant false, as the program again, where it asks robots.txt first: so the
+    // hold is what stops it. No request leaves the machine.
+    const HOLD_LINE = "ix_giw is on hold since 30 Nov 2026: a re-check found constructed cases in which it could ask a further page after a login page or after a meta refresh to another address. Nothing was asked: no request was made, not to robots.txt either.";
+    const PROGRAM = "export async function program(io: Io = defaultIo()): Promise<GiwRun | null> {\n  if (HELD) { io.print(HELD_LINE); return null; }\n  return ixGiw(io);\n}\nif (asProgram()) await program();\n";
+    const code = SRC.split("\n").filter((l) => !/^\s*(?:\/\/|\/\*\*|\*)/.test(l)).join("\n");
+    ck(`the hold: HELD is true in jobs/probes/ix_giw.ts, a constant of the file that no argument, no variable of the environment and no input of the workflow sets (the file reads none of them: its one look at the arguments is whether it is the program), and its one line is fixed: "${gw?.HELD_LINE ?? "–"}"; the program's first statement is the hold, before any request or timer, and the probe itself is called from nowhere else`,
+      !!gw && gw.HELD === true && gw.HELD_LINE === HOLD_LINE && !/[\r\n]/.test(HOLD_LINE) && (SRC.match(/^export const HELD: boolean = true;$/gm) ?? []).length === 1 && !/\bHELD\s*=[^=]/.test(code.replace(/^export const HELD: boolean = true;$/m, "")) && SRC.endsWith(PROGRAM)
+      && (code.match(/\bixGiw\(/g) ?? []).length === 2 && (code.match(/\bprogram\(/g) ?? []).length === 2 && (code.match(/\bargv\b/g) ?? []).length === 2 && !/\bDeno\b|\.env\b|\bargs\b|\bstdin\b/.test(code), { held: gw?.HELD, line: gw?.HELD_LINE, ends: SRC.endsWith(PROGRAM) });
+    const hAsked: string[] = [], hWaits: number[] = [], hLines: string[] = [], hSaid: string[] = [];
+    const standIn = (url: string): Response => (url.endsWith("/robots.txt") ? new Response("User-agent: *\nAllow: /\n", { status: 200, headers: { "content-type": "text/plain" } }) : new Response("<html><body><form><input type=\"password\"></form></body></html>", { status: 200, headers: { "content-type": "text/html" } }));
+    let hOut: unknown = "not run";
+    if (gw && typeof gw.program === "function") {
+      const keep = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+      for (const k of Object.keys(keep) as Array<keyof typeof keep>) console[k] = (...a: unknown[]) => { hSaid.push(a.map(String).join(" ")); };
+      try { hOut = await gw.program({ fetch: async (url: string) => { hAsked.push(url); return standIn(url); }, print: (l: string) => { hLines.push(l); }, wait: async (ms: number) => { hWaits.push(ms); } }); } catch (e) { hOut = String(e).slice(0, 160); } finally { Object.assign(console, keep); }
+    }
+    ck(`the hold, through the program's own function on a stand-in fetch that would answer every address: ${hAsked.length} requests, ${hWaits.length} waits and ${hLines.length} line, the hold's; the probe behind it is not run (it gives back nothing), and nothing reaches the console but through the function's print`,
+      hAsked.length === 0 && hWaits.length === 0 && hLines.length === 1 && hLines[0] === HOLD_LINE && hOut === null && hSaid.length === 0, { hAsked, hWaits, hLines, hOut, hSaid });
+    // as the program, in a process of its own: Node with tsx, as the workflow's node runtime runs a probe; a file loaded
+    // first puts the stand-in in fetch's place and notes each request and each timer of a second or longer
+    const probeFile = fileURLToPath(new URL("../jobs/probes/ix_giw.ts", import.meta.url)), jobsDir = dirname(dirname(probeFile)), tmpG = mkdtempSync(joinPath(tmpdir(), "orrery-giw-hold-"));
+    const asProgramRun = (file: string, tag: string): { status: number | null; out: string; err: string; seen: string[] } => {
+      const seenFile = joinPath(tmpG, `${tag}.seen`), pre = joinPath(tmpG, `${tag}.cjs`);
+      writeFileSync(seenFile, "");
+      writeFileSync(pre, `const { appendFileSync } = require("node:fs"), note = (l) => appendFileSync(${JSON.stringify(seenFile)}, l + "\\n");\nglobalThis.fetch = async (url) => { note("fetch " + String(url)); return String(url).endsWith("/robots.txt") ? new Response("User-agent: *\\nAllow: /\\n", { status: 200, headers: { "content-type": "text/plain" } }) : new Response('<html><body><form><input type="password"></form></body></html>', { status: 200, headers: { "content-type": "text/html" } }); };\nglobalThis.setTimeout = new Proxy(globalThis.setTimeout, { apply: (t, self, a) => { if (Number(a[1]) >= 1000) note("timer " + Math.round(Number(a[1]))); return Reflect.apply(t, self, a); } });\n`);
+      const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", file], { cwd: jobsDir, encoding: "utf8", timeout: 120e3 });
+      return { status: r.status, out: r.stdout || "", err: (r.stderr || "").slice(0, 300), seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+    };
+    try {
+      const heldRun = asProgramRun(probeFile, "held");
+      ck(`the hold, as the program (node with tsx, as the workflow's node runtime runs it) on the same stand-in: ${heldRun.seen.filter((l) => l.startsWith("fetch ")).length} requests, no timer of a second or longer, exactly one line on its output, the hold's, and exit ${heldRun.status}`,
+        heldRun.status === 0 && heldRun.out === `${HOLD_LINE}\n` && heldRun.seen.length === 0, heldRun);
+      // the same file with the constant false (and its one import by its full address, since the copy stands elsewhere,
+      // named .mts there so that it is read as a module as jobs/package.json has the file read)
+      const termsUrl = new URL("../jobs/probes/ix_terms.ts", import.meta.url).href, lifted = SRC.replace(/^export const HELD: boolean = true;$/m, "export const HELD: boolean = false;").replace("from \"./ix_terms.ts\";", `from ${JSON.stringify(termsUrl)};`);
+      const differ = lifted.split("\n").filter((l, i) => l !== SRC.split("\n")[i]).length, liftedFile = joinPath(tmpG, "ix_giw.mts");
+      writeFileSync(liftedFile, lifted);
+      const liftedRun = SRC !== "" && differ === 2 ? asProgramRun(liftedFile, "lifted") : { status: null, out: "", err: "no copy", seen: [] }, liftedAsked = liftedRun.seen.filter((l) => l.startsWith("fetch ")).map((l) => l.slice(6)), outLines = liftedRun.out.replace(/\n$/, "").split("\n");
+      ck(`the hold is what stops it: a copy of the file with HELD false and nothing else changed (${differ} lines differ: the constant, and its import by its full address), run the same way on the same stand-in, asks robots.txt first and then the Weighting page, 3 s later (${liftedAsked.length} requests: ${liftedAsked.map((u) => u.replace("https://indexes.nasdaqomx.com", "")).join(", ")}), stops at that page's password pattern, prints the probe's own log and not the hold's line, and ends with exit ${liftedRun.status}`,
+        differ === 2 && liftedRun.status === 0 && JSON.stringify(liftedRun.seen) === JSON.stringify([`fetch ${G_ROB}`, "timer 3000", `fetch ${G_W}`]) && outLines[0].startsWith("== ix_giw (IDX-0f, 30 Nov 2026)") && !liftedRun.out.includes("on hold") && outLines.some((l) => l.startsWith("pages asked: 1 of 3; the reading stopped at a login")) && outLines[outLines.length - 1] === "requests made: 2 of 5 (to robots.txt: 1 of 2; to page addresses: 1 of 3)",
+        { status: liftedRun.status, seen: liftedRun.seen, err: liftedRun.err, first: outLines[0]?.slice(0, 80), last: outLines[outLines.length - 1] });
+    } finally { rmSync(tmpG, { recursive: true, force: true }); }
+  }
+
+  console.log("\n[AX] TAIEX's stand-in list from TWSE's open API, and whether Yahoo prices it (IDX-0f, 30 Nov 2026; released by the owner on 24 Nov 2026, credited, STAND-IN): jobs/probes/ix_twse.ts run offline on a stand-in fetch: the site's robots.txt by ix_terms' RFC 9309 rules first, swagger.json, the listed-companies dataset only where swagger.json's paths hold its key, then Yahoo through the repository's probe helpers inside a budget of its own, and a public log with no company's name, no crumb and no word of an answer");
+  {
+    // Why: the owner released TWSE's listed-companies data from its open API as TAIEX's stand-in (24 Nov 2026, about
+    // 14:00 UTC, on the search evidence). Before IDX-4 builds the page, one run says whether the dataset is at the
+    // address third-party code names, what its rows carry (the code, an industry code, dates), and whether Yahoo
+    // prices the codes as <code>.TW with a market cap and five years of closes. Every world answers by address and
+    // records each request, Yahoo's too (the probe's gate hands the helpers' requests to the same stand-in); its
+    // answers carry sentinels (Zq…Xs) in robots.txt, headers, cookies, redirect targets, error messages, in
+    // swagger.json's titles, descriptions and odd path keys, in the dataset's names, addresses, websites and odd key
+    // names, and in Yahoo's cookie, crumb and names, none of which may reach the log.
+    type TwMod = typeof import("../jobs/probes/ix_twse.ts");
+    let tw: TwMod | null = null, loadErr = "";
+    const onLoad: string[] = [], realFetch = globalThis.fetch, saidOnLoad: string[] = [], logOnLoad = console.log;
+    globalThis.fetch = (async (u: unknown) => { onLoad.push(String(u)); throw new Error("offline"); }) as typeof fetch;
+    console.log = (...a: unknown[]) => { saidOnLoad.push(a.map(String).join(" ")); };
+    try { tw = await import("../jobs/probes/ix_twse.ts"); } catch (e) { loadErr = String(e).slice(0, 160); } finally { globalThis.fetch = realFetch; console.log = logOnLoad; }
+    const SRC = (() => { try { return readText(new URL("../jobs/probes/ix_twse.ts", import.meta.url), "utf8") as string; } catch { return ""; } })();
+    const libSrc = readText(new URL("../jobs/probes/lib.ts", import.meta.url), "utf8") as string, ylibSrc = readText(new URL("../jobs/probes/yahoo_lib.ts", import.meta.url), "utf8") as string;
+    const OWN = SRC + (readText(new URL("../jobs/probes/ix_terms.ts", import.meta.url), "utf8") as string);
+    ck(`the probe loads offline, and on loading asks nothing and prints nothing (${loadErr || `${onLoad.length} requests, ${saidOnLoad.length} lines`}): it runs only as the program run (deno run probes/ix_twse.ts)`, tw !== null && onLoad.length === 0 && saidOnLoad.length === 0, { loadErr, onLoad, saidOnLoad });
+    const ua = /^export const BROWSER_UA = "([^"]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/http.ts", import.meta.url), "utf8") as string)?.[1] ?? "";
+    const T_ROB = "https://openapi.twse.com.tw/robots.txt", T_SW = "https://openapi.twse.com.tw/v1/swagger.json", T_DS = "https://openapi.twse.com.tw/v1/opendata/t187ap03_L", T_ALL = [T_ROB, T_SW, T_DS];
+    const Y_COOKIE = "https://fc.yahoo.com", Y_CRUMB = "https://query2.finance.yahoo.com/v1/test/getcrumb", Y_QUOTE = "https://query2.finance.yahoo.com/v7/finance/quote?symbols=", Y_SPARK = "https://query1.finance.yahoo.com/v8/finance/spark?symbols=";
+    ck(`its fixed list is openapi.twse.com.tw's robots.txt, /v1/swagger.json and the dataset /v1/opendata/t187ap03_L, in that order, all https; the dataset's key in swagger.json's paths is ${tw?.DATASET_KEY} (its path below /v1); its budgets are ${tw?.BUDGET} requests to TWSE and ${tw?.YAHOO_BUDGET} to Yahoo; its User-Agent is the Monitor's (http.ts' BROWSER_UA), which is the probe helpers' own too; the quote asks ${tw?.QUOTE_N} codes, the spark ${tw?.SPARK_N}, and a symbol needs ${tw?.CLOSES_MIN} closes`,
+      !!tw && JSON.stringify(tw.FIXED.map((f) => f.url)) === JSON.stringify(T_ALL) && tw.DATASET_KEY === "/opendata/t187ap03_L" && T_DS === `https://openapi.twse.com.tw/v1${tw.DATASET_KEY}` && tw.BUDGET === 4 && tw.YAHOO_BUDGET === 5 && ua !== "" && tw.UA === ua && probe.UA === ua && tw.QUOTE_N === 100 && tw.SPARK_N === 20 && tw.CLOSES_MIN === 64
+      && tw.PATH_KEY.source === "^\\/[A-Za-z0-9_/.-]{1,59}$" && tw.KEY_NAME.source === "^[\\p{L}\\p{N}_]{1,40}$" && tw.KEY_NAME.flags === "u", { fixed: tw?.FIXED.map((f) => f.url), path: tw?.PATH_KEY.source, key: tw?.KEY_NAME.source });
+    // R4 of round 2 (30 Nov 2026), the caps of a public log: 200 path keys at most, each of 60 characters at most; the
+    // first 40 key names, each of 40 characters at most
+    ck(`R4: a line of path keys prints ${tw?.PATHS_MAX} at most, each of 60 characters at most (PATH_KEY: a slash and 59 more), and the first ${tw?.KEYS_MAX} key names are read, each printed in 40 characters at most`,
+      !!tw && tw.PATHS_MAX === 200 && tw.KEYS_MAX === 40 && tw.plainPath(`/${"a".repeat(59)}`) && !tw.plainPath(`/${"a".repeat(60)}`) && tw.KEY_NAME.test("字".repeat(40)) && !tw.KEY_NAME.test("字".repeat(41)), { paths: tw?.PATHS_MAX, keys: tw?.KEYS_MAX });
+
+    // ---- the stand-in world ----
+    const SZ: string[] = [], zs = (k: string): string => { const t = `Zq${k}Xs`; SZ.push(t); return t; };
+    type TA = { status: number; type?: string | null; body?: string; headers?: Record<string, string>; throws?: string };
+    type TWorld = Record<string, TA | TA[]>;
+    const TDATES = ["07 Mar 1998", "08:09:10", "08 Mar 1998", "09:10:11"];
+    const th = (k: string): Record<string, string> => ({ server: zs(`Srv${k}`), "set-cookie": `JSESSIONID=${zs(`Ck${k}`)}; Path=/; HttpOnly`, "x-request-id": zs(`Req${k}`), "last-modified": "Sat, 07 Mar 1998 08:09:10 GMT", date: "Sun, 08 Mar 1998 09:10:11 GMT", link: `<https://${zs(`Lk${k}`)}.example/>; rel="preload"` });
+    const tok = (type: string | null, body: string, k: string): TA => ({ status: 200, type, body, headers: th(k) });
+    const trob = (k: string, rules = "User-agent: *\nAllow: /\n"): TA => tok("text/plain; charset=utf-8", `# ${zs(`Note${k}`)}\nUser-agent: ${zs(`Bot${k}`).toLowerCase()}\nDisallow: /${zs(`Path${k}`)}\n\n${rules}\nSitemap: https://${zs(`Map${k}`)}.example/sitemap.xml\n`, `R${k}`);
+    const tst = (s: number, k: string): TA => ({ status: s, type: "text/html", body: `<html><title>${zs(`St${s}${k}`)}</title></html>`, headers: { ...th(`St${s}${k}`), "retry-after": "1" } });
+    const tre = (s: number, location: string, k: string): TA => ({ status: s, type: "text/html", body: `<a href="${location}">${zs(`Mv${k}`)}</a>`, headers: { ...th(`Mv${k}`), location } });
+    // swagger.json: five plain path keys (the dataset's among them) and three that are not (a space, over 80 characters, a query)
+    const op = (k: string): unknown => ({ get: { tags: [zs(`Tag${k}`)], summary: zs(`Sum${k}`), description: zs(`Desc${k}`), responses: { 200: { description: zs(`Resp${k}`) } } } });
+    const PLAIN = ["/opendata/t187ap03_L", "/opendata/t187ap03_O", "/exchangeReport/STOCK_DAY_ALL", "/holidaySchedule/holidaySchedule", "/company/suspendListingCsvAndHtml"];
+    // (the second is over 60 characters; the last two are of PATH_KEY's form: IDX-0f's check, F1, 30 Nov 2026: a key that begins like an address, //host/path, or
+    // holds a ".." segment is counted, not printed)
+    const ODD = [`/${zs("SwPath")} with space`, `/x/${"y".repeat(79)}`, "/opendata/t187ap03_L?x=1", `//${zs("SwEvil")}.example.com/login`, `/../../${zs("SwUp")}`];
+    const swagger = (k: string, o: { drop?: string[]; base?: Record<string, unknown> } = {}): TA => tok("application/json; charset=utf-8", JSON.stringify({ swagger: "2.0", info: { title: zs(`SwTitle${k}`), description: zs(`SwDesc${k}`), version: zs(`SwVer${k}`), contact: { email: `${zs(`SwMail${k}`)}@example.org` }, license: { name: zs(`SwLic${k}`), url: `https://${zs(`SwLicUrl${k}`)}.example/` } }, host: `${zs(`SwHost${k}`)}.example`, ...(o.base ?? { basePath: "/v1" }), schemes: ["https"], paths: Object.fromEntries([...PLAIN, ...ODD].filter((p) => !(o.drop ?? []).includes(p)).map((p, i) => [p, op(`${k}${i}`)])) }), `Sw${k}`);
+    // the dataset: 1,050 rows with TWSE's Chinese keys, 1,040 codes of four digits and 10 of six; names, addresses and
+    // websites that are sentinels; two key names that are not letters, digits, CJK and underscores alone
+    const NAME = zs("TwName"), SHORT = zs("TwShort"), ADDR = zs("TwAddr"), EN = zs("TwEn"), WEB = zs("TwWeb"), ODDKEY = `${zs("TwKey")} key`;
+    const CODES = Array.from({ length: 1050 }, (_, i) => (i < 1040 ? String(1101 + i) : `91${String(i).padStart(4, "0")}`));
+    const KEYS = ["出表日期", "公司代號", "公司名稱", "公司簡稱", "產業別", "住址", "營利事業統一編號", "成立日期", "上市日期", "英文簡稱", "已發行普通股數或TDR原股發行股數", "網址", "普通股每股面額(元)", ODDKEY, "特別股"];
+    const founded = (i: number): string => `${1950 + (i % 70)}0${(i % 9) + 1}15`, listed = (i: number): string => `${String(51 + (i % 60)).padStart(3, "0")}0${(i % 9) + 1}01`;
+    const twRow = (code: string, i: number): Record<string, unknown> => Object.fromEntries(KEYS.map((key, k) => [key, [
+      "1151127", code, `${NAME}${i}股份有限公司`, `${SHORT}${i}`, String((i % 31) + 1).padStart(2, "0"), `${ADDR} ${i} 號`, `9${String(1000000 + i)}`, founded(i), listed(i), i % 21 === 0 ? "" : `${EN}${i} CORP`, String(100000000 + i * 1000), `https://${WEB}.example/${i}`, "新台幣 10.0000元", zs("TwOddVal"), "0",
+    ][k]]));
+    const dataset = (k: string, rows: unknown): TA => tok("application/json", JSON.stringify(rows), `Ds${k}`);
+    const ROWS = CODES.map(twRow);
+    // Yahoo: the session's cookie and crumb, a quote of 98 of the 100 symbols (95 priced, 93 with a market cap above
+    // zero) and a spark of 19 of the 20 (18 with 70 closes, one with 10)
+    const CRUMB = zs("YCrumb"), symsOf = (codes: string[]): string[] => codes.filter((c) => /^\d{4}$/.test(c)).slice(0, 100).map((c) => `${c}.TW`);
+    const yq = (codes: string[]): string => `${Y_QUOTE}${encodeURIComponent(symsOf(codes).join(","))}&crumb=${CRUMB}`, ys = (codes: string[]): string => `${Y_SPARK}${encodeURIComponent(symsOf(codes).slice(0, 20).join(","))}&range=5y&interval=1d`;
+    const yh = (k: string): Record<string, string> => ({ ...th(`Y${k}`), "set-cookie": `A3=${zs(`YCookie${k}`)}; Expires=Sat, 07 Mar 1998 08:09:10 GMT; Domain=.yahoo.com; Path=/; Secure` });
+    const quoteBody = (codes: string[]): string => JSON.stringify({ quoteResponse: { result: symsOf(codes).slice(0, 98).map((symbol, i) => ({ symbol, longName: zs("YLong"), shortName: zs("YShort"), currency: "TWD", fullExchangeName: zs("YExch"), ...(i < 95 ? { regularMarketPrice: 100 + i } : {}), ...(i < 93 ? { marketCap: 1e9 + i } : i === 93 ? { marketCap: 0 } : {}) })), error: null } });
+    const sparkBody = (codes: string[]): string => JSON.stringify(Object.fromEntries(symsOf(codes).slice(0, 19).map((symbol, i) => [symbol, { symbol, timestamp: Array.from({ length: i === 18 ? 10 : 70 }, (_, d) => 1_700_000_000 + d * 86_400), close: Array.from({ length: i === 18 ? 10 : 70 }, (_, d) => 100 + d), dataGranularity: zs("YGran") }])));
+    const yahooOf = (codes: string[]): TWorld => ({ [Y_COOKIE]: { status: 404, type: "text/html", body: `<html>${zs("YHome")}</html>`, headers: yh("Fc") }, [Y_CRUMB]: { status: 200, type: "text/plain", body: CRUMB, headers: yh("Cr") }, [yq(codes)]: { status: 200, type: "application/json", body: quoteBody(codes), headers: yh("Q") }, [ys(codes)]: { status: 200, type: "application/json", body: sparkBody(codes), headers: yh("S") } });
+    const T_BASE: TWorld = { [T_ROB]: tst(404, "Rob"), [T_SW]: swagger("Base"), [T_DS]: dataset("Base", ROWS), ...yahooOf(CODES) };
+    const Y_ALL = [Y_COOKIE, Y_CRUMB, yq(CODES), ys(CODES)];
+    const tAnswer = (a: TA): Response => { const h = new Headers(a.headers ?? {}); if (a.type) h.set("content-type", a.type); return new Response(a.body === undefined ? null : new TextEncoder().encode(a.body), { status: a.status, headers: h }); };
+    type TEv = { fetch: string } | { wait: number };
+    type TRun = { asked: Array<{ url: string; init: RequestInit | undefined }>; events: TEv[]; lines: string[]; out: string; said: string[]; result: Awaited<ReturnType<TwMod["ixTwse"]>> | null; threw: string; restored: boolean; poked: string[] };
+    let tWorlds = 0;
+    // `poke`: while the world answers the address of a key for the first time, it asks each address of its list itself
+    // through fetch as it then stands (the probe's gate, while the helpers run): requests no helper makes, by which the
+    // gate's own rules are put to it (each is "refused" where the gate throws, "sent" where it reaches the world)
+    const runTw = async (world: TWorld, poke: Record<string, string[]> = {}): Promise<TRun> => {
+      const run: TRun = { asked: [], events: [], lines: [], out: "", said: [], result: null, threw: "", restored: false, poked: [] };
+      if (!tw) return run;
+      tWorlds++;
+      const turn = new Map<string, number>(), keep = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+      const io = {
+        fetch: async (url: string, init?: RequestInit): Promise<Response> => {
+          run.asked.push({ url, init }); run.events.push({ fetch: url });
+          const k = turn.get(url) ?? 0; turn.set(url, k + 1);
+          if (k === 0) for (const u of poke[url] ?? []) { try { await globalThis.fetch(u, { headers: { "user-agent": ua } }); run.poked.push("sent"); } catch { run.poked.push("refused"); } }
+          const w = world[url] ?? { status: 404, type: "text/html", body: `<html><title>${zs("Nowhere")}</title></html>` }, a = Array.isArray(w) ? w[Math.min(k, w.length - 1)] : w;
+          if (a.throws) throw new TypeError(`fetch failed: ${a.throws}`, { cause: new Error(`${a.throws} at ${url}`) });
+          return tAnswer(a);
+        },
+        print: (l: string) => { run.lines.push(l); },
+        wait: async (ms: number) => { run.events.push({ wait: ms }); },
+      };
+      // the helpers' pace costs the checks no time (lib.ts' pause), and nothing leaves the machine: fetch itself throws
+      const before = globalThis.fetch, offline = (async (u: unknown) => { run.said.push(`a request past the stand-in: ${String(u)}`); throw new Error("offline"); }) as typeof fetch;
+      globalThis.fetch = offline;
+      (globalThis as { __probeOffline?: boolean }).__probeOffline = true;
+      const capture = Object.fromEntries((Object.keys(keep) as Array<keyof typeof keep>).map((k) => [k, (...a: unknown[]) => { run.said.push(a.map(String).join(" ")); }])) as typeof keep;
+      Object.assign(console, capture);
+      try { run.result = await tw.ixTwse(io); } catch (e) { run.threw = String(e).slice(0, 200); }
+      finally { run.restored = globalThis.fetch === offline && (Object.keys(keep) as Array<keyof typeof keep>).every((k) => console[k] === capture[k]); Object.assign(console, keep); globalThis.fetch = before; delete (globalThis as { __probeOffline?: boolean }).__probeOffline; }
+      run.out = run.lines.join("\n");
+      return run;
+    };
+    // what holds in every world: the requests are `want` exactly: TWSE's, each a GET with redirect "manual", robots.txt
+    // with the Monitor's User-Agent and an accept for text, swagger.json and the dataset with it and an accept for
+    // JSON, 3 s or more apart (10 s or more when an address is asked again); then Yahoo's, each one of the helpers' four
+    // addresses, a GET with redirect "manual" and the helpers' User-Agent; at most 4 and 5; the log names no sentinel,
+    // no date of the server's, no symbol and no code, every word in it is the probe's own, a number, or a path key or
+    // key name the world served in a form the probe prints; nothing was withheld, nothing reached the console (the
+    // helpers' lines least of all), fetch and the console are the caller's again, and its last line counts the requests
+    const served = new Set([...PLAIN, ...KEYS.filter((k) => /^[\p{L}\p{N}_]{1,40}$/u.test(k)), "A", "B", "Count", "Name", ...Array.from({ length: 450 }, (_, i) => `p${i}`), ...Array.from({ length: 45 }, (_, i) => `col${i}`)].flatMap((t) => t.split(/[^\p{L}\p{N}*'’_-]+/u)));
+    const tOutside = (out: string): string[] => [...new Set(out.split(/[^\p{L}\p{N}*'’_-]+/u).filter((w) => w !== "" && !/^\d+$/.test(w) && !OWN.includes(w) && !served.has(w)))];
+    const tHolds = (name: string, r: TRun, want: string[], gap = 3_000): void => {
+      const urls = r.asked.map((a) => a.url), twse = r.asked.filter((a) => T_ALL.includes(a.url)), yahoo = r.asked.filter((a) => !T_ALL.includes(a.url));
+      const bad = twse.filter((a) => {
+        const i = a.init ?? {}, h = new Headers(i.headers as HeadersInit | undefined), exp: Record<string, string> = a.url === T_ROB ? { "user-agent": ua, accept: "text/plain,*/*;q=0.1" } : { "user-agent": ua, accept: "application/json,*/*;q=0.1" };
+        return i.redirect !== "manual" || (i.method ?? "GET") !== "GET" || i.body != null || JSON.stringify([...h.keys()].sort()) !== JSON.stringify(Object.keys(exp).sort()) || Object.entries(exp).some(([k, v]) => h.get(k) !== v);
+      }).map((a) => a.url).concat(yahoo.filter((a) => { const i = a.init ?? {}; return !Y_ALL.concat(Object.keys(yahooOf(CODES.slice(0, 12)))).includes(a.url) || i.redirect !== "manual" || (i.method ?? "GET") !== "GET" || i.body != null || new Headers(i.headers as HeadersInit | undefined).get("user-agent") !== ua; }).map((a) => a.url.slice(0, 60)));
+      const pace: string[] = [];
+      let since = 0, prev = "";
+      for (const e of r.events) {
+        if ("wait" in e) { since += e.wait; continue; }
+        if (!T_ALL.includes(e.fetch)) break;
+        if (prev !== "" && since < (e.fetch === prev ? 10_000 : gap)) pace.push(`${e.fetch} after ${since} ms`);
+        since = 0; prev = e.fetch;
+      }
+      const low = r.out.toLowerCase(), leaked = [...new Set(SZ)].filter((t) => low.includes(t.toLowerCase())), dates = TDATES.filter((d) => r.out.includes(d)), outside = tOutside(r.out), last = r.lines[r.lines.length - 1] ?? "";
+      ck(`${name}: the requests are ${want.length}, the probe's addresses in its order and nothing else (${twse.length} to TWSE, ${yahoo.length} to Yahoo), each a GET with redirect "manual" and no body; TWSE's with the Monitor's User-Agent and an accept for text (robots.txt) or JSON, ${gap / 1000} s or more apart (10 s or more when an address is asked again), 4 at most; Yahoo's the helpers' own addresses, with their User-Agent, after TWSE's, 5 at most`,
+        !!tw && JSON.stringify(urls) === JSON.stringify(want) && twse.length <= 4 && yahoo.length <= 5 && urls.findIndex((u) => !T_ALL.includes(u)) === (yahoo.length > 0 ? twse.length : -1) && bad.length === 0 && pace.length === 0, { urls: urls.map((u) => u.slice(0, 70)), bad, pace });
+      ck(`${name}: the log (${r.lines.length} lines) names none of the ${new Set(SZ).size} sentinels (no company's name, no cookie, no crumb), no date of the server's, no symbol and no code, every word in it is the probe's own, a number, or a path key or key name the world served (${outside.length} others); nothing reached the console (${r.said.length}), nothing was withheld, fetch and the console are the caller's again, and its last line is "requests made: ${twse.length} of 4 to TWSE, ${yahoo.length} of 5 to Yahoo"`,
+        !!tw && r.lines.length > 0 && leaked.length === 0 && dates.length === 0 && outside.length === 0 && r.said.length === 0 && r.restored && !r.out.includes("(withheld)") && !/\d{4}\.TW/.test(r.out) && !/(?:\b\d{4}\b[, ]+){3}/.test(r.out)
+        && last === `requests made: ${twse.length} of 4 to TWSE, ${yahoo.length} of 5 to Yahoo` && r.threw === "", { leaked: leaked.slice(0, 8), dates, outside: outside.slice(0, 12), said: r.said.slice(0, 4), restored: r.restored, last, threw: r.threw });
+    };
+    const tline = (r: TRun, s: string): boolean => r.lines.includes(s);
+    const NOT_ASKED_Y = "  not asked (the dataset was not read, or holds no four-digit code)";
+    // Yahoo's line of counts (IDX-0f's check, B, 30 Nov 2026: it counts the answers of 3xx, the redirects followed,
+    // and the requests refused because of one; R5 of round 2: "answers of 3xx", since a 300 or a 305 with no Location
+    // is counted too)
+    const Y_COUNTS = (o: { busy?: number; moved?: number; followed?: number; refused?: number; named?: number; unasked?: number; other?: number }): string =>
+      `  answers of 429: ${o.busy ?? 0}; answers of 3xx: ${o.moved ?? 0}; redirects followed: ${o.followed ?? 0}; requests refused while a redirect stood: ${o.refused ?? 0}; requests not made to an address a redirect had named: ${o.named ?? 0}; requests not made because 5 were made: ${o.unasked ?? 0}; other requests not made (another address, or out of the probe's order): ${o.other ?? 0}`;
+    const NOT_IN = `${T_DS}: not asked (not in swagger: swagger.json's paths were not read or do not hold exactly /opendata/t187ap03_L)`;
+    ck("before these worlds the probe helpers have not stopped asking Yahoo (three 429s in a row in an earlier section would)", yahooProbe.yahooStopped() === false);
+
+    // (a) no robots.txt (404, as ix_terms' run 45402587747 found it): swagger.json, the dataset, then Yahoo
+    const tBase = await runTw(T_BASE);
+    tHolds("no robots.txt (404), the dataset's key in swagger.json, 1,050 rows, Yahoo answering", tBase, [...T_ALL, ...Y_ALL]);
+    const sw = tBase.result?.swagger, ds = tBase.result?.dataset, yy = tBase.result?.yahoo;
+    ck("swagger.json: 10 path keys, the 5 plain ones printed in its order and the 5 others counted (a space, over 60 characters, a query, a key that begins with // as an address does, a key with a .. segment), its base /v1, and the dataset's key among them; none of its titles, descriptions, licence or host",
+      sw?.json === true && sw.paths === 10 && JSON.stringify(sw.printable) === JSON.stringify(PLAIN) && sw.others === 5 && sw.has && sw.like === 3 && sw.base === "yes"
+      && tBase.lines.some((l) => /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/swagger\.json: 200, json, \d+ bytes$/.test(l)) && tline(tBase, "  path keys: 10; plain paths, printed below: 5; plain paths over the 200 printed: 0; other keys (counted, not printed): 5")
+      && tline(tBase, `    ${PLAIN.join(", ")}`) && tline(tBase, "  its base is /v1: yes") && tline(tBase, "  the dataset's key /opendata/t187ap03_L in its paths: yes"), { sw, lines: tBase.lines.filter((l) => /^ {2}/.test(l)).slice(0, 6) });
+    const byDay = (v: string): number => (v.length === 8 ? Number(v) : (Number(v.slice(0, 3)) + 1911) * 10000 + Number(v.slice(3))), ends = (f: (i: number) => string): [string, string] => { const all = CODES.map((_c, i) => f(i)).sort((a, b) => byDay(a) - byDay(b)); return [all[0], all[all.length - 1]]; };
+    const [f0, f1] = ends(founded), [l0, l1] = ends(listed), ind = Array.from({ length: 31 }, (_, k) => `${String(k + 1).padStart(2, "0")} (${k < 27 ? 34 : 33})`).join(", ");
+    ck("the dataset: a JSON list of 1,050 rows; its 15 key names by their place, the 13 of letters, digits, CJK and underscores printed and the 2 others (brackets; a space) not; the rows that carry each (the English short name in 1,000); the company code's key found by its name, 1,040 codes of four digits and 10 of another shape; the industry code's 31 values with their counts and another key's one value; the three keys of dates with the least and the greatest (ROC of 7 digits and Gregorian of 8), and the key of 8 digits that are no dates counted, not printed; no name, address or website",
+      ds?.rows === 1050 && ds.objects === 1050 && ds.keys.length === 15 && ds.unprintable === 2 && ds.code?.key === 2 && ds.code.by === "name" && ds.code.four === 1040 && ds.code.other === 10 && ds.codes.length === 1040 && ds.small.length === 2 && ds.dates.length === 3 && ds.digitsOnly === 1
+      && tBase.lines.some((l) => /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/opendata\/t187ap03_L: 200, json, \d+ bytes$/.test(l)) && tline(tBase, "  a JSON list: yes; rows: 1050; rows that are objects: 1050; rows after the 20000 read: 0")
+      && tline(tBase, "  the first row's keys (15): 1 出表日期, 2 公司代號, 3 公司名稱, 4 公司簡稱, 5 產業別, 6 住址, 7 營利事業統一編號, 8 成立日期, 9 上市日期, 10 英文簡稱, 11 已發行普通股數或TDR原股發行股數, 12 網址, 13 (not printed), 14 (not printed), 15 特別股; not printed (not letters, digits, CJK and underscores alone, or over 40 characters): 2; keys beyond the 40 read: 0")
+      && tline(tBase, `  rows with a non-empty value (text or a number), key by key: ${KEYS.map((_k, i) => `${i + 1}: ${i === 9 ? 1000 : 1050}`).join(", ")}`)
+      && tline(tBase, "  the company code's key: key 2, found by its name; rows whose code is four digits: 1040; of another shape: 10; empty: 0; distinct four-digit codes: 1040")
+      && tline(tBase, `  key 5: every value is one or two digits (31 distinct): ${ind}`) && tline(tBase, "  key 15: every value is one or two digits (1 distinct): 0 (1050)")
+      && tline(tBase, "  key 1: every value is 7 or 8 digits and a date: the least 1151127, the greatest 1151127") && tline(tBase, `  key 8: every value is 7 or 8 digits and a date: the least ${f0}, the greatest ${f1}`) && tline(tBase, `  key 9: every value is 7 or 8 digits and a date: the least ${l0}, the greatest ${l1}`)
+      && tline(tBase, "  keys whose values are all one or two digits: 2; all 7 or 8 digits and dates: 3; all 7 or 8 digits but not all dates (not printed): 1"),
+      { ds: ds && { ...ds, codes: ds.codes.length, small: ds.small.length }, lines: tBase.lines.filter((l) => /^ {2}(?:a JSON|the first|rows with|the company|key |keys )/.test(l)).map((l) => l.slice(0, 160)) });
+    ck("Yahoo, through the helpers: the session received (cookie and crumb, neither printed), the quote of the first 100 codes answered with 98 symbols, 95 priced and 93 with a market cap above zero, the spark of the first 20 answered with 19, 18 of them with 64 closes or more; no 429; 4 of 5 requests",
+      yy?.made === 4 && yy.session && JSON.stringify(yy.quote) === JSON.stringify({ answered: true, returned: 98, priced: 95, capped: 93 }) && JSON.stringify(yy.spark) === JSON.stringify({ answered: true, returned: 19, enough: 18 })
+      && tline(tBase, "  the session (cookie and crumb, never printed): received: yes") && tline(tBase, "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: yes; symbols returned: 98; priced: 95; with a market cap: 93")
+      && tline(tBase, "  the 5-year daily spark of the first 20 of them: answered: yes; symbols returned: 19; with 64 or more closes: 18") && tline(tBase, Y_COUNTS({}))
+      && (tBase.asked.find((a) => a.url === yq(CODES))?.url.endsWith(`&crumb=${CRUMB}`) ?? false) && new Headers(tBase.asked.find((a) => a.url === Y_CRUMB)?.init?.headers as HeadersInit | undefined).get("cookie") === `A3=${SZ.find((t) => t.startsWith("ZqYCookieFc")) ?? "–"}`,
+      { yy, lines: tBase.lines.filter((l) => /session|quote|spark|429/.test(l)).slice(-4) });
+    ck("the log's first lines state the owner's release: TWSE's listed-companies data from its open API, credited and marked STAND-IN, for personal use, on 24 Nov 2026",
+      tBase.lines.slice(0, 3).some((l) => /released by the owner on 24 Nov 2026/i.test(l) && /open API/.test(l) && /credited/.test(l) && /STAND-IN/.test(l) && /personal use/.test(l)), tBase.lines.slice(0, 3));
+
+    // R6 of round 2: the log's header, sentence by sentence; the worlds of this section hold each to what the probe
+    // does, and the helpers' pace (R5: theirs, accepted) is read in their own files
+    const T_HEAD = [
+      "== ix_twse (IDX-0f, 30 Nov 2026): TWSE's listed companies from its open API (openapi.twse.com.tw), the stand-in for TAIEX's members, and whether Yahoo prices them",
+      "Released by the owner on 24 Nov 2026: TWSE's listed-companies data may be read from its open API, credited and marked STAND-IN, for the Monitor, which is for personal use; the licence page (data.gov.tw) was not read.",
+      "Its robots.txt first, read by RFC 9309 §2.3.1 (a 4xx other than 429: no file, every path allowed; a 5xx or no answer: complete disallow) and, stricter than the RFC, a 429 as complete disallow too, for every reader and for each product of the User-Agent; then only what it allows (no release despite robots.txt), 3 s apart, or its Crawl-delay where that is longer: swagger.json, and the dataset only when swagger.json's paths hold exactly /opendata/t187ap03_L and it gives no other base than /v1. No redirect is followed; no other address of TWSE is asked.",
+      "At most 4 requests to TWSE: an address that answered 429, or a robots.txt that redirected to itself, is asked once more, after 10 s, while the budget keeps a place for every address still to come. Then, only when the dataset was read and holds a four-digit code, at most 5 requests to Yahoo Finance (unofficial) through the repository's probe helpers, in the order cookie, crumb, quote, spark, at the helpers' own pace, which is not this probe's 3 s (0.8 s between the cookie's request and the crumb's, none after the crumb's, 1.2 s after the quote's and after the spark's); no redirect is followed there either: after an answer of 3xx, the helpers' next request is refused, and the address it named (compared without its fragment and without a user and password before its host) is not asked afterwards.",
+      "Printed: these addresses, status numbers, the type (html, pdf, json, text or other), bytes, yes or no, counts, swagger.json's path keys that are plain paths (200 at most, each of 60 characters at most), the dataset's key names of letters, digits, CJK and underscores (40 at most, each of 40 characters at most), and values of one or two digits or of 7 or 8 digits that are dates. No company's name; nothing else of an answer.",
+      `User-Agent: ${ua}`,
+    ];
+    const session = /export async function yahooSession\(\)[\s\S]*?\n\}\n/.exec(libSrc)?.[0] ?? "", ygetSrc = /export async function yget\([\s\S]*?\n\}\n/.exec(ylibSrc)?.[0] ?? "";
+    ck("the log's six first lines are these, word for word; and the pace it states for Yahoo is the helpers' own, read in their files (R5: accepted, not this probe's 3 s): yahooSession waits 0.8 s between the cookie's request and the crumb's and returns straight after the crumb's; yget waits GAP = 1,200 ms after its request, and 5 s more before it asks again after a 429",
+      JSON.stringify(tBase.lines.slice(0, 6)) === JSON.stringify(T_HEAD) && (session.match(/await pause\((\d+)\)/g) ?? []).join() === "await pause(800)" && session.indexOf("await pause(800)") > session.indexOf("fetch(\"https://fc.yahoo.com\"") && session.indexOf("await pause(800)") < session.indexOf("getcrumb")
+      && /^export const GAP = 1200;$/m.test(ylibSrc) && (ygetSrc.match(/await pause\([A-Z0-9]+\)/g) ?? []).join() === "await pause(GAP),await pause(5000)" && ygetSrc.indexOf("await look(") < ygetSrc.indexOf("await pause(GAP)"), { head: tBase.lines.slice(0, 6).filter((l, i) => l !== T_HEAD[i]), session: session.match(/await pause\((\d+)\)/g), yget: ygetSrc.match(/await pause\([A-Z0-9]+\)/g) });
+
+    // (a) robots.txt by RFC 9309 §2.3.1, as ix_terms reads it; no release despite robots.txt here
+    const T_READ = /^GET https:\/\/openapi\.twse\.com\.tw\/robots\.txt: 200, text, \d+ bytes\. robots\.txt read: yes; a group for every reader: yes; a group for a product its User-Agent names: no; a crawl-delay over 3 s: no$/;
+    const T_OUT: Array<{ name: string; a: TA | TA[]; want: string[]; re: RegExp; held: RegExp | null }> = [
+      { name: "200, allowing every path", a: trob("Ok"), want: [...T_ALL, ...Y_ALL], re: T_READ, held: null },
+      { name: "200, disallowing /v1/ for every reader", a: trob("Dis", "User-agent: *\nDisallow: /v1/\n"), want: [T_ROB], re: T_READ, held: /: not asked \(robots\.txt disallows it\)$/ },
+      { name: "500", a: tst(500, "e"), want: [T_ROB], re: /^GET https:\/\/openapi\.twse\.com\.tw\/robots\.txt: 500\. robots\.txt: unreachable \(5xx\): complete disallow by RFC 9309$/, held: /: not asked \(this host's robots\.txt was not read\)$/ },
+      { name: "429, asked once more, 429 again", a: [tst(429, "c"), tst(429, "d")], want: [T_ROB, T_ROB], re: /^GET https:\/\/openapi\.twse\.com\.tw\/robots\.txt: 429\. robots\.txt: unreachable \(429\): complete disallow$/, held: /: not asked \(this host's robots\.txt was not read\)$/ },
+      { name: "302 to another host", a: tre(302, `https://${zs("ElseHost")}.example/robots.txt`, "Host"), want: [T_ROB], re: /^GET https:\/\/openapi\.twse\.com\.tw\/robots\.txt: 302, redirected: yes \(not followed\), to another host\. robots\.txt: unreadable \(a redirect elsewhere is not followed\): complete disallow$/, held: /: not asked \(this host's robots\.txt was not read\)$/ },
+    ];
+    for (const o of T_OUT) {
+      const r = await runTw({ ...T_BASE, [T_ROB]: o.a });
+      tHolds(`robots.txt ${o.name}`, r, o.want);
+      ck(`robots.txt ${o.name} (RFC 9309 §2.3.1, as ix_terms reads it): its line says what the rule makes of it; ${o.held === null ? "swagger.json and the dataset are asked and read, then Yahoo" : "neither swagger.json nor the dataset is asked, each saying why (no release despite robots.txt), and Yahoo is not asked"}`,
+        r.lines.some((l) => o.re.test(l)) && (o.held === null ? r.result?.dataset?.rows === 1050 && r.result.yahoo?.made === 4 : r.lines.filter((l) => (o.held as RegExp).test(l)).length === 2 && r.result?.swagger === null && r.result.dataset === null && r.result.yahoo === null && tline(r, NOT_ASKED_Y)), r.lines.filter((l) => /robots|not asked|allowed/.test(l)));
+    }
+    const tOne = await runTw({ ...T_BASE, [T_ROB]: trob("One", "User-agent: *\nDisallow: /v1/opendata/\n") });
+    tHolds("robots.txt disallows /v1/opendata/ alone", tOne, [T_ROB, T_SW]);
+    ck("robots.txt disallowing the dataset alone: swagger.json is asked and read (the key is there), the dataset is not asked, and Yahoo is not asked", tOne.result?.swagger?.has === true && tOne.result.dataset === null && tline(tOne, `  ${T_DS}: not asked (robots.txt disallows it)`) && tline(tOne, NOT_ASKED_Y) && !tOne.lines.includes(NOT_IN), tOne.lines.filter((l) => /not asked/.test(l)));
+
+    // (a) swagger.json's own answers: the dataset is asked only where its paths hold exactly the key, under no other base
+    const SW_OUT: Array<{ name: string; a: TA | TA[]; asked: boolean; line: string | RegExp }> = [
+      { name: "without the dataset's key (two keys that contain t187ap03)", a: swagger("NoKey", { drop: ["/opendata/t187ap03_L"] }), asked: false, line: "  the dataset's key /opendata/t187ap03_L in its paths: no: not in swagger; path keys that contain \"t187ap03\": 2" },
+      { name: "with the key under the base /v2", a: swagger("V2", { base: { basePath: "/v2" } }), asked: false, line: "  the dataset's key /opendata/t187ap03_L in its paths: yes, but under another base than /v1: not in swagger at the address this probe asks; path keys that contain \"t187ap03\": 3" },
+      { name: "with the key and OpenAPI 3's servers naming this host's /v1", a: swagger("V3", { base: { servers: [{ url: `https://${zs("SwSrv")}.example/v1` }, { url: "https://openapi.twse.com.tw/v1/" }] } }), asked: true, line: "  its base is /v1: yes" },
+      { name: "with the key and no base given", a: swagger("NoBase", { base: {} }), asked: true, line: "  its base is /v1: not given" },
+      { name: "an HTML page in its place", a: tok("text/html", `<html><title>${zs("SwHtml")}</title></html>`, "SwHtml"), asked: false, line: "  NOT JSON: the answer does not parse as JSON" },
+      { name: "JSON without paths", a: tok("application/json", JSON.stringify({ message: zs("SwMsg"), paths: [zs("SwArr")] }), "SwNoPaths"), asked: false, line: "  paths: no such object" },
+      { name: "a 302", a: tre(302, `/v1/${zs("SwMoved")}`, "Sw"), asked: false, line: /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/swagger\.json: 302, redirected: yes \(not followed\), to the same host\. NOT READ$/ },
+      { name: "no answer", a: { status: 200, throws: zs("SwNet") }, asked: false, line: /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/swagger\.json: no answer \(an error of the network or no answer within 30 s\)\. NOT READ$/ },
+    ];
+    for (const o of SW_OUT) {
+      const r = await runTw({ ...T_BASE, [T_SW]: o.a });
+      tHolds(`swagger.json ${o.name}`, r, o.asked ? [...T_ALL, ...Y_ALL] : [T_ROB, T_SW]);
+      ck(`swagger.json ${o.name}: the dataset is ${o.asked ? "asked and read, then Yahoo" : "not asked (\"not in swagger\"), and Yahoo is not asked"}`,
+        r.lines.some((l) => (typeof o.line === "string" ? l === o.line : o.line.test(l))) && (o.asked ? r.result?.dataset?.rows === 1050 && r.result.yahoo?.made === 4 && !r.lines.includes(NOT_IN) : r.result?.dataset === null && r.result.yahoo === null && tline(r, NOT_IN) && tline(r, NOT_ASKED_Y)), r.lines.filter((l) => /swagger|base|NOT/.test(l)).slice(-5));
+    }
+    const tbusy = (k: string, ra?: string): TA => ({ status: 429, type: "application/json", body: `{"message":"${zs(`Busy${k}`)}"}`, headers: { ...th(`Busy${k}`), ...(ra === undefined ? {} : { "retry-after": ra }) } });
+    const t429 = await runTw({ ...T_BASE, [T_SW]: [tbusy("S", "5"), T_BASE[T_SW] as TA], [T_DS]: [tbusy("D"), T_BASE[T_DS] as TA] });
+    tHolds("swagger.json answers 429 once, then the dataset 429", t429, [T_ROB, T_SW, T_SW, T_DS]);
+    ck("429: swagger.json is asked once more after 10 s (the budget's one place more) and read; the dataset's 429 is not asked again (no place left), so it is not read and Yahoo is not asked",
+      t429.result?.swagger?.has === true && t429.result.dataset === null && tline(t429, `GET ${T_SW}: 429. Asked once more after 10 s.`) && tline(t429, `GET ${T_DS}: 429. Not asked again: the budget of 4 has no place left (one is kept for every address still to come). NOT READ`) && tline(t429, NOT_ASKED_Y), t429.lines.filter((l) => /429|again/.test(l)));
+
+    // (a) the dataset's own answers
+    const DS_OUT: Array<{ name: string; a: TA; line: string | RegExp; yahoo: string[] | null; codes?: string[] }> = [
+      { name: "not a list (an object that wraps one)", a: dataset("Obj", { stat: zs("DsStat"), data: ROWS.slice(0, 3) }), line: "  a JSON list: no", yahoo: null },
+      { name: "an HTML page in its place", a: tok("text/html", `<html>${zs("DsHtml")}</html>`, "DsHtml"), line: "  NOT JSON: the answer does not parse as JSON", yahoo: null },
+      { name: "a 302 to another host", a: tre(302, `https://${zs("DsElse")}.example/t187ap03_L`, "Ds"), line: /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/opendata\/t187ap03_L: 302, redirected: yes \(not followed\), to another host\. NOT READ$/, yahoo: null },
+      { name: "a 403", a: tst(403, "Ds"), line: `GET ${T_DS}: 403. NOT READ`, yahoo: null },
+      { name: "an empty list", a: dataset("Empty", []), line: "  the company code's key: not found (no key of the probe's names, and none whose values are four digits in half the rows or more, each once)", yahoo: null },
+      { name: "rows with no company code (a name and a count)", a: dataset("NoCode", Array.from({ length: 40 }, (_, i) => ({ Name: `${NAME}${i}`, Count: String(i % 7) }))), line: "  the company code's key: not found (no key of the probe's names, and none whose values are four digits in half the rows or more, each once)", yahoo: null },
+      { name: "12 rows whose code's key has another name", a: dataset("ByVal", CODES.slice(0, 12).map((c, i) => ({ B: `${NAME}${i}`, A: c }))), line: "  the company code's key: key 2, found by its values; rows whose code is four digits: 12; of another shape: 0; empty: 0; distinct four-digit codes: 12", yahoo: Object.keys(yahooOf(CODES.slice(0, 12))), codes: CODES.slice(0, 12) },
+    ];
+    for (const o of DS_OUT) {
+      const r = await runTw({ ...T_BASE, [T_DS]: o.a, ...(o.codes ? yahooOf(o.codes) : {}) });
+      tHolds(`the dataset ${o.name}`, r, [...T_ALL, ...(o.yahoo ?? [])]);
+      ck(`the dataset ${o.name}: its line says so, and Yahoo is ${o.yahoo === null ? "not asked" : "asked for those 12 codes, in the quote and in the spark"}`,
+        r.lines.some((l) => (typeof o.line === "string" ? l === o.line : o.line.test(l))) && (o.yahoo === null ? r.result?.yahoo === null && tline(r, NOT_ASKED_Y) : r.result?.yahoo?.made === 4 && tline(r, "  the quote of the first 12 four-digit codes, each as <code>.TW: answered: yes; symbols returned: 12; priced: 12; with a market cap: 12") && tline(r, "  the 5-year daily spark of the first 12 of them: answered: yes; symbols returned: 12; with 64 or more closes: 12")),
+        r.lines.filter((l) => /^ {2}|^GET/.test(l)).slice(-8).map((l) => l.slice(0, 150)));
+    }
+
+    // (a) Yahoo's own answers, inside its budget of 5: a 429 is asked again once by the helpers (yget), and what would
+    // be a sixth request is not made; a redirect is not followed, to another address or to one of the helpers' own;
+    // without a crumb the quote is not asked
+    const Q = yq(CODES), S = ys(CODES), ybusy = (k: string): TA => ({ status: 429, type: "text/html", body: `<html>${zs(`YBusy${k}`)}</html>`, headers: yh(`Busy${k}`) });
+    const y429 = await runTw({ ...T_BASE, [Q]: [ybusy("a"), ybusy("b")] });
+    tHolds("Yahoo answers the quote 429 twice", y429, [...T_ALL, Y_COOKIE, Y_CRUMB, Q, Q, S]);
+    ck("Yahoo 429 twice on the quote: asked again once, then not answered; the spark is still read; two 429s counted; 5 of 5 requests",
+      JSON.stringify(y429.result?.yahoo?.quote) === JSON.stringify({ answered: false, returned: 0, priced: 0, capped: 0 }) && y429.result?.yahoo?.spark?.enough === 18 && y429.result.yahoo.busy === 2 && y429.result.yahoo.made === 5
+      && tline(y429, "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: no; symbols returned: 0; priced: 0; with a market cap: 0") && tline(y429, Y_COUNTS({ busy: 2 })), y429.lines.slice(-5));
+    const yOver = await runTw({ ...T_BASE, [Q]: [ybusy("c"), T_BASE[Q] as TA], [S]: ybusy("d") });
+    tHolds("Yahoo answers the quote 429 once and the spark 429", yOver, [...T_ALL, Y_COOKIE, Y_CRUMB, Q, Q, S]);
+    ck("Yahoo 429 on the quote, read when asked again, then 429 on the spark: its retry would be a sixth request and is not made; the log says so",
+      yOver.result?.yahoo?.quote?.returned === 98 && yOver.result.yahoo.spark?.answered === false && yOver.result.yahoo.made === 5 && yOver.result.yahoo.unasked === 1
+      && tline(yOver, "  the 5-year daily spark of the first 20 of them: answered: no; symbols returned: 0; with 64 or more closes: 0") && tline(yOver, Y_COUNTS({ busy: 2, unasked: 1 })), yOver.lines.slice(-5));
+    const yMoved = await runTw({ ...T_BASE, [Q]: { status: 302, type: "text/html", body: zs("YMoved"), headers: { ...yh("Mv"), location: `https://${zs("YElse")}.example/consent?${zs("YTok")}=1` } } });
+    tHolds("Yahoo redirects the quote", yMoved, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the quote to another address: the target is not asked (the helpers' request after the redirect is refused), the spark is still read, and the log counts the redirect and the refusal",
+      yMoved.result?.yahoo?.quote?.answered === false && yMoved.result.yahoo.spark?.enough === 18 && yMoved.result.yahoo.moved === 1 && yMoved.result.yahoo.refused === 1 && yMoved.result.yahoo.followed === 0 && yMoved.result.yahoo.elsewhere === 0 && tline(yMoved, Y_COUNTS({ moved: 1, refused: 1 })), yMoved.lines.slice(-5));
+    // IDX-0f's check (B, 30 Nov 2026; check/IDX0/f-adversary.md): a redirect whose target is one of the helpers' own
+    // four addresses was followed (the helpers' look() reads Location and asks again, and the gate let that second
+    // request through). Four worlds, the adversary's: the quote to itself, to getcrumb, to the spark's exact address,
+    // and the spark to getcrumb; and a fifth, the cookie's address to getcrumb
+    const redir = (s: number, location: string, k: string): TA => ({ status: s, type: "text/html", body: zs(`YRe${k}`), headers: { ...yh(`Re${k}`), location } });
+    const SPARK_READ = "  the 5-year daily spark of the first 20 of them: answered: yes; symbols returned: 19; with 64 or more closes: 18", QUOTE_NO = "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: no; symbols returned: 0; priced: 0; with a market cap: 0";
+    const ySelf = await runTw({ ...T_BASE, [Q]: redir(307, Q, "Self") });
+    tHolds("Yahoo redirects the quote to itself", ySelf, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the quote to its own address: it is asked once and not again (the redirect is not followed), the spark is still asked and read, and the log counts 1 redirect, 0 followed, 1 request refused",
+      ySelf.asked.filter((a) => a.url === Q).length === 1 && ySelf.result?.yahoo?.made === 4 && ySelf.result.yahoo.moved === 1 && ySelf.result.yahoo.followed === 0 && ySelf.result.yahoo.refused === 1 && tline(ySelf, QUOTE_NO) && tline(ySelf, SPARK_READ) && tline(ySelf, Y_COUNTS({ moved: 1, refused: 1 })), ySelf.lines.slice(-5));
+    const yFwd = await runTw({ ...T_BASE, [Q]: redir(301, "/v1/test/getcrumb", "Fwd") });
+    tHolds("Yahoo redirects the quote to getcrumb", yFwd, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the quote to getcrumb (a relative target): the crumb's address is asked once, in its place, and not after the quote; the crumb's answer is not read as the quote's; the spark is read",
+      yFwd.asked.filter((a) => a.url === Y_CRUMB).length === 1 && yFwd.result?.yahoo?.quote?.answered === false && yFwd.result.yahoo.followed === 0 && tline(yFwd, QUOTE_NO) && tline(yFwd, SPARK_READ) && tline(yFwd, Y_COUNTS({ moved: 1, refused: 1 })), yFwd.lines.slice(-5));
+    const ySpark = await runTw({ ...T_BASE, [Q]: redir(303, S, "Spark") });
+    tHolds("Yahoo redirects the quote to the spark's address", ySpark, [...T_ALL, Y_COOKIE, Y_CRUMB, Q]);
+    ck("Yahoo redirecting the quote to the spark's exact address: the helpers' request after it is refused, and the spark's own request, which would go to the address the redirect named, is not made either: its line says so, and the log counts both",
+      ySpark.asked.filter((a) => a.url === S).length === 0 && ySpark.result?.yahoo?.made === 3 && ySpark.result.yahoo.followed === 0 && ySpark.result.yahoo.spark === null && tline(ySpark, QUOTE_NO) && tline(ySpark, "  the 5-year daily spark of the first 20 of them: not asked (an answer had redirected to its address, and a redirect is not followed)")
+      && tline(ySpark, Y_COUNTS({ moved: 1, refused: 1, named: 1 })), ySpark.lines.slice(-5));
+    // R5 of round 2 (check/IDX0/f-recheck.md, F2): a Location that is the spark's exact address with a fragment after
+    // it names the spark's address (no request sends a fragment): the spark is not asked there either
+    const yFrag = await runTw({ ...T_BASE, [Q]: redir(303, `${S}#${zs("YFrag")}`, "Frag") });
+    tHolds("Yahoo redirects the quote to the spark's address with a fragment", yFrag, [...T_ALL, Y_COOKIE, Y_CRUMB, Q]);
+    ck("Yahoo redirecting the quote to the spark's exact address with a fragment after it: the Location is compared without its fragment, so the spark's own request, which would go to the address the redirect named, is not made: its line says so, and the log counts it",
+      yFrag.asked.filter((a) => a.url.split("#")[0] === S).length === 0 && yFrag.result?.yahoo?.made === 3 && yFrag.result.yahoo.followed === 0 && yFrag.result.yahoo.spark === null && tline(yFrag, QUOTE_NO) && tline(yFrag, "  the 5-year daily spark of the first 20 of them: not asked (an answer had redirected to its address, and a redirect is not followed)")
+      && tline(yFrag, Y_COUNTS({ moved: 1, refused: 1, named: 1 })), yFrag.lines.slice(-5));
+    // S6 of round 3 (check/IDX0/g-adversary.md, N-1): a Location that is the spark's exact address with a user and
+    // password before its host names the spark's address too: the spark is not asked there either
+    const yUser = await runTw({ ...T_BASE, [Q]: redir(303, S.replace("https://", `https://${zs("YUsr")}:${zs("YPwd")}@`), "Usr") });
+    tHolds("Yahoo redirects the quote to the spark's address with a user and password before its host", yUser, [...T_ALL, Y_COOKIE, Y_CRUMB, Q]);
+    ck("Yahoo redirecting the quote to the spark's exact address with a user and password before its host: the Location is compared without them, as without its fragment, so the spark's own request, which would go to the address the redirect named, is not made: its line says so, and the log counts it",
+      yUser.asked.filter((a) => a.url.includes("/v8/finance/spark")).length === 0 && yUser.result?.yahoo?.made === 3 && yUser.result.yahoo.followed === 0 && yUser.result.yahoo.spark === null && tline(yUser, QUOTE_NO) && tline(yUser, "  the 5-year daily spark of the first 20 of them: not asked (an answer had redirected to its address, and a redirect is not followed)")
+      && tline(yUser, Y_COUNTS({ moved: 1, refused: 1, named: 1 })), yUser.lines.slice(-5));
+    const yNoLoc = await runTw({ ...T_BASE, [Q]: { status: 300, type: "text/html", body: zs("YNoLoc"), headers: yh("NoLoc") } });
+    tHolds("Yahoo answers the quote 300 with no Location", yNoLoc, [...T_ALL, ...Y_ALL]);
+    ck("an answer of 300 with no Location is counted among the answers of 3xx (which is why the line does not say \"redirected\"): nothing is named, the helpers ask nothing more in that step, and the spark is read", yNoLoc.result?.yahoo?.moved === 1 && yNoLoc.result.yahoo.named === 0 && yNoLoc.result.yahoo.refused === 0 && tline(yNoLoc, QUOTE_NO) && tline(yNoLoc, SPARK_READ) && tline(yNoLoc, Y_COUNTS({ moved: 1 })), yNoLoc.lines.slice(-5));
+    const yAmong = await runTw({ ...T_BASE, [S]: redir(302, Y_CRUMB, "Among") });
+    tHolds("Yahoo redirects the spark to getcrumb", yAmong, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the spark to getcrumb: the quote was read, the spark is not, and getcrumb is not asked a second time (nothing is asked out of the order cookie, crumb, quote, spark)",
+      yAmong.asked.filter((a) => a.url === Y_CRUMB).length === 1 && yAmong.asked[yAmong.asked.length - 1]?.url === S && yAmong.result?.yahoo?.quote?.returned === 98 && yAmong.result.yahoo.spark?.answered === false && yAmong.result.yahoo.followed === 0 && tline(yAmong, Y_COUNTS({ moved: 1, refused: 1 })), yAmong.lines.slice(-5));
+    const yCookie = await runTw({ ...T_BASE, [Y_COOKIE]: redir(302, Y_CRUMB, "Cookie") });
+    tHolds("Yahoo redirects the cookie's address to getcrumb", yCookie, [...T_ALL, Y_COOKIE, S]);
+    ck("Yahoo redirecting the cookie's address to getcrumb: getcrumb is not asked (it would follow the redirect), so no session is received and the quote is not asked; the spark, which needs none, is asked and read",
+      yCookie.result?.yahoo?.session === false && yCookie.result.yahoo.quote === null && yCookie.result.yahoo.spark?.enough === 18 && yCookie.result.yahoo.followed === 0 && tline(yCookie, "  the session (cookie and crumb, never printed): received: no") && tline(yCookie, SPARK_READ) && tline(yCookie, Y_COUNTS({ moved: 1, refused: 1 })), yCookie.lines.slice(-5));
+    // the gate's own rules, put to it by requests no helper makes (no redirect in this world): while the quote is
+    // being answered the cookie's address, getcrumb and the quote again; while the spark is, those three and the spark
+    // again. None follows a 429, and the first three would go back in the order cookie, crumb, quote, spark
+    const yPoke = await runTw(T_BASE, { [Q]: [Y_COOKIE, Y_CRUMB, Q], [S]: [Y_COOKIE, Y_CRUMB, Q, S] });
+    tHolds("requests out of the gate's order, made while Yahoo answers", yPoke, [...T_ALL, ...Y_ALL]);
+    ck("the gate lets the cookie's address and getcrumb through once each and the quote and the spark a second time only after a 429, in the order cookie, crumb, quote, spark: 7 requests against those rules are each refused (none reaches Yahoo), the helpers' own four are read as before, and the log counts the 7",
+      JSON.stringify(yPoke.poked) === JSON.stringify(Array.from({ length: 7 }, () => "refused")) && yPoke.result?.yahoo?.made === 4 && yPoke.result.yahoo.elsewhere === 7 && yPoke.result.yahoo.quote?.returned === 98 && yPoke.result.yahoo.spark?.enough === 18 && tline(yPoke, Y_COUNTS({ other: 7 })), { poked: yPoke.poked, y: yPoke.result?.yahoo, last: yPoke.lines.slice(-2) });
+    const yNoCrumb = await runTw({ ...T_BASE, [Y_CRUMB]: { status: 401, type: "text/html", body: `<html>${zs("YNoCrumb")}</html>`, headers: yh("NoCr") } });
+    tHolds("Yahoo gives no crumb", yNoCrumb, [...T_ALL, Y_COOKIE, Y_CRUMB, S]);
+    ck("Yahoo without a crumb: the session is not received, the quote is not asked, the spark (which needs none) is",
+      yNoCrumb.result?.yahoo?.session === false && yNoCrumb.result.yahoo.quote === null && yNoCrumb.result.yahoo.spark?.enough === 18 && tline(yNoCrumb, "  the session (cookie and crumb, never printed): received: no") && tline(yNoCrumb, "  the quote of the first 100 four-digit codes, each as <code>.TW: not asked (no session)"), yNoCrumb.lines.slice(-5));
+    ck("after these worlds the probe helpers have not stopped asking Yahoo (no three 429s in a row), so a later section finds them as it would have", yahooProbe.yahooStopped() === false);
+
+    // (b) the readers alone
+    const rd = (rows: unknown) => (tw ? tw.readDataset(JSON.stringify(rows)) : null);
+    const dMix = rd([{ d: "0510101", e: "19500115", f: "20261301", g: 7 }, { d: "20261127", e: "1151126", f: "20260101", g: "12" }]);
+    ck("(b) dates of 7 digits (ROC) and of 8 (Gregorian) are set in one order (the least 0510101 = 1962, the greatest 20261127); a key with one value that is no date (month 13) is counted, not printed; a number counts as a value",
+      JSON.stringify(dMix?.dates) === JSON.stringify([{ key: 1, min: "0510101", max: "20261127" }, { key: 2, min: "19500115", max: "1151126" }]) && dMix?.digitsOnly === 1 && JSON.stringify(dMix.small) === JSON.stringify([{ key: 4, values: [["7", 1], ["12", 1]] }]), dMix);
+    const dOdd = rd(["x", 5, null, { 公司代號: " 1101 ", 名: zs("OddName") }, { 公司代號: "1101" }, { 公司代號: "2330A" }, { 公司代號: 2317 }]);
+    ck("(b) rows that are no objects are counted apart; the first row's keys are the keys read (none where it is no object); a code is trimmed, a number reads as its digits, and a code met twice is asked of Yahoo once",
+      dOdd?.rows === 7 && dOdd.objects === 4 && dOdd.keys.length === 0 && dOdd.code === null && rd([{ 公司代號: " 1101 " }, "x", { 公司代號: "1101" }, { 公司代號: "2330A" }, { 公司代號: 2317 }, {}])?.code?.four === 3 && JSON.stringify(rd([{ 公司代號: " 1101 " }, { 公司代號: "1101" }, { 公司代號: 2317 }])?.codes) === JSON.stringify(["1101", "2317"]), dOdd);
+    const dLong = tw ? tw.readDataset(JSON.stringify(Array.from({ length: tw.ROWS_MAX + 5 }, (_, i) => ({ 公司代號: String(1000 + (i % 9000)), n: "1" })))) : null;
+    ck(`(b) of a list longer than ${tw?.ROWS_MAX} rows the first ${tw?.ROWS_MAX} are read and the 5 after them counted`, tw?.ROWS_MAX === 20000 && dLong?.rows === 20005 && dLong.objects === 20000 && dLong.unread === 5 && dLong.keys[1].filled === 20000 && dLong.code?.four === 20000 && dLong.codes.length === 9000, dLong && { ...dLong, codes: dLong.codes.length });
+    const sOdd = tw ? [tw.readSwagger("[1]"), tw.readSwagger(JSON.stringify({ paths: { "/opendata/t187ap03_L": {} }, basePath: "/v1/" })), tw.readSwagger(JSON.stringify({ paths: { "/OPENDATA/T187AP03_L": {}, "/v1/opendata/t187ap03_L": {} } }))] : [];
+    ck("(b) swagger.json: a list is no description; a base of /v1/ is /v1; a key in other letters or with /v1 before it is not the dataset's key (each contains t187ap03 or not, as counted)",
+      sOdd.length === 3 && sOdd[0].json && sOdd[0].paths === null && sOdd[1].has && sOdd[1].base === "yes" && !sOdd[2].has && sOdd[2].like === 1 && sOdd[2].paths === 2, sOdd);
+    const sAddr = tw ? tw.readSwagger(JSON.stringify({ paths: { "/a/b": {}, "//host.example/login": {}, "/a//b": {}, "/..": {}, "/a/../b": {}, "/a/..": {}, "/a..b/c.d": {}, "/.well-known/x": {}, "/www.host.example/x": {} } })) : null;
+    ck("(b) swagger.json: a path key of PATH_KEY's form is printed only when it holds no // (as //host/path, an address, does) and no .. segment; dots inside a segment are a plain path's (5 such keys of 9 are not printed, each counted)",
+      JSON.stringify(sAddr?.printable) === JSON.stringify(["/a/b", "/a..b/c.d", "/.well-known/x", "/www.host.example/x"]) && sAddr?.others === 5 && sAddr.paths === 9, sAddr);
+    const manyPaths = await runTw({ ...T_BASE, [T_SW]: tok("application/json", JSON.stringify({ basePath: "/v1", paths: Object.fromEntries(Array.from({ length: 450 }, (_, i) => [`/opendata/p${i}`, {}])) }), "SwMany") });
+    tHolds("a swagger.json of 450 plain path keys without the dataset's", manyPaths, [T_ROB, T_SW]);
+    ck("(b) R4: a swagger.json of 450 plain path keys: 200 printed, eight to a line, and 250 counted as over the most printed", manyPaths.lines.filter((l) => /^ {4}\/opendata\/p\d+(?:, \/opendata\/p\d+)*$/.test(l)).length === 25 && manyPaths.lines.filter((l) => /^ {4}\//.test(l)).join(", ").split(", ").length === 200 && !/\/opendata\/p200\b/.test(manyPaths.out) && tline(manyPaths, "  path keys: 450; plain paths, printed below: 200; plain paths over the 200 printed: 250; other keys (counted, not printed): 0"), manyPaths.lines.filter((l) => /path keys/.test(l)));
+    const sLong = tw ? tw.readSwagger(JSON.stringify({ paths: { [`/opendata/${"x".repeat(50)}`]: {}, [`/opendata/${"x".repeat(51)}`]: {}, "/opendata/t187ap03_L": {} } })) : null;
+    ck("(b) R4: a path key is printed in 60 characters at most: one of 60 is a plain path, one of 61 is counted among the others", sLong?.printable.length === 2 && sLong.printable[0].length === 60 && sLong.others === 1 && sLong.has, sLong && { ...sLong, printable: sLong.printable.map((k) => k.length) });
+    // R4: the first 40 key names are read; a first row of 45 keys (the code's and col0 … col43) leaves 5 unread
+    const wide = CODES.slice(0, 12).map((c, i) => ({ 公司代號: c, ...Object.fromEntries(Array.from({ length: 44 }, (_, k) => [`col${k}`, `${zs("WideVal")}${i}`])) }));
+    const manyKeys = await runTw({ ...T_BASE, [T_DS]: dataset("Wide", wide), ...yahooOf(CODES.slice(0, 12)) });
+    tHolds("a dataset whose rows have 45 keys", manyKeys, [...T_ALL, ...Object.keys(yahooOf(CODES.slice(0, 12)))]);
+    ck("(b) R4: a dataset whose first row has 45 keys: the first 40 are read and named (the code's and col0 to col38), the 5 after them counted as beyond the 40 read, none of them printed",
+      manyKeys.result?.dataset?.keys.length === 40 && manyKeys.result.dataset.beyond === 5 && tline(manyKeys, `  the first row's keys (40): 1 公司代號, ${Array.from({ length: 39 }, (_, k) => `${k + 2} col${k}`).join(", ")}; not printed (not letters, digits, CJK and underscores alone, or over 40 characters): 0; keys beyond the 40 read: 5`) && !/\bcol39\b/.test(manyKeys.out) && !/\bcol43\b/.test(manyKeys.out), manyKeys.lines.filter((l) => /first row/.test(l)).map((l) => l.slice(-120)));
+
+    ck(`[AX] ran the probe in ${tWorlds} worlds (the README says thirty-eight)`, tWorlds === 38, { tWorlds });
+
+    // the file: three imports, ix_terms' robots.txt rules and the probe helpers Yahoo is asked through (lib.ts'
+    // yahooSession; yahoo_lib.ts' quotes, yget and sparkOf); no dynamic import; no fetch but its io's and, for the
+    // helpers, its own gate; no address but its three and the helpers' four, each written in the helpers' own files
+    const tLit = [...SRC.matchAll(/https?:\/\/[^\s"'`)\]]+/g)].map((m) => m[0].replace(/[.,;:]+$/, "")), yLits = [Y_COOKIE, Y_CRUMB, Y_QUOTE, Y_SPARK], tForeign = [...new Set(tLit.filter((u) => !T_ALL.includes(u) && !yLits.includes(u)))];
+    ck(`the file imports ./ix_terms.ts (its robots.txt rules), ./lib.ts (yahooSession) and ./yahoo_lib.ts (num, quotes, sparkOf, yget) and nothing else, has no dynamic import, calls no fetch but its io's, and writes no address but its three and the four the helpers ask (the session's two in lib.ts, the quote's in yahoo_lib.ts, the spark's as yahoo_futures_now.ts gives it to yget) (${tForeign.length} other: ${tForeign.slice(0, 4).join(", ")})`,
+      SRC !== "" && (SRC.match(/^\s*import\s/gm) ?? []).length === 3 && /^import \{[^}]+\} from "\.\/ix_terms\.ts";$/m.test(SRC) && /^import \{ yahooSession \} from "\.\/lib\.ts";$/m.test(SRC) && /^import \{ num, quotes, sparkOf, yget \} from "\.\/yahoo_lib\.ts";$/m.test(SRC) && !/\bimport\(/.test(SRC)
+      && !/\bfetch\(/.test(SRC.replace(/io\.fetch\(/g, "")) && tForeign.length === 0 && libSrc.includes(`fetch("${Y_COOKIE}"`) && libSrc.includes(`fetch("${Y_CRUMB}"`) && ylibSrc.includes(`\`${Y_QUOTE}\${`) && (readText(new URL("../jobs/probes/yahoo_futures_now.ts", import.meta.url), "utf8") as string).includes(`yget(\`${Y_SPARK}\${`)
+      && !/\bbody\s*:/.test(SRC) && !/method: "(?!GET")/.test(SRC), { tForeign });
+  }
+
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
   // site when it fails, and since the check of fix part 4 it reads neither README, so no sentence of either can stop a
   // deploy (the check of fix part 3 found, by experiment, that a README change alone ran no check and would then stop the
