@@ -49,7 +49,7 @@ export function LimitsLabel({ x, tap, children }: { x: ReturnType<typeof limitsL
   if (!tap) return <>{children}{sub}</>;
   return (
     <>
-      <span role="button" tabIndex={0} className="klim" aria-label={`${typeof children === "string" ? children : "Daily limits"}: the whole line and its source`}
+      <span role="button" tabIndex={0} className="klim" aria-label={`${typeof children === "string" ? children.replace(/\u00a0/g, " ") : "Daily limits"}: the whole line and its source`}
         onClick={(e) => { e.stopPropagation(); setOpen(true); }} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); setOpen(true); } }}>{children}{sub}</span>
       {open && <Sheet title="Daily limits" id="limits-card" onClose={() => setOpen(false)}>{x.card.map((p) => <p key={p} className="psrc-p">{p}</p>)}</Sheet>}
     </>

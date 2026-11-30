@@ -172,7 +172,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const sections: Array<ScreenSection<StockScreen>> = [{ k: "key", label: "Key data", screen: "overview" }, { k: "perf", label: "Performance", screen: "overview" }, ...(feed ? [{ k: "news", label: "News", screen: "news" as const }] : []), ...(d.moves.eligible ? [{ k: "moves", label: "Big moves", screen: "news" as const }] : []), { k: "short", label: "Short interest", screen: "news" }, { k: "fin", label: "Financials", screen: "fin" }];
   const term = termMode(), scr: StockScreen = screensOf(sections).includes(screen) ? screen : "overview";
   const on = (k: string) => !term || (k === "chart" ? "overview" : sections.find((x) => x.k === k)?.screen) === scr;
-  const lx = lm.limits ? limitsLine(lm.limits) : null;   // KEY DATA's daily limits (slice L-3b): the value, under the label the base or why not, the tooltip
+  const lx = lm.limits ? limitsLine(lm.limits, d.asOf) : null;   // KEY DATA's daily limits (slice L-3b): of the print's session, named where it is not today; the value, under the label the base or why not, the tooltip
   return (
     <>
       <div className="c12"><PeriodBar periods={ASSET_PERIODS} period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} extra={term ? <ScreenChips sections={sections} screen={scr} onScreen={setScreen} /> : undefined} /></div>
@@ -251,7 +251,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
               {prof && <KV k="Annual report" title={prof.doc?.tip ?? prof.none}>{prof.doc ? <a href={prof.doc.href} target="_blank" rel="noreferrer" id="st-yuho">有報 {prof.label} ↗</a> : `有報 ${prof.label}`}</KV>}
               {/* the daily limits last (slices L-3, L-3b): below every row of live, so that none leaves the first view for them (at
                   text M at 1,280 x 720 and at the one-screen floor a row after "Day's range" pushed out rows live shows) */}
-              {lx && <KV k={<LimitsLabel x={lx} tap={phone}>Daily limits</LimitsLabel>} title={lx.tip}><span id="st-limits">{lx.value.replace(" JPY", "\u00a0JPY")}</span></KV>}
+              {lx && <KV k={<LimitsLabel x={lx} tap={phone}>{lx.label}</LimitsLabel>} title={lx.tip}><span id="st-limits">{lx.value.replace(" JPY", "\u00a0JPY")}</span></KV>}
             </tbody></table>
             </div>
           </Panel>}

@@ -7,7 +7,8 @@
 // back to the live site's form after a second B each (BRIEF rule 16; check/L3/reverify.md R-1 and R-2) and return as
 // slices of their own (L-3b, L-3c); so did the chip in the classic phone layout (check/L3/verify-ship2.md S2-1 and S2-2):
 // the stock page draws it on a computer and in the phone layout, the Home Screen frame included. KEY DATA's line is back
-// since L-3b (30 Nov 2026), behind the same switch, on every layout (limitsLine, components/LimitChip.tsx LimitsLabel).
+// since L-3b (30 Nov 2026), behind the same switch, on every layout (limitsLine, components/LimitChip.tsx LimitsLabel),
+// with the limits of the print's session, its day named where it is not today in Tokyo (limitsSession).
 //
 // The switch (limitChip). LIMIT_CHIP_FOR_EVERYONE is false on the live site, as the Home Screen app's frame was in its
 // first week (lib/scroller.ts FRAME_FOR_EVERYONE, true since 30 Nov 2026): the chip, KEY DATA's line and Help's paragraph are drawn only
@@ -118,25 +119,32 @@ export const WHY_SHORT: Record<LimitWhy, string> = {
   beyond: "traded outside them",
 };
 const NB = "\u00a0";
+/** The Tokyo session a stock page's `limits` are for: the day of its print (the answer's `asOf`, the time the server's
+ *  rule read them for: limitrow.ts pagePrint), null without one. Before that day's first trade, on a weekend and on a
+ *  holiday it is the last session, not today (the page verifier's L3b-B1, 30 Nov 2026). */
+export function limitsSession(at: string | null | undefined): string | null { return at && Number.isFinite(Date.parse(at)) ? tseDay(at) : null; }
 /** KEY DATA's "Daily limits" line, every day for a placed name (the plan's L-3; slice L-3b, 30 Nov 2026), from the
- *  stock page's `limits` as the server's rule gives them, in the chip card's words (limitsRange, limitsBase): its value
- *  ("2,487–3,487 JPY", or "not known today"); under its label (`sub`) the base, its width and its close's day ("base
- *  2,987 ± 500 · 20 Nov") or in a few words why the limits are not known; the row's tooltip (`tip`) on a computer, and
- *  the sheet a tap opens on a phone's screen (`card`), with all of it, the whole reason and JPX's credit. No-break spaces
- *  keep only a sign with its figure and a day with its month: the line wraps anywhere else, and takes no width of its
- *  own in its table (the page verifier's R-1 and B-1 of L-3: one long unbreakable piece widened a phone's table past the
- *  screen). */
-export function limitsLine(l: Limits): { value: string; sub: string; tip: string; card: string[]; known: boolean } {
+ *  stock page's `limits` as the server's rule gives them for the session of its print (`at`, the answer's `asOf`), in
+ *  the chip card's words (limitsRange, limitsBase). Its label names that session's day where it is not today in Tokyo
+ *  ("Daily limits of 20 Nov", before Tokyo's first trade of the day, on a weekend or a holiday); its value "2,487–3,487
+ *  JPY", or "not known today" ("not known" for another session); under its label (`sub`) the base, its width and its
+ *  close's day ("19 Nov close 2,987 ± 500") or in a few words why the limits are not known; the row's tooltip
+ *  (`tip`) on a computer, and the sheet a tap opens on a phone's screen (`card`), with all of it, the session's day,
+ *  the whole reason and JPX's credit. No-break spaces keep only a sign with its figure and a day with its month: the
+ *  line wraps anywhere else, and takes no width of its own in its table (the page verifier's R-1 and B-1 of L-3: one
+ *  long unbreakable piece widened a phone's table past the screen). */
+export function limitsLine(l: Limits, at?: string | null, now: Date = new Date()): { label: string; value: string; sub: string; tip: string; card: string[]; known: boolean } {
+  const day = l.why === "no-print" ? null : limitsSession(at), today = day !== null && day === tseDay(now), dm = day ? fmtDayMon(day) : null;
+  const label = dm && !today ? `Daily limits of ${dm.replace(" ", NB)}` : "Daily limits";
+  const head = dm ? `Daily limits of ${dm}${today ? " (today)" : ""}` : "Daily limits";
   if (l.why !== null || l.upper === null || l.base === null || l.width === null) {
-    const why = l.why ?? "no-base";
-    return { value: "not known today", sub: WHY_SHORT[why], tip: `Daily limits not known today · ${WHY_WORDS[why]} · ${LIMIT_SOURCE}`, known: false,
-      card: [`Not known today: ${WHY_WORDS[why]}`, LIMIT_CREDIT, PERSONAL_USE_TEXT] };
+    const why = l.why ?? "no-base", line = `${head} not known: ${WHY_WORDS[why]}`;
+    return { label, value: today ? "not known today" : "not known", sub: WHY_SHORT[why], tip: `${line} · ${LIMIT_SOURCE}`, known: false, card: [line, LIMIT_CREDIT, PERSONAL_USE_TEXT] };
   }
-  const range = limitsRange(l.lower, l.upper), day = l.baseDay ? fmtDayMon(l.baseDay) : null;
+  const range = limitsRange(l.lower, l.upper), bd = l.baseDay ? fmtDayMon(l.baseDay) : null, line = `${head}: ${range} JPY, ${limitsBase(l.base, l.width, l.baseDay, day ?? undefined)}`;
   return {
-    value: `${range} JPY`, known: true,
-    sub: `base ${yen(l.base)} ±${NB}${width(l.width)}${day ? ` · ${day.replace(" ", NB)}` : ""}`,
-    tip: `Daily limits ${range} JPY: base ${yen(l.base)}${day ? `, the close of ${day},` : ""} ± ${width(l.width)} · ${LIMIT_SOURCE}`,
-    card: [`${range} JPY today: ${limitsBase(l.base, l.width, l.baseDay)}`, LIMIT_CREDIT, PERSONAL_USE_TEXT],
+    label, value: `${range} JPY`, known: true,
+    sub: `${bd ? `${bd.replace(" ", NB)} close` : "base"} ${yen(l.base)} ±${NB}${width(l.width)}`,   // the base as the close it is, by its day: never a bare day, read as the limits' (PM A's B of L-3b)
+    tip: `${line} · ${LIMIT_SOURCE}`, card: [line, LIMIT_CREDIT, PERSONAL_USE_TEXT],
   };
 }

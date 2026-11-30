@@ -21,6 +21,11 @@
 //       view and as many whole rows in it; NEWS's first headline as whole as without it at 1440x900. Where NEWS's
 //       panel head stands with and without the line is printed (R-3: at 1280x720 it leaves the first view, the
 //       owner's card)
+//   [1d] the session the line's limits are for (the page verifier's L3b-B1 of L-3b): the server's `limits` are those of
+//       the print's session; at Tue 24 Nov 08:50 JST (20 Nov's), Sat 28 Nov 12:00 JST (27 Nov's, not known) and Tue 24
+//       Nov 10:50 JST (today's), on a computer, in the phone layout and in the classic layout, the label names the
+//       session's day where it is not today and "today" is written of today's alone, in the line, the tooltip and the
+//       sheet; at 08:50 JST the label naming the day widens nothing at 1179x540 one-screen, 1280x720 and 320 px
 //   [1c] KEY DATA's "Daily limits" line on a phone's screen (e2e/limit-chip-3.cjs): the phone layout at 320, 375, 390
 //       and 430 px wide, the Home Screen frame at 390x844 and 320x568, and the classic layout at 390 and 320 px, for the
 //       same three names: the line's words with JPX's credit on the line itself (a phone has no tooltip); nothing of
@@ -155,10 +160,11 @@ const PAGE = () => {
 const KEY = async (sym) => {
   const t = (e) => (e ? e.textContent.replace(/ /g, " ") : null), v = document.getElementById("st-limits"), tr = v?.closest("tr") ?? null;
   const L = await import("/orrery-market-monitor/src/lib/limit.ts"), M = await import("/orrery-market-monitor/src/lib/mock.ts"), ans = M.mockAction("stock", { symbol: sym });
-  const want = ans?.limits && typeof L.limitsLine === "function" ? L.limitsLine(ans.limits) : null, nb = (x) => x.replace(/ /g, " ");
+  const want = ans?.limits && typeof L.limitsLine === "function" ? L.limitsLine(ans.limits, ans.asOf) : null, nb = (x) => x.replace(/ /g, " ");
   const card = ans?.lim ? L.limCard(ans.lim, { baseDay: ans.limits?.baseDay }).find((x) => x.startsWith("daily limits")) ?? null : null;
-  return { v: t(v), src: t(document.getElementById("st-limits-src")), tip: tr?.getAttribute("title") ?? null, tap: !!tr?.querySelector('.klim[role="button"]'), row: !!tr,
-    sent: !!ans?.limits, want: want ? { v: nb(want.value), src: nb(want.sub), tip: want.tip, card: want.card.map(nb) } : null, chipCard: card, why: ans?.limits?.why ?? null, whole: L.WHY_WORDS?.[ans?.limits?.why] ?? null };
+  const lab = tr ? tr.children[0].cloneNode(true) : null; lab?.querySelectorAll("small").forEach((x) => x.remove());
+  return { label: lab ? lab.textContent.replace(/ /g, " ").trim() : null, v: t(v), src: t(document.getElementById("st-limits-src")), tip: tr?.getAttribute("title") ?? null, tap: !!tr?.querySelector('.klim[role="button"]'), row: !!tr,
+    sent: !!ans?.limits, want: want ? { label: want.label === undefined ? null : nb(want.label), v: nb(want.value), src: nb(want.sub), tip: want.tip, card: want.card.map(nb) } : null, chipCard: card, why: ans?.limits?.why ?? null, whole: L.WHY_WORDS?.[ans?.limits?.why] ?? null };
 };
 // KEY DATA's line hidden: the page as it is without it (the live site's), for the measures against it
 const HIDE_KEY = "#st-key tr:has(#st-limits){display:none!important}";
@@ -199,7 +205,7 @@ const B1 = (on, off) => {
 // the line's words for each stand-in name (lib/mock.ts: 7203.T's base 2,987 on the close of Fri 20 Nov, Mon 23 Nov a
 // TSE holiday; 6758.T's stand-in base 57,217, the band of ± 10,000; 7182.T's session before ended before the closing
 // auction: base in doubt)
-const LINE = { "7203.T": ["2,487–3,487 JPY", "base 2,987 ± 500 · 20 Nov"], "6758.T": ["47,217–67,217 JPY", "base 57,217 ± 10,000 · 20 Nov"], "7182.T": ["not known today", "base in doubt"] };
+const LINE = { "7203.T": ["2,487–3,487 JPY", "20 Nov close 2,987 ± 500"], "6758.T": ["47,217–67,217 JPY", "20 Nov close 57,217 ± 10,000"], "7182.T": ["not known today", "base in doubt"] };
 const SYMS = ["7203.T", "6758.T", "7182.T"];
 const CREDIT = " · JPX · personal use";
 // WATCHLIST's rows (the table of a computer and of the classic layout, or the phone's lines): each row's symbol, its
@@ -236,7 +242,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck(`${what}: the head is no taller with the chip (${r1(h.vl?.h ?? 0)} px against ${r1(h0.vl?.h ?? 0)}), the price and the change where they stand without it (moved ${r1(dy(h.px, h0.px))} and ${r1(dy(h.ch, h0.ch))} px), the chart at the same top (${r1(h.chart?.y ?? 0)} against ${r1(h0.chart?.y ?? 0)}) and as tall (${r1(h.canvas?.h ?? 0)} against ${r1(h0.canvas?.h ?? 0)})`,
           !!h.vl && Math.abs(h.vl.h - h0.vl.h) <= 0.5 && dy(h.px, h0.px) <= 0.5 && dy(h.ch, h0.ch) <= 0.5 && Math.abs(h.chart.y - h0.chart.y) <= 0.5 && !!h.canvas && !!h0.canvas && Math.abs(h.canvas.h - h0.canvas.h) <= 0.5, { vl: [h.vl, h0.vl], px: [h.px, h0.px], ch: [h.ch, h0.ch], chart: [h.chart?.y, h0.chart?.y], canvas: [h.canvas, h0.canvas] });
         const k = await p.evaluate(KEY, "7203.T"), m = /^daily limits ([\d,]+–[\d,]+): base ([\d,]+) \(close of (\d+ \w+)\) ± ([\d,]+)$/.exec(k.chipCard ?? "");
-        ck(`${what}: KEY DATA's Daily limits line has the chip card's figures, base and day, from the same answer ("${k.v}" · "${k.src}"; the card: "${k.chipCard}")`, !!m && k.v === `${m[1]} JPY` && k.src === `base ${m[2]} ± ${m[4]} · ${m[3]}`, { k, m });
+        ck(`${what}: KEY DATA's Daily limits line has the chip card's figures, base and day, from the same answer ("${k.v}" · "${k.src}"; the card: "${k.chipCard}")`, !!m && k.v === `${m[1]} JPY` && k.src === `${m[3]} close ${m[2]} ± ${m[4]}`, { k, m });
         ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
 
@@ -251,7 +257,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
           const off = await p.evaluate(KD); await p.evaluate(UNHIDE_KEY);
           const [v, src] = LINE[sym], c = B1(on, off);
           ck(`${what} ${sym}: KEY DATA's Daily limits line reads "${k.v}" · "${k.src}" (the page's own words for the answer's limits: "${k.want?.v}" · "${k.want?.src}"), its tooltip the base's close or the whole reason with JPX's credit and personal use ("${k.tip}")`,
-            !!k.want && k.v === v && k.src === src && k.v === k.want.v && k.src === k.want.src && k.tip === k.want.tip && /JPX daily price limits/.test(k.tip ?? "") && /personal use/.test(k.tip ?? "") && (sym === "7182.T" ? !!k.whole && (k.tip ?? "").includes(k.whole) : (k.tip ?? "").includes("the close of 20 Nov")), k);
+            !!k.want && k.v === v && k.src === src && k.v === k.want.v && k.src === k.want.src && k.tip === k.want.tip && /JPX daily price limits/.test(k.tip ?? "") && /personal use/.test(k.tip ?? "") && (sym === "7182.T" ? !!k.whole && (k.tip ?? "").includes(k.whole) : (k.tip ?? "").includes("(close of 20 Nov)")) && k.label === "Daily limits" && (k.tip ?? "").startsWith("Daily limits of 24 Nov (today)"), k);
           ck(`${what} ${sym}: the line widens nothing (B-1): against the page without it no other label on more lines (${c.wrapped.length}: ${c.wrapped.join("; ") || "none"}), every value cell where it is and as wide within 0.05 px (${c.moved.length} moved), no row of live's taller (${c.grown.length}), the line two lines at most (its label and base or reason ${on?.lim?.kl}, its value ${on?.lim?.vl}; ${on?.lim?.h} px)`,
             !!on?.lim && c.same && c.wrapped.length === 0 && c.moved.length === 0 && c.grown.length === 0 && on.lim.kl <= 2 && on.lim.vl <= 1, { c, lim: on?.lim });
           const allWhole = off?.rows.every((r) => r.whole);   // a one-screen panel whose every row of live is in view shows the line whole too
@@ -259,6 +265,61 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
             !!on?.lim && c.same && c.lost.length === 0 && on.inView >= off.inView && (!prefs?.compact || on.lim.whole || !allWhole) && (what !== "1440x900" || !off.news1 || on.news1), { c, on: [on?.inView, on?.news1, on?.newsHead], off: [off?.inView, off?.news1, off?.newsHead] });
         }
         ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+      }
+      // [1d] the session the line's limits are for (the page verifier's L3b-B1 and PM A's B of L-3b, 30 Nov 2026): the
+      // server's `limits` are those of the print's session (limitrow.ts), which before Tokyo's first trade of a day, on
+      // a weekend and on a holiday is the last session, not today. By hand (lib/mock.ts): at Tue 24 Nov 08:50 JST the
+      // print is Fri 20 Nov's close (Mon 23 Nov a TSE holiday), so the limits are 20 Nov's, on Thu 19 Nov's close 2,987
+      // ± 500 (Tuesday's would rest on Friday's 3,487 ± 700: 2,787–4,187); at Sat 28 Nov 12:00 JST the print is Fri 27
+      // Nov's, the month's second-to-last session, so not known for 27 Nov; at 10:50 JST on 24 Nov they are today's.
+      console.log("\n[1d] KEY DATA's Daily limits line names the session its limits are for: 'today' only on that day in Tokyo (Tue 24 Nov 08:50 JST, Sat 28 Nov 12:00 JST, Tue 24 Nov 10:50 JST)");
+      const SAT = "2026-11-28T03:00:00Z", PRE = "2026-11-23T23:50:00Z";
+      const D1 = [
+        [PRE, "7203.T", { label: "Daily limits of 20 Nov", v: "2,487–3,487 JPY", src: "19 Nov close 2,987 ± 500", head: "Daily limits of 20 Nov: 2,487–3,487 JPY, base 2,987 (close of 19 Nov) ± 500" }],
+        [PRE, "7182.T", { label: "Daily limits of 20 Nov", v: "not known", src: "base in doubt", head: "Daily limits of 20 Nov not known: the base may not be JPX's" }],
+        [SAT, "7203.T", { label: "Daily limits of 27 Nov", v: "not known", src: "month's ex-date", head: "Daily limits of 27 Nov not known: the month's second-to-last session" }],
+        [AT, "7203.T", { label: "Daily limits", v: "2,487–3,487 JPY", src: "20 Nov close 2,987 ± 500", head: "Daily limits of 24 Nov (today): 2,487–3,487 JPY, base 2,987 (close of 20 Nov) ± 500" }],
+        [AT, "7182.T", { label: "Daily limits", v: "not known today", src: "base in doubt", head: "Daily limits of 24 Nov (today) not known: the base may not be JPX's" }],
+      ];
+      for (const [at, sym, w] of D1) {
+        const when = at === PRE ? "Tue 24 Nov 08:50 JST" : at === SAT ? "Sat 28 Nov 12:00 JST" : "Tue 24 Nov 10:50 JST";
+        // a computer: the label, the value, the line under the label and the row's tooltip
+        {
+          const { ctx, p, errs } = await open(b, C1440, { at, hash: `#asset/${sym}` });
+          await p.waitForSelector("#st-limits", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
+          const k = await p.evaluate(KEY, sym), today = at === AT;
+          ck(`${when}, a computer, ${sym}: the line reads "${k.label}" · "${k.v}" · "${k.src}", its tooltip "${(k.tip ?? "").slice(0, 120)}…" (want "${w.label}" · "${w.v}" · "${w.src}", the tooltip from "${w.head}"); "today" ${today ? "only for today's session" : "nowhere"}`,
+            k.label === w.label && k.v === w.v && k.src === w.src && (k.tip ?? "").replace(/ /g, " ").startsWith(w.head) && /JPX daily price limits/.test(k.tip ?? "") && (today || !/today/i.test(`${k.label} ${k.v} ${k.src} ${k.tip}`)), k);
+          ck(`${when}, a computer, ${sym}: no page errors`, errs.length === 0, errs); await ctx.close();
+        }
+        // a phone's screen (the phone layout on iPhone 13, and the classic layout at 320 px): the line, and the sheet a tap opens
+        for (const [form, opts, q] of [["the phone layout, iPhone 13", PHONE, ""], ["the classic layout, 320x640", P320, "?phone=old"]]) {
+          const { ctx, p, errs } = await open(b, opts, { at, hash: `${q}#asset/${sym}` });
+          await p.waitForSelector("#st-limits", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
+          const k = await p.evaluate(KEY, sym), today = at === AT;
+          await p.locator('#st-key tr:has(#st-limits) .klim[role="button"]').click({ timeout: 3000 }).catch(() => undefined); await p.waitForSelector("#limits-card", { timeout: 3000 }).catch(() => undefined);
+          const sheet = await p.evaluate(() => { const x = document.getElementById("limits-card"); return x ? [...x.querySelectorAll("p")].map((e) => e.textContent.replace(/ /g, " ")) : null; });
+          ck(`${when}, ${form}, ${sym}: the line reads "${k.label}" · "${k.v}" · "${k.src}", the sheet "${sheet?.[0]}" (want "${w.label}" · "${w.v}" · "${w.src}${CREDIT}", the sheet from "${w.head}"); "today" ${today ? "only for today's session" : "nowhere"}`,
+            k.label === w.label && k.v === w.v && k.src === w.src + CREDIT && !!sheet && sheet[0].startsWith(w.head) && (today || !/today/i.test(`${k.label} ${k.v} ${k.src} ${sheet.join(" ")}`)), { k, sheet });
+          ck(`${when}, ${form}, ${sym}: no page errors`, errs.length === 0, errs); await ctx.close();
+        }
+      }
+      // the label naming another session's day widens nothing: against the page without the line, at the narrowest
+      // computers' label column (1179x540 one-screen, 1280x720) and on the narrowest phones (320 px, the classic layout
+      // at 320 px), for the five-digit base too
+      for (const [what, opts, prefs, q] of [["1179x540 one-screen", { viewport: { width: 1179, height: 540 } }, ONE, ""], ["1280x720", C1280, null, ""], ["the phone layout, 320x640", P320, null, ""], ["the classic layout, 320x640", P320, null, "?phone=old"]]) {
+        const { ctx, p, errs } = await open(b, opts, { at: PRE, prefs, hash: `${q}#asset/7203.T` });
+        for (const sym of ["7203.T", "6758.T"]) {
+          if (sym !== "7203.T") { await p.goto("about:blank"); await p.goto(`${MOCK}${q}#asset/${sym}`, { waitUntil: "networkidle" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700); }
+          await p.waitForSelector("#st-limits", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
+          const k = await p.evaluate(KEY, sym), on = await p.evaluate(KD);
+          await p.addStyleTag({ content: HIDE_KEY }); await p.waitForTimeout(200);
+          const off = await p.evaluate(KD); await p.evaluate(UNHIDE_KEY); await p.waitForTimeout(150);
+          const c = B1(on, off), phone = !!q || what.startsWith("the phone");
+          ck(`Tue 24 Nov 08:50 JST, ${what}, ${sym} ("${k.label}" · "${k.v}"): against the page without the line no other label on more lines (${c.wrapped.length}), every value cell where it is and as wide within 0.05 px (${c.moved.length} moved${c.moved.length ? `: ${c.moved.join("; ")}` : ""}), no row of live's taller (${c.grown.length}), nothing of the table outside its card or the screen (${on?.outside?.length}), no row of KEY DATA out of the first view (${c.lost.length})${phone ? "" : `, the line two lines at most (${on?.lim?.kl})`}`,
+            k.label === "Daily limits of 20 Nov" && !!on?.lim && c.same && c.wrapped.length === 0 && c.moved.length === 0 && c.grown.length === 0 && c.lost.length === 0 && on.outside.length === 0 && on.docW <= on.vw && (phone || (on.lim.kl <= 2 && on.lim.vl <= 1)), { c, lim: on?.lim, outside: on?.outside, label: k.label });
+        }
+        ck(`Tue 24 Nov 08:50 JST, ${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }
 
@@ -443,7 +504,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
         const help = await p.evaluate(() => { const dt = [...document.querySelectorAll(".helpbox dt")].find((x) => x.textContent === "LIMIT UP · LIMIT DOWN"); return dt ? dt.nextElementSibling.textContent : null; });
         if (!on) ck(`off: no chip, no Help paragraph (${page.chips + wl.chips} chips, Help ${!!help}); the stand-in figures are the local copy's own (7203.T's page ${page.px}, its WATCHLIST row ${wl.last})`, page.chips + wl.chips === 0 && !help && wl.last === "3,121" && page.px !== "3,487", { page, wl, help });
-        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && !/WATCHLIST/i.test(help), help);
+        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, of the latest session and naming its day when that is not today, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && /KEY DATA's Daily limits line gives the limits of the latest Tokyo session[^.]*before that day's first trade, on a weekend or a holiday they are the last session's, and the line names its day[^.]*\./.test(help) && !/the day's limits|limits for the day/.test(help) && !/WATCHLIST/i.test(help), help);
         ck(`${on ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }
