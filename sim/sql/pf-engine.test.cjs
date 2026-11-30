@@ -1,8 +1,9 @@
 // The paper portfolio's fill engine, its own door (P-2.5, slice S2; supabase/migrations/20261201000002_pf_engine.sql),
 // on PGlite with the migration files themselves: the store's, the orders', the two bars', the fills', then this one.
-// The engine's read policy lets a row through only inside a transaction in which one of its functions has said so,
-// and each takes the setting back: the policies' role alone sees no row of any account, and pf_selftest as a made-up
-// account still sees none; pf_fill_work hands back two accounts' working orders and no closed book's; a second hold of
+// The engine's read policy lets a row through where the engine's setting is on; its functions set it and put back what
+// they found: the policies' role alone sees no row of any account, and pf_selftest as a made-up account still sees
+// none; the setting set by hand (a session that runs its own SQL) opens every account's rows, which pf_selftest counts
+// and calls not ok, while the account's functions still hand back only their own; pf_fill_work hands back two accounts' working orders and no closed book's; a second hold of
 // an order adds nothing; a claim held by one run refuses a second inside four minutes; pf_engine_last hands back when
 // and whether ok, nothing else; anon and authenticated get nothing from any of it, and the server's own role reaches
 // no row but through the functions. The routes answer on a database with this file as on one without it; the file is
@@ -168,12 +169,26 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
       await db.exec("begin"); await db.exec("set local role monitor_account"); bare[tb] = await count(tb); await db.query("select set_config('monitor.account', 'selftest.probe@invalid.example', true)"); asProbe[tb] = await count(tb); await db.exec("commit");
       await db.exec("begin"); await db.exec("set local role monitor_account"); await db.query("select set_config('monitor.engine', 'on', true)"); byHand[tb] = await count(tb); await db.exec("commit");
     }
-    ck(`the role the policies bind sees no row of any of ${tables.length} tables with no setting (${Object.values(bare).join(" ")}) and as a made-up account (${Object.values(asProbe).join(" ")}); the engine's setting set by hand opens the books' tables and its own to it (${Object.values(byHand).join(" ")}): that role has no login, and only the engine's five functions set it`,
+    ck(`the role the policies bind sees no row of any of ${tables.length} tables with no setting (${Object.values(bare).join(" ")}) and as a made-up account (${Object.values(asProbe).join(" ")}); the engine's setting set by hand opens the books' tables and its own to it (${Object.values(byHand).join(" ")}): that role has no login, and of the files' functions only the engine's five set it (the setting set by hand as the server's role is measured below)`,
       Object.values(bare).every((n) => n === 0) && Object.values(asProbe).every((n) => n === 0) && READ_BY_ENGINE.every((tb) => byHand[tb] > 0) && byHand[BEAT] === 1 && byHand.pf_bars_1m === 0, { bare, asProbe, byHand });
     await db.exec("begin"); await db.exec("set local role service_role"); const inTx = (await db.query("select pf_fill_work(now() - interval '1 day') as w, pf_engine_last('pf_fills') as l, pf_selftest() as s, current_setting('monitor.engine', true) as e, current_setting('monitor.minbars', true) as m")).rows[0]; await db.exec("commit");
     const t = (await one("select pf_selftest() as r")).r;
     ck(`each engine function takes its setting back: in one transaction after pf_fill_work and pf_engine_last (${inTx.w.length} books handed back) pf_selftest is ok and sees ${inTx.s.rowsThroughPolicies} rows through the policies alone ("${inTx.e}", "${inTx.m}" left set); as a made-up account it still sees ${t.rowsSeen} rows with orders, fills, a hold and the beat held`,
       inTx.w.length === 2 && inTx.s.ok === true && inTx.s.rowsThroughPolicies === 0 && inTx.s.rowsSeen === 0 && inTx.e === "" && inTx.m === "" && t.ok === true && t.rowsSeen === 0 && t.rowsThroughPolicies === 0, { inTx, t });
+    // What the wall does not stop (the second check of P-2.5 epsilon): a session that runs its own SQL, as the server's
+    // role on a direct connection, may set the engine's setting by hand with no engine function called. Then every
+    // function of the store that runs as the policies' role reads every account's rows through the engine's policy:
+    // pf_selftest counts them and says not ok; the account's functions, which name the account in every statement,
+    // hand back what they hand back without it; and the engine's functions put back what they found ("on").
+    const handSet = async (q, v = []) => { await db.exec("begin"); await db.exec("set local role service_role"); await db.query("select set_config('monitor.engine', 'on', true)"); let r = null, m = null; try { r = (await db.query(q, v)).rows[0]; } catch (e) { m = e.message; } await db.exec("rollback"); return r ?? { refused: m }; };
+    const plainAs = async (q, v = []) => { await db.exec("begin"); await db.exec("set local role service_role"); let r = null, m = null; try { r = (await db.query(q, v)).rows[0]; } catch (e) { m = e.message; } await db.exec("rollback"); return r ?? { refused: m }; };
+    const hs = (await handSet("select pf_selftest() as s")).s, allRows = (await Promise.all(READ_BY_ENGINE.map((tb) => count(tb)))).reduce((a, b) => a + b, 0) + (await count(BEAT));
+    const sumsOn = await handSet("select pf_fill_sums($1, $2::uuid) as r", [X, bx]), sumsOff = await plainAs("select pf_fill_sums($1, $2::uuid) as r", [X, bx]);
+    const otherOn = await handSet("select pf_fill_sums($1, $2::uuid) as r", [Y, bx]), otherOff = await plainAs("select pf_fill_sums($1, $2::uuid) as r", [Y, bx]);
+    const listOn = await handSet("select pf_fill_list($1, $2::uuid, 1) as r", [Y, bx]);
+    const kept = (await handSet("select pf_engine_last('pf_fills') as l, current_setting('monitor.engine', true) as e")).e;
+    ck(`what the wall does not stop, measured: the engine's setting set by hand as the server's role, with no engine function called, lets pf_selftest see every account's rows through the policies (${hs.rowsThroughPolicies} of ${allRows}) and say not ok (ok ${hs.ok}); the account's functions hand back the same as without it (one account's sums equal: ${JSON.stringify(sumsOn) === JSON.stringify(sumsOff)}; another account naming that book refused both ways: "${otherOn.refused}"; its fills' list too: "${listOn.refused}"); an engine function puts back the "${kept}" it found`,
+      hs.ok === false && hs.rowsThroughPolicies === allRows && allRows > 0 && sumsOn.r != null && JSON.stringify(sumsOn) === JSON.stringify(sumsOff) && /No such paper portfolio in your account/.test(otherOn.refused ?? "") && otherOn.refused === otherOff.refused && /No such paper portfolio in your account/.test(listOn.refused ?? "") && kept === "on", { hs, allRows, sumsOn, sumsOff, otherOn, otherOff, listOn, kept });
     const calls = ["select pf_fill_work(now())", "select pf_order_hold('x@example.com', gen_random_uuid(), 1, 'w', null)", "select pf_engine_claim('pf_fills', gen_random_uuid())", "select pf_engine_mark('pf_fills', gen_random_uuid(), '{}'::jsonb, true)", "select pf_engine_last('pf_fills')"];
     const ways = [`select * from ${BEAT}`, `insert into ${BEAT} (job) values ('x')`, `update ${BEAT} set ok = false`, `delete from ${BEAT}`, `select set_config('monitor.engine', 'on', false); select count(*) from pf_order_log`];
     const got = {};
