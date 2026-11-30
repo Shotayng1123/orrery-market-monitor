@@ -1202,9 +1202,7 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
   stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
   too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
-  every name, held or not (ten years of daily bars), at most once per name in ten minutes on one server instance;
-  a read that failed is asked again no sooner than a minute later, and looks that arrive together share one
-  request. While the source cannot be read no name has an average and no order can be placed, a held name's
+  every name, held or not (ten years of daily bars). While the source cannot be read no name has an average and no order can be placed, a held name's
   included. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
   does not say it either (what is left: for a held name a look also writes a new day's row to the database once,

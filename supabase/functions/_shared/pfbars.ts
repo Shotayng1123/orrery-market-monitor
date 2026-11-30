@@ -13,11 +13,13 @@
 // dates up to the day before the newest; the newest bar's volume counts only once read again"): that bar is taken,
 // and stored, from a later read that holds a newer bar after it. Its date is handed back (`newest`), so the average
 // can say that a session is not counted yet rather than call it missing from the feed.
-// HOW OFTEN THE SOURCE IS ASKED (the engineer's bounds on requests, not figures any screen shows). One request shape
-// for every name, held or not: ten years of daily bars. On one server instance a read that worked is kept ten minutes
-// (the ticket asks again each minute while it is open), a read that failed one minute; looks at one name that arrive
-// together share the one request in flight. So the source is asked for a name at most once in ten minutes on an
-// instance, and after a read that failed at most once a minute until one works.
+// HOW OFTEN THE SOURCE IS ASKED (the engineer's figures, which no screen shows and no README states as a bound). One
+// request shape for every name, held or not: ten years of daily bars. A server instance keeps its 20 newest reads,
+// one a name: a read that worked for ten minutes (the ticket asks again each minute while it is open), a read that
+// failed for one minute; looks at a name whose read is kept or in flight share it. The read of a 21st name drops the
+// oldest read of the 20, and that name is then asked again at its next look, whatever the read's age (the re-check of
+// 30 Nov 2026: 21 names, then the first again, asked twice inside its ten minutes, and inside its minute after a
+// failed read).
 // WHICH NAMES ARE HELD IS NOT TOLD (the fix of 30 Nov 2026, the verifier's V-1). A look does the same work outside
 // whether the name is held or not: the same request under the same rule, also where the bars held already reach the
 // window's last session (before, such a look asked nothing, and the clock told a held name from another). Where the

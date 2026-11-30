@@ -604,9 +604,11 @@ tables, and the orders' two.
   nobody else; neither takes an account and no function lists the names held. `_shared/pfstore.ts` is the one file
   that names them; `_shared/pfbars.ts` reads Yahoo Finance's chart with the Monitor's own reader and stores what it
   read once an order in the name is accepted (the API's own code path, never a GitHub job: the plan's C-1). It asks
-  the source the same thing for a held name as for any other (ten years of daily bars; at most once per name in ten
-  minutes on an instance, a failed read again no sooner than a minute later), so neither an answer nor the time it
-  takes says which names are held; while the source cannot be read no name has an average. **The
+  the source the same thing for a held name as for any other (ten years of daily bars). Nothing an answer carries
+  says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
+  the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
+  database once, and a held name keeps the figures it was stored with where the source later restates them. While
+  the source cannot be read no name has an average. **The
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
   the table gets a policy that lets a row through only inside a transaction in which one of the two functions has
   said so (`monitor.bars`), so `pf_selftest`'s look through the policies alone sees none of the bars; a refusal of
