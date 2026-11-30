@@ -2283,6 +2283,24 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
           door.every((f) => STORE_FNS.includes(f)) && STORE_FNS.includes("pf_minbars_guard") && TABLES.includes("pf_bars_1m") && door.every((f) => storeTs.includes(`"${f}"`)) && /await sqlMinBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\.prune\(\)\.catch\(\(\) => \{ throw new Error\(PF_PRUNE_FAILED\); \}\);/.test(pruneFn)
           && line === "1m bars ${r1.count ?? 0}, 15m bars ${r6.count ?? 0}, hourly bars ${r5.count ?? 0}, attempts ${r2.count ?? 0}, runs ${r3.count ?? 0}, news ${r4.count ?? 0}" && !/paper|minute bars|pf_/i.test(line) && importers.length === 0, { fns: door.filter((f) => !STORE_FNS.includes(f)), line, importers });
       }
+      // P-2.5, S1 and S2 (30 Nov 2026): where fills are kept, and the engine's own door. Their functions and tables are
+      // among the names read from the migrations, so the two checks above hold them (no job, no workflow, no function but
+      // the store's file and the routes' folder names one); the store's file is the one place that names the eight; no
+      // file of the routes' folder names the engine's, but pf_engine_last (the one an account's route may reach, from R1:
+      // the work order's S2); the routes' store (PfStore) has no engine call; and nothing calls the store file's new parts
+      // yet (the routes read fills from R1, the fills job books from W1)
+      {
+        const storeTs = readText(new URL("../supabase/functions/_shared/pfstore.ts", import.meta.url), "utf8"), typesTs = readText(new URL("../supabase/functions/_shared/pf/types.ts", import.meta.url), "utf8");
+        const fillFns = ["pf_fill_book", "pf_fill_list", "pf_fill_sums"], engineFns = ["pf_engine_claim", "pf_engine_last", "pf_engine_mark", "pf_fill_work", "pf_order_hold"];
+        const routeNames: string[] = [], callers: string[] = [], fnRoot = new URL("../supabase/functions/", import.meta.url);
+        for (const f of listDir(dir)) if (f.endsWith(".ts")) for (const x of fnsIn(readText(new URL(f, dir), "utf8"), f)) if (["pf_fill_book", ...engineFns].includes(x) && x !== "pf_engine_last") routeNames.push(`${f}: ${x}`);
+        const walkFns = (u: URL) => { for (const f of listDir(u, { withFileTypes: true })) { if (f.name === "node_modules") continue; const at4 = new URL(f.name + (f.isDirectory() ? "/" : ""), u), rel = decodeURIComponent(at4.href.slice(fnRoot.href.length)); if (f.isDirectory()) walkFns(at4); else if (/\.ts$/.test(f.name) && rel !== "_shared/pfstore.ts" && /\bsql(Fills|Engine|EngineLast)\b/.test(run(readText(at4, "utf8"), f.name))) callers.push(rel); } };
+        walkFns(fnRoot);
+        const pfStoreIface = /export interface PfStore \{([\s\S]*?)\n\}/.exec(typesTs)?.[1] ?? "", engineBody = /export function sqlEngine\(rpc: Rpc\) \{([\s\S]*?)\n\}/.exec(storeTs)?.[1] ?? "";
+        ck(`P-2.5 S1 and S2: the fills' three functions and the engine's five (${[...fillFns, ...engineFns].join(", ")}) and their tables (pf_fill_log, pf_engine_beat) are among the names the two checks above read from the migrations; the server's store file names each of the eight; no file of the routes' folder names an engine function but pf_engine_last (${routeNames.length}); the routes' store has no engine call, the engine's object no pf_engine_last; nothing calls the store file's new parts yet (${callers.join(", ") || "none"})`,
+          [...fillFns, ...engineFns].every((f) => STORE_FNS.includes(f) && storeTs.includes(`"${f}"`)) && TABLES.includes("pf_fill_log") && TABLES.includes("pf_engine_beat") && routeNames.length === 0 && pfStoreIface.length > 0 && !/engine|pf_fill_|fillBook|claim/i.test(pfStoreIface)
+          && engineBody.length > 0 && !/pf_engine_last/.test(engineBody) && /export function sqlEngineLast\(rpc: Rpc\)[^\n]*\n[^\n]*"pf_engine_last"/.test(storeTs) && callers.length === 0, { missing: [...fillFns, ...engineFns].filter((f) => !STORE_FNS.includes(f) || !storeTs.includes(`"${f}"`)), routeNames, callers });
+      }
       // the guard itself, tried on planted lines: each must be caught, and what is allowed must pass
       const planted = [
         'for (const a of accounts) console.log(await sb.rpc("pf_get", { p_account: a.email, p_id: id }));',
@@ -2303,7 +2321,11 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       // nothing that would let a red verdict pass.
       {
         const answers = (xs: Array<{ data?: unknown; error?: string }>) => { let i = 0; return { rpc: () => Promise.resolve(((x) => ({ data: x.data ?? null, error: x.error ? { message: x.error } : null }))(xs[Math.min(i++, xs.length - 1)])) }; };
-        const OK = { ok: true, rls: 6, tables: 6, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 13, definerOwner: 13, policies: 6, rowsThroughPolicies: 0 };
+        // pf_selftest's own counts after P-2.5's S2 on a database whose files run to 20261201000002_pf_engine.sql (sim/sql/
+        // pf-engine.test.cjs reads them from the function): 12 tables, 31 functions; its "policies" counts the tables with
+        // a policy for the role, 12, while the policies are 17 (the engine's read policy is a second one on five tables),
+        // so the line says "a policy on 12 of 12 tables" and never "12 policies"
+        const OK = { ok: true, rls: 12, tables: 12, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 31, definerOwner: 31, policies: 12, rowsThroughPolicies: 0 };
         const w = {
           ok: await pfWalls.pfWalls(answers([{ data: OK }]), 0),
           down: await pfWalls.pfWalls(answers([{ data: { ...OK, ok: false, openGrants: 2 } }]), 0),
@@ -2313,7 +2335,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         };
         const wf = readText(new URL("../.github/workflows/deploy-server.yml", import.meta.url), "utf8"), steps = wf.split(/\n(?=\s{6}- name: )/), names = steps.map((x) => /- name: (.*)/.exec(x)?.[1]?.trim() ?? "");
         const walls = steps.find((x) => /- name: The paper portfolio's walls/.test(x)) ?? "", iW = names.indexOf("The paper portfolio's walls");
-        ck(`DC-4: the walls' look says ok only when the database says so: a wall down, a look refused, and a look that never gets through (six tries) are each a failure, which ends the live check's run red; a function the API finds late, or one request that fails, is asked again (${Object.entries(w).map(([k, v]) => `${k} ${v.ok ? "ok" : "failure"}`).join(", ")}); and deploy-server's walls step is its last, after Functions, runs the part "pf" with no continue-on-error and no "|| true"`, w.ok.ok && !w.down.ok && !w.error.ok && w.late.ok && !w.never.ok && /second wall is in force/.test(w.ok.lines.join(" ")) && /could not be run/.test(w.never.lines[0]) && iW === names.length - 1 && iW > names.indexOf("Functions") && names.indexOf("Functions") > 0 && /LIVE_CHECK_ONLY: pf\b/.test(walls) && !/continue-on-error/.test(walls) && !/\|\|\s*true/.test(walls) && /exitCode = 1/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8").split('part("pf"')[1] ?? ""), { w: Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v.ok])), names: names.slice(-4) });
+        ck(`DC-4: the walls' look says ok only when the database says so: a wall down, a look refused, and a look that never gets through (six tries) are each a failure, which ends the live check's run red; a function the API finds late, or one request that fails, is asked again (${Object.entries(w).map(([k, v]) => `${k} ${v.ok ? "ok" : "failure"}`).join(", ")}); and deploy-server's walls step is its last, after Functions, runs the part "pf" with no continue-on-error and no "|| true"`, w.ok.ok && !w.down.ok && !w.error.ok && w.late.ok && !w.never.ok && /second wall is in force: all 31 functions run as the role the policies bind \(a policy on 12 of 12 tables\)/.test(w.ok.lines.join(" ")) && !/\d+ policies\)/.test(w.ok.lines.join(" ")) && /could not be run/.test(w.never.lines[0]) && iW === names.length - 1 && iW > names.indexOf("Functions") && names.indexOf("Functions") > 0 && /LIVE_CHECK_ONLY: pf\b/.test(walls) && !/continue-on-error/.test(walls) && !/\|\|\s*true/.test(walls) && /exitCode = 1/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8").split('part("pf"')[1] ?? ""), { w: Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v.ok])), names: names.slice(-4) });
       }
       // No log line: a console call anywhere in the API's file, the routes' folder or the store's file would put a
       // request's body, an account or a book's answer into the function's log. None has one, so the rule is the whole
