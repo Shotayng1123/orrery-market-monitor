@@ -949,8 +949,13 @@ carries no count. A run that fails on a Yahoo read after Yahoo answered 429 in t
 of the error, "quotes: Yahoo answered 429 (1)"; any other failure keeps its own error, as before, even in a run that
 met a 429. `stats-topix` (`jobs/stats_deno.ts`) prints no error's own message in its public log: a list that fails prints
 "‹list›: failed", and the message goes to `job_runs`, which the public key cannot read (a failed request's message can
-carry the address, and with it Yahoo's crumb). The live check (`jobs/live_check.ts`) prints the first 160 characters of
-each job's last failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and
+carry the address, and with it Yahoo's crumb). The live check (`jobs/live_check.ts`) prints no such message in its
+public log on GitHub either (since 30 Nov 2026): of each job's last failure in the past 24 hours, the relay's lines, the
+server's last stand-down and the minute job's Sunday lines it prints the time, ok or FAILED, the counts and the fixed
+words the jobs' own code writes ("quotes: Yahoo answered 429 (1)" among them), and "(message in job_runs)" where a
+message stood; of a failing source, "(message in source_status)"; of GitHub's answers, the status; of an error in its
+own reads, at most a code or the error's kind, with "message not printed: this log is public". The walls' look (part
+`pf`) prints the database's message when the look cannot be made, as before. `sim/logic.test.ts` [IX] and [BB] and
 `sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)

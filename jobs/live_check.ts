@@ -2,6 +2,12 @@
 // today's quotes, the alerts of the last two days, the reasons for big moves and what they cost, how much of the
 // EDINET DB allowance is used, and how many results dates of each list carry Yahoo's mark. It changes nothing. It
 // prints market data and counts only: no email address, no watchlist's name, no account detail.
+// The log of a job on GitHub is public. job_runs, source_status and GitHub's answers keep errors' own messages on
+// purpose, and a message can carry an address with Yahoo's crumb, a key, a database message or a body's start: so this
+// file prints no message (LIVECHECK-LOG, 30 Nov 2026). Of a job's detail only what `plain` allows is printed (the counts,
+// times and fixed words the jobs' own code writes), and "(message in job_runs)" where anything else stood; of an error,
+// `told` gives a code or a kind in fixed words. The walls' look (part "pf", jobs/lib/pfwalls.ts) prints its own lines,
+// as before: counts, and the database's message when the look cannot be made.
 //
 //   npx tsx live_check.ts
 // Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (workflow live-check: Actions > live-check > Run workflow).
@@ -17,12 +23,61 @@ const now = Date.now();
 const age = (iso: string | null | undefined): string => { if (!iso) return "never"; const m = Math.round((now - Date.parse(iso)) / 60000); return m < 120 ? `${m} min ago` : m < 2880 ? `${(m / 60).toFixed(1)} h ago` : `${Math.round(m / 1440)} days ago`; };
 const utc = (iso: string | null | undefined): string => (iso ? iso.slice(0, 16).replace("T", " ") + " UTC" : "–");
 const head = (t: string): void => console.log(`\n== ${t}`);
+// What may be printed of an error: its code (PostgREST's, Postgres's, a socket's) or its kind, never its message.
+const HIDDEN = "message not printed: this log is public";
+const told = (e: unknown): string => { const c = (e as { code?: unknown } | null)?.code, n = e instanceof Error ? e.name : ""; return typeof c === "string" && /^(?:PGRST\d{3}|[0-9A-Z]{5}|E[A-Z]{3,12})$/.test(c) ? `code ${c}` : ["TypeError", "AbortError", "TimeoutError", "SyntaxError", "RangeError"].includes(n) ? n : "an error"; };
+// A job's or a source's name as its own code writes it, or fixed words
+const named = (s: string | null | undefined): string => (s && /^[A-Za-z0-9_.:-]{1,48}$/.test(s) ? s : "(a name not printed)");
+// What may be printed of a job's detail (an allow-list): the clauses the jobs' own code writes (supabase/functions/tick,
+// daily, _shared/tick.ts, istats.ts, history.ts, push.ts; jobs/relay_deno.ts), each of fixed words, counts, times,
+// symbols and run numbers only. Where a clause names a message (", push failed: …", "failed: …") its message is left out
+// and said so; text no clause allows is left out the same way, and the reading goes on at the next clause that may stand
+// after a message. A symbol is printed only in its own place ("missing: …", "(…)", a list's name in "‹list›: …"); of those
+// places only the relay's own view ("on screen … (‹symbol›)") and a list named in its jobs may come after a message.
+const N = "\\d+(?:\\.\\d+)?", FR = `${N}/${N}`, SYM = "[A-Z0-9^][A-Z0-9^=.\\-]{0,11}", IDX = "[A-Z][A-Z0-9]{1,9}", RUN = "(?:\\d{1,20}|local-\\d{1,16}|\\?)";
+const ISO = "(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?Z|\\?)", JOB = `(?:stats|flow|mflow|history)(?: ${IDX})?`, BEHIND = `${FR} answered(?:, ${N} min behind)?`;
+const READ = `(?:no report|${FR} answered(?:, ${N} min behind|, no market open long enough to expect a price)?)(?: \\(an old report\\))?`, SYMS = `${SYM}(?: ${SYM})*`;
+type Clause = { re: RegExp; at: "head" | "next" | "resume"; opens?: true };   // opens: a message follows it
+const clause = (at: Clause["at"], src: string, opens?: true): Clause => ({ re: new RegExp(src, "y"), at, ...(opens ? { opens } : {}) });
+const CLAUSES: Clause[] = [
+  // the head of a detail: the tick's, the relay's minute and outcome, a stand-down, a list job's, the history's, a failure in fixed words
+  ...[`TOOK OVER\\. ${FR} quotes, ${N} 1m bars, table ${N} rows`, `${FR} quotes, ${N} 1m bars, table ${N} rows`, "holding, nothing written: this machine's answers are not usable", `dry: would (?:take over and )?write ${N} quotes`,
+    "not needed: the prices on screen are current", `gave up: no usable answers here for ${N} minutes while the prices on screen are behind\\. The source has stopped for this machine too`,
+    `handed back after writing for ${N} minutes: the server's own answers have been current for ${N} minutes`, `end of this shift \\(${N} minutes\\)(?: with the server's answers still stopped: the next shift is asked for)?`,
+    `another relay run \\(${RUN}\\) is writing: nothing to do here`, "idle: no market open", `standing down: prices are coming through GitHub \\(run ${RUN}, since ${ISO}\\); own answers: ${BEHIND}`,
+    `stood down: prices are coming through GitHub \\(run ${RUN}\\); this job runs there`, `${IDX}: ${N} names, ${N} quoted, ${N} breadth days`, `${IDX}: ${N} of ${N} quoted`, `${IDX}: no (?:constituents loaded|statistics yet)`,
+    `${N} closes for ${N} instruments \\(${N} currency pairs at the 17:00 New York close\\)`, `(?:spark|quotes|profiles): Yahoo answered 429 \\(${N}\\)`].map((s) => clause("head", s)),
+  clause("head", "failed: ", true), clause("head", "gave up after eight failed minutes in a row: ", true),
+  // what follows, as the code appends it
+  ...[`, spark fallback for ${N}`, `, ${N} older than the stored print left alone`, `, missing: ${SYMS}`, `, futures ${FR} read`, `, roll: ${SYM} (?:${SYM}|\\?)→${SYM}(?: ${SYM} (?:${SYM}|\\?)→${SYM})*`,
+    `, ${N} roll\\(s\\) moved a session later`, `, ${N} without data`, `, ${N} removed`, `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
+    `; NOT BOOKED, the answers in hand reaching only \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12})(?:, \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12}))*: the newest close of ${N} instruments \\(${SYMS}(?: …)?\\)`,
+    `; on screen (?:${N} min behind \\(${SYM}\\)|nothing expected)`, "\\)"].map((s) => clause("next", s)),
+  // clauses that may follow a message: fixed words and counts only
+  ...[`, alerts idx ${N} / σ ${N}(?: / stocks ${N} of ${N})?`, `, alerts ${N}`, ", alerts failed(?!:)", `, push: ${N} alerts, no devices`, `, push: ${N} alerts, ${N} sent(?:, ${N} failed)?(?:, ${N} devices gone)?(?:, ${N} over the limit)?`,
+    `, own answers stopped \\(${BEHIND}\\): relay (?:asked recently|no token|asked)`, `, jobs: ${JOB} done`, `; ${JOB} done`, `; here ${READ}`, ` \\(here ${READ}`, `; the server's own answers ${READ}`, `, Yahoo 429s ${N}`, `; table ${N} rows`].map((s) => clause("resume", s)),
+  ...[", push failed: ", ", own reading not saved: ", ", relay not asked: ", ", futures not read: ", ", alerts failed: ", `, jobs: ${JOB} failed: `, `; ${JOB} failed: `, `, own answers stopped \\(${BEHIND}\\): relay not asked: `].map((s) => clause("resume", s, true)),
+];
+const plain = (detail: string | null | undefined, where = "job_runs"): string => {
+  const s = detail ?? "", gap = ` (message in ${where})`, at = (pos: number, may: (c: Clause) => boolean): { c: Clause; text: string } | null => {
+    for (const c of CLAUSES) { if (!may(c)) continue; c.re.lastIndex = pos; const m = c.re.exec(s); if (m && m[0]) return { c, text: m[0] }; }
+    return null;
+  };
+  let out = "", pos = 0, after = false;   // after: the last thing read was a message, or text no clause allows
+  while (pos < s.length) {
+    const hit = at(pos, (c) => (after ? c.at === "resume" : pos === 0 ? c.at === "head" : c.at !== "head"));
+    if (hit) { out += hit.c.opens ? hit.text.replace(/: $/, "") + gap : hit.text; pos += hit.text.length; after = !!hit.c.opens; continue; }
+    if (!after) { out += gap; after = true; }
+    pos++;   // inside a message: on to the next place a clause that may follow one begins
+  }
+  return out.replace(/^ /, "") || gap.trim();
+};
 // a table or a column that a database from before some change does not have is said, not thrown
 // LIVE_CHECK_ONLY (the workflow's "only" input): a comma-separated choice of parts, by the first word of each title
 // below (jobs, relay, sources, market, source, equities, alerts, reasons, edinet, stock, marks, counts, pf); empty for all of them
 const ONLY = (process.env.LIVE_CHECK_ONLY ?? "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
-async function part(key: string, title: string, f: () => Promise<void>): Promise<void> { if (ONLY.length && !ONLY.includes(key)) return; head(title); try { await f(); } catch (e) { console.log(`  could not be read: ${e instanceof Error ? e.message : String(e)}`); } }
-const must = <T>(r: { data: T | null; error: { message: string } | null }): T => { if (r.error) throw new Error(r.error.message); return r.data as T; };
+async function part(key: string, title: string, f: () => Promise<void>): Promise<void> { if (ONLY.length && !ONLY.includes(key)) return; head(title); try { await f(); } catch (e) { console.log(`  could not be read (${told(e)}; ${HIDDEN})`); } }
+const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => { if (r.error) throw Object.assign(new Error("a read failed"), { code: r.error.code }); return r.data as T; };
 
 async function main(): Promise<void> {
   const sb = db();
@@ -36,7 +91,7 @@ async function main(): Promise<void> {
     for (const r of rows) { const a = by.get(r.job) ?? []; a.push(r); by.set(r.job, a); }
     for (const [job, rs] of [...by].sort()) {
       const day = rs.filter((r) => now - Date.parse(r.at) < 86400e3), bad = day.filter((r) => !r.ok);
-      console.log(`  ${job}: last ${age(rs[0].at)} (${rs[0].ok ? "ok" : "FAILED"}${rs[0].ms != null ? `, ${rs[0].ms} ms` : ""}); ${day.length} runs in 24 h, ${bad.length} failed${bad.length ? `; last failure ${utc(bad[0].at)}: ${(bad[0].detail ?? "").slice(0, 160)}` : ""}`);
+      console.log(`  ${named(job)}: last ${age(rs[0].at)} (${rs[0].ok ? "ok" : "FAILED"}${rs[0].ms != null ? `, ${rs[0].ms} ms` : ""}); ${day.length} runs in 24 h, ${bad.length} failed${bad.length ? `; last failure ${utc(bad[0].at)}: ${plain(bad[0].detail)}` : ""}`);
     }
     if (!by.size) console.log("  no runs on record in the last 48 hours");
   });
@@ -52,10 +107,10 @@ async function main(): Promise<void> {
     const runs = must(await sb.from("job_runs").select("job,at,ok,detail").like("job", "relay%").order("at", { ascending: false }).limit(400)) as Array<{ job: string; at: string; ok: boolean; detail: string | null }>;
     const mins = runs.filter((r) => r.job === "relay");
     console.log(`  relay lines on record (the newest 400 at most): ${mins.length} of the relay itself, ${runs.length - mins.length} of the jobs it ran`);
-    for (const r of mins.slice(0, 6)) console.log(`    ${utc(r.at)} ${r.ok ? "ok" : "FAILED"}: ${(r.detail ?? "").slice(0, 300)}`);
-    for (const r of runs.filter((x) => x.job !== "relay").slice(0, 6)) console.log(`    ${utc(r.at)} ${r.job} ${r.ok ? "ok" : "FAILED"}: ${(r.detail ?? "").slice(0, 160)}`);
+    for (const r of mins.slice(0, 6)) console.log(`    ${utc(r.at)} ${r.ok ? "ok" : "FAILED"}: ${plain(r.detail)}`);
+    for (const r of runs.filter((x) => x.job !== "relay").slice(0, 6)) console.log(`    ${utc(r.at)} ${named(r.job)} ${r.ok ? "ok" : "FAILED"}: ${plain(r.detail)}`);
     const stood = must(await sb.from("job_runs").select("job,at,detail").or("detail.like.standing down%,detail.like.stood down%").order("at", { ascending: false }).limit(5)) as Array<{ job: string; at: string; detail: string | null }>;
-    console.log(stood.length ? `  the server last stood down ${age(stood[0].at)}: ${stood[0].job}: ${(stood[0].detail ?? "").slice(0, 220)}` : "  the server has never stood down for a relay");
+    console.log(stood.length ? `  the server last stood down ${age(stood[0].at)}: ${named(stood[0].job)}: ${plain(stood[0].detail)}` : "  the server has never stood down for a relay");
     // how long a currency pair goes without a minute bar in ordinary hours: the relay is asked for at ten minutes
     // behind, so an ordinary pause of that length (the daily roll at 17:00 New York) would start it for nothing
     for (const sym of ["USDJPY=X", "EURUSD=X", "BTC-USD"]) {
@@ -67,10 +122,10 @@ async function main(): Promise<void> {
     }
     // what the database asked GitHub for, and what GitHub answered (kept a few hours only)
     const asked = await sb.rpc("monitor_dispatch_status");
-    if (asked.error) console.log(`  requests to GitHub: could not be read (${asked.error.message})`);
+    if (asked.error) console.log(`  requests to GitHub: could not be read (${told(asked.error)}; ${HIDDEN})`);
     else { const rows = (asked.data ?? []) as Array<{ at: string; workflow: string; status: number | null; answer: string | null }>;
       console.log(rows.length ? `  the database's last requests to GitHub (204 = accepted; 401 = the token is wrong or has expired; no status = answered too long ago to be kept):` : "  the database has never asked GitHub to start a workflow: no GitHub token is stored (NOTE_DISPATCH_TOKEN), so the relay starts on GitHub's schedule only");
-      for (const r of rows.slice(0, 6)) console.log(`    ${utc(r.at)} ${r.workflow}: ${r.status ?? "–"}${r.status && r.status !== 204 ? " " + (r.answer ?? "").slice(0, 120) : ""}`); }
+      for (const r of rows.slice(0, 6)) console.log(`    ${utc(r.at)} ${named(r.workflow)}: ${r.status ?? "–"}${r.status && r.status !== 204 ? " (GitHub's answer is kept in the database; not printed: this log is public)" : ""}`); }
   });
 
   await part("sources", "sources whose last attempt failed", async () => {
@@ -79,8 +134,8 @@ async function main(): Promise<void> {
     // as the Monitor's own health reading has it: a source with nothing for a week is one that is no longer asked
     const week = now - 7 * 86400e3, bad = failed.filter((r) => Date.parse(r.last_error_at!) > week), dropped = failed.filter((r) => Date.parse(r.last_error_at!) <= week);
     console.log(`  ${rows.length} sources on record, ${bad.length} failing now`);
-    for (const r of bad) console.log(`  ${r.name}: failed ${age(r.last_error_at)}, last ok ${age(r.last_ok)}: ${(r.last_error ?? "").slice(0, 160)}`);
-    if (dropped.length) console.log(`  no longer asked (their last attempt, a failure, is more than a week old): ${dropped.map((r) => r.name).join(", ")}`);
+    for (const r of bad) console.log(`  ${named(r.name)}: failed ${age(r.last_error_at)}, last ok ${age(r.last_ok)} (message in source_status)`);
+    if (dropped.length) console.log(`  no longer asked (their last attempt, a failure, is more than a week old): ${dropped.map((r) => named(r.name)).join(", ")}`);
   });
 
   await part("market", "the market table's own quotes (pulled every minute): when each last printed", async () => {
@@ -106,14 +161,17 @@ async function main(): Promise<void> {
         const j = (await r.json()) as { chart?: { result?: Array<{ meta?: { regularMarketTime?: number; regularMarketPrice?: number }; timestamp?: number[] }> } };
         const x = j.chart?.result?.[0], last = x?.timestamp?.at(-1), mt = x?.meta?.regularMarketTime;
         console.log(`  ${symbol.padEnd(9)} at ${host}: price ${x?.meta?.regularMarketPrice ?? "–"}, market time ${mt ? utc(new Date(mt * 1000).toISOString()) + " (" + age(new Date(mt * 1000).toISOString()) + ")" : "–"}, last minute bar ${last ? utc(new Date(last * 1000).toISOString()) : "–"}`);
-      } catch (e) { console.log(`  ${symbol} at ${host}: ${e instanceof Error ? e.message : String(e)}`); }
+      } catch (e) { console.log(`  ${symbol} at ${host}: no answer (${told(e)}; ${HIDDEN})`); }
     }
     // The same question through the reader the batch jobs use (it waits and asks again on HTTP 429): the daily
     // closes and the newest minute bar as GitHub's machine is given them. Set beside the booked closes above,
     // this tells whether the source itself has the real closes while the Monitor's server is handed old ones.
     const syms = ["^GSPC", "^IXIC", "ES=F", "CL=F", "USDJPY=X", "AAPL", "^GDAXI", "^STOXX50E", "^FCHI", "^SSMI", "^FTSE", "^MXX", "^BVSP"];
-    const daily = await spark(syms, "5d", "1d"), minute = await spark(syms, "1d", "1m");
-    console.log("  through the jobs' reader (daily closes, newest last; then the newest minute bar):");
+    // the reader says each failed batch with its message on the console: counted here instead
+    let failedBatches = 0; const warn = console.warn; console.warn = () => { failedBatches++; };
+    let daily: Awaited<ReturnType<typeof spark>>, minute: Awaited<ReturnType<typeof spark>>;
+    try { daily = await spark(syms, "5d", "1d"); minute = await spark(syms, "1d", "1m"); } finally { console.warn = warn; }
+    console.log(`  through the jobs' reader (daily closes, newest last; then the newest minute bar)${failedBatches ? `; ${failedBatches} batch(es) of up to 20 names failed (${HIDDEN})` : ""}:`);
     for (const sym of syms) {
       const d = daily[sym], m = minute[sym];
       const bars = d ? d.timestamp.map((t, k) => ({ t, c: d.close[k] })).filter((x) => x.c != null).slice(-3).map((x) => `${utc(new Date(x.t * 1000).toISOString())} ${x.c}`).join("; ") : "no answer";
@@ -166,7 +224,7 @@ async function main(): Promise<void> {
       const by = (c: string) => [...large.values()].filter((x) => x === c).length, lk = rows.filter((r) => r.status === "found" || r.status === "not_found"), done = new Set(lk.map((r) => r.symbol)), looked = lk.length, spent = lk.reduce((a, r) => a + (r.cost_usd ?? 0), 0);
       console.log(`  large companies on the Monitor's lists: ${large.size} (United States ${by("USD")}, Tokyo ${by("JPY")}, Seoul ${by("KRW")}, Hong Kong ${by("HKD")}, Shanghai ${by("CNY")}); companies with at least one move looked up: ${done.size}`);
       if (looked && done.size) console.log(`  so far a finished look-up has cost USD ${(spent / looked).toFixed(2)} and a company looked up has ${(looked / done.size).toFixed(1)} finished marks on average: USD ${(spent / done.size).toFixed(2)} a company`);
-    } catch (e) { console.log(`  large companies: could not be counted (${e instanceof Error ? e.message : String(e)})`); }
+    } catch (e) { console.log(`  large companies: could not be counted (${told(e)}; ${HIDDEN})`); }
     const syms = new Map<string, string[]>();
     for (const r of rows) { const a = syms.get(r.symbol) ?? []; a.push(r.status); syms.set(r.symbol, a); }
     for (const [s, st] of [...syms].sort()) console.log(`  ${s}: ${st.length} moves; ${["found", "not_found", "queued", "error"].filter((k) => st.includes(k)).map((k) => `${st.filter((x) => x === k).length} ${k}`).join(", ")}`);
@@ -201,7 +259,7 @@ async function main(): Promise<void> {
       const p = await instrumentPage({ db: sb, dailyBars: async () => { throw new Error("not asked from here"); } }, symbol, def, null);
       const i = p.instrument, f = p.feed, inTable = !!(await tableRow(sb, symbol));
       console.log(`  ${symbol}: instrument ${i ? "present" : "MISSING"}; units ${i.units}; ${i.official ? "official, " : ""}source ${i.source}; as of ${i.asOfKind ?? "–"} ${i.asOf ?? "–"}; last ${i.last ?? "–"}; ${inTable ? "the market table's row" : "NOT in the market table"}; ${i.history.n} stored closes (${i.history.from ?? "–"} to ${i.history.to ?? "–"})`);
-      console.log(`    events ${i.events.rows.length} (${i.events.ccys.join(" and ") || "no currency"})${i.events.error ? `, error: ${i.events.error}` : ""}; headlines ${f.news.length}, alerts ${f.alerts.length}, feed rows ${f.news.length + f.alerts.length}${f.error ? `, error: ${f.error}` : ""}; matched by: ${i.matched.join(", ") || "no words"}`);
+      console.log(`    events ${i.events.rows.length} (${i.events.ccys.join(" and ") || "no currency"})${i.events.error ? `, error (${HIDDEN})` : ""}; headlines ${f.news.length}, alerts ${f.alerts.length}, feed rows ${f.news.length + f.alerts.length}${f.error ? `, error (${HIDDEN})` : ""}; matched by: ${i.matched.join(", ") || "no words"}`);
       // B-27 (I-6): a future's record of contracts, as its page names them (the contract, its last roll, since when)
       const fu = i.futures;
       if (fu) console.log(`    futures: on ${fu.contract ?? "–"} (${fu.month ?? "–"}, expires ${fu.expires ?? "–"}), session ${fu.seen ?? "–"}; last roll ${fu.lastRoll ? `${fu.lastRoll.d} from ${fu.lastRoll.from ?? "a contract no longer listed"} to ${fu.lastRoll.to}, change of contract ${fu.lastRoll.step == null ? "not measured" : `${fu.lastRoll.step.toFixed(2)}%`}` : "none"}; record from ${fu.knownFrom ?? "–"}; ${i.rollsOut ?? 0} roll(s) left out of its volatility and largest moves`);
@@ -209,11 +267,11 @@ async function main(): Promise<void> {
       if (i.matched.length) {
         // whether the live database takes the headline pattern, or the route falls back to plain parts of the title
         const r = await headlineQuery(sb, i.matched, new Date(now - f.days * 86400e3).toISOString(), "pattern");
-        console.log(`    the headline pattern: ${r.error ? `REFUSED (${r.error.message}); the route asks by plain parts instead` : `accepted, ${(r.data ?? []).length} rows before the page's own rule`}`);
+        console.log(`    the headline pattern: ${r.error ? `REFUSED (${told(r.error)}; ${HIDDEN}); the route asks by plain parts instead` : `accepted, ${(r.data ?? []).length} rows before the page's own rule`}`);
       }
     }
     const f = await feedFor(sb, "7203.T");
-    console.log(`  7203.T (a stock's NEWS only; its statements are not asked for here): headlines ${f.news.length}, alerts ${f.alerts.length}, feed rows ${f.news.length + f.alerts.length}${f.error ? `, error: ${f.error}` : ""}`);
+    console.log(`  7203.T (a stock's NEWS only; its statements are not asked for here): headlines ${f.news.length}, alerts ${f.alerts.length}, feed rows ${f.news.length + f.alerts.length}${f.error ? `, error (${HIDDEN})` : ""}`);
   });
 
   // A results date's mark by the shape of Yahoo's answer (A-37, RM-2; jobs/lib/marks.ts): per list, the stored marks the
@@ -239,7 +297,7 @@ async function main(): Promise<void> {
         const sample = rows.filter((r) => r.idx === idx).slice(0, 100).map((r) => r.symbol), a = await quotes(sample);
         console.log(marksLine(`${idx}, asked now (${Object.keys(a).length} of ${sample.length} answered)`, countShapes(sample.filter((s) => a[s]).map((s) => ({ at: a[s].earningsAt, est: a[s].earningsEst })))));
       }
-    } catch (e) { console.log(`  asked now: the source did not answer: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { console.log(`  asked now: the source did not answer (${told(e)}; ${HIDDEN})`); }
   });
 
   // The week's first hours (supabase/functions/_shared/feedhealth.ts, weekFirstPrint): what the minute job's own pull
@@ -255,18 +313,18 @@ async function main(): Promise<void> {
       if (from > now || now - from > 30 * day) continue;
       const rows = must(await sb.from("job_runs").select("at,ok,detail").eq("job", "tick").gte("at", new Date(from).toISOString()).lt("at", new Date(to).toISOString()).order("at", { ascending: true }).limit(400)) as Array<{ at: string; ok: boolean; detail: string | null }>;
       console.log(`  Sunday ${new Date(s).toISOString().slice(0, 10)}: ${rows.length} runs of the minute job`);
-      for (const r of rows) console.log(`    ${r.at.slice(11, 16)} ${r.ok ? "" : "FAILED "}${(r.detail ?? "").replace(/, table \d+ rows/, "").slice(0, 140)}`);
+      for (const r of rows) console.log(`    ${r.at.slice(11, 16)} ${r.ok ? "" : "FAILED "}${plain(r.detail).replace(/, table \d+ rows/, "")}`);
     }
   });
 
   await part("counts", "counts (numbers only)", async () => {
     for (const [t, what] of [["accounts", "rows in accounts"], ["users", "rows in users"], ["watchlists", "watchlist entries"], ["push_subs", "devices subscribed to notifications"], ["notes", "morning notes"], ["reports", "reports"]] as const) {
       const r = await sb.from(t).select("*", { count: "exact", head: true });
-      console.log(`  ${what}: ${r.error ? `could not be read (${r.error.message})` : r.count}`);
+      console.log(`  ${what}: ${r.error ? `could not be read (${told(r.error)}; ${HIDDEN})` : r.count}`);
     }
     // the welcome email: how many accounts have had it (numbers only, no address)
     const acc = await sb.from("accounts").select("status,welcomed_at,welcome_tries");
-    if (acc.error) console.log(`  welcome email: could not be read (${acc.error.message})`);
+    if (acc.error) console.log(`  welcome email: could not be read (${told(acc.error)}; ${HIDDEN})`);
     else { const rows = (acc.data ?? []) as Array<{ status: string; welcomed_at: string | null; welcome_tries: number | null }>, open = rows.filter((r) => r.status === "active"), had = open.filter((r) => r.welcomed_at), gaveUp = open.filter((r) => !r.welcomed_at && (r.welcome_tries ?? 0) >= 3), last = had.map((r) => r.welcomed_at as string).sort().pop();
       console.log(`  welcome email: ${had.length} of ${open.length} open accounts have had it${last ? ` (the last one ${age(last)})` : ""}; ${open.length - had.length - gaveUp.length} get it at their next sign-in; ${gaveUp.length} given up after three failed sendings`); }
   });
@@ -291,7 +349,7 @@ async function main(): Promise<void> {
     head("the GitHub token: the database asks GitHub to start a workflow");
     try {
       const r = await sb.rpc("monitor_dispatch", { p_workflow: "live-check.yml", p_inputs: { only: "counts" } });
-      if (r.error) console.log(`  could not ask: ${r.error.message}`);
+      if (r.error) console.log(`  could not ask (${told(r.error)}; ${HIDDEN})`);
       else if (r.data == null) console.log("  no GitHub token is stored in the database: nothing was asked (the repository secret NOTE_DISPATCH_TOKEN, then a run of deploy-server)");
       else {
         const asked = Date.now(); let said = false;
@@ -299,12 +357,12 @@ async function main(): Promise<void> {
           await new Promise((res) => setTimeout(res, 5000));
           const st = await sb.rpc("monitor_dispatch_status");
           const row = ((st.data ?? []) as Array<{ at: string; workflow: string; status: number | null; answer: string | null }>).find((x) => x.workflow === "live-check.yml" && Date.parse(x.at) >= asked - 60000);
-          if (st.error) { console.log(`  asked, but the answer could not be read: ${st.error.message}`); said = true; }
-          else if (row && row.status != null) { console.log(`  GitHub answered ${row.status} after ${Math.round((Date.now() - asked) / 1000)} s: ${row.status === 204 ? "accepted. The token stored in the database starts this repository's workflows" : row.status === 401 ? "the token is wrong or has expired" : row.status === 403 || row.status === 404 ? "the token may not start workflows of this repository (it needs Actions: Read and write on this repository)" : (row.answer ?? "").slice(0, 160)}`); said = true; }
+          if (st.error) { console.log(`  asked, but the answer could not be read (${told(st.error)}; ${HIDDEN})`); said = true; }
+          else if (row && row.status != null) { console.log(`  GitHub answered ${row.status} after ${Math.round((Date.now() - asked) / 1000)} s: ${row.status === 204 ? "accepted. The token stored in the database starts this repository's workflows" : row.status === 401 ? "the token is wrong or has expired" : row.status === 403 || row.status === 404 ? "the token may not start workflows of this repository (it needs Actions: Read and write on this repository)" : "GitHub's answer is kept in the database; not printed: this log is public"}`); said = true; }
         }
         if (!said) console.log("  asked, but GitHub's answer had not arrived after 40 s");
       }
-    } catch (e) { console.log(`  could not be done: ${e instanceof Error ? e.message : String(e)}`); }
+    } catch (e) { console.log(`  could not be done (${told(e)}; ${HIDDEN})`); }
   }
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch((e) => { console.error(`the live check stopped (${told(e)}; ${HIDDEN})`); process.exit(1); });
