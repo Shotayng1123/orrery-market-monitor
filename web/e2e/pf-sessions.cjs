@@ -7,11 +7,18 @@
 // text (C3); a phone an iPhone 13 (P2) and an SE (P1), once with a wide font forced.
 //   [1] a computer: the line for a Tokyo and a New York name at ten set clocks; nothing of the ticket cut
 //   [2] a computer, Tokyo's holiday: SEND can be pressed; the accepted order, ORDERS and the order's own page say the
-//       ticket's sentence; cancelled, the line goes; an order sent in a session has none
+//       ticket's sentence; cancelled, the line goes; an order sent in a session has none; a SEND whose answer is lost
+//       and is pressed again shows the accepted order with its sentence too (one order)
 //   [3] a stand-in server of before this step: the ticket says the line is not on the server yet, SEND still places,
 //       ORDERS reads as before; a server of before orders draws no such row
 //   [4] a phone: the same line under the size, the accepted order, Orders and the order's page; nothing cut, no
 //       sideways scroll, the preview line first
+//   [5] the checks of 30 Nov 2026 on this step, a computer and a phone: an order accepted in Tokyo's lunch break says
+//       what it waits for until 12:30 JST and not after it (the sentence was kept as text and stood on); the ticket's
+//       line turns with it
+// In Tokyo an order that takes part fills on no first bar of a session and starts on the next (the plan's V-3 addition 2
+// and V-24), so a Tokyo sentence that names a session to come says so: after the lunch break "the 12:31 bar, not the
+// 12:30 bar"; after an open "the bar after the session's first", whose minute no source read gives, said in words.
 // Run from web/:  node e2e/run.cjs pf-sessions   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), path = require("path");
@@ -25,20 +32,22 @@ const word = (name) => { const m = new RegExp(`export const ${name} = "((?:[^"\\
 const NOT_ON_SERVER = word("FILL_NOT_ON_SERVER"), OLD_NOTE = word("TICKET_NOTE");
 const NEXT = "from the next 1-minute bar";
 const HOLIDAY = "2026-11-23T01:00:00Z";   // Mon 23 Nov 2026, 10:00 JST: Labour Thanksgiving Day; Sunday 20:00 in New York
-const TK_HOLIDAY = "Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST";
+const AFTER_OPEN = " · an order can start to fill on the bar after the session's first (which minute that is is not known)", AFTER_LUNCH = " · an order can start to fill on the 12:31 bar, not on the 12:30 bar";
+const TK_HOLIDAY = `Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST${AFTER_OPEN}`;
+const TK_LUNCH = `Tokyo is in its lunch break: from the afternoon session, 12:30 JST${AFTER_LUNCH}`;
 const TK_UNKNOWN = "After 15:24 JST Tokyo's one-minute bars showed no volume on the days read (Yahoo Finance, unofficial), and the exchange's rule for the minutes before its 15:30 closing auction has not been read: whether an order can start to fill today is not known.";
 // the page's clock, and what the line says for a Tokyo name (7203.T) and a New York name (NVDA); `now`: in a session
 const CLOCKS = [
   ["Tue 24 Nov, 10:30 JST (Tokyo open; Monday 20:30 in New York)", "2026-11-24T01:30:00Z", [NEXT, true], ["New York is closed: from Tue 24 Nov's opening auction, 09:30 ET", false]],
-  ["Tue 24 Nov, 11:40 JST (Tokyo's lunch break)", "2026-11-24T02:40:00Z", ["Tokyo is in its lunch break: from the afternoon session, 12:30 JST", false], null],
+  ["Tue 24 Nov, 11:40 JST (Tokyo's lunch break)", "2026-11-24T02:40:00Z", [TK_LUNCH, false], null],
   ["Tue 24 Nov, 12:40 JST (Tokyo's afternoon)", "2026-11-24T03:40:00Z", [NEXT, true], null],
   ["Tue 24 Nov, 15:26 JST (Tokyo's last minutes)", "2026-11-24T06:26:00Z", [TK_UNKNOWN, false], null],
-  ["Tue 24 Nov, 10:00 ET (New York open; Wednesday 00:00 in Tokyo)", "2026-11-24T15:00:00Z", ["Tokyo is closed: from Wed 25 Nov's opening auction, 09:00 JST", false], [NEXT, true]],
-  ["Sun 22 Nov, 14:00 JST (a weekend)", "2026-11-22T05:00:00Z", ["Tokyo is closed (weekend): from Tue 24 Nov's opening auction, 09:00 JST", false], ["New York is closed (weekend): from Mon 23 Nov's opening auction, 09:30 ET", false]],
+  ["Tue 24 Nov, 10:00 ET (New York open; Wednesday 00:00 in Tokyo)", "2026-11-24T15:00:00Z", [`Tokyo is closed: from Wed 25 Nov's opening auction, 09:00 JST${AFTER_OPEN}`, false], [NEXT, true]],
+  ["Sun 22 Nov, 14:00 JST (a weekend)", "2026-11-22T05:00:00Z", [`Tokyo is closed (weekend): from Tue 24 Nov's opening auction, 09:00 JST${AFTER_OPEN}`, false], ["New York is closed (weekend): from Mon 23 Nov's opening auction, 09:30 ET", false]],
   ["Mon 23 Nov, 10:00 JST (Tokyo's holiday)", HOLIDAY, [TK_HOLIDAY, false], ["New York is closed (weekend): from Mon 23 Nov's opening auction, 09:30 ET", false]],
   ["Wed 25 Nov, 16:30 ET (before Thanksgiving and New York's half day)", "2026-11-25T21:30:00Z", null, ["New York is closed: from Fri 27 Nov's opening auction, 09:30 ET · that day closes early, 13:00 ET (half day)", false]],
   ["Fri 27 Nov, 12:30 ET (New York's half day, in session)", "2026-11-27T17:30:00Z", null, [`${NEXT} · New York closes early today, 13:00 ET (half day)`, true]],
-  ["Fri 27 Nov, 13:30 ET (after New York's early close)", "2026-11-27T18:30:00Z", ["Tokyo is closed (weekend): from Mon 30 Nov's opening auction, 09:00 JST", false], ["New York is closed (early close, 13:00 ET): from Mon 30 Nov's opening auction, 09:30 ET", false]],
+  ["Fri 27 Nov, 13:30 ET (after New York's early close)", "2026-11-27T18:30:00Z", [`Tokyo is closed (weekend): from Mon 30 Nov's opening auction, 09:00 JST${AFTER_OPEN}`, false], ["New York is closed (early close, 13:00 ET): from Mon 30 Nov's opening auction, 09:30 ET", false]],
 ];
 
 async function open(b, { phone = null, ls = {}, now, size = null } = {}) {
@@ -116,6 +125,21 @@ const kept = (p, book = 1) => p.evaluate((id) => { const s = JSON.parse(localSto
     await ctx.close();
   }
   {
+    // a SEND whose answer is lost on its way back, pressed again: the same order, accepted, with what it waits for (P23-1
+    // of the checks of 30 Nov 2026: the earlier order came back without its market, and read a bare "working")
+    const { ctx, p, errs } = await open(b, { now: HOLIDAY });
+    try {
+      await ticket(p, 1, "7203.T"); await shares(p, "500");
+      await p.evaluate(() => localStorage.setItem("om_mock_pf_refuse", "lost"));
+      await p.click("#pf-t-send"); await p.waitForSelector("#pf-t-msg", { timeout: 15000 }); const lost = await text(p, "#pf-t-msg"), k1 = await kept(p);
+      await p.evaluate(() => localStorage.removeItem("om_mock_pf_refuse"));
+      await p.click("#pf-t-send"); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p);
+      const acc = await text(p, "#pf-t-accepted"), waits = await text(p, "#pf-t-waits");
+      ck(`C1: SEND with its answer lost ("${(lost ?? "").slice(0, 60)}…"), pressed again: one order (${await kept(p)}), "${acc}", and under it "${waits}"`, /^No answer from the server: the order may have been placed/.test(lost ?? "") && k1 === "1:7203.T:accepted" && (await kept(p)) === "1:7203.T:accepted" && /· working$/.test(acc ?? "") && waits === TK_HOLIDAY && errs.length === 0, { lost, k1, acc, waits, errs });
+    } catch (e) { ck("C1: the retry after a lost answer ran to its end", false, String(e).slice(0, 400)); }
+    await ctx.close();
+  }
+  {
     // in a session: no sentence beside "working", and no line over the lists
     const { ctx, p, errs } = await open(b, { now: "2026-11-24T01:30:00Z" });
     try {
@@ -181,6 +205,27 @@ const kept = (p, book = 1) => p.evaluate((id) => { const s = JSON.parse(localSto
     } catch (e) { ck(`${L}: the flow on Tokyo's holiday ran to its end`, false, String(e).slice(0, 400)); }
     await ctx.close();
   }
+
+  console.log("\n[5] an order accepted in Tokyo's lunch break: its sentence holds until 12:30 JST and goes then");
+  // the page's clock starts at 12:29:30 JST and runs on: both pages are opened, then each is watched across 12:30
+  const jst = (p) => p.evaluate(() => new Date(Date.now() + 9 * 36e5).toISOString().slice(11, 19));
+  await Promise.all([[null, "C1"], ["P2", "P2"]].map(async ([ph, L]) => {
+    const { ctx, p, errs } = await open(b, { phone: ph, now: "2026-11-24T03:29:30Z" });
+    try {
+      await ticket(p, 1, "7203.T"); await shares(p, "300");
+      if (ph) await p.locator("#pf-t-send").tap(); else await p.click("#pf-t-send");
+      await p.waitForSelector("#pf-t-done", { timeout: 15000 });
+      const t0 = await jst(p), w0 = await text(p, "#pf-t-waits"), s0 = (await line(p))?.words;
+      // gone within the first seconds of 12:30 (the page draws again at the moment the sentence names), not a minute on
+      const gone = await p.waitForFunction(() => !document.querySelector("#pf-t-waits") && new Date(Date.now() + 9 * 36e5).toISOString().slice(11, 19) < "12:30:10", null, { timeout: 45000 }).then(() => true, () => false);
+      const t1 = await jst(p);
+      await p.waitForFunction(() => /^from the next 1-minute bar/.test(document.querySelector("#pf-t-fill")?.innerText ?? ""), null, { timeout: 8000 }).catch(() => undefined);
+      const s1 = await line(p), acc = await text(p, "#pf-t-accepted"), f = await fit(p, "#pf-ticket");
+      ck(`${L}: accepted at ${t0} JST the order says "${w0}" (the ticket's line the same); at ${t1} JST it says no more than "${acc}", and the ticket's line reads "${s1?.words}"; nothing cut`,
+        t0 < "12:30:00" && w0 === TK_LUNCH && s0 === TK_LUNCH && gone && t1 >= "12:30:00" && /^Accepted 24 Nov 2026 11:29:\d\d SGT \(12:29:\d\d JST\) · working$/.test(acc ?? "") && !!s1 && s1.words === NEXT && !s1.warn && fits(f) && errs.length === 0, { t0, w0, s0, gone, t1, s1, acc, f, errs });
+    } catch (e) { ck(`${L}: the order accepted in the lunch break ran to its end`, false, String(e).slice(0, 400)); }
+    await ctx.close();
+  }));
 
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed");

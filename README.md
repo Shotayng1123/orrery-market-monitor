@@ -160,7 +160,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,702 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), P-2.3a's `pf-sessions` (60)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,705 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -382,13 +382,19 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   (measured, a second or more), and after that a press there cancels the order standing there and no other.
   `pf-sessions` (P-2.3a, 30 Nov 2026, the stand-in preview account): the ticket's START line for a Tokyo name
   (7203.T) and a New York name (NVDA) with the page's clock set in and out of each session: Tokyo open, its lunch
-  break ("Tokyo is in its lunch break: from the afternoon session, 12:30 JST"), its afternoon, its last minutes (what is
-  not known, in words), New York open, a weekend, Tokyo's holiday of Mon 23 Nov 2026 ("Tokyo is closed (holiday): from
-  Tue 24 Nov's opening auction, 09:00 JST"), the eve of Thanksgiving, and New York's half day of Fri 27 Nov 2026 in
+  break ("Tokyo is in its lunch break: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31
+  bar, not on the 12:30 bar"), its afternoon, its last minutes (what is not known, in words), New York open, a weekend,
+  Tokyo's holiday of Mon 23 Nov 2026 ("Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST · an
+  order can start to fill on the bar after the session's first (which minute that is is not known)"), the eve of
+  Thanksgiving, and New York's half day of Fri 27 Nov 2026 in
   session and after its 13:00 ET close; in the warning colour whenever the market is not in a session, SEND still to
   be pressed, nothing cut. An order sent on Tokyo's holiday says the ticket's sentence when it is accepted, over the
   lists of ORDERS (one line for each market with a working order) and on its own page; cancelled, its line goes; an
-  order sent in a session has none. A stand-in server of before this step: the ticket says the line is not on the
+  order sent in a session has none. A SEND whose answer is lost and is pressed again shows the one order accepted, with
+  the same sentence; an order accepted at 12:29:30 JST, in Tokyo's lunch break, says what it waits for until 12:30 and
+  no longer in the first seconds after it, when the ticket's own line reads "from the next 1-minute bar" (a computer
+  and an iPhone 13: the two findings of this step's checks of 30 Nov 2026). A stand-in server of before this step: the
+  ticket says the line is not on the
   server yet, SEND still places, ORDERS reads as before; one of before orders draws no such row. On a computer at C1
   and XL, on an iPhone 13 and an SE, once with a wide font: no sideways scroll, the preview line first.
   `source-lines` (round 3b, the designer's B.0.3 and B.1): every panel head's source line drawn whole or in its short
@@ -427,10 +433,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,702 checks of P-2.1, the Home Screen
+  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,705 checks of P-2.1, the Home Screen
   frame, slice 11, W-1, P-2.2 and P-2.3a together is not timed in one run: GitHub runs every suite in both placements (since
   slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
-  `phone-frame` takes 120 to 129 s, slice 11's new suite, `tour`, 85 to 88 s, P-2.2's, `pf-orders`, 70 to 73 s, and P-2.3a's, `pf-sessions`, about 100 s; the
+  `phone-frame` takes 120 to 129 s, slice 11's new suite, `tour`, 85 to 88 s, P-2.2's, `pf-orders`, 70 to 73 s, and P-2.3a's, `pf-sessions`, 136 to 138 s; the
   whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
@@ -1117,28 +1123,36 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   cancelled; fills on the market's own one-minute bars, the columns they bring, amending an order and the log's CSV
   come with later steps. A book holds at most 500 orders until the log is read in pages (the engineer's number). The
   pre-trade checks are not built: an order in the opposite direction of a working one is accepted.
-- **When an order can start to fill** (P-2.3a, 30 Nov 2026; `calendar.ts` `fillFrom`; no migration). Under the
-  ticket's size, START says it in one sentence the server makes at each read: "from the next 1-minute bar" in a
-  session; "Tokyo is in its lunch break: from the afternoon session, 12:30 JST"; "Tokyo is closed (holiday): from Tue
-  24 Nov's opening auction, 09:00 JST" (a weekend and a plain close likewise); on New York's half days "from the next
-  1-minute bar · New York closes early today, 13:00 ET (half day)" and, after 13:00 ET, "New York is closed (early
-  close, 13:00 ET): from Mon 30 Nov's opening auction, 09:30 ET". Outside a session the sentence is in the warning
-  colour and SEND can still be pressed. An order accepted while its market is shut repeats the sentence under
-  "Accepted … · working"; ORDERS has one line over its lists for each market with a working order that is not in a
-  session ("1 working order in Tokyo · Tokyo is closed (holiday): …"), and the order's own page the same sentence.
-  Each time has its source: Tokyo's 09:00–11:30 and 12:30–15:30 JST from JPX's page, New York's 13:00 ET early closes
-  from NYSE's table for 2026–2028 (27 Nov and 24 Dec 2026, 26 Nov 2027, 3 Jul and 24 Nov 2028; none on 24 Dec 2027, a
-  holiday), both read by the probe `pf_rules` on 20 Nov 2026; New York's 09:30–16:00 ET is the session Yahoo
-  Finance's own bars declare; holidays are the rows of `sessions_cal`. **What is not known is said, never dated**: from
-  15:24 JST, since Tokyo's one-minute bars showed no volume after 15:24 on the days read and JPX's rule for the minutes
-  before its 15:30 closing auction has not been read; for any day after the holiday rows end (31 Dec 2027: "The holiday
-  calendar is not held for 2028: when an order can start to fill is not known."); and when the rows cannot be read.
-  The order type is the one that exists, an order that takes part in the market's one-minute bars; Limit, At the open
-  and At the close, with the auctions' cut-offs, are the next step (P-2.3b). Nothing fills yet. A server of before
-  this step sends no such sentence: the ticket then says "When an order can start to fill is not on the Monitor's
-  server yet: it comes with the server's next update.", and ORDERS reads "working" as before. Since this step a route
-  that fails for a reason of the server's own answers fixed words ("the Monitor's server met an error of its own and
-  could not answer"), never the failure's own message (P22-F2b).
+- **When an order can start to fill** (P-2.3a, 30 Nov 2026; `calendar.ts` `fillFrom`; no migration). Under the ticket's
+  size, START says it in one sentence the server makes at each read: "from the next 1-minute bar" in a session; "Tokyo
+  is in its lunch break: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31 bar, not on
+  the 12:30 bar"; "Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST · an order can start to fill
+  on the bar after the session's first (which minute that is is not known)" (a weekend and a plain close likewise); on
+  New York's half days "from the next 1-minute bar · New York closes early today, 13:00 ET (half day)" and, after 13:00
+  ET, "New York is closed (early close, 13:00 ET): from Mon 30 Nov's opening auction, 09:30 ET". Outside a session the
+  sentence is in the warning colour and SEND can still be pressed. An order accepted while its market is shut repeats
+  the sentence under "Accepted … · working", also when SEND is pressed a second time or again after a lost answer, and
+  until the moment the sentence names: the ticket is drawn again then, and the sentence goes; ORDERS has one line over
+  its lists for each market with a working order that is not in a session ("1 working order in Tokyo · Tokyo is closed
+  (holiday): …"), and the order's own page the same sentence. Each time has its source: Tokyo's 09:00–11:30 and
+  12:30–15:30 JST from JPX's page, New York's 13:00 ET early closes from NYSE's table for 2026–2028 (27 Nov and 24 Dec
+  2026, 26 Nov 2027, 3 Jul and 24 Nov 2028; none on 24 Dec 2027, a holiday), both read by the probe `pf_rules` on 20
+  Nov 2026; New York's 09:30–16:00 ET is the session Yahoo Finance's own bars declare; holidays are the rows of
+  `sessions_cal`. In Tokyo an order that takes part fills on no first bar of a session and starts on the next (the PMs'
+  rule of 21 Nov 2026: the 12:30 bar holds the lunch break's auction, five times the next ten bars or more on 19, 19,
+  19 and 15 of the 19 sessions the probe `pf_yahoo_hist` read for four names, so an order resting over the break fills
+  from 12:31); the plan has no such rule for New York. **What is not known is said, never dated**: which minute the bar
+  after Tokyo's first is at an open (the first one-minute bar read was stamped 09:00, with volume 0, on 16 Nov and in
+  the session of 24 Nov 2026, and 09:05 on 17 to 20 Nov), so that sentence names no minute; from 15:24 JST, since
+  Tokyo's one-minute bars showed no volume after 15:24 on the days read and JPX's rule for the minutes before its 15:30
+  closing auction has not been read; for any day after the holiday rows end (31 Dec 2027: "The holiday calendar is not
+  held for 2028: when an order can start to fill is not known."); and when the rows cannot be read. The order type is
+  the one that exists, an order that takes part in the market's one-minute bars; Limit, At the open and At the close,
+  with the auctions' cut-offs, are the next step (P-2.3b). Nothing fills yet. A server of before this step sends no
+  such sentence: the ticket then says "When an order can start to fill is not on the Monitor's server yet: it comes
+  with the server's next update.", and ORDERS reads "working" as before. Since this step a route that fails for a
+  reason of the server's own answers fixed words ("the Monitor's server met an error of its own and could not answer"),
+  never the failure's own message (P22-F2b).
 - **Notes held.** A book holds at most 500 notes (a removed one counts); from 450 a line under the box says how many
   are left ("50 notes left: every note is kept"). Raising the bound waits for the notes to be read in pages (PM A asks
   for 5,000, PM B for 2,500).

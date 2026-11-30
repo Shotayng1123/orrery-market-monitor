@@ -108,6 +108,15 @@ export function venueNow(venue: Venue, now: Date, hol: Holidays): { state: "open
 //   New York 09:30–16:00 ET: the session Yahoo's own bars declare (pf_yahoo's log l.86, l.113), the Monitor's table;
 //   New York's early closes at 13:00 ET: NYSE's table for 2026–2028 (pf_rules' log l.24–26), handed in as `early`;
 //   holidays: the rows of `sessions_cal`, handed in, as far as they reach (`through`): past it nothing is named.
+//   Tokyo's first bars: an order that takes part fills on no first bar of a Tokyo session and starts on the next (the
+//     PMs' answers of 21 Nov 2026; the plan's V-3 addition 2 for the open, and V-24 for the 12:30 bar, which holds the
+//     lunch break's auction: pf_yahoo_hist's log l.63–84 and l.98–119, "an order resting over the break fills from
+//     12:31"). So a Tokyo sentence that names a session to come says so (the check of 30 Nov 2026: "from … opening
+//     auction, 09:00 JST" alone named a minute the rule leaves out). The plan has no such rule for New York.
+// Not known: which minute the bar after Tokyo's first is. The first bar read was stamped 09:00, with volume 0, on 16 Nov
+// and in the session of 24 Nov, and 09:05 on 17 to 20 Nov (pf_yahoo's log l.101–105; pf_yahoo_tokyo_tue24's l.35–43; the
+// plan's §3.1b: whether 09:00 to 09:04 are later merged is not answered): the sentence says the rule and that the
+// minute is not known, and names none.
 // Not known: whether an order can fill in Tokyo's last minutes. The one-minute bars read had volume to 15:24 JST and
 // none after (pf_yahoo's log l.101–105), and JPX's rule for the order period before its 15:30 closing auction has not
 // been read (the plan's §2.2): from 15:24 the line says so. The cut-offs of the open and the close auctions belong to
@@ -116,15 +125,21 @@ export const VENUE_CLOCK: Record<Venue, string> = { TSE: "JST", NYSE: "ET" };
 /** The last minute of Tokyo's day whose one-minute bar the probes saw with volume (15:24 JST). */
 export const TSE_LAST_BAR = 924;
 const hhmm = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+/** Whether an order that takes part leaves a session's first bar out and starts on the bar after it (Tokyo: above). */
+export const SKIPS_FIRST_BAR: Record<Venue, boolean> = { TSE: true, NYSE: false };
 /** `state`: the venue now ("open" also in a session's last minute and in Tokyo's last minutes); `now`: in a session, with
- *  its next one-minute bar inside it; `at`: the moment the first bar or session an order accepted now can fill in begins,
- *  null where it is not known; `words`: the sentence the page shows. */
+ *  its next one-minute bar inside it; `at`: in a session the start of the next minute; out of one, the start of the
+ *  session the sentence names, which is the moment the sentence holds to (a page stops showing it then) and not the bar
+ *  an order first fills on (in Tokyo the bar after the session's first); null where it is not known; `words`: the
+ *  sentence the page shows. */
 export interface FillFrom { state: "open" | "break" | "closed" | "weekend" | "holiday" | "unknown"; now: boolean; at: string | null; words: string }
 const NOT_KNOWN = "when an order can start to fill is not known.";
 export function fillFrom(venue: Venue, now: Date, hol: Holidays): FillFrom {
   const name = VENUE_NAME[venue], z = VENUE_CLOCK[venue], segs = SEGMENTS[venue], p = parts(VENUE_TZ[venue], now), ymd = `${p.year}-${p.month}-${p.day}`, min = Number(p.hour) * 60 + Number(p.minute);
   const unknown = (why: string): FillFrom => ({ state: "unknown", now: false, at: null, words: `${why}: ${NOT_KNOWN}` });
   if (hol.through === null) return unknown("The holiday calendar could not be read");
+  // Tokyo's words after a session to come: the bar after its first, with its minute where the plan gives one (12:31)
+  const after = (first: number, known: boolean): string => !SKIPS_FIRST_BAR[venue] ? "" : known ? ` · an order can start to fill on the ${hhmm(first + 1)} bar, not on the ${hhmm(first)} bar` : " · an order can start to fill on the bar after the session's first (which minute that is is not known)";
   const past = (d: string): boolean => hol.through != null && d > hol.through, notHeld = (d: string): string => `The holiday calendar is not held for ${d.slice(0, 4)}`;
   if (past(ymd)) return unknown(notHeld(ymd));
   const earlyOf = (d: string): number | undefined => hol.early?.[venue]?.[d], half = (d: string): string => `${hhmm(earlyOf(d)!)} ${z} (half day)`;
@@ -141,13 +156,13 @@ export function fillFrom(venue: Venue, now: Date, hol: Holidays): FillFrom {
     else { state = "closed"; lead = `${name} is closed${earlyOf(ymd) != null ? ` (early close, ${hhmm(end)} ${z})` : ""}`; }
     // later today: the day's first session (not yet open), or the afternoon's
     const j = open.findIndex(([a]) => a > min);
-    if (j > 0) return { state, now: false, at: new Date(venueAt(venue, ymd, open[j][0])).toISOString(), words: `${lead}: from the afternoon session, ${hhmm(open[j][0])} ${z}` };
-    if (j === 0) return { state, now: false, at: new Date(venueAt(venue, ymd, open[0][0])).toISOString(), words: `${lead}: from ${DAYS[weekday(ymd)]} ${dm(ymd)}'s opening auction, ${hhmm(open[0][0])} ${z}${earlyOf(ymd) != null ? ` · that day closes early, ${half(ymd)}` : ""}` };
+    if (j > 0) return { state, now: false, at: new Date(venueAt(venue, ymd, open[j][0])).toISOString(), words: `${lead}: from the afternoon session, ${hhmm(open[j][0])} ${z}${after(open[j][0], true)}` };
+    if (j === 0) return { state, now: false, at: new Date(venueAt(venue, ymd, open[0][0])).toISOString(), words: `${lead}: from ${DAYS[weekday(ymd)]} ${dm(ymd)}'s opening auction, ${hhmm(open[0][0])} ${z}${after(open[0][0], false)}${earlyOf(ymd) != null ? ` · that day closes early, ${half(ymd)}` : ""}` };
   }
   // the next day the venue trades, as far as the holiday rows reach
   for (let d = addDays(ymd, 1), k = 0; k < 14; k++, d = addDays(d, 1)) {
     if (past(d)) return { state, now: false, at: null, words: `${lead}. ${notHeld(d)}: ${NOT_KNOWN}` };
-    if (tradesOn(venue, d, hol)) return { state, now: false, at: new Date(venueAt(venue, d, segs[0][0])).toISOString(), words: `${lead}: from ${DAYS[weekday(d)]} ${dm(d)}'s opening auction, ${hhmm(segs[0][0])} ${z}${earlyOf(d) != null ? ` · that day closes early, ${half(d)}` : ""}` };
+    if (tradesOn(venue, d, hol)) return { state, now: false, at: new Date(venueAt(venue, d, segs[0][0])).toISOString(), words: `${lead}: from ${DAYS[weekday(d)]} ${dm(d)}'s opening auction, ${hhmm(segs[0][0])} ${z}${after(segs[0][0], false)}${earlyOf(d) != null ? ` · that day closes early, ${half(d)}` : ""}` };
   }
   return { state, now: false, at: null, words: `${lead}. No session in the next 14 days of the holiday calendar: ${NOT_KNOWN}` };
 }

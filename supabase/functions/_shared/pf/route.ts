@@ -229,7 +229,8 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
           // the same ticket again is its order; a ticket changed since (its first answer lost on the way) is not the
           // same press: nothing is placed, and the page is told what that id placed, so it announces no other order
           const o = before.order, same = before.bookId === id && o.symbol === symbol && o.side === side && o.by === by && o.value === value;
-          return same ? ok({ order: o }) : no(400, placedBefore(orderWords(o)), { placed: { id: before.bookId, order: o } });
+          // (with what its market says of it now, as the first answer had: a retry after a lost answer is the one the page shows)
+          return same ? ok({ order: o, markets: await marketsOf(deps, [o], now) }) : no(400, placedBefore(orderWords(o)), { placed: { id: before.bookId, order: o } });
         }
         const book = await store.get(account, id);
         if (!book) return no(404, NO_SUCH);

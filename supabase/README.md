@@ -541,7 +541,8 @@ tables, and the orders' two.
   it writes nothing and calls no function of the store but `pf_get`'s. Since P-2.3a (30 Nov 2026) its answer carries
   `fill`, when an order sent now can start to fill (`_shared/pf/calendar.ts` `fillFrom`: the venue's sessions, the
   holiday rows of `sessions_cal` as far as they reach and New York's early closes; what is not known in words), and
-  the answers of `pf_order` and `pf_orders` carry `markets`, the same for each venue with a working order in them; a
+  the answers of `pf_order` and `pf_orders` carry `markets`, the same for each venue with a working order in them (a
+  second press of SEND, answered with the order its request id placed, carries it too); a
   page of before reads neither and loses nothing. No migration. A route's last catch answers a store's refusal in its
   own words and anything else with fixed words, never a thrown error's message (P22-F2b). The ranges, steps and refusals are the engine's (`_shared/pf/form.ts`), the same file the
   page's form runs. Nothing in these routes writes a log line: a refusal goes back to the page that asked.
