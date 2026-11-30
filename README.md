@@ -400,7 +400,11 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   view and taking the click; at 1280x720 XL, where it is taller than the room under the header, it is held to that room
   and scrolls inside (L2-1). Since P-2.2 the ticket is taller by SEND, and at the page's very end, where the end of the
   book's page and the footer leave less room than the window, it is held to that room too: its head stays under the
-  header there at all four sizes (before, a ticket as tall as its room was lifted under the header by the page's end).
+  header there at all four sizes (before, a ticket as tall as its room was lifted under the header by the page's end). Since
+  P-2.4a the ticket is taller by three rows (the average's line, the rate, the pace): at 1440x900 XL too it is then
+  taller than the room under the header half-way down the page, is held to it and scrolls inside, its last line coming
+  into view by scrolling it; at 1440x900 and 1280x720 at the text size a page opens with it stands whole in the window,
+  as before.
   `pf-orders` (P-2.2, 24 Nov 2026, the stand-in preview account, the page's clock at Tue 24 Nov 2026, 10:30 JST): on a
   computer at C1 and XL, SEND, the ticket's only filled button, places an order ("Paper order accepted · Buy 1,000
   7203.T" at the foot, the moment of acceptance in SGT with the exchange's own time, New York's own day where it is
@@ -498,7 +502,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   since it goes Back and Forward between tabs (150 to 154 s as every account's
   frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
   88 s as slice 11's new suite, before it opened the frame for both kinds of account), P-2.2's, `pf-orders`, 70 to
-  73 s, and P-2.3a's, `pf-sessions`, 136 to 138 s; the whole run of P-2.1's 55 suites and 3,319 checks,
+  73 s, P-2.3a's, `pf-sessions`, 136 to 138 s, and P-2.4a's, `pf-volume`, 53 to 57 s (three runs as installed beside other
+  work on the machine; 58 s on whole px); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
@@ -1191,8 +1196,8 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   **What is stored.** The daily bars of a name are stored once an order in it is accepted: the ten years the read
   brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
   stored bar is never changed or removed; later reads add the days after the last one held. A ticket that only looks
-  stores nothing. The server asks the source at most once per name in ten minutes, and not at all while the bars
-  held reach the window's last session; no GitHub job reads a name's bars, since a job's log is public. Nothing an
+  stores nothing. The server asks the source at most once per name in ten minutes on one server instance, and not
+  at all while the bars held reach the window's last session; no GitHub job reads a name's bars, since a job's log is public. Nothing an
   answer carries says whether a name's bars are held. **Not known, and said so:** whether a daily bar of a session
   that has ended may count while it is still the feed's newest (the plan's rule was read on futures; no test for
   "settled" is given for a stock's daily volume); the splits of a name whose bars are stored (corporate actions are
