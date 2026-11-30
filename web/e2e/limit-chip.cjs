@@ -12,11 +12,21 @@
 //       (ストップ高, the print in SGT and JST, "since" from the page's one-minute bars, the limits and their base with its
 //       close's date, JPX's credit, the delay, no bid shown), its height a badge's within 0.1 px, the head no taller,
 //       its figures unmoved and the chart as tall
-//   [1b] KEY DATA with the switch on as with it off (the live site's), though the stock answers carry the day's limits
-//       (`limits`) and 7203.T's `lim`: no "Daily limits" row; for 6758.T (limits known) and 7182.T (not known) every
-//       row's words and box, the panel's, the page's height and NEWS's place the same; for 7203.T, whose figures are
-//       the stand-in day's, the same rows; at 1440x900 and 1280x720, scrolling and one-screen, on two phones and in the
-//       classic phone layout at both widths
+//   [1b] KEY DATA's "Daily limits" line on a computer (slice L-3b; the page verifier's B-1 of L-3, check/L3/reverify.md):
+//       for 7203.T (at its limit), 6758.T (a five-digit base) and 7182.T (not known today), at 1440x900 and 1280x720,
+//       scrolling and one-screen, at S, M and XL and in the one-screen layout's smallest window (1179x540): the line's
+//       words (the page's own words for the answer's limits; the base's close and JPX's credit in the row's tooltip);
+//       against the same page with the line hidden, no other label on more lines, every value cell where it is and as
+//       wide (within 0.05 px), no row of live's taller, the line two lines at most; no row of KEY DATA leaves the first
+//       view and as many whole rows in it; NEWS's first headline as whole as without it at 1440x900. Where NEWS's
+//       panel head stands with and without the line is printed (R-3: at 1280x720 it leaves the first view, the
+//       owner's card)
+//   [1c] KEY DATA's "Daily limits" line on a phone's screen (e2e/limit-chip-3.cjs): the phone layout at 320, 375, 390
+//       and 430 px wide, the Home Screen frame at 390x844 and 320x568, and the classic layout at 390 and 320 px, for the
+//       same three names: the line's words with JPX's credit on the line itself (a phone has no tooltip); nothing of
+//       the table outside its card or the screen, and every other row's value cell where it is and as wide as with the
+//       line hidden (R-1: at 320 px a five-digit base widened the table past the screen and cut every value); a tap on
+//       the line opens it whole, the reason's whole sentence and the source with it (R-4), its reach 44 px or more
 //   [2] WATCHLIST with the switch on as with it off, though 7203.T's row carries `lim`: no chip; every row as tall and
 //       every figure on its line, every other row's words and boxes the same; scrolling at 1440x900 (AUTO, S, XL) and
 //       1280x720 (AUTO, L, XL, where the chip took 7203.T's row a line more: R-2), one-screen at both, on two phones and
@@ -27,8 +37,9 @@
 //       nothing cut or sideways, a tap on it opens its card; its reach 44 px and over no figure
 //   [3b] the classic phone layout (the computer's pages on a phone's screen): no chip and nothing of it. At 320x568,
 //       360x640, 375x667 and 390x664, at the limit (10:50 JST) and closed at it (08:50 JST), 7203.T's page with the
-//       switch on is its page with the switch off on the same answers: no chip, no tile grown for one, nothing that
-//       opens its card; every word and every element's box the same, the page as high; and the same rows, panels and
+//       switch on, KEY DATA's Daily limits line hidden ([1c] checks it), is its page with the switch off on the same
+//       answers: no chip, no tile grown for one, nothing that opens its card; every word and every element's box the
+//       same, the page as high; and the same rows, panels and
 //       tiles whole in the first view, with the foot of the chart's panel where it was (check/L3/verify-ship2.md S2-1
 //       and S2-2: there the chip took the head one line more, two at 360 px closed at the limit, and the chart's panel
 //       or a KEY DATA row left the first view)
@@ -46,20 +57,23 @@
 //   First views ([3b], [3c]) are read with the local copy's MOCK PREVIEW bar hidden, as the live site has none: its 93
 //   to 110 px in the classic layout put what S2-1 found below the fold on both sides.
 //   [4] the next print off the limit removes it (the page opened again at the print of 10:40 JST); NVDA and the ETF
-//       1306.T never show one; a session closed at its limit reads "closed at LIMIT UP · 24 Nov"; 7182.T, whose limits
-//       are not known (its session before ended before the closing auction), none
+//       1306.T never show one, nor KEY DATA's Daily limits line (not placed); a session closed at its limit reads
+//       "closed at LIMIT UP · 24 Nov"; 7182.T, whose limits are not known (its session before ended before the closing
+//       auction), none; KEY DATA's line on each of these pages
 //   [5] the switch off (as on the live site for everyone outside the preview list): no chip, no Help paragraph, and no
-//       stand-in day in the local copy's figures; on, Help's paragraph with ストップ高 and ストップ安, of the stock page's
-//       head alone, on a computer and in the layout made for phones, and that the classic layout on a phone shows none
+//       stand-in day in the local copy's figures; on, Help's paragraph with ストップ高 and ストップ安, the chip in the stock
+//       page's head on a computer and in the layout made for phones, that the classic layout on a phone shows none, and
+//       KEY DATA's Daily limits line in one sentence
 // It must pass as installed and GitHub's way (letters on whole px).
 // LIMIT_CHIP_PART: this file run alone checks [1], [1b], [2b], [3], [4] and [5] (the stock page's head and KEY DATA on
-// a computer and in the phone layout, the card, the next print, the switch); e2e/limit-chip-2.cjs runs [2], [3b] and [3c]
-// (WATCHLIST, the classic phone layout, the chart's height wherever the chip shows on a phone's screen). One suite of
-// all of them took 299 to 302 s on the engineer's machine and 248 to 264 s on GitHub's runners of the runner's six
-// minutes (the ledger's L3-T, 30 Nov 2026): split so that each stays well inside them, as e2e/header-sizes.cjs is.
-// Run from web/:  node e2e/run.cjs limit-chip limit-chip-2   (the runner starts the server this needs; see e2e/run.cjs)
+// a computer, the head in the phone layout, the card, the next print, the switch); e2e/limit-chip-2.cjs runs [2], [3b]
+// and [3c] (WATCHLIST, the classic phone layout, the chart's height wherever the chip shows on a phone's screen), and
+// e2e/limit-chip-3.cjs [1c] (KEY DATA's line on a phone's screen, slice L-3b). One suite of the first two's checks took
+// 299 to 302 s on the engineer's machine and 248 to 264 s on GitHub's runners of the runner's six minutes (the ledger's
+// L3-T, 30 Nov 2026): split so that each stays well inside them, as e2e/header-sizes.cjs is.
+// Run from web/:  node e2e/run.cjs limit-chip limit-chip-2 limit-chip-3   (the runner starts the server this needs)
 const { chromium, devices } = require("playwright");
-const PART = process.env.LIMIT_CHIP_PART === "2" ? 2 : 1;
+const PART = process.env.LIMIT_CHIP_PART === "2" ? 2 : process.env.LIMIT_CHIP_PART === "3" ? 3 : 1;
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
 const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST: the print of 10:30 JST is at the limit since 10:12
@@ -117,14 +131,15 @@ const CHART = () => {
 // which side a page is: the switch as the page reads it (lib/limit.ts), and whether the answer the stand-in feed gives
 // for 7203.T's page carries its print at the limit (lib/mock.ts), as the server's does for every account
 const SIDE = async () => { const L = await import("/orrery-market-monitor/src/lib/limit.ts"), M = await import("/orrery-market-monitor/src/lib/mock.ts"); return { sw: L.devLimitOn(), sent: M.mockAction("stock", { symbol: "7203.T" })?.lim?.side ?? null }; };
-// the classic phone layout's page as a whole (the MOCK PREVIEW bar hidden and left out): anything of the chip (a chip,
+// the classic phone layout's page as a whole (the MOCK PREVIEW bar hidden and left out, and KEY DATA's Daily limits line
+// where it is drawn, hidden for the measure: [1c] checks it): anything of the chip (a chip,
 // a tile grown for one and what it grew by, a card); every word (a clock's seconds left out) and every element's box,
 // with its name for a report; the head's price, the head's, the tile's and the chart's heights; the page's height and
 // width; and the rows, panels and tiles whole in the first view, a row by its words, with the foot of the chart's panel
 const PAGE = () => {
   const tile = document.querySelector(".mtile.cp.large"), vl = tile?.querySelector(".vl"), panel = document.querySelector('.panel[data-k="st-chart"]');
   const r2 = (v) => Math.round(v * 100) / 100, h = (e) => (e ? r2(e.getBoundingClientRect().height) : null);
-  const els = [...document.body.querySelectorAll("*")].filter((e) => !e.closest("#mockbar"));
+  const els = [...document.body.querySelectorAll("*")].filter((e) => !e.closest("#mockbar") && !e.closest("tr:has(#st-limits)"));
   const whole = [...document.querySelectorAll("tr, .panel, .mtile")].filter((e) => { const q = e.getBoundingClientRect(); return q.height > 0 && q.top >= -0.5 && q.bottom <= innerHeight + 0.5; })
     .map((e) => (e.tagName === "TR" ? `row "${e.textContent.replace(/\s+/g, " ").trim().slice(0, 40)}"` : `${e.classList[0]}${e.dataset.k ? `[${e.dataset.k}]` : ""}`));
   return { chips: document.querySelectorAll(".badge.lim, [data-lim]").length, lead: document.querySelectorAll(".mtile.lead").length, leadX: tile?.style.getPropertyValue("--lead-x") ?? "", card: !!document.getElementById("lim-card"),
@@ -133,20 +148,60 @@ const PAGE = () => {
     px: tile?.querySelector(".px")?.textContent ?? null, tags: [...(tile?.querySelectorAll(".tags > *") ?? [])].map((e) => e.textContent), head: h(vl), tile: h(tile), canvas: h(tile?.querySelector(".uplot canvas")),
     foot: panel ? r2(panel.getBoundingClientRect().bottom) : null, vh: innerHeight, docH: document.documentElement.scrollHeight, docW: document.documentElement.scrollWidth, whole, bar: document.getElementById("mockbar")?.getBoundingClientRect().height ?? null };
 };
-// KEY DATA (#st-key: the computer's table and the classic layout's, or the phone's card): each row's label (its words
-// above any line under it), its words, its box and its cells'; whether any part of a "Daily limits" line is drawn; the
-// panel's box and words; the page's height; NEWS's panel (a computer's); and what this page's stock answer carries
-const KEYDATA = async (sym) => {
-  const k = document.getElementById("st-key"); if (!k) return null;
-  const R = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map((v) => Math.round(v * 10) / 10); };
-  const label = (td) => { const c = td.cloneNode(true); c.querySelectorAll("small").forEach((s) => s.remove()); return c.textContent.trim(); };
-  const rows = [...k.querySelectorAll("tr")].map((tr) => ({ k: label(tr.children[0]), text: tr.textContent, box: R(tr), cells: [...tr.children].map(R) }));
-  const box = k.closest(".panel") ?? k, news = document.querySelector('.panel[data-k="st-news"]');
-  // the local copy's answer, as the page was given it (lib/mock.ts: the server's fields at the stand-in day)
-  const M = await import("/orrery-market-monitor/src/lib/mock.ts"), ans = M.mockAction("stock", { symbol: sym });
-  return { rows, line: !!document.getElementById("st-limits") || !!document.getElementById("st-limits-src") || rows.some((r) => /daily limits/i.test(r.k)), panel: R(box), words: box.textContent,
-    docH: document.documentElement.scrollHeight, news: news ? R(news) : null, sent: { limits: !!ans?.limits, lim: !!ans?.lim } };
+// KEY DATA's "Daily limits" line (slice L-3b): its value, the line under its label, the row's tooltip, whether its label
+// takes a tap (a phone's screen); no-break spaces read as spaces. With it, what the local copy's answer carries
+// (lib/mock.ts: the server's fields at the stand-in day), the words the page's own code gives for its `limits`
+// (lib/limit.ts limitsLine) and the line of the day's limits in its chip's card (limCard), where it has one
+const KEY = async (sym) => {
+  const t = (e) => (e ? e.textContent.replace(/ /g, " ") : null), v = document.getElementById("st-limits"), tr = v?.closest("tr") ?? null;
+  const L = await import("/orrery-market-monitor/src/lib/limit.ts"), M = await import("/orrery-market-monitor/src/lib/mock.ts"), ans = M.mockAction("stock", { symbol: sym });
+  const want = ans?.limits && typeof L.limitsLine === "function" ? L.limitsLine(ans.limits) : null, nb = (x) => x.replace(/ /g, " ");
+  const card = ans?.lim ? L.limCard(ans.lim, { baseDay: ans.limits?.baseDay }).find((x) => x.startsWith("daily limits")) ?? null : null;
+  return { v: t(v), src: t(document.getElementById("st-limits-src")), tip: tr?.getAttribute("title") ?? null, tap: !!tr?.querySelector('.klim[role="button"]'), row: !!tr,
+    sent: !!ans?.limits, want: want ? { v: nb(want.value), src: nb(want.sub), tip: want.tip, card: want.card.map(nb) } : null, chipCard: card, why: ans?.limits?.why ?? null, whole: L.WHY_WORDS?.[ans?.limits?.why] ?? null };
 };
+// KEY DATA's line hidden: the page as it is without it (the live site's), for the measures against it
+const HIDE_KEY = "#st-key tr:has(#st-limits){display:none!important}";
+const UNHIDE_KEY = () => document.querySelectorAll("style").forEach((x) => { if (x.textContent.includes("tr:has(#st-limits)")) x.remove(); });
+// KEY DATA's table (a computer's, the classic layout's, or the phone's in its card): each row but the line's, by its
+// label: how many lines its label cell takes, its value cell's left and width, its height, whether it is whole in the
+// first view (inside the window, above a fixed tab bar, or the Home Screen frame's scroller, and inside every box that
+// clips it); the line's row (its label cell's lines, its value's, its height, whether whole); the page's rows whole in
+// that view; NEWS's first headline and its panel's head; the table's right edge, its card's inner one, the screen's
+// width and the page's, and any words of the table outside the card or the screen
+const KD = () => {
+  const k = document.getElementById("st-key"); if (!k) return null;
+  const t = k.tagName === "TABLE" ? k : k.querySelector("table"), card = k.tagName === "TABLE" ? k.closest(".panel") ?? k : k;
+  const frame = document.documentElement.classList.contains("pframe"), sc = document.getElementById("pscroll"), nav = document.getElementById("pnav");
+  const top = frame ? sc.getBoundingClientRect().top : 0, foot = frame ? sc.getBoundingClientRect().bottom : nav && getComputedStyle(nav).position === "fixed" && nav.getBoundingClientRect().height > 0 ? Math.min(innerHeight, nav.getBoundingClientRect().top) : innerHeight;
+  const lines = (e) => { if (!e) return 0; const rg = document.createRange(); rg.selectNodeContents(e); const tops = [...rg.getClientRects()].filter((q) => q.width > 0.5 && q.height > 0.5).map((q) => q.top).sort((a, c) => a - c); let n = 0, last = -1e9; for (const y of tops) { if (y - last > 4) n++; last = y; } return n; };
+  const whole = (e) => { const r = e.getBoundingClientRect(); if (r.height <= 0 || r.top < top - 0.5 || r.bottom > foot + 0.5) return false; for (let a = e.parentElement; a; a = a.parentElement) { const cs = getComputedStyle(a); if (/hidden|auto|scroll|clip/.test(cs.overflowX + cs.overflowY)) { const q = a.getBoundingClientRect(); if (r.top < q.top - 0.5 || r.bottom > q.bottom + 0.5) return false; } } return true; };
+  const label = (td) => { const c = td.cloneNode(true); c.querySelectorAll("small").forEach((x) => x.remove()); return c.textContent.trim(); };
+  const lim = document.getElementById("st-limits")?.closest("tr") ?? null;
+  const rows = [...t.querySelectorAll("tr")].filter((tr) => tr !== lim && tr.getBoundingClientRect().height > 0).map((tr) => { const v = tr.children[1].getBoundingClientRect(); return { k: label(tr.children[0]), kl: lines(tr.children[0]), vx: v.left, vw: v.width, h: tr.getBoundingClientRect().height, whole: whole(tr) }; });
+  const cs = getComputedStyle(card), cq = card.getBoundingClientRect(), inR = Math.min(cq.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth), innerWidth), inL = Math.max(cq.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), 0);
+  const outside = [];
+  for (const td of t.querySelectorAll("td")) { if (td.getBoundingClientRect().height <= 0) continue; const rg = document.createRange(); rg.selectNodeContents(td); for (const q of rg.getClientRects()) if (q.width > 0.5 && (q.right > inR + 0.5 || q.left < inL - 0.5)) { outside.push(td.textContent.trim().slice(0, 40)); break; } }
+  const n1 = document.querySelector('.panel[data-k="st-news"] .snrow'), nh = document.querySelector('.panel[data-k="st-news"] .phead');
+  const r1 = (v) => Math.round(v * 100) / 100;
+  return { rows, inView: [...document.querySelectorAll("tr")].filter((tr) => whole(tr)).length, news1: n1 ? whole(n1) : null, newsHead: nh ? { top: r1(nh.getBoundingClientRect().top), bottom: r1(nh.getBoundingClientRect().bottom), whole: whole(nh) } : null, vh: r1(foot),
+    lim: lim && lim.getBoundingClientRect().height > 0 ? { kl: lines(lim.children[0]), vl: lines(lim.children[1]), whole: whole(lim), h: r1(lim.getBoundingClientRect().height) } : null,
+    tableR: r1(t.getBoundingClientRect().right), cardR: r1(inR), vw: innerWidth, docW: document.documentElement.scrollWidth, outside };
+};
+// what changed for the line (on) against the same page with it hidden (off): labels on more lines, value cells moved or
+// resized by more than 0.05 px, rows taller by more than 0.05 px, and rows of KEY DATA whole in the first view without
+// it and not with it
+const B1 = (on, off) => {
+  const same = !!on && !!off && on.rows.length === off.rows.length && on.rows.every((r, i) => r.k === off.rows[i].k);
+  const each = (f) => (same ? on.rows.filter((r, i) => f(r, off.rows[i])).map((r) => r.k) : ["the rows differ"]);
+  return { same, wrapped: each((r, o) => r.kl > o.kl), moved: each((r, o) => Math.abs(r.vx - o.vx) > 0.05 || Math.abs(r.vw - o.vw) > 0.05), grown: each((r, o) => r.h > o.h + 0.05), lost: each((r, o) => o.whole && !r.whole) };
+};
+// the line's words for each stand-in name (lib/mock.ts: 7203.T's base 2,987 on the close of Fri 20 Nov, Mon 23 Nov a
+// TSE holiday; 6758.T's stand-in base 57,217, the band of ± 10,000; 7182.T's session before ended before the closing
+// auction: base in doubt)
+const LINE = { "7203.T": ["2,487–3,487 JPY", "base 2,987 ± 500 · 20 Nov"], "6758.T": ["47,217–67,217 JPY", "base 57,217 ± 10,000 · 20 Nov"], "7182.T": ["not known today", "base in doubt"] };
+const SYMS = ["7203.T", "6758.T", "7182.T"];
+const CREDIT = " · JPX · personal use";
 // WATCHLIST's rows (the table of a computer and of the classic layout, or the phone's lines): each row's symbol, its
 // last, its words, its box, its cells', where each figure's words stand and its name; the chips on the page; and the
 // local copy's answer for 7203.T's row
@@ -180,34 +235,63 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         const dy = (a, b0) => (a && b0 ? Math.abs(a.y - b0.y) + Math.abs(a.x - b0.x) : 99);
         ck(`${what}: the head is no taller with the chip (${r1(h.vl?.h ?? 0)} px against ${r1(h0.vl?.h ?? 0)}), the price and the change where they stand without it (moved ${r1(dy(h.px, h0.px))} and ${r1(dy(h.ch, h0.ch))} px), the chart at the same top (${r1(h.chart?.y ?? 0)} against ${r1(h0.chart?.y ?? 0)}) and as tall (${r1(h.canvas?.h ?? 0)} against ${r1(h0.canvas?.h ?? 0)})`,
           !!h.vl && Math.abs(h.vl.h - h0.vl.h) <= 0.5 && dy(h.px, h0.px) <= 0.5 && dy(h.ch, h0.ch) <= 0.5 && Math.abs(h.chart.y - h0.chart.y) <= 0.5 && !!h.canvas && !!h0.canvas && Math.abs(h.canvas.h - h0.canvas.h) <= 0.5, { vl: [h.vl, h0.vl], px: [h.px, h0.px], ch: [h.ch, h0.ch], chart: [h.chart?.y, h0.chart?.y], canvas: [h.canvas, h0.canvas] });
+        const k = await p.evaluate(KEY, "7203.T"), m = /^daily limits ([\d,]+–[\d,]+): base ([\d,]+) \(close of (\d+ \w+)\) ± ([\d,]+)$/.exec(k.chipCard ?? "");
+        ck(`${what}: KEY DATA's Daily limits line has the chip card's figures, base and day, from the same answer ("${k.v}" · "${k.src}"; the card: "${k.chipCard}")`, !!m && k.v === `${m[1]} JPY` && k.src === `base ${m[2]} ± ${m[4]} · ${m[3]}`, { k, m });
         ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
 
-      console.log("\n[1b] KEY DATA with the switch on as with it off, though the answers carry the day's limits: no \"Daily limits\" row, every row, box and the page's height the same");
-      for (const [what, opts, prefs, q] of [["1440x900", C1440, null, ""], ["1280x720", C1280, null, ""], ["1440x900 one-screen", C1440, ONE, ""], ["1280x720 one-screen", C1280, ONE, ""], ["iPhone 13", PHONE, null, ""], ["320x640", P320, null, ""], ["classic layout, iPhone 13", PHONE, null, "?phone=old"], ["classic layout, 320x640", P320, null, "?phone=old"]]) {
-        const got = { true: {}, false: {} };
-        for (const sw of [true, false]) {
-          const { ctx, p, errs } = await open(b, opts, { prefs, on: sw, hash: `${q}#asset/7203.T` });
-          for (const sym of ["7203.T", "6758.T", "7182.T"]) {
-            if (sym !== "7203.T") { await p.goto("about:blank"); await p.goto(`${MOCK}${q}#asset/${sym}`, { waitUntil: "networkidle" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700); }
-            await p.waitForSelector("#st-key tr", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
-            got[sw][sym] = await p.evaluate(KEYDATA, sym).catch((e) => ({ error: String(e) }));
-          }
-          ck(`${what}, switch ${sw ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
+      console.log("\n[1b] KEY DATA's Daily limits line on a computer: its words; against the page without it no other label on more lines, every value cell where it is and as wide, no row of live's taller, the line two lines at most; no row of KEY DATA leaves the first view");
+      for (const [what, opts, prefs] of [["1440x900", C1440, null], ["1280x720", C1280, null], ["1440x900 one-screen", C1440, ONE], ["1280x720 one-screen", C1280, ONE], ["1440x900 S", C1440, { size: "S", compact: false, v: 2 }], ["1280x720 M", C1280, { size: "M", compact: false, v: 2 }], ["1440x900 XL", C1440, { size: "XL", compact: false, v: 2 }], ["1179x540 one-screen", { viewport: { width: 1179, height: 540 } }, ONE]]) {
+        const { ctx, p, errs } = await open(b, opts, { prefs });
+        for (const sym of SYMS) {
+          if (sym !== "7203.T") { await p.goto("about:blank"); await p.goto(`${MOCK}#asset/${sym}`, { waitUntil: "networkidle" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700); }
+          await p.waitForSelector("#st-key tr", { timeout: 8000 }).catch(() => undefined); await p.waitForSelector("#st-limits", { timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(300);
+          const k = await p.evaluate(KEY, sym), on = await p.evaluate(KD);
+          await p.addStyleTag({ content: HIDE_KEY }); await p.waitForTimeout(200);
+          const off = await p.evaluate(KD); await p.evaluate(UNHIDE_KEY);
+          const [v, src] = LINE[sym], c = B1(on, off);
+          ck(`${what} ${sym}: KEY DATA's Daily limits line reads "${k.v}" · "${k.src}" (the page's own words for the answer's limits: "${k.want?.v}" · "${k.want?.src}"), its tooltip the base's close or the whole reason with JPX's credit and personal use ("${k.tip}")`,
+            !!k.want && k.v === v && k.src === src && k.v === k.want.v && k.src === k.want.src && k.tip === k.want.tip && /JPX daily price limits/.test(k.tip ?? "") && /personal use/.test(k.tip ?? "") && (sym === "7182.T" ? !!k.whole && (k.tip ?? "").includes(k.whole) : (k.tip ?? "").includes("the close of 20 Nov")), k);
+          ck(`${what} ${sym}: the line widens nothing (B-1): against the page without it no other label on more lines (${c.wrapped.length}: ${c.wrapped.join("; ") || "none"}), every value cell where it is and as wide within 0.05 px (${c.moved.length} moved), no row of live's taller (${c.grown.length}), the line two lines at most (its label and base or reason ${on?.lim?.kl}, its value ${on?.lim?.vl}; ${on?.lim?.h} px)`,
+            !!on?.lim && c.same && c.wrapped.length === 0 && c.moved.length === 0 && c.grown.length === 0 && on.lim.kl <= 2 && on.lim.vl <= 1, { c, lim: on?.lim });
+          const allWhole = off?.rows.every((r) => r.whole);   // a one-screen panel whose every row of live is in view shows the line whole too
+          ck(`${what} ${sym}: no row of KEY DATA leaves the first view (${c.lost.length}: ${c.lost.join("; ") || "none"}), ${on?.inView} whole rows in it against ${off?.inView} without the line${prefs?.compact ? `, the line ${on?.lim?.whole ? "whole" : "not whole"} in its panel` : ""}${what === "1440x900" ? `, NEWS's first headline whole as without it (${on?.news1} against ${off?.news1})` : ""}; NEWS's panel head at ${on?.newsHead?.top ?? "–"} to ${on?.newsHead?.bottom ?? "–"} px against ${off?.newsHead?.top ?? "–"} to ${off?.newsHead?.bottom ?? "–"} in a first view of ${on?.vh} px`,
+            !!on?.lim && c.same && c.lost.length === 0 && on.inView >= off.inView && (!prefs?.compact || on.lim.whole || !allWhole) && (what !== "1440x900" || !off.news1 || on.news1), { c, on: [on?.inView, on?.news1, on?.newsHead], off: [off?.inView, off?.news1, off?.newsHead] });
         }
-        for (const sym of ["7203.T", "6758.T", "7182.T"]) {
-          const on = got.true[sym], off = got.false[sym], ks = (x) => (x?.rows ?? []).map((r) => r.k);
-          // 7203.T's figures are the stand-in day's with the switch on (lib/mock.ts) and its own without: of it the rows are
-          // compared; of the two others everything
-          const diff = !on?.rows || !off?.rows ? ["no KEY DATA"] : sym === "7203.T" ? (j(ks(on)) === j(ks(off)) ? [] : ["its rows"])
-            : [...on.rows.filter((r, i) => j(r) !== j(off.rows[i])).map((r) => r.k), ...["panel", "words", "docH", "news"].filter((x) => j(on[x]) !== j(off[x])), ...(on.rows.length !== off.rows.length ? ["row count"] : [])];
-          const sent = sym === "7203.T" ? on?.sent?.limits && on?.sent?.lim : on?.sent?.limits;
-          ck(`${what} ${sym}: with the switch on, though the answer carries ${sym === "7203.T" ? "`limits` and `lim`" : "`limits`"} (${sent}), no "Daily limits" row (${on?.line ? "drawn" : "none"}) and ${sym === "7203.T" ? `the ${ks(on).length} rows of the switch off (its figures the stand-in day's)` : `every row's words and box, the panel (${on?.panel?.[3]} px), the page's height (${on?.docH} px) and NEWS's place as with it off`} (${diff.length} differ${diff.length ? `: ${diff.join("; ")}` : ""})`,
-            !!sent && !!on?.rows && on.rows.length >= 10 && !on.line && !off.line && diff.length === 0, { diff, on: on?.rows?.map((r) => [r.k, r.box]), off: off?.rows?.map((r) => [r.k, r.box]), panel: [on?.panel, off?.panel], docH: [on?.docH, off?.docH], err: on?.error ?? off?.error });
-        }
+        ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }
 
+    if (PART === 3) {
+      console.log("\n[1c] KEY DATA's Daily limits line on a phone's screen: its words with JPX's credit on the line; nothing of the table outside its card or the screen, every other row's value cell where it is; a tap opens it whole");
+      const PH = (w, h) => ({ ...devices["iPhone 13"], viewport: { width: w, height: h } });
+      for (const [what, opts, q, home] of [["the phone layout, 320x640", P320, "", false], ["the phone layout, 375x667", PH(375, 667), "", false], ["the phone layout, iPhone 13 (390x664)", PHONE, "", false], ["the phone layout, 430x932", PH(430, 932), "", false],
+        ["the Home Screen frame, 390x844", PH(390, 844), "", true], ["the Home Screen frame, 320x568", { ...devices["iPhone SE"], viewport: { width: 320, height: 568 } }, "", true], ["the classic layout, iPhone 13 (390x664)", PHONE, "?phone=old", false], ["the classic layout, 320x640", P320, "?phone=old", false]]) {
+        const { ctx, p, errs } = await open(b, opts, { home, hash: `${q}#asset/7203.T` });
+        for (const sym of SYMS) {
+          if (sym !== "7203.T") { await p.goto("about:blank"); await p.goto(`${MOCK}${q}#asset/${sym}`, { waitUntil: "networkidle" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700); }
+          await p.waitForSelector("#st-key tr", { timeout: 8000 }).catch(() => undefined); await p.waitForSelector("#st-limits", { timeout: 4000 }).catch(() => undefined); await p.waitForTimeout(300);
+          const k = await p.evaluate(KEY, sym), on = await p.evaluate(KD);
+          await p.addStyleTag({ content: HIDE_KEY }); await p.waitForTimeout(200);
+          const off = await p.evaluate(KD); await p.evaluate(UNHIDE_KEY); await p.waitForTimeout(150);
+          const [v, src] = LINE[sym], c = B1(on, off);
+          ck(`${what} ${sym}: KEY DATA's Daily limits line reads "${k.v}" · "${k.src}", JPX's credit and personal use on the line itself (the page's own words for the answer's limits: "${k.want?.v}" · "${k.want?.src}")`,
+            !!k.want && k.v === v && k.src === src + CREDIT && k.v === k.want.v && k.src === k.want.src + CREDIT, k);
+          ck(`${what} ${sym}: nothing of the table outside its card or the screen (${on?.outside?.length}${on?.outside?.length ? `: ${on.outside.join("; ")}` : ""}; the table ends at ${on?.tableR} px, its card inside at ${on?.cardR}, the screen ${on?.vw} px and the page ${on?.docW} wide), and against the page without the line every other row's value cell where it is and as wide within 0.05 px (${c.moved.length} moved${c.moved.length ? `: ${c.moved.join("; ")}` : ""}), no other label on more lines (${c.wrapped.length}), no row of live's taller (${c.grown.length})`,
+            !!on?.lim && c.same && on.outside.length === 0 && on.tableR <= on.cardR + 0.5 && on.docW <= on.vw && c.moved.length === 0 && c.wrapped.length === 0 && c.grown.length === 0, { c, on: on && { tableR: on.tableR, cardR: on.cardR, vw: on.vw, docW: on.docW, outside: on.outside, lim: on.lim }, off: off && { tableR: off.tableR, docW: off.docW } });
+          // a tap on the line (its label's cell takes it): the sheet with the whole line, the reason's whole sentence where
+          // the limits are not known, and the source; the reach of the tap
+          const reach = await p.evaluate(() => { const e = document.querySelector('#st-key tr:has(#st-limits) .klim[role="button"]'); if (!e) return null; const s = getComputedStyle(e, "::before"); let a = e.parentElement; while (a && getComputedStyle(a).position === "static") a = a.parentElement; const q = a?.getBoundingClientRect(); return { w: q?.width ?? 0, h: q?.height ?? 0, by: a?.tagName.toLowerCase() ?? null, cover: s.position === "absolute" && s.content !== "none" && !!a && (a.tagName === "TD" || a.tagName === "TR") && !!a.querySelector("#st-limits-src") }; });
+          if (reach) { await p.locator('#st-key tr:has(#st-limits) .klim[role="button"]').click({ timeout: 3000 }).catch(() => undefined); await p.waitForSelector("#limits-card", { timeout: 3000 }).catch(() => undefined); }
+          const sheet = await p.evaluate(() => { const x = document.getElementById("limits-card"); return x ? { text: x.textContent.replace(/ /g, " "), ox: x.scrollWidth - x.clientWidth } : null; });
+          const missing = k.want ? k.want.card.filter((x) => !sheet?.text.includes(x)) : ["no words"];
+          ck(`${what} ${sym}: a tap on the line opens it whole (${missing.length} of its parts missing${sym === "7182.T" ? `; the reason whole: ${!!k.whole && !!sheet?.text.includes(k.whole)}` : ""}; JPX's source and personal use: ${/JPX daily price limits/.test(sheet?.text ?? "") && /personal use/.test(sheet?.text ?? "")}), nothing in it sideways (${sheet?.ox}); the tap's reach ${Math.round((reach?.w ?? 0) * 10) / 10} x ${Math.round((reach?.h ?? 0) * 10) / 10} px (44 x 44 or more), the line's whole cell or row (${reach?.by})`,
+            !!sheet && missing.length === 0 && (sym !== "7182.T" || (!!k.whole && sheet.text.includes(k.whole))) && /JPX daily price limits/.test(sheet.text) && /personal use/.test(sheet.text) && sheet.ox <= 0 && !!reach && reach.w >= 43.5 && reach.h >= 43.5 && reach.cover, { sheet, missing, reach });
+          await p.keyboard.press("Escape"); await p.waitForTimeout(250);
+        }
+        ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+      }
+    }
     if (PART === 2) {
       console.log("\n[2] WATCHLIST with the switch on as with it off, though 7203.T's row carries `lim`: no chip, every row as tall and every figure on its line");
       for (const [what, opts, prefs, q] of [["1440x900", C1440, null, ""], ["1440x900 S", C1440, { size: "S", compact: false, v: 2 }, ""], ["1440x900 XL", C1440, { size: "XL", compact: false, v: 2 }, ""], ["1280x720", C1280, null, ""], ["1280x720 L", C1280, { size: "L", compact: false, v: 2 }, ""], ["1280x720 XL", C1280, { size: "XL", compact: false, v: 2 }, ""], ["one-screen 1440x900", C1440, ONE, ""], ["one-screen 1280x720", C1280, ONE, ""], ["iPhone 13", PHONE, null, ""], ["320x640", P320, null, ""], ["classic layout, iPhone 13", PHONE, null, "?phone=old"], ["classic layout, 320x640", P320, null, "?phone=old"]]) {
@@ -282,7 +366,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         for (const sw of [true, false]) {
           const { ctx, p, errs } = await open(b, { ...devices["iPhone 13"], viewport: { width: w, height: tall } }, { at, on: sw, feed: !sw, hash: "?phone=old#asset/7203.T" });
           await p.waitForSelector(".mtile.cp.large .uplot canvas", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(300);
-          await p.addStyleTag({ content: NOBAR }); await p.waitForTimeout(300);
+          await p.addStyleTag({ content: NOBAR + HIDE_KEY }); await p.waitForTimeout(300);
           const side = await p.evaluate(SIDE).catch((e) => ({ error: String(e) })), m = await p.evaluate(PAGE).catch((e) => ({ error: String(e) }));
           // a tap where the chip stood, on the first of the head's tags: nothing of the chip opens
           await p.locator(".mtile.cp.large .tags > *").first().tap({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(250);
@@ -293,7 +377,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck(`${what}: with the switch on (the page reads it on: ${on.side.sw}; its answer carries the print at its limit: ${on.side.sent}; the head's price ${on.px}) no chip and nothing of it: ${on.chips} chips, ${on.lead} tiles grown for one (--lead-x "${on.leadX}"), and a tap on the first of the head's tags ("${on.tags[0]}") opens no card (${on.card || on.tapCard})`,
           on.side.sw === true && on.side.sent === "up" && on.px === "3,487" && on.chips === 0 && on.lead === 0 && on.leadX === "" && on.card === false && on.tapCard === false, { side: on.side, px: on.px, chips: on.chips, lead: on.lead, leadX: on.leadX, card: [on.card, on.tapCard], tags: on.tags, error: on.error });
         const words = on.words.map((x, i) => [x, off.words[i]]).filter(([x, y]) => x !== y), boxes = on.boxes.map((x, i) => [on.names[i], x, off.boxes[i]]).filter(([, x, y]) => x !== y);
-        ck(`${what}: every word and every box as with the switch off on the same answers (that page reads the switch off: ${off.side.sw === false}; its answer carries the same print at its limit: ${off.side.sent}, the head's price ${off.px}): ${words.length} of ${on.words.length} lines of words differ and ${boxes.length} of ${on.boxes.length} elements' boxes (${off.boxes.length} elements with it off); the head ${on.head} px against ${off.head}, the chart's tile ${on.tile} against ${off.tile}, the chart ${on.canvas} against ${off.canvas}, the page ${on.docH} px high against ${off.docH} and ${on.docW} wide against ${off.docW}`,
+        ck(`${what}: KEY DATA's Daily limits line hidden, every word and every box as with the switch off on the same answers (that page reads the switch off: ${off.side.sw === false}; its answer carries the same print at its limit: ${off.side.sent}, the head's price ${off.px}): ${words.length} of ${on.words.length} lines of words differ and ${boxes.length} of ${on.boxes.length} elements' boxes (${off.boxes.length} elements with it off); the head ${on.head} px against ${off.head}, the chart's tile ${on.tile} against ${off.tile}, the chart ${on.canvas} against ${off.canvas}, the page ${on.docH} px high against ${off.docH} and ${on.docW} wide against ${off.docW}`,
           off.side.sw === false && off.side.sent === "up" && off.px === "3,487" && off.chips === 0 && on.words.length > 50 && on.words.length === off.words.length && words.length === 0 && on.boxes.length > 500 && on.boxes.length === off.boxes.length && boxes.length === 0
             && on.head > 0 && on.head === off.head && on.tile === off.tile && on.canvas > 0 && on.canvas === off.canvas && on.docH === off.docH && on.docW === off.docW, { side: off.side, words: words.slice(0, 6), boxes: boxes.slice(0, 8), n: [on.boxes.length, off.boxes.length], tags: [on.tags, off.tags], head: [on.head, off.head], tile: [on.tile, off.tile], canvas: [on.canvas, off.canvas], docH: [on.docH, off.docH], error: on.error ?? off.error });
         const lost = off.whole.filter((x) => !on.whole.includes(x)), gained = on.whole.filter((x) => !off.whole.includes(x));
@@ -343,6 +427,9 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         const h = await p.evaluate(HEAD);
         const ok = want === "none" ? !h.chip : !!h.chip && h.chip.title.startsWith("closed at LIMIT UP (ストップ高) · 24 Nov · last 3,487 JPY at 14:30 SGT (15:30 JST)");
         ck(`${what}: ${want === "none" ? "no chip" : "the chip, its card \"closed at LIMIT UP · 24 Nov\""} (chip ${h.chip ? `"${h.chip.title?.slice(0, 90)}…"` : "none"})`, ok, { chip: h.chip });
+        await p.waitForSelector("#st-limits", { timeout: LINE[sym] ? 4000 : 500 }).catch(() => undefined);
+        const k = await p.evaluate(KEY, sym);
+        ck(`${what}: KEY DATA's Daily limits line ${LINE[sym] ? `"${LINE[sym].join("\" · \"")}"` : "not drawn (not placed: the answer carries no limits)"} (${k.row ? `"${k.v}" · "${k.src}"` : "none"}; the answer's limits: ${k.sent})`, LINE[sym] ? k.sent && k.v === LINE[sym][0] && k.src === LINE[sym][1] : !k.sent && !k.row, k);
         ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
 
@@ -356,7 +443,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
         const help = await p.evaluate(() => { const dt = [...document.querySelectorAll(".helpbox dt")].find((x) => x.textContent === "LIMIT UP · LIMIT DOWN"); return dt ? dt.nextElementSibling.textContent : null; });
         if (!on) ck(`off: no chip, no Help paragraph (${page.chips + wl.chips} chips, Help ${!!help}); the stand-in figures are the local copy's own (7203.T's page ${page.px}, its WATCHLIST row ${wl.last})`, page.chips + wl.chips === 0 && !help && wl.last === "3,121" && page.px !== "3,487", { page, wl, help });
-        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only, and nothing of KEY DATA or WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && !/KEY DATA|WATCHLIST|daily limits of/i.test(help), help);
+        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && !/WATCHLIST/i.test(help), help);
         ck(`${on ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }

@@ -14,7 +14,8 @@ import { fmtNum, fmtPct, signCls } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
 import { avgTurnover, avgVolume, JPX_REPORTS_FILE, LARGEST_FALL, MKT_CAP, NEWS, NEXT_RESULTS, PERIOD, REALISED_VOL, SIGMA_WINDOW } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
-import { LimitChip, useStockLimit } from "../components/LimitChip";
+import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
+import { limitsLine } from "../lib/limit";
 import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveRule, siteOf, whyText, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
@@ -43,6 +44,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));
   // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
   const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
+  const lx = lm.limits ? limitsLine(lm.limits) : null;   // Key data's daily limits (slice L-3b): JPX's credit on the line, a tap for the whole of it
   if (a.error === "unknown action") return <AssetPhoneLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
@@ -109,6 +111,8 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
             <KV k={NEXT_RESULTS} sub={d.earningsAt ? <span id="st-results-src">{resultsWords(d.earningsEst, d.symbol)}</span> : undefined}><span id="st-results">{d.earningsAt ? fmtResultsDate(d.earningsAt, d.symbol) : "–"}</span></KV>
             {prof && <KV k="Fiscal year end · standard" sub={`有価証券報告書 ${prof.label} · EDINET DB`}>{prof.month} · {prof.std}</KV>}
             {prof && <KV k="Annual report" sub={prof.doc ? undefined : prof.none}>{prof.doc ? <a href={prof.doc.href} target="_blank" rel="noreferrer" id="st-yuho" title={prof.doc.tip}>有報 {prof.label} ↗</a> : `有報 ${prof.label}`}</KV>}
+            {/* the daily limits last (slice L-3b), below every row of live: none leaves the first view for them */}
+            {lx && <KV k={<LimitsLabel x={lx} tap>Daily limits</LimitsLabel>}><span id="st-limits" className="wv">{lx.value}</span></KV>}
           </tbody></table>
         </div>
       </Section>
