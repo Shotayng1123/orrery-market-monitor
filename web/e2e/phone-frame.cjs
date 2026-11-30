@@ -34,7 +34,9 @@
 //       end the ticket's foot and the footer above the bar, and Send and the START sentence on the screen together;
 //       every control brought whole into view; closed by Overview, then Back twice: the ticket's page, then Overview
 //       where it stood; on an iPhone SE's screen the size box, below the fold, typed into above the bar; on a 320-px
-//       phone with START's longest sentence, the same of its lines, its controls and Send. The ticket's top is asked
+//       phone with START's longest sentence, the same of its lines, its controls and Send; on the five phones (430x932
+//       to 320x568) START and Send, and the ceiling's block and Send, put whole in one view, and live's two blocks whole
+//       with Send at the frame's end (the designer's D15 and D16, 30 Nov 2026). The ticket's top is asked
 //       for at the frame's end no more (30 Nov 2026): with the START row (P-2.3a) the ticket and what stands under it
 //       need 809 px of this phone's 793-px frame on whole-px letters at the suite's clock, Tokyo shut (792 px as
 //       installed, 0.8 px to spare; more at Tokyo's 15:25), so the ticket is read by scrolling, as it already was on
@@ -585,25 +587,69 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     const cm = await view(sm.p, CONTROLS, true), m2 = await state(sm.p);
     ck(`there the ticket (${Math.round(lm.secH)} px in a room of ${Math.round(lm.room)}) is read by scrolling: at the frame's end it ends at ${Math.round(u1.sec.bottom)}, the footer ${Math.round(m1.foot.top)}-${Math.round(m1.foot.bottom)} after it, above the bar's top ${Math.round(m1.bar.top)}, with Send (${span(sendm)}) whole in view (the sentence ${span(fillm)}, the row of views' foot ${Math.round(sendm.V)}); each control brought to the frame's middle is whole in view (${cm.filter((x) => x.whole).length} of ${cm.length})`,
       u1.sec.bottom <= m1.bar.top && m1.foot.top >= u1.sec.bottom - 0.5 && m1.foot.bottom <= m1.bar.top + 0.5 && sendm.whole && cm.length === 9 && cm.every((x) => x.whole) && framed(m2) && !sm.errs.length, { u1, m1, sendm, fillm, cm, errs: sm.errs });
-    // (P-2.5 F3, PM A's A5) an order far too large for the book and for the name's volume: the block's two sentences above
-    // Send, which cannot be pressed; at the frame's end the block and Send whole in view together, no line cut
-    await sm.p.locator("#pf-t-value").fill("30000000"); await sm.p.waitForTimeout(300);
-    await scrollFrame(sm.p, "end"); await frames(sm.p); const m3 = await state(sm.p), u3 = await tk(sm.p), lb = await lines(sm.p), [sendb, blockb] = await view(sm.p, ["#pf-t-send", "#pf-t-block"]);
-    const bt = await sm.p.evaluate(() => ({ text: document.getElementById("pf-t-block")?.innerText.replace(/\s+/g, " ").trim() ?? null, send: document.getElementById("pf-t-send")?.disabled ?? null }));
-    ck(`there, 30,000,000 shares: the block's sentences stand above Send ("${(bt.text ?? "").slice(0, 60)}…"), Send cannot be pressed, and at the frame's end the block (${span(blockb)}) and Send (${span(sendb)}) are whole in view together; no line cut or wider than the screen; nothing at the bar's place (${u3.under.length})`,
-      /^One name, long: limit 10\.0% of capital \(USD [\d,.]+m\); after this order [\d,.]+% \(USD [\d,.]+m\)\. Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 6\.0 \(30,000,000 sh against an average of 25\.0m sh\)\.$/.test(bt.text ?? "") && bt.send === true && blockb.whole && sendb.whole && lb.of.every((x) => x.ok) && u3.under.length === 0 && framed(m3) && !sm.errs.length, { bt, blockb, sendb, lb: lb.of.filter((x) => !x.ok), u3, m3, errs: sm.errs });
-    // (P-2.5 gamma's second fix round, the designer's D9) the rate outside 5 to 20 as well: the block says the ceiling's
-    // sentences and then the rate's. Measured: at the frame's end Send is whole but the block's top stands under the row of
-    // views (its three sentences are some 200 px, and the ticket's note and the page's foot follow Send), so D9's "the
-    // whole block and Send together at the frame's end" is not met at 320x568; scrolled back by what is hidden (less than
-    // the block's own height) the whole block and Send stand together above the bar. Printed, for the designer
-    await sm.p.locator("#pf-t-rate").fill("21"); await sm.p.waitForTimeout(300);
-    const end5 = await scrollFrame(sm.p, "end"); await frames(sm.p); const m5 = await state(sm.p), u5 = await tk(sm.p), l5 = await lines(sm.p), [send5, block5] = await view(sm.p, ["#pf-t-send", "#pf-t-block"]);
-    const b5 = await sm.p.evaluate(() => ({ text: document.getElementById("pf-t-block")?.innerText.replace(/\s+/g, " ").trim() ?? null, send: document.getElementById("pf-t-send")?.disabled ?? null }));
-    const hid = Math.max(0, Math.ceil(block5.V - block5.top)); await scrollFrame(sm.p, end5 - hid); await frames(sm.p); const m6 = await state(sm.p), [send6, block6] = await view(sm.p, ["#pf-t-send", "#pf-t-block"]);
-    ck(`there, the rate at 21 as well (D9): the block holds the ceiling's sentences and then the rate's ("…${(b5.text ?? "").slice(-80)}"), Send cannot be pressed; at the frame's end Send is whole (${span(send5)}) and ${hid} px of the block's ${Math.round(block5.bottom - block5.top)} stand under the row of views (its foot ${block5.V}) [D9's frame-end words not met at 320x568]; scrolled back ${hid} px the whole block (${span(block6)}) and Send (${span(send6)}) stand together above the bar; no line cut; nothing at the bar's place (${u5.under.length})`,
-      /^One name, long: limit 10\.0% of capital \(USD [\d,.]+m\); after this order [\d,.]+% \(USD [\d,.]+m\)\. Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 6\.0 \(30,000,000 sh against an average of 25\.0m sh\)\. The participation rate is from 5% to 20% of avg daily volume \(60d\) a session\.$/.test(b5.text ?? "") && b5.send === true && send5.whole && hid < block5.bottom - block5.top && block6.whole && send6.whole && l5.of.every((x) => x.ok) && u5.under.length === 0 && framed(m5) && framed(m6) && !sm.errs.length, { b5, block5, send5, block6, send6, hid, l5: l5.of.filter((x) => !x.ok), u5, m5, errs: sm.errs });
     await sm.ctx.close();
+    // (P-2.5 F3, PM A's A5; the designer's D9, D15 and D16, D/p25-rulings3.md) THE BLOCK AND SEND IN ONE VIEW, on the five
+    // frames, with the clock at Tokyo's 15:25 (START's longest sentence). The frame's end is set by what stands under Send
+    // (the ticket's note, its end, the footer: some 240 px at 320x568, a line more where a face sets the note on three),
+    // so a block above Send is asked for in one view (D15): with the frame's own scroll bringing its top to the row of
+    // views' foot V, from the frame's end, the block and Send each stand whole between V and the bar's top B, inside the
+    // screen's width, each one's middle its own, nothing drawn at the bar's place. At the frame's end Send is whole above
+    // the bar, nothing scrolls inside the block and no line of it is cut. Each case prints its span (Send's foot less the
+    // block's top) against the room B - V, and what is to spare (D16: under one line, 20.25 px, is reported to the
+    // designer from GitHub's own log). The cases (D16): C1, 1,050 shares and no block: START and Send in one view, and the
+    // ticket's foot and the footer above the bar at the frame's end; C2, 30,000,000 shares at a rate of 20: the ceiling's
+    // two sentences (A5); C3, the same at 21: the ceiling's, then the rate's (D9); C4, live's blocks, kept whole with Send
+    // at the frame's end as live draws them (rule 16): (a) the rate's sentence alone (21, 1,050 shares), (b) a name with
+    // fewer than 20 sessions (9999.T), its one sentence alone.
+    const FIVE = [[430, 932], [393, 852], [390, 844], [375, 667], [320, 568]];
+    const RATE_S = "The participation rate is from 5% to 20% of avg daily volume (60d) a session.";
+    const CEIL_S = "One name, long: limit 10\\.0% of capital \\(USD [\\d,.]+m\\); after this order [\\d,.]+% \\(USD [\\d,.]+m\\)\\. Days to exit a long at 20% of avg daily volume \\(60d\\): limit 5 sessions; after this order 6\\.0 \\(30,000,000 sh against an average of 25\\.0m sh\\)\\.";
+    const oneView = async (p, x) => {
+      await scrollFrame(p, "end"); await frames(p);
+      await p.evaluate((x) => new Promise((res) => {
+        const s = document.getElementById("pscroll"), row = document.querySelector(".pfp-views"), V = Math.max(s.getBoundingClientRect().top, row ? row.getBoundingClientRect().bottom : 0);
+        s.scrollTop = Math.floor(s.scrollTop + document.querySelector(x).getBoundingClientRect().top - V); requestAnimationFrame(() => requestAnimationFrame(res));
+      }), x);
+      const [xv, sv] = await view(p, [x, "#pf-t-send"]), u = await tk(p), m = await state(p);
+      return { xv, sv, u, m, span: sv.bottom - xv.top, room: sv.B - sv.V, spare: sv.B - sv.V - (sv.bottom - xv.top), ok: xv.whole && sv.whole && u.under.length === 0 && framed(m) };
+    };
+    const ov = (o) => `${span(o.xv)} and Send ${span(o.sv)}, ${Math.round(o.span)} px of the room's ${Math.round(o.room)} (V ${Math.round(o.sv.V)}, B ${Math.round(o.sv.B)}), ${Math.round(o.spare)} to spare`;
+    // the block's own box: no sideways or inner scroll, inside the screen, drawn
+    const blk = (p) => p.evaluate(() => {
+      const e = document.getElementById("pf-t-block"), s = document.getElementById("pf-t-send");
+      if (!e) return { text: null, send: s ? s.disabled : null, ok: false };
+      const r = e.getBoundingClientRect();
+      return { text: e.innerText.replace(/\s+/g, " ").trim(), send: s ? s.disabled : null, sw: e.scrollWidth, cw: e.clientWidth, sh: e.scrollHeight, ch: e.clientHeight, h: r.height, ok: e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1 && r.left >= 0 && r.right <= innerWidth && r.height > 0 };
+    });
+    const atEnd = async (p) => { await scrollFrame(p, "end"); await frames(p); const m = await state(p), u = await tk(p), l = await lines(p), [sv, bv] = await view(p, ["#pf-t-send", "#pf-t-block"]); return { m, u, l, sv, bv, ok: near(m.top, m.max, 1) && sv.whole && u.under.length === 0 && l.of.every((x) => x.ok) && framed(m) }; };
+    for (const [w, h] of FIVE) {
+      const L = `${w}x${h}`;
+      const f = await open(b, { hash: `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, sel: '.pf-ticket-form[data-asked="7203.T"]', ls: PREVIEW, vp: { width: w, height: h }, now: "2026-11-24T06:25:00Z" });
+      try {
+        await f.p.selectOption("#pf-t-by", "shares"); await f.p.locator("#pf-t-value").click(); await f.p.keyboard.type("1050"); await f.p.waitForTimeout(300);
+        const e1 = await atEnd(f.p), b1 = await blk(f.p), o1 = await oneView(f.p, "#pf-t-fill");
+        ck(`${L}, C1 (1,050 shares, no block): at the frame's end Send (${span(e1.sv)}) whole, the ticket's foot (${Math.round(e1.u.sec.bottom)}) and the footer (${Math.round(e1.m.foot.top)}-${Math.round(e1.m.foot.bottom)}) above the bar's top ${Math.round(e1.m.bar.top)}, nothing at the bar's place (${e1.u.under.length}); in one view START ${ov(o1)}`,
+          b1.text === null && e1.ok && e1.u.sec.bottom <= e1.m.bar.top && e1.m.foot.top >= e1.u.sec.bottom - 0.5 && e1.m.foot.bottom <= e1.m.bar.top + 0.5 && o1.ok, { b1, e1: { sv: e1.sv, u: e1.u, m: e1.m, l: e1.l.of.filter((x) => !x.ok) }, o1 });
+        await f.p.locator("#pf-t-value").fill("30000000"); await f.p.waitForTimeout(300);
+        const e2 = await atEnd(f.p), b2 = await blk(f.p), o2 = await oneView(f.p, "#pf-t-block");
+        ck(`${L}, C2 (30,000,000 shares, rate 20, A5): the ceiling's two sentences alone above Send, which cannot be pressed (${Math.round(b2.h)} px, no inner scroll); at the frame's end Send whole (${span(e2.sv)}), no line cut, nothing at the bar's place; in one view the block ${ov(o2)}`,
+          new RegExp(`^${CEIL_S}$`).test(b2.text ?? "") && b2.send === true && b2.ok && e2.ok && o2.ok, { b2, e2: { sv: e2.sv, bv: e2.bv, u: e2.u, l: e2.l.of.filter((x) => !x.ok) }, o2 });
+        await f.p.locator("#pf-t-rate").fill("21"); await f.p.waitForTimeout(300);
+        const e3 = await atEnd(f.p), b3 = await blk(f.p), o3 = await oneView(f.p, "#pf-t-block");
+        ck(`${L}, C3 (the same at a rate of 21, D9): the ceiling's sentences, then the rate's ("…${(b3.text ?? "").slice(-40)}", ${Math.round(b3.h)} px, no inner scroll), Send cannot be pressed; at the frame's end Send whole (${span(e3.sv)}; the block ${span(e3.bv)}), no line cut, nothing at the bar's place; in one view the block ${ov(o3)}`,
+          new RegExp(`^${CEIL_S} ${RATE_S.replace(/[.()]/g, "\\$&")}$`).test(b3.text ?? "") && b3.send === true && b3.ok && e3.ok && o3.ok, { b3, e3: { sv: e3.sv, bv: e3.bv, u: e3.u, l: e3.l.of.filter((x) => !x.ok) }, o3 });
+        await f.p.locator("#pf-t-value").fill("1050"); await f.p.waitForTimeout(300);
+        const e4 = await atEnd(f.p), b4 = await blk(f.p), o4 = await oneView(f.p, "#pf-t-block");
+        ck(`${L}, C4a (live's block: the rate at 21, 1,050 shares): the rate's sentence alone, and at the frame's end the block (${span(e4.bv)}) and Send (${span(e4.sv)}) whole together, as live draws them, ${Math.round(e4.sv.bottom - e4.bv.top)} px of the room's ${Math.round(e4.sv.B - e4.sv.V)}, ${Math.round(e4.sv.B - e4.sv.V - (e4.sv.bottom - e4.bv.top))} to spare; in one view ${ov(o4)}`,
+          b4.text === RATE_S && b4.send === true && b4.ok && e4.ok && e4.bv.whole && o4.ok, { b4, e4: { sv: e4.sv, bv: e4.bv, u: e4.u, l: e4.l.of.filter((x) => !x.ok) }, o4 });
+        await f.p.locator("#pf-t-rate").fill("20"); await f.p.locator("#pf-t-symbol").fill("9999.T"); await f.p.press("#pf-t-symbol", "Enter");
+        await f.p.waitForSelector('.pf-ticket-form[data-asked="9999.T"]', { timeout: 15000 }); await f.p.waitForTimeout(300);
+        const e5 = await atEnd(f.p), b5 = await blk(f.p), o5 = await oneView(f.p, "#pf-t-block");
+        ck(`${L}, C4b (live's block: 9999.T, 12 sessions): its one sentence alone ("${(b5.text ?? "").slice(0, 50)}…"), and at the frame's end the block (${span(e5.bv)}) and Send (${span(e5.sv)}) whole together, as live draws them, ${Math.round(e5.sv.bottom - e5.bv.top)} px of the room's ${Math.round(e5.sv.B - e5.sv.V)}, ${Math.round(e5.sv.B - e5.sv.V - (e5.sv.bottom - e5.bv.top))} to spare; in one view ${ov(o5)}; no error on the page`,
+          /: no order can be placed in this name$/.test(b5.text ?? "") && !/One name|participation/.test(b5.text ?? "") && b5.send === true && b5.ok && e5.ok && e5.bv.whole && o5.ok && !f.errs.length, { b5, e5: { sv: e5.sv, bv: e5.bv, u: e5.u, l: e5.l.of.filter((x) => !x.ok) }, o5, errs: f.errs });
+      } catch (e) { ck(`${L}: the five cases of D16 ran to their end`, false, String(e).slice(0, 400)); }
+      await f.ctx.close();
+    }
   }
 
   console.log("\n[8] two sheets open at once, closed in the order they opened (by script: no reader's path to it is known)");

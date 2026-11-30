@@ -26,7 +26,8 @@
 //       edge case, is 10.00004%); a typed share count above 9,007,199,254,740,991 is "Not a size" alone, with no size
 //       drawn, in Tokyo and New York; 1.5 keeps size.ts's words; with the rate outside 5 to 20 the block says the
 //       ceiling's sentences and then the rate's, the ceiling's alone at 12.5, the rate's alone at 100 shares; a computer
-//       and a phone
+//       and a phone; and D16's computer case (D15's "in one view", D/p25-rulings3.md): at 1280x720, text XL, and
+//       1440x900, AUTO, the three sentences' block and SEND ORDER whole together in the drawer's box, by its own scroll
 // Run from web/:  node e2e/run.cjs pf-ticket   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), path = require("path");
@@ -299,6 +300,39 @@ const fit = (p) => p.evaluate(() => {
         ck(`${c.L}, D9: rate 21 with 30,000,000 sh: the ceiling's sentences, then the rate's ("${(both.block ?? "").slice(0, 40)}… ${(both.block ?? "").slice(-60)}"); rate 12.5: the ceiling's alone; rate 21 with 100 sh: the rate's alone; SEND cannot be pressed in any; nothing cut`,
           both.block === `${CEIL} ${RATE}` && both.send === false && both.above && ceilOnly.block === CEIL && ceilOnly.send === false && rateOnly.block === RATE && rateOnly.send === false && f.cut.length === 0 && f.sideways <= 0 && errs.length === 0, { both, ceilOnly, rateOnly, f, errs });
       } catch (e) { ck(`${c.L}: D7, D8 and D9 ran to their end`, false, String(e).slice(0, 400)); }
+      await ctx.close();
+    }
+    // the designer's D15 and D16 on a computer (D/p25-rulings3.md): the drawer as it opens, the page at its top; the
+    // drawer's own scroll brings the block's top to the top of its scrolling box, and the block (C3: 30,000,000 sh at a
+    // rate of 21, its three sentences) and SEND ORDER stand whole in that box, each one's middle its own, the box inside
+    // the window; the span (SEND's foot less the block's top) is printed against the box's height
+    for (const [w, h, sz] of [[1280, 720, "XL"], [1440, 900, null]]) {
+      const L = `${w}x${h} ${sz ?? "AUTO"}`;
+      const { ctx, p, errs } = await open(b, { view: [w, h], size: sz });
+      try {
+        await go(p, `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, '.pf-ticket-form[data-asked="7203.T"]');
+        await p.fill("#pf-t-rate", "21"); await size(p, "shares", "30000000"); const c3 = await st(p);
+        const r = await p.evaluate(async () => {
+          const two = () => new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+          window.scrollTo(0, 0); const t = document.getElementById("pf-ticket"), blk = document.getElementById("pf-t-block"), send = document.getElementById("pf-t-send");
+          // the box's own measures are in the page's px and its box on the screen in the window's (text XL zooms the page)
+          const box = () => { const T = t.getBoundingClientRect(), z = T.height / t.offsetHeight; return { T, z, top: T.top + t.clientTop * z, foot: T.top + (t.clientTop + t.clientHeight) * z }; };
+          // the page at its top; where the drawer's box then runs past the window's foot (1280x720 at text XL: its foot at
+          // 861 of 720, as on live, whose drawer is the same), the page is scrolled by what runs past, so the box is in the
+          // window (the drawer is held under the header from there, [5])
+          t.scrollTop = 0; await two();
+          for (let k = 0; k < 3 && t.getBoundingClientRect().bottom > innerHeight + 0.5; k++) { window.scrollBy(0, Math.ceil(t.getBoundingClientRect().bottom - innerHeight)); await two(); }
+          const page = scrollY;
+          t.scrollTop = Math.floor(t.scrollTop + (blk.getBoundingClientRect().top - box().top) / box().z); await two();
+          const { T, z, top, foot } = box(), bb = blk.getBoundingClientRect(), sb = send.getBoundingClientRect();
+          const own = (e, q) => { const at = document.elementFromPoint((q.left + q.right) / 2, (q.top + q.bottom) / 2); return !!at && (at === e || e.contains(at)); };
+          const whole = (q) => q.top >= top - 0.5 && q.bottom <= foot + 0.5 && q.left >= T.left - 0.5 && q.right <= T.right + 0.5;
+          return { inner: Math.round(t.scrollTop), z, top: Math.round(top), foot: Math.round(foot), boxH: Math.round(foot - top), block: [Math.round(bb.top), Math.round(bb.bottom)], send: [Math.round(sb.top), Math.round(sb.bottom)], span: Math.round(sb.bottom - bb.top),
+            ok: whole(bb) && whole(sb) && own(blk, bb) && own(send, sb) && T.bottom <= innerHeight + 0.5 && scrollY === page, page, sideways: document.documentElement.scrollWidth - innerWidth };
+        });
+        ck(`${L}, D16's computer case: the page at its top${r.page ? `, then scrolled ${r.page} px to bring the drawer's foot into the window` : ""}, the drawer scrolled ${r.inner} px inside, the block (${r.block.join("-")}) and SEND ORDER (${r.send.join("-")}) whole in the drawer's box (${r.top}-${r.foot}), ${r.span} px of its ${r.boxH}; the ceiling's sentences, then the rate's; SEND cannot be pressed; no sideways scroll`,
+          c3.block === `${CEIL} ${RATE}` && c3.send === false && r.ok && r.sideways <= 0 && errs.length === 0, { c3, r, errs });
+      } catch (e) { ck(`${L}: D16's computer case ran to its end`, false, String(e).slice(0, 400)); }
       await ctx.close();
     }
   }

@@ -505,6 +505,11 @@ console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): what the READM
       && !main.includes("The ticket's block names every rule the order breaks, the size's before the rate's; the server's 400")
       && help.includes("nothing overrides it. Where the rate is outside 5 to 20 as well, the block says that too.") && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticket)
       && /vol\.state !== "ok" \? noOrderWords\(vol\)/.test(ticket) && /!sized\.ok \? <p className="pf-err" id="pf-t-why">/.test(ticket));
+  // D15 and D16 (D/p25-rulings3.md; gamma round 2's B-1): the block and Send are asked for in one view on the five frames
+  const frame = flatOf("../web/e2e/phone-frame.cjs");
+  ck("D16: README.md's Home Screen frame sentence says that with the ceiling's block above Send the block and Send are put whole in one view on all five screens, and phone-frame [7] asks it at the five frames",
+    main.includes("on a 320-px phone with START's longest sentence too, with the ceiling's block above Send, the block and Send put whole in one view on all five screens,")
+      && /const FIVE = \[\[430, 932\], \[393, 852\], \[390, 844\], \[375, 667\], \[320, 568\]\]/.test(frame) && /oneView\(/.test(frame));
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
