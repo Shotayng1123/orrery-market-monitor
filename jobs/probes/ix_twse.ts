@@ -37,7 +37,8 @@
 //     named is not asked afterwards in the run, since from outside that request could not be told from the redirect
 //     followed (a quote that redirects to the spark's address leaves the spark unasked). The address a Location names
 //     is compared without its fragment, which no request sends (the re-check of 30 Nov 2026, F2: the spark's address
-//     with "#x" after it is the spark's address). The gate reads Location for that alone; the log gives counts.
+//     with "#x" after it is the spark's address), and without a user and password before its host (round 3 of that
+//     day, S6: the spark's address with "u:p@" before its host is the spark's address). The gate reads Location for that alone; the log gives counts.
 //     The helpers print an address, a content type and the first characters of an answer that is
 //     not JSON; the console is silent while they run, so none of that reaches the log. The session's cookie and crumb
 //     are never printed.
@@ -237,9 +238,10 @@ async function yahoo(io: Io, codes: string[]): Promise<YahooRead> {
   const ORDER: readonly Kind[] = ["cookie", "crumb", "quote", "spark"];
   const kindOf = (u: string): Kind | null => (u === Y_COOKIE ? "cookie" : u === Y_CRUMB ? "crumb" : u === sparkUrl ? "spark" : u.startsWith(quoteHead) && /^[^&#?\s]*$/.test(u.slice(quoteHead.length)) ? "quote" : null);
   /** An address as a request sends it (the cookie's gains the slash of its path; a relative target is set on the
-   *  address that named it; a fragment, which no request sends, is dropped), to tell which address a redirect named.
+   *  address that named it; a fragment, which no request sends, is dropped, and so are a user and a password before the
+   *  host, which name no other address: round 3 of 30 Nov 2026, S6), to tell which address a redirect named.
    *  Null for text that is no address. */
-  const sent = (u: string, base?: string): string | null => { try { const x = new URL(u, base); x.hash = ""; return x.href; } catch { return null; } };
+  const sent = (u: string, base?: string): string | null => { try { const x = new URL(u, base); x.hash = ""; x.username = ""; x.password = ""; return x.href; } catch { return null; } };
   const last: Partial<Record<Kind, number>> = {}, asked: Record<Kind, number> = { cookie: 0, crumb: 0, quote: 0, spark: 0 }, named = new Set<string>();
   // stands: an answer was a 3xx, and every request is refused until this probe begins its next step (step() below);
   // at: the place in ORDER of the last address asked; justNamed: the address the answer before named, if it redirected
@@ -340,7 +342,7 @@ export async function ixTwse(io: Io): Promise<TwseRun> {
     say`== ix_twse (IDX-0f, 30 Nov 2026): TWSE's listed companies from its open API (openapi.twse.com.tw), the stand-in for TAIEX's members, and whether Yahoo prices them`;
     say`Released by the owner on 24 Nov 2026: TWSE's listed-companies data may be read from its open API, credited and marked STAND-IN, for the Monitor, which is for personal use; the licence page (data.gov.tw) was not read.`;
     say`Its robots.txt first, read by RFC 9309 §2.3.1 (a 4xx other than 429: no file, every path allowed; a 5xx or no answer: complete disallow) and, stricter than the RFC, a 429 as complete disallow too, for every reader and for each product of the User-Agent; then only what it allows (no release despite robots.txt), 3 s apart, or its Crawl-delay where that is longer: swagger.json, and the dataset only when swagger.json's paths hold exactly ${DATASET_KEY} and it gives no other base than ${BASE}. No redirect is followed; no other address of TWSE is asked.`;
-    say`At most 4 requests to TWSE: an address that answered 429, or a robots.txt that redirected to itself, is asked once more, after 10 s, while the budget keeps a place for every address still to come. Then, only when the dataset was read and holds a four-digit code, at most 5 requests to Yahoo Finance (unofficial) through the repository's probe helpers, in the order cookie, crumb, quote, spark, at the helpers' own pace, which is not this probe's 3 s (0.8 s between the cookie's request and the crumb's, none after the crumb's, 1.2 s after the quote's and after the spark's); no redirect is followed there either: after an answer of 3xx, the helpers' next request is refused, and the address it named (compared without its fragment) is not asked afterwards.`;
+    say`At most 4 requests to TWSE: an address that answered 429, or a robots.txt that redirected to itself, is asked once more, after 10 s, while the budget keeps a place for every address still to come. Then, only when the dataset was read and holds a four-digit code, at most 5 requests to Yahoo Finance (unofficial) through the repository's probe helpers, in the order cookie, crumb, quote, spark, at the helpers' own pace, which is not this probe's 3 s (0.8 s between the cookie's request and the crumb's, none after the crumb's, 1.2 s after the quote's and after the spark's); no redirect is followed there either: after an answer of 3xx, the helpers' next request is refused, and the address it named (compared without its fragment and without a user and password before its host) is not asked afterwards.`;
     say`Printed: these addresses, status numbers, the type (html, pdf, json, text or other), bytes, yes or no, counts, swagger.json's path keys that are plain paths (200 at most, each of 60 characters at most), the dataset's key names of letters, digits, CJK and underscores (40 at most, each of 40 characters at most), and values of one or two digits or of 7 or 8 digits that are dates. No company's name; nothing else of an answer.`;
     say`User-Agent: ${UA}`;
     say``;
