@@ -129,7 +129,7 @@ import { capped, REDIRECTS_MAX, robotsAllows, robotsEnd, robotsFate, robotsRules
  *  been ruled before that re-check that a fault of this kind found again puts the probe on hold in this slice.
  *  What returns: a new slice, IDX-0g, which asks robots.txt and one page a run, the log of each run read before a
  *  later run asks a further page. Everything else in this file is the probe as reviewed, kept for IDX-0g to cut down:
- *  the header above and the logic below describe what a run does once the hold is lifted, and the logic checks ([AV])
+ *  the header above and the logic below describe what a run does once the hold is lifted, and the logic checks ([AW])
  *  still run that logic offline through ixGiw(), which the hold does not touch.
  *  HELD is a constant of this file: no input of the workflow, no argument and no variable of the environment sets it. */
 export const HELD: boolean = true;

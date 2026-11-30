@@ -595,6 +595,30 @@ tables, and the orders' two.
   force. A portfolio holds at most 500 orders until the log is read in pages. `sim/sql/pf-orders.test.cjs` applies
   both files on PGlite three ways and compares 39 calls through the engine with the local copy's store;
   `sim/logic.test.ts` section [AT] checks the routes, the door and the file's text.
+- **Daily bars** (`20261130000001_pf_bars.sql`, P-2.4a, 30 Nov 2026). `pf_bars_daily` holds the daily bars of the
+  names an order has been placed in, as the source gave them (open, high, low, close, volume, the source, when the row
+  was stored): market data only, with no account, no portfolio and no order in it. Row level security is on and no
+  API role holds a privilege on it, the server's own included; a row is never changed or removed (a trigger of its
+  own). The only door is `pf_daybars_put` (adds a name's bars; a day that is held is left as it is) and
+  `pf_daybars_get` (one name's bars from a day on, and the last day held), which the server's role may call and
+  nobody else; neither takes an account and no function lists the names held. `_shared/pfstore.ts` is the one file
+  that names them; `_shared/pfbars.ts` reads Yahoo Finance's chart with the Monitor's own reader and stores what it
+  read once an order in the name is accepted (the API's own code path, never a GitHub job: the plan's C-1). It asks
+  the source the same thing for a held name as for any other (ten years of daily bars). Nothing an answer carries
+  says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
+  the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
+  database once, and a held name keeps the figures it was stored with where the source later restates them. Where
+  that read fails the name has no average, a held name's included. **The
+  second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
+  the table gets a policy that lets a row through only inside a transaction in which one of the two functions has
+  said so (`monitor.bars`), so `pf_selftest`'s look through the policies alone sees none of the bars; a refusal of
+  any part stops the whole file. `pf_selftest` counts them without a change: **9 tables, 20 functions**, and
+  deploy-server's last step prints those counts. The file also bounds an order's own rate where an order carries one
+  (`pf_order_log.sized.rate`, 5 to 20) and replaces no function and alters no column of an earlier file: the server
+  of before it places, lists and cancels orders on this database as it did, and its orders, which carry no rate, are
+  read at the default, 20%. `sim/sql/pf-bars.test.cjs` applies the three files on PGlite three ways and compares 11
+  calls through the engine and the reader with lists in memory; `sim/logic.test.ts` section [AV] checks the rules
+  (the plan's X-3, X-6 and V-37), the reader, the routes and the file's text.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

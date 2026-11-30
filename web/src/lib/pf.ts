@@ -14,6 +14,7 @@ import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
 import type { FillFrom, Venue } from "./pf/calendar.ts";
+import type { AdtvAnswer } from "./pf/adtv.ts";
 import { NOT_YET } from "./pf/words.ts";
 
 /** A refusal or a failure, with what the page needs to say it: 0 no connection, 401 signed out, 404 no such
@@ -102,6 +103,9 @@ export interface TicketAnswer {
   /** when an order sent now can start to fill (P-2.3a): the venue now and the sentence the ticket shows; a server of
    *  before 30 Nov 2026 sends none, and the ticket says that the line is not on the server yet */
   fill?: FillFrom | null;
+  /** the name's average daily volume and the bounds of an order's own participation rate (P-2.4a): a server of before
+   *  sends neither, and the ticket then says that the average is not on the server yet and offers no rate */
+  adtv?: AdtvAnswer; rate?: { min: number; max: number; def: number };
 }
 export const pfTicket = (id: string, s: string): Promise<TicketAnswer> => call("pf_ticket", { id, s });
 /** Whether a failure is a server of before the ticket (no pf_ticket route), or of before orders (no pf_orders). */
@@ -116,7 +120,7 @@ export interface OrderAnswer { order: OrderRow; events: OrderEvent[]; markets?: 
  *  has come (the next read says what holds then), none from a server of before. */
 export const waitsFor = (o: OrderRow, markets: Markets | undefined): string | null => { const m = markets?.[o.venue]; return o.state === "working" && m && !m.now && !(m.at && Date.now() >= Date.parse(m.at)) ? m.words : null; };
 /** `requestId`: the ticket's own, kept until its order is accepted, so that a second press or a retry places one order. */
-export const pfOrderPlace = (b: { id: string; requestId: string; symbol: string; side: Side; by: string; value: number | null }): Promise<{ order: OrderRow; markets?: Markets }> => call("pf_order", undefined, b);
+export const pfOrderPlace = (b: { id: string; requestId: string; symbol: string; side: Side; by: string; value: number | null; rate?: number }): Promise<{ order: OrderRow; markets?: Markets }> => call("pf_order", undefined, b);
 export const pfOrder = (id: string, order: number): Promise<OrderAnswer> => call("pf_order", { id, order: String(order) });
 export const pfOrderCancel = (id: string, order: number): Promise<{ order: OrderRow }> => call("pf_order_cancel", undefined, { id, order });
 

@@ -30,6 +30,9 @@ export const valuationDay = (now: Date): string => nyDate(new Date(now.getTime()
  *  session day, so a change dated past it is refused (EN-15). Left out (the logic checks), the rows are taken as
  *  reaching every day asked about. */
 export interface Holidays { TSE?: Iterable<string>; NYSE?: Iterable<string>; through?: string | null;
+  /** the first day the rows handed in are held for (P-2.4a: a window of past sessions is not counted before it); left
+   *  out, they are taken as reaching every past day asked about */
+  since?: string | null;
   /** a venue's early closes, as the Monitor's session table holds them (_shared/sessions.ts EARLY_CLOSES): the minute of
    *  the local day its session ends, by date (P-2.1: a print of a half day's close is not read as an hour old) */
   early?: Partial<Record<"TSE" | "NYSE", Record<string, number>>> }

@@ -193,8 +193,16 @@ const fit = (p) => p.evaluate(() => {
       await p.fill("#pf-t-value", "1050"); await settle(p, 150);
       const m = await underHeader(p, "middle"), note = await lastLine();
       ck(`${w}x${h}, text ${sz}: half-way (${m.scrolled} of ${m.of}) the ticket stands under the header (its top ${m.top}, the header's foot ${m.bar}), head, ✕, NAME and LOOK UP in view, its foot inside the window (${m.bottom} of ${m.window}); it scrolls inside itself and its last line comes into view; at the page's very end too it stands under the header (its top ${at[1].top}), its foot in the window`, m.scrolled > 0 && m.ok && m.foot && m.inside && note && at[1].ok && at[1].foot && endNote && errs.length === 0, { m, note, end: at[1], endNote, errs });
-    } else ck(`${w}x${h}${sz ? `, text ${sz}` : ""}: scrolled half-way (${at[0].scrolled} of ${at[0].of}) and to the end, the ticket stands under the header (its top ${at[0].top} and ${at[1].top}, the header's foot ${at[0].bar}); its head, ✕, NAME and LOOK UP in view and taking the click; half-way the whole ticket is inside the window, nothing of it scrolled away inside; at the very end its foot is in the window and its last line in view${at[1].inside ? " once it is scrolled inside (the book's end leaves it less room there)" : ""}`,
-      at.every((x) => x.scrolled > 0 && x.ok && x.foot) && at[0].noteIn && !at[0].inside && endNote && errs.length === 0, { at, endNote, errs });
+    } else {
+      // Since P-2.4a the ticket has three more rows (the average's line, the rate, the pace). At text XL in a 1440x900
+      // window it is then taller than the room under the header and scrolls inside itself, as at 1280x720 (the designer's
+      // PF-5: "its inside scrolls; an inner scroll is accepted in a drawer"): its head stays in view, its foot in the
+      // window, and its last line comes into view by scrolling it. At the text size a page opens with it is whole in the
+      // window, as before.
+      const midNote = at[0].inside ? (await underHeader(p, "middle"), await lastLine()) : at[0].noteIn;
+      ck(`${w}x${h}${sz ? `, text ${sz}` : ""}: scrolled half-way (${at[0].scrolled} of ${at[0].of}) and to the end, the ticket stands under the header (its top ${at[0].top} and ${at[1].top}, the header's foot ${at[0].bar}); its head, ✕, NAME and LOOK UP in view and taking the click; half-way ${at[0].inside ? `the ticket is held to the window (its foot ${at[0].bottom} of ${at[0].window}) and its last line comes into view once it is scrolled inside` : "the whole ticket is inside the window, nothing of it scrolled away inside"}; at the very end its foot is in the window and its last line in view${at[1].inside ? " once it is scrolled inside (the book's end leaves it less room there)" : ""}`,
+        at.every((x) => x.scrolled > 0 && x.ok && x.foot) && midNote && (sz === "XL" || !at[0].inside) && endNote && errs.length === 0, { at, midNote, endNote, errs });
+    }
     await ctx.close();
   }
 
