@@ -13,7 +13,7 @@ import { CAP_LINE, isStart, OPEN_CAP, STARTS } from "./presets.ts";
 import { changeBasis, settingsNow, valuesAhead, valuesNow } from "./view.ts";
 import { orderWords, printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type Side, type SizeBy, type TicketQuote } from "./size.ts";
 import { fromMinor } from "./money.ts";
-import { isSize, NOT_A_SIZE, sizeBlocks, sizeLimits } from "./checks.ts";
+import { isSize, NOT_A_SIZE, sizeBlocks, sizeLimits, typedNotSize } from "./checks.ts";
 import { adtvOf, ADTV_SESSIONS, answerOfFact, BARS_SOURCE, FIXED_KIND, fixedOf, noOrderWords, RATE_DEFAULT, RATE_MAX, RATE_MIN, rateOf, sessionOf, sessionsBefore, type AdtvAnswer, type DayBar, type FactsDb } from "./adtv.ts";
 
 export const PF_ACTIONS = ["pf_form", "pf_list", "pf_get", "pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent", "consent_agree", "pf_ticket", "pf_order", "pf_orders", "pf_order_cancel"] as const;
@@ -256,7 +256,10 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const { f, q, t, print, fx } = await priced(deps, book, symbol, now);
         if (!t.ok) return ok({ ...answer, instrument: null, refusal: t.text, print: null, fx: null, sized: null });
         const side = str(query("side")) as Side, by = str(query("by")) as SizeBy, v = str(query("v"));
-        const sized = SIDES.includes(side) && SIZE_BYS.includes(by) && v.trim() !== "" ? sizeOrder({ side, by, value: Number(v.replace(/,/g, "")), position, lot: t.lot, price: print && !print.tooOld ? print.price : null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital }) : null;
+        // a share count typed above the most the engine holds exactly is "not a size", tested before it is rounded to a
+        // lot (the designer's D8): no size is worked from it, and the block is that sentence alone
+        const notSize = SIDES.includes(side) && typedNotSize(by, v.trim() === "" ? null : Number(v.replace(/,/g, "")));
+        const sized = !notSize && SIDES.includes(side) && SIZE_BYS.includes(by) && v.trim() !== "" ? sizeOrder({ side, by, value: Number(v.replace(/,/g, "")), position, lot: t.lot, price: print && !print.tooOld ? print.price : null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital }) : null;
         // the market now, by the Monitor's session table and holidays: "open", "break" (Tokyo's lunch), "closed", "holiday"
         const market = venueNow(t.venue, now, f.holidays).state;
         // `adtv` and `rate` (P-2.4a): the name's average daily volume over the 60 sessions before the session an order sent
@@ -267,7 +270,7 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         // orders in the name, for the page to work the same blocks from what is typed; and the blocks of the size asked
         // here, in A5's sentences. A page of before reads neither, and the server's 400 then says the block
         const limits = { ...sizeLimits(book, valuationDay(now)), working: workingIn(await store.orders(account, id), symbol) }, va = "adtv" in pace ? pace.adtv : null;
-        const blocks = sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: limits.working, price: print?.price ?? null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, capital, adtv: va && va.state === "ok" ? va.shares : null, limits }) : [];
+        const blocks = notSize ? [NOT_A_SIZE] : sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: limits.working, price: print?.price ?? null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, capital, adtv: va && va.state === "ok" ? va.shares : null, limits }) : [];
         // `fill` (P-2.3a): when an order sent now can start to fill, in the sentence the ticket shows; a page of before reads `market`
         return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays), ...pace, limits, blocks });
       }
@@ -304,6 +307,9 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const book = await store.get(account, id);
         if (!book) return no(404, NO_SUCH);
         if (book.status !== "open") return no(400, BOOK_NOT_OPEN);
+        // a share count typed above the most the engine holds exactly is refused before any check and before it is
+        // rounded to a lot (A5, point 5; the designer's D8), in those words alone
+        if (typedNotSize(by, value)) return no(400, NOT_A_SIZE);
         const { f, q, t, print, fx } = await priced(deps, book, symbol, now);
         if (!t.ok) return no(400, t.text);
         if (!print) return no(400, noPrint(symbol));

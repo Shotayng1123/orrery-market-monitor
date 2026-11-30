@@ -16,12 +16,18 @@
 //     by "no order crosses zero" (size.ts), not here. A buy is checked only where the position after it is long, against
 //     the long limits; a short only where it is short, against the short limits (A5, point 1: "One name, long" for a
 //     buy, "One name, short" for a short); one that leaves the position on the other side or at zero adds to none.
-//   NOT A SIZE (A5, point 5). A size that is not a whole number of shares from 1 to 9,007,199,254,740,991 (the largest
-//     whole number a JavaScript number holds exactly: the engineer's bound, said as such) is refused before any check.
+//   NOT A SIZE (A5, point 5; the designer's D8). A size that is not a whole number of shares from 1 to
+//     9,007,199,254,740,991 (the largest whole number a JavaScript number holds exactly: the Monitor's own bound) is
+//     refused before any check, in D8's words. A share count typed is tested before it is rounded to a lot
+//     (`typedNotSize`): a whole number above the bound gets those words and nothing else (A2-r's G-N1).
 //   THE WORDS. A block's sentence is A5's, in the designer's form (design l.876): "One name, long: limit 10.0% of capital
 //     (USD 10.0m); after this order 10.5% (USD 10.5m)." and "Days to exit a long at 20% of avg daily volume (60d): limit
 //     5 sessions; after this order 40.0 (8,000,000 sh against an average of 1.00m sh)." Each names the setting by the
-//     book's own label. The words of "not a size" are not ruled by the designer: the engineer's, said in the report.
+//     book's own label. The figure after the order (the %, its money, the days) is ROUNDED DOWN, never to nearest, at the
+//     fewest decimals from 1 to 4 at which it reads above the limit (the designer's D7): "after this order 10.04% (USD
+//     10.04m)", "after this order 5.005"; where 4 decimals do not tell it from the limit, "more than" and the limit's own
+//     form ("after this order more than 10.0% (more than USD 10.0m)"). So a printed figure is never more than the figure
+//     and never reads equal to its limit. The limit prints as its setting, at one decimal.
 // NOT KNOWN, and said so: where the name's currency is not the book's and no USD/JPY rate is held, the position cannot be
 // valued in the book's currency, and the one-name check is not made (the days to exit still is); a start with neither
 // setting (A5, point 6: none of the offered starts lacks them) gets no block from the missing one.
@@ -35,7 +41,7 @@ import { settingsNow, valuesNow } from "./view.ts";
 export const EXIT_RATE = 20;
 /** The largest size the engine holds exactly (A5, point 5: the engineer's bound). */
 export const SIZE_MAX = Number.MAX_SAFE_INTEGER;
-export const NOT_A_SIZE = "Not a size: an order holds a whole number of shares up to 9,007,199,254,740,991 (the engineer's bound).";
+export const NOT_A_SIZE = "Not a size: an order holds a whole number of shares up to 9,007,199,254,740,991, the most the Monitor keeps exactly.";
 /** A book's limits for the two blocks, as its settings in force give them, each with its setting's own label; null
  *  where the book's start has no such setting. */
 export interface SizeLimits {
@@ -71,10 +77,29 @@ const group = (n: number): string => String(Math.round(Math.abs(n))).replace(/\B
 const one = (n: number): string => { if (!(Math.abs(n) < 1e21)) return n.toExponential(1); const [i, f] = Math.abs(n).toFixed(1).split("."); return `${n < 0 ? "-" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${f}`; };
 /** Money in millions of the book's currency, one decimal: "USD 10.0m", "JPY 1,500.0m". */
 const millions = (ccy: Base, n: number): string => `${ccy} ${one(n / 1e6)}m`;
+/** A figure rounded DOWN at d decimals, grouped in thousands ("10.04", "5,000.0"). Where the figure times 10^d lies
+ *  within a billionth of a whole number it is taken as that number, so that the last binary digit of a quotient does not
+ *  take a figure such as 10.04 down to 10.03 (the check compares the print with the figure to that tolerance). */
+const down = (n: number, d: number): string => {
+  const f = 10 ** d, y = n * f, r = Math.round(y), v = (Math.abs(y - r) <= 1e-9 * Math.max(1, Math.abs(y)) ? r : Math.floor(y)) / f;
+  const [i, frac] = v.toFixed(d).split(".");
+  return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${frac}`;
+};
+/** The figure after the order, against its limit (the designer's D7): rounded down at the fewest decimals (1 to 4) at
+ *  which it reads above the limit's true value; where 4 do not tell it from the limit, null (the caller says "more
+ *  than" and the limit's own form). Only ever asked of a figure above its limit. */
+export function pastLimit(value: number, limit: number): string | null {
+  if (!(Math.abs(value) < 1e21)) return value.toExponential(1);
+  for (let d = 1; d <= 4; d++) { const s = down(value, d); if (Number(s.replace(/,/g, "")) > limit) return s; }
+  return null;
+}
 const SIGN: Record<Side, 1 | -1> = { buy: 1, cover: 1, sell: -1, short: -1 };
 
 /** A size the engine can hold: a whole number of shares from 1 to SIZE_MAX. */
 export const isSize = (qty: number): boolean => Number.isSafeInteger(qty) && qty >= 1;
+/** A share count as typed that is a whole number above SIZE_MAX (the designer's D8: tested before it is rounded to a
+ *  lot). A figure that is not whole, or not above zero, is size.ts's to refuse, in its own words. */
+export const typedNotSize = (by: string, value: number | null): boolean => by === "shares" && typeof value === "number" && value > 0 && Number.isInteger(value) && !isSize(value);
 /** The blocks an order meets, in A5's sentences, one-name first; none for a sale or a cover. "Not a size" first and
  *  alone where the size is none the engine can hold. */
 export function sizeBlocks(i: CheckIn): string[] {
@@ -90,12 +115,15 @@ export function sizeBlocks(i: CheckIn): string[] {
   const value = i.price != null && i.price > 0 ? convert(Math.abs(after) * i.price, i.ccy, i.base, i.usdjpy) : null;
   if (one1 && value != null && i.capital > 0) {
     const pct = (value / i.capital) * 100;
-    if (pct > one1.pct + 1e-9) out.push(`${one1.label}: limit ${one(one1.pct)}% of ${i.limits.of} (${millions(i.base, (one1.pct / 100) * i.capital)}); after this order ${one(pct)}% (${millions(i.base, value)}).`);
+    if (pct > one1.pct + 1e-9) {
+      const limMoney = (one1.pct / 100) * i.capital, p = pastLimit(pct, one1.pct), m = pastLimit(value / 1e6, limMoney / 1e6);
+      out.push(`${one1.label}: limit ${one(one1.pct)}% of ${i.limits.of} (${millions(i.base, limMoney)}); after this order ${p == null ? `more than ${one(one1.pct)}` : p}% (${m == null ? `more than ${millions(i.base, limMoney)}` : `${i.base} ${m}m`}).`);
+    }
   }
   // days to exit at the owner's 20% of the session's average, unrounded
   if (exit && i.adtv != null && i.adtv > 0) {
     const days = Math.abs(after) / ((EXIT_RATE / 100) * i.adtv);
-    if (days > exit.sessions + 1e-9) out.push(`${exit.label}: limit ${group(exit.sessions)} session${exit.sessions === 1 ? "" : "s"}; after this order ${one(days)} (${group(after)} sh against an average of ${sharesShort(i.adtv)}).`);
+    if (days > exit.sessions + 1e-9) { const d = pastLimit(days, exit.sessions); out.push(`${exit.label}: limit ${group(exit.sessions)} session${exit.sessions === 1 ? "" : "s"}; after this order ${d == null ? `more than ${one(exit.sessions)}` : d} (${group(after)} sh against an average of ${sharesShort(i.adtv)}).`); }
   }
   return out;
 }

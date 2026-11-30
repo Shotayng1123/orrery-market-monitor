@@ -42,7 +42,7 @@ import { FILL_NOT_ON_SERVER, SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from
 import { ADTV_NOT_ON_SERVER, ADTV_WORD, adtvLine, keptLine, noOrderWords, paceLine, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATE_WORDS, rateOf } from "../../lib/pf/adtv.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { STARTS } from "../../lib/pf/presets.ts";
-import { sizeBlocks } from "../../lib/pf/checks.ts";
+import { NOT_A_SIZE, sizeBlocks, typedNotSize } from "../../lib/pf/checks.ts";
 
 export const grp = (n: number, dp = 0): string => { const [i, f] = Math.abs(n).toFixed(dp).split("."); return `${n < 0 ? "-" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${f ? `.${f}` : ""}`; };
 /** Money as a sentence writes it: yen whole, dollars with their cents when there are any. */
@@ -129,7 +129,10 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   const unit = ways.find((w) => w[0] === way)![2];
   // an amount reads as the creation form reads one ("1m", "1.5bn", "1,000,000"), or as a plain figure; the rest as a figure
   const num = (way === "base" || way === "local" ? parseAmount(value) : null) ?? Number(value.replace(/,/g, ""));
-  const sized = inst && print && value.trim() !== "" ? sizeOrder({ side, by: way, value: num, position: a!.position, lot: inst.lot, price: print.tooOld ? null : print.price, ccy: inst.ccy, base: book.base, usdjpy: a!.fx?.rate ?? null, kind: book.kind, capital: a!.book.capital }) : null;
+  // a share count typed above the most the engine holds exactly is "not a size" (the designer's D8): tested before it is
+  // rounded to a lot, and no size is worked from it, so none is drawn
+  const notSize = !!inst && value.trim() !== "" && typedNotSize(way, num);
+  const sized = !notSize && inst && print && value.trim() !== "" ? sizeOrder({ side, by: way, value: num, position: a!.position, lot: inst.lot, price: print.tooOld ? null : print.price, ccy: inst.ccy, base: book.base, usdjpy: a!.fx?.rate ?? null, kind: book.kind, capital: a!.book.capital }) : null;
   // the print's age now: the server's figure at its read, plus the minutes since (the read is asked again each minute)
   const age = print && a ? print.ageMin + Math.max(0, Math.round((Date.now() - Date.parse(a.asked)) / 60e3)) : null;
   // what is typed is kept in this tab until its order is accepted
@@ -140,9 +143,11 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   // THE CEILING (P-2.5 F3, PM A's A5): one name in % of capital and days to exit at 20% of the average, after a full
   // fill of this order and of the book's other working orders in the name, from the book's own settings as the server
   // answered them; A5's sentences stand above SEND, which cannot be pressed. Nothing overrides a block. A server of
-  // before sends no limits: no block is drawn, and its own answer to SEND says what it refuses
-  const lim = a?.limits ?? null, over = lim && inst && sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: lim.working, price: print?.price ?? null, ccy: inst.ccy, base: book.base, usdjpy: a!.fx?.rate ?? null, capital: a!.book.capital, adtv: vol && vol.state === "ok" ? vol.shares : null, limits: lim }) : [];
-  const block = vol && inst ? (vol.state !== "ok" ? noOrderWords(vol) : r8.ok ? over.join(" ") || null : r8.text) : over.join(" ") || null;
+  // before sends no limits: no block is drawn, and its own answer to SEND says what it refuses. The block says every
+  // sentence that holds, in the order of the rows: the size's first ("Not a size", or the ceiling's), then the rate's
+  // where it is outside 5 to 20 (the designer's D9); a name with no average keeps its one sentence alone
+  const lim = a?.limits ?? null, over = notSize ? [NOT_A_SIZE] : lim && inst && sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: lim.working, price: print?.price ?? null, ccy: inst.ccy, base: book.base, usdjpy: a!.fx?.rate ?? null, capital: a!.book.capital, adtv: vol && vol.state === "ok" ? vol.shares : null, limits: lim }) : [];
+  const block = vol && inst ? (vol.state !== "ok" ? noOrderWords(vol) : [...over, ...(r8.ok ? [] : [r8.text])].join(" ") || null) : over.join(" ") || null;
   // SEND (P-2.2): where the server says it takes orders; pressed in while one is on its way, offline and after a 401
   const takes = a?.orders === true, canSend = takes && !!sized && sized.ok && sized.qty > 0 && !sending && !net.offline && !out && !block;
   const sendOrder = () => {
