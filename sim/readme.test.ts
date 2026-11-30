@@ -374,5 +374,28 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
     measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
 }
 
+console.log("\n[BC] P-2.5 F2 (30 Nov 2026): what the READMEs say of a session's one figure (PM A's A1 and A6), of who can remove a stored daily bar (the ledger's P24b-F1b) and of a slow read (P24b-N3)");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  // A1's and A6's done-when: the sentences of before are gone from both
+  const gone = ["not yet fixed once for a session", "is not fixed once yet", "a held name keeps the figures it was stored with", "a held name's days keep the figures", "A ticket that only looks at a name not held stores nothing", "after a split a stored name reads low by the ratio"];
+  const left = [main, sup].flatMap((t, i) => gone.filter((p) => t.includes(p)).map((p) => `${i ? "supabase/README.md" : "README.md"}: ${p}`));
+  ck(`neither README says what F2 makes false (${JSON.stringify(left)}); both say that a ticket that only looks at a name not held stores no bars, that the average is worked from the read for every name and the stored bars enter none, and README.md says how a session's one figure is fixed, kept and marked provisional before`,
+    left.length === 0 && /A ticket that only looks at a name not held stores no bars/.test(main) && /A ticket that only looks at a name not held stores no bars/.test(sup) && /the stored daily bars enter none/.test(main) && /the stored bars enter none/.test(sup)
+      && /a session's figure is worked once, at the first read of the name made in that session that holds a daily bar dated that session/.test(main) && /never worked again: every later line and order of the session reads it, also where the source has since restated its figures/.test(main) && /marked in its record as provisional \(the line does not say "provisional" yet\)/.test(main), left);
+  // P24b-F1b: the older sentences on the daily bars said a bar is never changed or removed; P-2.4b measured that the
+  // table's owner who disables a trigger removes rows (sim/sql/pf-bars-1m.test.cjs)
+  const never = ["a bar is stored once and is never changed or removed", "A stored bar is never changed or removed", "a row is never changed or removed (a trigger of its own)"].filter((p) => main.includes(p) || sup.includes(p));
+  ck(`P24b-F1b: no README says a stored daily bar is never changed or removed (${JSON.stringify(never)}); both say a plain change, removal or TRUNCATE is refused to every role, the owner's included, and that the table's owner who disables a trigger, or a superuser, can remove rows`,
+    never.length === 0 && /A plain change, removal or TRUNCATE of a stored bar is refused to every role, the table's owner's included; the table's owner who disables a trigger, or a superuser, can remove rows/.test(main)
+      && /a plain change, removal or TRUNCATE of a row is refused to every role, the table's owner's included \(a trigger of its own; the TRUNCATE from `20261130000002_pf_bars_1m\.sql` on\); the table's owner who disables a trigger, or a superuser, can remove rows/.test(sup), never);
+  // P24b-N3: the ticket answers a slow read when its 4 seconds are up, and SEND's refusal is a failed read's, not the ticket's line
+  const route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8"), adtv = readText(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url), "utf8");
+  const secs = Number(/^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "0") / 1000;
+  ck(`P24b-N3: README.md says the ticket answers a slow read when its ${secs} seconds are up (not "at once") and that SEND is refused as for a read that failed (not "in the same words": its words are noOrderWords', not the line's)`,
+    !/answers at once with its print/.test(main) && !/SEND is refused in the same words/.test(main) && main.includes(`the ticket answers when its ${secs} seconds are up with its print and its size`) && /SEND is refused as for a read that failed/.test(main) && /its daily bars could not be read/.test(adtv) && /the name's daily bars could not be read\)/.test(adtv));
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);

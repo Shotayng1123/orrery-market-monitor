@@ -4630,7 +4630,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       const apiTs = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), mockTs = readText(new URL("../web/src/lib/mockPf.ts", import.meta.url), "utf8"), barsTs = PB ? readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8") : "", ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8");
       const dailyTs = readText(new URL("../supabase/functions/daily/index.ts", import.meta.url), "utf8"), tickTs = readText(new URL("../supabase/functions/tick/index.ts", import.meta.url), "utf8");
       ck("the server's API hands the routes its reader of bars (the chart reader the stock page uses, and the database's two functions), and the local copy's stand-in server its own; the reader's only way out is chart(), it names no account and logs nothing; no job on a schedule reads or stores a name's bars in this step (the daily and the minute functions do not name the reader), and no workflow or GitHub job does",
-        /bars: paperBars \}/.test(apiTs) && /const paperBars = barsReader\(sqlBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\);/.test(apiTs) && /bars: standInBars/.test(mockTs) && /import \{ chart, type ChartSeries \} from "\.\/yahoo\.ts";/.test(barsTs) && !/fetch\(|console\.|account|Deno\./.test(barsTs.replace(/^\s*\/\/.*$/gm, "")) && !/pfbars|paperBars|pf_daybars/.test(dailyTs + tickTs));
+        /bars: paperBars, sessions: paperSessions \}/.test(apiTs) && /const paperSessions = sqlFacts\(\(fn, args\) => db\.rpc\(fn, args\)\);/.test(apiTs) && /const paperBars = barsReader\(sqlBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\);/.test(apiTs) && /bars: standInBars/.test(mockTs) && /import \{ chart, type ChartSeries \} from "\.\/yahoo\.ts";/.test(barsTs) && !/fetch\(|console\.|account|Deno\./.test(barsTs.replace(/^\s*\/\/.*$/gm, "")) && !/pfbars|paperBars|pf_daybars/.test(dailyTs + tickTs));
       ck(`the ticket draws the average under the name, a row for the rate and the pace under it, each in the server's own words (lib/pf/adtv.ts); a server of before is named ("${A?.ADTV_NOT_ON_SERVER}"); the rate as typed is kept with the ticket's draft`,
         /id="pf-t-adtv"/.test(ticketTsx) && /id="pf-t-rate"/.test(ticketTsx) && /id="pf-t-pace"/.test(ticketTsx) && /id="pf-t-block"/.test(ticketTsx) && /adtvLine\(a\.adtv\) : ADTV_NOT_ON_SERVER/.test(ticketTsx) && /paceLine\(sized\.qty, inst\.lot, vol, r8\.rate\)/.test(ticketTsx) && /rid: string; rate\?: string \}/.test(ticketTsx) && !/fill(ed|s)? (at|on) /i.test(ticketTsx.replace(/^\s*\/\/.*$/gm, "")));
     }
@@ -6086,6 +6086,120 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck(`the walls' look that deploy-server runs last, after this migration: ok over 11 tables and 25 functions with the second wall in force ("${whole.lines[1]?.trim().slice(0, 62)}…"); the two new functions left with their maker is a failure, which turns the deploy red; the policy on the figures lets a row through only inside one of the two functions (monitor.sessfacts)`,
       whole.ok && /all 25 functions/.test(whole.lines.join(" ")) && /11 policies/.test(whole.lines.join(" ")) && /11 of 11 tables/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 23 of 25/.test(between.lines.join(" "))
       && /create policy pf_sessfacts on pf_session_facts for all to monitor_account using \(current_setting\('monitor\.sessfacts', true\) = 'on'\) with check \(current_setting\('monitor\.sessfacts', true\) = 'on'\);/.test(sql) && [...sql.matchAll(/perform set_config\('monitor\.sessfacts', 'on', true\);/g)].length === 2 && /alter function %s owner to monitor_account/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql) && !/exception when others/.test(sql));
+  }
+
+  console.log("\n[BC] P-2.5 F2, one figure a session (30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, and A6): fixed at the first read made in the session that holds its own daily bar, stored and never worked again; provisional before, kept marked with an order; every look the same outside read whether a figure is stored or not; the read's bars for every name, the stored bars in no average; A7's now check");
+  {
+    type Bar = { d: string; v: number | null; at?: string | null };
+    type Row = { kind: string; figures: Record<string, unknown>; at: string; source: string };
+    type FactsDb = { get: (s: string, d: string) => Promise<Row[]>; put: (s: string, d: string, k: string, f: Record<string, unknown>, at: string, src: string) => Promise<Row | null> };
+    type Chart = { symbol: string; tz: string; timestamp: number[]; open: Array<number | null>; high: Array<number | null>; low: Array<number | null>; close: Array<number | null>; volume: Array<number | null>; prevClose: number | null; regularMarketPrice: number | null; regularMarketTime: number | null };
+    type Answer = { status: number; body: Record<string, any> };
+    const A = (await import(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url).href)) as Record<string, any>;
+    const PB = (await import(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url).href)) as Record<string, any>;
+    const R = (await import(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url).href)) as Record<string, any>;
+    const MS = (await import(new URL("../supabase/functions/_shared/pf/memstore.ts", import.meta.url).href)) as Record<string, any>;
+    const F = (await import(new URL("../supabase/functions/_shared/pf/form.ts", import.meta.url).href)) as Record<string, any>;
+    ck("the stand-in store keeps the session figures by the database's rules (memstore.ts memFacts), and the average says whether it is the session's fixed figure", typeof MS.memFacts === "function" && typeof A.FIXED_KIND === "string");
+    const rows = mockHolidays(Date.parse("2026-01-03T00:00:00Z")), early = { NYSE: srv.EARLY_CLOSES.NYSE ?? {} };
+    const hol: pfCal.Holidays = { ...rows, through: "2027-12-31", since: "2026-01-01", early } as pfCal.Holidays;
+    // a made-up source: every Tokyo session of ten years to the clock's day, the day of the read once its session has
+    // opened (its volume so far); `vol` gives each past session's volume, `scale` restates them all (a split's adjustment)
+    let clock = Date.parse("2026-11-24T23:00:00Z"), vol = (_d: string) => 1_000_000, scale = 1, slowMs = 0;
+    const asked: string[] = [];
+    const feed = (symbol: string, range: string, interval: string): Promise<Chart> => {
+      asked.push(`${symbol} ${range} ${interval}`);
+      const today = pfCal.ymdIn("Asia/Tokyo", new Date(clock)), ts: number[] = [], vs: Array<number | null> = [];
+      for (let t = Date.parse("2016-11-24T00:00:00Z"); t <= Date.parse(`${today}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens("TSE", d, hol) == null || (d === today && clock < Date.parse(`${d}T00:00:00Z`))) continue; ts.push(t / 1000); vs.push(d === today ? 4_000_000 : vol(d) * scale); }
+      const c: Chart = { symbol, tz: "Asia/Tokyo", timestamp: ts, open: ts.map(() => 100), high: ts.map(() => 101), low: ts.map(() => 99), close: ts.map(() => 100), volume: vs, prevClose: null, regularMarketPrice: 100, regularMarketTime: clock / 1000 };
+      return slowMs ? new Promise((res) => setTimeout(() => res(c), slowMs)) : Promise.resolve(c);
+    };
+    // the stored bars (as pf_bars_daily) and the stored figures (as pf_session_facts, the stand-in store's own)
+    const held = new Map<string, { d: string; v: number | null; at: string }>();
+    const barsDb = {
+      get: (s: string, from: string) => { const mine = [...held.entries()].filter(([k]) => k.startsWith(`${s}|`)).map(([, b]) => b).sort((x, y) => (x.d < y.d ? -1 : 1)); return Promise.resolve({ last: mine.length ? mine[mine.length - 1].d : null, rows: mine.filter((b) => b.d >= from) }); },
+      put: (s: string, _src: string, rs: Array<{ d: string; v: number | null }>) => { let n = 0; for (const b of rs) if (!held.has(`${s}|${b.d}`)) { held.set(`${s}|${b.d}`, { d: b.d, v: b.v, at: new Date(clock).toISOString() }); n++; } return Promise.resolve(n); },
+    };
+    let state = MS.emptyState?.() ?? { seq: 0, consents: {}, books: [] };
+    const facts: FactsDb | null = MS.memFacts ? MS.memFacts({ load: () => state, save: (s: unknown) => { state = s as typeof state; } }) : null;
+    const factCalls: string[] = [], counted: FactsDb | null = facts ? { get: (s, d) => { factCalls.push(`get ${s}`); return facts.get(s, d); }, put: (s, d, k, f, at, src) => { factCalls.push(`put ${s}`); return facts.put(s, d, k, f, at, src); } } : null;
+    const store = MS.memStore({ load: () => state, save: (s: unknown) => { state = s as typeof state; }, now: () => new Date(clock), newId: () => "00000000-0000-4000-8000-000000000001" });
+    const quotes = (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, { symbol: s, name: s, price: 100, at: new Date(clock - 21 * 60e3).toISOString(), currency: "JPY", exchange: "Tokyo", quoteType: "EQUITY", source: "Yahoo Finance, unofficial" }])));
+    const reader = () => PB.barsReader(barsDb, { read: feed, now: () => new Date(clock) });
+    let bars = reader();
+    const deps = () => ({ on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes, bars, ...(counted ? { sessions: counted } : {}), barsWaitMs: 1000 });
+    const route = (action: string, q: Record<string, string>, body?: Record<string, unknown>): Promise<Answer> => R.pfRoute(deps(), action, "x@example.com", body ? "POST" : "GET", (k: string) => q[k] ?? null, body ?? {});
+    await store.consentAgree("x@example.com", 1);
+    const id = (await store.create("x@example.com", F.buildCreate("ar-ls-jp", "Tokyo L/S", F.checkForm("ar-ls-jp", "Tokyo L/S", F.defaultRaw("ar-ls-jp", "USD"), []), { requestId: "request-0001", startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }).book, F.buildCreate("ar-ls-jp", "Tokyo L/S", F.checkForm("ar-ls-jp", "Tokyo L/S", F.defaultRaw("ar-ls-jp", "USD"), []), { requestId: "request-0001", startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }).settings)).id;
+    const look = async (s: string) => (await route("pf_ticket", { id, s })).body.adtv as Record<string, any> | undefined;
+    let n = 0; const send = async (s: string, value = 1000) => route("pf_order", {}, { id, requestId: `ticket-${String(++n).padStart(4, "0")}`, symbol: s, side: "buy", by: "shares", value, rate: 20 });
+
+    // A1, point 4/5: Wed 25 Nov 2026, 08:00 JST, before the open: the newest bar is Tue 24 Nov's; the figure is provisional
+    clock = Date.parse("2026-11-24T23:00:00Z");
+    const pre = await look("7203.T"), o0800 = await send("7203.T");
+    ck(`before the open (Wed 25 Nov, 08:00 JST) the figure is the one as built, from the read and provisional: ${pre?.sessions} of 60, ${pre?.pending} not counted yet, provisional ${pre?.provisional}; nothing is stored for the session (${(await facts?.get("7203.T", "2026-11-25"))?.length}); an order accepted then keeps it, marked provisional (${o0800.body.order?.sized?.adtv?.provisional}, ${o0800.body.order?.sized?.adtv?.sessions} sessions)`,
+      pre?.state === "ok" && pre.sessions === 59 && pre.pending === "2026-11-24" && pre.provisional === true && (await facts?.get("7203.T", "2026-11-25"))?.length === 0 && o0800.status === 200 && o0800.body.order.sized.adtv.provisional === true && o0800.body.order.sized.adtv.sessions === 59 && o0800.body.order.sized.adtv.session === "2026-11-25", { pre, o: o0800.body });
+    // A1, point 2: 09:40 JST, a read that holds a bar dated 25 Nov gives 60 sessions and fixes it
+    clock = Date.parse("2026-11-25T00:40:00Z"); bars = reader();
+    const fixed = await look("7203.T"), row = (await facts?.get("7203.T", "2026-11-25"))?.[0];
+    ck(`at 09:40 JST a read that holds a bar dated 25 Nov gives 60 sessions to 24 Nov and fixes it: stored once (${row?.kind}, ${row?.figures?.shares} sh, ${row?.figures?.sessions} sessions, from the read of ${row?.at}), with the five sessions before it as the read gave them for k (${(row?.figures?.five as Bar[] | undefined)?.map((b) => b.d).join(", ")}); the answer is that figure, not provisional`,
+      fixed?.state === "ok" && fixed.sessions === 60 && fixed.pending === null && fixed.to === "2026-11-24" && fixed.provisional === false && fixed.shares === 1_000_000 && row?.kind === "adtv" && row.figures.shares === 1_000_000 && row.figures.sessions === 60 && row.figures.session === "2026-11-25" && row.at === "2026-11-25T00:40:00.000Z" && row.source === A.BARS_SOURCE
+      && JSON.stringify((row.figures.five as Bar[]).map((b) => [b.d, b.v])) === JSON.stringify([["2026-11-17", 1e6], ["2026-11-18", 1e6], ["2026-11-19", 1e6], ["2026-11-20", 1e6], ["2026-11-24", 1e6]]), { fixed, row });
+    // a later read in the session, the source's past volumes changed: the same figure to the share
+    clock = Date.parse("2026-11-25T05:00:00Z"); scale = 0.1; bars = reader();
+    const later = await look("7203.T"), o1000 = await send("7203.T"), o1400 = await (async () => { clock = Date.parse("2026-11-25T05:30:00Z"); bars = reader(); return send("7203.T"); })();
+    ck(`a later read in the session, the source having restated every past volume to a tenth, gives the same figure to the share (${later?.shares}); two orders accepted at 10:00 and 14:00 JST keep the same average (${o1000.body.order?.sized?.adtv?.shares}, ${o1400.body.order?.sized?.adtv?.shares}), not provisional; the one of 08:00 keeps its own, marked (${o0800.body.order?.sized?.adtv?.shares}, provisional)`,
+      later?.shares === 1_000_000 && later.sessions === 60 && later.provisional === false && o1000.status === 200 && o1400.status === 200 && o1000.body.order.sized.adtv.shares === 1_000_000 && o1400.body.order.sized.adtv.shares === 1_000_000 && o1000.body.order.sized.adtv.provisional === false && o1400.body.order.sized.adtv.provisional === false
+      && (await store.orders("x@example.com", id)).find((o: { id: number }) => o.id === 1)?.sized?.adtv?.provisional === true, { later, o1000: o1000.body.order?.sized, o1400: o1400.body.order?.sized });
+    // A6: the stored bars enter no average. 7203.T is held (its bars were stored at its first order, at 1.00m); the
+    // source has restated to 0.10m. In a new session both read 0.10m, and keep the fixed figure inside it
+    clock = Date.parse("2026-11-26T00:40:00Z"); bars = reader();
+    const heldNew = await look("7203.T"), otherNew = await look("6758.T");
+    clock = Date.parse("2026-11-26T05:00:00Z"); scale = 1; bars = reader();
+    const heldIn = await look("7203.T"), otherIn = await look("6758.T");
+    ck(`A6: with 7203.T's bars stored at 1.00m (${held.get("7203.T|2026-11-20")?.v}) and the source restated to 0.10m, in the next session the held name and one nobody ordered both read 0.10m (${heldNew?.shares}, ${otherNew?.shares}); inside the session, the source back at 1.00m, both keep their session's fixed figure (${heldIn?.shares}, ${otherIn?.shares})`,
+      held.get("7203.T|2026-11-20")?.v === 1_000_000 && heldNew?.shares === 100_000 && otherNew?.shares === 100_000 && heldNew.provisional === false && heldIn?.shares === 100_000 && otherIn?.shares === 100_000, { heldNew, otherNew, heldIn, otherIn });
+    // a 1:10 split in the made-up read (the source's own adjusted series): a held name and another read the same
+    clock = Date.parse("2026-11-27T00:40:00Z"); scale = 10; bars = reader();
+    const hSplit = await look("7203.T"), oSplit = await look("6758.T");
+    ck(`a 1:10 split in the read (every volume before it times ten, as the source's adjusted series gives it): the held name and the other read the same (${hSplit?.shares}, ${oSplit?.shares})`, hSplit?.shares === 10_000_000 && oSplit?.shares === 10_000_000 && JSON.stringify({ ...hSplit, provisional: 0 }) === JSON.stringify({ ...oSplit, provisional: 0 }), { hSplit, oSplit });
+    // V-1 as it stands, also with a source that restates: a look does the same work outside and in the store for a held
+    // name as for another; the answers and their timing equal
+    clock = Date.parse("2026-11-30T00:40:00Z"); scale = 0.5; bars = reader();
+    const a0 = asked.length, f0 = factCalls.length, t0 = performance.now(), hLook = await look("7203.T"), t1 = performance.now(), oLook = await look("6758.T"), t2 = performance.now();
+    const sameAsk = JSON.stringify(asked.slice(a0).map((x) => x.replace(/^\S+/, "s"))) === JSON.stringify(["s 10y 1d", "s 10y 1d"]), sameFacts = JSON.stringify(factCalls.slice(f0).map((x) => x.split(" ")[0])) === JSON.stringify(["put", "put"]);
+    ck(`V-1 with a source that restates: a look at the held name and one at another ask the source the same (${JSON.stringify(asked.slice(a0))}) and the figures' store the same (${JSON.stringify(factCalls.slice(f0))}), and answer the same but for the name (${hLook?.shares}, ${oLook?.shares}; ${Math.round(t1 - t0)} and ${Math.round(t2 - t1)} ms)`,
+      sameAsk && sameFacts && JSON.stringify({ ...hLook }) === JSON.stringify({ ...oLook }), { h: hLook, o: oLook, asked: asked.slice(a0), facts: factCalls.slice(f0) });
+    // where the source cannot be read the look fails for every name alike, a stored figure or not (V-1's fix stands, A6)
+    slowMs = 1500; bars = reader();
+    const hSlow = await look("7203.T"), nSlow = await look("6758.T");
+    slowMs = 0;
+    ck(`a read slower than the wait answers "unread" for a name whose figure is stored as for any other (${hSlow?.state}, ${nSlow?.state}): no answer is made of the store alone`, hSlow?.state === "unread" && nSlow?.state === "unread", { hSlow, nSlow });
+    // A1, point 7: a name that does not trade in the session shows no bar dated S: its figure is never fixed
+    const before7 = (await facts?.get("9999.T", "2026-11-30"))?.length;
+    // the next session has a new figure
+    clock = Date.parse("2026-12-01T00:40:00Z"); scale = 1; bars = reader();
+    const next = await look("7203.T");
+    ck(`the next session has a new figure of its own (${next?.session}: ${next?.shares}, fixed: ${next?.provisional === false}); the one of 25 Nov stands as stored (${(await facts?.get("7203.T", "2026-11-25"))?.[0]?.figures?.shares})`, next?.session === "2026-12-01" && next.shares === 1_000_000 && next.provisional === false && (await facts?.get("7203.T", "2026-11-25"))?.[0]?.figures?.shares === 1_000_000 && before7 === 0, { next });
+    // a server with no figures' store, or one whose store cannot be reached: the read's figure, provisional, as before
+    const noStore = await R.pfRoute({ ...deps(), sessions: undefined }, "pf_ticket", "x@example.com", "GET", (k: string) => ({ id, s: "8306.T" } as Record<string, string>)[k] ?? null, {});
+    const failing = await R.pfRoute({ ...deps(), sessions: { get: () => Promise.reject(new Error("the session figures' store could not be reached")), put: () => Promise.reject(new Error("the session figures' store could not be reached")) } }, "pf_ticket", "x@example.com", "GET", (k: string) => ({ id, s: "8306.T" } as Record<string, string>)[k] ?? null, {});
+    ck(`a server whose figures' store is missing or cannot be reached (a database without the file) answers from the read as before, marked provisional, never with the database's words (${noStore.body.adtv?.sessions} sessions, provisional ${noStore.body.adtv?.provisional}; ${failing.status} ${failing.body.adtv?.provisional})`,
+      noStore.status === 200 && noStore.body.adtv?.state === "ok" && noStore.body.adtv.provisional === true && failing.status === 200 && failing.body.adtv?.state === "ok" && failing.body.adtv.provisional === true && !/could not be reached/.test(JSON.stringify(failing.body)), { no: noStore.body.adtv, failing: failing.body.adtv });
+    // the stand-in store against the rules of the database (sim/sql/pf.test.cjs compares the two)
+    if (facts) {
+      const p1 = await facts.put("NVDA", "2026-11-25", "adtv", { shares: 1 }, "2026-11-25T15:00:00.000Z", "s"), p2 = await facts.put("NVDA", "2026-11-25", "adtv", { shares: 2 }, "2026-11-25T16:00:00.000Z", "t");
+      const bad = await facts.put("nvda", "2026-11-25", "adtv", {}, "2026-11-25T16:00:00.000Z", "t").then(() => "stored", () => "refused");
+      ck(`the stand-in store: a second put leaves the first and hands it back (${p2?.figures?.shares}); a name that is no symbol is refused (${bad})`, JSON.stringify(p1) === JSON.stringify(p2) && p1?.figures.shares === 1 && bad === "refused");
+    }
+    // A7's "now" check: in session, a name that traded on each of its last 60 sessions with none missing: KEY DATA's
+    // avgTurnover takes the same 60 bars as the ticket's rule
+    const tk60 = A.sessionsBefore("TSE", "2026-11-25", 60, hol) as string[], vols = tk60.map((_, i) => 900_000 + i * 1000);
+    const kd = avgTurnover([...tk60.map((d, i) => ({ t: Date.parse(`${d}T00:00:00Z`) / 1000, c: 100, v: vols[i] })), { t: Date.parse("2026-11-25T00:00:00Z") / 1000, c: 100, v: 4_000_000 }], 60), tkt = A.adtvOf("TSE", "2026-11-25", tk60.map((d, i) => ({ d, v: vols[i] })), hol, { newest: "2026-11-25" });
+    ck(`A7, now: in session, a name with a trade on each of its last 60 sessions and none missing: KEY DATA's 60-day volume and the ticket's average take the same 60 bars and are equal (${kd.shares}, ${tkt?.shares})`, kd.shares != null && Math.abs(kd.shares - tkt?.shares) < 1e-6 && kd.days === 60 && tkt?.sessions === 60);
+    // the reader: the read's bars for every name; the stored ones enter no average (A6)
+    const pbSrc = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8");
+    ck("the bars reader hands the route the read's bars for every name, held or not, and the bars held enter none (A6); its head no longer says a held name keeps the figures it was stored with", !/\[\.\.\.held\.rows/.test(pbSrc) && !/keep the figures they were stored with/.test(pbSrc) && /stores no bars/.test(pbSrc));
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

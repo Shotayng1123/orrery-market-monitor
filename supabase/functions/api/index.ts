@@ -22,7 +22,7 @@ import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
 import { LISTED_ALERTS } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
-import { sqlBars, sqlStore } from "../_shared/pfstore.ts";
+import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
 import type { TicketQuote } from "../_shared/pf/size.ts";
 
@@ -59,7 +59,7 @@ Deno.serve(async (req) => {
     if (isPfAction(action)) {
       const open = paperOpen(PAPER_ON_SERVER, previewList(Deno.env.get("PF_PREVIEW_EMAILS")), account.email);
       const body = open && req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
-      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars }, action, account.email, req.method, q, body);
+      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars, sessions: paperSessions }, action, account.email, req.method, q, body);
       return json(req, r.body, r.status);
     }
     switch (action) {
@@ -191,6 +191,9 @@ const HOLIDAYS_FROM = "2026-01-01";
  *  function in the same way for every name, with the bars stored for a name an order was accepted in; stored once an
  *  order in the name is accepted (_shared/pfbars.ts). */
 const paperBars = barsReader(sqlBars((fn, args) => db.rpc(fn, args)));
+// a session's one average, stored at the first read made in the session that holds its own daily bar (P-2.5 F2): market
+// data only, for every name alike (supabase/migrations/20261130000003_pf_session_facts.sql)
+const paperSessions = sqlFacts((fn, args) => db.rpc(fn, args));
 /** The order ticket's prints (P-2.1): Yahoo Finance's quote, the one a stock's page shows, in one request per ticket
  *  read; the print's own time (regularMarketTime). Asked only by the ticket's read and, since P-2.2, by an order's
  *  acceptance, which sizes on the print it reads then; for an account the routes admit. */

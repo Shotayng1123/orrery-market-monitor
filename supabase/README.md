@@ -598,8 +598,9 @@ tables, and the orders' two.
 - **Daily bars** (`20261130000001_pf_bars.sql`, P-2.4a, 30 Nov 2026). `pf_bars_daily` holds the daily bars of the
   names an order has been placed in, as the source gave them (open, high, low, close, volume, the source, when the row
   was stored): market data only, with no account, no portfolio and no order in it. Row level security is on and no
-  API role holds a privilege on it, the server's own included; a row is never changed or removed (a trigger of its
-  own). The only door is `pf_daybars_put` (adds a name's bars; a day that is held is left as it is) and
+  API role holds a privilege on it, the server's own included; a plain change, removal or TRUNCATE of a row is
+  refused to every role, the table's owner's included (a trigger of its own; the TRUNCATE from
+  `20261130000002_pf_bars_1m.sql` on); the table's owner who disables a trigger, or a superuser, can remove rows. The only door is `pf_daybars_put` (adds a name's bars; a day that is held is left as it is) and
   `pf_daybars_get` (one name's bars from a day on, and the last day held), which the server's role may call and
   nobody else; neither takes an account and no function lists the names held. `_shared/pfstore.ts` is the one file
   that names them; `_shared/pfbars.ts` reads Yahoo Finance's chart with the Monitor's own reader and stores what it
@@ -607,7 +608,9 @@ tables, and the orders' two.
   the source the same thing for a held name as for any other (ten years of daily bars). Nothing an answer carries
   says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
   the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
-  database once, and a held name keeps the figures it was stored with where the source later restates them. Where
+  database once. The average is worked from that read for every name, held or not, and the stored bars enter none
+  (PM A's A6); a session's one figure is fixed and stored for every name alike (`pf_session_facts`, below). A ticket
+  that only looks at a name not held stores no bars. Where
   that read fails the name has no average, a held name's included. A server instance keeps its 20 newest reads, one
   a name, a read that worked for 10 minutes and one that failed for 1 minute; the read of a 21st name drops the
   oldest, and that name is asked again at its next look, whatever its read's age; each instance keeps its own, so no

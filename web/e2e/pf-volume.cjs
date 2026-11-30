@@ -16,6 +16,8 @@
 //       before this step: the ticket says the average is not on the server yet, offers no rate, and SEND places as before
 //   [4] a phone: the same rows, nothing cut, no sideways scroll, the preview line first, the rate's box a finger wide;
 //       what each row adds in px
+//   [5] a slow source (the stand-in's om_mock_pf_bars = "slow"): the unread line within the ticket's wait, SEND places
+//       nothing; the next look fills the line in, the entry kept; SEND then places one (the ledger's P24b-F2b)
 // Run from web/:  node e2e/run.cjs pf-volume   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), path = require("path");
@@ -188,6 +190,36 @@ const saysFill = (p) => p.evaluate(() => /\bfilled\b|\bfill(s|ed)? (at|on) \d\d:
       const oRate = await text(p, "#pf-o-rate"), oBox = await p.evaluate(() => { const r = document.querySelector("#pf-o-rate")?.getBoundingClientRect(); return r ? { l: Math.round(r.left), r: Math.round(r.right), w: innerWidth, side: document.documentElement.scrollWidth - innerWidth } : null; });
       ck(`${L}: the order's own page says "${oRate}", inside the screen's width (${oBox?.l}-${oBox?.r} of ${oBox?.w}), no sideways scroll; no fill said`, oRate === keptLine && !!oBox && oBox.l >= 0 && oBox.r <= oBox.w && oBox.side <= 0 && !(await saysFill(p)) && errs.length === 0, { oRate, oBox, errs });
     } catch (e) { ck(`${L}: the phone's ticket ran to its end`, false, String(e).slice(0, 400)); }
+    await ctx.close();
+  }
+
+  console.log("\n[5] a slow source (the ledger's P24b-F2b; om_mock_pf_bars = \"slow\": a name's first read takes 8 s, longer than the ticket's 4 s): the unread line within the wait and SEND places nothing; the next look fills the line in, the entry kept; SEND then places one");
+  for (const phone of [null, "P2"]) {
+    const L = phone ?? "C1", { ctx, p, errs } = await open(b, { now: TOKYO_OPEN, phone, ls: { om_mock_pf_bars: "slow", om_mock_pf_slow_ms: "8000" } });
+    try {
+      await p.clock.install({ time: new Date(TOKYO_OPEN) });
+      const t0 = Date.now();
+      await go(p, `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, null);
+      await p.waitForFunction(() => /could not be read/.test(document.querySelector("#pf-t-adtv")?.textContent ?? ""), null, { timeout: 15000 });
+      const waited = Date.now() - t0;
+      await shares(p, "100400"); await p.focus("#pf-t-value");
+      const count = () => p.evaluate((id) => ((JSON.parse(localStorage.getItem("om_mock_pf") ?? "null")?.books ?? []).find((x) => x.id === id)?.orders ?? []).length, ID(1));
+      const first = { line: await adtv(p), block: await text(p, "#pf-t-block"), send: await sendable(p), print: await text(p, "#pf-t-print"), qty: await text(p, "#pf-t-qty") }, n0 = await count();
+      await p.keyboard.press("Enter"); await p.click("#pf-t-send", { force: true, timeout: 2000 }).catch(() => undefined); await settle(p, 600);
+      const placed0 = (await count()) - n0;
+      await p.focus("#pf-t-value");
+      ck(`${L}: the ticket answers within its wait (${waited} ms of the page's run) with the print and the size whole ("${first.qty}") and the line "${first.line?.words}"; "${first.block}" stands above SEND, which cannot be pressed; a forced press and Enter place nothing (${placed0})`,
+        waited < 8000 && first.line?.words === "avg daily volume (60d): – (the name's daily bars could not be read)" && first.line.warn === true && /^last /.test(first.print ?? "") && /→ Buy 100,400 shares/.test(first.qty ?? "") && first.block === "An order needs the name's avg daily volume (60d): its daily bars could not be read" && first.send === false && placed0 === 0 && !(await saysFill(p)), { waited, first, placed0 });
+      // the next look: the ticket asks again each minute; the page's clock moves 61 s, and the read, in by then, is kept for it
+      await p.clock.runFor(61000); await settle(p, 600);
+      const next = { line: await adtv(p), value: await p.inputValue("#pf-t-value"), rate: await p.inputValue("#pf-t-rate").catch(() => null), focus: await p.evaluate(() => document.activeElement?.id ?? null), pace: await text(p, "#pf-t-pace"), send: await sendable(p), block: await text(p, "#pf-t-block") };
+      ck(`${L}: the next look fills the line in ("${next.line?.words}") and keeps what was typed (${next.value} shares at ${next.rate}%, the focus in the size's box: ${next.focus}); "${next.pace}"; SEND can be pressed`,
+        next.line?.words === LINES[0][2] && next.line.warn === false && next.value === "100400" && next.rate === "20" && next.focus === "pf-t-value" && next.pace === "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000 shares a session" && next.send === true && next.block === null, next);
+      if (phone) await p.locator("#pf-t-send").tap(); else await p.click("#pf-t-send");
+      await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p);
+      const n1 = await count(), list = await kept(p), f = await fit(p, "#pf-ticket");
+      ck(`${L}: SEND then places one order, on the figure of the read (${list}); nothing cut; no fill said`, n1 - n0 === 1 && /^1:7203\.T:100400:20:/.test(String(list)) && fits(f) && !(await saysFill(p)) && errs.length === 0, { n0, n1, list, f, errs });
+    } catch (e) { ck(`${L}: the slow source ran to its end`, false, String(e).slice(0, 400)); }
     await ctx.close();
   }
 

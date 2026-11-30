@@ -8,8 +8,10 @@
 // WHAT IS STORED, AND WHEN (the plan's l.1432: daily bars of names "held, ever ordered, or benchmarks", stored as
 // fetched and never re-adjusted; a 10-year backfill on first use). A name's bars are stored when an order in it is
 // accepted (`keep`, which the route calls after the order is placed): the ten years the read brought, in one write.
-// A ticket that only looks at a name not held stores nothing. For a name that is held, a later read adds the days after
-// the last one held (by a look too); a day that is held is never written again.
+// A ticket that only looks at a name not held stores no bars. For a name that is held, a later read adds the days after
+// the last one held (by a look too); a day that is held is never written again. The stored bars are for marks and audit
+// (PM A's A6): they enter no average. What a read hands the route is the read's own bars, for every name alike, and the
+// route works the session's figure from them (./pf/adtv.ts, ONE FIGURE A SESSION).
 // WHAT A READ GIVES. Every read leaves its newest daily bar out (the plan's V-37, l.1319: the average takes "trade
 // dates up to the day before the newest; the newest bar's volume counts only once read again"): that bar is taken,
 // and stored, from a later read that holds a newer bar after it. Its date is handed back (`newest`), so the average
@@ -29,14 +31,16 @@
 // whether the name is held or not: the same request under the same rule, also where the bars held already reach the
 // window's last session (before, such a look asked nothing, and the clock told a held name from another). Where the
 // read fails the look fails for every name alike, in the same words: no answer is made of the store alone. Nothing
-// handed back says which, so which names are stored cannot be read through the API. What is left: for a held name a
-// look also writes a new day's row once (one call to the database, no outside request), and a held name's days keep
-// the figures they were stored with where the source later restates them (./pf/adtv.ts, splits). Nothing here logs.
+// handed back says which, so which names are stored cannot be read through the API, and a held name's average is the
+// read's as any other's (A6). What is left: for a held name a look also writes a new day's row once (one call to the
+// database, no outside request). Nothing here logs.
 // THE ONE-MINUTE BARS (P-2.4b). `minuteReader` reads the one name it is handed: which names is its caller's, the fills
 // job of a later step (names with a working order: the plan's l.1431, A2), and nothing calls it yet. `day` reads the
 // day so far (one request a name a run) and stores its complete bars; `before` reads the five sessions before a session
 // in seven-day windows (no request where each of the five is held from a read made after its end plus the name's
-// delay; else one, or two where one window does not reach the oldest), once. A stored minute is never written again.
+// delay; else one, or two where one window does not reach the oldest). A session the source never gives is asked again
+// at each call of `before`: how often it is called is its caller's to bound (the ledger's P24b-N4). A stored minute is
+// never written again.
 import { chart, type ChartSeries } from "./yahoo.ts";
 import { VENUE_TZ, ymdIn, type Holidays, type Venue } from "./pf/calendar.ts";
 import { BARS_SOURCE, sessionsBefore, type DayBar } from "./pf/adtv.ts";
@@ -67,9 +71,10 @@ export interface MinBarsDb {
   prune(): Promise<void>;
 }
 export type ReadChart = (symbol: string, range: string, interval: string, o?: ChartOptions) => Promise<ChartSeries>;
-/** What a read hands the route: the bars before the feed's newest, that newest bar's day where the source was asked,
- *  and `keep`, which stores what was read for a name not held yet (called once an order in it is accepted). */
-export interface BarsRead { bars: DayBar[]; newest: string | null; keep: () => Promise<void> }
+/** What a read hands the route: the read's own bars before the feed's newest (for every name alike: the stored bars
+ *  enter no average, A6), that newest bar's day, when the read was made (`at`), and `keep`, which stores what was read
+ *  for a name not held yet (called once an order in it is accepted). */
+export interface BarsRead { bars: DayBar[]; newest: string | null; at: string; keep: () => Promise<void> }
 
 /** A chart read's daily bars, by the exchange's own day, the newest day's left out; a day given twice is kept once,
  *  as first given. */
@@ -103,8 +108,8 @@ export function barsReader(db: BarsDb, o: { read?: ReadChart; now?: () => Date }
     const after = got.rows.filter((b) => held.last == null || b.d > held.last), at = new Date(m.at).toISOString();
     // a name that is held: the days after the last one held are added now, as fetched (a failed write is the next read's)
     if (held.last != null && after.length) await db.put(symbol, BARS_SOURCE, after).catch(() => 0);
-    const bars: DayBar[] = [...held.rows, ...after.filter((b) => b.d >= want.from).map((b) => ({ d: b.d, v: b.v, at }))];
-    return { bars, newest: got.newest, keep: held.last == null ? async () => { await db.put(symbol, BARS_SOURCE, got.rows); } : nothing };
+    const bars: DayBar[] = got.rows.filter((b) => b.d >= want.from).map((b) => ({ d: b.d, v: b.v, at }));
+    return { bars, newest: got.newest, at, keep: held.last == null ? async () => { await db.put(symbol, BARS_SOURCE, got.rows); } : nothing };
   };
 }
 
