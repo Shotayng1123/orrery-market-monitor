@@ -479,6 +479,7 @@ console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): what the READM
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
   const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md"), help = flatOf("../web/src/components/Help.tsx"), checks = flatOf("../supabase/functions/_shared/pf/checks.ts");
   const mig = flatOf("../supabase/migrations/20261130000003_pf_session_facts.sql"), ticket = flatOf("../web/src/components/pf/Ticket.tsx"), route = flatOf("../supabase/functions/_shared/pf/route.ts");
+  const size = flatOf("../supabase/functions/_shared/pf/size.ts");
   // A9, point 3: "stores no bars" becomes "stores the account's own figure for the session"; no README says the figures are market data or one for every account
   const old = ["the session's one figure is stored for every name alike", "a session's one figure is fixed and stored for every name alike", "Market data only, for every name alike, held or not (A6), with no account", "at the first look in the session whoever makes it", "neither takes an account and none lists the names held. `_shared/pfstore.ts` is the one file that names them. A row is written once"].filter((x) => main.includes(x) || sup.includes(x));
   ck(`A9: both READMEs say a look stores the account's own figure for the session, each account's figure its own row that no answer of another account reads; none says what A9 made false (${JSON.stringify(old)}); the migration's table carries the account and its door names it`,
@@ -490,13 +491,20 @@ console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): what the READM
   // D7: rounded down, as many decimals as it takes (up to four), "more than" beyond
   ck("D7: README.md says a block's figure after the order is rounded down, with as many decimals as it takes to read above the limit (up to four; beyond, \"more than\" the limit), so it never reads equal to its limit; checks.ts prints it so",
     main.includes(`A block's figure after the order is rounded down, with as many decimals as it takes to read above the limit (up to four; beyond, "more than" the limit), so it never reads equal to its limit`) && /for \(let d = 1; d <= 4; d\+\+\)/.test(checks) && /more than \$\{one\(one1\.pct\)\}/.test(checks));
-  // D8: "Not a size", tested before the lot
-  ck("D8: README.md says a size that is not a whole number of shares up to 9,007,199,254,740,991, the most the Monitor keeps exactly, is refused as \"Not a size\" before any other check, a typed share count before it is rounded to a lot; no README says \"the engineer's bound\"; the route and the page test the typed figure first",
-    main.includes(`A size that is not a whole number of shares up to 9,007,199,254,740,991, the most the Monitor keeps exactly, is refused as "Not a size" before any other check; a typed share count is tested before it is rounded to a lot.`) && !/the engineer's bound/.test(main + sup + help)
+  // D8: "Not a size", tested before the lot; (gamma round 2's B-2) a figure that is not a whole number above zero keeps
+  // the ticket's own words, so the README may not say every size outside the bound is "Not a size"
+  ck("D8: README.md says a whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is \"Not a size\", tested before the ceiling's checks and, typed, before it is rounded to a lot, and that a figure that is not a whole number above zero keeps the ticket's own words (size.ts's); it no longer says a size that is not a whole number up to the bound is refused as \"Not a size\"; no README says \"the engineer's bound\"; the route and the page test the typed figure first",
+    main.includes(`A whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is "Not a size", tested before the ceiling's checks and, typed, before it is rounded to a lot; a figure that is not a whole number above zero keeps the ticket's own words ("Shares are whole numbers: 1.5 is not one.", "Enter a figure above zero.").`)
+      && !main.includes("A size that is not a whole number of shares up to 9,007,199,254,740,991") && !/the engineer's bound/.test(main + sup + help)
+      && size.includes("text: `Shares are whole numbers: ${v} is not one.`") && size.includes('"Enter a figure above zero."')
       && /if \(typedNotSize\(by, value\)\) return no\(400, NOT_A_SIZE\); const \{ f, q, t, print, fx \} = await priced/.test(route) && /const notSize = !!inst && value\.trim\(\) !== "" && typedNotSize\(way, num\);/.test(ticket));
-  // D9: every block that holds, the size's first, then the rate's
-  ck("D9: README.md says the ticket's block names every rule the order breaks, the size's before the rate's, and the server's 400 the first it meets; Help's Order ticket row says the block says the rate too where it is outside 5 to 20",
-    main.includes("The ticket's block names every rule the order breaks, the size's before the rate's; the server's 400 names the first it meets.") && help.includes("nothing overrides it. Where the rate is outside 5 to 20 as well, the block says that too.") && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticket));
+  // D9: every block that holds, the size's first, then the rate's; (gamma round 2's B-2) a name with no average says only
+  // that, and a figure that cannot be sized says why under the size, not in the block
+  ck("D9: README.md says the ticket's block names every rule the order breaks, the size's before the rate's, that a name with no average says only that and a figure that cannot be sized says why under the size, and the server's 400 the first it meets; Help's Order ticket row says the block says the rate too where it is outside 5 to 20",
+    main.includes(`The ticket's block names every rule the order breaks, the size's ("Not a size" or the ceiling's) before the rate's; a name with no average says only that, and a figure that cannot be sized says why under the size instead. The server's 400 names the first it meets.`)
+      && !main.includes("The ticket's block names every rule the order breaks, the size's before the rate's; the server's 400")
+      && help.includes("nothing overrides it. Where the rate is outside 5 to 20 as well, the block says that too.") && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticket)
+      && /vol\.state !== "ok" \? noOrderWords\(vol\)/.test(ticket) && /!sized\.ok \? <p className="pf-err" id="pf-t-why">/.test(ticket));
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

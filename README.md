@@ -1586,11 +1586,12 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   10.0% of capital (USD 10.0m); after this order 10.5% (USD 10.5m)."), and the server refuses the order with a 400 in
   the same sentence. A block's figure after the order is rounded down, with as many decimals as it takes to read above
   the limit (up to four; beyond, "more than" the limit), so it never reads equal to its limit ("after this order
-  10.04% (USD 10.04m)"). The ticket's block names every rule the order breaks, the size's before the rate's; the
-  server's 400 names the first it meets. Refusing an order, it places nothing and stores no order and no bar (the
+  10.04% (USD 10.04m)"). The ticket's block names every rule the order breaks, the size's ("Not a size" or the
+  ceiling's) before the rate's; a name with no average says only that, and a figure that cannot be sized says why under
+  the size instead. The server's 400 names the first it meets. Refusing an order, it places nothing and stores no order and no bar (the
   session's figure is stored as by any look); nothing overrides a block. Two SENDs at the same moment (two tickets) are checked one after the other: the database
   places an order only while the book's working orders in the name are those it was checked against (migration
-  `20261130000004_pf_order_within.sql`), and where they changed the server reads them and checks it again. A size that is not a whole number of shares up to 9,007,199,254,740,991, the most the Monitor keeps exactly, is refused as "Not a size" before any other check; a typed share count is tested before it is rounded to a lot. Not known: where the name's currency is not the book's and no USD/JPY rate is
+  `20261130000004_pf_order_within.sql`), and where they changed the server reads them and checks it again. A whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is "Not a size", tested before the ceiling's checks and, typed, before it is rounded to a lot; a figure that is not a whole number above zero keeps the ticket's own words ("Shares are whole numbers: 1.5 is not one.", "Enter a figure above zero."). Not known: where the name's currency is not the book's and no USD/JPY rate is
   held, the one-name check is not made (the days to exit still is). Orders accepted before the ceiling and over it
   stay as they are; nothing fills yet.
   **What is stored.** The daily bars of a name are stored once an order in it is accepted: the ten years the read
