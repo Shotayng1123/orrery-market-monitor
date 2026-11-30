@@ -878,6 +878,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
   over 30 days old;
   `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
+  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
+  the session figures (`pf-session-facts.test.cjs`, P-2.5 F1: the migration applied after the one-minute bars',
+  twice, one statement, adding to what was there and changing none of it; its table holds market data only; no API
+  role reaches a row in any of ten ways, the server's own included; a second put of a name's session leaves the first
+  figures and hands them back; a plain UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's owner,
+  and what the walls do not stop, measured too: the owner who disables the trigger removes rows; nothing prunes it;
+  `pf_selftest` ok with figures held, one table and two functions more than before; the routes' answers equal on a
   database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 

@@ -77,6 +77,20 @@ export function sessionsBefore(venue: Venue, day: string, n: number, hol: Holida
   return out;
 }
 
+/** A name's stored figures for one session (P-2.5 F1; supabase/migrations/20261130000003_pf_session_facts.sql), of one
+ *  kind: "adtv", the session's one average (PM A's A1, point 2), or "k", the fills' per-bar factor (A2), with when the
+ *  read they were worked from was made and its source. Market data only: no account goes in or comes out. */
+export type FactKind = "adtv" | "k";
+export interface FactRow { kind: FactKind; figures: Record<string, unknown>; at: string; source: string }
+/** The stored session figures: the database's two functions on the server (../pfstore.ts sqlFacts), a list in the
+ *  local copy (./memstore.ts memFacts). Each answers for the one name and session it is asked for. */
+export interface FactsDb {
+  /** the name's rows for the session, every kind, by kind */
+  get(symbol: string, session: string): Promise<FactRow[]>;
+  /** stores the figures where no row of that name, session and kind is held, and hands back the row that stands */
+  put(symbol: string, session: string, kind: FactKind, figures: Record<string, unknown>, readAt: string, source: string): Promise<FactRow | null>;
+}
+
 export interface Adtv {
   /** "ok": 20 sessions or more; "short": fewer, no order (P-A14) */
   state: "ok" | "short";

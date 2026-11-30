@@ -651,6 +651,24 @@ tables, and the orders' two.
   shape (at most two, once), and stores a bar only once a later bar of the name is in the same read or the read was
   made after the session's end plus the name's declared delay. It keeps nothing between runs: what it read is in the
   table.
+- **Session figures** (`20261130000003_pf_session_facts.sql`, P-2.5 F1, 30 Nov 2026). `pf_session_facts` holds one
+  row a name, a session and a kind: `adtv`, the session's one average daily volume (60d) with its counts, its window
+  and the five sessions before it as the read gave them (PM A's A1: worked once, at the first read of the name made in
+  the session that holds the session's own daily bar), and `k`, the fills' per-bar factor (A2), which a later step
+  writes; each with its figures, the source, when the server made the read and when the row was stored. Market data
+  only, for every name alike, held or not (A6), with no account, no portfolio and no order in it. Row level security
+  is on and no API role holds a privilege on it, the server's own included. The only door is `pf_sessfact_put`
+  (stores a name's figures for a session; where a row is held for that name, session and kind it is left as it is;
+  it hands back the row that stands) and `pf_sessfact_get` (one name's rows of one session), which the server's role
+  may call and nobody else; neither takes an account and none lists the names held. `_shared/pfstore.ts` is the one
+  file that names them. A row is written once and never changed: the daily bars' own guard (`pf_bars_guard`), used
+  and not replaced, refuses a plain UPDATE, DELETE or TRUNCATE of the table to the API's roles, to a superuser and to
+  the table's owner; the walls do not stop the table's owner, who can disable the trigger and then remove rows, as on
+  any table. Nothing prunes it (A6: it is an order's audit trail). The second wall follows the store as the bars' do,
+  with a setting of its own (`monitor.sessfacts`). `pf_selftest` counts them without a change: **11 tables, 25
+  functions** after this file (11 policies where the second wall is in force). The file replaces no function and
+  alters no column or table of an earlier file. `sim/sql/pf-session-facts.test.cjs` applies the five files on PGlite
+  three ways; `sim/logic.test.ts` section [BB] checks the file's text, the door and the walls' look.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

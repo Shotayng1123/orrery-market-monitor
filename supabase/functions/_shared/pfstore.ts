@@ -5,7 +5,7 @@
 import type { BookFull, BookRow, ConsentState, OrderEvent, OrderRow, PfStore } from "./pf/types.ts";
 import { StoreRefusal } from "./pf/types.ts";
 import { refusalStatus } from "./pf/words.ts";
-import type { DayBar } from "./pf/adtv.ts";
+import type { DayBar, FactKind, FactRow, FactsDb } from "./pf/adtv.ts";
 import type { BarsDb, MinBarsDb, StoredMinBar } from "./pfbars.ts";
 
 /** The database client's call of a function, as far as this file uses it (supabase-js's `rpc`, or a stand-in). */
@@ -63,5 +63,20 @@ export function sqlMinBars(rpc: Rpc): MinBarsDb {
     get: async (symbol, from, to) => ((await call<Array<{ t: number | string; o: number | string | null; h: number | string | null; l: number | string | null; c: number | string | null; v: number | string | null; source: string; at: string }> | null>("pf_minbars_get", { p_symbol: symbol, p_from: from, p_to: to })) ?? [])
       .map((b): StoredMinBar => ({ t: Number(b.t), o: num(b.o), h: num(b.h), l: num(b.l), c: num(b.c), v: num(b.v), source: b.source, at: b.at })),
     prune: async () => { await call<null>("pf_minbars_prune", {}); },
+  };
+}
+
+/** The stored session figures (P-2.5 F1; supabase/migrations/20261130000003_pf_session_facts.sql): the database's two
+ *  functions, which answer for the one name and session they are asked for and list no other; a put hands back the row
+ *  that stands. Market data only: no account goes in or comes out. A failure is said in this file's own words: the
+ *  database's message stays here. */
+export const FACTS_UNREACHED = "the session figures' store could not be reached";
+export function sqlFacts(rpc: Rpc): FactsDb {
+  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> { const { data, error } = await rpc(fn, args); if (error) throw new Error(FACTS_UNREACHED); return data as T; }
+  type Raw = { kind: FactKind; figures: Record<string, unknown>; at: string; source: string };
+  const row = (r: Raw): FactRow => ({ kind: r.kind, figures: r.figures, at: new Date(r.at).toISOString(), source: r.source });
+  return {
+    get: async (symbol, session) => ((await call<Raw[] | null>("pf_sessfact_get", { p_symbol: symbol, p_session: session })) ?? []).map(row),
+    put: async (symbol, session, kind, figures, readAt, source) => { const r = await call<Raw | null>("pf_sessfact_put", { p_symbol: symbol, p_session: session, p_kind: kind, p_figures: figures, p_read_at: readAt, p_source: source }); return r ? row(r) : null; },
   };
 }
