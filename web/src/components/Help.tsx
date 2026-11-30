@@ -174,9 +174,16 @@ export function Help() {
       <span id="help-ctl" className="chip-sm" title="What the columns, colours and badges mean" onClick={() => setOpen(true)}>?</span>
       {/* drawn at the page's root, not inside the header: FULL hides the header, and Help opened from "personal use" in
           FULL was drawn nowhere, then stood over the page when FULL was left (LV-3 of round 3b) */}
+      {/* A click on the dimmed page closes Help; one on its box does not, and goes no further. Both are settled here, on
+          the dimmed page, and the box has no click handler of its own. A phone's browser gives a tap to the innermost
+          thing within reach of the finger that answers one (Chromium, as measured: less than 10 px from the tap's
+          middle), and in the phone layout the dimmed page above and below the box is 10 px. While the box answered
+          taps, only to stop them, a tap there was moved into the box, and Help stayed open, whenever something of the
+          page behind that answers a tap (a row of a list) lay within that reach and not under the finger itself (S2-N1
+          of the check of 23 Nov 2026; web/e2e/tour.cjs). */}
       {open && createPortal(
-        <div className="helpwrap" onClick={() => setOpen(false)}>
-          <div className="helpbox" onClick={(e) => e.stopPropagation()}>
+        <div className="helpwrap" onClick={(e) => { if (e.target === e.currentTarget) setOpen(false); else e.stopPropagation(); }}>
+          <div className="helpbox">
             <div className="helphead"><b>HOW TO READ THE MONITOR</b><span className="chip-sm" onClick={() => setOpen(false)}>CLOSE</span></div>
             <div className="helpbody">
               <div className="helpcols">
