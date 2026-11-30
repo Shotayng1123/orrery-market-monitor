@@ -73,15 +73,19 @@ export function navLeaving(hash: string): void { leaving = hash !== location.has
 /** On every change of address, before the new page is drawn. */
 export function navChanged(route: NavRoute): void {
   stopHold?.();
-  const k = keyOf(), framed = scroller() != null, was = leaving ?? pageScroll();   // in the frame nothing has moved the page yet but the bar
+  // In the frame nothing has moved the page yet but the bar, which said where it stood (navLeaving). Outside the frame
+  // the page's place is read exactly where it was read before the frame's fix, and nowhere else: a read on every
+  // change of address made Back and Forward between tabs land differently in a browser's tab and on a computer (the
+  // re-check of 30 Nov 2026, Chromium; Safari not measured), which this fix was not meant to touch.
+  const k = keyOf(), framed = scroller() != null, left = leaving;
   leaving = null;
   if (k == null) {   // a new entry: a link, a name in a list, search, a tab
     const top = opensAtTop(shown, route);
-    if (current) { if (top || framed) leftAt.set(current, was); else leftAt.delete(current); }
+    if (current) { if (top || framed) leftAt.set(current, left ?? pageScroll()); else leftAt.delete(current); }
     current = stamp();
     pending = top ? { top: true } : null;
   } else {           // Back or Forward to a page seen before
-    if (framed && current && current !== k) leftAt.set(current, was);
+    if (framed && current && current !== k) leftAt.set(current, left ?? pageScroll());
     current = k;
     const y = leftAt.get(k);
     leftAt.delete(k);
