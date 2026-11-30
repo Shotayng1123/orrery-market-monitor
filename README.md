@@ -36,7 +36,10 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             a view says an answer that draws at or above its list is still on its way (an element marked
             data-nav-wait: a phone's WATCHLIST is first drawn without its names, and its line of the markets that
             are shut grows when the market table comes; a phone's MARKETS draws its morning note above the list),
-            and finds a phone list's open line still open (each history entry carries a key in history.state). Which pages
+            and finds a phone list's open line still open (each history entry carries a key in history.state). In the
+            Home Screen app's frame, whose scroll the browser's own restoring does not reach, it keeps the place of
+            every entry as it is left: Back and Forward show a tab or a page where it was left, and at its top when
+            the place is not kept (after a reload). Which pages
             open at their top is the rule in src/lib/pagetop.ts, a file with no imports, so that the logic checks
             can read it where React is not installed.
             src/lib/scroller.ts: the Home Screen app's frame, every account's since 24 Nov 2026 (on its first day
@@ -172,7 +175,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,648 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,662 checks in 57 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 14 more in `phone-frame` for Back and Forward in the frame): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -200,7 +203,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   PORTFOLIO, the bar stands on the window's foot and the sticky heads at the top, at the top, middle and end and
   through a long scroll and back by the wheel, a form's sticky foot on the bar, also with the
   window turned, and a piece prints in full; a tab
-  opens at its top, Back returns WATCHLIST and RESEARCH where they stood, every kind of sheet holds the page still and
+  opens at its top, Back returns WATCHLIST and RESEARCH where they stood, Forward then shows the company's page at its
+  top again and Back from it, scrolled, the list where it stood, tabs left at different places from the bar are shown
+  where they were left by Back and by Forward, and at their top once a reload has forgotten the places, every kind of
+  sheet holds the page still and
   closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
   has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
   order ticket, opened from a book, typed into and sized by shares (on an iPhone
@@ -427,7 +433,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   28 minutes on the engineer's machine (the whole run for the 57 suites and 3,539 checks of P-2.1, the Home Screen
   frame and slice 11 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
   since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
-  150 to 154 s since the Home Screen frame is every account's (120 to 129 s before) and `tour` 128 to 131 s since it
+  184 to 195 s since it goes Back and Forward between tabs (150 to 154 s as every account's frame, 120 to 129 s
+  before that) and `tour` 128 to 131 s since it
   taps above Help's box (107 s before that, and 85 to 88 s as slice 11's new suite, before it opened the frame for
   both kinds of account); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three

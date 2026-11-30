@@ -16,7 +16,11 @@
 //       the window's foot, the document never scrolled, the sticky head at the frame's top, the footer whole above the
 //       bar at the end; a form's sticky foot on the bar (2b), the window turned (2c), and printing, where the frame
 //       gives way (2d)
-//   [3] a tab from the bar opens at its top; Back returns WATCHLIST and RESEARCH's list to where they stood
+//   [3] a tab from the bar opens at its top; Back returns WATCHLIST and RESEARCH's list to where they stood; Forward
+//       then shows the company's page at its top again, and Back from it, scrolled, the list where it stood
+//  [3b] tabs left at different places from the bar: Back and Forward through them show each where it was left (the
+//       browser's own restoring cannot reach #pscroll: lib/nav.ts keeps every entry's place while the frame is on);
+//       after a reload, which forgets the places, a tab returned to shows at its top, not at the place of the tab left
 //   [4] every kind of sheet opens, holds the page still, and closes by ✕, by Back and by a tap outside, with the page
 //       where it was and scrolling again
 //   [5] search and the watchlist's add box; the connection bar and the paper book's notice stand above the bar
@@ -249,6 +253,15 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
       await p.evaluate(() => document.querySelector("[data-pick]")?.removeAttribute("data-pick"));
       const back = await state(p);
       ck(`Back by ${own ? how : "the browser's Back"}: WATCHLIST where it stood (${Math.round(back.top)} against ${Math.round(y)}), the document at ${back.winY}`, near(back.top, y, 2) && back.winY === 0, { back, y });
+      // Forward: the company's page again, at its top as it was left (the frame kept the list's place under it until
+      // 30 Nov 2026: the name stood off the screen); then, that page scrolled, Back: the list where it stood
+      await p.goForward(); await p.waitForFunction((h) => decodeURIComponent(location.hash) === h, `#asset/${sym}`, { timeout: 15000 }); await p.waitForSelector(".mp-hero"); await p.waitForTimeout(1200);
+      const fw = await state(p), fh = await p.evaluate(() => document.querySelector(".mp-doc h1")?.textContent ?? null);
+      ck(`Forward: ${name}'s page at its top again (${Math.round(fw.top)}; the list stood at ${Math.round(y)}), "${fh}"`, fw.top === 0 && fw.winY === 0 && fh === h1.text, { fw, fh, y });
+      const down = await scrollFrame(p, Math.abs(y - 300) > 60 ? 300 : 500); await frames(p);
+      await p.goBack(); await p.waitForSelector('#grid[data-view="watch"] .mp-row.tap'); await p.waitForTimeout(1200);
+      const again = await state(p);
+      ck(`Back from it, left at ${Math.round(down)}: WATCHLIST where it stood (${Math.round(again.top)} against ${Math.round(y)})`, Math.abs(down - y) > 50 && near(again.top, y, 2) && again.winY === 0, { again, y, down });
     }
     // RESEARCH's list › a piece › Back
     await go(p, "research", ".rs-row");
@@ -259,6 +272,42 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     await p.goBack(); await p.waitForSelector(".rs-row"); await p.waitForTimeout(900);
     const rb = await state(p);
     ck(`Back: RESEARCH's list where it stood (${Math.round(rb.top)} against ${Math.round(ry)})`, near(rb.top, ry, 2) && rb.winY === 0, { rb, ry });
+    ck("no error on the page", !errs.length, errs);
+    await ctx.close();
+  }
+
+  console.log("\n[3b] tabs left at different places: Back and Forward show each where it was left");
+  {
+    const { ctx, p, errs } = await open(b, { hash: "market" });
+    const NAMES = { market: "MARKETS", news: "NEWS", watch: "WATCHLIST", equities: "EQUITIES" };
+    const view = () => p.evaluate(() => document.getElementById("grid")?.getAttribute("data-view") ?? null);
+    // each tab is left at a place of its own: scrolled there, then the next one tapped in the bar, which opens at its top
+    const left = { market: await scrollFrame(p, 300) }, opened = [];
+    for (const [id, y] of [["news", 700], ["watch", 250], ["equities", 400]]) {
+      await frames(p); await p.locator(`#pnav a[href="#${id}"]`).click(); await p.waitForSelector(`#grid[data-view="${id}"]`); await p.waitForTimeout(600);
+      opened.push((await state(p)).top); left[id] = await scrollFrame(p, y);
+    }
+    await frames(p);
+    const places = Object.values(left);
+    ck(`MARKETS, NEWS, WATCHLIST and EQUITIES, each opened from the bar at its top (${opened.join(", ")}) and left at ${places.join(", ")}`, opened.every((t) => t === 0) && places.join() === "300,700,250,400", { opened, left });
+    const trip = async (how, id) => {
+      if (how === "Back") await p.goBack(); else await p.goForward();
+      await p.waitForSelector(`#grid[data-view="${id}"]`, { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(1200);
+      const s = await state(p), v = await view();
+      ck(`${how}: ${NAMES[id]} where it was left (${Math.round(s.top)} against ${left[id]}), the document at ${s.winY}`, v === id && near(s.top, left[id], 2) && s.winY === 0, { v, top: s.top, want: left[id], winY: s.winY, max: s.max });
+    };
+    for (const id of ["watch", "news", "market"]) await trip("Back", id);
+    for (const id of ["news", "watch", "equities"]) await trip("Forward", id);
+    // a reload forgets the places (they live in the page's memory; each entry keeps its mark): EQUITIES, drawn again
+    // and scrolled, then Back: WATCHLIST at its top, not at the place EQUITIES was left at; Forward: EQUITIES there
+    await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector('#grid[data-view="equities"] .mp'); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);
+    const r0 = await state(p), ry = await scrollFrame(p, 520); await frames(p);
+    await p.goBack(); await p.waitForSelector('#grid[data-view="watch"]', { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(1200);
+    const r1 = await state(p), v1 = await view();
+    ck(`after a reload (the frame on, EQUITIES at ${Math.round(r0.top)}), EQUITIES scrolled to ${Math.round(ry)}, Back: WATCHLIST, whose place is no longer known, at its top (${Math.round(r1.top)})`, r0.on && ry === 520 && v1 === "watch" && r1.top === 0 && r1.winY === 0, { r0: { on: r0.on, top: r0.top }, ry, v1, top: r1.top, winY: r1.winY });
+    await p.goForward(); await p.waitForSelector('#grid[data-view="equities"]', { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(1200);
+    const r2 = await state(p), v2 = await view();
+    ck(`Forward: EQUITIES where it was left after the reload (${Math.round(r2.top)} against ${Math.round(ry)})`, v2 === "equities" && near(r2.top, ry, 2) && r2.winY === 0, { v2, top: r2.top, ry });
     ck("no error on the page", !errs.length, errs);
     await ctx.close();
   }
