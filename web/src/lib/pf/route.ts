@@ -14,6 +14,7 @@ import { CAP_LINE, isStart, OPEN_CAP, STARTS } from "./presets.ts";
 import { changeBasis, settingsNow, valuesAhead, valuesNow } from "./view.ts";
 import { orderWords, printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type Side, type SizeBy, type TicketQuote } from "./size.ts";
 import { fromMinor } from "./money.ts";
+import { adtvOf, ADTV_SESSIONS, BARS_SOURCE, noOrderWords, RATE_DEFAULT, RATE_MAX, RATE_MIN, rateOf, sessionOf, sessionsBefore, type AdtvAnswer, type DayBar } from "./adtv.ts";
 
 export const PF_ACTIONS = ["pf_form", "pf_list", "pf_get", "pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent", "consent_agree", "pf_ticket", "pf_order", "pf_orders", "pf_order_cancel"] as const;
 export const isPfAction = (a: string): boolean => (PF_ACTIONS as readonly string[]).includes(a);
@@ -33,6 +34,11 @@ export interface PfDeps {
   /** the latest prints of these symbols, as the server reads them (Yahoo Finance's quote); null for one it has none of.
    *  Asked only by the ticket (P-2.1) and by an order's acceptance (P-2.2), only for an account the routes admit */
   quotes?: (symbols: string[]) => Promise<Record<string, TicketQuote | null>>;
+  /** a name's daily bars between two of its exchange's sessions, as the server holds or reads them (P-2.4a; on the
+   *  server _shared/pfbars.ts: the bars stored, else Yahoo Finance's chart), the feed's newest bar left out and its day
+   *  handed back; `keep` stores what was read, and is called once an order in the name is accepted. Asked only by the
+   *  ticket and by an order's acceptance. A server without it answers as one of before P-2.4a: no average, no rate. */
+  bars?: (symbol: string, venue: Venue, want: { from: string; to: string }) => Promise<{ bars: DayBar[]; newest: string | null; keep?: () => Promise<void> } | null>;
 }
 export interface PfAnswer { status: number; body: unknown }
 const ok = (body: unknown): PfAnswer => ({ status: 200, body });
@@ -58,6 +64,16 @@ async function priced(deps: PfDeps, book: BookFull, symbol: string, now: Date) {
   const age = q!.at && typeof q!.price === "number" && q!.price > 0 ? printAge(t.venue, q!.at, now, f.holidays) : null;
   const print = age ? { price: q!.price!, at: q!.at!, source: q!.source, ageMin: age.ageMin, tooOld: age.tooOld, why: age.why } : null;
   return { f, q, t, print, fx };
+}
+/** A name's average daily volume for the session an order sent now first works in (P-2.4a; adtv.ts holds the rules):
+ *  the figures, or in a word why there are none: the holiday rows do not reach its 60 sessions ("calendar"), or its
+ *  daily bars could not be read ("unread"). `keep` stores the bars that were read. */
+async function volumeOf(deps: PfDeps, symbol: string, venue: Venue, now: Date, hol: Holidays): Promise<{ answer: AdtvAnswer; keep: (() => Promise<void>) | null }> {
+  const session = sessionOf(venue, now, hol), days = session ? sessionsBefore(venue, session, ADTV_SESSIONS, hol) : null;
+  if (!session || !days) return { answer: { state: "calendar", source: BARS_SOURCE }, keep: null };
+  const r = await deps.bars!(symbol, venue, { from: days[0], to: days[days.length - 1] }).catch(() => null);
+  const a = r ? adtvOf(venue, session, r.bars, hol, { newest: r.newest }) : null;
+  return a ? { answer: { ...a, source: BARS_SOURCE }, keep: r!.keep ?? null } : { answer: { state: "unread", source: BARS_SOURCE }, keep: null };
 }
 /** When a working order can start to fill (P-2.3a): for each venue with a working order among these, the venue now and
  *  the sentence the ticket would say now (calendar.ts fillFrom). The orders are listed whatever becomes of the
@@ -204,8 +220,12 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const sized = SIDES.includes(side) && SIZE_BYS.includes(by) && v.trim() !== "" ? sizeOrder({ side, by, value: Number(v.replace(/,/g, "")), position, lot: t.lot, price: print && !print.tooOld ? print.price : null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital }) : null;
         // the market now, by the Monitor's session table and holidays: "open", "break" (Tokyo's lunch), "closed", "holiday"
         const market = venueNow(t.venue, now, f.holidays).state;
+        // `adtv` and `rate` (P-2.4a): the name's average daily volume over the 60 sessions before the session an order sent
+        // now first works in, with its count, its dates and its source, and the bounds of an order's own rate; the page
+        // works the pace out with the same file. A page of before reads neither.
+        const pace = deps.bars ? { adtv: (await volumeOf(deps, symbol, t.venue, now, f.holidays)).answer, rate: { min: RATE_MIN, max: RATE_MAX, def: RATE_DEFAULT } } : {};
         // `fill` (P-2.3a): when an order sent now can start to fill, in the sentence the ticket shows; a page of before reads `market`
-        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays) });
+        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays), ...pace });
       }
       case "pf_order": {
         if (method !== "POST") {
@@ -225,11 +245,15 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         if (!SYMBOL.test(symbol)) return no(400, SYMBOL_WORDS);
         if (!SIDES.includes(side) || !SIZE_BYS.includes(by)) return no(400, "No such way to size an order.");
         if (!deps.quotes) return no(503, "the ticket's prices cannot be read on this server");
+        // the order's own participation rate (P-2.4a): 5 to 20% of the name's average daily volume a session; none sent
+        // (a page of before) is the default, 20%
+        const rate = deps.bars ? rateOf(body.rate) : null;
+        if (rate && !rate.ok) return no(400, rate.text);
         const before = await store.orderByRequest(account, requestId);
         if (before) {
           // the same ticket again is its order; a ticket changed since (its first answer lost on the way) is not the
           // same press: nothing is placed, and the page is told what that id placed, so it announces no other order
-          const o = before.order, same = before.bookId === id && o.symbol === symbol && o.side === side && o.by === by && o.value === value;
+          const o = before.order, same = before.bookId === id && o.symbol === symbol && o.side === side && o.by === by && o.value === value && (!rate || !rate.ok || (o.sized.rate ?? RATE_DEFAULT) === rate.rate);
           // (with what its market says of it now, as the first answer had: a retry after a lost answer is the one the page shows)
           return same ? ok({ order: o, markets: await marketsOf(deps, [o], now) }) : no(400, placedBefore(orderWords(o)), { placed: { id: before.bookId, order: o } });
         }
@@ -243,10 +267,18 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const sized = sizeOrder({ side, by, value, position: 0, lot: t.lot, price: print.tooOld ? null : print.price, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital });
         if (!sized.ok) return no(400, sized.text);
         if (!(sized.qty > 0)) return no(400, LESS_THAN_A_LOT);
-        // the rate is kept only where the size went through it (an amount in the book's currency of a name in another)
+        // no average daily volume, no order (P-2.4a; the plan's X-3 and P-A14: under 20 sessions; nor where it could not be
+        // worked out): refused in words, and nothing is placed or stored
+        const vol = rate && rate.ok ? await volumeOf(deps, symbol, t.venue, now, f.holidays) : null, va = vol?.answer ?? null;
+        if (va && va.state !== "ok") return no(400, noOrderWords(va)!);
+        const pace = va && va.state === "ok" && rate && rate.ok ? { rate: rate.rate, adtv: { shares: va.shares!, sessions: va.sessions, window: va.window, gaps: va.gaps, pending: va.pending, session: va.session, from: va.from, to: va.to, source: va.source } } : {};
+        // the FX rate is kept only where the size went through it (an amount in the book's currency of a name in another)
         const through = sized.askedBase != null && t.ccy !== book.base ? fx : null;
         const order = await store.orderPlace(account, id, { requestId, symbol, name: q!.name, venue: t.venue, ccy: t.ccy, lot: t.lot, side, by, value, qty: sized.qty, price: { price: print.price, at: print.at, source: print.source, tooOld: print.tooOld }, fx: through,
-          sized: { askedBase: sized.askedBase, askedLocal: sized.askedLocal, placedLocal: sized.placedLocal, leftLocal: sized.leftLocal, leftShares: sized.leftShares, capital } });
+          sized: { askedBase: sized.askedBase, askedLocal: sized.askedLocal, placedLocal: sized.placedLocal, leftLocal: sized.leftLocal, leftShares: sized.leftShares, capital, ...pace } });
+        // the name has an order now: the daily bars that were read for it are stored, as fetched (a write that fails
+        // leaves the order as placed; the next read of the name stores them)
+        if (vol?.keep) await vol.keep().catch(() => undefined);
         return ok({ order, markets: order.state === "working" ? { [order.venue]: fillFrom(order.venue, now, f.holidays) } : {} });
       }
       case "pf_orders": {

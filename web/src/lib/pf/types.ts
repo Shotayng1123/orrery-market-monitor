@@ -6,6 +6,8 @@
 // writes it, sim/logic.test.ts fails when the two differ), so the form on screen and the server refuse with the same
 // rules and the same words. A file here imports only its neighbours, each by its full name ("./x.ts").
 
+import type { OrderPace } from "./adtv.ts";
+
 /** The five starts. Three are absolute return (AR) and are created from P-1; the two relative-return (RR) starts are
  *  named here and offered once their benchmark limits are built (P-4b, P-4c). */
 export type StartId = "ar-ls-jp" | "ar-ls-gl" | "ar-macro" | "rr-eq" | "rr-fi";
@@ -132,7 +134,9 @@ export interface OrderRow {
   side: "buy" | "sell" | "short" | "cover"; by: string; value: number | null; qty: number;
   price: { price: number; at: string; source: string; tooOld: boolean };
   fx: { rate: number; at: string; source: string } | null;
-  sized: { askedBase: number | null; askedLocal: number | null; placedLocal: number | null; leftLocal: number | null; leftShares: number | null; capital: number };
+  /** `rate` and `adtv` (P-2.4a): the order's own participation rate, in % of the name's average daily volume a session,
+   *  and the average it was accepted on; an order of a server of before has neither and is read at the default, 20% */
+  sized: { askedBase: number | null; askedLocal: number | null; placedLocal: number | null; leftLocal: number | null; leftShares: number | null; capital: number; rate?: number; adtv?: OrderPace["adtv"] };
   /** from its events: working until one cancels it (fills come with P-2.5) */
   state: "working" | "cancelled"; cancelledAt: string | null;
 }

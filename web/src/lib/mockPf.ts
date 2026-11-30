@@ -16,11 +16,15 @@
 //   om_mock_pf_ticket = "0"        a stand-in server of before the order ticket: pf_ticket is an unknown action
 //   om_mock_pf_orders = "0"        a stand-in server of before orders (P-2.2): pf_order, pf_orders and pf_order_cancel are
 //                                  unknown actions, and the ticket's answer does not say that orders are taken
+//   om_mock_pf_fill = "0"          a stand-in server of before P-2.3a: no answer says when an order can start to fill
+//   om_mock_pf_bars = "0"          a stand-in server of before P-2.4a: no average daily volume and no rate in any answer;
+//                    "fail"        … whose read of a name's daily bars fails
 // The page's clock (om_mock_now, lib/mockclock.ts) is this store's clock: 2026-12-15T02:00:00Z opens the targets' window.
 import { pfRoute, type PfAnswer } from "./pf/route.ts";
 import { emptyState, memStore, type MemState } from "./pf/memstore.ts";
 import { buildCreate, checkForm, defaultRaw, type Raw } from "./pf/form.ts";
-import { bookDayStarts, changeDays, FEED_DELAY_MIN, nyDate, SEGMENTS, valuationDay, venueNow, VENUE_TZ, venuesOf, ymdIn, type Venue } from "./pf/calendar.ts";
+import { bookDayStarts, changeDays, FEED_DELAY_MIN, nyDate, SEGMENTS, sessionOpens, valuationDay, venueNow, VENUE_TZ, venuesOf, ymdIn, type Venue } from "./pf/calendar.ts";
+import type { DayBar } from "./pf/adtv.ts";
 import type { TicketQuote } from "./pf/size.ts";
 import { EARLY_CLOSES } from "./sessions";
 import { STATEMENT_VERSION } from "./pf/statement.ts";
@@ -49,11 +53,12 @@ const newId = (): string => (typeof crypto !== "undefined" && "randomUUID" in cr
 // The stand-in facts: the overnight rates as the probes of 19 and 20 Nov 2026 read them (EFFR from the New York Fed,
 // TONA from the Bank of Japan), which the live server will store with the daily NAV; the stand-in feed's USD/JPY.
 const fxDay = (): string => bookedDays("FX", Date.now(), 1)?.[0] ?? valuationDay(new Date());
-const FX_RATE = 158.4, FX_SOURCE = "Yahoo Finance, unofficial";
+const FX_RATE = 158.4, FX_SOURCE = "Yahoo Finance, unofficial", HELD_FROM = Date.parse("2026-01-03T00:00:00Z");
 const facts = () => Promise.resolve({
   rates: { USD: { name: "EFFR", rate: 3.88, d: "2026-11-18", source: "New York Fed", standIn: false }, JPY: { name: "TONA", rate: 1.227, d: "2026-11-18", source: "Bank of Japan", standIn: false } },
   // the holiday rows reach as the Monitor's do (supabase/functions/_shared/sessions.ts HOLIDAY_SOURCES, "through")
-  usdjpy: { rate: FX_RATE, d: fxDay(), source: FX_SOURCE }, holidays: { ...mockHolidays(), through: "2027-12-31", early: { NYSE: EARLY_CLOSES.NYSE ?? {} } },
+  // (since P-2.4a every row from the calendar's first day, 1 Jan 2026: a name's average counts the 60 sessions before one)
+  usdjpy: { rate: FX_RATE, d: fxDay(), source: FX_SOURCE }, holidays: { ...mockHolidays(HELD_FROM), through: "2027-12-31", since: "2026-01-01", early: { NYSE: EARLY_CLOSES.NYSE ?? {} } },
 });
 
 // ---- the order ticket's stand-in prints (P-2.1): made-up prices, timed by the page's clock as the feed would time them:
@@ -67,6 +72,7 @@ const PRINTS: Record<string, { name: string; price: number; type: string; exchan
   "NVDA": { name: "NVIDIA", price: 187.3, type: "EQUITY", exchange: "NasdaqGS" },
   "AAPL": { name: "Apple", price: 231.45, type: "EQUITY", exchange: "NasdaqGS" },
   "SPY": { name: "SPDR S&P 500 ETF Trust", price: 671.2, type: "ETF", exchange: "NYSEArca" },
+  "9999.T": { name: "Stand-in new listing", price: 1520, type: "EQUITY", exchange: "Tokyo" },
   "ESZ26.CME": { name: "E-Mini S&P 500 Dec 26", price: 6712.25, type: "FUTURE", exchange: "CME" },
   "^N225": { name: "Nikkei 225", price: 49500, type: "INDEX", exchange: "Osaka" },
 };
@@ -93,6 +99,26 @@ const standInQuotes = (symbols: string[]): Promise<Record<string, TicketQuote | 
     const venue: Venue = s.endsWith(".T") ? "TSE" : "NYSE", at = p.type === "EQUITY" || p.type === "ETF" ? printTime(venue, now) - (p.stopped ? 7 * 86400e3 : 0) : now - 10 * 60e3;
     return [s, { symbol: s, name: p.name, price: p.price, at: new Date(at).toISOString(), currency: venue === "TSE" ? "JPY" : "USD", exchange: p.exchange, quoteType: p.type, source: FX_SOURCE }];
   })));
+};
+
+// ---- the stand-in daily bars (P-2.4a): made-up volumes for the sessions asked about, as the feed would give them at
+// the page's clock: every session of the venue before the feed's newest bar (its latest session day that has opened),
+// which is left out and named, as the server's reader does. 7203.T trades 25.0m a session (the designer's figure);
+// 1306.T 1.0m with three sessions of none (the plan's X-3 example: 0.95m); AAPL has three sessions missing from the
+// feed; 9999.T was listed 12 sessions ago: under 20, no order. ----
+const VOLUMES: Record<string, { v: number; zero?: number[]; gap?: number[]; last?: number }> = {
+  "7203.T": { v: 25_000_000 }, "6758.T": { v: 12_400_000 }, "1306.T": { v: 1_000_000, zero: [10, 25, 40] }, "9984.T": { v: 9_800_000 }, "9999.T": { v: 480_000, last: 12 },
+  "NVDA": { v: 187_300_000 }, "AAPL": { v: 52_000_000, gap: [5, 20, 35] }, "SPY": { v: 71_500_000 },
+};
+const standInBars = (symbol: string, venue: Venue, want: { from: string; to: string }): Promise<{ bars: DayBar[]; newest: string | null } | null> => {
+  const spec = VOLUMES[symbol], now = Date.now(), hol = { ...mockHolidays(HELD_FROM), early: { NYSE: EARLY_CLOSES.NYSE ?? {} } };
+  if (!spec || pref("om_mock_pf_bars") === "fail") return Promise.reject(new Error("stand-in: the daily bars could not be read"));
+  const lastOpen = venueNow(venue, new Date(now), hol).lastOpen, newest = lastOpen != null ? ymdIn(VENUE_TZ[venue], new Date(lastOpen)) : null;
+  const days: string[] = [];
+  for (let d = want.from; d <= want.to; d = new Date(Date.parse(`${d}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10)) if (sessionOpens(venue, d, hol) != null) days.push(d);
+  const at = new Date(now - 60e3).toISOString();
+  const bars = days.map((d, i): DayBar | null => (spec.gap?.includes(i) || (spec.last != null && i < days.length - spec.last) ? null : { d, v: spec.zero?.includes(i) ? 0 : spec.v, at })).filter((b): b is DayBar => !!b && (newest == null || b.d < newest));
+  return Promise.resolve({ bars, newest });
 };
 
 // ---- the stand-in books (the designer's hard cases, D/p1-design.md §8) ----
@@ -155,7 +181,8 @@ export async function mockPf(action: string, method: string, query: Record<strin
   // before orders (om_mock_pf_orders = "0"): the three routes are unknown, and the ticket's answer has no `orders`
   const old = pref("om_mock_pf_orders") === "0";
   if ((action === "pf_ticket" && pref("om_mock_pf_ticket") === "0") || (old && /^pf_order/.test(action))) return { status: 400, body: { error: "unknown action" } };
-  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes }, action, account(), method, (k) => query[k] ?? null, body);
+  // and one of before P-2.4a (om_mock_pf_bars = "0"): it reads no daily bars, so no answer carries an average or a rate
+  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes, ...(pref("om_mock_pf_bars") === "0" ? {} : { bars: standInBars }) }, action, account(), method, (k) => query[k] ?? null, body);
   if (old && action === "pf_ticket" && r.status === 200) delete (r.body as { orders?: boolean }).orders;
   // and one of before P-2.3a (om_mock_pf_fill = "0"): no answer says when an order can start to fill
   if (pref("om_mock_pf_fill") === "0" && r.status === 200) { delete (r.body as { fill?: unknown }).fill; delete (r.body as { markets?: unknown }).markets; }

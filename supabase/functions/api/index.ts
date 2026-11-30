@@ -22,7 +22,8 @@ import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
 import { LISTED_ALERTS } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
-import { sqlStore } from "../_shared/pfstore.ts";
+import { sqlBars, sqlStore } from "../_shared/pfstore.ts";
+import { barsReader } from "../_shared/pfbars.ts";
 import type { TicketQuote } from "../_shared/pf/size.ts";
 
 
@@ -58,7 +59,7 @@ Deno.serve(async (req) => {
     if (isPfAction(action)) {
       const open = paperOpen(PAPER_ON_SERVER, previewList(Deno.env.get("PF_PREVIEW_EMAILS")), account.email);
       const body = open && req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
-      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes }, action, account.email, req.method, q, body);
+      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars }, action, account.email, req.method, q, body);
       return json(req, r.body, r.status);
     }
     switch (action) {
@@ -171,7 +172,8 @@ Deno.serve(async (req) => {
  *  USD/JPY close at 17:00 New York, for a yen book's dollar equivalent. The overnight rates (EFFR, TONA) are not
  *  stored yet: they come with the daily NAV (P-3), and until then the form says the cash rate is not read. */
 async function paperFacts(): Promise<PfFacts> {
-  const since = new Date(Date.now() - 10 * 86400e3).toISOString().slice(0, 10);
+  // (150 days back since P-2.4a: a name's average daily volume counts the 60 sessions before a session, some 90 days)
+  const since = new Date(Date.now() - 150 * 86400e3).toISOString().slice(0, 10);
   const [{ data: cal, error: calError }, { data: fx }] = await Promise.all([
     db.from("sessions_cal").select("market,d").in("market", ["TSE", "NYSE"]).gte("d", since),
     db.from("prices_daily").select("d,close").eq("symbol", "USDJPY=X").order("d", { ascending: false }).limit(1).maybeSingle(),
@@ -181,8 +183,13 @@ async function paperFacts(): Promise<PfFacts> {
   // refused, never dated as if no market were shut (EN-15)
   const through = calError ? null : [HOLIDAY_SOURCES.TSE?.through, HOLIDAY_SOURCES.NYSE?.through].filter((x): x is string => !!x).sort()[0] ?? null;
   // and New York's early closes as the session table holds them, for how old a ticket's print may be (P-2.1)
-  return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays: { TSE: days("TSE"), NYSE: days("NYSE"), through, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } } };
+  return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays: { TSE: days("TSE"), NYSE: days("NYSE"), through, since: since < HOLIDAYS_FROM ? HOLIDAYS_FROM : since, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } } };
 }
+/** The first day `sessions_cal` holds Tokyo's and New York's holidays for (2026 and 2027: _shared/sessions.ts). */
+const HOLIDAYS_FROM = "2026-01-01";
+/** A name's daily bars for the ticket and for an order's acceptance (P-2.4a): the bars stored, else Yahoo Finance's
+ *  chart, read by this function and stored once an order in the name is accepted (_shared/pfbars.ts). */
+const paperBars = barsReader(sqlBars((fn, args) => db.rpc(fn, args)));
 /** The order ticket's prints (P-2.1): Yahoo Finance's quote, the one a stock's page shows, in one request per ticket
  *  read; the print's own time (regularMarketTime). Asked only by the ticket's read and, since P-2.2, by an order's
  *  acceptance, which sizes on the print it reads then; for an account the routes admit. */
