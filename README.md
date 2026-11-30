@@ -175,7 +175,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,791 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,798 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -209,9 +209,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   sheet holds the page still and
   closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
   has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
-  order ticket, opened from a book, typed into and sized by shares (on an iPhone
-  SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
-  nothing of it under the bar, and closes by Overview and by Back, the page is in the frame before the server has
+  order ticket, opened from a book with its title and name box in view, typed into and sized by shares (on an iPhone
+  SE's screen too, its size box below the fold typed into above the bar), has no line cut, wider than the screen or
+  taller than the frame's room and nothing of it under the bar, ends above the bar at the frame's end with the footer
+  after it and Send and the START sentence on the screen together, can be put whole in one view while it is no taller
+  than the room under the book's row of views (its top is not asked for at the frame's end: with the START row the
+  ticket and what stands under it need 809 px of a 393 x 852 screen's 793-px frame on whole-px letters while Tokyo is
+  shut overnight, 792 px as installed), has every control brought whole into
+  view above the bar, on a 320-px phone with START's longest sentence too, and closes by Overview and by Back, the
+  page is in the frame before the server has
   said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
   screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
   MARKETS opened at the screen's lower edge, its tile wholly under the frame's foot, is drawn without being scrolled
@@ -471,10 +477,12 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,791 checks of P-2.1, the Home Screen
+  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,798 checks of P-2.1, the Home Screen
   frame, slice 11, W-1, P-2.2 and P-2.3a together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
-  `phone-frame` takes 184 to 195 s since it goes Back and Forward between tabs (150 to 154 s as every account's
+  `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
+  machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
+  since it goes Back and Forward between tabs (150 to 154 s as every account's
   frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
   88 s as slice 11's new suite, before it opened the frame for both kinds of account), P-2.2's, `pf-orders`, 70 to
   73 s, and P-2.3a's, `pf-sessions`, 136 to 138 s; the whole run of P-2.1's 55 suites and 3,319 checks,
