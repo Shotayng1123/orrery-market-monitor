@@ -2232,7 +2232,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // ---- the page's copy of the engine, and what may never name a private table ----
     {
       const dir = new URL("../supabase/functions/_shared/pf/", import.meta.url), { files, copies, differs, extra } = pageCopy("pf", ["switch.ts"]);
-      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 14 && files.includes("adtv.ts") && files.includes("minute.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
+      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 15 && files.includes("adtv.ts") && files.includes("minute.ts") && files.includes("fills.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
       // What may never reach a job's log: a job's log is public (the plan's C-1). The database refuses every table of
       // the store to any role a job could hold, so a job that named one would only fail; what the service key a job
       // carries CAN do is call the store's functions, which answer for any account. Both are refused here: a table's
@@ -5808,6 +5808,90 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       const s2 = await call("pf_order", ord("ticket-0502")), askedS = asked.filter((a) => a.startsWith("6758.T ")).length, list = await call("pf_orders", undefined, { id });
       ck(`and SEND: late, it is refused in the words as built ("${s1.body.error}", ${s1.ms} ms) and places nothing; once the read is in, SEND places the order without asking again (${s2.status}, ${askedS} request; ${((list.body as { orders?: unknown[] }).orders ?? []).length} order in the book)`,
         s1.status === 400 && s1.body.error === "An order needs the name's avg daily volume (60d): its daily bars could not be read" && s1.ms >= 950 && s1.ms < 1450 && s2.status === 200 && askedS === 1 && ((list.body as { orders?: unknown[] }).orders ?? []).length === 1, { s1, s2: s2.status, askedS });
+    }
+  }
+
+  console.log("\n[AZ] P-2.5 E1, the fill engine's first half (pure: supabase/functions/_shared/pf/fills.ts): which bars may fill (the plan's l.1539–1541), how much (l.1545–1551: q_b's five terms, rho 20%, the order's own rate, none kept 20% by A8's gap 5), the caps shared in acceptance order, no fixed figure no fill (A1, point 3; l.1591–1592), cancels (l.1593–1594), a batch worked from the fills on every other bar, whole lots");
+  {
+    type FB = { t: number; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null };
+    type FO = { book: string; id: number; side: "buy" | "sell" | "short" | "cover"; qty: number; lot: number; rate?: number | null; accepted: string; cancelled?: string | null; held?: string | null; block?: string | null; unit?: string | null };
+    type FF = { book: string; id: number; t: number; session: string; qty: number; v: number; rate: number; kept: boolean; k?: number; counted?: number };
+    type FG = { adtv: number | null; sessions: number; k?: unknown; prevClose?: number | null };
+    type FR = { fills: FF[]; held: Array<{ book: string; id: number; words: string }>; notWorked: Array<{ session: string; bars: number[]; words: string }>; notKnown: Array<{ book: string; id: number; words: string }> };
+    type FM = { RHO: number; NO_FIGURE: string; fillsOf: (r: { venue: "TSE" | "NYSE"; bars: FB[]; batch?: number[]; orders: FO[]; fills: FF[]; figures: Record<string, FG>; hol?: pfCal.Holidays }) => FR };
+    const FL = (await import(new URL("../supabase/functions/_shared/pf/fills.ts", import.meta.url).href).catch(() => null)) as FM | null;
+    ck("the fill engine's pure file is there (supabase/functions/_shared/pf/fills.ts, fillsOf)", typeof FL?.fillsOf === "function");
+    const ny = (d: string, hm: string, s = "00") => `${d}T${hm}:${s}-05:00`, sec = (iso: string) => Date.parse(iso) / 1000, hm = (t: number) => new Date(t * 1000).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    // one bar a minute from `from` to `to` (both included) of a New York day, each of volume v
+    const barsNy = (d: string, from: string, to: string, v = 10_000): FB[] => { const out: FB[] = []; for (let t = sec(ny(d, from)); t <= sec(ny(d, to)); t += 60) out.push({ t, o: 100, h: 101, l: 99, c: 100.5, v }); return out; };
+    // a fixed figure (A1): the session's average; its k of 1 (E2's term: the bar's volume as it is) and 60 sessions counted
+    const fig = (adtv: number | null): FG => ({ adtv, sessions: 60, k: { k: 1, days: [], daily: 1, minutes: 1 } });
+    const run = (bars: FB[], orders: FO[], figures: Record<string, FG>, o: { batch?: number[]; fills?: FF[] } = {}): FR => FL ? FL.fillsOf({ venue: "NYSE", bars, orders, figures, fills: o.fills ?? [], batch: o.batch }) : { fills: [], held: [], notWorked: [], notKnown: [] };
+    const MON = "2026-11-30", TUE = "2026-12-01";
+    const buy = (id: number, accepted: string, qty: number, rate: number | null = 20, lot = 1, more: Partial<FO> = {}): FO => ({ book: "b1", id, side: "buy", qty, lot, rate, accepted, ...more });
+    const by = (r: FR, id: number) => r.fills.filter((f) => f.id === id);
+    const list = (fs: FF[]) => fs.map((f) => `${hm(f.t)} ${f.qty}`).join(", ");
+
+    // the done-when's first line: an order of 10:00:30 fills nothing on the 10:00 bar, at most 20% of each bar, stops at
+    // 20% of the average, and the rest fills in the next session with that session's figure
+    {
+      const bars = [...barsNy(MON, "10:00", "10:30"), ...barsNy(TUE, "09:30", "10:30")];
+      const r = run(bars, [buy(1, ny(MON, "10:00", "30"), 50_000)], { [MON]: fig(50_000), [TUE]: fig(100_000) });
+      const mon = r.fills.filter((f) => f.session === MON), tue = r.fills.filter((f) => f.session === TUE);
+      ck(`the 10:00:30 order: nothing on the 10:00 bar, at most 20% of each bar (2,000 of 10,000), stops at 20% of the average (10,000 of 50,000) on Monday (${list(mon)}); the rest the next session at its own figure (20,000 of 100,000: ${tue.length} fills of 2,000 from 09:30, ${tue.reduce((s, f) => s + f.qty, 0)} in all)`,
+        !!FL && !mon.some((f) => hm(f.t) === "10:00") && list(mon) === "10:01 2000, 10:02 2000, 10:03 2000, 10:04 2000, 10:05 2000" && tue.length === 10 && tue.every((f) => f.qty === 2_000) && hm(tue[0].t) === "09:30" && hm(tue[9].t) === "09:39" && r.fills.every((f) => f.rate === 20 && f.kept), r);
+      const none = run(bars, [buy(1, ny(MON, "10:00", "30"), 50_000, null)], { [MON]: fig(50_000), [TUE]: fig(100_000) });
+      ck(`an order with no rate kept (one of a server of before) works at 20%, and its fills say the rate was not kept (A8, gap 5): ${list(none.fills.slice(0, 2))}`, !!FL && JSON.stringify(none.fills.map((f) => [f.t, f.qty])) === JSON.stringify(r.fills.map((f) => [f.t, f.qty])) && none.fills.every((f) => f.rate === 20 && !f.kept));
+    }
+    // two working buys at 15% in one name: together at most 20% of a bar and of the average in the day, the earlier first
+    {
+      const bars = barsNy(MON, "10:00", "11:00");
+      const r = run(bars, [buy(2, ny(MON, "10:00", "20"), 100_000, 15), buy(1, ny(MON, "10:00", "10"), 100_000, 15)], { [MON]: fig(50_000) });
+      const perBar = new Map<number, number>(); for (const f of r.fills) perBar.set(f.t, (perBar.get(f.t) ?? 0) + f.qty);
+      const day = r.fills.reduce((s, f) => s + f.qty, 0), first = r.fills.filter((f) => hm(f.t) === "10:01");
+      ck(`two buys at 15% (accepted 10:00:10 and 10:00:20): on the 10:01 bar the earlier takes 1,500 and the later 500 (${first.map((f) => `#${f.id} ${f.qty}`).join(", ")}); no bar above 2,000 (${Math.max(...perBar.values())}); the day ${day}, 20% of 50,000; the earlier stops at its own 15% (${by(r, 1).reduce((s, f) => s + f.qty, 0)})`,
+        !!FL && first.length === 2 && first[0].id === 1 && first[0].qty === 1_500 && first[1].id === 2 && first[1].qty === 500 && [...perBar.values()].every((q) => q <= 2_000) && day === 10_000 && by(r, 1).reduce((s, f) => s + f.qty, 0) === 7_500);
+      const other = run(bars, [buy(1, ny(MON, "10:00", "10"), 100_000, 15), { ...buy(1, ny(MON, "10:00", "20"), 100_000, 15), book: "b2" }], { [MON]: fig(50_000) });
+      ck("the caps are a book's own (the plan: across all of the portfolio's orders in a name): two books' orders in one name do not share them", !!FL && other.fills.filter((f) => f.book === "b1").reduce((s, f) => s + f.qty, 0) === 7_500 && other.fills.filter((f) => f.book === "b2").reduce((s, f) => s + f.qty, 0) === 7_500);
+    }
+    // no fixed figure, no fill; the waiting bars fill once it is fixed, each with its own time
+    {
+      const bars = barsNy(MON, "10:00", "10:10"), o = [buy(1, ny(MON, "09:45"), 6_000)];
+      const before = run(bars, o, {}), after = run(bars, o, { [MON]: fig(1_000_000) }, { batch: before.notWorked.flatMap((w) => w.bars) });
+      ck(`no fixed figure, no fill: ${before.fills.length} fills, the session's ${before.notWorked[0]?.bars.length ?? 0} bars named as not worked ("${before.notWorked[0]?.words}"); once fixed they fill, each stamped with its own bar (${list(after.fills)})`,
+        !!FL && before.fills.length === 0 && before.notWorked.length === 1 && before.notWorked[0].session === MON && before.notWorked[0].bars.length === 11 && before.notWorked[0].words === FL.NO_FIGURE && list(after.fills) === "10:00 2000, 10:01 2000, 10:02 2000" && after.notWorked.length === 0);
+    }
+    // a cancel acts on bars that start after it
+    {
+      const bars = barsNy(MON, "10:40", "10:50"), r = run(bars, [buy(1, ny(MON, "10:40"), 100_000, 20, 1, { cancelled: ny(MON, "10:44", "12") })], { [MON]: fig(1_000_000) });
+      const late = run(barsNy(MON, "10:44", "10:44"), [buy(1, ny(MON, "10:40"), 100_000, 20, 1, { cancelled: ny(MON, "10:44", "12") })], { [MON]: fig(1_000_000) });
+      ck(`a cancel at 10:44:12 leaves the 10:44 bar able to fill and the 10:45 bar not (${list(r.fills)}); the 10:44 bar stored after the cancel still fills (${list(late.fills)})`,
+        !!FL && list(r.fills) === "10:41 2000, 10:42 2000, 10:43 2000, 10:44 2000" && list(late.fills) === "10:44 2000");
+    }
+    // a bar of 10:20 stored after 10:30's was worked fills then, within the day's caps
+    {
+      const bars = barsNy(MON, "10:00", "10:30"), o = [buy(1, ny(MON, "10:00"), 1_000_000)], t1020 = sec(ny(MON, "10:20"));
+      const first = run(bars, o, { [MON]: fig(295_000) }, { batch: bars.filter((b) => b.t !== t1020).map((b) => b.t) });
+      const then = run(bars, o, { [MON]: fig(295_000) }, { batch: [t1020], fills: first.fills });
+      const roomy = run(bars, o, { [MON]: fig(10_000_000) }, { batch: [t1020], fills: run(bars, o, { [MON]: fig(10_000_000) }, { batch: bars.filter((b) => b.t !== t1020).map((b) => b.t) }).fills });
+      ck(`10:20, stored after 10:30's bar was worked, fills then: 2,000 where the day has room (${list(roomy.fills)}); 1,000 where the day's cap of 59,000 leaves that (${first.fills.reduce((s, f) => s + f.qty, 0)} before it; ${list(then.fills)})`,
+        !!FL && list(roomy.fills) === "10:20 2000" && first.fills.reduce((s, f) => s + f.qty, 0) === 58_000 && list(then.fills) === "10:20 1000");
+    }
+    // the same batch on the same state gives the same fills, to the share; also when the state already holds the batch's own fills
+    {
+      const bars = barsNy(MON, "10:00", "11:00", 12_345), o = [buy(1, ny(MON, "10:00", "05"), 1_000_000, 12.5, 100), buy(2, ny(MON, "10:00", "09"), 1_000_000, 20, 100), buy(3, ny(MON, "10:10"), 3_000, 7, 100)];
+      const batch1 = bars.slice(0, 20).map((b) => b.t), batch2 = bars.slice(20).map((b) => b.t), figs = { [MON]: fig(400_000) };
+      const s1 = run(bars, o, figs, { batch: batch1 }), a = run(bars, o, figs, { batch: batch2, fills: s1.fills }), b = run(bars, o, figs, { batch: batch2, fills: s1.fills }), c = run(bars, o, figs, { batch: batch2, fills: [...s1.fills, ...a.fills] });
+      ck(`the same batch twice on the same state gives the same fills to the share (${a.fills.length} fills, ${a.fills.reduce((s, f) => s + f.qty, 0)} shares), and so does a run that finds the batch's own fills already booked (a run that died between)`,
+        !!FL && a.fills.length > 0 && JSON.stringify(a) === JSON.stringify(b) && JSON.stringify(a) === JSON.stringify(c));
+      const all = [...s1.fills, ...a.fills], lots = all.every((f) => f.qty > 0 && f.qty % 100 === 0);
+      ck(`every fill is whole lots (lots of 100 on bars of 12,345: ${[...new Set(all.map((f) => f.qty))].join(", ")} shares)`, !!FL && all.length > 0 && lots);
+    }
+    // which bars: only stored ones, with volume, inside a regular session
+    {
+      const bars = [...barsNy(MON, "09:28", "09:31"), { t: sec(ny(MON, "09:32")), o: 100, h: 100, l: 100, c: 100, v: 0 }, { t: sec(ny(MON, "09:33")), o: null, h: null, l: null, c: null, v: null }, ...barsNy(MON, "15:59", "16:01")];
+      const r = run(bars, [buy(1, ny(MON, "09:00"), 100_000)], { [MON]: fig(1_000_000) });
+      ck(`a bar fills only inside a regular session (the plan's l.1539: 09:30–16:00 ET) and with volume above zero: ${list(r.fills)}`, !!FL && list(r.fills) === "09:30 2000, 09:31 2000, 15:59 2000");
     }
   }
 
