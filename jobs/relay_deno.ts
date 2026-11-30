@@ -13,6 +13,9 @@
 //                       for the next one by writing again=true to GITHUB_OUTPUT
 // It ends with exit code 1 only when it gave up: the prices on screen were behind and this machine's answers
 // were not usable either, for ten minutes. That is the source stopping for everyone, and worth a red run.
+// GitHub's log of this job is public: it prints numbers and fixed words, never an error's own message (a failed
+// request's message can carry the address, and with it Yahoo's crumb; a database's can carry anything). Each
+// message goes to job_runs, as before, which the public key cannot read.
 import { db, logRun } from "../supabase/functions/_shared/db.ts";
 import { feedState } from "../supabase/functions/_shared/feedhealth.ts";
 import { loadHolidays } from "../supabase/functions/_shared/table.ts";
@@ -46,28 +49,29 @@ async function screen(nowMs: number, holidays: Holidays): Promise<{ stopped: boo
   return { stopped: f.expected && (f.lateMin ?? 0) >= RELAY_LATE_MIN, text: f.expected ? `${f.lateMin} min behind (${f.symbol})` : "nothing expected" };
 }
 
-/** The constituent jobs whose minute has come (RELAY_CRON), each logged under its own name. */
-async function runJobs(fromMs: number, toMs: number): Promise<string> {
-  const notes: string[] = [];
+/** The constituent jobs whose minute has come (RELAY_CRON), each logged under its own name. `note` is for job_runs,
+ *  with a failed job's message; `said` is for the public log, in fixed words. */
+async function runJobs(fromMs: number, toMs: number): Promise<{ note: string; said: string }> {
+  const notes: string[] = [], said: string[] = [];
   for (const j of relayJobsDue(fromMs, toMs)) {
-    const t = Date.now(), name = `relay:${j.job}${j.idx ? ":" + j.idx : ""}`;
+    const t = Date.now(), name = `relay:${j.job}${j.idx ? ":" + j.idx : ""}`, what = `${j.job}${j.idx ? " " + j.idx : ""}`;
     try {
       const d = j.job === "history" ? await history() : j.job === "stats" ? await computeIndexStats(j.idx as IndexId) : await refreshQuotes(j.idx as IndexId);
-      await logRun(name, true, d, t); notes.push(`${j.job}${j.idx ? " " + j.idx : ""} done`);
-    } catch (e) { await logRun(name, false, msg(e), t); notes.push(`${j.job}${j.idx ? " " + j.idx : ""} failed: ${msg(e)}`); }
+      await logRun(name, true, d, t); notes.push(`${what} done`); said.push(`${what} done`);
+    } catch (e) { await logRun(name, false, msg(e), t); notes.push(`${what} failed: ${msg(e)}`); said.push(`${what} failed`); }
   }
-  return notes.length ? `, jobs: ${notes.join("; ")}` : "";
+  return notes.length ? { note: `, jobs: ${notes.join("; ")}`, said: `, jobs: ${said.join("; ")}` } : { note: "", said: "" };
 }
 
 const started = Date.now();
 let active = false, since: string | null = null, ownOkRun = 0, lastOwnAt = "", held = 0, lastJobsMs = 0, wrote = 0, errs = 0;
-let outcome = "", gaveUp = false, again = false;
+let outcome = "", outSaid: string | null = null, gaveUp = false, again = false;   // outSaid: the outcome in fixed words, where it differs
 const end = async () => { if (!DRY) await relayBeat({ at: null, run: RUN, since, note: "ended" }); };
 
 console.log(`relay run ${RUN}${FORCE_MIN ? `, forced for ${FORCE_MIN} min` : ""}${DRY ? ", dry" : ""}`);
 for (;;) {
   const t0 = Date.now(), now = new Date(t0);
-  let step = "", ok = true;
+  let step = "", said: string | null = null, ok = true;   // step for job_runs; said, where it differs, for the public log
   try {
     const holidays = await loadHolidays();
     const other = await relayNote();
@@ -98,27 +102,29 @@ for (;;) {
         // take minutes), so that long work does not read as silence. Only while it lasts: a minute that fails
         // leaves no beat, and after 150 seconds the server carries on.
         const keep = setInterval(() => { beat().catch(() => undefined); }, 40000);
-        let st, rows, note, jobs;
+        let st, rows, note, tickSaid, jobs;
         try {
           st = await store(got, now);
-          ({ rows, note } = await tableAndAlerts(now, holidays));
+          ({ rows, note, said: tickSaid } = await tableAndAlerts(now, holidays));
           jobs = await runJobs(lastJobsMs, t0); lastJobsMs = t0;
         } finally { clearInterval(keep); }
         await beat();
         wrote++;
-        step = `${act === "take" ? "TOOK OVER. " : ""}${st.quotes}/${due.length} quotes, ${st.bars} 1m bars, table ${rows} rows${st.older ? `, ${st.older} older than the stored print left alone` : ""}${note}${jobs}; ${view}`;
+        const head = `${act === "take" ? "TOOK OVER. " : ""}${st.quotes}/${due.length} quotes, ${st.bars} 1m bars, table ${rows} rows${st.older ? `, ${st.older} older than the stored print left alone` : ""}`;
+        step = `${head}${note}${jobs.note}; ${view}`; said = `${head}${tickSaid}${jobs.said}; ${view}`;
       }
     }
     errs = 0;
   } catch (e) {
-    ok = false; errs++; step = `failed: ${msg(e)}`;
-    if (errs >= 8) { gaveUp = true; outcome = `gave up after eight failed minutes in a row: ${msg(e)}`; try { if (active) await end(); } catch { /* the beat goes old by itself */ } break; }
+    ok = false; errs++; step = `failed: ${msg(e)}`; said = "failed";
+    if (errs >= 8) { gaveUp = true; outcome = `gave up after eight failed minutes in a row: ${msg(e)}`; outSaid = "gave up after eight failed minutes in a row"; try { if (active) await end(); } catch { /* the beat goes old by itself */ } break; }
   }
-  console.log(`${now.toISOString().slice(11, 19)} ${step}`);
+  console.log(`${now.toISOString().slice(11, 19)} ${said ?? step}`);
   if (!DRY) { try { await logRun("relay", ok, step, t0); } catch { /* the log is not worth a stop */ } }
   if (DRY) { outcome = "dry: looked once"; break; }
   if (Date.now() - started >= SHIFT_MIN * 60000) {
-    if (active) { again = true; await end(); outcome = `end of this shift (${SHIFT_MIN} minutes) with the server's answers still stopped: the next shift is asked for`; }
+    // an end that cannot be written stops the run with exit code 1, as Deno's uncaught error did, in fixed words
+    if (active) { again = true; try { await end(); } catch { console.error(`end of this shift (${SHIFT_MIN} minutes): the relay's end could not be written, so it stops here (exit code 1)`); Deno.exit(1); } outcome = `end of this shift (${SHIFT_MIN} minutes) with the server's answers still stopped: the next shift is asked for`; }
     else outcome = `end of this shift (${SHIFT_MIN} minutes)`;
     break;
   }
@@ -126,8 +132,8 @@ for (;;) {
   const nowMs = Date.now(), here = Math.floor(nowMs / 60000) * 60000 + SECOND * 1000;
   await sleep((here > nowMs + 1000 ? here : here + 60000) - nowMs);
 }
-console.log(outcome);
+console.log(outSaid ?? outcome);
 if (!DRY) { try { await logRun("relay", !gaveUp, outcome, started); } catch { /* as above */ } }
 const out = Deno.env.get("GITHUB_OUTPUT");
-if (out) await Deno.writeTextFile(out, `again=${again}\nwrote=${wrote}\n`, { append: true });
+if (out) { try { await Deno.writeTextFile(out, `again=${again}\nwrote=${wrote}\n`, { append: true }); } catch { console.error("GITHUB_OUTPUT could not be written (exit code 1)"); Deno.exit(1); } }
 if (gaveUp) Deno.exitCode = 1;
