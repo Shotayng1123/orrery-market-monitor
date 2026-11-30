@@ -3,6 +3,7 @@
 //   #portfolio/all             the account's books
 //   #portfolio/new[/<start>]   NEW PAPER PORTFOLIO (on a phone also …/review and …/edit/<section>)
 //   #portfolio/<id>            a book's Overview;  #portfolio/<id>/settings[/<section>]  its Settings
+//   #portfolio/<id>/orders[/<order>]  its working orders and its order log; one order (P-2.2)
 //   #portfolio/<id>/ticket[?s=<symbol>&side=buy]  the order ticket (P-2.1), beside Overview on a computer, in its place on a phone
 // Any other view of a book is not built and opens Overview; an id that is not the account's says so.
 // This file and everything it draws are loaded only where the page draws the paper book (lib/paper.ts): the switch
@@ -142,6 +143,6 @@ export default function PortfolioView({ sub, tick, phone, classic }: { sub: stri
   const [head = "", second = "", third = ""] = sub.split("/");
   const page = head === "new" ? <NewPortfolio sub={sub} phone={phone} tick={tick} />
     : head === "" || head === "all" ? <Home all={head === "all"} phone={phone} tick={tick} />
-      : <Book key={head} id={head} view={second === "settings" ? "settings" : "overview"} section={second === "settings" ? third : ""} phone={phone} tick={tick} ticket={ticketOf(second)} />;
+      : <Book key={head} id={head} view={second === "settings" ? "settings" : second === "orders" ? "orders" : "overview"} section={second === "settings" || second === "orders" ? third : ""} phone={phone} tick={tick} ticket={ticketOf(second)} />;
   return <><PreviewLine phone={phone} />{page}<Flash /></>;
 }

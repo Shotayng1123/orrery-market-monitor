@@ -520,3 +520,40 @@ body.pv2 .pf-err .pf-link{display:inline-flex;align-items:center;min-height:44px
 .pf-ticket-form.ph .pf-t-sides button{min-width:0;min-height:48px;border-radius:10px;font-family:var(--sans);font-size:15px}
 .pf-ticket-form.ph .pf-t-lines,.pf-ticket-form.ph>.pf-err,.pf-ticket-form.ph>.pf-mut:not(.pf-t-note){margin-left:0}
 .pf-ticket-form.ph .pf-t-lines .q{font-size:16px}
+/* ---- orders (P-2.2): SEND and what it came to on the ticket; ORDERS, one order, Cancel ---- */
+.pf-t-send{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:2px}
+.pf-t-send .pf-msg{align-self:stretch;margin:0 0 0 54px}
+.pf-t-done{padding:6px 8px;border:1px solid var(--cyan);border-radius:3px}
+.pf-t-acts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}
+.pf-ticket-form.ph .pf-t-send{align-items:stretch}
+.pf-ticket-form.ph .pf-t-send .pf-msg{margin-left:0;font-size:13.5px}
+.pf-ticket-form.ph .pf-t-send .pf-go{min-height:52px;border-radius:12px;font-size:16px}
+.pf-ticket-form.ph .pf-t-acts .pf-link{display:inline-flex;align-items:center;min-height:44px;font-size:15px}
+.pf-ticket.ro{border-top:0}
+.pf-orders{display:flex;flex-direction:column;gap:var(--gap,10px);min-width:0}
+table.pf-orders-t td{font-size:11.5px}
+table.pf-orders-t th{white-space:normal}
+.pf table.pf-orders-t td.wrap{overflow-wrap:normal}   /* a narrow column wraps between words and between a moment's two parts, never inside one */
+table.pf-orders-t td.nm a{text-decoration:none}
+table.pf-orders-t td.nm a:hover{text-decoration:underline}
+.pf-cancel{white-space:nowrap;padding:2px 10px;border:1px solid var(--bord2);border-radius:3px;background:transparent;color:var(--txt);font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;cursor:pointer}
+.pf-cancel:hover{border-color:var(--amber);color:var(--amber)}
+.pf-cancel:disabled{opacity:.45;cursor:not-allowed}
+.pf-o{margin-left:0}
+.pf-o>div{margin-bottom:6px}
+.pf-o-acts{display:flex;justify-content:flex-end}
+.pfp-orders{display:block}
+.pfp-orders>.pf-msg,.pfp-orders>.pf-mut,.pfp-orders>.pf-err{margin:8px}
+.pfp-back{display:inline-flex;align-items:center;min-height:44px;padding:0 8px;color:var(--cyan);font-size:15px;text-decoration:none}
+.pfp-order{border-top:1px solid var(--bord)}
+.pfp-order:first-child{border-top:0}
+.pfp-order>a{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:50px;box-sizing:border-box;padding:8px 12px 8px 15px;color:var(--txt);text-decoration:none}
+.pfp-order .l1{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:15px}
+.pfp-order .l1 .n{min-width:0;overflow-wrap:anywhere}
+.pfp-order .l1 .st{flex:0 0 auto;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--amber)}
+.pfp-order .l1 .st.cancelled{color:var(--mut)}
+.pfp-order .l2{font-size:13.5px;overflow-wrap:anywhere}
+.pfp-order .l3{color:var(--mut);font-size:12.5px;overflow-wrap:anywhere}
+.pfp-orders .pf-cancel{min-height:44px;margin:0 12px 10px 15px;padding:0 22px;border-radius:11px;font-family:var(--sans);font-size:15px;letter-spacing:0}
+.pfp-orders .pf-o-acts .pf-cancel{width:100%;min-height:52px;margin:6px 0 0}
+.pfp-none{margin:0;padding:12px 15px;font-size:13px}
