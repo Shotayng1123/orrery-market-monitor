@@ -2232,7 +2232,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // ---- the page's copy of the engine, and what may never name a private table ----
     {
       const dir = new URL("../supabase/functions/_shared/pf/", import.meta.url), { files, copies, differs, extra } = pageCopy("pf", ["switch.ts"]);
-      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 15 && files.includes("adtv.ts") && files.includes("minute.ts") && files.includes("fills.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
+      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 16 && files.includes("checks.ts") && files.includes("adtv.ts") && files.includes("minute.ts") && files.includes("fills.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
       // What may never reach a job's log: a job's log is public (the plan's C-1). The database refuses every table of
       // the store to any role a job could hold, so a job that named one would only fail; what the service key a job
       // carries CAN do is call the store's functions, which answer for any account. Both are refused here: a table's
@@ -6200,6 +6200,64 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // the reader: the read's bars for every name; the stored ones enter no average (A6)
     const pbSrc = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8");
     ck("the bars reader hands the route the read's bars for every name, held or not, and the bars held enter none (A6); its head no longer says a held name keeps the figures it was stored with", !/\[\.\.\.held\.rows/.test(pbSrc) && !/keep the figures they were stored with/.test(pbSrc) && /stores no bars/.test(pbSrc));
+  }
+
+  console.log("\n[BD] P-2.5 F3, the ceiling on an order's size (30 Nov 2026; PM A's A5, the ledger's P22-F2a): one name in % of capital and days to exit at 20% of the average, after a full fill of this order and of the book's other working orders in the name, from the book's own settings, in A5's sentences; \"not a size\" first; pf_ticket's blocks, and pf_order's 400 that places and stores nothing");
+  {
+    type Lim = { oneLong: { label: string; pct: number } | null; oneShort: { label: string; pct: number } | null; exitLong: { label: string; sessions: number } | null; exitShort: { label: string; sessions: number } | null; of: string };
+    const C = (await import(new URL("../supabase/functions/_shared/pf/checks.ts", import.meta.url).href).catch(() => null)) as Record<string, any> | null;
+    const R = (await import(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url).href)) as Record<string, any>;
+    const MS = (await import(new URL("../supabase/functions/_shared/pf/memstore.ts", import.meta.url).href)) as Record<string, any>;
+    const F = (await import(new URL("../supabase/functions/_shared/pf/form.ts", import.meta.url).href)) as Record<string, any>;
+    ck("the pure checks (supabase/functions/_shared/pf/checks.ts) are there", !!C && typeof C.sizeBlocks === "function" && typeof C.sizeLimits === "function");
+    // the book's own settings, read from a book made by the form's own rules (presets.ts l.204–205, l.214–215, l.259–261)
+    let state = MS.emptyState(); const store = MS.memStore({ load: () => state, save: (s: unknown) => { state = s as typeof state; }, now: () => new Date("2026-11-24T01:00:00Z"), newId: () => `00000000-0000-4000-8000-00000000000${Object.keys(state.books ?? []).length + 1}` });
+    await store.consentAgree("x@example.com", 1);
+    const make = async (start: string, name: string) => { const c = F.checkForm(start, name, F.defaultRaw(start, "USD"), []), b = F.buildCreate(start, name, c, { requestId: `request-${name.replace(/\W/g, "")}-01`, startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }); return (await store.create("x@example.com", b.book, b.settings)).id as string; };
+    const jp = await make("ar-ls-jp", "Tokyo L/S"), macro = await make("ar-macro", "Macro");
+    const limJp = C?.sizeLimits(await store.get("x@example.com", jp), "2026-11-24") as Lim | undefined, limMacro = C?.sizeLimits(await store.get("x@example.com", macro), "2026-11-24") as Lim | undefined;
+    ck(`the limits are the book's own settings with their own labels: Tokyo L/S "${limJp?.oneLong?.label}" ${limJp?.oneLong?.pct}%, "${limJp?.oneShort?.label}" ${limJp?.oneShort?.pct}%, "${limJp?.exitLong?.label}" ${limJp?.exitLong?.sessions}, "${limJp?.exitShort?.label}" ${limJp?.exitShort?.sessions}; Global macro ${limMacro?.oneLong?.pct}% and ${limMacro?.oneShort?.pct}%, "${limMacro?.exitLong?.label}" ${limMacro?.exitLong?.sessions} for both sides`,
+      limJp?.oneLong?.label === "One name, long" && limJp.oneLong.pct === 10 && limJp.oneShort?.label === "One name, short" && limJp.oneShort.pct === 5 && limJp.exitLong?.label === "Days to exit a long at 20% of avg daily volume (60d)" && limJp.exitLong.sessions === 5 && limJp.exitShort?.label === "Days to exit a short" && limJp.exitShort.sessions === 3 && limJp.of === "capital"
+      && limMacro?.oneLong?.pct === 5 && limMacro.oneShort?.pct === 3 && limMacro.exitLong?.label === "Days to exit one position at 20% of avg daily volume (60d)" && limMacro.exitLong.sessions === 5 && limMacro.exitShort?.sessions === 5, { limJp, limMacro });
+    // A5's lines, by hand: a USD book of capital USD 100.0m, a US name at USD 100
+    const at = (o: Record<string, unknown>) => (C ? C.sizeBlocks({ side: "buy", qty: 0, working: 0, price: 100, ccy: "USD", base: "USD", usdjpy: null, capital: 100e6, adtv: 1e12, limits: limJp, ...o }) as string[] : ["no checks.ts"]);
+    const big = at({ qty: 1e15 }), fiftyX = at({ qty: 50_000_000 });
+    ck(`1e15 shares and 5,000% of capital are refused, with A5's sentence: "${fiftyX[0]}"; 1e15: "${big[0]}"`,
+      fiftyX.length === 1 && fiftyX[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 5,000.0% (USD 5,000.0m)." && big.length === 2 && big[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 100,000,000,000.0% (USD 100,000,000,000.0m)." && /^Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 5,000\.0 \(1,000,000,000,000,000 sh/.test(big[1]), { big, fiftyX });
+    const p105 = at({ qty: 105_000 }), p100 = at({ qty: 100_000 });
+    ck(`10.5% against a limit of 10% is refused ("${p105[0]}"); 10.0% is accepted (${p100.length} blocks)`, p105.length === 1 && p105[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 10.5% (USD 10.5m)." && p100.length === 0, { p105, p100 });
+    // days to exit: an average of 1.0m and a limit of 5: 1,000,000 shares are 5.0 sessions at 20% (accepted), 1,000,100 are 5.0005 (refused)
+    const d1 = at({ qty: 1_000_000, price: 1, adtv: 1_000_000 }), d2 = at({ qty: 1_000_100, price: 1, adtv: 1_000_000 }), d8 = at({ qty: 8_000_000, price: 1, adtv: 1_000_000 });
+    ck(`at an average of 1.0m and a limit of 5: 1,000,000 shares accepted (${d1.length}), 1,000,100 refused, compared unrounded ("${d2[0]}"); A5's own example: "${d8[0]}"`,
+      d1.length === 0 && d2.length === 1 && d2[0] === "Days to exit a long at 20% of avg daily volume (60d): limit 5 sessions; after this order 5.0 (1,000,100 sh against an average of 1.00m sh)." && d8[0] === "Days to exit a long at 20% of avg daily volume (60d): limit 5 sessions; after this order 40.0 (8,000,000 sh against an average of 1.00m sh).", { d1, d2, d8 });
+    const two = at({ qty: 60_000, working: 60_000 });
+    ck(`two working buys of 6% each in one name: the second refused, the first's shares counted ("${two[0]}")`, two.length === 1 && two[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 12.0% (USD 12.0m).", two);
+    // a short of 4% of capital (USD 70.0m at USD 4 a share: 700,000 shares = USD 2.8m) and 0.7 times the average of 1.0m
+    const sh = at({ side: "short", qty: 700_000, price: 4, capital: 70e6, adtv: 1_000_000 });
+    ck(`a short of 4% of capital and 0.7 time the average is refused on the exit rule alone (limit 3): "${sh[0]}"`, sh.length === 1 && sh[0] === "Days to exit a short: limit 3 sessions; after this order 3.5 (700,000 sh against an average of 1.00m sh).", sh);
+    const sell = at({ side: "sell", qty: 1e15 }), cover = at({ side: "cover", qty: 1e15 }), notSize = [at({ qty: 1e16 }), at({ qty: 1.5 }), at({ side: "sell", qty: 2 ** 53 })];
+    ck(`a sale or a cover is bound by "no order crosses zero", not here (${sell.length}, ${cover.length}); a size that is not a whole number of shares up to 9,007,199,254,740,991 is "not a size", first and alone ("${notSize[0][0]}")`,
+      sell.length === 0 && cover.length === 0 && notSize.every((x) => x.length === 1 && x[0] === C?.NOT_A_SIZE) && C?.SIZE_MAX === 9_007_199_254_740_991 && /the engineer's bound/.test(C?.NOT_A_SIZE ?? ""), { sell, cover, notSize });
+    const macroShort = C?.sizeBlocks({ side: "short", qty: 40_000, working: 0, price: 100, ccy: "USD", base: "USD", usdjpy: null, capital: 100e6, adtv: 1e12, limits: limMacro }) as string[], yen = at({ qty: 1_000_000, price: 3000, ccy: "JPY", usdjpy: 150 });
+    ck(`Global macro's own limit for a short and a Tokyo name in a dollar book valued at USD/JPY: "${macroShort?.[0]}"; "${yen[0]}"`, macroShort?.[0] === "One name, short: limit 3.0% of capital (USD 3.0m); after this order 4.0% (USD 4.0m)." && yen[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 20.0% (USD 20.0m).", { macroShort, yen });
+
+    // ---- the routes: pf_ticket's blocks and limits; pf_order's 400 that places nothing and stores no bar ----
+    const hol: pfCal.Holidays = { ...mockHolidays(Date.parse("2026-01-03T00:00:00Z")), through: "2027-12-31", since: "2026-01-01", early: { NYSE: srv.EARLY_CLOSES.NYSE ?? {} } } as pfCal.Holidays;
+    const clock = Date.parse("2026-11-24T15:00:00Z"), kept: string[] = [];   // Tue 24 Nov 10:00 ET: New York in session
+    const bars = (symbol: string, venue: "TSE" | "NYSE", want: { from: string; to: string }) => { const out: Array<{ d: string; v: number }> = []; for (let t = Date.parse(`${want.from}T00:00:00Z`); t <= Date.parse(`${want.to}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens(venue, d, hol) != null) out.push({ d, v: 1_000_000 }); } return Promise.resolve({ bars: out, newest: "2026-11-24", at: new Date(clock).toISOString(), keep: () => { kept.push(symbol); return Promise.resolve(); } }); };
+    const quotes = (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, { symbol: s, name: s, price: 100, at: new Date(clock - 60e3).toISOString(), currency: "USD", exchange: "NasdaqGS", quoteType: "EQUITY", source: "Yahoo Finance, unofficial" }])));
+    const deps = { on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes, bars };
+    const call = (action: string, q: Record<string, string>, body?: Record<string, unknown>): Promise<{ status: number; body: Record<string, any> }> => R.pfRoute(deps, action, "x@example.com", body ? "POST" : "GET", (k: string) => q[k] ?? null, body ?? {});
+    const tk = await call("pf_ticket", { id: jp, s: "NVDA", side: "buy", by: "shares", v: "1000000000" }), cap = tk.body.book?.capital as number;
+    ck(`pf_ticket answers the book's limits with its working orders in the name (${JSON.stringify(tk.body.limits?.oneLong)}, working ${tk.body.limits?.working}) and the blocks of the size asked ("${tk.body.blocks?.[0]}"); it places and stores nothing (${(await store.orders("x@example.com", jp)).length} orders, ${kept.length} bars kept)`,
+      tk.status === 200 && tk.body.limits?.oneLong?.pct === 10 && tk.body.limits.working === 0 && tk.body.blocks?.length === 2 && /^One name, long: limit 10\.0% of capital/.test(tk.body.blocks[0]) && /^Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 5,000\.0 \(1,000,000,000 sh against an average of 1\.00m sh\)\.$/.test(tk.body.blocks[1]) && (await store.orders("x@example.com", jp)).length === 0 && kept.length === 0, tk.body);
+    let n = 0; const send = (qty: number, side = "buy") => call("pf_order", {}, { id: jp, requestId: `ticket-f3-${String(++n).padStart(4, "0")}`, symbol: "NVDA", side, by: "shares", value: qty, rate: 20 });
+    const huge = await send(1e15), notS = await send(1e16), tenPc = Math.floor((0.06 * cap) / 100), first = await send(tenPc), second = await send(tenPc);
+    const rows = await store.orders("x@example.com", jp);
+    ck(`pf_order refuses each block with 400 in A5's sentences ("${huge.body.error?.slice(0, 70)}…"), "not a size" first ("${notS.body.error}"), and places nothing and stores no bar: two working buys of 6% of capital (${tenPc} shares at USD 100 of USD ${cap}): the first accepted (${first.status}), the second refused (${second.status}: "${second.body.error}"); ${rows.length} order in the book, bars kept for the accepted one only (${kept.join(", ")})`,
+      huge.status === 400 && huge.body.error === huge.body.blocks?.join(" ") && /^One name, long: limit 10\.0% of capital/.test(huge.body.error) && notS.status === 400 && notS.body.error === C?.NOT_A_SIZE && first.status === 200 && second.status === 400 && /^One name, long: limit 10\.0% of capital \(USD [\d.,]+m\); after this order 12\.0% \(USD [\d.,]+m\)\.$/.test(second.body.error ?? "") && rows.length === 1 && kept.length === 1, { huge: huge.body, notS: notS.body, first: first.status, second: second.body, rows: rows.length, kept });
+    const shortOk = await send(Math.floor((0.04 * cap) / 100), "short"), rows2 = await store.orders("x@example.com", jp);
+    ck(`a short beside the working buy is checked on the position after both (6% long less 4% short: 2% long, no block): accepted (${shortOk.status}); ${rows2.length} orders`, shortOk.status === 200 && rows2.length === 2, shortOk.body);
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

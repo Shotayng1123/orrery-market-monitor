@@ -17,6 +17,10 @@
 //       taking the click (L2-1 of the same review: it slid under the sticky header), at 1440x900 and 1280x720, and at XL;
 //       since P-2.2 (the ticket is taller by SEND) also at the page's very end, where the book's own end lifted a
 //       ticket as tall as its room: it is held to the room it has there and scrolls inside
+//   [6] the ceiling on an order's size (P-2.5 F3, PM A's A5): an order far too large for the book or for the name's
+//       volume: A5's sentences in the block above SEND, which cannot be pressed; Enter, a forced press and a press with
+//       the lock taken off place nothing; one within the limits draws no block; a computer at 1440x900 and 1280x720,
+//       AUTO to XL, and a phone; a stand-in server of before (no limits in its answer) draws no block
 // Run from web/:  node e2e/run.cjs pf-ticket   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), path = require("path");
@@ -203,6 +207,43 @@ const fit = (p) => p.evaluate(() => {
       ck(`${w}x${h}${sz ? `, text ${sz}` : ""}: scrolled half-way (${at[0].scrolled} of ${at[0].of}) and to the end, the ticket stands under the header (its top ${at[0].top} and ${at[1].top}, the header's foot ${at[0].bar}); its head, ✕, NAME and LOOK UP in view and taking the click; half-way ${at[0].inside ? `the ticket is held to the window (its foot ${at[0].bottom} of ${at[0].window}) and its last line comes into view once it is scrolled inside` : "the whole ticket is inside the window, nothing of it scrolled away inside"}; at the very end its foot is in the window and its last line in view${at[1].inside ? " once it is scrolled inside (the book's end leaves it less room there)" : ""}`,
         at.every((x) => x.scrolled > 0 && x.ok && x.foot) && midNote && (sz === "XL" || !at[0].inside) && endNote && errs.length === 0, { at, midNote, endNote, errs });
     }
+    await ctx.close();
+  }
+
+  console.log("\n[6] the ceiling on an order's size (PM A's A5): the block's sentences above SEND, which cannot be pressed, and nothing overrides it");
+  {
+    const ONE = /^One name, long: limit 10\.0% of capital \(USD [\d,.]+m\); after this order [\d,.]+% \(USD [\d,.]+m\)\.$/;
+    const BOTH = /^One name, long: limit 10\.0% of capital \(USD [\d,.]+m\); after this order [\d,.]+% \(USD [\d,.]+m\)\. Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 6\.0 \(30,000,000 sh against an average of 25\.0m sh\)\.$/;
+    const orders = (p) => p.evaluate((id) => ((JSON.parse(localStorage.getItem("om_mock_pf") ?? "null")?.books ?? []).find((x) => x.id === id)?.orders ?? []).length, ID(1));
+    const state = (p) => p.evaluate(() => { const blk = document.getElementById("pf-t-block"), s = document.getElementById("pf-t-send"); return { block: blk?.innerText.replace(/\s+/g, " ").trim() ?? null, send: s ? !s.disabled : null, above: !!blk && !!s && blk.getBoundingClientRect().bottom <= s.getBoundingClientRect().top + 0.5 }; });
+    const cases = [...[[1440, 900], [1280, 720]].flatMap((v) => [null, "S", "M", "L", "XL"].map((sz) => ({ view: v, size: sz, phone: null }))), { phone: "P2" }, { phone: "P1" }];
+    for (const c of cases) {
+      const L = c.phone ?? `${c.view[0]}x${c.view[1]} ${c.size ?? "AUTO"}`, { ctx, p, errs } = await open(b, { phone: c.phone, size: c.size ?? null, view: c.view ?? [1440, 900] });
+      try {
+        await go(p, `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, '.pf-ticket-form[data-asked="7203.T"]');
+        await size(p, "shares", "100"); const fine = await state(p);
+        await size(p, "shares", "3000000"); const one = await state(p);
+        await size(p, "shares", "30000000"); const both = await state(p), n0 = await orders(p), f = await fit(p);
+        await p.focus("#pf-t-value"); await p.keyboard.press("Enter");
+        await p.click("#pf-t-send", { force: true, timeout: 2000 }).catch(() => undefined);
+        await p.evaluate(() => { const s = document.getElementById("pf-t-send"); if (s) { s.disabled = false; s.removeAttribute("disabled"); s.click(); } });
+        await settle(p, 800);
+        const n1 = await orders(p), done = await p.evaluate(() => !!document.getElementById("pf-t-done"));
+        ck(`${L}: 100 shares draw no block and SEND can be pressed; 3,000,000 shares: "${one.block}"; 30,000,000: both of A5's sentences ("${(both.block ?? "").slice(0, 50)}… ${(both.block ?? "").slice(-60)}") above SEND, which cannot be pressed; Enter, a forced press and a press with the lock taken off place nothing (${n1 - n0}); nothing cut`,
+          fine.block === null && fine.send === true && ONE.test(one.block ?? "") && one.send === false && one.above && BOTH.test(both.block ?? "") && both.send === false && both.above && n1 === n0 && !done && f.cut.length === 0 && f.sideways <= 0 && errs.length === 0, { fine, one, both, n0, n1, done, f, errs });
+      } catch (e) { ck(`${L}: the ceiling ran to its end`, false, String(e).slice(0, 400)); }
+      await ctx.close();
+    }
+    // a stand-in server of before (no limits in its answer): no block is drawn; the server's own 400 then says why
+    const { ctx, p, errs } = await open(b, { ls: { om_mock_pf_checks: "0" } });
+    try {
+      await go(p, `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, '.pf-ticket-form[data-asked="7203.T"]');
+      await size(p, "shares", "30000000"); const st = await state(p), n0 = await orders(p);
+      await p.click("#pf-t-send"); await p.waitForSelector("#pf-t-msg", { timeout: 15000 }); await settle(p);
+      const msg = await text(p, "#pf-t-msg"), n1 = await orders(p);
+      ck(`a page whose server's answer carries no limits (a server of before) draws no block and lets SEND be pressed (${st.send}); a server that holds the ceiling then refuses it, in its words ("${(msg ?? "").slice(0, 70)}…"), and nothing is placed (${n1 - n0})`,
+        st.block === null && st.send === true && /^Not sent: One name, long: limit 10\.0% of capital/.test(msg ?? "") && /Nothing was placed\.$/.test(msg ?? "") && n1 === n0 && errs.length === 0, { st, msg, n0, n1, errs });
+    } catch (e) { ck("the server of before ran to its end", false, String(e).slice(0, 400)); }
     await ctx.close();
   }
 

@@ -42,6 +42,7 @@ import { FILL_NOT_ON_SERVER, SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from
 import { ADTV_NOT_ON_SERVER, ADTV_WORD, adtvLine, keptLine, noOrderWords, paceLine, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATE_WORDS, rateOf } from "../../lib/pf/adtv.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { STARTS } from "../../lib/pf/presets.ts";
+import { sizeBlocks } from "../../lib/pf/checks.ts";
 
 export const grp = (n: number, dp = 0): string => { const [i, f] = Math.abs(n).toFixed(dp).split("."); return `${n < 0 ? "-" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${f ? `.${f}` : ""}`; };
 /** Money as a sentence writes it: yen whole, dollars with their cents when there are any. */
@@ -136,7 +137,12 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   // PACE (P-2.4a): the name's average daily volume as the server answered it (none from a server of before), the rate
   // as typed, and what keeps the order from being sent: no average, or a rate outside 5 to 20
   const vol = a?.adtv ?? null, r8 = rate.trim() === "" ? ({ ok: false, text: RATE_WORDS } as const) : rateOf(rate);
-  const block = vol && inst ? (vol.state !== "ok" ? noOrderWords(vol) : r8.ok ? null : r8.text) : null;
+  // THE CEILING (P-2.5 F3, PM A's A5): one name in % of capital and days to exit at 20% of the average, after a full
+  // fill of this order and of the book's other working orders in the name, from the book's own settings as the server
+  // answered them; A5's sentences stand above SEND, which cannot be pressed. Nothing overrides a block. A server of
+  // before sends no limits: no block is drawn, and its own answer to SEND says what it refuses
+  const lim = a?.limits ?? null, over = lim && inst && sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: lim.working, price: print?.price ?? null, ccy: inst.ccy, base: book.base, usdjpy: a!.fx?.rate ?? null, capital: a!.book.capital, adtv: vol && vol.state === "ok" ? vol.shares : null, limits: lim }) : [];
+  const block = vol && inst ? (vol.state !== "ok" ? noOrderWords(vol) : r8.ok ? over.join(" ") || null : r8.text) : over.join(" ") || null;
   // SEND (P-2.2): where the server says it takes orders; pressed in while one is on its way, offline and after a 401
   const takes = a?.orders === true, canSend = takes && !!sized && sized.ok && sized.qty > 0 && !sending && !net.offline && !out && !block;
   const sendOrder = () => {

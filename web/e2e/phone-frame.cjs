@@ -585,6 +585,13 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     const cm = await view(sm.p, CONTROLS, true), m2 = await state(sm.p);
     ck(`there the ticket (${Math.round(lm.secH)} px in a room of ${Math.round(lm.room)}) is read by scrolling: at the frame's end it ends at ${Math.round(u1.sec.bottom)}, the footer ${Math.round(m1.foot.top)}-${Math.round(m1.foot.bottom)} after it, above the bar's top ${Math.round(m1.bar.top)}, with Send (${span(sendm)}) whole in view (the sentence ${span(fillm)}, the row of views' foot ${Math.round(sendm.V)}); each control brought to the frame's middle is whole in view (${cm.filter((x) => x.whole).length} of ${cm.length})`,
       u1.sec.bottom <= m1.bar.top && m1.foot.top >= u1.sec.bottom - 0.5 && m1.foot.bottom <= m1.bar.top + 0.5 && sendm.whole && cm.length === 9 && cm.every((x) => x.whole) && framed(m2) && !sm.errs.length, { u1, m1, sendm, fillm, cm, errs: sm.errs });
+    // (P-2.5 F3, PM A's A5) an order far too large for the book and for the name's volume: the block's two sentences above
+    // Send, which cannot be pressed; at the frame's end the block and Send whole in view together, no line cut
+    await sm.p.locator("#pf-t-value").fill("30000000"); await sm.p.waitForTimeout(300);
+    await scrollFrame(sm.p, "end"); await frames(sm.p); const m3 = await state(sm.p), u3 = await tk(sm.p), lb = await lines(sm.p), [sendb, blockb] = await view(sm.p, ["#pf-t-send", "#pf-t-block"]);
+    const bt = await sm.p.evaluate(() => ({ text: document.getElementById("pf-t-block")?.innerText.replace(/\s+/g, " ").trim() ?? null, send: document.getElementById("pf-t-send")?.disabled ?? null }));
+    ck(`there, 30,000,000 shares: the block's sentences stand above Send ("${(bt.text ?? "").slice(0, 60)}…"), Send cannot be pressed, and at the frame's end the block (${span(blockb)}) and Send (${span(sendb)}) are whole in view together; no line cut or wider than the screen; nothing at the bar's place (${u3.under.length})`,
+      /^One name, long: limit 10\.0% of capital \(USD [\d,.]+m\); after this order [\d,.]+% \(USD [\d,.]+m\)\. Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 6\.0 \(30,000,000 sh against an average of 25\.0m sh\)\.$/.test(bt.text ?? "") && bt.send === true && blockb.whole && sendb.whole && lb.of.every((x) => x.ok) && u3.under.length === 0 && framed(m3) && !sm.errs.length, { bt, blockb, sendb, lb: lb.of.filter((x) => !x.ok), u3, m3, errs: sm.errs });
     await sm.ctx.close();
   }
 

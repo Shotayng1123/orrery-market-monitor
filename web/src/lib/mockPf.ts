@@ -17,6 +17,8 @@
 //   om_mock_pf_orders = "0"        a stand-in server of before orders (P-2.2): pf_order, pf_orders and pf_order_cancel are
 //                                  unknown actions, and the ticket's answer does not say that orders are taken
 //   om_mock_pf_fill = "0"          a stand-in server of before P-2.3a: no answer says when an order can start to fill
+//   om_mock_pf_checks = "0"        a stand-in server of before P-2.5 F3: the ticket's answer carries no limits and no
+//                                  blocks (its SEND still refuses an order over them, as this server does)
 //   om_mock_pf_bars = "0"          a stand-in server of before P-2.4a: no average daily volume and no rate in any answer;
 //                    "fail"        … whose read of a name's daily bars fails
 //                    "slow"        … whose first read of a name in this page takes om_mock_pf_slow_ms (8,000 if not
@@ -200,6 +202,7 @@ export async function mockPf(action: string, method: string, query: Record<strin
   const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes, ...(pref("om_mock_pf_bars") === "0" ? {} : { bars: standInBars, sessions: memFacts({ load, save }) }) }, action, account(), method, (k) => query[k] ?? null, body);
   if (old && action === "pf_ticket" && r.status === 200) delete (r.body as { orders?: boolean }).orders;
   // and one of before P-2.3a (om_mock_pf_fill = "0"): no answer says when an order can start to fill
+  if (pref("om_mock_pf_checks") === "0" && action === "pf_ticket" && r.status === 200) { delete (r.body as { limits?: unknown }).limits; delete (r.body as { blocks?: unknown }).blocks; }
   if (pref("om_mock_pf_fill") === "0" && r.status === 200) { delete (r.body as { fill?: unknown }).fill; delete (r.body as { markets?: unknown }).markets; }
   // the write is made, and its answer never arrives (om_mock_pf_refuse = "lost"): the page cannot know which
   return method === "POST" && refuse === "lost" ? { status: 0, body: { error: "No connection to the Monitor's server" } } : r;

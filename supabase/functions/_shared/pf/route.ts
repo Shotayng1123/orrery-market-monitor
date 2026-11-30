@@ -13,6 +13,7 @@ import { CAP_LINE, isStart, OPEN_CAP, STARTS } from "./presets.ts";
 import { changeBasis, settingsNow, valuesAhead, valuesNow } from "./view.ts";
 import { orderWords, printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type Side, type SizeBy, type TicketQuote } from "./size.ts";
 import { fromMinor } from "./money.ts";
+import { isSize, NOT_A_SIZE, sizeBlocks, sizeLimits } from "./checks.ts";
 import { adtvOf, ADTV_SESSIONS, answerOfFact, BARS_SOURCE, FIXED_KIND, fixedOf, noOrderWords, RATE_DEFAULT, RATE_MAX, RATE_MIN, rateOf, sessionOf, sessionsBefore, type AdtvAnswer, type DayBar, type FactsDb } from "./adtv.ts";
 
 export const PF_ACTIONS = ["pf_form", "pf_list", "pf_get", "pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent", "consent_agree", "pf_ticket", "pf_order", "pf_orders", "pf_order_cancel"] as const;
@@ -75,6 +76,9 @@ async function priced(deps: PfDeps, book: BookFull, symbol: string, now: Date) {
   const print = age ? { price: q!.price!, at: q!.at!, source: q!.source, ageMin: age.ageMin, tooOld: age.tooOld, why: age.why } : null;
   return { f, q, t, print, fx };
 }
+/** The book's other working orders in a name, in signed shares (a buy or a cover +, a sale or a short −): what A5's
+ *  blocks add to the order's own (P-2.5 F3). */
+const workingIn = (orders: OrderRow[], symbol: string): number => orders.filter((o) => o.symbol === symbol && o.state === "working").reduce((n, o) => n + (o.side === "buy" || o.side === "cover" ? o.qty : -o.qty), 0);
 /** What a promise gives within `ms`, else null (also where it fails); the timer is cleared once it is settled. */
 function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return new Promise((done) => {
@@ -252,8 +256,13 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         // now first works in, with its count, its dates and its source, and the bounds of an order's own rate; the page
         // works the pace out with the same file. A page of before reads neither.
         const pace = deps.bars ? { adtv: (await volumeOf(deps, symbol, t.venue, now, f.holidays)).answer, rate: { min: RATE_MIN, max: RATE_MAX, def: RATE_DEFAULT } } : {};
+        // `limits` and `blocks` (P-2.5 F3, PM A's A5): the book's two limits on an order's size, with its other working
+        // orders in the name, for the page to work the same blocks from what is typed; and the blocks of the size asked
+        // here, in A5's sentences. A page of before reads neither, and the server's 400 then says the block
+        const limits = { ...sizeLimits(book, valuationDay(now)), working: workingIn(await store.orders(account, id), symbol) }, va = "adtv" in pace ? pace.adtv : null;
+        const blocks = sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: limits.working, price: print?.price ?? null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, capital, adtv: va && va.state === "ok" ? va.shares : null, limits }) : [];
         // `fill` (P-2.3a): when an order sent now can start to fill, in the sentence the ticket shows; a page of before reads `market`
-        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays), ...pace });
+        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays), ...pace, limits, blocks });
       }
       case "pf_order": {
         if (method !== "POST") {
@@ -295,10 +304,17 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const sized = sizeOrder({ side, by, value, position: 0, lot: t.lot, price: print.tooOld ? null : print.price, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital });
         if (!sized.ok) return no(400, sized.text);
         if (!(sized.qty > 0)) return no(400, LESS_THAN_A_LOT);
+        // a size the engine cannot hold exactly is refused before any check (A5, point 5)
+        if (!isSize(sized.qty)) return no(400, NOT_A_SIZE);
         // no average daily volume, no order (P-2.4a; the plan's X-3 and P-A14: under 20 sessions; nor where it could not be
         // worked out): refused in words, and nothing is placed or stored
         const vol = rate && rate.ok ? await volumeOf(deps, symbol, t.venue, now, f.holidays) : null, va = vol?.answer ?? null;
         if (va && va.state !== "ok") return no(400, noOrderWords(va)!);
+        // the ceiling on an order's size (P-2.5 F3, PM A's A5): one name in % of capital and days to exit at 20% of the
+        // average, after a full fill of this order and of the book's other working orders in the name, against the book's
+        // own settings; refused in A5's sentences, and nothing is placed or stored (no order, no bar)
+        const blocks = sizeBlocks({ side, qty: sized.qty, working: workingIn(await store.orders(account, id), symbol), price: print.price, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, capital, adtv: va && va.state === "ok" ? va.shares : null, limits: sizeLimits(book, valuationDay(now)) });
+        if (blocks.length) return no(400, blocks.join(" "), { blocks });
         // the average it is accepted on, kept with it, marked provisional where the session's figure was not fixed yet
         // (A1, point 5; P-2.5 F2: a new key, `provisional`)
         const pace = va && va.state === "ok" && rate && rate.ok ? { rate: rate.rate, adtv: { shares: va.shares!, sessions: va.sessions, window: va.window, gaps: va.gaps, pending: va.pending, session: va.session, from: va.from, to: va.to, source: va.source, provisional: va.provisional !== false } } : {};
