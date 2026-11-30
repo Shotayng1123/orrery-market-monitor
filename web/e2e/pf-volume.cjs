@@ -10,7 +10,8 @@
 // The figures asserted here are worked out by hand beside each check.
 // A computer is 1440x900 (C1) and at XL text (C3); a phone an iPhone 13 (P2) and an SE (P1), once with a wide font.
 //   [1] a computer: the line for five names at two clocks, each as worked out by hand; nothing of the ticket cut
-//   [2] a computer: the rate's row and the pace under it; a rate outside 5 to 20 cannot be sent; the accepted order
+//   [2] a computer: the rate's row and the pace under it; a rate outside 5 to 20 cannot be sent (with 6,000,000 sh the
+//       block says the one-name limit first, then the rate: the designer's D9); the accepted order
 //       keeps its rate, and the stand-in store has it with the order; the rate as typed survives a reload
 //   [3] under 20 sessions and unread bars: the sentence above SEND, which cannot be pressed; a stand-in server of
 //       before this step: the ticket says the average is not on the server yet, offers no rate, and SEND places as before
@@ -30,6 +31,9 @@ const ADTV_TS = path.join(__dirname, "..", "src", "lib", "pf", "adtv.ts"), src =
 const word = (name) => { const m = new RegExp(`export const ${name} = "((?:[^"\\\\]|\\\\.)*)";`).exec(src); return m ? JSON.parse(`"${m[1]}"`) : `(${name} is not in adtv.ts)`; };
 const NOT_ON_SERVER = word("ADTV_NOT_ON_SERVER");
 const SRC = "Yahoo Finance daily bars, unofficial · splits not read yet", RATE_WORDS = "The participation rate is from 5% to 20% of avg daily volume (60d) a session.";
+// (P-2.5 gamma's second fix round, the designer's D9) 6,000,000 sh of 7203.T at 2,987 yen, USD/JPY 158.4, on the book's
+// USD 100m: 113.14% of capital, over "One name, long": with the rate outside 5 to 20 the block says that first, then the rate's
+const ONE_6M = "One name, long: limit 10.0% of capital (USD 10.0m); after this order 113.1% (USD 113.1m).", BOTH_6M = `${ONE_6M} ${RATE_WORDS}`;
 const TOKYO_OPEN = "2026-11-24T01:30:00Z";   // Tue 24 Nov 2026, 10:30 JST: Tokyo in session; Monday 20:30 in New York
 const NY_OPEN = "2026-11-24T15:00:00Z";      // Tue 24 Nov, 10:00 ET: New York in session
 // By hand. Tokyo's 60 sessions before Tue 24 Nov end on Fri 20 Nov (Mon 23 is a holiday); the feed's newest bar is the
@@ -108,7 +112,7 @@ const saysFill = (p) => p.evaluate(() => /\bfilled\b|\bfill(s|ed)? (at|on) \d\d:
         && p3 === "sessions to fill at 5% of avg daily volume (60d): at least 5 (E) · at most 1,250,000 shares a session" && p4 === "sessions to fill at 12.5% of avg daily volume (60d): at least 2 (E) · at most 3,125,000 shares a session" && fits(f), { p1, p2, p3, p4, f });
       const tried = [];
       for (const v of ["4", "21", "", "abc", "4.99"]) { await rate(p, v); tried.push({ v, block: await text(p, "#pf-t-block"), send: await sendable(p), pace: await text(p, "#pf-t-pace") }); }
-      ck(`${L}: a rate of 4, 21, 4.99, a word or none cannot be sent: "${tried[0].block}" stands above SEND, which cannot be pressed, and no pace is worked out`, tried.every((t) => t.block === RATE_WORDS && t.send === false && t.pace === null), tried);
+      ck(`${L}: a rate of 4, 21, 4.99, a word or none cannot be sent: "${tried[0].block}" stands above SEND, which cannot be pressed, and no pace is worked out`, tried.every((t) => t.block === BOTH_6M && t.send === false && t.pace === null), tried);
       await rate(p, "7.5"); await p.waitForTimeout(200); await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector('.pf-ticket-form[data-asked="7203.T"]', { timeout: 15000 }); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p);
       const back = { rate: await p.inputValue("#pf-t-rate"), value: await p.inputValue("#pf-t-value"), pace: await text(p, "#pf-t-pace") };
       ck(`${L}: the rate as typed is kept with the ticket across a reload (${back.rate}% of ${back.value} shares: "${back.pace}")`, back.rate === "7.5" && back.value === "6000000" && back.pace === "sessions to fill at 7.5% of avg daily volume (60d): at least 4 (E) · at most 1,875,000 shares a session", back);
@@ -184,7 +188,7 @@ const saysFill = (p) => p.evaluate(() => /\bfilled\b|\bfill(s|ed)? (at|on) \d\d:
       await rate(p, "20"); await shares(p, "100400");
       await p.locator("#pf-t-send").tap(); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p);
       const keptLine = await text(p, "#pf-t-kept"), f2 = await fit(p, "#pf-ticket");
-      ck(`${L}: a rate of 21 cannot be sent ("${block}"); sent at 20% the accepted order says "${keptLine}" (${await kept(p)}); nothing cut`, block === RATE_WORDS && send === false && fits(fb) && keptLine === "at most 20% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily bars, unofficial)" && (await kept(p)) === "1:7203.T:100400:20:25000000/60" && fits(f2) && errs.length === 0, { block, send, keptLine, fb, f2, errs });
+      ck(`${L}: a rate of 21 cannot be sent ("${block}"); sent at 20% the accepted order says "${keptLine}" (${await kept(p)}); nothing cut`, block === BOTH_6M && send === false && fits(fb) && keptLine === "at most 20% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily bars, unofficial)" && (await kept(p)) === "1:7203.T:100400:20:25000000/60" && fits(f2) && errs.length === 0, { block, send, keptLine, fb, f2, errs });
       // (the fix of 30 Nov) on a phone too: the order's page says the rate, whole in the page's width
       await go(p, `portfolio/${ID(1)}/orders/1`, "#pf-o-price", wide);
       const oRate = await text(p, "#pf-o-rate"), oBox = await p.evaluate(() => { const r = document.querySelector("#pf-o-rate")?.getBoundingClientRect(); return r ? { l: Math.round(r.left), r: Math.round(r.right), w: innerWidth, side: document.documentElement.scrollWidth - innerWidth } : null; });

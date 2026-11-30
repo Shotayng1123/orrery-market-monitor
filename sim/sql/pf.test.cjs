@@ -376,11 +376,12 @@ const rpcOf = (db) => async (fn, args) => {
     ck(`a book started on 12 Jan 2027 has no January reset that year: an entry on 15 Jan is refused ("${await rf("select pf_targets_set($1, $2, 6, 5, '2027-01-15')", [X, jan])}"); in December the window opens for 2028`, (await rf("select pf_targets_set($1, $2, 6, 5, '2027-01-15')", [X, jan])) === words.STORE_WINDOW_CLOSED && (await q1("select pf_targets_set($1, $2, 6, 5, '2027-12-01') as r", [X, jan])).r.forYear === 2028);
     await d.close(); }
 
-  // ---- P-2.5 F2: a session's one average, kept by the database's two functions (20261130000003_pf_session_facts.sql)
-  // and by the stand-in store's (memstore.ts memFacts): one run of calls through each, every answer compared ----
+  // ---- P-2.5 F2: an account's one average for a session (PM A's A9), kept by the database's two functions
+  // (20261130000003_pf_session_facts.sql) and by the stand-in store's (memstore.ts memFacts): one run of calls through
+  // each, every answer compared ----
   console.log("\n[the session figures: the database's store and the local copy's, compared]");
   { const mig = (f) => fs.readFileSync(path.join(MIG, f), "utf8"), d = new PGlite();
-    await d.exec(HOSTED); await d.exec(accounts); await d.exec(SQL); await d.exec(mig("20261124000002_pf_orders.sql")); await d.exec(mig("20261130000001_pf_bars.sql")); await d.exec(mig("20261130000002_pf_bars_1m.sql")); await d.exec(mig("20261130000003_pf_session_facts.sql"));
+    await d.exec(HOSTED); await d.exec(accounts); await d.exec(SQL); await d.exec(mig("20261124000002_pf_orders.sql")); await d.exec(mig("20261130000001_pf_bars.sql")); await d.exec(mig("20261130000002_pf_bars_1m.sql")); await d.exec(mig("20261130000003_pf_session_facts.sql")); await d.exec(two);
     const { sqlFacts } = await import(path.join(SHARED, "pfstore.ts"));
     const rpc2 = async (fn, args) => { const keys = Object.keys(args), cast = { p_session: "date", p_read_at: "timestamptz", p_figures: "jsonb" };
       try { const r = await d.query(`select ${fn}(${keys.map((k, i) => `${k} => $${i + 1}::${cast[k] ?? "text"}`).join(", ")}) as r`, keys.map((k) => (k === "p_figures" ? JSON.stringify(args[k]) : args[k]))); return { data: r.rows[0].r, error: null }; }
@@ -391,16 +392,19 @@ const rpcOf = (db) => async (fn, args) => {
     await d.exec("set role service_role");
     for (const [i, f] of both.entries()) {
       const r = async (p) => { try { out[i].push(await p); } catch (e) { out[i].push("refused"); } };
-      await r(f.get("7203.T", "2026-11-25")); await r(f.put("7203.T", "2026-11-25", "adtv", fig(25e6), "2026-11-25T00:40:12.000Z", "Yahoo Finance daily bars, unofficial"));
-      await r(f.put("7203.T", "2026-11-25", "adtv", fig(2.5e6), "2026-11-25T05:00:00.000Z", "another read")); await r(f.put("7203.T", "2026-11-25", "k", { k: 1.333 }, "2026-11-25T05:00:00.000Z", "s"));
-      await r(f.put("7203.T", "2026-11-26", "adtv", fig(24e6), "2026-11-26T00:40:00.000Z", "s")); await r(f.put("NVDA", "2026-11-25", "adtv", fig(187e6), "2026-11-25T15:00:00.000Z", "s"));
-      await r(f.get("7203.T", "2026-11-25")); await r(f.get("7203.T", "2026-11-27")); await r(f.put("nvda", "2026-11-25", "adtv", fig(1), "2026-11-25T15:00:00.000Z", "s")); await r(f.put("NVDA", "2026-11-25", "mark", fig(1), "2026-11-25T15:00:00.000Z", "s"));
+      await r(f.get(X, "7203.T", "2026-11-25")); await r(f.put(X, "7203.T", "2026-11-25", "adtv", fig(25e6), "2026-11-25T00:40:12.000Z", "Yahoo Finance daily bars, unofficial"));
+      await r(f.put(X, "7203.T", "2026-11-25", "adtv", fig(2.5e6), "2026-11-25T05:00:00.000Z", "another read")); await r(f.put(X, "7203.T", "2026-11-25", "k", { k: 1.333 }, "2026-11-25T05:00:00.000Z", "s"));
+      await r(f.put(X, "7203.T", "2026-11-26", "adtv", fig(24e6), "2026-11-26T00:40:00.000Z", "s")); await r(f.put(X, "NVDA", "2026-11-25", "adtv", fig(187e6), "2026-11-25T15:00:00.000Z", "s"));
+      await r(f.get(X, "7203.T", "2026-11-25")); await r(f.get(X, "7203.T", "2026-11-27")); await r(f.put(X, "nvda", "2026-11-25", "adtv", fig(1), "2026-11-25T15:00:00.000Z", "s")); await r(f.put(X, "NVDA", "2026-11-25", "mark", fig(1), "2026-11-25T15:00:00.000Z", "s"));
+      // another account: none of X's rows, and a figure of its own for the same name and session (A9)
+      await r(f.get(Y, "7203.T", "2026-11-25")); await r(f.put(Y, "7203.T", "2026-11-25", "adtv", fig(2.5e6), "2026-11-25T05:00:00.000Z", "Yahoo Finance daily bars, unofficial")); await r(f.get(X, "7203.T", "2026-11-25")); await r(f.get(Y, "7203.T", "2026-11-25"));
     }
     await d.exec("reset role");
     // (a JSON object's keys compared in one order: the database hands jsonb back with its keys in an order of its own)
     const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
     const diff = out[0].map((x, i) => JSON.stringify(canon(x)) === JSON.stringify(canon(out[1][i])) ? null : i).filter((x) => x != null);
-    ck(`the database's store and the local copy's answer ${out[0].length} calls alike (an empty session, a put, a second put of the session that hands back the first, the k row, the next session, another name, the session's two rows, a session with none, a name that is no symbol and a kind that is none refused)`, out[0].length === 10 && diff.length === 0 && out[0][2]?.figures?.shares === 25e6 && out[0][6]?.length === 2 && out[0][8] === "refused" && out[0][9] === "refused", { diff, sql: diff.map((i) => out[0][i]), mem: diff.map((i) => out[1][i]) });
+    ck(`the database's store and the local copy's answer ${out[0].length} calls alike (an empty session, a put, a second put of the session that hands back the first, the k row, the next session, another name, the session's two rows, a session with none, a name that is no symbol and a kind that is none refused; then another account: none of the first's rows, a figure of its own for the same name and session, and each account's rows its own)`, out[0].length === 14 && diff.length === 0 && out[0][2]?.figures?.shares === 25e6 && out[0][6]?.length === 2 && out[0][8] === "refused" && out[0][9] === "refused"
+      && JSON.stringify(out[0][10]) === "[]" && out[0][11]?.figures?.shares === 2.5e6 && out[0][12]?.length === 2 && out[0][12][0].figures.shares === 25e6 && out[0][13]?.length === 1 && out[0][13][0].figures.shares === 2.5e6, { diff, sql: diff.map((i) => out[0][i]), mem: diff.map((i) => out[1][i]) });
     await d.close(); }
 
   await db.close();
