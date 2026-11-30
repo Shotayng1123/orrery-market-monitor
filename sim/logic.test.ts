@@ -6208,7 +6208,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       mail: "could not send to ZqMAILXs.owner@example.org: mailbox full",
       db: 'duplicate key value violates unique constraint "quotes_pkey" ZqDBXs DETAIL: Key (symbol)=(ZqDB2Xs) already exists.',
     };
-    const LEAK = /Zq[A-Za-z0-9]*Xs|ZQSYM|987654321|9F86D081884C|crumb=|@example\.org|sk-live|eyJhbGci|<html|<title|\{"message"|quotes_pkey|already exists|mailbox full|connection closed|Bad Gateway/;
+    const LEAK = /Zq[A-Za-z0-9]*Xs|ZQSYM|987654321|778899|667788|9F86D081884C|crumb=|@example\.org|sk-live|eyJhbGci|<html|<title|\{"message"|quotes_pkey|already exists|mailbox full|connection closed|Bad Gateway/;
     const J = (job: string, at: string, ok: boolean, detail: string | null, ms: number | null = 1000) => ({ job, at, ok, detail, ms });
     const VIEW_A = "here 14/14 answered, 1 min behind; on screen 14 min behind (USDJPY=X); the server's own answers 0/14 answered, no market open long enough to expect a price (an old report)";
     const job_runs = [
@@ -6237,6 +6237,16 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       J("daily:mflow", ago(210), false, `${S.db}, alerts 987654321013`, 5000),
       J("daily:news", ago(220), false, `alerts failed: ${S.key}; here 987654321014/1 answered`, 5000),
       J("daily:rates", ago(230), false, `failed: ${S.mail}; stats SP500 done, missing: ZQSYMSECRET1 9F86D081884C`, 5000),
+      // LC-F1: a message that writes the relay's own view after it (a symbol of 12 characters in "on screen … (…)", after
+      // "failed: " or "gave up …: ", where relay_deno.ts writes none, through "; here " and " (here "), or a view of its own
+      // at the end of a detail whose head writes none (the minute job's); and one that chains a count clause
+      J("daily:fx", ago(240), false, `failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW1AB)`, 5000),
+      J("daily:boe", ago(250), false, `gave up after eight failed minutes in a row: ${S.mail} (here 1/1 answered; on screen 3 min behind (ZQSYMVIEW2AB)`, 5000),
+      J("daily:fred", ago(260), false, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW3AB); the server's own answers 1/1 answered`, 5000),
+      J("daily:ecb", ago(270), false, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}, alerts 123456, alerts 778899, alerts 667788; table 901234 rows`, 5000),
+      // LC-N1: no detail at all prints nothing, as live printed nothing
+      J("daily:boj", ago(280), false, null, 5000),
+      J("daily:jgb", ago(290), false, "", 5000),
       // Sunday 29 Nov, the window of the part "sundays" (20:50 to 00:40 UTC)
       J("tick", "2026-11-29T20:55:00.000Z", true, "21/21 quotes, 0 1m bars, table 85 rows, alerts idx 0 / σ 0", 700),
       J("tick", "2026-11-29T20:56:00.000Z", false, S.lines, 700),
@@ -6378,7 +6388,7 @@ globalThis.fetch = async (input, init) => {
     const SAYS = [
       "  tick: last 1 min ago (ok, 900 ms); 4 runs in 24 h, 1 failed; last failure 2026-11-30 20:57 UTC: (message in job_runs)",
       "  daily:flow: last 2.0 h ago (FAILED, 4000 ms); 2 runs in 24 h, 1 failed; last failure 2026-11-30 19:00 UTC: (message in job_runs)",
-      `    2026-11-30 20:58 UTC ok: TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, 2 older than the stored print left alone, futures not read (message in job_runs), alerts failed (message in job_runs), jobs: stats SP500 done; flow NK225 failed (message in job_runs); ${VIEW_A}`,
+      `    2026-11-30 20:58 UTC ok: TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, 2 older than the stored print left alone, futures not read (message in job_runs), alerts failed (message in job_runs), jobs: stats SP500 done; flow NK225 failed (message in job_runs); ${VIEW_A.replace("(USDJPY=X)", "(a symbol)")}`,
       "    2026-11-30 20:57 UTC FAILED: failed (message in job_runs)", "    2026-11-30 20:55 UTC FAILED: gave up after eight failed minutes in a row (message in job_runs)", "    2026-11-30 20:58 UTC relay:flow:NK225 FAILED: (message in job_runs)",
       "  the server last stood down 1 min ago: tick: standing down: prices are coming through GitHub (run 12345678901, since 2026-11-30T20:40:00.000Z); own answers: 0/14 answered, 25 min behind, push failed (message in job_runs), own reading not saved (message in job_runs)",
       "    2026-11-30 21:00 UTC live-check.yml: 500 (GitHub's answer is kept in the database; not printed: this log is public)", "  yahoo: failed 3 min ago, last ok 10 min ago (message in source_status)",
@@ -6391,12 +6401,54 @@ globalThis.fetch = async (input, init) => {
       "  daily:sectors: last 3.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:40 UTC: failed (message in job_runs)",
       "  daily:mflow: last 3.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:30 UTC: (message in job_runs)",
       "  daily:news: last 3.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:20 UTC: (message in job_runs)",
-      "  daily:rates: last 3.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:10 UTC: failed (message in job_runs); stats SP500 done (message in job_runs)",
+      "  daily:rates: last 3.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:10 UTC: failed (message in job_runs)",
+      // LC-F1: after a message no symbol (the relay's own view says "(a symbol)" there); no view after "failed: " or "gave
+      // up …: ", where relay_deno.ts writes none (l.114, l.115), and no " (here …" after a message; the view's "; here …"
+      // only at the detail's last; each count clause once
+      "  daily:fx: last 4.0 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:00 UTC: failed (message in job_runs)",
+      "  daily:boe: last 4.2 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:50 UTC: gave up after eight failed minutes in a row (message in job_runs)",
+      "  daily:fred: last 4.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:40 UTC: 12/14 quotes, 840 1m bars, table 85 rows, push failed (message in job_runs); here 1/1 answered; on screen 3 min behind (a symbol); the server's own answers 1/1 answered",
+      "  daily:ecb: last 4.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:30 UTC: 12/14 quotes, 840 1m bars, table 85 rows, push failed (message in job_runs), alerts 123456 (message in job_runs); table 901234 rows",
+      // LC-N1: no detail, nothing after the colon, as live
+      "  daily:boj: last 4.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:20 UTC: ",
+      "  daily:jgb: last 4.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:10 UTC: ",
     ];
     const lines = run.out.split("\n"), unsaid = SAYS.filter((l) => !lines.includes(l));
     ck(`where a message stood it says so in fixed words ("(message in job_runs)", "(message in source_status)", a code or a kind with "message not printed"), and a relay line is no longer cut at 300 characters, so its view of the three readings is printed (${SAYS.length - unsaid.length} of ${SAYS.length} lines exactly)`, unsaid.length === 0, unsaid);
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
+    // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
+    // database's code (PostgREST's or Postgres's own, P0001 for monitor_set_github_token's "that does not look like a
+    // token"), never the answer's text: an error's message, details or hint, or a gateway's page. Its own script is run
+    // here by bash as GitHub runs a step (-e with no shell named, as here; -eo pipefail with "shell: bash"), with curl answered by a stand-in that writes the answer and prints the status (no request is made).
+    const wfD = readText(new URL("../.github/workflows/deploy-server.yml", import.meta.url), "utf8"), stepD = wfD.split(/\n(?=\s{6}- name: )/).find((x) => /- name: Morning Note token\n/.test(x)) ?? "";
+    const runD = (/\n\s{8}run: \|\n([\s\S]*)$/.exec(stepD)?.[1] ?? "").split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n"), tmpD = mkdtempSync(joinPath(tmpdir(), "orrery-token-step-"));
+    const tokenStep = (status: number, answer: string): string => {
+      const ans = joinPath(tmpD, "answer"), given = joinPath(tmpD, "given");
+      writeFileSync(given, answer);
+      const stub = `curl() { local o=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then o="$2"; shift; fi; shift; done; cat "$STAND_IN_GIVEN" > "$o"; printf '%s' "$STAND_IN_STATUS"; }\n`;
+      const outs = [["-e"], ["--noprofile", "--norc", "-eo", "pipefail"]].map((flags) => { const r = spawnSync("bash", [...flags, "-c", stub + runD.split("/tmp/answer").join(ans)], { encoding: "utf8", timeout: 20e3, env: { PATH: process.env.PATH ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", NOTE_DISPATCH_TOKEN: "a-stand-in-token-of-forty-characters-xx", STAND_IN_GIVEN: given, STAND_IN_STATUS: String(status) } }); return `${r.stdout ?? ""}${r.stderr ?? ""}${r.status === 0 ? "" : `exit ${r.status}`}`; });
+      return outs[0] === outs[1] ? outs[0] : outs.join("\n----- -eo pipefail: ");
+    };
+    let said2: string[] = [];
+    try {
+      said2 = [
+        tokenStep(400, '{"code":"P0001","details":null,"hint":null,"message":"that does not look like a token ZqTOKXs"}'),
+        tokenStep(404, '{"code":"PGRST202","details":"Searched for the function public.monitor_set_github_token with parameter ZqDETXs","hint":"Perhaps you meant ZqHINTXs","message":"Could not find the function ZqFNXs"}'),
+        tokenStep(409, `{"code":"23505","details":"Key (name)=(ZqKEYNXs) already exists.","hint":null,"message":"${S.db.replace(/"/g, "'")}"}`),
+        tokenStep(400, '{"code":"ZqCODEXs and more","message":"ZqMSGXs"}'),
+        tokenStep(502, S.html), tokenStep(500, ""), tokenStep(200, '"stored"'),
+      ];
+    } finally { rmSync(tmpD, { recursive: true, force: true }); }
+    const wantD = ["::warning title=Morning Note token::could not be stored (HTTP 400, code P0001; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 404, code PGRST202; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 409, code 23505; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 400; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 502; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 500; the database's answer is not printed: this log is public)",
+      "the database holds the token that starts the Morning Note"];
+    const leakD = said2.filter((o) => LEAK.test(o) || /stand-in-token|already exists|Perhaps|look like/.test(o)), offD = wantD.filter((w, i) => said2[i]?.trim() !== w);
+    ck(`LC-F2b: deploy-server's "Morning Note token" prints a refusal's HTTP status and the database's code, never its answer (${said2.length} stand-in answers: ${leakD.length} printed a message, ${offD.length} not as expected)`, runD.includes("monitor_set_github_token") && said2.length === 7 && leakD.length === 0 && offD.length === 0, { leaked: leakD.map((o) => o.slice(0, 160)), off: said2.map((o) => o.trim().slice(0, 200)) });
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

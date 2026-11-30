@@ -436,6 +436,10 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
     && para.includes("The live check (`jobs/live_check.ts`) prints no such message in its public log on GitHub either (since 30 Nov 2026): of each job's last failure in the past 24 hours, the relay's lines, the server's last stand-down and the minute job's Sunday lines it prints the time, ok or FAILED, the counts and the fixed words the jobs' own code writes")
     && para.includes('and "(message in job_runs)" where a message stood; of a failing source, "(message in source_status)"; of GitHub\'s answers, the status; of an error in its own reads, at most a code or the error\'s kind, and of the server\'s own code that it runs (part `stock`), how many of its reads failed, each with "message not printed: this log is public". The walls\' look (part `pf`) prints the database\'s message when the look cannot be made, as before.');
   ck(`README: job_runs is closed to the public key, and the live check prints none of its messages publicly, only counts, times, ok/FAILED and the jobs' fixed words (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
+  // (5) LC-N2: the workflow's own words on the part "token" say what it prints: GitHub's status, not its answer
+  const lcw = src(".github/workflows/live-check.yml"), lcwSaid = !/prints GitHub's answer/.test(lcw) && lcw.includes("prints the HTTP status GitHub answered with, never its answer (this log is public)");
+  const tokenPart = /GitHub answered \$\{[^}]*\} after/.test(lc) && /GitHub's answer is kept in the database; not printed: this log is public/.test(lc);
+  ck(`live-check.yml: the part "token" prints GitHub's status, not its answer, as its comment says (words ${lcwSaid}, code ${tokenPart})`, lcwSaid && tokenPart);
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
