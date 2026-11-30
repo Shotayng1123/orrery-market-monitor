@@ -8,13 +8,14 @@
 // slices of their own (L-3b, L-3c); so did the chip in the classic phone layout (check/L3/verify-ship2.md S2-1 and S2-2):
 // the stock page draws it on a computer and in the phone layout, the Home Screen frame included.
 //
-// The switch (limitChip). LIMIT_CHIP_FOR_EVERYONE is false on the live site, as the Home Screen app's frame is
-// (lib/scroller.ts FRAME_FOR_EVERYONE): the chip and Help's paragraph are drawn only for an account in the server's
-// preview list (lib/paper.ts: the API's `me`, `paperPreview`; the repository secret PF_PREVIEW_EMAILS, the owner's), and
-// everyone else sees the page as before. The local copy and the checks' development servers draw them only with
-// `om_limit` = "1" in the browser's storage (it also puts the local copy's stand-in limit day in, lib/mock.ts), or when
-// started with VITE_DEV_LIMIT=1, so that no other check changes. To turn it on for everyone, once the PMs have accepted
-// it, a five-lens review has read what it shows and the owner has said yes (slice L-S): LIMIT_CHIP_FOR_EVERYONE = true.
+// The switch (limitChip). LIMIT_CHIP_FOR_EVERYONE is false on the live site, as the Home Screen app's frame was in its
+// first week (lib/scroller.ts FRAME_FOR_EVERYONE, true since 30 Nov 2026): the chip and Help's paragraph are drawn only
+// for an account in the server's preview list (lib/paper.ts: the API's `me`, `paperPreview`; the repository secret
+// PF_PREVIEW_EMAILS, the owner's), and everyone else sees the page as before. The local copy and the checks'
+// development servers draw them only with `om_limit` = "1" in the browser's storage (it also puts the local copy's
+// stand-in limit day in, lib/mock.ts), or when started with VITE_DEV_LIMIT=1, so that no other check changes. To turn
+// it on for everyone, once the PMs have accepted it, a five-lens review has read what it shows and the owner has said
+// yes (slice L-S): LIMIT_CHIP_FOR_EVERYONE = true.
 import { usePreviewAccount } from "./paper";
 import { EQUAL_YEN, LIMIT_SOURCE, tseDay, type LimitWhy } from "./rules/pricelimit";
 import { fmtNum, stockDecimals } from "./fmt";

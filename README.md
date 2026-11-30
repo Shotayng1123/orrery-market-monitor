@@ -1065,9 +1065,9 @@ supabase/README.md "The limit chip's inputs") and works out only the words (`web
 `components/LimitChip.tsx`) and "since", from one-minute bars it asks for along with the page's figures while its print
 is at the limit. Its switch, `LIMIT_CHIP_FOR_EVERYONE` in `web/src/lib/limit.ts`, is false: the chip and Help's
 paragraph are drawn only for an account in the paper book's preview list (the repository secret `PF_PREVIEW_EMAILS`),
-as the Home Screen app's frame is; everyone else sees the page as before. The local copy draws them with `om_limit` =
-"1" in the browser's storage (or a development server started with `VITE_DEV_LIMIT=1`, where `om_limit` = "0" turns
-them off), and with `om_mock_now` set it puts in a stand-in limit day (7203.T at its upper limit from 10:12 to 10:39 JST
+as the Home Screen app's frame was in its first week (23 to 30 Nov 2026); everyone else sees the page as before. The
+local copy draws them with `om_limit` = "1" in the browser's storage (or a development server started with
+`VITE_DEV_LIMIT=1`, where `om_limit` = "0" turns them off), and with `om_mock_now` set it puts in a stand-in limit day (7203.T at its upper limit from 10:12 to 10:39 JST
 and from 15:00 to the close; `web/src/lib/mock.ts`). Where the chip puts the head's tags on one more line (in the phone
 layout), the chart's tile grows by that line, so that the chart keeps the height it has without the chip
 (`web/src/components/ChartPanel.tsx`, `lead`).

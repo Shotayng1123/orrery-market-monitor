@@ -62,7 +62,8 @@ const NOBAR = "#mockbar{display:none!important}";   // the local copy's MOCK PRE
 const r1 = (x) => Math.round(x * 10) / 10;
 const j = (x) => JSON.stringify(x);
 // `home`: opened from the Home Screen (navigator.standalone and display-mode standalone, as e2e/phone-frame.cjs stands
-// them in) by an account in the frame's preview list (om_paper = "preview"), which draws the page in the frame.
+// them in) by an account in the preview list (om_paper = "preview": on the live site the chip is such an account's
+// alone), which draws the page in the frame, as every account's is drawn there since 30 Nov 2026.
 // `feed`, with the switch off: the stand-in limit day's answers all the same, as the server sends them to an account
 // outside the preview list: `om_limit` reads "1" to the stand-in feed alone (lib/mock.ts, found by its place in the
 // call's stack) and what is stored, "0", to the page (lib/limit.ts)
