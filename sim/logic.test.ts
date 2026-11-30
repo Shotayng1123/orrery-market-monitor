@@ -2232,7 +2232,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // ---- the page's copy of the engine, and what may never name a private table ----
     {
       const dir = new URL("../supabase/functions/_shared/pf/", import.meta.url), { files, copies, differs, extra } = pageCopy("pf", ["switch.ts"]);
-      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 12 && copies.join() === files.join() && differs.length === 0, { differs, extra });
+      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 13 && files.includes("adtv.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
       // What may never reach a job's log: a job's log is public (the plan's C-1). The database refuses every table of
       // the store to any role a job could hold, so a job that named one would only fail; what the service key a job
       // carries CAN do is call the store's functions, which answer for any account. Both are refused here: a table's
@@ -4224,7 +4224,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const apiTs = readText(new URL("../web/src/lib/api.ts", import.meta.url), "utf8"), ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8");
     ck("the ticket as typed is kept in the tab's storage (om_pf_ticket) with its request id, for the account that typed it: SIGN OUT removes it with the form's draft, a ticket that is another account's is removed when one opens, and nothing of it is written to the browser's own storage",
       /const OWN_IN_TAB = \[[^\]]*"om_pf_ticket"[^\]]*\]/.test(apiTs) && /for \(const k of OWN_IN_TAB\) sessionStorage\.removeItem\(k\)/.test(apiTs) && /const DRAFT = "om_pf_ticket";/.test(ticketTsx) && /if \(!accountId\(\) \|\| d\.who !== accountId\(\)\) \{ sessionStorage\.removeItem\(DRAFT\); return null; \}/.test(ticketTsx)
-      && /interface Draft \{ who: string; book: string; s: string; side: Side; by: SizeBy; value: string; rid: string \}/.test(ticketTsx) && !/localStorage/.test(ticketTsx));
+      && /interface Draft \{ who: string; book: string; s: string; side: Side; by: SizeBy; value: string; rid: string(; rate\?: string)? \}/.test(ticketTsx) && !/localStorage/.test(ticketTsx));
     const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8"), preview = readText(new URL("../web/src/components/pf/Preview.tsx", import.meta.url), "utf8");
     ck(`the words: what is not built yet no longer names orders ("${pfPresets.NOT_BUILT_YET}"); the preview's sentence and Help's Preview row say fills come next, not orders; Help's Order ticket row says what SEND does and has a row for ORDERS; a server of before orders is named ("${W.ORDERS_NOT_ON_SERVER}")`,
       pfPresets.NOT_BUILT_YET === "Not built yet in this copy: fills · the daily NAV · limits and the ladder at work · performance and risk." && !/orders and fills/i.test(preview) && /fills, the daily NAV, and the limits and the ladder at work come next/.test(preview) && !/Orders and fills/.test(help) && /Fills, the daily NAV, and the limits and the ladder at work come next/.test(help)
@@ -4370,6 +4370,255 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // the accepted order's sentence is asked of its market at each draw, and drawn again at the moment it names (P23-2 of the
     // checks of 30 Nov 2026: kept as text at acceptance, it stood after Tokyo's lunch break had ended)
     ck("the ticket keeps the accepted order's market, not its sentence: the sentence is asked at each draw (waitsFor) and the ticket is drawn again at the moment it names", !/setWaits\(/.test(ticketTsx) && /waitsFor\(done\.order, done\.markets\)/.test(ticketTsx) && /setTimeout\(/.test(ticketTsx) && /id="pf-t-waits"/.test(ticketTsx));
+  }
+
+  console.log("\n[AV] P-2.4a, a name's average daily volume and an order's pace (30 Nov 2026): the plan's X-3 (60 sessions, a zero, a gap, 20 to 59 with their count, under 20 no order), V-37's newest bar, X-6's split, the rate's bounds (X-4), the sessions to fill by hand; the bars stored as fetched; the routes' answers");
+  {
+    type Bar = { d: string; v: number | null; at?: string | null };
+    type Vol = { state: string; session: string; from: string; to: string; shares: number | null; sessions: number; window: number; zero: number; gaps: number; pending: string | null; splits: number };
+    type AdtvMod = {
+      ADTV_SESSIONS: number; ADTV_MIN: number; RATE_MIN: number; RATE_MAX: number; RATE_DEFAULT: number; RATE_WORDS: string; ADTV_SHORT: string; ADTV_UNREAD: string; ADTV_NO_CALENDAR: string; ADTV_NOT_ON_SERVER: string; BARS_SOURCE: string;
+      sessionOf: (v: "TSE" | "NYSE", now: Date, hol: pfCal.Holidays) => string | null; sessionsBefore: (v: "TSE" | "NYSE", day: string, n: number, hol: pfCal.Holidays) => string[] | null;
+      adtvOf: (v: "TSE" | "NYSE", session: string, bars: Bar[], hol: pfCal.Holidays, o?: { newest?: string | null; splits?: Array<{ ex: string; ratio: number; recordedAt: string }> }) => Vol | null;
+      rateOf: (v: unknown) => { ok: true; rate: number } | { ok: false; text: string }; paceOf: (qty: number, lot: number, shares: number, rate: number) => { perSession: number; sessions: number | null };
+      sharesShort: (n: number) => string; adtvLine: (a: unknown) => string; paceLine: (qty: number, lot: number, a: Vol, rate: number) => string; noOrderWords: (a: unknown) => string | null;
+    };
+    type FBar = { d: string; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null };
+    type BarsDb = { get: (s: string, from: string) => Promise<{ last: string | null; rows: Bar[] }>; put: (s: string, source: string, rows: FBar[]) => Promise<number> };
+    type Chart = { symbol: string; tz: string; timestamp: number[]; open: Array<number | null>; high: Array<number | null>; low: Array<number | null>; close: Array<number | null>; volume: Array<number | null>; prevClose: number | null; regularMarketPrice: number | null; regularMarketTime: number | null };
+    type BarsMod = { barsOf: (s: Chart, v: "TSE" | "NYSE") => { rows: FBar[]; newest: string | null }; barsReader: (db: BarsDb, o?: { read?: (s: string, range: string, interval: string) => Promise<Chart>; now?: () => Date }) => (s: string, v: "TSE" | "NYSE", want: { from: string; to: string }) => Promise<{ bars: Bar[]; newest: string | null; keep: () => Promise<void> }> };
+    // (asked for by their addresses, so that this section says what is missing on a tree of before, and does not stop the file)
+    const A = (await import(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url).href).catch(() => null)) as AdtvMod | null;
+    const PB = (await import(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url).href).catch(() => null)) as BarsMod | null;
+    const ST = (await import(new URL("../supabase/functions/_shared/pfstore.ts", import.meta.url).href)) as { sqlBars?: (rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>) => BarsDb };
+    ck("the pure module (supabase/functions/_shared/pf/adtv.ts) and the server's reader of bars (supabase/functions/_shared/pfbars.ts) are there", !!A && !!PB && typeof ST.sqlBars === "function");
+    const rows = mockHolidays(Date.parse("2026-01-03T00:00:00Z")), early = { NYSE: srv.EARLY_CLOSES.NYSE ?? {} };
+    const hol: pfCal.Holidays = { ...rows, through: "2027-12-31", since: "2026-01-01", early } as pfCal.Holidays;
+    const jst = (d: string, hm: string) => at(`${d}T${hm}:00+09:00`), est = (d: string, hm: string) => at(`${d}T${hm}:00-05:00`);
+    const T0 = "2026-11-20T08:00:00.000Z";
+    const flat = (days: string[] | null, v: number, t = T0): Bar[] => (days ?? []).map((d) => ({ d, v, at: t }));
+
+    // ---- the window: the 60 sessions of the exchange before the session, by its own calendar (l.1567) ----
+    const tk = A?.sessionsBefore("TSE", "2026-11-24", 60, hol) ?? null, ny = A?.sessionsBefore("NYSE", "2026-11-30", 60, hol) ?? null;
+    // by hand. Tokyo before Tue 24 Nov 2026: November 2 to 20 without Tue 3 (Culture Day) is 14 sessions; October's 22
+    // weekdays without Mon 12 (Sports Day) 21; September's 22 without Mon 21, Tue 22 and Wed 23 19: 54, and six of
+    // August (24 to 28, and 31). New York before Mon 30 Nov: November 2 to 27 without Thu 26 (Thanksgiving) is 19;
+    // October 22; and 19 of September from Thu 3 (its 22 weekdays without Mon 7, Labor Day, are 21: Tue 1 and Wed 2 fall out).
+    ck(`the 60 sessions before Tue 24 Nov 2026 in Tokyo run ${tk?.[0]} to ${tk?.[59]} (Mon 23 Nov, 3 Nov, 12 Oct and 21 to 23 Sep are holidays); before Mon 30 Nov in New York ${ny?.[0]} to ${ny?.[59]} (Thanksgiving out, the half day of Fri 27 Nov in)`,
+      tk?.length === 60 && tk[0] === "2026-08-24" && tk[59] === "2026-11-20" && !tk.includes("2026-11-03") && !tk.includes("2026-09-22") && ny?.length === 60 && ny[0] === "2026-09-03" && ny[59] === "2026-11-27" && !ny.includes("2026-11-26") && !ny.includes("2026-09-07"), { tk: tk?.slice(0, 2), ny: ny?.slice(0, 2) });
+    const so = (v: "TSE" | "NYSE", t: Date, h: pfCal.Holidays = hol) => A?.sessionOf(v, t, h);
+    ck(`fixed for each session at its start: the session an order sent now first works in is the venue's own day until its session ends (Tue 24 Nov, 08:59 and 15:29 JST: ${so("TSE", jst("2026-11-24", "08:59"))}), then the next (15:30 JST: ${so("TSE", jst("2026-11-24", "15:30"))}); over a weekend and a holiday the session after (${so("TSE", jst("2026-11-22", "14:00"))}); New York's half day ends at 13:00 ET (Fri 27 Nov 12:59: ${so("NYSE", est("2026-11-27", "12:59"))}; 13:00: ${so("NYSE", est("2026-11-27", "13:00"))}); past the calendar's reach, or with it unread, none`,
+      so("TSE", jst("2026-11-24", "08:59")) === "2026-11-24" && so("TSE", jst("2026-11-24", "11:45")) === "2026-11-24" && so("TSE", jst("2026-11-24", "15:29")) === "2026-11-24" && so("TSE", jst("2026-11-24", "15:30")) === "2026-11-25" && so("TSE", jst("2026-11-22", "14:00")) === "2026-11-24" && so("TSE", jst("2026-11-23", "10:00")) === "2026-11-24"
+      && so("NYSE", est("2026-11-27", "12:59")) === "2026-11-27" && so("NYSE", est("2026-11-27", "13:00")) === "2026-11-30" && so("NYSE", est("2026-11-26", "10:00")) === "2026-11-27" && so("TSE", jst("2027-12-30", "16:00")) === null && so("TSE", jst("2026-11-24", "10:00"), { ...hol, through: null }) === null);
+
+    // ---- X-3 (l.1566–1572, l.2319) ----
+    const of = (bars: Bar[], o?: Parameters<AdtvMod["adtvOf"]>[4], session = "2026-11-24") => A?.adtvOf("TSE", session, bars, hol, o) ?? null;
+    const full = flat(tk, 1_000_000), x1 = of(full), x1day = of([...full, { d: "2026-11-24", v: 3_000_000, at: "2026-11-24T02:00:00Z" }], { newest: "2026-11-24" });
+    ck(`X-3: 60 sessions of 1.0m shares: ${x1?.shares} (${x1 ? A?.sharesShort(x1.shares ?? 0) : "–"}) all day, even when the day's own bar has reached 3.0m by 11:00 (${x1day?.shares}); it is for ${x1?.session}, over ${x1?.from} to ${x1?.to}`,
+      x1?.state === "ok" && x1.shares === 1_000_000 && x1.sessions === 60 && x1.window === 60 && x1.gaps === 0 && x1.zero === 0 && x1.pending === null && x1.session === "2026-11-24" && x1.from === "2026-08-24" && x1.to === "2026-11-20" && x1day?.shares === 1_000_000 && x1day.sessions === 60 && x1day.pending === null, { x1, x1day });
+    const zeros = full.map((b, i) => ([7, 30, 59].includes(i) ? { ...b, v: 0 } : b)), x2 = of(zeros);
+    ck(`X-3: three of the 60 at zero volume count 0: ${x2?.shares} (${x2 ? A?.sharesShort(x2.shares ?? 0) : "–"}), still 60 sessions, ${x2?.zero} with no volume, no gap`, x2?.state === "ok" && x2.shares === 950_000 && x2.sessions === 60 && x2.zero === 3 && x2.gaps === 0 && A?.sharesShort(950_000) === "0.95m sh", x2);
+    const holes = full.filter((_, i) => i !== 4 && i !== 41).map((b, i) => (i === 10 ? { ...b, v: null } : b)), x3 = of(holes);
+    ck(`X-3: a session missing from the feed is left out and counted as a gap: two sessions with no bar and one bar with no volume leave ${x3?.sessions} of 60, ${x3?.gaps} gaps, the mean of those ${x3?.shares}; a zero is not a gap, and a bar on a day the exchange did not trade is not counted`,
+      x3?.state === "ok" && x3.sessions === 57 && x3.gaps === 3 && x3.shares === 1_000_000 && x3.zero === 0 && of([...full, { d: "2026-11-23", v: 9e9, at: T0 }, { d: "2026-11-21", v: 9e9, at: T0 }])?.shares === 1_000_000 && of([...full, { d: "2026-08-21", v: 9e9, at: T0 }])?.shares === 1_000_000, x3);
+    const mixed = full.map((b, i) => ({ ...b, v: i < 30 ? 2_000_000 : 500_000 })).filter((_, i) => i % 2 === 0), x3b = of(mixed);
+    ck(`X-3: the mean is of the sessions counted, never of 60: 15 sessions of 2.0m and 15 of 0.5m with the other 30 missing give ${x3b?.shares} over ${x3b?.sessions}`, x3b?.state === "ok" && x3b.sessions === 30 && x3b.gaps === 30 && x3b.shares === 1_250_000, x3b);
+    const last = (n: number) => full.slice(60 - n), s59 = of(last(59)), s20 = of(last(20)), s19 = of(last(19)), s0 = of([]);
+    ck(`short histories (l.1570): 59 sessions and 20 sessions give the mean of those with their count (${s59?.sessions}: ${s59?.shares}; ${s20?.sessions}: ${s20?.shares}); 19 give none, and no order (${s19?.state}, ${s19?.sessions} sessions, shares ${s19?.shares}); no bar at all the same (${s0?.state})`,
+      s59?.state === "ok" && s59.sessions === 59 && s59.shares === 1_000_000 && s59.gaps === 1 && s20?.state === "ok" && s20.sessions === 20 && s20.shares === 1_000_000 && s20.gaps === 40 && s19?.state === "short" && s19.sessions === 19 && s19.shares === null && s0?.state === "short" && s0.sessions === 0 && s0.gaps === 60 && A?.ADTV_MIN === 20 && A?.ADTV_SESSIONS === 60, { s59, s20, s19 });
+    // V-37 (l.1319): the feed's newest bar is not taken; a window session that is still the newest is "not counted yet", not a gap
+    const pend = of(full.slice(0, 59), { newest: "2026-11-20" }), notPend = of(full.slice(0, 59), { newest: null });
+    ck(`V-37: while the window's last session is still the feed's newest bar it is not counted yet, and is named so, not called a gap (${pend?.sessions} of 60, pending ${pend?.pending}, gaps ${pend?.gaps}); with no read saying so it is a gap (${notPend?.gaps})`, pend?.state === "ok" && pend.sessions === 59 && pend.pending === "2026-11-20" && pend.gaps === 0 && pend.shares === 1_000_000 && notPend?.pending === null && notPend.gaps === 1, { pend, notPend });
+    ck("the calendar must reach the window: with the holiday rows held only from 1 Sep 2026 (the window starts 24 Aug), with them unread, or for a session past their reach, there is no average and no figure", !!A && A.adtvOf("TSE", "2026-11-24", full, { ...hol, since: "2026-09-01" }) === null && A.adtvOf("TSE", "2026-11-24", full, { ...hol, through: null }) === null && A.adtvOf("TSE", "2028-01-05", full, hol) === null && A.adtvOf("TSE", "2026-11-24", full, { ...hol, since: "2026-08-24" })?.shares === 1_000_000);
+
+    // ---- X-6 (l.1753–1758, l.2321): bars stored as fetched, read through the splits recorded after each was stored ----
+    {
+      // a made-up split of one share into ten, ex Wed 25 Nov 2026: the 60 sessions before it were stored raw, 1.0m a day
+      const d25 = A?.sessionsBefore("TSE", "2026-11-25", 60, hol) ?? [], d26 = A?.sessionsBefore("TSE", "2026-11-26", 60, hol) ?? [];
+      const raw = flat([...new Set([...(tk ?? []), ...d25])], 1_000_000, "2026-11-24T08:00:00Z"), split = [{ ex: "2026-11-25", ratio: 10, recordedAt: "2026-11-25T23:00:00Z" }];
+      const dayBefore = A?.adtvOf("TSE", "2026-11-24", raw, hol, { splits: split }), exDay = A?.adtvOf("TSE", "2026-11-25", raw, hol, { splits: split });
+      // the split day's own bar is stored raw, in new shares (10.0m); a backfill read after the split was recorded arrives adjusted
+      const after = A?.adtvOf("TSE", "2026-11-26", [...raw, { d: "2026-11-25", v: 10_000_000, at: "2026-11-25T08:00:00Z" }], hol, { splits: split });
+      const backfill = A?.adtvOf("TSE", "2026-11-26", flat(d26, 10_000_000, "2026-11-26T00:10:00Z"), hol, { splits: split });
+      ck(`X-6: after a split of one share into ten the next day's average in shares is ten times the day before's (${dayBefore?.shares} for Tue 24 Nov, ${exDay?.shares} for the ex-date, ${after?.shares} the day after, the split day's own raw bar among them); a backfill read after the split was recorded is not adjusted twice (${backfill?.shares}); with no split recorded the stored bars are read as they are (${A?.adtvOf("TSE", "2026-11-25", raw, hol)?.shares})`,
+        dayBefore?.shares === 1_000_000 && dayBefore.splits === 0 && exDay?.shares === 10_000_000 && exDay.splits === 1 && after?.shares === 10_000_000 && backfill?.shares === 10_000_000 && backfill.splits === 0 && A?.adtvOf("TSE", "2026-11-25", raw, hol)?.shares === 1_000_000, { dayBefore, exDay, after, backfill });
+      // the fix of 30 Nov (the verifier's V-4): a read made on or after the ex-date arrives adjusted (the plan's l.1432,
+      // l.1756), whenever the split is recorded: bars stored at 10:00 JST on the ex-date, the split recorded at 12:00
+      const early = A?.adtvOf("TSE", "2026-11-26", [...flat(d26.filter((d) => d < "2026-11-25"), 10_000_000, "2026-11-25T01:00:00Z"), { d: "2026-11-25", v: 10_000_000, at: "2026-11-25T08:00:00Z" }], hol, { splits: [{ ex: "2026-11-25", ratio: 10, recordedAt: "2026-11-25T03:00:00Z" }] });
+      const nyRaw = A?.adtvOf("NYSE", "2026-11-25", flat(A?.sessionsBefore("NYSE", "2026-11-25", 60, hol) ?? [], 1_000_000, "2026-11-25T03:30:00Z"), hol, { splits: [{ ex: "2026-11-25", ratio: 10, recordedAt: "2026-11-25T23:00:00Z" }] });
+      ck(`X-6, a split recorded late: bars read and stored on the ex-date itself, before the split was recorded, are already in new shares and are not multiplied again (${early?.shares} for 60 sessions of 10.0m, ${early?.splits} applied); "before the ex-date" is by the exchange's own day (a New York bar stored at 22:30 ET on the eve, 03:30 UTC of the ex-date, is raw: ${nyRaw?.shares})`,
+        early?.shares === 10_000_000 && early.splits === 0 && early.sessions === 60 && nyRaw?.shares === 10_000_000 && nyRaw.splits === 1, { early, nyRaw });
+    }
+
+    // ---- the rate (X-4, l.1545) and the sessions to fill (l.1547) ----
+    const r = (v: unknown) => { const x = A?.rateOf(v); return x ? (x.ok ? x.rate : x.text) : "no rateOf"; };
+    ck(`the order's own rate is 5 to 20% of the average a session, 20 where none is given (${r(undefined)}, ${r("")}); 5, 12.5 and 20 are taken; 4.99, 20.01, 0, a negative, a word and an exponent are refused in words ("${r(4.99)}")`,
+      A?.RATE_MIN === 5 && A.RATE_MAX === 20 && A.RATE_DEFAULT === 20 && r(undefined) === 20 && r(null) === 20 && r("") === 20 && r(5) === 5 && r("5") === 5 && r("12.5") === 12.5 && r(20) === 20 && [4.99, 20.01, 0, -5, "abc", "1e1", Number.NaN, "20%", {}, true].every((v) => r(v) === A.RATE_WORDS) && A.RATE_WORDS === "The participation rate is from 5% to 20% of avg daily volume (60d) a session.");
+    // three orders, by hand. (1) 100,400 shares of a Tokyo name trading 25.0m a session, at 20%: 0.20 × 25,000,000 = 5,000,000 a
+    // session, whole lots: 1 session. (2) 200,000 shares, 1,234,567 a session, at 5%: 61,728.35, down to 61,700 in lots of 100;
+    // 200,000 ÷ 61,700 = 3.24: 4 sessions. (3) a US name (lot 1) trading 950,000, at 12.5%: 118,750 a session; 356,250 shares
+    // are exactly 3 sessions, one share more 4. And 3 Tokyo lots at 5% of 5,000 shares: 250 a session, down to 200: 2 sessions.
+    const p = (q: number, lot: number, sh: number, rate: number) => A?.paceOf(q, lot, sh, rate);
+    ck(`the sessions to fill, by hand: 100,400 sh at 20% of 25.0m: ${p(100_400, 100, 25e6, 20)?.sessions} (at most ${p(100_400, 100, 25e6, 20)?.perSession} a session); 200,000 sh at 5% of 1,234,567: ${p(200_000, 100, 1_234_567, 5)?.sessions} (${p(200_000, 100, 1_234_567, 5)?.perSession}); 356,250 sh of a US name at 12.5% of 950,000: ${p(356_250, 1, 950_000, 12.5)?.sessions} (${p(356_250, 1, 950_000, 12.5)?.perSession}), one share more ${p(356_251, 1, 950_000, 12.5)?.sessions}; where the rate's share of the average is under one lot, none`,
+      p(100_400, 100, 25e6, 20)?.perSession === 5_000_000 && p(100_400, 100, 25e6, 20)?.sessions === 1 && p(200_000, 100, 1_234_567, 5)?.perSession === 61_700 && p(200_000, 100, 1_234_567, 5)?.sessions === 4 && p(356_250, 1, 950_000, 12.5)?.perSession === 118_750 && p(356_250, 1, 950_000, 12.5)?.sessions === 3 && p(356_251, 1, 950_000, 12.5)?.sessions === 4
+      && p(300, 100, 5_000, 5)?.perSession === 200 && p(300, 100, 5_000, 5)?.sessions === 2 && p(100, 100, 400, 20)?.perSession === 0 && p(100, 100, 400, 20)?.sessions === null && p(5_000_000, 100, 25e6, 20)?.sessions === 1 && p(5_000_100, 100, 25e6, 20)?.sessions === 2);
+
+    // ---- the words the ticket shows ----
+    const line = (v: Vol | null | undefined) => (v && A ? A.adtvLine({ ...v, source: A.BARS_SOURCE }) : "–");
+    ck(`the ticket's line: "${line(x1)}"; with gaps "${line(x3)}"; the newest bar "${line(pend)}"`,
+      line(x1) === "avg daily volume (60d) 1.00m sh · 60 sessions to 20 Nov 2026 · Yahoo Finance daily bars, unofficial · splits not read yet" && line(x3) === "avg daily volume (60d) 1.00m sh · 57 of 60 sessions to 20 Nov 2026 · 3 not in the feed · Yahoo Finance daily bars, unofficial · splits not read yet"
+      && line(pend) === "avg daily volume (60d) 1.00m sh · 59 of 60 sessions to 20 Nov 2026 · 20 Nov not counted yet (the feed's newest bar) · Yahoo Finance daily bars, unofficial · splits not read yet" && /· 3 with no volume ·/.test(line(x2)) && A?.sharesShort(25e6) === "25.0m sh" && A?.sharesShort(1.234e9) === "1.23bn sh" && A?.sharesShort(61_700) === "61,700 sh");
+    ck(`under 20 sessions the designer's sentence, with the count: "${line(s19)}"; what is not known is said: "${A?.adtvLine({ state: "unread", source: "x" })}", "${A?.adtvLine({ state: "calendar", source: "x" })}"; a server of before: "${A?.ADTV_NOT_ON_SERVER}"`,
+      line(s19) === "No avg daily volume (60d): fewer than 20 sessions · 19 of 60 sessions to 20 Nov 2026 · 41 not in the feed · Yahoo Finance daily bars, unofficial · splits not read yet" && A?.adtvLine({ state: "unread", source: "x" }) === "avg daily volume (60d): – (the name's daily bars could not be read)" && A?.adtvLine({ state: "calendar", source: "x" }) === "avg daily volume (60d): – (the holiday calendar is not held for its 60 sessions)"
+      && A?.noOrderWords({ ...s19, source: "x" }) === "No avg daily volume (60d): fewer than 20 sessions (19 of 60 in the feed): no order can be placed in this name" && A?.noOrderWords({ ...x1, source: "x" }) === null && /not on the Monitor's server yet/.test(A?.ADTV_NOT_ON_SERVER ?? ""));
+    ck(`the pace's line, marked as an estimate: "${x1 && A ? A.paceLine(100_400, 100, { ...x1, shares: 25e6 }, 20) : "–"}"; "${x2 && A ? A.paceLine(356_251, 1, x2, 12.5) : "–"}"`,
+      !!A && !!x1 && !!x2 && A.paceLine(100_400, 100, { ...x1, shares: 25e6 }, 20) === "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000 shares a session" && A.paceLine(356_251, 1, x2, 12.5) === "sessions to fill at 12.5% of avg daily volume (60d): at least 4 (E) · at most 118,750 shares a session" && /: – \(20% of it is less than one lot: nothing could fill\)$/.test(A.paceLine(100, 100, { ...x1, shares: 400 }, 20)));
+
+    // ---- the server's reader: bars stored as fetched, the newest left out, one request for a new name's history ----
+    {
+      const held = new Map<string, FBar & { source: string; at: string }>(), puts: Array<{ s: string; n: number }> = [];
+      let clock = Date.parse("2026-11-24T02:00:00Z");
+      const db: BarsDb = {
+        get: (s, from) => { const mine = [...held.entries()].filter(([k]) => k.startsWith(`${s}|`)).map(([, b]) => b).sort((a2, b2) => (a2.d < b2.d ? -1 : 1)); return Promise.resolve({ last: mine.length ? mine[mine.length - 1].d : null, rows: mine.filter((b) => b.d >= from).map((b) => ({ d: b.d, v: b.v, at: b.at })) }); },
+        put: (s, source, rs) => { let n = 0; for (const b of rs) if (!held.has(`${s}|${b.d}`)) { held.set(`${s}|${b.d}`, { ...b, source, at: new Date(clock).toISOString() }); n++; } puts.push({ s, n }); return Promise.resolve(n); },
+      };
+      // the source, as its chart answers: every Tokyo session of ten years (or six months) to the day of the read, stamped
+      // 09:00 JST, the day of the read in progress once its session has opened (its volume so far); `scale` restates every volume (a split's adjustment by the source)
+      const asked: string[] = []; let scale = 1, fail = false;
+      const feed = (symbol: string, range: string, interval: string): Promise<Chart> => {
+        asked.push(`${symbol} ${range} ${interval}`);
+        if (fail) return Promise.reject(new Error("HTTP 429 rate limited"));
+        const today = pfCal.ymdIn("Asia/Tokyo", new Date(clock)), from = range === "10y" ? "2016-11-24" : "2026-05-24", ts: number[] = [], vol: Array<number | null> = [];
+        for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${today}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens("TSE", d, hol) == null || (d === today && clock < t)) continue; ts.push(t / 1000); vol.push(d === today ? 123_456 : d === "2026-10-01" ? null : 1_000_000 * scale); }
+        return Promise.resolve({ symbol, tz: "Asia/Tokyo", timestamp: ts, open: ts.map(() => 100), high: ts.map(() => 101), low: ts.map(() => 99), close: ts.map(() => 100.5), volume: vol, prevClose: null, regularMarketPrice: 100.5, regularMarketTime: clock / 1000 });
+      };
+      const reader = PB?.barsReader(db, { read: feed, now: () => new Date(clock) }), want = { from: tk?.[0] ?? "", to: tk?.[59] ?? "" };
+      const look1 = await reader?.("7203.T", "TSE", want), look2 = await reader?.("7203.T", "TSE", want);
+      ck(`a ticket that only looks at a name not held: one request to the chart reader for ten years of daily bars ("${asked[0]}"), nothing stored (${held.size} rows); a second look within ten minutes asks nothing more (${asked.length} request); the read's newest bar, the day in progress, is left out and named (${look1?.newest}), and a day the source gave no volume for is kept as none`,
+        asked.length === 1 && asked[0] === "7203.T 10y 1d" && held.size === 0 && puts.length === 0 && look1?.newest === "2026-11-24" && look1.bars.length === 60 && look1.bars.every((b) => b.d < "2026-11-24" && b.d >= want.from) && look1.bars.find((b) => b.d === "2026-10-01")?.v === null && look1.bars.every((b) => typeof b.at === "string") && JSON.stringify(look2?.bars) === JSON.stringify(look1.bars), { asked, n: look1?.bars.length });
+      const a1 = look1 && A ? A.adtvOf("TSE", "2026-11-24", look1.bars, hol, { newest: look1.newest }) : null;
+      await look2?.keep();
+      const all = [...held.values()], look3 = await reader?.("7203.T", "TSE", want), a3 = look3 && A ? A.adtvOf("TSE", "2026-11-24", look3.bars, hol, { newest: look3.newest }) : null;
+      ck(`once an order in the name is accepted its history is stored in one write, as fetched, without another request (${all.length} daily bars from ${all.map((b) => b.d).sort()[0]}, none of the day in progress); the next look, within the ten minutes, asks the source nothing more (${asked.length} request in all); the average is the same from the store as from the read (${a1?.shares?.toFixed(0)} over ${a1?.sessions} sessions, ${a3?.shares?.toFixed(0)} over ${a3?.sessions})`,
+        asked.length === 1 && puts.length === 1 && all.length > 2300 && all.every((b) => b.d < "2026-11-24" && b.source === "Yahoo Finance daily bars, unofficial") && all.some((b) => b.d === "2016-11-24") && held.get("7203.T|2026-10-01")?.v === null && held.get("7203.T|2026-11-20")?.o === 100 && look3?.newest === "2026-11-24" && a1?.sessions === 59 && a1.gaps === 1 && a1.shares === 1_000_000 && JSON.stringify({ ...a3 }) === JSON.stringify({ ...a1 }), { puts, a1, a3 });
+      // the next session: the held bars stop at Fri 20 Nov; the window for Wed 25 Nov ends Tue 24 Nov, which is the feed's newest
+      clock = Date.parse("2026-11-24T23:30:00Z");   // Wed 25 Nov, 08:30 JST: before the open; the feed's newest bar is Tue 24 Nov's
+      const w25 = A?.sessionsBefore("TSE", "2026-11-25", 60, hol) ?? [], want25 = { from: w25[0], to: w25[59] }, before = held.size;
+      const look4 = await reader?.("7203.T", "TSE", want25), a4 = look4 && A ? A.adtvOf("TSE", "2026-11-25", look4.bars, hol, { newest: look4.newest }) : null;
+      clock = Date.parse("2026-11-25T01:00:00Z");   // 10:00 JST: Wed 25 Nov's bar is in the feed, so Tue 24 Nov's is no longer the newest
+      scale = 10;                                    // and the source now restates every volume (as after a split)
+      const look5 = await reader?.("7203.T", "TSE", want25), a5 = look5 && A ? A.adtvOf("TSE", "2026-11-25", look5.bars, hol, { newest: look5.newest }) : null;
+      ck(`a name that is held is topped up from the same request as any name ("${asked[1]}", never a shorter one that would tell it apart): before the open the last session is still the feed's newest bar, so nothing is added and it is "not counted yet" (${a4?.sessions} of 60, pending ${a4?.pending}); once a newer bar is in the feed it is stored and counted (${held.size - before} row added, ${a5?.sessions} of 60); a day that is held is never written again, whatever the source says of it later (20 Nov stays ${held.get("7203.T|2026-11-20")?.v})`,
+        asked.length === 3 && asked[1] === "7203.T 10y 1d" && asked[2] === "7203.T 10y 1d" && look4?.newest === "2026-11-24" && a4?.sessions === 58 && a4.pending === "2026-11-24" && a4.gaps === 1 && held.size - before === 1 && held.get("7203.T|2026-11-24")?.v === 10_000_000 && held.get("7203.T|2026-11-20")?.v === 1_000_000 && a5?.sessions === 59 && a5.pending === null && a5.gaps === 1, { asked, a4, a5 });
+      fail = true; clock = Date.parse("2026-11-26T01:00:00Z");
+      const w26 = A?.sessionsBefore("TSE", "2026-11-26", 60, hol) ?? [];
+      const failed = await reader?.("7203.T", "TSE", { from: w26[0], to: w26[59] }).then(() => "answered", () => "refused"), other = await reader?.("6758.T", "TSE", want).then(() => "answered", () => "refused");
+      ck("a read of the source that fails is a failure of the look, never an average made of what is held with the missing days called gaps", failed === "refused" && other === "refused");
+      // ---- the fix of 30 Nov (the verifier's V-1 and V-3) ----
+      // V-1: which names are stored must not be told by the clock: a look does the same work outside for a name that is
+      // held, its bars reaching the window's last session, as for a name nobody ordered (a server instance of its own each time)
+      fail = false; clock = Date.parse("2026-11-25T01:00:00Z"); scale = 1;
+      const n1 = asked.length, r2 = PB?.barsReader(db, { read: feed, now: () => new Date(clock) });
+      const hLook = await r2?.("7203.T", "TSE", want25), nLook = await r2?.("6758.T", "TSE", want25), askedV1 = asked.slice(n1);
+      ck(`a look at a name whose bars are held to the window's last session (${[...held.keys()].filter((k) => k.startsWith("7203.T|")).sort().slice(-1)[0]?.slice(7)} for a window to ${want25.to}) asks the source what a look at a name nobody ordered asks: one request each, the same but for the symbol (${JSON.stringify(askedV1)}); the same days and the same newest bar are handed back for both (${hLook?.bars.length} and ${nLook?.bars.length} days, newest ${hLook?.newest} and ${nLook?.newest})`,
+        JSON.stringify(askedV1) === JSON.stringify(["7203.T 10y 1d", "6758.T 10y 1d"]) && !!hLook && !!nLook && JSON.stringify(hLook.bars.map((b) => b.d)) === JSON.stringify(nLook.bars.map((b) => b.d)) && hLook.newest === nLook.newest && hLook.newest === "2026-11-25" && hLook.bars.length === 60, { askedV1, h: hLook?.newest, n: nLook?.newest });
+      fail = true;
+      const n2 = asked.length, r3 = PB?.barsReader(db, { read: feed, now: () => new Date(clock) });
+      const hFail = await r3?.("7203.T", "TSE", want25).then(() => "answered", (e: unknown) => `refused: ${e instanceof Error ? e.message : ""}`), nFail = await r3?.("6758.T", "TSE", want25).then(() => "answered", (e: unknown) => `refused: ${e instanceof Error ? e.message : ""}`), askedF = asked.slice(n2);
+      ck(`while the source cannot be read, the held name is refused as the other is, in the same words, which carry no address and no symbol ("${hFail}"), after one request each (${JSON.stringify(askedF)}): no answer made of the store alone tells which name is held`,
+        hFail === nFail && /^refused: /.test(hFail ?? "") && !/http|query|7203|6758|429/i.test(hFail ?? "") && JSON.stringify(askedF) === JSON.stringify(["7203.T 10y 1d", "6758.T 10y 1d"]), { hFail, nFail, askedF });
+      // V-3: a read that failed is remembered too: the source is not asked again by every look and every SEND
+      const n3 = asked.length, again1 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), again2 = await r3?.("7203.T", "TSE", want25).then(() => "answered", () => "refused"), sameMinute = asked.length - n3;
+      clock += 59e3; const again3 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), at59 = asked.length - n3;
+      clock += 2e3; const again4 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), at61 = asked.length - n3;
+      fail = false; clock += 30e3; const again5 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), at91 = asked.length - n3;
+      clock += 31e3; const again6 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), at122 = asked.length - n3;
+      clock += 9 * 60e3; const again7 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), at11m = asked.length - n3;
+      clock += 61e3; const again8 = await r3?.("6758.T", "TSE", want25).then(() => "answered", () => "refused"), at12m = asked.length - n3;
+      ck(`a read that failed is kept one minute on a server instance: the looks and SENDs of that minute are refused without another request (${sameMinute} in the same minute, ${at59} after 59 s), the first after it asks again (${at61} after 61 s, refused again; kept another minute: ${at91}); once the source answers, the next request is the look's answer (${at122}), kept ten minutes (${at11m} after nine more, ${at12m} after ten)`,
+        again1 === "refused" && again2 === "refused" && sameMinute === 0 && again3 === "refused" && at59 === 0 && again4 === "refused" && at61 === 1 && again5 === "refused" && at91 === 1 && again6 === "answered" && at122 === 2 && again7 === "answered" && at11m === 2 && again8 === "answered" && at12m === 3, { sameMinute, at59, at61, at91, at122, at11m, at12m, again6 });
+      const n4 = asked.length, r4 = PB?.barsReader(db, { read: feed, now: () => new Date(clock) }), both = r4 ? await Promise.all([r4("8306.T", "TSE", want25), r4("8306.T", "TSE", want25), r4("8306.T", "TSE", want25)]) : [];
+      ck(`looks at one name that arrive together (two tickets, or a ticket's read beside a SEND) share one request to the source (${asked.length - n4} for ${both.length} looks at once)`, both.length === 3 && asked.length - n4 === 1 && JSON.stringify(both[0].bars) === JSON.stringify(both[2].bars));
+      const one: Chart = { symbol: "X", tz: "America/New_York", timestamp: [Date.parse("2026-11-25T14:30:00Z") / 1000, Date.parse("2026-11-27T14:30:00Z") / 1000, Date.parse("2026-11-27T18:00:05Z") / 1000, Date.parse("2026-11-24T14:30:00Z") / 1000], open: [1, 2, 3, 4], high: [1, 2, 3, 4], low: [1, 2, 3, 4], close: [1, 2, 3, 4], volume: [10, 20, 30, Number.NaN], prevClose: null, regularMarketPrice: null, regularMarketTime: null };
+      const b1 = PB?.barsOf(one, "NYSE");
+      ck(`a read's bars are dated in the exchange's own day and sorted; the newest day is left out even when the source gives it twice (${b1?.newest}); a figure that is not a number is kept as none`, b1?.newest === "2026-11-27" && JSON.stringify(b1.rows.map((b) => [b.d, b.v])) === JSON.stringify([["2026-11-24", null], ["2026-11-25", 10]]));
+      // the store's own file is the one place that names the database's two functions
+      const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
+      const sb = ST.sqlBars?.((fn, args) => { calls.push({ fn, args }); return Promise.resolve({ data: fn === "pf_daybars_get" ? { last: "2026-11-20", rows: [{ d: "2026-11-20", v: "1000000", at: "2026-11-21T00:00:00+00:00" }, { d: "2026-11-19", v: null, at: "2026-11-21T00:00:00+00:00" }] } : 2, error: null }); });
+      const g = await sb?.get("7203.T", "2026-08-24"), pn = await sb?.put("7203.T", "src", [{ d: "2026-11-24", o: 1, h: 2, l: 0.5, c: 1.5, v: 7 }]);
+      ck("on the server the bars are reached through the database's two functions alone, which take a name and no account (pf_daybars_get, pf_daybars_put); a volume comes back as a number, none as none", g?.last === "2026-11-20" && g.rows[0].v === 1_000_000 && g.rows[1].v === null && pn === 2 && JSON.stringify(calls.map((c) => [c.fn, Object.keys(c.args).sort().join(",")])) === JSON.stringify([["pf_daybars_get", "p_from,p_symbol"], ["pf_daybars_put", "p_rows,p_source,p_symbol"]]));
+    }
+
+    // ---- the routes over the stand-in store ----
+    {
+      const Q = (symbol: string, currency: string, price: number, t: string, name = symbol): pfSize.TicketQuote => ({ symbol, name, price, at: t, currency, exchange: null, quoteType: "EQUITY", source: "Yahoo Finance, unofficial" });
+      const quotes: Record<string, pfSize.TicketQuote> = { "7203.T": Q("7203.T", "JPY", 2987, "2026-11-24T01:10:00Z", "Toyota Motor"), "9999.T": Q("9999.T", "JPY", 1520, "2026-11-24T01:10:00Z"), "6758.T": Q("6758.T", "JPY", 3412, "2026-11-24T01:10:00Z"), "USDJPY=X": { ...Q("USDJPY=X", "JPY", 150, "2026-11-24T01:29:00Z"), quoteType: "CURRENCY" } };
+      let state: PfMemState = pfEmpty(), n = 0; const clock = at("2026-11-24T01:30:00Z");
+      const store = pfMem({ load: () => state, save: (s2) => { state = s2; }, now: () => clock, newId: () => `00000000-0000-4000-8000-${String(++n).padStart(12, "0")}` });
+      const askedBars: string[] = [], kept: string[] = [];
+      const bars: NonNullable<PfDeps["bars"]> = (symbol, _venue, want) => {
+        askedBars.push(`${symbol} ${want.from} ${want.to}`);
+        if (symbol === "6758.T") return Promise.reject(new Error("HTTP 429 https://query1.example/v8/finance/chart/6758.T"));
+        const days = (tk ?? []).filter((d) => d >= want.from && d <= want.to);
+        return Promise.resolve({ bars: flat(symbol === "9999.T" ? days.slice(-12) : days, 25_000_000), newest: "2026-11-24", keep: () => { kept.push(symbol); return Promise.resolve(); } });
+      };
+      const base = { on: true, store, now: () => clock, facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "Yahoo Finance, unofficial" }, holidays: hol }), quotes: (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, quotes[s] ?? null]))) };
+      const deps: PfDeps = { ...base, bars } as PfDeps, depsBefore: PfDeps = base as PfDeps;
+      type Body = Record<string, unknown> & { error?: string; id?: string; adtv?: Vol & { source?: string }; rate?: { min: number; max: number; def: number }; order?: { id: number; sized: { rate?: number; adtv?: { shares: number; sessions: number; to: string; source: string } } }; orders?: unknown[] };
+      const call = async (d: PfDeps, action: string, body?: Record<string, unknown>, q: Record<string, string> = {}) => { const x = await pfRoute(d, action, "a@x.test", body ? "POST" : "GET", (k) => q[k] ?? null, body ?? {}); return { status: x.status, body: x.body as Body }; };
+      await call(deps, "consent_agree", { version: 1 });
+      const id = String((await call(deps, "pf_create", { requestId: "request-0401", start: "ar-ls-jp", name: "Tokyo L/S", values: pfForm.defaultRaw("ar-ls-jp", "USD") })).body.id);
+      const tkt = await call(deps, "pf_ticket", undefined, { id, s: "7203.T" }), tOld = await call(depsBefore, "pf_ticket", undefined, { id, s: "7203.T" });
+      ck(`the ticket's answer carries the name's average for the session an order sent now first works in (Tue 24 Nov, 10:30 JST: ${tkt.body.adtv?.session}; ${tkt.body.adtv?.shares} over ${tkt.body.adtv?.sessions} sessions to ${tkt.body.adtv?.to}, "${tkt.body.adtv?.source}") and the rate's bounds; it asks for the bars of the one name, between the window's first and last session ("${askedBars[0]}"), and stores nothing; a server without a reader of bars answers as one of before, with neither`,
+        tkt.status === 200 && tkt.body.adtv?.state === "ok" && tkt.body.adtv.shares === 25_000_000 && tkt.body.adtv.sessions === 60 && tkt.body.adtv.session === "2026-11-24" && tkt.body.adtv.to === "2026-11-20" && tkt.body.adtv.source === "Yahoo Finance daily bars, unofficial" && JSON.stringify(tkt.body.rate) === JSON.stringify({ min: 5, max: 20, def: 20 })
+        && askedBars.length === 1 && askedBars[0] === "7203.T 2026-08-24 2026-11-20" && kept.length === 0 && tOld.status === 200 && !("adtv" in tOld.body) && !("rate" in tOld.body) && !JSON.stringify(tkt.body).includes("a@x.test"), { adtv: tkt.body.adtv, rate: tkt.body.rate });
+      const ord = (requestId: string, more: Record<string, unknown> = {}) => ({ id, requestId, symbol: "7203.T", side: "buy", by: "shares", value: 100_400, ...more });
+      const bad = await call(deps, "pf_order", ord("ticket-4001", { rate: 25 })), bad2 = await call(deps, "pf_order", ord("ticket-4001", { rate: 4 })), keptBefore = kept.length;
+      const o1 = await call(deps, "pf_order", ord("ticket-4001", { rate: 12.5 })), again = await call(deps, "pf_order", ord("ticket-4001", { rate: 12.5 })), other = await call(deps, "pf_order", ord("ticket-4001", { rate: 20 }));
+      const o2 = await call(deps, "pf_order", ord("ticket-4002")), listed = await call(deps, "pf_orders", undefined, { id });
+      ck(`an order is accepted with its own rate, kept with it (${o1.body.order?.sized.rate}%), and with the average it was accepted on (${o1.body.order?.sized.adtv?.shares} over ${o1.body.order?.sized.adtv?.sessions} sessions to ${o1.body.order?.sized.adtv?.to}); a rate of 25 or of 4 is refused in words and places nothing ("${bad.body.error}"); with none sent the order is at 20% (${o2.body.order?.sized.rate}); the name's bars are stored once its order is placed, and not before (${keptBefore} before, ${kept.length} after two orders)`,
+        bad.status === 400 && bad.body.error === A?.RATE_WORDS && bad2.status === 400 && keptBefore === 0 && o1.status === 200 && o1.body.order?.sized.rate === 12.5 && o1.body.order.sized.adtv?.shares === 25_000_000 && o1.body.order.sized.adtv.sessions === 60 && o1.body.order.sized.adtv.to === "2026-11-20" && o1.body.order.sized.adtv.source === "Yahoo Finance daily bars, unofficial"
+        && o2.status === 200 && o2.body.order?.sized.rate === 20 && kept.join(",") === "7203.T,7203.T" && (listed.body.orders ?? []).length === 2, { bad: bad.body, o1: o1.body, kept });
+      ck(`the same ticket sent again is its order (${again.body.order?.id}); with another rate it is not the same press: nothing is placed, and the page is told what was ("${other.body.error}")`, again.status === 200 && again.body.order?.id === o1.body.order?.id && other.status === 400 && /an earlier press of this ticket placed Buy 100,400 7203\.T/.test(other.body.error ?? "") && (listed.body.orders ?? []).length === 2);
+      const short = await call(deps, "pf_ticket", undefined, { id, s: "9999.T" }), shortOrder = await call(deps, "pf_order", ord("ticket-4003", { symbol: "9999.T", value: 100 }));
+      const unread = await call(deps, "pf_ticket", undefined, { id, s: "6758.T" }), unreadOrder = await call(deps, "pf_order", ord("ticket-4004", { symbol: "6758.T", value: 100 }));
+      const after = await call(deps, "pf_orders", undefined, { id });
+      ck(`under 20 sessions, no order: the ticket says so (${short.body.adtv?.state}, ${short.body.adtv?.sessions} sessions) and SEND is refused in words ("${shortOrder.body.error}"); a name whose bars could not be read has no average (${unread.body.adtv?.state}) and takes no order ("${unreadOrder.body.error}"), and the failed read's own message, which names the request, reaches no answer; nothing is placed and no bars are stored for either`,
+        short.status === 200 && short.body.adtv?.state === "short" && short.body.adtv.sessions === 12 && short.body.adtv.shares === null && shortOrder.status === 400 && shortOrder.body.error === "No avg daily volume (60d): fewer than 20 sessions (12 of 60 in the feed): no order can be placed in this name"
+        && unread.status === 200 && unread.body.adtv?.state === "unread" && unreadOrder.status === 400 && unreadOrder.body.error === "An order needs the name's avg daily volume (60d): its daily bars could not be read" && !/query1|429/.test(JSON.stringify([unread.body, unreadOrder.body])) && (after.body.orders ?? []).length === 2 && kept.join(",") === "7203.T,7203.T", { short: short.body.adtv, e: [shortOrder.body.error, unreadOrder.body.error] });
+      const oOld = await call(depsBefore, "pf_order", ord("ticket-4005", { rate: 99 }));
+      const noCal = await call({ ...deps, facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: null, holidays: { ...hol, since: "2026-11-01" } }) } as PfDeps, "pf_ticket", undefined, { id, s: "7203.T" });
+      ck(`a server without a reader of bars takes an order as before this step, with no rate kept (the page of before sends none, and a rate it does not know is not judged); where the holiday rows do not reach the 60 sessions the ticket says so and no figure is made (${noCal.body.adtv?.state})`, oOld.status === 200 && oOld.body.order?.sized.rate === undefined && oOld.body.order?.sized.adtv === undefined && noCal.status === 200 && noCal.body.adtv?.state === "calendar" && !("shares" in (noCal.body.adtv ?? {})));
+    }
+
+    // ---- the migration and the wiring, as text ----
+    {
+      const migDir = new URL("../supabase/migrations/", import.meta.url), names = listDir(migDir).filter((f) => f.endsWith(".sql")).sort(), FILE = "20261130000001_pf_bars.sql";
+      const sql = names.includes(FILE) ? readText(new URL(FILE, migDir), "utf8") : "", bare = sql.replace(/^\s*--[^\n]*\n/gm, "").trim(), earlier = names.filter((f) => f < FILE).map((f) => readText(new URL(f, migDir), "utf8"));
+      const fnsOf = (q: string): string[] => [...q.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z0-9_]+)\s*\(/gi)].map((m) => m[1].toLowerCase());
+      const mine = fnsOf(sql), theirs = new Set(earlier.flatMap(fnsOf)), table = /create table if not exists pf_bars_daily \(([\s\S]*?)\n\);/.exec(sql)?.[1] ?? "";
+      const cols = [...table.matchAll(/^\s+([a-z_]+)\s+(?:text|date|numeric|timestamptz)/gm)].map((m) => m[1]);
+      ck(`the bars' migration (${FILE}) is the newest, after the applied ${names.filter((f) => f < FILE).slice(-1)[0]}; it is one DO block; its table holds market data only (${cols.join(", ")}): no account, no portfolio, no order; row level security is on and every API role's privileges are taken away; its functions (${mine.join(", ")}) are new names, so no function of an applied file is replaced, and no column of one is altered`,
+        names.slice(-1)[0] === FILE && names.filter((f) => f < FILE).slice(-1)[0] === "20261124000002_pf_orders.sql" && /^do \$pf_bars\$\s/.test(bare) && /\bend \$pf_bars\$;$/.test(bare) && bare.split("$pf_bars$").length === 3 && JSON.stringify(cols) === JSON.stringify(["symbol", "d", "o", "h", "l", "c", "v", "source", "fetched_at"]) && !/account|portfolio|request/i.test(table)
+        && /alter table pf_bars_daily enable row level security;/.test(sql) && /revoke all on pf_bars_daily from public, anon, authenticated, service_role;/.test(sql) && JSON.stringify(mine) === JSON.stringify(["pf_bars_guard", "pf_daybars_put", "pf_daybars_get"]) && mine.every((f) => !theirs.has(f))
+        && !/alter table (?!pf_bars_daily enable|pf_order_log add constraint pf_order_log_rate\b)/.test(bare) && !/drop (table|function|column)|alter column|add column/i.test(bare), { names: names.slice(-2), cols, mine });
+      ck("a stored bar is never changed or removed (a trigger of its own on update and delete), a day that is held is not written again (on conflict do nothing), and no function lists the names held: each of the two takes the one name it answers for; an order's rate is bounded by the table where an order carries one (5 to 20), with no function of the orders' file replaced",
+        /create trigger pf_bars_daily_guard before update or delete on pf_bars_daily for each row execute function pf_bars_guard\(\);/.test(sql) && /on conflict \(symbol, d\) do nothing;/.test(sql) && /function pf_daybars_put\(p_symbol text, p_source text, p_rows jsonb\)/.test(sql) && /function pf_daybars_get\(p_symbol text, p_from date\)/.test(sql)
+        && [...sql.matchAll(/from pf_bars_daily b where ([^)\n]*)/g)].length === 2 && [...sql.matchAll(/from pf_bars_daily b where ([^)\n]*)/g)].every((m) => m[1].startsWith("b.symbol = p_symbol")) && !/p_account/.test(bare)
+        && /add constraint pf_order_log_rate\s+check \(case when not \(sized \? 'rate'\) then true when jsonb_typeof\(sized->'rate'\) = 'number' then \(sized->>'rate'\)::numeric between 5 and 20 else false end\);/.test(sql) && !/pf_order_(place|json|list|get|cancel|request)/.test(bare));
+      const answers = (xs: Array<{ data?: unknown }>) => { let i = 0; return { rpc: () => Promise.resolve(((x) => ({ data: x.data ?? null, error: null }))(xs[Math.min(i++, xs.length - 1)])) }; };
+      const AFTER = { ok: true, rls: 9, tables: 9, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 20, definerOwner: 20, policies: 9, rowsThroughPolicies: 0 };
+      const whole = await pfWalls.pfWalls(answers([{ data: AFTER }]), 0), between = await pfWalls.pfWalls(answers([{ data: { ...AFTER, ok: false, definerOwner: 18, policies: 8 } }]), 0);
+      ck(`the walls' look that deploy-server runs last, after this migration: ok over 9 tables and 20 functions with the second wall in force ("${whole.lines[1]?.trim().slice(0, 62)}…"); the two new functions left with their maker is a failure; the policy on the bars lets a row through only inside one of the two functions (monitor.bars), so the look through the policies alone sees none`,
+        whole.ok && /all 20 functions/.test(whole.lines.join(" ")) && /9 policies/.test(whole.lines.join(" ")) && /9 of 9 tables/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 18 of 20/.test(between.lines.join(" "))
+        && /create policy pf_bars on pf_bars_daily for all to monitor_account using \(current_setting\('monitor\.bars', true\) = 'on'\) with check \(current_setting\('monitor\.bars', true\) = 'on'\);/.test(sql) && [...sql.matchAll(/perform set_config\('monitor\.bars', 'on', true\);/g)].length === 2 && /alter function %s owner to monitor_account/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql) && !/exception when others/.test(sql));
+      const apiTs = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), mockTs = readText(new URL("../web/src/lib/mockPf.ts", import.meta.url), "utf8"), barsTs = PB ? readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8") : "", ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8");
+      const dailyTs = readText(new URL("../supabase/functions/daily/index.ts", import.meta.url), "utf8"), tickTs = readText(new URL("../supabase/functions/tick/index.ts", import.meta.url), "utf8");
+      ck("the server's API hands the routes its reader of bars (the chart reader the stock page uses, and the database's two functions), and the local copy's stand-in server its own; the reader's only way out is chart(), it names no account and logs nothing; no job on a schedule reads or stores a name's bars in this step (the daily and the minute functions do not name the reader), and no workflow or GitHub job does",
+        /bars: paperBars \}/.test(apiTs) && /const paperBars = barsReader\(sqlBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\);/.test(apiTs) && /bars: standInBars/.test(mockTs) && /import \{ chart, type ChartSeries \} from "\.\/yahoo\.ts";/.test(barsTs) && !/fetch\(|console\.|account|Deno\./.test(barsTs.replace(/^\s*\/\/.*$/gm, "")) && !/pfbars|paperBars|pf_daybars/.test(dailyTs + tickTs));
+      ck(`the ticket draws the average under the name, a row for the rate and the pace under it, each in the server's own words (lib/pf/adtv.ts); a server of before is named ("${A?.ADTV_NOT_ON_SERVER}"); the rate as typed is kept with the ticket's draft`,
+        /id="pf-t-adtv"/.test(ticketTsx) && /id="pf-t-rate"/.test(ticketTsx) && /id="pf-t-pace"/.test(ticketTsx) && /id="pf-t-block"/.test(ticketTsx) && /adtvLine\(a\.adtv\) : ADTV_NOT_ON_SERVER/.test(ticketTsx) && /paceLine\(sized\.qty, inst\.lot, vol, r8\.rate\)/.test(ticketTsx) && /rid: string; rate\?: string \}/.test(ticketTsx) && !/fill(ed|s)? (at|on) /i.test(ticketTsx.replace(/^\s*\/\/.*$/gm, "")));
+    }
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
