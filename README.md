@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,184 checks in 63 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,201 checks in 63 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -205,8 +205,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   date before Tokyo opens; the next print off the limit; NVDA, 1306.T and a name whose limits are not known never; a
   close at the limit; KEY DATA's Daily limits line (since L-3b) with the page's own words for the limits of the print's
   session, the chip card's figures, base and day; the session's day named and no "today" before Tokyo opens (Tue 24 Nov
-  08:50 JST: 20 Nov's limits) and on a Saturday (not known for 27 Nov), on a computer, in the phone layout and the
-  classic layout, and nothing widened by it there at 1,179 x 540, 1,280 x 720 and 320 px; on a computer at 1,440 x 900 and 1,280 x 720, scrolling and one-screen, at S, M
+  08:50 JST: 20 Nov's limits, and not known for a name that traded outside them) and on a Saturday (not known for 27
+  Nov), on a computer, in the phone layout and the classic layout, and nothing widened by it there at 1,179 x 540,
+  1,280 x 720 and 320 px; no "today" or "the day" in any reason's words, in known limits' or in the chip's card closed
+  at its limit, for another session; on a computer at 1,440 x 900 and 1,280 x 720, scrolling and one-screen, at S, M
   and XL and at 1,179 x 540, against the same page without it no other label on more lines, every value cell where it
   is and as wide within 0.05 px, no row of live's taller and no row of KEY DATA out of the first view; on a phone's
   screen (`limit-chip-3`: the phone layout at 320, 375, 390 and 430 px, the Home Screen frame at 390 x 844 and
@@ -1398,7 +1400,7 @@ head to another line (in the local copy at 320 px wide at the limit, and from 32
 360 px), the line came out of the chart or, once the tile grew by it, put the foot of the chart's panel or a KEY DATA
 row below the first view. Its
 card, the tooltip (a tap in the phone layout), gives the print, its time in SGT and JST, since when the
-page's one-minute bars have stood there, the day's limits and their base with its close's date, and the delay. The page
+page's one-minute bars have stood there, its session's limits and their base with its close's date, and the delay. The page
 draws what the server sends for a stock's page (`lim`, with the day of its base's close from `limits`;
 supabase/README.md "The limit chip's inputs") and works out only the words (`web/src/lib/limit.ts`,
 `components/LimitChip.tsx`) and "since", from one-minute bars it asks for along with the page's figures while its print

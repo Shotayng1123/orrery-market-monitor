@@ -82,7 +82,7 @@ export function limCard(lim: Lim, o: { baseDay?: string | null; since?: string |
   const day = tseDay(lim.at);
   return [
     lim.closed ? `closed at ${word} (${ja}) · ${fmtDayMon(day)}` : `${word} (${ja})`,
-    `last ${yen(lim.price)} JPY at ${bothZones(lim.at)} is the day's ${lim.side === "up" ? "upper" : "lower"} limit`,
+    `last ${yen(lim.price)} JPY at ${bothZones(lim.at)} is its session's ${lim.side === "up" ? "upper" : "lower"} limit`,
     ...(o.since ? [`since ${o.since}`] : []),
     `daily limits ${limitsRange(lower, lim.base + lim.width)}: ${limitsBase(lim.base, lim.width, o.baseDay, day)}`,
     LIMIT_CREDIT,
@@ -95,7 +95,9 @@ export function limCard(lim: Lim, o: { baseDay?: string | null; since?: string |
  *  Help's list (pricelimit.ts LimitWhy). Each names every case the rule gives that reason for, those where the Monitor
  *  does not hold what the rule needs among them (the server's limitrow.ts: a base session whose quote was not kept gives
  *  base-in-doubt, a run not booked gives run, or no-base for the booked session's own print; PM A's B-1 of L-3, 24 Nov
- *  2026: the words named causes that had not happened). */
+ *  2026: the words named causes that had not happened). Each is true of the session it is given for, today's or an
+ *  earlier one (KEY DATA's line names that session first): no "today" and no "the day" (the re-check's R-a of L-3b,
+ *  30 Nov 2026: 'beyond' read "not those today" under "Daily limits of 27 Nov"). */
 export const WHY_WORDS: Record<LimitWhy, string> = {
   "not-placed": "not a stock of the Monitor's Nikkei 225 or TOPIX lists",
   "no-print": "no trade of a Tokyo session to work them out for",
@@ -104,7 +106,7 @@ export const WHY_WORDS: Record<LimitWhy, string> = {
   "base-in-doubt": "the base may not be JPX's: the quote's previous close is not the booked one, that session's last trade was before the closing auction or it had none, or the Monitor does not hold that session's last trade or volume",
   "ex-day": "the month's second-to-last session, when dividends and splits go ex and JPX's base may take a dividend off",
   run: "two sessions in a row closed at a limit or without a trade, or the run of sessions before is not known: the limit may be broadened",
-  beyond: "a trade outside the limits worked out, so JPX's are not those today",
+  beyond: "a trade was outside the limits worked out, so JPX's are not those",
 };
 /** The same in a few words, on KEY DATA's line under its label (the designer's LK-1 of L-3): true of every case of its
  *  reason. */

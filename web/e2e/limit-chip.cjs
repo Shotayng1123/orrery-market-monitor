@@ -25,7 +25,10 @@
 //       the print's session; at Tue 24 Nov 08:50 JST (20 Nov's), Sat 28 Nov 12:00 JST (27 Nov's, not known) and Tue 24
 //       Nov 10:50 JST (today's), on a computer, in the phone layout and in the classic layout, the label names the
 //       session's day where it is not today and "today" is written of today's alone, in the line, the tooltip and the
-//       sheet; at 08:50 JST the label naming the day widens nothing at 1179x540 one-screen, 1280x720 and 320 px
+//       sheet, for 8035.T, traded outside its limits on 20 Nov, too; every reason's words, known limits' and the chip's
+//       card closed at its limit, read for 20 Nov's and 27 Nov's sessions, hold no "today" and no "the day" (the
+//       re-check's R-a and N of L-3b); at 08:50 JST the label naming the day widens nothing at 1179x540 one-screen,
+//       1280x720 and 320 px
 //   [1c] KEY DATA's "Daily limits" line on a phone's screen (e2e/limit-chip-3.cjs): the phone layout at 320, 375, 390
 //       and 430 px wide, the Home Screen frame at 390x844 and 320x568, and the classic layout at 390 and 320 px, for the
 //       same three names: the line's words with JPX's credit on the line itself (a phone has no tooltip); nothing of
@@ -219,7 +222,7 @@ const WL = async () => {
   if (tr.length) return { chips, sent, form: "table", rows: tr.map((r) => { const nm = r.querySelector("td.nm"), lnk = nm?.querySelector(".lnk"); return { sym: nm?.querySelector(".mut")?.textContent ?? null, last: r.children[3]?.textContent ?? null, words: [...r.children].map((td) => td.textContent), box: R(r), cells: [...r.children].map(R), figs: [...r.children].slice(3).map(at), name: lnk ? { text: lnk.textContent, box: R(lnk), cut: lnk.scrollWidth > lnk.clientWidth + 0.5 } : null }; }) };
   return { chips, sent, form: "phone", rows: [...document.querySelectorAll(".mp-row.starred")].map((r) => { const st = r.querySelector(".mp-st"), nm = r.querySelector(".mp-nm"), px = r.querySelector(".mp-px"); return { sym: st ? st.textContent.split(" · ")[0] : null, last: px?.textContent ?? null, words: [...r.children].map((c) => c.textContent), box: R(r), cells: [...r.children].map(R), figs: [px, r.lastElementChild].filter(Boolean).map(at), name: nm ? { text: nm.textContent, box: R(nm), cut: st ? st.scrollWidth > st.clientWidth + 1 : null } : null }; }) };
 };
-const CARD = ["LIMIT UP (ストップ高)", "last 3,487 JPY at 09:30 SGT (10:30 JST) is the day's upper limit", "since 09:12 SGT (10:12 JST)", "daily limits 2,487–3,487: base 2,987 (close of 20 Nov) ± 500", "JPX daily price limits, read 21 Nov 2026 · personal use", "Yahoo Finance, about 20 min late: it may have left the limit since", "a bid at the limit with no trade is not shown"];
+const CARD = ["LIMIT UP (ストップ高)", "last 3,487 JPY at 09:30 SGT (10:30 JST) is its session's upper limit", "since 09:12 SGT (10:12 JST)", "daily limits 2,487–3,487: base 2,987 (close of 20 Nov) ± 500", "JPX daily price limits, read 21 Nov 2026 · personal use", "Yahoo Finance, about 20 min late: it may have left the limit since", "a bid at the limit with no trade is not shown"];
 const PHONE = { ...devices["iPhone 13"] }, P320 = { ...devices["iPhone SE"], viewport: { width: 320, height: 640 } };
 const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { width: 1280, height: 720 } }, ONE = { size: "AUTO", compact: true, v: 2 };
 
@@ -272,12 +275,15 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       // print is Fri 20 Nov's close (Mon 23 Nov a TSE holiday), so the limits are 20 Nov's, on Thu 19 Nov's close 2,987
       // ± 500 (Tuesday's would rest on Friday's 3,487 ± 700: 2,787–4,187); at Sat 28 Nov 12:00 JST the print is Fri 27
       // Nov's, the month's second-to-last session, so not known for 27 Nov; at 10:50 JST on 24 Nov they are today's.
+      // 8035.T traded outside the limits worked out on 20 Nov ('beyond': the re-check's R-a of L-3b, whose words read
+      // "not those today" under "Daily limits of 20 Nov").
       console.log("\n[1d] KEY DATA's Daily limits line names the session its limits are for: 'today' only on that day in Tokyo (Tue 24 Nov 08:50 JST, Sat 28 Nov 12:00 JST, Tue 24 Nov 10:50 JST)");
       const SAT = "2026-11-28T03:00:00Z", PRE = "2026-11-23T23:50:00Z";
       const D1 = [
         [PRE, "7203.T", { label: "Daily limits of 20 Nov", v: "2,487–3,487 JPY", src: "19 Nov close 2,987 ± 500", head: "Daily limits of 20 Nov: 2,487–3,487 JPY, base 2,987 (close of 19 Nov) ± 500" }],
         [PRE, "7182.T", { label: "Daily limits of 20 Nov", v: "not known", src: "base in doubt", head: "Daily limits of 20 Nov not known: the base may not be JPX's" }],
         [SAT, "7203.T", { label: "Daily limits of 27 Nov", v: "not known", src: "month's ex-date", head: "Daily limits of 27 Nov not known: the month's second-to-last session" }],
+        [PRE, "8035.T", { label: "Daily limits of 20 Nov", v: "not known", src: "traded outside them", head: "Daily limits of 20 Nov not known: a trade was outside the limits worked out, so JPX's are not those" }],
         [AT, "7203.T", { label: "Daily limits", v: "2,487–3,487 JPY", src: "20 Nov close 2,987 ± 500", head: "Daily limits of 24 Nov (today): 2,487–3,487 JPY, base 2,987 (close of 20 Nov) ± 500" }],
         [AT, "7182.T", { label: "Daily limits", v: "not known today", src: "base in doubt", head: "Daily limits of 24 Nov (today) not known: the base may not be JPX's" }],
       ];
@@ -303,6 +309,29 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
             k.label === w.label && k.v === w.v && k.src === w.src + CREDIT && !!sheet && sheet[0].startsWith(w.head) && (today || !/today/i.test(`${k.label} ${k.v} ${k.src} ${sheet.join(" ")}`)), { k, sheet });
           ck(`${when}, ${form}, ${sym}: no page errors`, errs.length === 0, errs); await ctx.close();
         }
+      }
+      // every sentence the line and the chip's card can give, for every reason, read for a session that is not today
+      // (the re-check's R-a and N of L-3b): before Tokyo opens (Tue 24 Nov 08:50 JST, 20 Nov's print) and on a Saturday
+      // (28 Nov, 27 Nov's), the line's label, value, the words under its label, its tooltip and its sheet, for each reason
+      // and for known limits, and the chip's card of a session closed at its limit: no "today" and no "the day" in any
+      {
+        const { ctx, p, errs } = await open(b, C1440, { at: PRE, hash: "#asset/7203.T" });
+        const sc = await p.evaluate(async () => {
+          const L = await import("/orrery-market-monitor/src/lib/limit.ts"), out = {};
+          const clocks = [["2026-11-23T23:50:00Z", "2026-11-20T06:00:00Z", "2026-11-19"], ["2026-11-28T03:00:00Z", "2026-11-27T06:00:00Z", "2026-11-26"]];
+          for (const why of [...Object.keys(L.WHY_WORDS), "known"]) for (const [now, at, bd] of clocks) {
+            const l = why === "known" ? { upper: 3487, lower: 2487, base: 2987, baseDay: bd, width: 500, why: null } : { upper: null, lower: null, base: null, baseDay: null, width: null, why };
+            const x = L.limitsLine(l, at, new Date(now));
+            (out[why] ??= []).push([x.label, x.value, x.sub, x.tip, ...x.card].join(" | ").replace(/\u00a0/g, " "));
+          }
+          out["the chip's card, closed"] = clocks.map(([, at, bd]) => L.limCard({ side: "up", price: 3487, base: 2987, width: 500, at, closed: true }, { baseDay: bd }).join(" | "));
+          return out;
+        });
+        for (const [why, words] of Object.entries(sc)) {
+          const bad = words.filter((w) => /\btoday\b|\bthe day\b/i.test(w));
+          ck(`${why === "known" ? "known limits" : why.startsWith("the chip") ? why : `the reason '${why}'`}, for 20 Nov's session before Tokyo opens and 27 Nov's on a Saturday: no "today" or "the day" in "${words[0].slice(0, 160)}…"`, words.length === 2 && bad.length === 0, bad);
+        }
+        ck("every reason's words read for another session: no page errors", errs.length === 0, errs); await ctx.close();
       }
       // the label naming another session's day widens nothing: against the page without the line, at the narrowest
       // computers' label column (1179x540 one-screen, 1280x720) and on the narrowest phones (320 px, the classic layout
