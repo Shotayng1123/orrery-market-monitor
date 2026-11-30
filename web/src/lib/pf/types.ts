@@ -202,6 +202,10 @@ export interface PfStore {
   orderByRequest(account: string, requestId: string): Promise<{ bookId: string; order: OrderRow } | null>;
   /** places an order, once: a request id that has placed one hands that order back and writes nothing */
   orderPlace(account: string, id: string, order: NewOrder): Promise<OrderRow>;
+  /** places an order as orderPlace does, but only while the book's working orders in the order's name come to
+   *  `working` signed shares (a buy or a cover +, a sale or a short −), the figure the ceiling was checked against
+   *  (P-2.5 F3); else it places nothing and answers { changed: true }. A request id that has placed one hands it back. */
+  orderPlaceWithin(account: string, id: string, order: NewOrder, working: number): Promise<OrderRow | { changed: true }>;
   /** the book's orders, newest first */
   orders(account: string, id: string): Promise<OrderRow[]>;
   order(account: string, id: string, n: number): Promise<{ order: OrderRow; events: OrderEvent[] } | null>;
