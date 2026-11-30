@@ -4332,6 +4332,11 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const leaks = [e1, e2, e3, e4].filter((x) => /crumb|yahoo|url|pf_order_log|constraint|thrown|relation/i.test(JSON.stringify(x.body)));
     ck(`P22-F2b: a quote reader that throws with its request's address, a database error that names a private table and a thrown string each answer 500 with fixed words ("${W.SERVER_FAULT}"), never the thrown message (${leaks.length} leaked); a store's own refusal keeps its words and its status ("${e5.body.error}", ${e5.status})`,
       typeof W.SERVER_FAULT === "string" && W.SERVER_FAULT.length > 20 && [e1, e2, e3, e4].every((x) => x.status === 500 && x.body.error === W.SERVER_FAULT) && leaks.length === 0 && e5.status === 404 && e5.body.error === pfWords.NO_ORDER, { e1: e1.body, e2: e2.body, e3: e3.body, e4: e4.body, e5: e5.body });
+
+    // ---- the page: its words for a server of before, and where the line is drawn ----
+    const ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8"), ordersTsx = readText(new URL("../web/src/components/pf/Orders.tsx", import.meta.url), "utf8");
+    ck(`a server of before this step sends no line, and the ticket then says so ("${W.FILL_NOT_ON_SERVER}"); ORDERS and an order's own page draw the server's sentence for a working order whose market is shut`,
+      typeof W.FILL_NOT_ON_SERVER === "string" && /not on the Monitor's server yet/.test(W.FILL_NOT_ON_SERVER) && /FILL_NOT_ON_SERVER/.test(ticketTsx) && /id="pf-t-fill"/.test(ticketTsx) && /id="pf-orders-markets"/.test(ordersTsx) && /id="pf-o-fill"/.test(ordersTsx));
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
