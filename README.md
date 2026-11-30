@@ -504,8 +504,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   since it goes Back and Forward between tabs (150 to 154 s as every account's
   frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
   88 s as slice 11's new suite, before it opened the frame for both kinds of account), P-2.2's, `pf-orders`, 70 to
-  73 s, P-2.3a's, `pf-sessions`, 136 to 138 s, and P-2.4a's, `pf-volume`, 53 to 57 s (three runs as installed beside other
-  work on the machine; 58 s on whole px); the whole run of P-2.1's 55 suites and 3,319 checks,
+  73 s, P-2.3a's, `pf-sessions`, 136 to 138 s, and P-2.4a's, `pf-volume`, 57 to 65 s with its 7 more checks (three runs as installed beside other
+  work on the machine; 64 s on whole px); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
