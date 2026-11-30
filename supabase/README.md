@@ -612,13 +612,32 @@ tables, and the orders' two.
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
   the table gets a policy that lets a row through only inside a transaction in which one of the two functions has
   said so (`monitor.bars`), so `pf_selftest`'s look through the policies alone sees none of the bars; a refusal of
-  any part stops the whole file. `pf_selftest` counts them without a change: **9 tables, 20 functions**, and
-  deploy-server's last step prints those counts. The file also bounds an order's own rate where an order carries one
+  any part stops the whole file. `pf_selftest` counts them without a change: **9 tables, 20 functions** after this
+  file (deploy-server's last step prints the counts as they stand). The file also bounds an order's own rate where an order carries one
   (`pf_order_log.sized.rate`, 5 to 20) and replaces no function and alters no column of an earlier file: the server
   of before it places, lists and cancels orders on this database as it did, and its orders, which carry no rate, are
   read at the default, 20%. `sim/sql/pf-bars.test.cjs` applies the three files on PGlite three ways and compares 11
   calls through the engine and the reader with lists in memory; `sim/logic.test.ts` section [AV] checks the rules
   (the plan's X-3, X-6 and V-37), the reader, the routes and the file's text.
+- **One-minute bars** (`20261130000002_pf_bars_1m.sql`, P-2.4b, 30 Nov 2026). `pf_bars_1m` holds one row per name
+  and minute, as the source gave it (open, high, low, close, volume, the source, when the server made the read, when
+  the row was stored): market data only, with no account, no portfolio and no order in it. Row level security is on
+  and no API role holds a privilege on it, the server's own included. The only door is `pf_minbars_put` (adds a
+  name's bars and says which minutes it added; a minute that is held is left as it is), `pf_minbars_get` (one name's
+  bars over a span) and `pf_minbars_prune` (removes the bars whose own minute is more than 30 days old and returns
+  nothing, not a count), which the server's role may call and nobody else; none takes an account and none lists the
+  names held. `_shared/pfstore.ts` is the one file that names them. A row is never changed; it is removed only inside
+  the prune and only past 30 days (the table's own trigger reads the row's minute), and a TRUNCATE is refused, on
+  this table and, from this file on, on `pf_bars_daily`, to the database's owner too. The nightly `daily?job=prune`
+  calls the prune, after the older tables, and puts nothing of it into its own line; where it fails the job fails with
+  "the paper book's one-minute bars could not be pruned (the older tables were)", words of its own and no count. The second wall follows the store as the daily bars' does, with a setting
+  of its own (`monitor.minbars`). `pf_selftest` counts them without a change: **10 tables, 23 functions** after this
+  file (10 policies where the second wall is in force). The file replaces no function and alters no column of an
+  earlier file; its one addition to an earlier table is the TRUNCATE trigger on `pf_bars_daily`, which uses that
+  table's own guard function. Whether the hosted database lets this file add that trigger has not been tried there:
+  on PGlite it is added by a superuser and by a role of the hosted kind that owns the table, and if it were refused
+  the file would stop whole, before any function is deployed. `sim/sql/pf-bars-1m.test.cjs` applies the four files
+  on PGlite three ways.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

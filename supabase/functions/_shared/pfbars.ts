@@ -40,6 +40,20 @@ export interface BarsDb {
   /** adds bars as fetched; a day that is held is left as it is; how many were added */
   put(symbol: string, source: string, rows: FetchedBar[]): Promise<number>;
 }
+/** A one-minute bar as fetched (P-2.4b): its minute's start in seconds since 1970, and what the source gave (none kept
+ *  as null). Stored, it also says its source and when the server made the read that brought it. */
+export interface MinBar { t: number; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null }
+export interface StoredMinBar extends MinBar { source: string; at: string }
+/** The stored one-minute bars of one name: the database's three functions on the server (./pfstore.ts sqlMinBars), a
+ *  list in the checks. */
+export interface MinBarsDb {
+  /** adds bars as fetched, with the moment of their read; a minute that is held is left as it is; the minutes added */
+  put(symbol: string, source: string, readAt: string, rows: MinBar[]): Promise<number[]>;
+  /** the name's bars from a moment up to, not including, another, oldest first */
+  get(symbol: string, from: string, to: string): Promise<StoredMinBar[]>;
+  /** removes the bars whose own minute is more than 30 days old; hands nothing back */
+  prune(): Promise<void>;
+}
 export type ReadChart = (symbol: string, range: string, interval: string) => Promise<ChartSeries>;
 /** What a read hands the route: the bars before the feed's newest, that newest bar's day where the source was asked,
  *  and `keep`, which stores what was read for a name not held yet (called once an order in it is accepted). */

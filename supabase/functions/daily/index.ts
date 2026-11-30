@@ -4,7 +4,7 @@
 //   calendar  ForexFactory week feed(s) -> econ_events
 //   news      RSS feeds -> news_items with rule-based categories
 //   fred      Fed funds target (DFEDTARU) -> policy_rates
-//   prune     old intraday bars, login attempts, job runs, news
+//   prune     old intraday bars, login attempts, job runs, news; the paper book's one-minute bars over 30 days old
 import { chunk, db, logRun, selectAll, sourceErr, sourceOk, type InstrumentRow } from "../_shared/db.ts";
 import { fetchJson, fetchText, isCron, json } from "../_shared/http.ts";
 import { localDate, marketById, marketState, partsIn } from "../_shared/sessions.ts";
@@ -20,6 +20,7 @@ import { loadUniverse, scanNewsAlerts, tagHeadline } from "../_shared/newsalerts
 import { fetchNasdaq100 } from "../_shared/constituents.ts";
 import { RELAY_JOBS, type RelayJob } from "../_shared/relay.ts";
 import { relayOn } from "../_shared/relaystore.ts";
+import { sqlMinBars } from "../_shared/pfstore.ts";
 
 Deno.serve(async (req) => {
   if (!isCron(req)) return json(req, { error: "forbidden" }, 403);
@@ -504,6 +505,7 @@ function csvLine(line: string): string[] {
 }
 
 // ---------- prune ----------
+const PF_PRUNE_FAILED = "the paper book's one-minute bars could not be pruned (the older tables were)";
 async function prune(): Promise<string> {
   const ago = (days: number) => new Date(Date.now() - days * 86400e3).toISOString();
   const r1 = await db.from("bars_intraday").delete({ count: "exact" }).lt("t", ago(3));
@@ -513,5 +515,10 @@ async function prune(): Promise<string> {
   const r3 = await db.from("job_runs").delete({ count: "exact" }).lt("at", ago(30));
   const r4 = await db.from("news_items").delete({ count: "exact" }).lt("published_at", ago(90));
   for (const r of [r1, r5, r6, r2, r3, r4]) if (r.error) throw new Error(r.error.message);
+  // The paper book's one-minute bars over 30 days old (P-2.4b; the plan's l.1431), through the store's own door: this
+  // file names no table of the paper book. Nothing of it goes into this job's line, not even a count (how many bars
+  // are held follows how many names are worked); where it cannot be done the job says so in words of its own, never
+  // in the database's.
+  await sqlMinBars((fn, args) => db.rpc(fn, args)).prune().catch(() => { throw new Error(PF_PRUNE_FAILED); });
   return `1m bars ${r1.count ?? 0}, 15m bars ${r6.count ?? 0}, hourly bars ${r5.count ?? 0}, attempts ${r2.count ?? 0}, runs ${r3.count ?? 0}, news ${r4.count ?? 0}`;
 }

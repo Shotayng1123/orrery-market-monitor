@@ -768,7 +768,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
   and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
   database and against lists in memory, with a made-up source, every answer compared; the same as a role that may
-  make roles and as one that may not).
+  make roles and as one that may not); and its one-minute bars (`pf-bars-1m.test.cjs`, P-2.4b: the migration applied
+  after the daily bars', twice, one statement, adding to what was there and changing none of it; its table holds
+  market data only; no API role reaches a row in any of ten ways, the server's own included; a minute is stored once
+  and never changed; the prune removes the bars over 30 days old by their own minute and nothing else, and a bar
+  inside 30 days cannot be removed even by the database's owner; a TRUNCATE refused on both bars tables;
+  `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
+  database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1261,7 +1267,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
   after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
   its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
-  One-minute bars for working orders are the next step's (P-2.4b), with the fills that read them.
+  **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
+  for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
+  as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,
+  no portfolio, no order. A minute that is held is never written again, so the stored bar is the record whatever the
+  source says of that minute later; a row is never changed, and it is removed only by the nightly prune
+  (`daily?job=prune`, which says nothing of it in its own line), once its own minute is more than 30 days old. A
+  TRUNCATE is refused on it and, from this file on, on `pf_bars_daily`. Nothing fills yet.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
   again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in
