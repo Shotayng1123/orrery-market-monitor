@@ -6468,6 +6468,13 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       /const notSize = !!inst && value\.trim\(\) !== "" && typedNotSize\(way, num\);/.test(ticketTsx) && /const sized = !notSize && inst/.test(ticketTsx) && /over = notSize \? \[NOT_A_SIZE\]/.test(ticketTsx) && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticketTsx));
   }
 
+  console.log("\n[BF] K0 of P-2.6 (30 Nov 2026; the ledger's K-F1): the paper book's settings list states the spread's six bands as the plan's V-1 does (C/portfolio-plan.md l.1208), the last with its bound");
+  {
+    const want = "USD 200m and above 2 bp · 50–200m 4 bp · 10–50m 8 bp · 2–10m 20 bp · 0.5–2m 50 bp · below 0.5m 100 bp";
+    const copies = ["../supabase/functions/_shared/pf/presets.ts", "../web/src/lib/pf/presets.ts"].map((f) => readText(new URL(f, import.meta.url), "utf8"));
+    ck(`both copies of presets.ts give spread_tiers the plan's six bands ("${want}"), and neither drops the last band's bound ("· below 100 bp")`, copies.every((t) => t.includes(want) && !t.includes("· below 100 bp")), { found: copies.map((t) => /0\.5–2m 50 bp · below[^;"]*/.exec(t)?.[0] ?? "–") });
+  }
+
   console.log("\n[IX] IDX-1a-1, Yahoo's 429s counted in each list job's own run, the public log of stats-topix in fixed words, and a list's count and date in index_stats (30 Nov 2026): the reads count a 429 where it is answered and are otherwise the same, byte for byte; each job passes one tally to every read and ends its detail with it; a failure after a 429 is said in fixed words; stats_deno prints no error's message; `members` is the rows of constituents for the list");
   {
     // the reads, on a stand-in fetch (no request leaves the machine): a namespace import, so that on a tree without the
