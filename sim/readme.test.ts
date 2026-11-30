@@ -8,7 +8,7 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
-import { readFileSync as readText } from "node:fs";
+import { existsSync, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 
@@ -395,6 +395,25 @@ console.log("\n[BC] P-2.5 F2 (30 Nov 2026): what the READMEs say of a session's 
   const secs = Number(/^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "0") / 1000;
   ck(`P24b-N3: README.md says the ticket answers a slow read when its ${secs} seconds are up (not "at once") and that SEND is refused as for a read that failed (not "in the same words": its words are noOrderWords', not the line's)`,
     !/answers at once with its print/.test(main) && !/SEND is refused in the same words/.test(main) && main.includes(`the ticket answers when its ${secs} seconds are up with its print and its size`) && /SEND is refused as for a read that failed/.test(main) && /its daily bars could not be read/.test(adtv) && /the name's daily bars could not be read\)/.test(adtv));
+}
+
+console.log("\n[BD] P-2.5 F3 (30 Nov 2026): what README.md and Help say of the ceiling on an order's size (PM A's A5), as P-2.5 gamma's two checks measured it");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md"), help = flatOf("../web/src/components/Help.tsx"), checks = flatOf("../supabase/functions/_shared/pf/checks.ts");
+  // G1: a refused SEND stores the session's figure (volumeOf runs before the blocks; sim/logic.test.ts [BD] measures it)
+  ck(`README.md does not say a refused SEND "places and stores nothing (no order, no bar)"; it says it places nothing and stores no order and no bar, the session's figure being stored as by any look`,
+    !/places and stores nothing \(no order, no bar\)/.test(main) && /it places nothing and stores no order and no bar \(the session's figure is stored as by any look\)/.test(main));
+  // B-1: the long limits bind a buy that leaves the position long, the short limits a short that leaves it short (A5, points 1 and 4)
+  ck(`README.md says which limit binds by what the order leaves ("One name, long" where a buy leaves it long, "One name, short" where a short leaves it short), and that an order that brings the position nearer zero meets neither block`,
+    !/"One name, long" \(a buy\)/.test(main) && /may not be above "One name, long" where a buy leaves it long, or "One name, short" where a short leaves it short/.test(main) && /A buy that leaves the position short or at zero, or a short that leaves it long or at zero, brings it nearer zero and meets neither block/.test(main) && /long = i\.side === "buy"/.test(checks) && /if \(long \? after <= 0 : after >= 0\) return out;/.test(checks));
+  // G3: two SENDs at the same moment are checked one after the other (the database's own check)
+  const mig = existsSync(new URL("../supabase/migrations/20261130000004_pf_order_within.sql", import.meta.url));
+  ck(`README.md says two SENDs at the same moment are checked one after the other, by the database's own check (the file is there: ${mig}); supabase/README.md describes the file`,
+    mig && /Two SENDs at the same moment \(two tickets\) are checked one after the other: the database places an order only while the book's working orders in the name are those it was checked against \(migration `20261130000004_pf_order_within\.sql`\)/.test(main) && /\*\*The ceiling held at the moment of placing\*\* \(`20261130000004_pf_order_within\.sql`/.test(sup) && /\*\*26 functions\*\* after this file/.test(sup));
+  // G2: Help names the case in which the one-name check is not made (checks.ts: no value in the book's currency, no block)
+  ck(`Help's Order ticket row names the case in which the One name limit is not checked, as README.md's "Not known" does and as checks.ts does it`,
+    /Where the name's currency is not the book's and no USD\/JPY rate is held, the One name limit is not checked\./.test(help) && /where the name's currency is not the book's and no USD\/JPY rate is held, the one-name check is not made/.test(main) && /if \(one1 && value != null && i\.capital > 0\)/.test(checks));
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

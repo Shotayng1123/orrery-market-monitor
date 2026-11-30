@@ -6,14 +6,17 @@
 //   ONE NAME (A5, point 1). The position in the name after a full fill of this order and of the book's other working
 //     orders in it (each signed: a buy or a cover adds shares, a sale or a short takes them away; nothing fills yet, so
 //     no position is held), at the sizing price, in % of capital, may not be above the book's "One name, long" setting
-//     where it is long, or "One name, short" where it is short (presets.ts: 10% and 5% in the two equity long/short
-//     starts, 5% and 3% in Global macro). Capital is the starting NAV until the ladder can move it (A5, "Not known").
+//     where a buy leaves it long, or "One name, short" where a short leaves it short (presets.ts: 10% and 5% in the two
+//     equity long/short starts, 5% and 3% in Global macro). Capital is the starting NAV until the ladder can move it
+//     (A5, "Not known").
 //   DAYS TO EXIT (A5, point 2). That position's shares ÷ (20% × the session's avg daily volume (60d)), compared
 //     unrounded, may not be above the book's "Days to exit" setting for its side (the equity starts: "Days to exit a
 //     long at 20% of avg daily volume (60d)", 5, and "Days to exit a short", 3; Global macro: "Days to exit one
 //     position at 20% of avg daily volume (60d)", 5, for both). It uses the owner's 20%, not the order's own rate.
 //   WHICH ORDERS (A5, point 4). Both bind an order that adds to a position, a buy or a short; a sale or a cover is bound
-//     by "no order crosses zero" (size.ts), not here.
+//     by "no order crosses zero" (size.ts), not here. A buy is checked only where the position after it is long, against
+//     the long limits; a short only where it is short, against the short limits (A5, point 1: "One name, long" for a
+//     buy, "One name, short" for a short); one that leaves the position on the other side or at zero adds to none.
 //   NOT A SIZE (A5, point 5). A size that is not a whole number of shares from 1 to 9,007,199,254,740,991 (the largest
 //     whole number a JavaScript number holds exactly: the engineer's bound, said as such) is refused before any check.
 //   THE WORDS. A block's sentence is A5's, in the designer's form (design l.876): "One name, long: limit 10.0% of capital
@@ -78,8 +81,11 @@ export const isSize = (qty: number): boolean => Number.isSafeInteger(qty) && qty
 export function sizeBlocks(i: CheckIn): string[] {
   if (!isSize(i.qty)) return [NOT_A_SIZE];
   if (i.side !== "buy" && i.side !== "short") return [];
-  const after = i.working + SIGN[i.side] * i.qty, long = after > 0, out: string[] = [];
-  if (after === 0) return out;
+  // the long limits bind a buy and the short limits a short, each only where the order adds to a position (A5, points 1
+  // and 4): a buy that leaves the position short or at zero, or a short that leaves it long or at zero, brings it nearer
+  // zero (P-2.5 gamma's fix round: a buy of 100 against working shorts of 3,000,000 was refused on "One name, short")
+  const after = i.working + SIGN[i.side] * i.qty, long = i.side === "buy", out: string[] = [];
+  if (long ? after <= 0 : after >= 0) return out;
   const one1 = long ? i.limits.oneLong : i.limits.oneShort, exit = long ? i.limits.exitLong : i.limits.exitShort;
   // one name: the position after, at the sizing price, in the book's currency, over capital
   const value = i.price != null && i.price > 0 ? convert(Math.abs(after) * i.price, i.ccy, i.base, i.usdjpy) : null;

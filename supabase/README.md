@@ -672,6 +672,18 @@ tables, and the orders' two.
   functions** after this file (11 policies where the second wall is in force). The file replaces no function and
   alters no column or table of an earlier file. `sim/sql/pf-session-facts.test.cjs` applies the five files on PGlite
   three ways; `sim/logic.test.ts` section [BB] checks the file's text, the door and the walls' look.
+- **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`, P-2.5 F3, 30 Nov 2026).
+  `pf_order_place_within(p_account, p_id, p_order, p_working)` places an order only while the book's working orders in
+  the order's name, summed signed (a buy or a cover adds shares, a sale or a short takes them away), come to
+  `p_working`, the figure the server checked PM A's A5 ceiling against; under `pf_order_place`'s own two locks (one
+  placing at a time per account, one write to a portfolio at a time). Where the sum differs it places nothing and hands
+  back `{"changed": true}`, and the server reads the orders and checks again; else, or where the ticket's request id has
+  placed an order already, it calls `pf_order_place`, unchanged. The server's role may call it and nobody else; it
+  follows the store's second wall as the orders' functions do. `pf_selftest` counts it without a change: **26
+  functions** after this file. The file replaces no function and alters no column or table of an earlier file, so the
+  server of before answers on it as it did; the server's store file falls back to `pf_order_place` where the function is
+  missing (a database without the file). `sim/sql/pf-order-within.test.cjs` applies the six files on PGlite three ways;
+  `sim/logic.test.ts` section [BD] checks the file's text.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

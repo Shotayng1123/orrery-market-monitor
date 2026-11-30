@@ -41,7 +41,7 @@ export function memStore(deps: MemDeps): PfStore {
   const consentOf = (s: MemState, account: string): ConsentState => { const c = s.consents[account]; return { version: STATEMENT_VERSION, text: STATEMENT_TEXT, label: STATEMENT_LABEL, agreedAt: c && c.version === STATEMENT_VERSION ? c.agreedAt : null }; };
   const mine = (s: MemState, account: string, id: string): MemBook => { const b = s.books.find((x) => x.id === id && x.account === account); if (!b) throw refuse(NO_SUCH); return b; };
   const add = (_s: MemState, b: MemBook, r: Omit<SettingRow, "id" | "at">): void => { b.settings.push({ ...r, id: nextN(b.settings), at: iso() }); };
-  return {
+  const store: PfStore = {
     consent: (account) => Promise.resolve(consentOf(deps.load(), account)),
     consentAgree: (account, version) => {
       const s = deps.load();
@@ -158,6 +158,15 @@ export function memStore(deps: MemDeps): PfStore {
         return Promise.resolve(copy(ord(o)));
       } catch (e) { return Promise.reject(e); }
     },
+    // the ceiling held at the moment of placing, by the rules of supabase/migrations/20261130000004_pf_order_within.sql
+    orderPlaceWithin: (account, id, x: NewOrder, working) => {
+      try {
+        const s = deps.load(), b = mine(s, account, id);
+        const had = s.books.filter((k) => k.account === account).flatMap((k) => k.orders ?? []).some((o) => o.requestId === x.requestId);
+        const now = (b.orders ?? []).map(ord).filter((o) => o.symbol === x.symbol && o.state === "working").reduce((n, o) => n + (o.side === "buy" || o.side === "cover" ? o.qty : -o.qty), 0);
+        return had || now === working ? store.orderPlace(account, id, x) : Promise.resolve({ changed: true as const });
+      } catch (e) { return Promise.reject(e); }
+    },
     orders: (account, id) => { try { return Promise.resolve(copy([...(mine(deps.load(), account, id).orders ?? [])].sort((x, y) => y.id - x.id).map(ord))); } catch (e) { return Promise.reject(e); } },
     order: (account, id, n) => {
       try { const o = (mine(deps.load(), account, id).orders ?? []).find((x) => x.id === n); return Promise.resolve(o ? copy({ order: ord(o), events: o.events }) : null); } catch (e) { return Promise.reject(e); }
@@ -171,6 +180,7 @@ export function memStore(deps: MemDeps): PfStore {
       } catch (e) { return Promise.reject(e); }
     },
   };
+  return store;
 }
 
 /** The stored session figures without a database (P-2.5 F2): kept with the list (`facts`, by name, session and kind),

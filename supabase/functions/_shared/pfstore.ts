@@ -34,6 +34,15 @@ export function sqlStore(rpc: Rpc): PfStore {
     // orders (P-2.2; supabase/migrations/20261124000002_pf_orders.sql)
     orderByRequest: (account, requestId) => call<{ bookId: string; order: OrderRow } | null>("pf_order_request", { p_account: account, p_request: requestId }),
     orderPlace: (account, id, order) => call<OrderRow>("pf_order_place", { p_account: account, p_id: id, p_order: order }),
+    // the ceiling held at the moment of placing (P-2.5 F3; supabase/migrations/20261130000004_pf_order_within.sql). On a
+    // database without that file (the database is pushed before the functions, so only a test's or a local one) the
+    // function is missing, and the order is placed as before it, by pf_order_place
+    orderPlaceWithin: async (account, id, order, working) => {
+      const { data, error } = await rpc("pf_order_place_within", { p_account: account, p_id: id, p_order: order, p_working: working });
+      if (error && (error.code === "PGRST202" || error.code === "42883")) return call<OrderRow>("pf_order_place", { p_account: account, p_id: id, p_order: order });
+      if (error) { if (error.code === "P0001") throw new StoreRefusal(error.message, refusalStatus(error.message)); throw new Error(error.message); }
+      return data as OrderRow | { changed: true };
+    },
     orders: (account, id) => call<OrderRow[]>("pf_order_list", { p_account: account, p_id: id }),
     order: (account, id, n) => call<{ order: OrderRow; events: OrderEvent[] } | null>("pf_order_get", { p_account: account, p_id: id, p_n: n }),
     orderCancel: (account, id, n) => call<OrderRow>("pf_order_cancel", { p_account: account, p_id: id, p_n: n }),

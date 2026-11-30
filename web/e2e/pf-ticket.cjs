@@ -245,6 +245,24 @@ const fit = (p) => p.evaluate(() => {
         st.block === null && st.send === true && /^Not sent: One name, long: limit 10\.0% of capital/.test(msg ?? "") && /Nothing was placed\.$/.test(msg ?? "") && n1 === n0 && errs.length === 0, { st, msg, n0, n1, errs });
     } catch (e) { ck("the server of before ran to its end", false, String(e).slice(0, 400)); }
     await ctx.close();
+    // a buy against a larger working short (A5, points 1 and 4; P-2.5 gamma's fix round, the pages verifier's B-1): the
+    // working short is a short of 100 placed here, then made 3,000,000 in the stand-in's list (what the server of before
+    // the ceiling accepts). A buy of 100 brings the position nearer zero: no block, SEND can be pressed and places it
+    {
+      const { ctx, p, errs } = await open(b);
+      try {
+        await go(p, `portfolio/${ID(1)}/ticket?s=7203.T&side=short`, '.pf-ticket-form[data-asked="7203.T"]');
+        await size(p, "shares", "100"); await p.click("#pf-t-send"); await p.waitForSelector("#pf-t-done", { timeout: 15000 });
+        await p.evaluate((id) => { const s = JSON.parse(localStorage.getItem("om_mock_pf")); const o = s.books.find((x) => x.id === id).orders.find((x) => x.side === "short"); o.qty = 3000000; localStorage.setItem("om_mock_pf", JSON.stringify(s)); }, ID(1));
+        await go(p, `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, '.pf-ticket-form[data-asked="7203.T"]');
+        await size(p, "shares", "100"); const small = await state(p);
+        await size(p, "shares", "2000000"); const mid = await state(p), n0 = await orders(p);
+        await size(p, "shares", "100"); await p.click("#pf-t-send"); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); const n1 = await orders(p);
+        ck(`with a working short of 3,000,000 sh of 7203.T, a buy of 100 sh draws no block (${JSON.stringify(small.block)}) and SEND can be pressed (${small.send}); a buy of 2,000,000 neither (${JSON.stringify(mid.block)}, ${mid.send}); SEND places the buy of 100 (${n1 - n0})`,
+          small.block === null && small.send === true && mid.block === null && mid.send === true && n1 === n0 + 1 && errs.length === 0, { small, mid, n0, n1, errs });
+      } catch (e) { ck("a buy against a larger working short ran to its end", false, String(e).slice(0, 400)); }
+      await ctx.close();
+    }
   }
 
   await b.close();
