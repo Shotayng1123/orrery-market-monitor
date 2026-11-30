@@ -40,6 +40,11 @@
 //       with the frame on under it from the first drawing
 //  [10] a chart drawn just under the frame's foot (a row of MARKETS opened at the screen's lower edge) asks for its
 //       history at once, as it does under a window's foot: it is near the box the page scrolls in
+//  [11] a 320-px phone (320 x 568), WATCHLIST, in the frame and in a browser's tab: no section head's grey words reach
+//       past the head's box (IN RESEARCH's "pieces that mention my names" did, by 6 px as installed and by 24 px on
+//       whole px, where its last letter lay beside the screen: out of reach in the frame, and in a tab the whole page
+//       was laid out 328 px wide), the heads that fitted are drawn as they were, and nothing of the page lies beside
+//       the screen
 // Run from web/:  node e2e/run.cjs phone-frame   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
@@ -52,10 +57,10 @@ const near = (a, b, d = 1) => Math.abs(a - b) <= d;
 const OUT = { om_paper: "0" }, PREVIEW = { om_paper: "preview" };
 
 /** A page. `home`: opened from the Home Screen; `ls`: storage set before the page loads (the account, OUT or PREVIEW,
- *  and what else a case needs); `phone`: false for a computer; `person`: not a browser driven by a program, so that
+ *  and what else a case needs); `phone`: false for a computer; `vp`: a phone's screen other than 393 x 852; `person`: not a browser driven by a program, so that
  *  the opening plays (e2e/opening.cjs), and the page is handed over as soon as `sel` is drawn, while it plays. */
-async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle", person = false } = {}) {
-  const ctx = await b.newContext(phone ? { ...devices["iPhone 15 Pro"], viewport: { width: 393, height: 852 }, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle", person = false, vp = { width: 393, height: 852 } } = {}) {
+  const ctx = await b.newContext(phone ? { ...devices["iPhone 15 Pro"], viewport: vp, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await ctx.addInitScript(([now, ls, home, person]) => {
     try { localStorage.setItem("om_mock_now", now); localStorage.setItem("om_a2hs_hide", "1"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {}
     if (person) Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false });
@@ -543,6 +548,38 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     const t = await tile(), s1 = await state(p);
     ck(`${who}: "${row.name}" at ${Math.round(row.top)}-${Math.round(row.bottom)} over the frame's foot ${Math.round(s0.sBottom)}, opened: its chart's tile ${Math.round(t.top)}-${Math.round(t.bottom)}, wholly under the foot, is drawn without being scrolled to (${t.drawn ? "the chart" : `"${t.words}"`}); the frame did not move (${Math.round(s1.top)})`,
       s0.on && row.top < s0.sBottom && t.open && t.top >= s0.sBottom && t.drawn && near(s1.top, s0.top) && s1.winY === 0 && !errs.length, { row, t, s0: { on: s0.on, top: s0.top, sBottom: s0.sBottom }, errs });
+    await ctx.close();
+  }
+
+  console.log("\n[11] a 320-px phone: no section head wider than its box, nothing of the page beside the screen");
+  for (const [where, home] of [["the Home Screen app's frame", true], ["a browser's tab", false]]) {
+    const { ctx, p, errs } = await open(b, { hash: "watch", sel: ".mp-row.tap", home, vp: { width: 320, height: 568 } });
+    await p.waitForFunction(() => !document.querySelector("[data-nav-wait]"), null, { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(600);
+    // every head of the tab: its box, its title, its grey words (their box, the right edge of their letters, the
+    // number of lines they take), and how far anything of it reaches past the head's right edge
+    const heads = await p.evaluate(() => [...document.querySelectorAll(".mp-sec > h2")].map((h) => {
+      const hr = h.getBoundingClientRect(), t = h.children[0], a = h.querySelector(":scope > .aux"), ink = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g; };
+      const rights = [...h.children].flatMap((k) => [k.getBoundingClientRect().right, ink(k).getBoundingClientRect().right]);
+      const lines = (e) => new Set([...ink(e).getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size;
+      return { t: t?.textContent ?? "", h: hr.height, left: hr.left, right: hr.right, over: Math.max(hr.right, ...rights) - hr.right, tw: t ? t.getBoundingClientRect().width : null, th: t ? t.getBoundingClientRect().height : null, tLines: t ? lines(t) : 0,
+        aux: a ? { text: a.textContent, left: a.getBoundingClientRect().left, right: a.getBoundingClientRect().right, lines: lines(a) } : null };
+    }));
+    const st = await state(p), res = heads.find((h) => /^in research$/i.test(h.t)), others = heads.filter((h) => h !== res && h.aux && h.aux.text);
+    const worst = heads.reduce((m, h) => (h.over > m.over ? h : m), heads[0]);
+    ck(`${where}, WATCHLIST (frame ${st.on ? "on" : "off"}): none of the ${heads.length} heads has words past its right edge (the furthest: "${worst?.t}" by ${Math.round((worst?.over ?? 0) * 10) / 10} px)`, st.on === home && heads.length >= 5 && !!res && heads.every((h) => h.over <= 0.5) && !errs.length, { on: st.on, heads: heads.filter((h) => h.over > 0.5), n: heads.length, errs });
+    // IN RESEARCH's grey words give way only after the title has: the title at its longest word, the words broken
+    // inside what is left, right-aligned to the head's edge, and the head no taller than the title's two lines
+    ck(`IN RESEARCH: the title on ${res?.tLines} lines (${Math.round((res?.tw ?? 0) * 10) / 10} px wide), "${res?.aux?.text}" on ${res?.aux?.lines} beside it (${Math.round(res?.aux?.left ?? 0)}-${Math.round(res?.aux?.right ?? 0)} of a head ending at ${Math.round(res?.right ?? 0)}), the head ${Math.round((res?.h ?? 0) * 10) / 10} px tall, as tall as its title (${Math.round((res?.th ?? 0) * 10) / 10})`,
+      !!res && res.tLines === 2 && res.aux.lines === 2 && near(res.aux.right, res.right, 0.5) && res.aux.left >= res.left + res.tw + 9.5 && res.h <= res.th + 0.5, res);
+    // the heads whose words fitted are as they were: the grey words whole on one line
+    ck(`the other ${others.length} heads with grey words keep them on one line (${others.map((h) => `"${h.aux.text}" ${h.aux.lines}`).join(", ")})`, others.length >= 3 && others.every((h) => h.aux.lines === 1 && h.over <= 0.5), others);
+    // at the page's end, where the head is: nothing of the page beside the screen, and a sideways wheel moves nothing
+    if (home) await scrollFrame(p, "end"); else await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await frames(p); await p.mouse.move(160, 300); await p.mouse.wheel(40, 0); await p.waitForTimeout(350);
+    const w = await p.evaluate(() => { const s = document.getElementById("pscroll"), on = document.documentElement.classList.contains("pframe"), n = document.getElementById("pnav").getBoundingClientRect();
+      return { iw: innerWidth, ih: innerHeight, docW: document.documentElement.scrollWidth, x: window.scrollX, vv: [visualViewport.width, visualViewport.offsetLeft], frame: on ? { cw: s.clientWidth, sw: s.scrollWidth, x: s.scrollLeft } : null, bar: [n.left, n.right, n.bottom] }; });
+    ck(`at WATCHLIST's end the page is the screen's width (the window ${w.iw} x ${w.ih}, the document ${w.docW} wide${w.frame ? `, the frame's content ${w.frame.sw} in ${w.frame.cw}` : ""}), a sideways wheel moves nothing (${w.frame ? w.frame.x : w.x}), and the bar is the screen's (${Math.round(w.bar[0])}-${Math.round(w.bar[1])}, foot ${Math.round(w.bar[2])})`,
+      w.iw === 320 && w.ih === 568 && w.docW === 320 && w.x === 0 && w.vv[1] === 0 && (!w.frame || (w.frame.sw === w.frame.cw && w.frame.x === 0)) && near(w.bar[0], 0) && near(w.bar[1], 320) && near(w.bar[2], 568), w);
     await ctx.close();
   }
 
