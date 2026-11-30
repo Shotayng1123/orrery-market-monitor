@@ -432,6 +432,16 @@ console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIS
   const helpOk = help.includes("On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis") && help.includes("The classic layout on a phone shows no chip.") && !/not yet in the one-screen one/.test(help);
   ck(`L-3c: the README's WATCHLIST paragraph names where the page check requires the chip (${shownAt.join("; ")}) and where it has no room, as measured, says the name gives way in the one-screen layout only and the classic phone layout draws none (${words}); the code has RowLimit's three forms (${forms}) and the ellipsis on the one-screen line alone (${ellipsis}); Help says the same (${helpOk})`,
     sizes && words && forms && ellipsis && helpOk, { shownAt, words, forms, ellipsis, helpOk, para: para.slice(0, 200) });
+  // The page verifier's L3c-B1 and its words finding: under the price the phone's line leaves the chip 21.3 px, short of
+  // the 44 a phone's tap needs, so the chip there takes no tap of its own (a tap on it opens the stock page, whose chip
+  // has the card); and its short form is ▲ LIMIT or ▼ LIMIT by its side, never ▲ LIMIT alone. The README, Help, the
+  // suite's description of itself, RowLimit and the style sheet say and do the same.
+  const rowAt = chip.indexOf("export function RowLimit"), row = rowAt < 0 ? "" : chip.slice(rowAt);
+  const noTap = row !== "" && !/\btap=/.test(row) && !/\.mp-lim>\.badge\.lim\.tap/.test(css);
+  const phoneWords = para.includes("the short form, ▲ LIMIT or ▼ LIMIT, stands under the price") && para.includes("It takes no tap of its own") && !/a tap on it opens its card/.test(para)
+    && flat.includes("the short form under the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head with the chip")
+    && help.includes("as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card") && !/as ▲ LIMIT\./.test(help) && !/tap it on a phone\)/.test(help);
+  ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

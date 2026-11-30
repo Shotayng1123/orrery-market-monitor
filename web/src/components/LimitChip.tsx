@@ -1,7 +1,7 @@
 // The LIMIT UP / LIMIT DOWN chip (slice L-3; lib/limit.ts; the designer's limit-chip-design.md §2): the only filled
 // badge, its triangle drawn by the style sheet. Its card: the tooltip on a computer; in the phone layout, which has no
-// tooltip, a tap on the chip opens it in a sheet, as a source line's card is opened (components/PersonalUse.tsx
-// SourceLine). The classic phone layout draws no chip (views/Asset.tsx).
+// tooltip, a tap on the stock page's chip opens it in a sheet, as a source line's card is opened (components/PersonalUse.tsx
+// SourceLine); WATCHLIST's line there takes the tap itself (RowLimit below). The classic phone layout draws no chip (views/Asset.tsx).
 import { useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Sheet } from "./Sheet";
 import { PERSONAL_USE } from "../lib/labels";
@@ -70,9 +70,11 @@ export function LimitsLabel({ x, tap, children }: { x: ReturnType<typeof limitsL
  *  - `line` (the one-screen layout): the name, the symbol and the full form on one line over the cell, the name giving
  *    way with an ellipsis as in MOVERS and the symbol whole; the whole name in the cell's tooltip and on its page. The
  *    cell's own words stay under it, unseen, so that it keeps its size.
- *  - `phone` (WATCHLIST's line in the phone layout and the Home Screen frame): the short form, ▲ LIMIT, under the price,
- *    beside the line's signed move, inside the line's own height, where the line under the name leaves it room; a tap on
- *    it opens its card, as the stock page's does. */
+ *  - `phone` (WATCHLIST's line in the phone layout and the Home Screen frame): the short form, ▲ LIMIT or ▼ LIMIT, under
+ *    the price, beside the line's signed move, inside the line's own height, where the line under the name leaves it
+ *    room. It takes no tap of its own (the page verifier's L3c-B1): under the price the line leaves it 21.3 px, short of
+ *    the 44 px a phone's tap needs, and more would take the price's tap or the next line's; so a tap on it, as anywhere
+ *    on the line, opens the stock page, whose chip opens its card (A's spec §3.2: "or the opened row"). */
 export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: "after" | "line" | "phone"; name?: ReactNode; symbol?: string; onName?: { enter: (e: MouseEvent) => void; leave: () => void; click: () => void } }) {
   const box = useRef<HTMLSpanElement>(null), [fit, setFit] = useState<boolean | null>(null);
   useLayoutEffect(() => {
@@ -99,7 +101,7 @@ export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: 
     let live = true; void document.fonts?.ready.then(() => { if (live) measure(); });
     return () => { live = false; ro?.disconnect(); };
   }, [form, lim.side, lim.price, lim.at, lim.closed]);
-  const chip = <LimitChip lim={lim} baseDay={limBaseDay(lim)} short={form === "phone"} tap={form === "phone" && fit !== false} hidden={fit === false} />;
+  const chip = <LimitChip lim={lim} baseDay={limBaseDay(lim)} short={form === "phone"} hidden={fit === false} />;
   const state = fit === null ? "" : fit ? "yes" : "no";
   if (form === "line") return (
     <span ref={box} className={`wl1${fit === false ? " no" : ""}`} data-lim-fit={state}>

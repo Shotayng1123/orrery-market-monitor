@@ -73,8 +73,9 @@
 //       name's line in the one-screen layout, the name cut with an ellipsis and the symbol whole; where it does not fit,
 //       nothing of it seen or read; its card the stock page's but "since", the base by date, the whole name in the cell's
 //       tooltip. In the phone layout and the Home Screen frame at 390 and 320 px the short form under the price inside
-//       the line's own height, clear of the words under the name, every line as with the switch off, a tap on it that
-//       opens its card and a tap on the price that still opens the page; the classic layout as with the switch off.
+//       the line's own height, clear of the words under the name, every line as with the switch off, no tap of its own
+//       (L3c-B1: the line leaves it 21 px, short of 44): a tap on it, as on the price, opens the stock page, whose head
+//       has the chip and its card; the classic layout as with the switch off.
 //       [6c] the card by date before Tokyo opens; [6d] the next print off the limit removes it; NVDA and 1306.T never
 //   [5] the switch off (as on the live site for everyone outside the preview list): no chip, no Help paragraph, and no
 //       stand-in day in the local copy's figures; on, Help's paragraph with ストップ高 and ストップ安, the chip in the stock
@@ -540,7 +541,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
         const help = await p.evaluate(() => { const dt = [...document.querySelectorAll(".helpbox dt")].find((x) => x.textContent === "LIMIT UP · LIMIT DOWN"); return dt ? dt.nextElementSibling.textContent : null; });
         if (!on) ck(`off: no chip, no Help paragraph (${page.chips + wl.chips} chips, Help ${!!help}); the stand-in figures are the local copy's own (7203.T's page ${page.px}, its WATCHLIST row ${wl.last})`, page.chips + wl.chips === 0 && !help && wl.last === "3,121" && page.px !== "3,487", { page, wl, help });
-        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, of the latest session and naming its day when that is not today, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name", "On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis to make room (the whole name in the row's tooltip and on its page); in the layout made for phones it stands under the price as ▲ LIMIT. No row is taller for it and no figure moves: where a row has no room for it, it is not shown there, and the stock page has it.", "WATCHLIST keeps no such bars"].every((x) => help.includes(x)) && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && /KEY DATA's Daily limits line gives the limits of the latest Tokyo session[^.]*before that day's first trade, on a weekend or a holiday they are the last session's, and the line names its day[^.]*\./.test(help) && !/the day's limits|limits for the day/.test(help) && (help.match(/WATCHLIST/g) ?? []).length === 2, help);
+        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, of the latest session and naming its day when that is not today, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name", "On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis to make room (the whole name in the row's tooltip and on its page); in the layout made for phones it stands under the price as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card. No row is taller for it and no figure moves: where a row has no room for it, it is not shown there, and the stock page has it.", "Its card (hover over it, or on a phone tap it in its page's head)", "WATCHLIST keeps no such bars"].every((x) => help.includes(x)) && !help.includes("tap it on a phone)") && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && /KEY DATA's Daily limits line gives the limits of the latest Tokyo session[^.]*before that day's first trade, on a weekend or a holiday they are the last session's, and the line names its day[^.]*\./.test(help) && !/the day's limits|limits for the day/.test(help) && (help.match(/WATCHLIST/g) ?? []).length === 2, help);
         ck(`${on ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }
@@ -573,31 +574,40 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
       }
 
-      console.log("\n[6b] WATCHLIST in the phone layout and the Home Screen frame: the short form under the price, inside the line's own height, every line as with the switch off on the same answers, a tap on it opens its card and a tap on the price still opens the page; the classic layout as with the switch off");
+      console.log("\n[6b] WATCHLIST in the phone layout and the Home Screen frame: the short form under the price, inside the line's own height, every line as with the switch off on the same answers, no tap of its own: a tap on it, as on the price, opens the stock page; the classic layout as with the switch off");
       for (const [what, opts, home, q] of [["the phone layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, ""], ["the phone layout, 320x640", P320, false, ""], ["the Home Screen frame, 390x844", { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } }, true, ""], ["the Home Screen frame, 320x568", { ...devices["iPhone 13"], viewport: { width: 320, height: 568 } }, true, ""], ["the classic layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, "?phone=old"], ["the classic layout, 320x640", P320, false, "?phone=old"]]) {
         const classic = q !== "";
         const got = await Promise.all([true, false].map(async (sw) => {
           const { ctx, p, errs } = await open(b, opts, { on: sw, feed: !sw, home, hash: `${q}#watch` });
           await p.waitForSelector('.mp-row.starred, .panel[data-k="wl"] tbody tr', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
           const m = await p.evaluate(WL4).catch((e) => ({ error: String(e), rows: [] }));
-          let card = null, price = null;
+          let card = null, price = null, own = null;
           if (sw && !classic && m.rows.find((r) => r.sym === "7203.T")?.chip?.shown) {
-            await p.locator(".mp-row.starred.lim .badge.lim").tap({ timeout: 3000 }).catch(() => undefined); await p.waitForSelector("#lim-card", { timeout: 4000 }).catch(() => undefined);
-            card = await p.evaluate(() => { const s = document.getElementById("lim-card"); return s ? { text: s.textContent, hash: location.hash } : { hash: location.hash }; });
-            await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+            // the chip takes no tap of its own (L3c-B1: under the price the line leaves it 21 px, short of the 44 a tap
+            // needs): no tap's class, role, focus or reach; the line it stands on takes the tap, as tall as a tap needs
+            own = await p.evaluate(() => { const c = document.querySelector(".mp-row.starred.lim .badge.lim"), r = c?.closest(".mp-row"); if (!c || !r) return null; const a = getComputedStyle(c, "::after");
+              return { tap: c.classList.contains("tap"), role: c.getAttribute("role"), tab: c.getAttribute("tabindex"), reach: a.content !== "none" && a.position === "absolute", rowH: r.getBoundingClientRect().height, rowTap: r.getAttribute("role") === "button" }; });
+            // a tap on the chip opens the stock page, as a tap anywhere on the line does, and its head has the chip and its card
+            await p.evaluate(() => document.querySelector(".mp-row.starred.lim")?.scrollIntoView({ block: "center" }));
+            await p.locator(".mp-row.starred.lim .badge.lim").tap({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(600);
+            await p.waitForSelector(".mp-hero .badge.lim", { timeout: 5000 }).catch(() => undefined);
+            card = await p.evaluate(() => ({ hash: location.hash, sheet: !!document.getElementById("lim-card"), head: document.querySelector(".mp-hero .badge.lim")?.textContent ?? null }));
+            await p.evaluate(() => { location.hash = "#watch"; }); await p.waitForSelector(".mp-row.starred.lim .mp-px", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+            await p.evaluate(() => document.querySelector(".mp-row.starred.lim")?.scrollIntoView({ block: "center" }));
             await p.locator(".mp-row.starred.lim .mp-px").tap({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(600);
             price = await p.evaluate(() => location.hash);
           }
-          await ctx.close(); return { ...m, card, price, errs };
+          await ctx.close(); return { ...m, card, price, own, errs };
         }));
         const [on, off] = got, t = on.rows.find((r) => r.sym === "7203.T"), c = t?.chip;
         const moved = on.rows.filter((r, i) => { const o = off.rows[i]; return !o || r.sym !== o.sym || j(r.box) !== j(o.box) || r.cells.some((x, k) => x.some((v, n) => Math.abs(v - o.cells[k][n]) > 0.05)) || r.figs.some((f, k) => Math.abs(f[0] - o.figs[k][0]) > 0.05 || Math.abs(f[1] - o.figs[k][1]) > 0.05) || j(r.words) !== j(o.words); }).map((r) => r.sym);
         ck(`${what}: every line as with the switch off on the same answers (${moved.length} moved or other words${moved.length ? `: ${moved.join(", ")}` : ""}), the page ${on.docW} px wide (${off.docW} off)`, on.sw === true && off.sw === false && on.sent === "up" && on.rows.length >= 6 && on.rows.length === off.rows.length && moved.length === 0 && on.docW <= off.docW, { moved, err: on.error ?? off.error });
         if (classic) ck(`${what}: no chip (${on.chips}), as the classic layout's stock page has none`, on.chips === 0 && !c, { c });
         else {
-          const missing = on.card ? CARD.filter((x) => !x.startsWith("since") && !on.card.text.includes(x)) : ["no card"];
+          const missing = c?.title ? CARD.filter((x) => !x.startsWith("since") && !c.title.includes(x)) : ["no card"];
           ck(`${what}: the short form "${c?.text}" under the price (${c ? `${r1(c.y)} >= ${r1(t.pxB)}` : "–"}), inside the line's own height (${c ? `${r1(c.y + c.h)} <= ${r1(t.box[1] + t.box[3])}` : "–"}) and its card (${c?.inCell}), clear of the words under the name (${c?.clear}), the line ${t?.box?.[3]} px as without it`, !!c?.shown && c.text === "LIMIT" && c.y >= t.pxB - 0.5 && c.y + c.h <= t.box[1] + t.box[3] + 0.5 && c.inCell && c.clear, { c, t });
-          ck(`${what}: a tap on it opens its card, the stock page's but "since" (${missing.length} missing), ストップ高 in it, and the page stays (${on.card?.hash}); a tap on the price still opens the stock page (${on.price})`, !!on.card?.text && missing.length === 0 && on.card.text.includes("ストップ高") && on.card.hash === "#watch" && on.price === "#asset/7203.T", { card: on.card, missing, price: on.price });
+          ck(`${what}: the chip takes no tap of its own (tap ${on.own?.tap}, role ${on.own?.role}, focus ${on.own?.tab}, reach ${on.own?.reach}): its line takes it, ${r1(on.own?.rowH ?? 0)} px tall (44 or more); its card (its tooltip) the stock page's but "since" (${missing.length} missing), ストップ高 in it`, !!on.own && !on.own.tap && on.own.role === null && on.own.tab === null && !on.own.reach && on.own.rowTap && on.own.rowH >= 43.5 && missing.length === 0 && c.title.includes("ストップ高"), { own: on.own, missing });
+          ck(`${what}: a tap on the chip opens the stock page (${on.card?.hash}), no card on WATCHLIST (${on.card?.sheet}), the page's head with its chip ("${on.card?.head}"); a tap on the price opens the stock page (${on.price})`, on.card?.hash === "#asset/7203.T" && on.card.sheet === false && on.card.head === "LIMIT UP" && on.price === "#asset/7203.T", { card: on.card, price: on.price });
         }
         ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
       }

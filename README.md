@@ -219,8 +219,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   figure's place as with the switch off on the same answers within 0.05 px and every word the same, the chip after the
   symbol and inside its cell where it shows, the one-screen line with the name cut and the symbol whole, nothing of
   it seen where it does not fit; in the phone layout and the Home Screen frame at 390 and 320 px the short form under
-  the price inside the line's height, a tap on it that opens its card and a tap on the price that opens the page, the
-  classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
+  the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head
+  with the chip, the classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
   the limit; NVDA and 1306.T never; the switch off as on the live site, and Help's paragraph with it on), the
   stock page (chart marks, performance, statements; its NEWS of headlines and alerts, the document behind each
   statements column, big moves in their sign's colours, a move opened on the phone's chart, a tap on a phone chart,
@@ -1448,9 +1448,11 @@ stock page it opens has the chip. In the scrolling layout on a computer the full
 symbol's line, where the cell has room for it beside the whole name: the name never gives way there. In the one-screen
 layout the name, the symbol and the full form stand on one line over the cell, the name giving way with an ellipsis as
 in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026), the whole name in the cell's tooltip and on its
-page. In the phone layout and the Home Screen frame the short form, ▲ LIMIT, stands under the price, beside the line's
-signed move and inside the line's own height (measured in at 390 and 320 px wide, in a browser's tab and in the frame);
-a tap on it opens its card, and a tap on the price still opens the page. The classic phone layout draws none. In the
+page. In the phone layout and the Home Screen frame the short form, ▲ LIMIT or ▼ LIMIT, stands under the price, beside
+the line's signed move and inside the line's own height (measured in at 390 and 320 px wide, in a browser's tab and in
+the frame). It takes no tap of its own: the line leaves it 21.3 px under the price, short of the 44 px a phone's tap
+needs, and more would take the price's tap or the next line's (the page verifier's L3c-B1), so a tap on it, as anywhere
+on the line, opens the stock page, whose chip opens its card. The classic phone layout draws none. In the
 local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text
 AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720
 with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so

@@ -2259,8 +2259,7 @@ table.wlT td.nm.lim1>.wl1.no{visibility:hidden}
 .wl1>.mut::before{content:"\00a0"}
 .wl1>.badge.lim{flex:none;margin-left:4px;line-height:1;padding:0 3px}
 /* the phone layout and the Home Screen frame: the short form under the price (grid row 2, the price's column), beside
-   the line's signed move, inside the line's own height, where the line under the name leaves it room. Its reach for a
-   tap stays on its own side of the line: below the price, so that a tap on the price still opens the page */
+   the line's signed move, inside the line's own height, where the line under the name leaves it room. No tap of its own
+   (the page verifier's L3c-B1: 21.3 px there, short of 44): a tap on it is the line's, and opens the stock page */
 .mp-row.starred>.mp-lim{grid-column:3;grid-row:2;justify-self:end;align-self:start;position:relative;width:0;height:0}   /* no size of its own: no track grows */
 .mp-lim>.badge.lim{position:absolute;right:0;top:0;margin:0;font-size:10px;line-height:1.1;padding:0 4px;border-radius:3px}
-.mp-lim>.badge.lim.tap::after{left:-6px;right:-4px;top:-2px;bottom:-6px}
