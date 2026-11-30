@@ -3,6 +3,7 @@
 // worked out on the page except the two sums named in finSections (net cash, free cash flow).
 import { fmtNum, fmtSigned } from "./fmt";
 import { fmtDate, fmtDayMon, fmtDayTime as dayTime } from "./time";
+import type { Lim, Limits } from "./limit";
 
 export interface PerfRow { h: string; from: string | null; base: number | null; stock: number | null; bench: Array<number | null>; rel: Array<number | null> }
 export interface Benchmark { symbol: string; name: string; note: string | null }
@@ -177,6 +178,9 @@ export interface StockPage {
   val: { pe: number | null; peGuide: number | null; pb: number | null; yield: number | null; yieldGuide: number | null; basis: string | null };
   fin: Fin | null; finNote: string | null;
   feed?: StockFeed;   // since 20 Nov 2026
+  /** The limit chip's fields (since 24 Nov 2026, slice L-2; drawn since L-3 behind its switch, lib/limit.ts): `limits`
+   *  for a placed Tokyo name every day, `lim` while the page's own print is at its daily limit. */
+  limits?: Limits; lim?: Lim;
 }
 
 const MINUS = "−";
