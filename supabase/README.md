@@ -538,7 +538,12 @@ tables, and the orders' two.
   `consent` and `consent_agree` run the engine (`_shared/pf/route.ts`) over the database's functions
   (`_shared/pfstore.ts`). `pf_ticket` (P-2.1, 23 Nov 2026), the order ticket, reads the book and Yahoo Finance's
   quote of the name (and of USD/JPY where the currencies differ: one request) and sizes an order by `_shared/pf/size.ts`;
-  it writes nothing and calls no function of the store but `pf_get`'s. The ranges, steps and refusals are the engine's (`_shared/pf/form.ts`), the same file the
+  it writes nothing and calls no function of the store but `pf_get`'s. Since P-2.3a (30 Nov 2026) its answer carries
+  `fill`, when an order sent now can start to fill (`_shared/pf/calendar.ts` `fillFrom`: the venue's sessions, the
+  holiday rows of `sessions_cal` as far as they reach and New York's early closes; what is not known in words), and
+  the answers of `pf_order` and `pf_orders` carry `markets`, the same for each venue with a working order in them; a
+  page of before reads neither and loses nothing. No migration. A route's last catch answers a store's refusal in its
+  own words and anything else with fixed words, never a thrown error's message (P22-F2b). The ranges, steps and refusals are the engine's (`_shared/pf/form.ts`), the same file the
   page's form runs. Nothing in these routes writes a log line: a refusal goes back to the page that asked.
 - **The days the routes hand the database** (22 Nov 2026, the PMs' answers on EN-9 and the targets' window).
   `pf_setting_set`'s `p_effective` is the session a change is in force from by the book's start (`calendar.ts`

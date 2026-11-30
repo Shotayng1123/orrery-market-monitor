@@ -95,6 +95,7 @@ const SUITES = [
   { name: "portfolio-fixes", needs: ["mock"] },
   { name: "pf-ticket", needs: ["mock"] },
   { name: "pf-orders", needs: ["mock"] },
+  { name: "pf-sessions", needs: ["mock"] },
   { name: "pf-verdicts-forms", needs: ["mock"] },
   { name: "pf-verdicts-settings", needs: ["mock"] },
   { name: "letter-placement", needs: [] },
