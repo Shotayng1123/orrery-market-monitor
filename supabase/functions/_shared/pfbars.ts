@@ -1,8 +1,9 @@
-// The paper portfolio's daily bars (P-2.4a, 30 Nov 2026): read with the Monitor's own chart reader (./yahoo.ts chart(),
-// the one the stock page uses) and stored as fetched, for the average daily volume an order is paced on
-// (./pf/adtv.ts holds the rules, with the plan's lines). The server's only read from outside for this is that reader,
-// by the server's own code, never by a job on GitHub: a job's log is public, and the names a book trades are not
-// (the plan's C-1, l.1373–1377: "a new name's ten years of bars are fetched by the server (one chart call)").
+// The paper portfolio's bars, read with the Monitor's own chart reader (./yahoo.ts chart(), the one the stock page uses)
+// and stored as fetched: the daily bars (P-2.4a, 30 Nov 2026), for the average daily volume an order is paced on
+// (./pf/adtv.ts holds the rules, with the plan's lines), and the one-minute bars (P-2.4b, 30 Nov 2026), for the fills of
+// a later step (./pf/minute.ts holds the rules). The server's only read from outside for this is that reader, by the
+// server's own code, never by a job on GitHub: a job's log is public, and the names a book trades are not (the plan's
+// C-1, l.1373–1377: "a new name's ten years of bars are fetched by the server (one chart call)").
 //
 // WHAT IS STORED, AND WHEN (the plan's l.1432: daily bars of names "held, ever ordered, or benchmarks", stored as
 // fetched and never re-adjusted; a 10-year backfill on first use). A name's bars are stored when an order in it is
@@ -13,13 +14,17 @@
 // dates up to the day before the newest; the newest bar's volume counts only once read again"): that bar is taken,
 // and stored, from a later read that holds a newer bar after it. Its date is handed back (`newest`), so the average
 // can say that a session is not counted yet rather than call it missing from the feed.
-// HOW OFTEN THE SOURCE IS ASKED (the engineer's figures, which no screen shows and no README states as a bound). One
-// request shape for every name, held or not: ten years of daily bars. A server instance keeps its 20 newest reads,
-// one a name: a read that worked for ten minutes (the ticket asks again each minute while it is open), a read that
-// failed for one minute; looks at a name whose read is kept or in flight share it. The read of a 21st name drops the
-// oldest read of the 20, and that name is then asked again at its next look, whatever the read's age (the re-check of
-// 30 Nov 2026: 21 names, then the first again, asked twice inside its ten minutes, and inside its minute after a
-// failed read).
+// HOW OFTEN THE SOURCE IS ASKED (README.md and supabase/README.md say it with these constants' figures, and
+// sim/readme.test.ts reads them here, so the sentence cannot drift: the ledger's P24-R1). One request shape for every
+// name, held or not: ten years of daily bars. A server instance keeps its MEMO_NAMES newest reads, one a name: a read
+// that worked for MEMO_MS (the ticket asks again each minute while it is open), a read that failed for FAILED_MS;
+// looks at a name whose read is kept or in flight share it. The read of a 21st name drops the oldest read of the 20,
+// and that name is then asked again at its next look, whatever the read's age (the re-check of 30 Nov 2026: 21 names,
+// then the first again, asked twice inside its ten minutes, and inside its minute after a failed read). Each instance
+// keeps its own: no bound holds across instances. Each request waits at most READ_LIMIT_MS for a host's answer (the
+// work order of 30 Nov 2026, §1: "Each call has its own limit of 8 s a host"; the chart reader's own is 40 s), and the
+// ticket waits for the read at most ./pf/route.ts BARS_WAIT_MS: a read that takes longer goes on, and is the next
+// look's (the ledger's P24-V5). The minute reader keeps nothing between runs: what it read is in the table.
 // WHICH NAMES ARE HELD IS NOT TOLD (the fix of 30 Nov 2026, the verifier's V-1). A look does the same work outside
 // whether the name is held or not: the same request under the same rule, also where the bars held already reach the
 // window's last session (before, such a look asked nothing, and the clock told a held name from another). Where the
@@ -27,9 +32,17 @@
 // handed back says which, so which names are stored cannot be read through the API. What is left: for a held name a
 // look also writes a new day's row once (one call to the database, no outside request), and a held name's days keep
 // the figures they were stored with where the source later restates them (./pf/adtv.ts, splits). Nothing here logs.
+// THE ONE-MINUTE BARS (P-2.4b). `minuteReader` reads the one name it is handed: which names is its caller's, the fills
+// job of a later step (names with a working order: the plan's l.1431, A2), and nothing calls it yet. `day` reads the
+// day so far (one request a name a run) and stores its complete bars; `before` reads the five sessions before a session
+// in seven-day windows (no request where each of the five is held from a read made after its end plus the name's
+// delay; else one, or two where one window does not reach the oldest), once. A stored minute is never written again.
 import { chart, type ChartSeries } from "./yahoo.ts";
-import { VENUE_TZ, ymdIn, type Venue } from "./pf/calendar.ts";
-import { BARS_SOURCE, type DayBar } from "./pf/adtv.ts";
+import { VENUE_TZ, ymdIn, type Holidays, type Venue } from "./pf/calendar.ts";
+import { BARS_SOURCE, sessionsBefore, type DayBar } from "./pf/adtv.ts";
+import type { ChartOptions } from "./yahoo.ts";
+import { completeOf, DAY_READ, dayAfter, dayStartsAt, endedFor, K_SESSIONS, MINUTE_SOURCE, minuteBarsOf, sessionEndsAt, sessionStartsAt, WINDOW_DAYS, WINDOWS_MAX, type MinBar } from "./pf/minute.ts";
+export type { MinBar } from "./pf/minute.ts";
 
 /** A daily bar as fetched: its day in the exchange's own calendar, and what the source gave (none kept as null). */
 export interface FetchedBar { d: string; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null }
@@ -40,7 +53,20 @@ export interface BarsDb {
   /** adds bars as fetched; a day that is held is left as it is; how many were added */
   put(symbol: string, source: string, rows: FetchedBar[]): Promise<number>;
 }
-export type ReadChart = (symbol: string, range: string, interval: string) => Promise<ChartSeries>;
+/** A one-minute bar as stored (P-2.4b): as fetched (./pf/minute.ts MinBar), with its source and when the server made
+ *  the read that brought it. */
+export interface StoredMinBar extends MinBar { source: string; at: string }
+/** The stored one-minute bars of one name: the database's three functions on the server (./pfstore.ts sqlMinBars), a
+ *  list in the checks. */
+export interface MinBarsDb {
+  /** adds bars as fetched, with the moment of their read; a minute that is held is left as it is; the minutes added */
+  put(symbol: string, source: string, readAt: string, rows: MinBar[]): Promise<number[]>;
+  /** the name's bars from a moment up to, not including, another, oldest first */
+  get(symbol: string, from: string, to: string): Promise<StoredMinBar[]>;
+  /** removes the bars whose own minute is more than 30 days old; hands nothing back */
+  prune(): Promise<void>;
+}
+export type ReadChart = (symbol: string, range: string, interval: string, o?: ChartOptions) => Promise<ChartSeries>;
 /** What a read hands the route: the bars before the feed's newest, that newest bar's day where the source was asked,
  *  and `keep`, which stores what was read for a name not held yet (called once an order in it is accepted). */
 export interface BarsRead { bars: DayBar[]; newest: string | null; keep: () => Promise<void> }
@@ -53,7 +79,8 @@ export function barsOf(s: ChartSeries, venue: Venue): { rows: FetchedBar[]; newe
   const newest = all.reduce<string | null>((m, b) => (m == null || b.d > m ? b.d : m), null), seen = new Set<string>();
   return { rows: all.filter((b) => b.d < (newest ?? "") && !seen.has(b.d) && !!seen.add(b.d)).sort((a, b) => (a.d < b.d ? -1 : 1)), newest };
 }
-const MEMO_MS = 10 * 60e3, FAILED_MS = 60e3, RANGE = "10y";
+export const MEMO_NAMES = 20, MEMO_MS = 10 * 60e3, FAILED_MS = 60e3, READ_LIMIT_MS = 8000;
+const RANGE = "10y";
 /** What a failed read says, for every name alike: no address, no symbol, nothing of the source's own message. */
 export const BARS_UNREAD = "the name's daily bars could not be read";
 
@@ -67,9 +94,9 @@ export function barsReader(db: BarsDb, o: { read?: ReadChart; now?: () => Date }
     let m = memo.get(symbol);
     if (!m || t - m.at >= (m.failed ? FAILED_MS : MEMO_MS)) {
       const fresh = { at: t, failed: false, got: Promise.resolve<Got | null>(null) };
-      fresh.got = read(symbol, RANGE, "1d").then((s): Got | null => barsOf(s, venue)).catch((): null => { fresh.failed = true; return null; });
+      fresh.got = read(symbol, RANGE, "1d", { limitMs: READ_LIMIT_MS }).then((s): Got | null => barsOf(s, venue)).catch((): null => { fresh.failed = true; return null; });
       m = fresh; memo.delete(symbol); memo.set(symbol, m);
-      if (memo.size > 20) memo.delete(memo.keys().next().value as string);   // (a read of ten years is some 2,500 bars: a few names' at most are kept)
+      if (memo.size > MEMO_NAMES) memo.delete(memo.keys().next().value as string);   // (a read of ten years is some 2,500 bars: a few names' at most are kept)
     }
     const got = await m.got;
     if (!got) throw new Error(BARS_UNREAD);
@@ -78,5 +105,55 @@ export function barsReader(db: BarsDb, o: { read?: ReadChart; now?: () => Date }
     if (held.last != null && after.length) await db.put(symbol, BARS_SOURCE, after).catch(() => 0);
     const bars: DayBar[] = [...held.rows, ...after.filter((b) => b.d >= want.from).map((b) => ({ d: b.d, v: b.v, at }))];
     return { bars, newest: got.newest, keep: held.last == null ? async () => { await db.put(symbol, BARS_SOURCE, got.rows); } : nothing };
+  };
+}
+
+// ---------- the one-minute bars (P-2.4b) ----------
+/** What a failed minute read says: no address, no symbol, nothing of the source's own message. */
+export const MINUTES_UNREAD = "the name's one-minute bars could not be read";
+export const DELAY_UNKNOWN = "the name's declared delay is not known: no session's end completes a bar";
+export const SESSIONS_UNKNOWN = "the holiday rows do not reach the five sessions before";
+/** `before`'s answer: the requests it made, the minutes it added, and which of the five sessions are held from a read
+ *  made after their end plus the name's delay, and which are not (A2, point 5: k waits for those). */
+export type MinuteBefore = { state: "read"; asked: number; added: number[]; held: string[]; missing: string[] } | { state: "unknown"; why: string };
+export interface MinuteReader {
+  /** the day so far, one request; its complete bars stored; the minutes added */
+  day(symbol: string, venue: Venue, delayMin: number | null, hol: Holidays): Promise<{ added: number[] }>;
+  /** the five sessions before `session`: 0, 1 or 2 requests */
+  before(symbol: string, venue: Venue, session: string, delayMin: number | null, hol: Holidays): Promise<MinuteBefore>;
+}
+export function minuteReader(db: MinBarsDb, o: { read?: ReadChart; now?: () => Date } = {}): MinuteReader {
+  const read = o.read ?? chart, now = o.now ?? (() => new Date());
+  // one request, its complete bars stored as fetched with the moment the read was made (its start)
+  const once = async (symbol: string, venue: Venue, delayMin: number | null, hol: Holidays, window?: { period1: number; period2: number }): Promise<number[]> => {
+    const at = now();
+    const s = await read(symbol, DAY_READ.range, DAY_READ.interval, { ...(window ? { window } : {}), limitMs: READ_LIMIT_MS }).catch((): never => { throw new Error(MINUTES_UNREAD); });
+    const done: MinBar[] = completeOf(minuteBarsOf(s), venue, at, delayMin, hol);
+    return done.length ? await db.put(symbol, MINUTE_SOURCE, at.toISOString(), done) : [];
+  };
+  const iso = (ms: number): string => new Date(ms).toISOString();
+  const held = async (symbol: string, venue: Venue, day: string, delayMin: number, hol: Holidays): Promise<boolean> =>
+    (await db.get(symbol, iso(sessionStartsAt(venue, day)), iso(sessionEndsAt(venue, day, hol)))).some((b) => endedFor(venue, day, Date.parse(b.at), delayMin, hol));
+  return {
+    day: async (symbol, venue, delayMin, hol) => ({ added: await once(symbol, venue, delayMin, hol) }),
+    before: async (symbol, venue, session, delayMin, hol) => {
+      if (delayMin == null) return { state: "unknown", why: DELAY_UNKNOWN };
+      const days = sessionsBefore(venue, session, K_SESSIONS, hol);
+      if (!days) return { state: "unknown", why: SESSIONS_UNKNOWN };
+      const missing = async (): Promise<string[]> => { const out: string[] = []; for (const d of days) if (!(await held(symbol, venue, d, delayMin, hol))) out.push(d); return out; };
+      let want = await missing(), asked = 0;
+      const added: number[] = [];
+      if (want.length) {
+        const oldest = sessionStartsAt(venue, want[0]);
+        let p2 = Math.min(now().getTime(), dayStartsAt(venue, dayAfter(want[want.length - 1])));
+        for (let w = 0; w < WINDOWS_MAX && p2 > oldest; w++) {
+          const p1 = p2 - WINDOW_DAYS * 86400e3;
+          asked++; added.push(...(await once(symbol, venue, delayMin, hol, { period1: p1 / 1000, period2: p2 / 1000 })));
+          p2 = p1;
+        }
+        want = await missing();
+      }
+      return { state: "read", asked, added, held: days.filter((d) => !want.includes(d)), missing: want };
+    },
   };
 }

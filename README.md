@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,201 checks in 63 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,449 checks in 64 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and NAV-TOP's new suite `tab-top` (248)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -229,7 +229,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   fresh contexts of ten, with the list's answers late, and with the market table a second after the names; MARKETS
   the same when the morning note's answer comes a second after the table's; `nav-hold`: that hold gives way to the
   reader, a wheel or a key while the list is still on its way ending it, and is over once the answers have come, so
-  a later move of the page stays), the Home Screen app's frame, every account's (`phone-frame`:
+  a later move of the page stays; `tab-top`: on a phone, in the Home Screen app's frame, in a browser's tab and in the
+  classic layout, a tab other than the one on screen opens at its top whatever set its address, a key 1 to 7 or the
+  address itself, as a tapped notification or a script sets it, from a name's page left at 700, both with the answers
+  waiting and with the rows drawn before the browser's first layout, and in the frame Back and Forward still return
+  each page to where it was left, while in a browser's tab and the classic layout they bring no write of the page's
+  place by the page's navigation code; the same tab entered again, another index on EQUITIES and RESEARCH's own
+  placing do what they did; a click on the bar that no touch comes before, made inside the hold that a Back starts
+  (in the frame and in a browser's tab), opens the tab at its top; and on a computer a key that opens a tab reads
+  and writes nothing of the page's place), the Home Screen app's frame, every account's (`phone-frame`:
   in the Home Screen app's phone layout the document does not scroll and the tab bar is the last item of a column
   under the page, for an account outside the paper book's preview list, six items in its bar, as for one in it, seven,
   and not in a browser's tab, in the classic layout or on a computer (where the phone layout is not drawn the frame's
@@ -532,8 +540,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 63 suites and 4,184 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fix together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 64 suites and 4,449 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, and NAV-TOP together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -882,7 +890,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
   and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
   database and against lists in memory, with a made-up source, every answer compared; the same as a role that may
-  make roles and as one that may not).
+  make roles and as one that may not); and its one-minute bars (`pf-bars-1m.test.cjs`, P-2.4b: the migration applied
+  after the daily bars', twice, one statement, adding to what was there and changing none of it; its table holds
+  market data only; no API role reaches a row in any of ten ways, the server's own included; a minute is stored once,
+  and a later put of it with other figures adds nothing; the prune removes the bars over 30 days old by their own
+  minute and nothing else; a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that
+  applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with
+  the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a
+  trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
+  over 30 days old;
+  `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
+  database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1556,7 +1574,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
   too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
+  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
+  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
+  answers at once with its print and its size and the average as "– (the name's daily bars could not be read)", SEND
+  is refused in the same words, and the read, once in, is the next look's on that instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
   does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
   and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
@@ -1565,7 +1589,25 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
   after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
   its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
-  One-minute bars for working orders are the next step's (P-2.4b), with the fills that read them.
+  **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
+  for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
+  as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,
+  no portfolio, no order. Its door never writes a minute that is held again, so the stored bar is the record whatever
+  the source says of that minute later. A plain UPDATE, DELETE or TRUNCATE of the table is refused to the API's roles,
+  to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily` from this file on; the nightly
+  prune (`daily?job=prune`, which says nothing of it in its own line) removes a row once its own minute is more than
+  30 days old. The walls do not stop the table's owner, who can disable a trigger and then remove rows or truncate
+  either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who can then remove
+  the rows over 30 days old. **Its reader** (`_shared/pfbars.ts`
+  `minuteReader`, with the rules in `_shared/pf/minute.ts`) reads the one name it is handed with the same chart reader:
+  the day so far (`range=1d&interval=1m`, one request), and for the five sessions before a session one request shape,
+  seven-day windows by their two ends (one, or two where one does not reach the oldest; none once each of the five is
+  held). It stores a bar only once it is complete: a later bar of the name is in the same read, or the read was made
+  after the session's end plus the name's declared delay (PM A's ruling of 30 Nov 2026; the delay is handed to it, and
+  the server does not read it yet); where the delay is not known only a later bar completes one. The read's bar in progress is
+  never stored. The minute reader keeps nothing between runs: what it read is in the table. Nothing calls it yet, so
+  the server asks the source nothing more for it; which names it reads (those with a working order) and how often
+  are the fills' step's. Nothing fills yet.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
   again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in

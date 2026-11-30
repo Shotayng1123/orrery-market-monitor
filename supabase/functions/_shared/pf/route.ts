@@ -38,7 +38,14 @@ export interface PfDeps {
    *  handed back; `keep` stores what was read, and is called once an order in the name is accepted. Asked only by the
    *  ticket and by an order's acceptance. A server without it answers as one of before P-2.4a: no average, no rate. */
   bars?: (symbol: string, venue: Venue, want: { from: string; to: string }) => Promise<{ bars: DayBar[]; newest: string | null; keep?: () => Promise<void> } | null>;
+  /** how long the ticket and an order's acceptance wait for `bars` (ms; left out, BARS_WAIT_MS) */
+  barsWaitMs?: number;
 }
+/** The longest the ticket and SEND wait for a name's daily bars (P-2.4b, the ledger's P24-V5: a slow source no longer
+ *  holds the ticket's size and price; the engineer's figure, as the work order of 30 Nov 2026 gives it). A read that
+ *  takes longer is answered as one that could not be read, for every name alike and in the same words; it goes on, and
+ *  the server's reader keeps it for the next look (_shared/pfbars.ts). */
+export const BARS_WAIT_MS = 4000;
 export interface PfAnswer { status: number; body: unknown }
 const ok = (body: unknown): PfAnswer => ({ status: 200, body });
 const no = (status: number, error: string, more: Record<string, unknown> = {}): PfAnswer => ({ status, body: { error, ...more } });
@@ -64,13 +71,20 @@ async function priced(deps: PfDeps, book: BookFull, symbol: string, now: Date) {
   const print = age ? { price: q!.price!, at: q!.at!, source: q!.source, ageMin: age.ageMin, tooOld: age.tooOld, why: age.why } : null;
   return { f, q, t, print, fx };
 }
+/** What a promise gives within `ms`, else null (also where it fails); the timer is cleared once it is settled. */
+function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise((done) => {
+    const timer = setTimeout(() => done(null), Math.max(0, ms));
+    p.then((v) => { clearTimeout(timer); done(v); }, () => { clearTimeout(timer); done(null); });
+  });
+}
 /** A name's average daily volume for the session an order sent now first works in (P-2.4a; adtv.ts holds the rules):
  *  the figures, or in a word why there are none: the holiday rows do not reach its 60 sessions ("calendar"), or its
- *  daily bars could not be read ("unread"). `keep` stores the bars that were read. */
+ *  daily bars could not be read, or not within BARS_WAIT_MS ("unread"). `keep` stores the bars that were read. */
 async function volumeOf(deps: PfDeps, symbol: string, venue: Venue, now: Date, hol: Holidays): Promise<{ answer: AdtvAnswer; keep: (() => Promise<void>) | null }> {
   const session = sessionOf(venue, now, hol), days = session ? sessionsBefore(venue, session, ADTV_SESSIONS, hol) : null;
   if (!session || !days) return { answer: { state: "calendar", source: BARS_SOURCE }, keep: null };
-  const r = await deps.bars!(symbol, venue, { from: days[0], to: days[days.length - 1] }).catch(() => null);
+  const r = await within(deps.bars!(symbol, venue, { from: days[0], to: days[days.length - 1] }), deps.barsWaitMs ?? BARS_WAIT_MS);
   const a = r ? adtvOf(venue, session, r.bars, hol, { newest: r.newest }) : null;
   return a ? { answer: { ...a, source: BARS_SOURCE }, keep: r!.keep ?? null } : { answer: { state: "unread", source: BARS_SOURCE }, keep: null };
 }

@@ -30,12 +30,21 @@
 //     list's is; a return to an entry whose place is not kept (after a reload) goes to its top. The phone's bar sets
 //     the address and takes the page to its top in one go, before the change of address is told here: it says first
 //     that it is leaving (navLeaving). In a browser's tab and on a computer nothing of this runs.
+//   - On a phone (lib/phone.ts's PHONE: the frame, a browser's tab, the classic layout) a tab other than the one on
+//     screen opens at its top whatever set its address (NAV-TOP, 30 Nov 2026). Only the bar took a tab there; after a
+//     key 1 to 7, a tapped notification that sets #news or #market (lib/offline.ts), a name's page's own "‹ Back" as
+//     its window's first entry or a script, RATES & FX, EQUITIES and WATCHLIST stood at the place of the page left,
+//     NEWS too on a 320-px phone, and MARKETS wherever its rows were drawn before the browser's first layout (the
+//     check of 30 Nov 2026, Chromium). The bar also ends a hold that a Back has started before it moves the page: a
+//     click on it that no touch came before left the tab at the place the hold kept. On a wider window nothing of
+//     this runs: no read and no write of the page's place is added there.
 // Nothing is stored: the keys' positions live in this page's memory. After a reload the browser's own restoring is
 // all there is, as before; in the frame, the page's top.
 // Which pages open at their top is the rule in lib/pagetop.ts, a file that imports nothing: the logic checks read it
 // on GitHub, where React is not installed and this file, which imports it for useEntryState, cannot be loaded.
 import { useCallback, useState } from "react";
-import { opensAtTop, type NavRoute } from "./pagetop";
+import { opensAnotherTab, opensAtTop, type NavRoute } from "./pagetop";
+import { PHONE } from "./phone";
 import { pageScroll, scroller, scrollToY } from "./scroller";
 
 const KEY = "omNav", HOLD_MS = 5000, QUIET_MS = 300;
@@ -52,6 +61,8 @@ let leaving: number | null = null;            // in the frame: where the page st
 const entryUi = new Map<string, Record<string, unknown>>();
 let stopHold: (() => void) | null = null;
 
+/** A phone's window (lib/phone.ts), whatever its layout: where another tab opens at its top (navChanged). */
+const onPhone = (): boolean => { try { return window.matchMedia(PHONE).matches; } catch { return false; } };
 function keyOf(): string | null {
   try { const s = history.state as Record<string, unknown> | null; return s && typeof s === "object" && typeof s[KEY] === "string" ? (s[KEY] as string) : null; } catch { return null; }
 }
@@ -67,8 +78,9 @@ export function navStart(route: NavRoute): void { if (!current) current = keyOf(
 /** For what sets a new address and moves the page in one go (the phone's bar: a tab, and its top): called before
  *  either, with the address it is about to set. In the frame the place the page stands at is kept for navChanged,
  *  which hears of the change only after the page has moved. The address already on screen: nothing changes, nothing
- *  is kept. */
-export function navLeaving(hash: string): void { leaving = hash !== location.hash && scroller() ? pageScroll() : null; }
+ *  is kept. A hold that a Back has started ends here, as it does at the reader's touch: the bar's move to the top came
+ *  before the change of address was heard, and the hold put the page back (a click that no touch came before). */
+export function navLeaving(hash: string): void { stopHold?.(); leaving = hash !== location.hash && scroller() ? pageScroll() : null; }
 
 /** On every change of address, before the new page is drawn. */
 export function navChanged(route: NavRoute): void {
@@ -83,7 +95,9 @@ export function navChanged(route: NavRoute): void {
     const top = opensAtTop(shown, route);
     if (current) { if (top || framed) leftAt.set(current, left ?? pageScroll()); else leftAt.delete(current); }
     current = stamp();
-    pending = top ? { top: true } : null;
+    // another tab on a phone opens at its top, whatever set its address; RESEARCH has placed itself by then (its own
+    // layout effect runs first), at its top as well
+    pending = top || (opensAnotherTab(shown, route) && onPhone()) ? { top: true } : null;
   } else {           // Back or Forward to a page seen before
     if (framed && current && current !== k) leftAt.set(current, left ?? pageScroll());
     current = k;
