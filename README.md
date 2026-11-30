@@ -940,6 +940,15 @@ words open Help, as on a computer). The words are in `web/src/lib/labels.ts`; th
 (`sim/readme.test.ts`) compare this paragraph with them, and `phone-portfolio` and `portfolio` check the lines on both
 layouts.
 
+**Yahoo's 429s in the list jobs' lines** (since 30 Nov 2026). Each run of a list job counts Yahoo's 429 answers ("too
+many requests") as they come, one for each answer, and its detail line in `job_runs` ends with the count, ", Yahoo 429s
+0": `daily:stats`, `daily:flow`, `daily:mflow` and `daily:sectors` on the server, `stats-actions:*` and
+`mflow-actions:*` on GitHub, and the relay's own runs of the same jobs. A run that fails after Yahoo answered 429 says so
+in fixed words in place of the error, "quotes: Yahoo answered 429 (1)"; a run that fails otherwise keeps its error, as
+before. `stats-topix` (`jobs/stats_deno.ts`) prints no error's own message in its public log: a list that fails prints
+"‹list›: failed", and the message goes to `job_runs`, which is not public (a failed request's message can carry the
+address, and with it Yahoo's crumb). `sim/logic.test.ts` [IX] and `sim/readme.test.ts` hold these sentences.
+
 ### When a closed market opens (since 2026-11-21)
 
 Wherever the Monitor says CLOSED it says when that market next opens, in SGT: "opens 22:30 SGT" when that is today

@@ -15,6 +15,7 @@ import { quotes } from "../_shared/yahoo.ts";
 import { pushState, pushSubscribe, pushTest, pushUnsubscribe } from "../_shared/push.ts";
 import { stockPage } from "../_shared/stock.ts";
 import { liveRows } from "../_shared/intraday.ts";
+import { membersOf } from "../_shared/members.ts";
 import { newestStats, watchRowFromQuote, watchRowFromTable, watchRowWithLim, type StatLike, type TableLike } from "../_shared/watchrow.ts";
 import { EARLY_CLOSES, HOLIDAY_SOURCES, localDate, type Holidays } from "../_shared/sessions.ts";
 import { feedState } from "../_shared/feedhealth.ts";
@@ -320,8 +321,10 @@ async function indexStats(idx: string) {
   const COLS = "symbol,name,sector,industry,weight,d,close,prev,pct1d,pct1w,pct1m,pct3m,pct6m,pct12m,pct36m,dma50,dma200,hi52,lo52,mcap,volume,adv3m,turnover,adv_turnover,quote_at,mf_up,mf_down,mf_net,mf_d,mf_at";
   // the quote's own price is kept since migration 20261119000001, and the limit chip's columns since 20261124000001; a
   // database from before either has no such columns, and then the tab reads from what it has as it always did
-  const { rows: booked, set } = await selectCols<StatRow & LimitStat>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), [COLS + ",q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]);
-  if (!booked.length) return { idx, asOf: null, live: null, rows: [], breadth: null, sectors: [], movers: { top: [], bottom: [] }, shorts: null };
+  // `members` (IDX-1a-1): the list's own count and date from `constituents` (_shared/members.ts), read beside the
+  // statistics; a new field, which a page of before does not read
+  const [{ rows: booked, set }, members] = await Promise.all([selectCols<StatRow & LimitStat>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), [COLS + ",q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]), membersOf(db, idx)]);
+  if (!booked.length) return { idx, asOf: null, live: null, rows: [], breadth: null, sectors: [], movers: { top: [], bottom: [] }, shorts: null, members };
   const asOf = booked.map((r) => r.d).sort().pop() ?? null;
   // while the market is open: today's prices and today's moves (intraday.ts)
   const tz = LIST_TZ[idx] ?? "UTC";
@@ -375,7 +378,7 @@ async function indexStats(idx: string) {
     const byCode = new Map(((jp ?? []) as Array<{ code: string; total_ratio: number; holders: number; latest: string }>).map((x) => [x.code, x]));
     for (const r of rows as Array<StatRow & { shortRatio?: number | null; shortHolders?: number | null }>) { const x = byCode.get(r.symbol.replace(/\.T$/, "")); r.shortRatio = x ? x.total_ratio : null; r.shortHolders = x ? x.holders : null; }
   }
-  return { idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts, rows };
+  return { idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts, rows, members };
 }
 async function breadthHistory(idx: string, days: number) {
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);
