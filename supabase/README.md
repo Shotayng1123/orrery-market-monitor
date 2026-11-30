@@ -608,7 +608,12 @@ tables, and the orders' two.
   says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
   the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
   database once, and a held name keeps the figures it was stored with where the source later restates them. Where
-  that read fails the name has no average, a held name's included. **The
+  that read fails the name has no average, a held name's included. A server instance keeps its 20 newest reads, one
+  a name, a read that worked for 10 minutes and one that failed for 1 minute; the read of a 21st name drops the
+  oldest, and that name is asked again at its next look, whatever its read's age; each instance keeps its own, so no
+  bound holds across instances. Each request waits at most 8 seconds for a host's answer, and the ticket and SEND wait
+  for the read at most 4 seconds (`_shared/pf/route.ts` `BARS_WAIT_MS`): a read that takes longer goes on, is answered
+  as one that could not be read, in the same words, and is the next look's on that instance. **The
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
   the table gets a policy that lets a row through only inside a transaction in which one of the two functions has
   said so (`monitor.bars`), so `pf_selftest`'s look through the policies alone sees none of the bars; a refusal of
@@ -637,7 +642,12 @@ tables, and the orders' two.
   table's own guard function. Whether the hosted database lets this file add that trigger has not been tried there:
   on PGlite it is added by a superuser and by a role of the hosted kind that owns the table, and if it were refused
   the file would stop whole, before any function is deployed. `sim/sql/pf-bars-1m.test.cjs` applies the four files
-  on PGlite three ways.
+  on PGlite three ways. The reader that will write the table, `_shared/pfbars.ts` `minuteReader` (its rules in
+  `_shared/pf/minute.ts`, `sim/logic.test.ts` section [AW]), is called by no route and no job yet: it reads the one
+  name it is handed, the day so far in one request and the five sessions before a session in seven-day windows of one
+  shape (at most two, once), and stores a bar only once a later bar of the name is in the same read or the read was
+  made after the session's end plus the name's declared delay. It keeps nothing between runs: what it read is in the
+  table.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

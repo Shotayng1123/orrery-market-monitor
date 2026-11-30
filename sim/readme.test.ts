@@ -185,5 +185,24 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
     { value, release, perList, excepted });
 }
 
+console.log("\n[AW] P-2.4b (30 Nov 2026): what the READMEs say of how often the paper book's bars reader asks the source, held to the code's own figures (the ledger's P24-R1 and P24-V5)");
+{
+  // P24-R1: "at most once per name in ten minutes on one server instance" was false for a failed read, then past 20
+  // names, and was taken out (829c684). It returns stating the 20, and every figure of the sentence is read here from
+  // the constants of supabase/functions/_shared/pfbars.ts and pf/route.ts (as text: this file imports no server file)
+  const code = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8"), route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8");
+  const c = /^export const MEMO_NAMES = (\d+), MEMO_MS = (\d+) \* 60e3, FAILED_MS = 60e3, READ_LIMIT_MS = (\d+);$/m.exec(code), wait = /^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "";
+  const uses = /if \(memo\.size > MEMO_NAMES\)/.test(code) && /m\.failed \? FAILED_MS : MEMO_MS/.test(code) && /read\(symbol, RANGE, "1d", \{ limitMs: READ_LIMIT_MS \}\)/.test(code) && /deps\.barsWaitMs \?\? BARS_WAIT_MS/.test(route);
+  const [names, mins, limit] = c ? [c[1], c[2], String(Number(c[3]) / 1000)] : ["?", "?", "?"], secs = wait ? String(Number(wait) / 1000) : "?";
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  const keeps = (t: string) => t.includes(`a server instance keeps its ${names} newest reads, one a name, a read that worked for ${mins} minutes and one that failed for 1 minute`.replace(/^a/, t === main ? "a" : "A")) && t.includes(`the read of a ${Number(names) + 1}st name drops the oldest, and that name is asked again at its next look, whatever its read's age`) && /so no bound holds across instances/.test(t);
+  const waits = (t: string) => t.includes(`Each request waits at most ${limit} seconds for a host's answer, and the ticket and SEND wait`) && t.includes(`for the read at most ${secs} seconds`);
+  const gone = [main, sup].filter((t) => /at most once per name in ten minutes/.test(t)).length;
+  ck(`P24-R1 and P24-V5: both READMEs say what the daily reader keeps, with the code's figures (${names} names, ${mins} minutes, 1 minute after a failure; a 21st name drops the oldest; no bound across instances), that each request waits at most ${limit} s a host and the ticket and SEND at most ${secs} s, and neither says the old bound (${gone})`,
+    !!c && wait !== "" && uses && keeps(main) && keeps(sup) && waits(main) && waits(sup) && gone === 0, { c: c?.slice(1), wait, uses, main: [keeps(main), waits(main)], sup: [keeps(sup), waits(sup)], gone });
+  ck("and that the minute reader keeps nothing between runs and is called by nothing yet, as its file says", /The minute reader keeps nothing between runs: what it read is in the table/.test(main) && /It keeps nothing between runs: what it read is in the\s?table/.test(sup) && /The minute reader keeps nothing between runs: what it read is in the table\./.test(code.replace(/\n\/\/ /g, " ")) && /Nothing calls it yet/.test(main) && /is called by no route and no job yet/.test(sup));
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);

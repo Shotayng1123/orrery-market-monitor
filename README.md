@@ -1258,7 +1258,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
   too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
+  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
+  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
+  answers at once with its print and its size and the average as "– (the name's daily bars could not be read)", SEND
+  is refused in the same words, and the read, once in, is the next look's on that instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
   does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
   and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
@@ -1273,7 +1279,16 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   no portfolio, no order. A minute that is held is never written again, so the stored bar is the record whatever the
   source says of that minute later; a row is never changed, and it is removed only by the nightly prune
   (`daily?job=prune`, which says nothing of it in its own line), once its own minute is more than 30 days old. A
-  TRUNCATE is refused on it and, from this file on, on `pf_bars_daily`. Nothing fills yet.
+  TRUNCATE is refused on it and, from this file on, on `pf_bars_daily`. **Its reader** (`_shared/pfbars.ts`
+  `minuteReader`, with the rules in `_shared/pf/minute.ts`) reads the one name it is handed with the same chart reader:
+  the day so far (`range=1d&interval=1m`, one request), and for the five sessions before a session one request shape,
+  seven-day windows by their two ends (one, or two where one does not reach the oldest; none once each of the five is
+  held). It stores a bar only once it is complete: a later bar of the name is in the same read, or the read was made
+  after the session's end plus the name's declared delay (PM A's ruling of 30 Nov 2026; the delay is handed to it, and
+  the server does not read it yet); where the delay is not known only a later bar completes one. The read's bar in progress is
+  never stored. The minute reader keeps nothing between runs: what it read is in the table. Nothing calls it yet, so
+  the server asks the source nothing more for it; which names it reads (those with a working order) and how often
+  are the fills' step's. Nothing fills yet.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
   again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in
