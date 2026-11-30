@@ -33,7 +33,12 @@
 //     point or a % exists, with the cells and the sum of the one that sums nearest 100 (a weight column sums to about
 //     100); and whether a date-shaped token (digits and separators) stands within 40 characters after "as of", "trade
 //     date" or "date", or in a field named for a date. Then a summary: the list found (MEMBERS_MIN symbols or more on
-//     one page) yes or no; behind a login yes, no or unknown; weights yes or no.
+//     one page) yes or no; behind a login yes, no or unknown; weights yes or no. Behind a login is "yes" only where no
+//     list was read and a page asks for a login: it has a password field, or answered 401. A login word alone does not
+//     make it so (a public page that links to a login in its menu and draws its table by script holds one): with no
+//     list read that is "unknown", and the line says that a page links to or names a login and none asks for one.
+//     "no" where the list was read, or the three pages were read and hold neither a login word nor a password field;
+//     "unknown" too where a page was not read (a redirect is not followed, and a refusal says nothing of a login).
 // (3) The log: the addresses of FIXED, status numbers, the type as html, pdf, json, text or other, counts of bytes and
 //     characters, yes or no, counts, the login words of the probe's own list, symbols of a ticker's form, a sum to two
 //     places, and date tokens of digits and separators. Every line goes through say(), which prints a string only when
@@ -187,7 +192,10 @@ export const hasWeights = (p: PageRead | null): boolean => {
   const n = isList(p) ? p?.list?.numeric ?? null : null;
   return n !== null && n.cells >= MEMBERS_MIN && ((n.sum >= 99 && n.sum <= 101) || (n.sum >= 0.99 && n.sum <= 1.01));
 };
-const asksLogin = (p: PageRead): boolean => p.password || Object.keys(p.login).length > 0;
+/** A page asks for a login where it has a password field; it only names one where it holds a login word of LOGIN (a
+ *  link in a menu does that), which says nothing of whether the list needs one. */
+const asksLogin = (p: PageRead): boolean => p.password;
+const namesLogin = (p: PageRead): boolean => Object.keys(p.login).length > 0;
 
 // ---- the log: say() prints the probe's own strings, numbers and yes or no; tickers() a symbol, dates() a date ----
 type Safe = { readonly safe: string };
@@ -341,14 +349,16 @@ export async function ixGiw(io: Io): Promise<GiwRun> {
     run.weights = run.found !== null && hasWeights(run.pages[run.found]);
     const most = Math.max(0, ...read.map((u) => run.pages[u]?.list?.symbols.length ?? 0));
     const asking = read.filter((u) => { const p = run.pages[u]; return p !== null && asksLogin(p); }).length + urls.filter((u) => run.statuses[u] === 401).length;
-    run.login = run.found !== null ? "no" : asking > 0 ? "yes" : read.length === PAGES ? "no" : "unknown";
+    const naming = read.filter((u) => { const p = run.pages[u]; return p !== null && namesLogin(p); }).length;
+    run.login = run.found !== null ? "no" : asking > 0 ? "yes" : naming === 0 && read.length === PAGES ? "no" : "unknown";
     say``;
     say`== Summary`;
     if (run.found !== null) say`SOX's list found (28 or more symbols of a ticker's form in one column of one table): yes, on ${run.found}: ${run.pages[run.found]?.list?.symbols.length ?? 0} symbols`;
     else say`SOX's list found (28 or more symbols of a ticker's form in one column of one table): no (pages read: ${read.length} of 3; the most symbols on one: ${most})`;
     if (run.found !== null) say`behind a login: ${run.login} (the list was read without one)`;
-    else if (run.login === "yes") say`behind a login: ${run.login} (no list was read, and ${asking} of the pages hold a login word or a password field, or answered 401; a page that only links to a login reads the same)`;
+    else if (run.login === "yes") say`behind a login: ${run.login} (no list was read; pages that have a password field or answered 401: ${asking} of 3)`;
     else if (run.login === "no") say`behind a login: ${run.login} (the three pages were read, and none holds a login word or a password field: the list is not on these pages)`;
+    else if (naming > 0) say`behind a login: ${run.login} (no list was read; ${naming} of the ${read.length} pages read link to or name a login, and none asks for one: no password field, and no page answered 401; pages not read: ${PAGES - read.length})`;
     else say`behind a login: ${run.login} (no list was read, and ${PAGES - read.length} of the 3 pages were not read: a redirect is not followed, and a refusal says nothing of a login)`;
     const n = run.found === null ? null : run.pages[run.found]?.list?.numeric ?? null;
     if (run.weights && n !== null) say`weights: yes (a column of ${n.cells} numbers that sums to ${places2(n.sum)})`;

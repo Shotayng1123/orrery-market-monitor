@@ -4472,6 +4472,10 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const FOUND_NO = (read: number, most: number): string => `SOX's list found (28 or more symbols of a ticker's form in one column of one table): no (pages read: ${read} of 3; the most symbols on one: ${most})`;
     const WEIGHTS_NO = "weights: no (no list was read with a column of 28 or more numbers that sums to about 100, or to about 1)";
     const LOGIN_UNKNOWN = (n: number): string => `behind a login: unknown (no list was read, and ${n} of the 3 pages were not read: a redirect is not followed, and a refusal says nothing of a login)`;
+    // IDX-0f's check (F1, 30 Nov 2026): "yes" only where a page asks for a login (a password field, or a 401); a page
+    // that only links to or names one, with no list read, is "unknown" and says so
+    const LOGIN_YES = (n: number): string => `behind a login: yes (no list was read; pages that have a password field or answered 401: ${n} of 3)`;
+    const LOGIN_NAMED = (n: number, read: number): string => `behind a login: unknown (no list was read; ${n} of the ${read} pages read link to or name a login, and none asks for one: no password field, and no page answered 401; pages not read: ${3 - read})`;
 
     // (a) no robots.txt (404, as ix_terms' run 45402587747 found it): the three pages asked; the Weighting page carries
     // the table with weights, the Overview page no table, the Breakdown page the table without weights
@@ -4500,7 +4504,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     gHolds("every page a login page", gLogin, G_ALL);
     ck("a login page: its login words, each once with its count (log in on its button, password, sign in, subscribe, subscription), and its password field; no table with a ticker cell; the summary: no list, behind a login: yes, no weights",
       gLogin.lines.filter((l) => l === "  login words of the probe's list in the visible text: log in (1), sign in (1), subscribe (1), subscription (1), password (1); a password field: yes").length === 3 && gLogin.lines.filter((l) => l === "  tables: 0; a table with a cell of a ticker's form: no").length === 3
-      && JSON.stringify(gsum(gLogin)) === JSON.stringify([FOUND_NO(3, 0), "behind a login: yes (no list was read, and 3 of the pages hold a login word or a password field, or answered 401; a page that only links to a login reads the same)", WEIGHTS_NO]) && gLogin.result?.login === "yes" && gLogin.result.found === null,
+      && JSON.stringify(gsum(gLogin)) === JSON.stringify([FOUND_NO(3, 0), LOGIN_YES(3), WEIGHTS_NO]) && gLogin.result?.login === "yes" && gLogin.result.found === null,
       { lines: gLogin.lines.filter((l) => /login words|tables:/.test(l)), sum: gsum(gLogin) });
     const RD = (to: (k: string) => string, k: string): GWorld => ({ ...G_BASE, [G_W]: gre(302, to("W"), `${k}W`), [G_O]: gre(302, to("O"), `${k}O`), [G_B]: gre(307, to("B"), `${k}B`) });
     const gSame = await runGiw(RD((p) => `/Account/Login?ReturnUrl=%2FIndex%2F${zs(`Ret${p}`)}`, "Sm"));
@@ -4518,7 +4522,21 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     gHolds("the pages answer 403, 401 and 403", g401, G_ALL);
     ck("403 and 404: each page NOT READ with its status and no word of its body (which says \"log in\"); the summary: no list, behind a login: unknown; a 401 among them: behind a login: yes",
       g403.lines.filter((l) => /\/SOX: 403\. NOT READ$/.test(l)).length === 3 && g404.lines.filter((l) => /\/SOX: 404\. NOT READ$/.test(l)).length === 3 && [g403, g404].every((r) => JSON.stringify(gsum(r)) === JSON.stringify([FOUND_NO(0, 0), LOGIN_UNKNOWN(3), WEIGHTS_NO]))
-      && gsum(g401)[1] === "behind a login: yes (no list was read, and 1 of the pages hold a login word or a password field, or answered 401; a page that only links to a login reads the same)" && g401.result?.login === "yes", { s403: gsum(g403), s401: gsum(g401) });
+      && gsum(g401)[1] === LOGIN_YES(1) && g401.result?.login === "yes", { s403: gsum(g403), s401: gsum(g401) });
+    // a public page that only links to a login and draws its table by script (the reviewer's world, check/IDX0/fc: a
+    // "Login" link in the menu, a trade-date field, an empty holder and a script that fetches the rows; no password
+    // field, no 401, no redirect): nothing on it asks for a login, so the summary may not say "yes"
+    const navPage = (k: string): GA => gok("text/html; charset=utf-8", frame(k, `<div id="nav"><a href="/Account/${zs(`LogOn${k}`)}">Login</a></div><label>Trade Date</label><input type="text" id="tradeDate" name="tradeDate" value="11/27/2026"><select id="timeOfDay"><option value="SOD">${zs(`Opt${k}`)}</option></select><div id="weightingsDiv"></div><script>$.ajax({url:"/Index/${zs(`Ajax${k}`)}",type:"POST",data:{id:"SOX"}});</script>`), k);
+    const gNav = await runGiw({ ...G_BASE, [G_W]: navPage("NvW"), [G_O]: navPage("NvO"), [G_B]: navPage("NvB") });
+    gHolds("every page public, with a link to a login in its menu and its table drawn by script", gNav, G_ALL);
+    ck("a page that only links to a login (the word login once, no password field, no table): the summary says no list and behind a login: unknown (3 of the 3 pages read link to or name a login, and none asks for one), never yes; each page's login word is still counted",
+      gNav.lines.filter((l) => l === "  login words of the probe's list in the visible text: login (1); a password field: no").length === 3 && gNav.lines.filter((l) => l === "  tables: 0; a table with a cell of a ticker's form: no").length === 3
+      && JSON.stringify(gsum(gNav)) === JSON.stringify([FOUND_NO(3, 0), LOGIN_NAMED(3, 3), WEIGHTS_NO]) && gNav.result?.login === "unknown" && gNav.result.found === null, { lines: gNav.lines.filter((l) => /login words|tables:/.test(l)), sum: gsum(gNav), login: gNav.result?.login });
+    const gNavMix = await runGiw({ ...G_BASE, [G_W]: navPage("NmW"), [G_O]: gst(403, "NmO"), [G_B]: plainPage("NmB") }), gNavPw = await runGiw({ ...G_BASE, [G_W]: navPage("NpW"), [G_O]: loginPage("NpO"), [G_B]: plainPage("NpB") });
+    gHolds("a page with a link to a login, a 403 and a page with neither", gNavMix, G_ALL);
+    gHolds("a page with a link to a login, a login page and a page with neither", gNavPw, G_ALL);
+    ck("a login word on one page, a page not read and a page with neither: unknown, with the pages read and not read counted; the same with a login page (a password field) among them: yes, counting that page alone",
+      JSON.stringify(gsum(gNavMix)) === JSON.stringify([FOUND_NO(2, 2), LOGIN_NAMED(1, 2), WEIGHTS_NO]) && gNavMix.result?.login === "unknown" && JSON.stringify(gsum(gNavPw)) === JSON.stringify([FOUND_NO(3, 2), LOGIN_YES(1), WEIGHTS_NO]) && gNavPw.result?.login === "yes", { mix: gsum(gNavMix), pw: gsum(gNavPw) });
     const gPlain = await runGiw({ ...G_BASE, [G_W]: plainPage("PlW"), [G_B]: plainPage("PlB") });
     gHolds("every page read, none with the table or a login word", gPlain, G_ALL);
     ck("pages with no table of the list and no login word: the summary says no list (3 pages read, the most symbols on one: 2, the menu's), behind a login: no (the list is not on these pages), no weights",
@@ -4594,7 +4612,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const t0 = Date.now(), hostile = [rp("<".repeat(2_000_000)), rp("<script ".repeat(250_000)), rp("<table><tr><td ".repeat(120_000)), rp(`<a ${"alt=\"".repeat(400_000)}>`), rp(`<table><tr>${"<td>A".repeat(150_000)}${"<tr><td>B".repeat(150_000)}</table>`)], took = Date.now() - t0;
     ck(`(b) five pages of about 2 MB made to stall a reader (unclosed tags, scripts, cells and attributes, and a table of one row of 150,000 cells over 150,000 rows of one) are read in ${took} ms (under 20 s: the reading takes time in proportion to a page's length)`, hostile.every((p) => p !== null) && hostile[4]?.list?.cells === 150_001 && took < 20_000, { took });
 
-    ck(`[AV] ran the probe in ${gWorlds} worlds (the README says twenty-six)`, gWorlds === 26, { gWorlds });
+    ck(`[AV] ran the probe in ${gWorlds} worlds (the README says twenty-nine)`, gWorlds === 29, { gWorlds });
 
     // the file: one import, ix_terms' robots.txt rules and helpers (which print nothing); no dynamic import; no fetch
     // but its io's; no address but its four; no cookie, no form and no method but GET
@@ -4644,7 +4662,9 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // swagger.json: five plain path keys (the dataset's among them) and three that are not (a space, over 80 characters, a query)
     const op = (k: string): unknown => ({ get: { tags: [zs(`Tag${k}`)], summary: zs(`Sum${k}`), description: zs(`Desc${k}`), responses: { 200: { description: zs(`Resp${k}`) } } } });
     const PLAIN = ["/opendata/t187ap03_L", "/opendata/t187ap03_O", "/exchangeReport/STOCK_DAY_ALL", "/holidaySchedule/holidaySchedule", "/company/suspendListingCsvAndHtml"];
-    const ODD = [`/${zs("SwPath")} with space`, `/x/${"y".repeat(79)}`, "/opendata/t187ap03_L?x=1"];
+    // (the last two are of PATH_KEY's form: IDX-0f's check, F1, 30 Nov 2026: a key that begins like an address, //host/path, or
+    // holds a ".." segment is counted, not printed)
+    const ODD = [`/${zs("SwPath")} with space`, `/x/${"y".repeat(79)}`, "/opendata/t187ap03_L?x=1", `//${zs("SwEvil")}.example.com/login`, `/../../${zs("SwUp")}`];
     const swagger = (k: string, o: { drop?: string[]; base?: Record<string, unknown> } = {}): TA => tok("application/json; charset=utf-8", JSON.stringify({ swagger: "2.0", info: { title: zs(`SwTitle${k}`), description: zs(`SwDesc${k}`), version: zs(`SwVer${k}`), contact: { email: `${zs(`SwMail${k}`)}@example.org` }, license: { name: zs(`SwLic${k}`), url: `https://${zs(`SwLicUrl${k}`)}.example/` } }, host: `${zs(`SwHost${k}`)}.example`, ...(o.base ?? { basePath: "/v1" }), schemes: ["https"], paths: Object.fromEntries([...PLAIN, ...ODD].filter((p) => !(o.drop ?? []).includes(p)).map((p, i) => [p, op(`${k}${i}`)])) }), `Sw${k}`);
     // the dataset: 1,050 rows with TWSE's Chinese keys, 1,040 codes of four digits and 10 of six; names, addresses and
     // websites that are sentinels; two key names that are not letters, digits, CJK and underscores alone
@@ -4669,10 +4689,13 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const Y_ALL = [Y_COOKIE, Y_CRUMB, yq(CODES), ys(CODES)];
     const tAnswer = (a: TA): Response => { const h = new Headers(a.headers ?? {}); if (a.type) h.set("content-type", a.type); return new Response(a.body === undefined ? null : new TextEncoder().encode(a.body), { status: a.status, headers: h }); };
     type TEv = { fetch: string } | { wait: number };
-    type TRun = { asked: Array<{ url: string; init: RequestInit | undefined }>; events: TEv[]; lines: string[]; out: string; said: string[]; result: Awaited<ReturnType<TwMod["ixTwse"]>> | null; threw: string; restored: boolean };
+    type TRun = { asked: Array<{ url: string; init: RequestInit | undefined }>; events: TEv[]; lines: string[]; out: string; said: string[]; result: Awaited<ReturnType<TwMod["ixTwse"]>> | null; threw: string; restored: boolean; poked: string[] };
     let tWorlds = 0;
-    const runTw = async (world: TWorld): Promise<TRun> => {
-      const run: TRun = { asked: [], events: [], lines: [], out: "", said: [], result: null, threw: "", restored: false };
+    // `poke`: while the world answers the address of a key for the first time, it asks each address of its list itself
+    // through fetch as it then stands (the probe's gate, while the helpers run): requests no helper makes, by which the
+    // gate's own rules are put to it (each is "refused" where the gate throws, "sent" where it reaches the world)
+    const runTw = async (world: TWorld, poke: Record<string, string[]> = {}): Promise<TRun> => {
+      const run: TRun = { asked: [], events: [], lines: [], out: "", said: [], result: null, threw: "", restored: false, poked: [] };
       if (!tw) return run;
       tWorlds++;
       const turn = new Map<string, number>(), keep = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
@@ -4680,6 +4703,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         fetch: async (url: string, init?: RequestInit): Promise<Response> => {
           run.asked.push({ url, init }); run.events.push({ fetch: url });
           const k = turn.get(url) ?? 0; turn.set(url, k + 1);
+          if (k === 0) for (const u of poke[url] ?? []) { try { await globalThis.fetch(u, { headers: { "user-agent": ua } }); run.poked.push("sent"); } catch { run.poked.push("refused"); } }
           const w = world[url] ?? { status: 404, type: "text/html", body: `<html><title>${zs("Nowhere")}</title></html>` }, a = Array.isArray(w) ? w[Math.min(k, w.length - 1)] : w;
           if (a.throws) throw new TypeError(`fetch failed: ${a.throws}`, { cause: new Error(`${a.throws} at ${url}`) });
           return tAnswer(a);
@@ -4730,6 +4754,10 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     };
     const tline = (r: TRun, s: string): boolean => r.lines.includes(s);
     const NOT_ASKED_Y = "  not asked (the dataset was not read, or holds no four-digit code)";
+    // Yahoo's line of counts (IDX-0f's check, B, 30 Nov 2026: it counts the answers that redirected, the redirects
+    // followed, and the requests refused because of one)
+    const Y_COUNTS = (o: { busy?: number; moved?: number; followed?: number; refused?: number; named?: number; unasked?: number; other?: number }): string =>
+      `  answers of 429: ${o.busy ?? 0}; answers that redirected: ${o.moved ?? 0}; redirects followed: ${o.followed ?? 0}; requests refused while a redirect stood: ${o.refused ?? 0}; requests not made to an address a redirect had named: ${o.named ?? 0}; requests not made because 5 were made: ${o.unasked ?? 0}; other requests not made (another address, or out of the probe's order): ${o.other ?? 0}`;
     const NOT_IN = `${T_DS}: not asked (not in swagger: swagger.json's paths were not read or do not hold exactly /opendata/t187ap03_L)`;
     ck("before these worlds the probe helpers have not stopped asking Yahoo (three 429s in a row in an earlier section would)", yahooProbe.yahooStopped() === false);
 
@@ -4737,9 +4765,9 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const tBase = await runTw(T_BASE);
     tHolds("no robots.txt (404), the dataset's key in swagger.json, 1,050 rows, Yahoo answering", tBase, [...T_ALL, ...Y_ALL]);
     const sw = tBase.result?.swagger, ds = tBase.result?.dataset, yy = tBase.result?.yahoo;
-    ck("swagger.json: 8 path keys, the 5 plain ones printed in its order and the 3 others counted (a space, over 80 characters, a query), its base /v1, and the dataset's key among them; none of its titles, descriptions, licence or host",
-      sw?.json === true && sw.paths === 8 && JSON.stringify(sw.printable) === JSON.stringify(PLAIN) && sw.others === 3 && sw.has && sw.like === 3 && sw.base === "yes"
-      && tBase.lines.some((l) => /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/swagger\.json: 200, json, \d+ bytes$/.test(l)) && tline(tBase, "  path keys: 8; plain paths, printed below: 5; plain paths over the 400 printed: 0; other keys (counted, not printed): 3")
+    ck("swagger.json: 10 path keys, the 5 plain ones printed in its order and the 5 others counted (a space, over 80 characters, a query, a key that begins with // as an address does, a key with a .. segment), its base /v1, and the dataset's key among them; none of its titles, descriptions, licence or host",
+      sw?.json === true && sw.paths === 10 && JSON.stringify(sw.printable) === JSON.stringify(PLAIN) && sw.others === 5 && sw.has && sw.like === 3 && sw.base === "yes"
+      && tBase.lines.some((l) => /^GET https:\/\/openapi\.twse\.com\.tw\/v1\/swagger\.json: 200, json, \d+ bytes$/.test(l)) && tline(tBase, "  path keys: 10; plain paths, printed below: 5; plain paths over the 400 printed: 0; other keys (counted, not printed): 5")
       && tline(tBase, `    ${PLAIN.join(", ")}`) && tline(tBase, "  its base is /v1: yes") && tline(tBase, "  the dataset's key /opendata/t187ap03_L in its paths: yes"), { sw, lines: tBase.lines.filter((l) => /^ {2}/.test(l)).slice(0, 6) });
     const byDay = (v: string): number => (v.length === 8 ? Number(v) : (Number(v.slice(0, 3)) + 1911) * 10000 + Number(v.slice(3))), ends = (f: (i: number) => string): [string, string] => { const all = CODES.map((_c, i) => f(i)).sort((a, b) => byDay(a) - byDay(b)); return [all[0], all[all.length - 1]]; };
     const [f0, f1] = ends(founded), [l0, l1] = ends(listed), ind = Array.from({ length: 31 }, (_, k) => `${String(k + 1).padStart(2, "0")} (${k < 27 ? 34 : 33})`).join(", ");
@@ -4756,7 +4784,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck("Yahoo, through the helpers: the session received (cookie and crumb, neither printed), the quote of the first 100 codes answered with 98 symbols, 95 priced and 93 with a market cap above zero, the spark of the first 20 answered with 19, 18 of them with 64 closes or more; no 429; 4 of 5 requests",
       yy?.made === 4 && yy.session && JSON.stringify(yy.quote) === JSON.stringify({ answered: true, returned: 98, priced: 95, capped: 93 }) && JSON.stringify(yy.spark) === JSON.stringify({ answered: true, returned: 19, enough: 18 })
       && tline(tBase, "  the session (cookie and crumb, never printed): received: yes") && tline(tBase, "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: yes; symbols returned: 98; priced: 95; with a market cap: 93")
-      && tline(tBase, "  the 5-year daily spark of the first 20 of them: answered: yes; symbols returned: 19; with 64 or more closes: 18") && tline(tBase, "  answers of 429: 0; requests not made because 5 were made: 0; requests to another address not made (a redirect is not followed): 0")
+      && tline(tBase, "  the 5-year daily spark of the first 20 of them: answered: yes; symbols returned: 19; with 64 or more closes: 18") && tline(tBase, Y_COUNTS({}))
       && (tBase.asked.find((a) => a.url === yq(CODES))?.url.endsWith(`&crumb=${CRUMB}`) ?? false) && new Headers(tBase.asked.find((a) => a.url === Y_CRUMB)?.init?.headers as HeadersInit | undefined).get("cookie") === `A3=${SZ.find((t) => t.startsWith("ZqYCookieFc")) ?? "–"}`,
       { yy, lines: tBase.lines.filter((l) => /session|quote|spark|429/.test(l)).slice(-4) });
     ck("the log's first lines state the owner's release: TWSE's listed-companies data from its open API, credited and marked STAND-IN, for personal use, on 24 Nov 2026",
@@ -4823,22 +4851,57 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     }
 
     // (a) Yahoo's own answers, inside its budget of 5: a 429 is asked again once by the helpers (yget), and what would
-    // be a sixth request is not made; a redirect is not followed; without a crumb the quote is not asked
+    // be a sixth request is not made; a redirect is not followed, to another address or to one of the helpers' own;
+    // without a crumb the quote is not asked
     const Q = yq(CODES), S = ys(CODES), ybusy = (k: string): TA => ({ status: 429, type: "text/html", body: `<html>${zs(`YBusy${k}`)}</html>`, headers: yh(`Busy${k}`) });
     const y429 = await runTw({ ...T_BASE, [Q]: [ybusy("a"), ybusy("b")] });
     tHolds("Yahoo answers the quote 429 twice", y429, [...T_ALL, Y_COOKIE, Y_CRUMB, Q, Q, S]);
     ck("Yahoo 429 twice on the quote: asked again once, then not answered; the spark is still read; two 429s counted; 5 of 5 requests",
       JSON.stringify(y429.result?.yahoo?.quote) === JSON.stringify({ answered: false, returned: 0, priced: 0, capped: 0 }) && y429.result?.yahoo?.spark?.enough === 18 && y429.result.yahoo.busy === 2 && y429.result.yahoo.made === 5
-      && tline(y429, "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: no; symbols returned: 0; priced: 0; with a market cap: 0") && tline(y429, "  answers of 429: 2; requests not made because 5 were made: 0; requests to another address not made (a redirect is not followed): 0"), y429.lines.slice(-5));
+      && tline(y429, "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: no; symbols returned: 0; priced: 0; with a market cap: 0") && tline(y429, Y_COUNTS({ busy: 2 })), y429.lines.slice(-5));
     const yOver = await runTw({ ...T_BASE, [Q]: [ybusy("c"), T_BASE[Q] as TA], [S]: ybusy("d") });
     tHolds("Yahoo answers the quote 429 once and the spark 429", yOver, [...T_ALL, Y_COOKIE, Y_CRUMB, Q, Q, S]);
     ck("Yahoo 429 on the quote, read when asked again, then 429 on the spark: its retry would be a sixth request and is not made; the log says so",
       yOver.result?.yahoo?.quote?.returned === 98 && yOver.result.yahoo.spark?.answered === false && yOver.result.yahoo.made === 5 && yOver.result.yahoo.unasked === 1
-      && tline(yOver, "  the 5-year daily spark of the first 20 of them: answered: no; symbols returned: 0; with 64 or more closes: 0") && tline(yOver, "  answers of 429: 2; requests not made because 5 were made: 1; requests to another address not made (a redirect is not followed): 0"), yOver.lines.slice(-5));
+      && tline(yOver, "  the 5-year daily spark of the first 20 of them: answered: no; symbols returned: 0; with 64 or more closes: 0") && tline(yOver, Y_COUNTS({ busy: 2, unasked: 1 })), yOver.lines.slice(-5));
     const yMoved = await runTw({ ...T_BASE, [Q]: { status: 302, type: "text/html", body: zs("YMoved"), headers: { ...yh("Mv"), location: `https://${zs("YElse")}.example/consent?${zs("YTok")}=1` } } });
     tHolds("Yahoo redirects the quote", yMoved, [...T_ALL, ...Y_ALL]);
-    ck("Yahoo redirecting the quote: the target is not asked (the gate lets through the helpers' four addresses alone), and the log counts it",
-      yMoved.result?.yahoo?.quote?.answered === false && yMoved.result.yahoo.elsewhere === 1 && tline(yMoved, "  answers of 429: 0; requests not made because 5 were made: 0; requests to another address not made (a redirect is not followed): 1"), yMoved.lines.slice(-5));
+    ck("Yahoo redirecting the quote to another address: the target is not asked (the helpers' request after the redirect is refused), the spark is still read, and the log counts the redirect and the refusal",
+      yMoved.result?.yahoo?.quote?.answered === false && yMoved.result.yahoo.spark?.enough === 18 && yMoved.result.yahoo.moved === 1 && yMoved.result.yahoo.refused === 1 && yMoved.result.yahoo.followed === 0 && yMoved.result.yahoo.elsewhere === 0 && tline(yMoved, Y_COUNTS({ moved: 1, refused: 1 })), yMoved.lines.slice(-5));
+    // IDX-0f's check (B, 30 Nov 2026; check/IDX0/f-adversary.md): a redirect whose target is one of the helpers' own
+    // four addresses was followed (the helpers' look() reads Location and asks again, and the gate let that second
+    // request through). Four worlds, the adversary's: the quote to itself, to getcrumb, to the spark's exact address,
+    // and the spark to getcrumb; and a fifth, the cookie's address to getcrumb
+    const redir = (s: number, location: string, k: string): TA => ({ status: s, type: "text/html", body: zs(`YRe${k}`), headers: { ...yh(`Re${k}`), location } });
+    const SPARK_READ = "  the 5-year daily spark of the first 20 of them: answered: yes; symbols returned: 19; with 64 or more closes: 18", QUOTE_NO = "  the quote of the first 100 four-digit codes, each as <code>.TW: answered: no; symbols returned: 0; priced: 0; with a market cap: 0";
+    const ySelf = await runTw({ ...T_BASE, [Q]: redir(307, Q, "Self") });
+    tHolds("Yahoo redirects the quote to itself", ySelf, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the quote to its own address: it is asked once and not again (the redirect is not followed), the spark is still asked and read, and the log counts 1 redirect, 0 followed, 1 request refused",
+      ySelf.asked.filter((a) => a.url === Q).length === 1 && ySelf.result?.yahoo?.made === 4 && ySelf.result.yahoo.moved === 1 && ySelf.result.yahoo.followed === 0 && ySelf.result.yahoo.refused === 1 && tline(ySelf, QUOTE_NO) && tline(ySelf, SPARK_READ) && tline(ySelf, Y_COUNTS({ moved: 1, refused: 1 })), ySelf.lines.slice(-5));
+    const yFwd = await runTw({ ...T_BASE, [Q]: redir(301, "/v1/test/getcrumb", "Fwd") });
+    tHolds("Yahoo redirects the quote to getcrumb", yFwd, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the quote to getcrumb (a relative target): the crumb's address is asked once, in its place, and not after the quote; the crumb's answer is not read as the quote's; the spark is read",
+      yFwd.asked.filter((a) => a.url === Y_CRUMB).length === 1 && yFwd.result?.yahoo?.quote?.answered === false && yFwd.result.yahoo.followed === 0 && tline(yFwd, QUOTE_NO) && tline(yFwd, SPARK_READ) && tline(yFwd, Y_COUNTS({ moved: 1, refused: 1 })), yFwd.lines.slice(-5));
+    const ySpark = await runTw({ ...T_BASE, [Q]: redir(303, S, "Spark") });
+    tHolds("Yahoo redirects the quote to the spark's address", ySpark, [...T_ALL, Y_COOKIE, Y_CRUMB, Q]);
+    ck("Yahoo redirecting the quote to the spark's exact address: the helpers' request after it is refused, and the spark's own request, which would go to the address the redirect named, is not made either: its line says so, and the log counts both",
+      ySpark.asked.filter((a) => a.url === S).length === 0 && ySpark.result?.yahoo?.made === 3 && ySpark.result.yahoo.followed === 0 && ySpark.result.yahoo.spark === null && tline(ySpark, QUOTE_NO) && tline(ySpark, "  the 5-year daily spark of the first 20 of them: not asked (an answer had redirected to its address, and a redirect is not followed)")
+      && tline(ySpark, Y_COUNTS({ moved: 1, refused: 1, named: 1 })), ySpark.lines.slice(-5));
+    const yAmong = await runTw({ ...T_BASE, [S]: redir(302, Y_CRUMB, "Among") });
+    tHolds("Yahoo redirects the spark to getcrumb", yAmong, [...T_ALL, ...Y_ALL]);
+    ck("Yahoo redirecting the spark to getcrumb: the quote was read, the spark is not, and getcrumb is not asked a second time (nothing is asked out of the order cookie, crumb, quote, spark)",
+      yAmong.asked.filter((a) => a.url === Y_CRUMB).length === 1 && yAmong.asked[yAmong.asked.length - 1]?.url === S && yAmong.result?.yahoo?.quote?.returned === 98 && yAmong.result.yahoo.spark?.answered === false && yAmong.result.yahoo.followed === 0 && tline(yAmong, Y_COUNTS({ moved: 1, refused: 1 })), yAmong.lines.slice(-5));
+    const yCookie = await runTw({ ...T_BASE, [Y_COOKIE]: redir(302, Y_CRUMB, "Cookie") });
+    tHolds("Yahoo redirects the cookie's address to getcrumb", yCookie, [...T_ALL, Y_COOKIE, S]);
+    ck("Yahoo redirecting the cookie's address to getcrumb: getcrumb is not asked (it would follow the redirect), so no session is received and the quote is not asked; the spark, which needs none, is asked and read",
+      yCookie.result?.yahoo?.session === false && yCookie.result.yahoo.quote === null && yCookie.result.yahoo.spark?.enough === 18 && yCookie.result.yahoo.followed === 0 && tline(yCookie, "  the session (cookie and crumb, never printed): received: no") && tline(yCookie, SPARK_READ) && tline(yCookie, Y_COUNTS({ moved: 1, refused: 1 })), yCookie.lines.slice(-5));
+    // the gate's own rules, put to it by requests no helper makes (no redirect in this world): while the quote is
+    // being answered the cookie's address, getcrumb and the quote again; while the spark is, those three and the spark
+    // again. None follows a 429, and the first three would go back in the order cookie, crumb, quote, spark
+    const yPoke = await runTw(T_BASE, { [Q]: [Y_COOKIE, Y_CRUMB, Q], [S]: [Y_COOKIE, Y_CRUMB, Q, S] });
+    tHolds("requests out of the gate's order, made while Yahoo answers", yPoke, [...T_ALL, ...Y_ALL]);
+    ck("the gate lets the cookie's address and getcrumb through once each and the quote and the spark a second time only after a 429, in the order cookie, crumb, quote, spark: 7 requests against those rules are each refused (none reaches Yahoo), the helpers' own four are read as before, and the log counts the 7",
+      JSON.stringify(yPoke.poked) === JSON.stringify(Array.from({ length: 7 }, () => "refused")) && yPoke.result?.yahoo?.made === 4 && yPoke.result.yahoo.elsewhere === 7 && yPoke.result.yahoo.quote?.returned === 98 && yPoke.result.yahoo.spark?.enough === 18 && tline(yPoke, Y_COUNTS({ other: 7 })), { poked: yPoke.poked, y: yPoke.result?.yahoo, last: yPoke.lines.slice(-2) });
     const yNoCrumb = await runTw({ ...T_BASE, [Y_CRUMB]: { status: 401, type: "text/html", body: `<html>${zs("YNoCrumb")}</html>`, headers: yh("NoCr") } });
     tHolds("Yahoo gives no crumb", yNoCrumb, [...T_ALL, Y_COOKIE, Y_CRUMB, S]);
     ck("Yahoo without a crumb: the session is not received, the quote is not asked, the spark (which needs none) is",
@@ -4858,11 +4921,14 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const sOdd = tw ? [tw.readSwagger("[1]"), tw.readSwagger(JSON.stringify({ paths: { "/opendata/t187ap03_L": {} }, basePath: "/v1/" })), tw.readSwagger(JSON.stringify({ paths: { "/OPENDATA/T187AP03_L": {}, "/v1/opendata/t187ap03_L": {} } }))] : [];
     ck("(b) swagger.json: a list is no description; a base of /v1/ is /v1; a key in other letters or with /v1 before it is not the dataset's key (each contains t187ap03 or not, as counted)",
       sOdd.length === 3 && sOdd[0].json && sOdd[0].paths === null && sOdd[1].has && sOdd[1].base === "yes" && !sOdd[2].has && sOdd[2].like === 1 && sOdd[2].paths === 2, sOdd);
+    const sAddr = tw ? tw.readSwagger(JSON.stringify({ paths: { "/a/b": {}, "//host.example/login": {}, "/a//b": {}, "/..": {}, "/a/../b": {}, "/a/..": {}, "/a..b/c.d": {}, "/.well-known/x": {}, "/www.host.example/x": {} } })) : null;
+    ck("(b) swagger.json: a path key of PATH_KEY's form is printed only when it holds no // (as //host/path, an address, does) and no .. segment; dots inside a segment are a plain path's (5 such keys of 9 are not printed, each counted)",
+      JSON.stringify(sAddr?.printable) === JSON.stringify(["/a/b", "/a..b/c.d", "/.well-known/x", "/www.host.example/x"]) && sAddr?.others === 5 && sAddr.paths === 9, sAddr);
     const manyPaths = await runTw({ ...T_BASE, [T_SW]: tok("application/json", JSON.stringify({ basePath: "/v1", paths: Object.fromEntries(Array.from({ length: 450 }, (_, i) => [`/opendata/p${i}`, {}])) }), "SwMany") });
     tHolds("a swagger.json of 450 plain path keys without the dataset's", manyPaths, [T_ROB, T_SW]);
     ck("(b) a swagger.json of 450 plain path keys: 400 printed, eight to a line, and 50 counted as over the most printed", manyPaths.lines.filter((l) => /^ {4}\/opendata\/p\d+(?:, \/opendata\/p\d+)*$/.test(l)).length === 50 && tline(manyPaths, "  path keys: 450; plain paths, printed below: 400; plain paths over the 400 printed: 50; other keys (counted, not printed): 0"), manyPaths.lines.filter((l) => /path keys/.test(l)));
 
-    ck(`[AW] ran the probe in ${tWorlds} worlds (the README says twenty-eight)`, tWorlds === 28, { tWorlds });
+    ck(`[AW] ran the probe in ${tWorlds} worlds (the README says thirty-four)`, tWorlds === 34, { tWorlds });
 
     // the file: three imports, ix_terms' robots.txt rules and the probe helpers Yahoo is asked through (lib.ts'
     // yahooSession; yahoo_lib.ts' quotes, yget and sparkOf); no dynamic import; no fetch but its io's and, for the

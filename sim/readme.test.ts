@@ -230,6 +230,18 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
       && /released by the owner on 24 Nov 2026/.test(tEntry) && /credited and marked STAND-IN/.test(tEntry) && /there is no release despite `robots\.txt` for this probe/.test(tEntry) && named.length === 3 && locked.length === named.length && /`jobs\/deno\.lock` holds the packages `lib\.ts` names \(fflate, unpdf\) since IDX-0f/.test(tEntry)
       && Number.isFinite(tWorlds) && flat.includes(`section [AW], since IDX-0f: \`ix_twse\` run offline in ${word(tWorlds)} worlds`), { fixed: t.fixed, said: tSaid.said, tBudget, yBudget, key, counts: counts?.slice(1), pathKey, keyName, pathsMax, keysMax, rowsMax, firstName, named, locked, tWorlds });
 
+  // IDX-0f's check (30 Nov 2026): three things the entries had wrong, each held to the file's own line. ix_giw says
+  // "behind a login: yes" only where a page has a password field or answered 401, and "unknown" where a page only
+  // links to or names a login; ix_twse's gate follows no redirect whatever its target, and its line of counts is the
+  // one the entry names, label by label; a path key is printed only where it holds no "//" and no ".." segment
+  const yLine = /say`( {2}answers of 429: [^`]+)`;/.exec(twse)?.[1] ?? "", yLabels = [...yLine.matchAll(/(?:^ {2}|; )([^;:]+): \$\{y\.[a-zA-Z]+\}/g)].map((m) => m[1]);
+  const yMissing = yLabels.filter((l) => !tEntry.includes(l.replace(/^requests |^other requests /, "")));
+  ck(`IDX-0f's check: the README's entry for ix_giw says "behind a login: yes" as jobs/probes/ix_giw.ts decides it (a password field or a 401, not a login word alone) and "unknown" for a page that only links to or names a login; its entry for ix_twse says no redirect is followed whatever its target, as the gate has it (every request refused while a redirect stands; an address a redirect named not asked afterwards; the order cookie, crumb, quote, spark), names the ${yLabels.length} counts of the file's Yahoo line (${yMissing.length} missing), and says a path key is printed only with no "//" and no ".." segment, as plainPath() has it`,
+    giw.includes("const asksLogin = (p: PageRead): boolean => p.password;") && giw.includes("link to or name a login, and none asks for one") && gEntry.includes("yes (no list was read, and a page has a password field or answered 401)") && gEntry.includes("only links to or names a login") && !gEntry.includes("holds a login word or a password field, or answered 401")
+      && twse.includes("if (stands) { y.refused++; throw new Error(\"not asked\"); }") && twse.includes("if (to !== null && named.has(to)) { y.named++; throw new Error(\"not asked\"); }") && /const ORDER: readonly Kind\[\] = \["cookie", "crumb", "quote", "spark"\];/.test(twse)
+      && tEntry.includes("No redirect is followed, whatever its target") && tEntry.includes("in the order cookie, crumb, quote, spark") && !tEntry.includes("so a redirect is never followed") && yLabels.length === 7 && yMissing.length === 0
+      && twse.includes('export const plainPath = (k: string): boolean => PATH_KEY.test(k) && !k.includes("//") && !k.split("/").includes("..");') && tEntry.includes("no `//` and no `..` segment"), { yLabels, yMissing });
+
   // the list's first line counts its entries, and the paragraph on robots.txt after it names as many
   const entriesSaid = (flat.slice(flat.indexOf("Four probes ask a fixed list of addresses"), since).match(/(?:^| )- `ix_[a-z]+` \(IDX-0/g) ?? []).length;
   ck(`IDX-0f: the README's list of the probes that ask a fixed list says "Four probes" and holds ${entriesSaid} entries, and the paragraph on robots.txt after it says "the four probes above read theirs as their entries say"`,

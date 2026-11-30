@@ -654,10 +654,12 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   JSON, no date of the server's and no word but its own, a number or a ticker the world served; with its shape check
   held to `fetchNasdaq100`'s own read in 17 answers, its ticker form in 12 values, and the file itself: one import,
   `ix_terms`' rules for `robots.txt`, no address but its three and the two header values), and SOX's members from
-  Nasdaq's index site (section [AV], since IDX-0f, 30 Nov 2026: `ix_giw` run offline in twenty-six worlds: no
+  Nasdaq's index site (section [AV], since IDX-0f, 30 Nov 2026: `ix_giw` run offline in twenty-nine worlds: no
   `robots.txt` (404) and the list with its weights on the Weighting page; every page a login page; every page
   redirecting to a login on the same host or on another (not followed: each page asked once); every page answering 403
-  or 404, and a 401 among them; pages with no table of the list; the list on the Breakdown page alone, without weights;
+  or 404, and a 401 among them; and, since IDX-0f's check, every page public with a link to a login in its menu and its
+  table drawn by script (behind a login: unknown, never yes), such a page beside a 403 and a page with neither, and
+  beside a login page (yes, for the password field alone); pages with no table of the list; the list on the Breakdown page alone, without weights;
   27 symbols, and weights given as fractions; no answer, an answer that is not HTML and a page over the size read; a
   page answering 429 (asked again in the budget's one place more, then none left, and not where the site asks for a wait
   given as a date); a `robots.txt` answering twelve ways (allowing; disallowing every page, the Weighting page alone, or
@@ -671,15 +673,21 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   ticker the world served; with the summary's three lines in each, the page reader held alone in 7 pages and 11 values
   of a cell, five pages of about 2 MB made to stall a reader read in time in proportion to their length, and the file itself:
   one import, no address but its four), and TAIEX's stand-in list from TWSE's open API (section [AW], since IDX-0f:
-  `ix_twse` run offline in twenty-eight worlds: no `robots.txt` (404), the dataset's key in `swagger.json`, 1,050 rows
+  `ix_twse` run offline in thirty-four worlds: no `robots.txt` (404), the dataset's key in `swagger.json`, 1,050 rows
   with TWSE's Chinese keys and Yahoo answering; a `robots.txt` allowing, disallowing `/v1/` or the dataset alone,
   answering 500, 429 twice or a redirect to another host; a `swagger.json` without the dataset's key, with it under
   another base, with OpenAPI 3's servers or no base, as an HTML page, without paths, redirecting and not answering, the
   dataset asked only in the worlds where the key is there under no other base; a 429 asked again inside the budget of
   4; a dataset that is no list, an HTML page, a redirect, a 403, an empty list, rows with no company code, and 12 rows
   whose code is found by its values; Yahoo answering the quote 429 twice, 429 on the quote and then on the spark (the
-  retry that would be a sixth request is not made), redirecting the quote (not followed) and giving no crumb; and a
-  `swagger.json` of 450 path keys, 400 printed. In each the requests are its three addresses in its order, 4 at most,
+  retry that would be a sixth request is not made), redirecting the quote to another address (not followed) and giving
+  no crumb; since IDX-0f's check, Yahoo redirecting to one of the helpers' own four addresses, which the helpers would
+  follow and the gate refuses: the quote to itself, to `getcrumb` and to the spark's exact address (the spark is then
+  not asked), the spark to `getcrumb`, and the cookie's address to `getcrumb` (no session, so no quote); seven requests no helper
+  makes, put to the gate while Yahoo answers (an address asked again without a 429, or back in the order), each
+  refused; and a
+  `swagger.json` of 450 path keys, 400 printed, with two keys of a path's form in every world that begin with `//` or
+  hold a `..` segment and are counted, not printed. In each the requests are its three addresses in its order, 4 at most,
   each a GET with redirect `manual` and the Monitor's User-Agent, 3 s apart, then, only where the dataset was read with
   a four-digit code, Yahoo's through the probe helpers, 5 at most, each one of the helpers' four addresses with
   redirect `manual`; and the log names none of the sentinels planted in `robots.txt`, headers, cookies, redirect
@@ -727,7 +735,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   paragraph on `robots.txt` below; and since IDX-0f (30 Nov 2026) the entries of `ix_giw` and `ix_twse` to their
   files: the addresses each asks, in its order, its budgets, the forms of what it prints (a ticker, a path key, a key
   name), its login words, the most it prints, the dataset's key, what Yahoo is asked, the owner's release, and the
-  number of worlds the logic checks run each in. These run in `logic-tests` only, which runs on a change to either README as well.
+  number of worlds the logic checks run each in; and since IDX-0f's check, when `ix_giw` says "behind a login: yes",
+  that `ix_twse` follows no redirect, the counts of its Yahoo line and which path keys it prints. These run in `logic-tests` only, which runs on a change to either README as well.
   `cd jobs && npx tsx ../sim/readme.test.ts`.
 - **Database checks** (`sim/sql`): the rules that live in database functions (the limits on verification emails;
   the queue for the reasons of big moves; the request for the second path),
@@ -992,9 +1001,11 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   to two places of the one that sums nearest 100 (a weight column sums to about 100), and whether a date-shaped token
   (digits and separators) stands within 40 characters after "as of", "trade date" or "date", or in a field named for a
   date. Then a summary of three lines: SOX's list found (28 or more symbols in one column of one table), yes or no;
-  behind a login, yes (no list was read, and a page holds a login word or a password field, or answered 401: a page
-  that only links to a login reads the same), no (the list was read, or the three pages were read and hold neither) or
-  unknown (a redirect is not followed, and a refusal says nothing of a login); weights, yes where the list's page has a
+  behind a login, yes (no list was read, and a page has a password field or answered 401), no (the list was read, or
+  the three pages were read and none holds a login word or a password field) or unknown (no list was read, and a page
+  only links to or names a login while none asks for one, which is how a public page with a login link in its menu and
+  a table drawn by script reads, with the pages read and not read counted; or a page was not read: a redirect is not
+  followed, and a refusal says nothing of a login); weights, yes where the list's page has a
   column of 28 or more numbers that sums to about 100, or to about 1; and then the requests made out of 5. Nothing else
   of an answer is printed: never a title, a sentence, a header's value, a link or an address from an answer, a cookie, a
   server's date, a company's name, a cell that is no ticker or an error's message. Its one import is from `ix_terms`.
@@ -1015,11 +1026,18 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   alone (`yahooSession` of `jobs/probes/lib.ts`; `quotes`, `yget` and `sparkOf` of `jobs/probes/yahoo_lib.ts`), at their
   own pace: the session (2 requests), one quote of the first 100 four-digit codes, each as `<code>.TW`, and one 5-year
   daily spark of the first 20 of them. At most 5 requests to Yahoo: while the helpers run, `fetch` is the probe's own
-  gate, which lets through those four addresses alone, each with redirect `manual`, counts the 429s and makes no
-  request once 5 are made (so a redirect is never followed, and the helpers' retry of a second 429 may go unasked); and
+  gate, which lets through those four addresses alone, each with redirect `manual`, in the order cookie, crumb, quote,
+  spark, the cookie's and the crumb's once and the quote's and the spark's a second time only after a 429, counts the
+  429s and makes no request once 5 are made (so the helpers' retry of a second 429 may go unasked). No redirect is
+  followed, whatever its target: the helpers follow one by asking again, and until IDX-0f's check (30 Nov 2026) the
+  gate let that request through when the target was one of the four addresses. Now it counts every answer that
+  redirected and refuses every request after it, to any address, until the probe begins its next step (the session,
+  the quote, the spark), and an address a redirect named is not asked afterwards in the run (a quote that redirects to
+  the spark's address leaves the spark unasked; a cookie's address that redirects leaves the crumb unasked); and
   the console is silent, since the helpers print an address, a content type and the first characters of an answer that
   is not JSON. The session's cookie and crumb are never printed. The log gives for `swagger.json` its status, type and
-  bytes, the count of its path keys, the keys that are plain paths (`^\/[A-Za-z0-9_/.-]{1,80}$`, 400 at most; the others
+  bytes, the count of its path keys, the keys that are plain paths (`^\/[A-Za-z0-9_/.-]{1,80}$`, 400 at most; of them only
+  those with no `//` and no `..` segment, since a key that begins `//host/` reads as an address; the others
   are counted) and whether its base is `/v1`; for the dataset its status, type and bytes, whether it is a JSON list, its
   rows (20,000 at most are read), the first row's key names (`^[\p{L}\p{N}_]{1,40}$`: letters, digits, CJK and underscores; 80 keys at most; the
   others are counted), for each key how many rows carry a value, the company code's key (by its name, 公司代號 first,
@@ -1028,8 +1046,11 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   codes), and the least and the greatest value of every key whose values are all 7 or 8 digits and each a date (ROC or
   Gregorian; a key of such digits that are not all dates is counted, not printed); for Yahoo whether the session was
   received, whether the quote answered, the symbols it returned, how many carry a price and how many a market cap above
-  zero, whether the spark answered, the symbols it returned and how many have 64 closes or more, and the 429s; and then
-  the requests made out of 4 to TWSE and out of 5 to Yahoo. No company's name is printed, no symbol and no code, and
+  zero, whether the spark answered, the symbols it returned and how many have 64 closes or more, and a line of counts: the
+  answers of 429, the answers that redirected, the redirects followed (a request sent next to the address one named:
+  none, by the gate's rules), the requests refused while a redirect stood, those not made to an address a redirect had
+  named, those not made because 5 were made, and other requests not made (another address, or out of the probe's
+  order); and then the requests made out of 4 to TWSE and out of 5 to Yahoo. No company's name is printed, no symbol and no code, and
   nothing else of an answer: never a title, a sentence, a header's value, a cookie, a crumb, a server's date, an address
   from an answer or an error's message. Its imports are `ix_terms` (the rules for `robots.txt`) and the two helper
   files; `jobs/deno.lock` holds the packages `lib.ts` names (fflate, unpdf) since IDX-0f, so that Deno checks the probe
