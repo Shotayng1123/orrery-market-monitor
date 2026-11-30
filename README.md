@@ -770,9 +770,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   database and against lists in memory, with a made-up source, every answer compared; the same as a role that may
   make roles and as one that may not); and its one-minute bars (`pf-bars-1m.test.cjs`, P-2.4b: the migration applied
   after the daily bars', twice, one statement, adding to what was there and changing none of it; its table holds
-  market data only; no API role reaches a row in any of ten ways, the server's own included; a minute is stored once
-  and never changed; the prune removes the bars over 30 days old by their own minute and nothing else, and a bar
-  inside 30 days cannot be removed even by the database's owner; a TRUNCATE refused on both bars tables;
+  market data only; no API role reaches a row in any of ten ways, the server's own included; a minute is stored once,
+  and a later put of it with other figures adds nothing; the prune removes the bars over 30 days old by their own
+  minute and nothing else; a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that
+  applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with
+  the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a
+  trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
+  over 30 days old;
   `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
   database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
@@ -1276,10 +1280,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
   for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
   as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,
-  no portfolio, no order. A minute that is held is never written again, so the stored bar is the record whatever the
-  source says of that minute later; a row is never changed, and it is removed only by the nightly prune
-  (`daily?job=prune`, which says nothing of it in its own line), once its own minute is more than 30 days old. A
-  TRUNCATE is refused on it and, from this file on, on `pf_bars_daily`. **Its reader** (`_shared/pfbars.ts`
+  no portfolio, no order. Its door never writes a minute that is held again, so the stored bar is the record whatever
+  the source says of that minute later. A plain UPDATE, DELETE or TRUNCATE of the table is refused to the API's roles,
+  to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily` from this file on; the nightly
+  prune (`daily?job=prune`, which says nothing of it in its own line) removes a row once its own minute is more than
+  30 days old. The walls do not stop the table's owner, who can disable a trigger and then remove rows or truncate
+  either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who can then remove
+  the rows over 30 days old. **Its reader** (`_shared/pfbars.ts`
   `minuteReader`, with the rules in `_shared/pf/minute.ts`) reads the one name it is handed with the same chart reader:
   the day so far (`range=1d&interval=1m`, one request), and for the five sessions before a session one request shape,
   seven-day windows by their two ends (one, or two where one does not reach the oldest; none once each of the five is

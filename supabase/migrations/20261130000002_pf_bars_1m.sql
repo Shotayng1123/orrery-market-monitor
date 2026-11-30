@@ -9,9 +9,10 @@
 -- server's clock) and when the row was stored (stored_at, the database's). MARKET DATA ONLY: it has no account, no
 -- portfolio and no order in it, no key ties a row to one, and nothing in it says who ordered a name or when. A row is
 -- written once: a second write of a minute that is held writes nothing, so the stored bar is the record of what the
--- source said at that read (the source's one-minute bars of an ended session differ between reads: A2). A row is
--- never changed. It is removed only by the prune below, and only once its own minute is more than 30 days old: the
--- table's own trigger refuses every other removal, the database's owner's and a TRUNCATE included.
+-- source said at that read (the source's one-minute bars of an ended session differ between reads: A2). The table's own
+-- trigger refuses a plain UPDATE, DELETE or TRUNCATE, the database's owner's included; the prune below removes a row
+-- once its own minute is more than 30 days old. The owner can still disable the trigger, as on any table, and a
+-- superuser who sets the prune's setting by hand can remove the rows past 30 days (sim/sql/pf-bars-1m.test.cjs).
 --
 -- pf_bars_daily (20261130000001_pf_bars.sql) gets the one thing its file left open (the check of 30 Nov 2026, V-7): a
 -- TRUNCATE of it is refused too, by its own guard function, used here and not replaced.

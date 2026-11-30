@@ -631,9 +631,12 @@ tables, and the orders' two.
   name's bars and says which minutes it added; a minute that is held is left as it is), `pf_minbars_get` (one name's
   bars over a span) and `pf_minbars_prune` (removes the bars whose own minute is more than 30 days old and returns
   nothing, not a count), which the server's role may call and nobody else; none takes an account and none lists the
-  names held. `_shared/pfstore.ts` is the one file that names them. A row is never changed; it is removed only inside
-  the prune and only past 30 days (the table's own trigger reads the row's minute), and a TRUNCATE is refused, on
-  this table and, from this file on, on `pf_bars_daily`, to the database's owner too. The nightly `daily?job=prune`
+  names held. `_shared/pfstore.ts` is the one file that names them. A plain UPDATE, DELETE or TRUNCATE of the table
+  is refused to the API's roles, to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily`
+  from this file on; the prune removes a row only once its own minute is more than 30 days old (the table's own
+  trigger reads the row's minute). The walls do not stop the table's owner, who can disable a trigger and then remove
+  rows or truncate either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who
+  can then remove the rows over 30 days old. The nightly `daily?job=prune`
   calls the prune, after the older tables, and puts nothing of it into its own line; where it fails the job fails with
   "the paper book's one-minute bars could not be pruned (the older tables were)", words of its own and no count. The second wall follows the store as the daily bars' does, with a setting
   of its own (`monitor.minbars`). `pf_selftest` counts them without a change: **10 tables, 23 functions** after this

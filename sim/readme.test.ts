@@ -202,6 +202,18 @@ console.log("\n[AW] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
   ck(`P24-R1 and P24-V5: both READMEs say what the daily reader keeps, with the code's figures (${names} names, ${mins} minutes, 1 minute after a failure; a 21st name drops the oldest; no bound across instances), that each request waits at most ${limit} s a host and the ticket and SEND at most ${secs} s, and neither says the old bound (${gone})`,
     !!c && wait !== "" && uses && keeps(main) && keeps(sup) && waits(main) && waits(sup) && gone === 0, { c: c?.slice(1), wait, uses, main: [keeps(main), waits(main)], sup: [keeps(sup), waits(sup)], gone });
   ck("and that the minute reader keeps nothing between runs and is called by nothing yet, as its file says", /The minute reader keeps nothing between runs: what it read is in the table/.test(main) && /It keeps nothing between runs: what it read is in the\s?table/.test(sup) && /The minute reader keeps nothing between runs: what it read is in the table\./.test(code.replace(/\n\/\/ /g, " ")) && /Nothing calls it yet/.test(main) && /is called by no route and no job yet/.test(sup));
+  // P-2.4b's check (check/P24b vs, [2]): the table's owner who disables a trigger removed rows, and a superuser who set
+  // the prune's setting by hand removed rows over 30 days old. The READMEs said a bar inside 30 days could not be
+  // removed even by the database's owner, that a TRUNCATE was refused to the owner too, and that a row is removed only
+  // by the prune: false. They now say what sim/sql/pf-bars-1m.test.cjs measures, the two exceptions included
+  const sql = readText(new URL("./sql/pf-bars-1m.test.cjs", import.meta.url), "utf8");
+  const measured = /alter table \$\{T\} disable trigger pf_bars_1m_guard/.test(sql) && /alter table \$\{D\} disable trigger pf_bars_daily_whole/.test(sql) && /the superuser who sets the prune's own setting by hand removes a bar over 30 days old/.test(sql) && /update \$\{T\} set v = 5`\), await refused\(d2, `truncate \$\{T\}/.test(sql);
+  const falseSaid = [main, sup].flatMap((t) => ["even by the database's owner", "to the database's owner too", "removed only by the nightly prune", "removed only inside the prune", "a row is never changed, and it is removed", "A row is never changed; it is removed", "a minute is stored once and never changed"].filter((p) => t.includes(p)));
+  const plain = (t: string) => /A plain UPDATE, DELETE or TRUNCATE of the table is refused to the API's roles, to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily` from this file on/.test(t)
+    && /The walls do not stop the table's owner, who can disable a trigger and then remove rows or truncate either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who can then remove the rows over 30 days old/.test(t);
+  const tested = /a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows over 30 days old/.test(main);
+  ck(`P-2.4b: the READMEs say who cannot remove a one-minute bar and who can, as the SQL check measures it (${measured}); none says the owner cannot (${JSON.stringify(falseSaid)})`,
+    measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

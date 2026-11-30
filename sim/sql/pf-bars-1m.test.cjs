@@ -2,9 +2,10 @@
 // PGlite with the migration files themselves: the store's, the orders', the daily bars', then this one. The table holds
 // market data only (no column names an account, a portfolio or an order, and no key ties a row to one); no role of the
 // API reads or writes it, the server's own included; its three functions are the only door, two answer for the one name
-// they are asked for and none lists the names held; a bar is stored once and never changed; it is removed only by the
-// prune, and only once its own minute is over 30 days old; a TRUNCATE is refused on it and, from this file on, on the
-// daily bars' table, to the database's owner too; the walls' own look (pf_selftest, which deploy-server runs after a
+// they are asked for and none lists the names held; a bar is stored once; a plain UPDATE, DELETE or TRUNCATE of it is
+// refused to a superuser and to the tables' owner, and a TRUNCATE of the daily bars' table too, from this file on; the
+// prune removes the bars whose own minute is over 30 days old; what the walls do not stop is measured too (the owner
+// who disables a trigger, a superuser who sets the prune's setting by hand); the walls' own look (pf_selftest, which deploy-server runs after a
 // deploy) counts the new table and the three new functions and says ok, with bars held. No function, column or row of
 // an earlier file is changed, and the routes answer on a database with this file as on one without it. The file is
 // also applied by a role that may make roles but is no superuser (the hosted database's kind), and by one that may
@@ -119,9 +120,9 @@ const READ = iso(DAY + 7200), READ2 = iso(DAY + 86400 + 7200);
     ck("anon and authenticated may call none of its functions; the server's role may call the three of the door and not the table's guard", called.length === 8 && called.every((m) => /permission denied for function pf_minbars_/.test(m ?? "")) && /permission denied for function pf_minbars_guard/.test((await as(db, "service_role", () => refused(db, "select pf_minbars_guard()"))) ?? ""), called);
   }
 
-  console.log("\n[never changed; removed only by the prune, and only past 30 days; TRUNCATE refused on both tables]");
+  console.log("\n[a plain UPDATE, DELETE or TRUNCATE refused; the prune removes the bars past 30 days; what the walls do not stop]");
   { const upd = await refused(db, `update ${T} set v = 5 where symbol = '7203.T'`), del = await refused(db, `delete from ${T} where symbol = '7203.T'`), trunc = await refused(db, `truncate ${T}`), truncD = await refused(db, `truncate ${D}`), both = await refused(db, `truncate ${D}, ${T}`), casc = await refused(db, `truncate ${T} cascade`);
-    ck(`a stored bar is never changed and never removed by hand, whoever asks (the database's owner here: "${upd}"); a TRUNCATE of the table is refused too, and from this file on a TRUNCATE of the daily bars' ("${truncD}"), alone, together or with CASCADE; every row stands (${await count(T)} and ${await count(D)})`,
+    ck(`a stored bar is refused a plain UPDATE and DELETE (as a superuser here: "${upd}"); a TRUNCATE of the table is refused too, and from this file on a TRUNCATE of the daily bars' ("${truncD}"), alone, together or with CASCADE; every row stands (${await count(T)} and ${await count(D)})`,
       /stored as fetched: a row of pf_bars_1m is never changed, and is removed only by the prune of bars over 30 days old/.test(upd ?? "") && /stored as fetched: a row of pf_bars_1m/.test(del ?? "") && /stored as fetched: a row of pf_bars_1m/.test(trunc ?? "") && /stored as fetched: a row of pf_bars_daily is never changed or removed/.test(truncD ?? "") && /stored as fetched/.test(both ?? "") && /stored as fetched/.test(casc ?? "") && (await count(T)) === 5 && (await count(D)) === 2, { upd, del, trunc, truncD, both, casc });
     // the prune: bars by their own minute, 31 days, 30 days and 1 minute, 29 days 23 h 58 min, 29 days and 1 hour old
     const ago = async (iv) => Number((await one(`select extract(epoch from date_trunc('minute', now() - interval '${iv}'))::bigint as t`)).t);
@@ -137,6 +138,10 @@ const READ = iso(DAY + 7200), READ2 = iso(DAY + 86400 + 7200);
       JSON.stringify(left) === JSON.stringify([t2958, t29, t0]) && had === 11 && afterTwo === 8 && (await count(T, "symbol = '7203.T'")) === 4 && (ret === null || ret === "") && (again === null || again === "") && /stored as fetched: a row of pf_bars_1m/.test(byHand ?? "") && (await count(D)) === dHad, { left, want: [t2958, t29, t0], had, afterTwo, ret, byHand });
     const stillNot = await refused(db, `delete from ${T} where symbol = '6758.T'`);
     ck("after a prune the table is as closed as before it: the setting that lets the prune remove a row lasts for its own transaction", /stored as fetched/.test(stillNot ?? "") && (await count(T)) === 8, stillNot);
+    // what the walls do not stop (check/P24b vs, [2]): a superuser may set the prune's own setting by hand
+    await svc("select pf_minbars_put('9984.T', $1, now(), $2::jsonb)", [SRC, JSON.stringify([{ t: t31, o: 1, h: 1, l: 1, c: 1, v: 1 }])]);
+    const su = await count(T); let suDel = null; try { await db.exec(`begin; select set_config('monitor.minbars_prune', 'on', true); delete from ${T} where t < now() - interval '30 days'; commit;`); } catch (e) { suDel = e.message; } await db.exec("rollback").catch(() => undefined);
+    ck(`not stopped, and said so: the superuser who sets the prune's own setting by hand removes a bar over 30 days old (${su} rows, then ${await count(T)}; "${suDel}")`, suDel === null && su === 9 && (await count(T)) === 8, { su, suDel });
   }
 
   console.log("\n[the walls' look with bars held, and the server's store file]");
@@ -227,11 +232,17 @@ const READ = iso(DAY + 7200), READ2 = iso(DAY + 86400 + 7200);
     const pruned = await refused(d2, "select pf_minbars_prune()"), left = (await d2.query("select pf_minbars_get('7203.T', now() - interval '1 year', now() + interval '1 year') as r")).rows[0].r;
     const denied = []; for (const q of [`select count(*) from ${T}`, `delete from ${T}`, `truncate ${T}`]) denied.push(await refused(d2, q));
     await d2.exec("reset role"); await d2.exec("set role deployer");
-    const t = (await d2.query("select pf_selftest() as r")).rows[0].r, truncs = [await refused(d2, `truncate ${T}`), await refused(d2, `truncate ${D}`), await refused(d2, `delete from ${T}`)];
+    const t = (await d2.query("select pf_selftest() as r")).rows[0].r, truncs = [await refused(d2, `update ${T} set v = 5`), await refused(d2, `truncate ${T}`), await refused(d2, `truncate ${D}`), await refused(d2, `delete from ${T}`)];
     ck(wantOwner ? `the role the policies bind owns the three new functions too (${t.definerOwner} of ${t.functions}; ${b4.functions} before), with a policy on the new table (${t.policies} of ${t.tables}); pf_selftest ok with bars held` : `where the store's functions stayed with their maker, so do the new ones (${t.definerOwner} of ${t.functions} handed over) and no policy is made (${t.policies}): never in between; pf_selftest ok with bars held`,
       t.ok === true && t.tables === b4.tables + 1 && t.rls === t.tables && t.functions === b4.functions + 3 && t.openGrants === 0 && t.serviceRoleGrants === 0 && t.openFunctions === 0 && t.rowsSeen === 0 && (wantOwner ? t.definerOwner === t.functions && t.policies === t.tables && t.rowsThroughPolicies === 0 : t.definerOwner === 0 && t.policies === 0 && t.rowsThroughPolicies === null), t);
     ck("called as the server's own role the three functions store, read and prune a name's bars (the bar of 40 days before is gone, the two of the day stay), and that role still reads, removes or truncates no row of the table itself", put === null && got.length === 1 && Number(got[0].v) === 2 && pruned === null && left.length === 2 && denied.every((m) => /permission denied/.test(m ?? "")), { put, got, pruned, left: left.length, denied });
-    ck("the role that applied the files, the tables' owner, is refused a TRUNCATE of either bars table and a removal by hand: the triggers this file adds are in force for it", truncs.every((m) => /stored as fetched/.test(m ?? "")), truncs);
+    ck("the role that applied the files, the tables' owner, is refused a plain UPDATE, a TRUNCATE of either bars table and a DELETE: the triggers this file adds are in force for it", truncs.length === 4 && truncs.every((m) => /stored as fetched/.test(m ?? "")), truncs);
+    // what the walls do not stop (check/P24b vs, [2]): the owner of a table may disable its triggers, as on any table
+    const n2 = async (tb) => Number((await d2.query(`select count(*) as n from ${tb}`)).rows[0].n);
+    const ownHad = await n2(T);
+    let own = null; try { await d2.exec(`alter table ${T} disable trigger pf_bars_1m_guard; delete from ${T}; alter table ${T} enable trigger pf_bars_1m_guard;`); await d2.exec(`alter table ${D} disable trigger pf_bars_daily_whole; truncate ${D}; alter table ${D} enable trigger pf_bars_daily_whole;`); } catch (e) { own = e.message; }
+    const ownLeft = await n2(T), back = await refused(d2, `truncate ${D}`);
+    ck(`not stopped, and said so: the tables' owner who disables a trigger removes rows (${ownHad} rows, then ${ownLeft}) and truncates the daily bars, and the walls stand again once it enables them ("${(back ?? "").slice(0, 40)}…")`, own === null && ownHad > 0 && ownLeft === 0 && /stored as fetched/.test(back ?? ""), { own, ownHad, ownLeft, back });
     await d2.close();
   }
 
