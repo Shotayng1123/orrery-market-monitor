@@ -507,6 +507,10 @@ body.pv2 .pf-err .pf-link{display:inline-flex;align-items:center;min-height:44px
 .pf-t-lines .m{color:var(--mut)}
 .pf-t-lines .q{font-size:14px;font-weight:600;color:var(--txt)}
 .pf-t-lines .warn{color:var(--warn)}
+/* START (P-2.3a): when an order sent now can start to fill; in the warning colour while its market is shut */
+.pf-t-start{align-items:baseline}
+.pf-t-fill{flex:1;min-width:0;line-height:1.45;overflow-wrap:anywhere}
+.pf-t-fill.warn,.pf-o .warn{color:var(--warn)}
 .pf-ticket-form>.pf-err,.pf-ticket-form>.pf-mut:not(.pf-t-note){margin-left:54px}
 .pf-t-note{margin-top:4px;padding-top:6px;border-top:1px solid var(--bord)}
 .pfp-buysell{display:inline-flex;align-items:center;justify-content:center;min-height:44px;box-sizing:border-box;margin:6px 0 2px;padding:0 18px;border:1px solid var(--cyan);border-radius:11px;color:var(--cyan);font-size:15px;text-decoration:none}

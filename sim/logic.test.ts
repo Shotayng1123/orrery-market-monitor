@@ -76,6 +76,7 @@ import { emptyState as pfEmpty, memStore as pfMem, type MemState as PfMemState }
 import { inPreview, PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../supabase/functions/_shared/pf/switch.ts";
 import * as pfSize from "../supabase/functions/_shared/pf/size.ts";
 import type { BookFull as PfBook, PfStore, StartId as PfStart } from "../supabase/functions/_shared/pf/types.ts";
+import { StoreRefusal } from "../supabase/functions/_shared/pf/types.ts";
 import { opensAtTop as pfOpensAtTop, portfolioPage } from "../web/src/lib/pagetop.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE, PERSONAL_USE_READ, PERSONAL_USE_TEXT, PORTFOLIO as PORTFOLIO_WORD } from "../web/src/lib/labels.ts";
 import * as pl from "../supabase/functions/_shared/rules/pricelimit.ts";
@@ -4228,6 +4229,147 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck(`the words: what is not built yet no longer names orders ("${pfPresets.NOT_BUILT_YET}"); the preview's sentence and Help's Preview row say fills come next, not orders; Help's Order ticket row says what SEND does and has a row for ORDERS; a server of before orders is named ("${W.ORDERS_NOT_ON_SERVER}")`,
       pfPresets.NOT_BUILT_YET === "Not built yet in this copy: fills · the daily NAV · limits and the ladder at work · performance and risk." && !/orders and fills/i.test(preview) && /fills, the daily NAV, and the limits and the ladder at work come next/.test(preview) && !/Orders and fills/.test(help) && /Fills, the daily NAV, and the limits and the ladder at work come next/.test(help)
       && !/for now the ticket places nothing/.test(help) && /\["Orders", "/.test(help) && /SEND places/.test(help) && typeof W.ORDERS_NOT_ON_SERVER === "string" && /not on the Monitor's server yet/.test(W.ORDERS_NOT_ON_SERVER));
+  }
+
+  console.log("\n[AU] P-2.3a, when an order can start to fill (30 Nov 2026): Tokyo's and New York's sessions, the lunch break, weekends, holidays and half days, the days the clocks change, year ends, what is not known said in words; the routes' answers; a thrown error's own message never answered (P22-F2b)");
+  {
+    type Fill = { state: string; now: boolean; at: string | null; words: string };
+    const C = pfCal as typeof pfCal & { fillFrom?: (venue: "TSE" | "NYSE", now: Date, hol: pfCal.Holidays) => Fill };
+    const W = pfWords as typeof pfWords & { SERVER_FAULT?: string; FILL_NOT_ON_SERVER?: string };
+    // the calendar's rows as the two migrations write them (36 for Tokyo, 20 for New York: [E] holds them to the files),
+    // reaching as the Monitor's do, and New York's early closes as NYSE's table gave them (pf_rules.log l.24–26)
+    const rows = mockHolidays(Date.parse("2026-01-01T00:00:00Z")), early = { NYSE: srv.EARLY_CLOSES.NYSE ?? {} };
+    const hol: pfCal.Holidays = { ...rows, through: "2027-12-31", early }, whole: pfCal.Holidays = { ...rows, early };
+    const none: Fill = { state: "no fillFrom", now: false, at: null, words: "" };
+    const ff = (v: "TSE" | "NYSE", iso: string, h: pfCal.Holidays = hol): Fill => C.fillFrom?.(v, at(iso), h) ?? none;
+    const jst = (d: string, hm: string) => `${d}T${hm}:00+09:00`, est = (d: string, hm: string) => `${d}T${hm}:00-05:00`, edt = (d: string, hm: string) => `${d}T${hm}:00-04:00`;
+    const NEXT = "from the next 1-minute bar";
+
+    // ---- Tokyo: 09:00–11:30 and 12:30–15:30 JST (JPX, pf_rules.log l.122) ----
+    const t = (hm: string, d = "2026-11-24") => ff("TSE", jst(d, hm));
+    ck(`Tokyo, Tue 24 Nov 2026, 11:40 JST: "${t("11:40").words}" (12:30 JST is ${t("11:40").at})`, t("11:40").state === "break" && !t("11:40").now && t("11:40").at === "2026-11-24T03:30:00.000Z" && t("11:40").words === "Tokyo is in its lunch break: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31 bar, not on the 12:30 bar" && t("11:30").state === "break" && t("12:29").at === "2026-11-24T03:30:00.000Z", t("11:40"));
+    ck(`Sun 22 Nov 2026: "${ff("TSE", jst("2026-11-22", "14:00")).words}"; Mon 23 Nov, Labour Thanksgiving Day: "${ff("TSE", jst("2026-11-23", "10:00")).words}"; Sat 21 Nov the same day and hour`,
+      ff("TSE", jst("2026-11-22", "14:00")).words === "Tokyo is closed (weekend): from Tue 24 Nov's opening auction, 09:00 JST · an order can start to fill on the bar after the session's first (which minute that is is not known)" && ff("TSE", jst("2026-11-22", "14:00")).state === "weekend" && ff("TSE", jst("2026-11-22", "14:00")).at === "2026-11-24T00:00:00.000Z"
+      && ff("TSE", jst("2026-11-23", "10:00")).words === "Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST · an order can start to fill on the bar after the session's first (which minute that is is not known)" && ff("TSE", jst("2026-11-23", "10:00")).state === "holiday" && ff("TSE", jst("2026-11-21", "00:10")).at === "2026-11-24T00:00:00.000Z");
+    ck(`Tokyo in and out of each session: 08:59 "${t("08:59").words}"; 09:00 and 11:28 "${t("09:00").words}" (the bar of ${t("09:00").at}); 11:29 "${t("11:29").words}"; 12:30 in session; 15:30 "${t("15:30").words}"`,
+      t("08:59").state === "closed" && t("08:59").words === "Tokyo is closed: from Tue 24 Nov's opening auction, 09:00 JST · an order can start to fill on the bar after the session's first (which minute that is is not known)" && t("08:59").at === "2026-11-24T00:00:00.000Z"
+      && t("09:00").now && t("09:00").state === "open" && t("09:00").words === NEXT && t("09:00").at === "2026-11-24T00:01:00.000Z" && t("11:28").now && t("11:28").at === "2026-11-24T02:29:00.000Z"
+      && !t("11:29").now && t("11:29").words === "Tokyo's morning session ends this minute: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31 bar, not on the 12:30 bar" && t("11:29").at === "2026-11-24T03:30:00.000Z"
+      && t("12:30").now && t("12:30").words === NEXT && t("15:23").now && t("15:23").at === "2026-11-24T06:24:00.000Z"
+      && t("15:30").state === "closed" && t("15:30").words === "Tokyo is closed: from Wed 25 Nov's opening auction, 09:00 JST · an order can start to fill on the bar after the session's first (which minute that is is not known)" && t("23:59").at === "2026-11-25T00:00:00.000Z", [t("08:59"), t("09:00"), t("11:29"), t("15:30")]);
+    // not known, and said so: JPX's rule for the minutes before the 15:30 closing auction was not read (the plan's §2.2;
+    // pf_yahoo.log l.101–105: the last one-minute bar with volume is 15:24 on each day read)
+    ck(`Tokyo from 15:24 to 15:30 JST is not known, and the line says so: "${t("15:24").words}"`, [t("15:24"), t("15:29")].every((x) => x.state === "open" && !x.now && x.at === null && /^After 15:24 JST Tokyo's one-minute bars showed no volume on the days read \(Yahoo Finance, unofficial\), and the exchange's rule for the minutes before its 15:30 closing auction has not been read: whether an order can start to fill today is not known\.$/.test(x.words)), t("15:24"));
+
+    // Tokyo's first bars (the check of 30 Nov 2026 on this step): an order that takes part fills on no first bar of a Tokyo
+    // session and starts on the next (the plan's V-3 addition 2, and V-24: "an order resting over the break fills from
+    // 12:31"), so the sentence says so. After the lunch break the plan names the minute; after an open it does not (the
+    // first bar read was stamped 09:00 on some days and 09:05 on others), and the sentence says that it is not known. `at`
+    // stays the session's own start: the moment the sentence holds to.
+    const sun = ff("TSE", jst("2026-11-22", "14:00")), OPENS = / JST · an order can start to fill on the bar after the session's first \(which minute that is is not known\)$/, LUNCH = /12:30 JST · an order can start to fill on the 12:31 bar, not on the 12:30 bar$/;
+    ck(`Tokyo's first bars: before an open "${t("08:59").words}"; in the lunch break "${t("11:40").words}"; no minute but 09:00, 12:30 and 12:31 is named, and in a session none`,
+      t("08:59").at === "2026-11-24T00:00:00.000Z" && t("11:40").at === "2026-11-24T03:30:00.000Z" && sun.at === "2026-11-24T00:00:00.000Z"
+      && [t("08:59"), t("15:30"), t("23:59"), sun, ff("TSE", jst("2026-11-23", "10:00")), ff("TSE", jst("2026-12-30", "15:30")), ff("TSE", jst("2026-12-31", "10:00"))].every((x) => OPENS.test(x.words) && !/09:0[1-9]/.test(x.words))
+      && [t("11:29"), t("11:30"), t("11:40"), t("12:29")].every((x) => LUNCH.test(x.words)) && [t("09:00"), t("11:28"), t("12:30"), t("15:23"), t("15:24")].every((x) => !/first|12:31/.test(x.words)),
+      [t("08:59"), t("11:40"), t("09:00"), sun]);
+    // ---- New York: 09:30–16:00 ET; its half days close at 13:00 ET (NYSE, pf_rules.log l.24–26) ----
+    const n = (hm: string, d = "2026-11-24") => ff("NYSE", est(d, hm));
+    ck(`New York in and out of its session (Tue 24 Nov 2026): 09:29 "${n("09:29").words}"; 09:30 "${n("09:30").words}"; 15:59 "${n("15:59").words}"; 16:00 "${n("16:00").words}" (Thanksgiving is Thu 26 Nov: on Wed 25 Nov at 16:00 "${n("16:00", "2026-11-25").words}")`,
+      n("09:29").words === "New York is closed: from Tue 24 Nov's opening auction, 09:30 ET" && n("09:29").at === "2026-11-24T14:30:00.000Z" && n("09:30").now && n("09:30").words === NEXT && n("15:58").now && n("15:58").at === "2026-11-24T20:59:00.000Z"
+      && !n("15:59").now && n("15:59").words === "New York's session ends this minute: from Wed 25 Nov's opening auction, 09:30 ET" && n("16:00").state === "closed" && n("16:00").words === "New York is closed: from Wed 25 Nov's opening auction, 09:30 ET"
+      && n("16:00", "2026-11-25").words === "New York is closed: from Fri 27 Nov's opening auction, 09:30 ET · that day closes early, 13:00 ET (half day)" && n("10:00", "2026-11-26").state === "holiday" && n("10:00", "2026-11-26").at === "2026-11-27T14:30:00.000Z", [n("09:29"), n("15:59"), n("16:00", "2026-11-25")]);
+    ck(`New York has no such rule in the plan, and its sentences name none: "${n("09:29").words}"`,
+      n("09:29").at === "2026-11-24T14:30:00.000Z" && [n("09:29"), n("09:30"), n("15:59"), n("16:00"), n("13:00", "2026-11-27"), n("10:00", "2026-11-26"), n("16:00", "2026-11-25")].every((x) => !/first|can start to fill on/.test(x.words)), [n("09:29"), n("16:00")]);
+    const f27 = (hm: string) => n(hm, "2026-11-27");
+    ck(`Fri 27 Nov 2026 closes at 13:00 ET: at 12:30 "${f27("12:30").words}"; at 12:59 "${f27("12:59").words}"; at 13:00 "${f27("13:00").words}"`,
+      f27("12:30").now && f27("12:30").words === `${NEXT} · New York closes early today, 13:00 ET (half day)` && !f27("12:59").now && f27("12:59").at === "2026-11-30T14:30:00.000Z"
+      && f27("13:00").state === "closed" && f27("13:00").words === "New York is closed (early close, 13:00 ET): from Mon 30 Nov's opening auction, 09:30 ET" && f27("13:00").at === "2026-11-30T14:30:00.000Z" && f27("15:00").at === "2026-11-30T14:30:00.000Z", [f27("12:30"), f27("12:59"), f27("13:00")]);
+    // every early close of NYSE's table for 2026–2028, and none on 24 Dec 2027 (a holiday) or 3 Jul 2027 (a Saturday)
+    const table: Array<[string, (d: string, hm: string) => string]> = [["2026-11-27", est], ["2026-12-24", est], ["2027-11-26", est], ["2028-07-03", edt], ["2028-11-24", est]];
+    ck(`every early close of NYSE's table (${table.map((x) => x[0]).join(", ")}), with the calendar taken as reaching: in session at 12:58 with the half day said, shut from 13:00 ET; the table is the session table's own`,
+      JSON.stringify(Object.keys(early.NYSE)) === JSON.stringify(table.map((x) => x[0])) && table.every(([d, z]) => { const a = ff("NYSE", z(d, "12:58"), whole), b = ff("NYSE", z(d, "13:00"), whole); return a.now && / · New York closes early today, 13:00 ET \(half day\)$/.test(a.words) && b.state === "closed" && /^New York is closed \(early close, 13:00 ET\): from /.test(b.words); }), table.map(([d, z]) => ff("NYSE", z(d, "13:00"), whole).words));
+    const x27 = ff("NYSE", est("2027-12-24", "10:00")), x27b = ff("NYSE", est("2027-12-23", "14:00")), j27 = ff("NYSE", edt("2027-07-03", "10:00")), j27b = ff("NYSE", edt("2027-07-02", "14:00"));
+    ck(`none on 24 Dec 2027, a holiday ("${x27.words}"; Thu 23 Dec at 14:00 ET is a whole session: "${x27b.words}"), nor on Sat 3 Jul 2027 ("${j27.words}"; Fri 2 Jul at 14:00 ET "${j27b.words}")`,
+      x27.state === "holiday" && x27.words === "New York is closed (holiday): from Mon 27 Dec's opening auction, 09:30 ET" && x27b.now && x27b.words === NEXT && j27.state === "weekend" && j27.words === "New York is closed (weekend): from Tue 6 Jul's opening auction, 09:30 ET" && j27b.now && j27b.words === NEXT, [x27, x27b, j27, j27b]);
+    // the holiday rows end with 2027: a 2028 session cannot be told from a holiday, and the line says so, never a date
+    const y28 = ff("NYSE", edt("2028-07-03", "12:58")), ny31 = ff("NYSE", est("2027-12-31", "16:00")), tk30 = ff("TSE", jst("2027-12-30", "15:30")), unread = ff("TSE", jst("2026-11-24", "10:00"), { ...hol, through: null });
+    ck(`what the calendar does not hold is not known, in words: in 2028 "${y28.words}"; after the last session of 2027 "${ny31.words}" and Tokyo's "${tk30.words}"; the rows unread "${unread.words}"`,
+      [y28, ny31, tk30, unread].every((x) => x.at === null && !x.now && /when an order can start to fill is not known\.$/.test(x.words)) && y28.words === "The holiday calendar is not held for 2028: when an order can start to fill is not known." && ny31.words === "New York is closed. The holiday calendar is not held for 2028: when an order can start to fill is not known."
+      && tk30.words === "Tokyo is closed. The holiday calendar is not held for 2028: when an order can start to fill is not known." && unread.words === "The holiday calendar could not be read: when an order can start to fill is not known." && ff("NYSE", est("2027-12-31", "10:00")).now, [y28, ny31, tk30, unread]);
+    // the days New York's clock changes against UTC (8 Mar and 1 Nov 2026, 14 Mar and 7 Nov 2027); Tokyo's never does
+    const sat = (v: "TSE" | "NYSE", d: string) => ff(v, `${d}T12:00:00Z`).at;
+    ck(`the clocks: New York opens at 14:30 UTC in its winter and 13:30 in its summer, on the first session after each change (${["2026-03-07", "2026-10-31", "2027-03-13", "2027-11-06"].map((d) => sat("NYSE", d)).join(", ")}) and the last before it; Tokyo at 00:00 UTC on the same days`,
+      sat("NYSE", "2026-03-07") === "2026-03-09T13:30:00.000Z" && sat("NYSE", "2026-10-31") === "2026-11-02T14:30:00.000Z" && sat("NYSE", "2027-03-13") === "2027-03-15T13:30:00.000Z" && sat("NYSE", "2027-11-06") === "2027-11-08T14:30:00.000Z"
+      && ff("NYSE", "2026-03-05T22:00:00Z").at === "2026-03-06T14:30:00.000Z" && ff("NYSE", "2026-10-29T21:00:00Z").at === "2026-10-30T13:30:00.000Z" && ff("NYSE", "2026-03-09T13:29:00Z").state === "closed" && ff("NYSE", "2026-03-09T13:30:00Z").now && ff("NYSE", "2026-03-09T19:58:00Z").now && ff("NYSE", "2026-03-09T20:00:00Z").state === "closed" && ff("NYSE", "2026-11-02T13:30:00Z").state === "closed" && ff("NYSE", "2026-11-02T20:30:00Z").now
+      && sat("TSE", "2026-03-07") === "2026-03-09T00:00:00.000Z" && sat("TSE", "2026-10-31") === "2026-11-02T00:00:00.000Z" && sat("TSE", "2027-03-13") === "2027-03-15T00:00:00.000Z" && sat("TSE", "2027-11-06") === "2027-11-08T00:00:00.000Z");
+    const ye1 = ff("TSE", jst("2026-12-30", "15:30")), ye2 = ff("NYSE", est("2026-12-31", "16:00")), ye3 = ff("TSE", jst("2026-12-31", "10:00")), ye4 = ff("NYSE", est("2026-12-24", "13:00"));
+    ck(`year ends: Tokyo after Wed 30 Dec 2026's close "${ye1.words}" (Thu 31 Dec is its holiday: "${ye3.words}"); New York after Thu 31 Dec 2026's close "${ye2.words}"; after the early close of Thu 24 Dec 2026 "${ye4.words}"`,
+      ye1.words === "Tokyo is closed: from Mon 4 Jan's opening auction, 09:00 JST · an order can start to fill on the bar after the session's first (which minute that is is not known)" && ye1.at === "2027-01-04T00:00:00.000Z" && ye3.state === "holiday" && ye3.at === "2027-01-04T00:00:00.000Z" && ye2.words === "New York is closed: from Mon 4 Jan's opening auction, 09:30 ET" && ye2.at === "2027-01-04T14:30:00.000Z"
+      && ye4.words === "New York is closed (early close, 13:00 ET): from Mon 28 Dec's opening auction, 09:30 ET" && ye4.at === "2026-12-28T14:30:00.000Z", [ye1, ye2, ye3, ye4]);
+
+    // ---- the routes: the ticket's line, and the same sentence for a working order whose market is shut ----
+    const Q = (symbol: string, currency: string, price: number, tt: string, name = symbol): pfSize.TicketQuote => ({ symbol, name, price, at: tt, currency, exchange: null, quoteType: "EQUITY", source: "Yahoo Finance, unofficial" });
+    let quotes: Record<string, pfSize.TicketQuote> = { "7203.T": Q("7203.T", "JPY", 2987, "2026-11-20T06:30:00Z", "Toyota Motor"), NVDA: Q("NVDA", "USD", 187.3, "2026-11-20T21:00:00Z", "NVIDIA"), "USDJPY=X": { ...Q("USDJPY=X", "JPY", 150, "2026-11-20T22:00:00Z"), quoteType: "CURRENCY" } };
+    let state: PfMemState = pfEmpty(), k = 0, clock = at(jst("2026-11-23", "10:00")), facts = () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "Yahoo Finance, unofficial" }, holidays: hol });
+    let reader: PfDeps["quotes"] = (syms) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, quotes[s] ?? null])));
+    let store = pfMem({ load: () => state, save: (s2) => { state = s2; }, now: () => clock, newId: () => `00000000-0000-4000-8000-${String(++k).padStart(12, "0")}` });
+    type Ans = { status: number; body: Record<string, unknown> & { error?: string; id?: string; fill?: Fill | null; markets?: Record<string, Fill>; instrument?: { market?: string } | null; order?: { id: number; state: string }; orders?: Array<{ id: number; state: string }>; note?: string; orders_?: boolean } };
+    const call = async (action: string, body?: Record<string, unknown>, q: Record<string, string> = {}): Promise<Ans> => { const r = await pfRoute({ on: true, store, now: () => clock, facts: () => facts(), quotes: (s) => reader!(s) }, action, "a@x.test", body ? "POST" : "GET", (kk) => q[kk] ?? null, body ?? {}); return { status: r.status, body: r.body as Ans["body"] }; };
+    await call("consent_agree", { version: 1 });
+    const id = String((await call("pf_create", { requestId: "request-0301", start: "ar-ls-gl", name: "Global L/S", values: pfForm.defaultRaw("ar-ls-gl", "USD") })).body.id);
+    const tk = (await call("pf_ticket", undefined, { id, s: "7203.T" })).body, tn = (await call("pf_ticket", undefined, { id, s: "NVDA" })).body;
+    ck(`pf_ticket on Tokyo's holiday (Mon 23 Nov 2026, 10:00 JST) says "${tk.fill?.words}", and for a New York name "${tn.fill?.words}"; what a page of before reads is still there (market: ${tk.instrument?.market}, orders, note)`,
+      tk.fill?.words === "Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST · an order can start to fill on the bar after the session's first (which minute that is is not known)" && tk.fill?.at === "2026-11-24T00:00:00.000Z" && tn.fill?.words === "New York is closed (weekend): from Mon 23 Nov's opening auction, 09:30 ET" && tk.instrument?.market === "holiday" && (tk as { orders?: boolean }).orders === true && tk.note === pfWords.TICKET_NOTE
+      && (await call("pf_ticket", undefined, { id, s: "NOPE" })).body.fill == null, { tk: tk.fill, tn: tn.fill });
+    const o1 = await call("pf_order", { id, requestId: "ticket-0301", symbol: "7203.T", side: "buy", by: "shares", value: 1000 }), o2 = await call("pf_order", { id, requestId: "ticket-0302", symbol: "NVDA", side: "buy", by: "shares", value: 10 });
+    const l1 = (await call("pf_orders", undefined, { id })).body, g1 = (await call("pf_order", undefined, { id, order: "1" })).body;
+    ck(`an order accepted while its market is shut says the same in every answer: SEND's ("${o1.body.markets?.TSE?.words}"), ORDERS' and its own page's; New York's order its own sentence ("${l1.markets?.NYSE?.words}")`,
+      o1.status === 200 && o1.body.order?.state === "working" && typeof o1.body.markets?.TSE?.words === "string" && o1.body.markets?.TSE?.words === tk.fill?.words && l1.markets?.TSE?.words === tk.fill?.words && g1.markets?.TSE?.words === tk.fill?.words && g1.markets?.NYSE === undefined && l1.markets?.NYSE?.words === tn.fill?.words && o2.body.markets?.NYSE?.words === tn.fill?.words, { o1: o1.body, l1: l1.markets, g1: g1.markets });
+    // a second press of SEND, or a retry whose first answer was lost: the first order's answer, with its market's sentence
+    // (the check of 30 Nov 2026: the earlier order was answered bare, and read "working" while its market was shut)
+    const o1b = await call("pf_order", { id, requestId: "ticket-0301", symbol: "7203.T", side: "buy", by: "shares", value: 1000 }), o2b = await call("pf_order", { id, requestId: "ticket-0302", symbol: "NVDA", side: "buy", by: "shares", value: 10 });
+    const l1b = (await call("pf_orders", undefined, { id })).body;
+    ck(`a second press, or a retry after a lost answer, is the first order's answer with the same sentence ("${o1b.body.markets?.TSE?.words}"; New York's "${o2b.body.markets?.NYSE?.words}") and places nothing (${l1b.orders?.length} orders)`,
+      o1b.status === 200 && o1b.body.order?.id === o1.body.order?.id && typeof o1b.body.markets?.TSE?.words === "string" && o1b.body.markets?.TSE?.words === tk.fill?.words && Object.keys(o1b.body.markets ?? {}).join() === "TSE"
+      && o2b.body.order?.id === o2.body.order?.id && o2b.body.markets?.NYSE?.words === tn.fill?.words && Object.keys(o2b.body.markets ?? {}).join() === "NYSE" && l1b.orders?.length === 2, { o1b: o1b.body.markets, o2b: o2b.body.markets });
+    clock = at(jst("2026-11-24", "10:30"));
+    const l2 = (await call("pf_orders", undefined, { id })).body;
+    await call("pf_order_cancel", { id, order: 2 });
+    const l3 = (await call("pf_orders", undefined, { id })).body, g2 = (await call("pf_order", undefined, { id, order: "2" })).body;
+    ck(`with Tokyo open (Tue 24 Nov, 10:30 JST) its order is in a session (now: ${l2.markets?.TSE?.now}, "${l2.markets?.TSE?.words}") and New York's still waits; a venue with no working order is not in the answer (after the cancel: ${Object.keys(l3.markets ?? {}).join()}; the cancelled order's own page: ${Object.keys(g2.markets ?? { none: 1 }).join() || "none"})`,
+      l2.markets?.TSE?.now === true && l2.markets?.TSE?.words === NEXT && l2.markets?.NYSE?.now === false && Object.keys(l3.markets ?? {}).join() === "TSE" && !!g2.markets && Object.keys(g2.markets).length === 0, { l2: l2.markets, l3: l3.markets });
+    const failing = facts; facts = () => Promise.reject(new Error("the facts could not be read"));
+    const l4 = await call("pf_orders", undefined, { id });
+    facts = failing;
+    ck(`ORDERS still lists when the calendar cannot be read, and says what is not known ("${l4.body.markets?.TSE?.words}")`, l4.status === 200 && l4.body.orders?.length === 2 && l4.body.markets?.TSE?.words === "The holiday calendar could not be read: when an order can start to fill is not known.", l4.body);
+
+    facts = () => Promise.reject(new Error("the facts could not be read"));
+    const o1c = await call("pf_order", { id, requestId: "ticket-0301", symbol: "7203.T", side: "buy", by: "shares", value: 1000 });
+    facts = failing;
+    const o2c = await call("pf_order", { id, requestId: "ticket-0302", symbol: "NVDA", side: "buy", by: "shares", value: 10 }), o1d = await call("pf_order", { id, requestId: "ticket-0301", symbol: "7203.T", side: "buy", by: "shares", value: 1000 });
+    ck(`the same press again later: in Tokyo's session the sentence of that moment (now: ${o1d.body.markets?.TSE?.now}); of an order cancelled since, none (${Object.keys(o2c.body.markets ?? { none: 1 }).join() || "none"}); with the calendar unread the order is still answered, and what is not known is said ("${o1c.body.markets?.TSE?.words}")`,
+      o1d.status === 200 && o1d.body.markets?.TSE?.now === true && o1d.body.markets?.TSE?.words === NEXT && o2c.status === 200 && o2c.body.order?.state === "cancelled" && !!o2c.body.markets && Object.keys(o2c.body.markets).length === 0
+      && o1c.status === 200 && o1c.body.order?.id === 1 && o1c.body.markets?.TSE?.words === "The holiday calendar could not be read: when an order can start to fill is not known.", { o1c: o1c.body, o2c: o2c.body.markets, o1d: o1d.body.markets });
+
+    // ---- P22-F2b: the last catch answers fixed words for anything that is not a store's refusal ----
+    const SECRET = "https://query1.finance.yahoo.com/v7/finance/quote?symbols=7203.T&crumb=AbC123secret";
+    const ok0 = reader; reader = () => Promise.reject(new TypeError(`error sending request for url (${SECRET}): connection reset`));
+    const e1 = await call("pf_ticket", undefined, { id, s: "7203.T" }), e2 = await call("pf_order", { id, requestId: "ticket-0303", symbol: "7203.T", side: "buy", by: "shares", value: 100 });
+    reader = ok0;
+    const real = store; store = { ...real, orderPlace: () => Promise.reject(new Error("new row for relation \"pf_order_log\" violates check constraint \"pf_order_log_name_check\"")), orders: () => Promise.reject("a string thrown"), orderCancel: () => Promise.reject(new StoreRefusal(pfWords.NO_ORDER, 404)) };
+    const e3 = await call("pf_order", { id, requestId: "ticket-0304", symbol: "7203.T", side: "buy", by: "shares", value: 100 }), e4 = await call("pf_orders", undefined, { id }), e5 = await call("pf_order_cancel", { id, order: 9 });
+    store = real;
+    const leaks = [e1, e2, e3, e4].filter((x) => /crumb|yahoo|url|pf_order_log|constraint|thrown|relation/i.test(JSON.stringify(x.body)));
+    ck(`P22-F2b: a quote reader that throws with its request's address, a database error that names a private table and a thrown string each answer 500 with fixed words ("${W.SERVER_FAULT}"), never the thrown message (${leaks.length} leaked); a store's own refusal keeps its words and its status ("${e5.body.error}", ${e5.status})`,
+      typeof W.SERVER_FAULT === "string" && W.SERVER_FAULT.length > 20 && [e1, e2, e3, e4].every((x) => x.status === 500 && x.body.error === W.SERVER_FAULT) && leaks.length === 0 && e5.status === 404 && e5.body.error === pfWords.NO_ORDER, { e1: e1.body, e2: e2.body, e3: e3.body, e4: e4.body, e5: e5.body });
+
+    // ---- the page: its words for a server of before, and where the line is drawn ----
+    const ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8"), ordersTsx = readText(new URL("../web/src/components/pf/Orders.tsx", import.meta.url), "utf8");
+    ck(`a server of before this step sends no line, and the ticket then says so ("${W.FILL_NOT_ON_SERVER}"); ORDERS and an order's own page draw the server's sentence for a working order whose market is shut`,
+      typeof W.FILL_NOT_ON_SERVER === "string" && /not on the Monitor's server yet/.test(W.FILL_NOT_ON_SERVER) && /FILL_NOT_ON_SERVER/.test(ticketTsx) && /id="pf-t-fill"/.test(ticketTsx) && /id="pf-orders-markets"/.test(ordersTsx) && /id="pf-o-fill"/.test(ordersTsx));
+    // the accepted order's sentence is asked of its market at each draw, and drawn again at the moment it names (P23-2 of the
+    // checks of 30 Nov 2026: kept as text at acceptance, it stood after Tokyo's lunch break had ended)
+    ck("the ticket keeps the accepted order's market, not its sentence: the sentence is asked at each draw (waitsFor) and the ticket is drawn again at the moment it names", !/setWaits\(/.test(ticketTsx) && /waitsFor\(done\.order, done\.markets\)/.test(ticketTsx) && /setTimeout\(/.test(ticketTsx) && /id="pf-t-waits"/.test(ticketTsx));
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

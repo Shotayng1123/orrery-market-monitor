@@ -157,6 +157,8 @@ export async function mockPf(action: string, method: string, query: Record<strin
   if ((action === "pf_ticket" && pref("om_mock_pf_ticket") === "0") || (old && /^pf_order/.test(action))) return { status: 400, body: { error: "unknown action" } };
   const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes }, action, account(), method, (k) => query[k] ?? null, body);
   if (old && action === "pf_ticket" && r.status === 200) delete (r.body as { orders?: boolean }).orders;
+  // and one of before P-2.3a (om_mock_pf_fill = "0"): no answer says when an order can start to fill
+  if (pref("om_mock_pf_fill") === "0" && r.status === 200) { delete (r.body as { fill?: unknown }).fill; delete (r.body as { markets?: unknown }).markets; }
   // the write is made, and its answer never arrives (om_mock_pf_refuse = "lost"): the page cannot know which
   return method === "POST" && refuse === "lost" ? { status: 0, body: { error: "No connection to the Monitor's server" } } : r;
 }

@@ -13,7 +13,7 @@ import { api, ApiError, getToken, onSignInEnd, remembered, tokenId } from "./api
 import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
-import type { Venue } from "./pf/calendar.ts";
+import type { FillFrom, Venue } from "./pf/calendar.ts";
 import { NOT_YET } from "./pf/words.ts";
 
 /** A refusal or a failure, with what the page needs to say it: 0 no connection, 401 signed out, 404 no such
@@ -99,15 +99,24 @@ export interface TicketAnswer {
   print: { price: number; at: string; source: string; ageMin: number; tooOld: boolean; why: string | null } | null;
   fx: { rate: number; at: string; source: string } | null;
   sized: SizeOut | null;
+  /** when an order sent now can start to fill (P-2.3a): the venue now and the sentence the ticket shows; a server of
+   *  before 30 Nov 2026 sends none, and the ticket says that the line is not on the server yet */
+  fill?: FillFrom | null;
 }
 export const pfTicket = (id: string, s: string): Promise<TicketAnswer> => call("pf_ticket", { id, s });
 /** Whether a failure is a server of before the ticket (no pf_ticket route), or of before orders (no pf_orders). */
 export const noTicketRoute = (e: unknown): boolean => e instanceof PfError && e.status === 400 && /unknown action/i.test(e.message);
 // ---- orders (P-2.2): SEND, the book's orders, one order with what happened to it, Cancel ----
-export interface OrdersAnswer { orders: OrderRow[]; max: number; asked: string }
-export interface OrderAnswer { order: OrderRow; events: OrderEvent[] }
+/** `markets` (P-2.3a): for each venue with a working order in the answer, the venue now and when such an order can start
+ *  to fill, as the ticket would say it; a server of before 30 Nov 2026 sends none (a working order then reads "working"). */
+export type Markets = Partial<Record<Venue, FillFrom>>;
+export interface OrdersAnswer { orders: OrderRow[]; max: number; asked: string; markets?: Markets }
+export interface OrderAnswer { order: OrderRow; events: OrderEvent[]; markets?: Markets }
+/** The sentence a working order's market has for it while it waits: none in a session, none once the moment it names
+ *  has come (the next read says what holds then), none from a server of before. */
+export const waitsFor = (o: OrderRow, markets: Markets | undefined): string | null => { const m = markets?.[o.venue]; return o.state === "working" && m && !m.now && !(m.at && Date.now() >= Date.parse(m.at)) ? m.words : null; };
 /** `requestId`: the ticket's own, kept until its order is accepted, so that a second press or a retry places one order. */
-export const pfOrderPlace = (b: { id: string; requestId: string; symbol: string; side: Side; by: string; value: number | null }): Promise<{ order: OrderRow }> => call("pf_order", undefined, b);
+export const pfOrderPlace = (b: { id: string; requestId: string; symbol: string; side: Side; by: string; value: number | null }): Promise<{ order: OrderRow; markets?: Markets }> => call("pf_order", undefined, b);
 export const pfOrder = (id: string, order: number): Promise<OrderAnswer> => call("pf_order", { id, order: String(order) });
 export const pfOrderCancel = (id: string, order: number): Promise<{ order: OrderRow }> => call("pf_order_cancel", undefined, { id, order });
 

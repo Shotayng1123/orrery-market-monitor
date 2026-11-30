@@ -14,15 +14,24 @@
 // not that nothing was sent (P22-2 of the checks of 30 Nov 2026).
 // A server of before P-2.2 does not say that it takes orders: the ticket is then drawn as that server knows it, without
 // SEND and with the server's own line.
+// START (P-2.3a, 30 Nov 2026): under the size, when an order sent now can start to fill, in the server's own sentence
+// (lib/pf/calendar.ts fillFrom): "from the next 1-minute bar" in a session; in Tokyo's lunch break, on a weekend, a
+// holiday or after a close, the session it waits for, in the warning colour (SEND can still be pressed: the designer's
+// PF-5 table); what is not known in words. An order accepted while its market is shut repeats that sentence. A server
+// of before sends no such line, and the ticket says so.
+// The accepted order keeps its market as the server answered it, not the sentence: the sentence is asked at each draw
+// (lib/pf waitsFor) and the ticket is drawn again at the moment it names, so "Tokyo is in its lunch break: …" is gone
+// at 12:30 JST (P23-2 of the checks of 30 Nov 2026: kept as text, it stood on under a line that read "from the next
+// 1-minute bar").
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Section } from "../PhoneKit";
 import { Drawer, flash, href } from "./shared";
-import { accountId, failureWords, noTicketRoute, PfError, pfOrderPlace, pfTicket, type TicketAnswer } from "../../lib/pf";
+import { accountId, failureWords, noTicketRoute, PfError, pfOrderPlace, pfTicket, waitsFor, type Markets, type TicketAnswer } from "../../lib/pf";
 import { useNet } from "../../lib/net";
 import { ageWords, orderWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, type SizeBy } from "../../lib/pf/size.ts";
 import { parseAmount } from "../../lib/pf/money.ts";
 import { stampBoth, stampSgt, timeSgt } from "../../lib/pf/calendar.ts";
-import { SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
+import { FILL_NOT_ON_SERVER, SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { STARTS } from "../../lib/pf/presets.ts";
 
@@ -71,7 +80,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   const [by, setBy] = useState<SizeBy>(d0?.by ?? "pct"), [value, setValue] = useState(d0?.value ?? "");
   const [got, setA] = useState<TicketAnswer | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [minute, setMinute] = useState(0);
   // SEND: the ticket's request id, the press under way, what it came to, and the order accepted
-  const [rid, setRid] = useState(() => d0?.rid ?? newRid()), [sending, setSending] = useState(false), [msg, setMsg] = useState<string | null>(null), [out, setOut] = useState(false), [done, setDone] = useState<OrderRow | null>(null);
+  const [rid, setRid] = useState(() => d0?.rid ?? newRid()), [sending, setSending] = useState(false), [msg, setMsg] = useState<string | null>(null), [out, setOut] = useState(false), [done, setDone] = useState<{ order: OrderRow; markets?: Markets } | null>(null);
   const net = useNet(), valueBox = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setInterval(() => setMinute((m) => m + 1), 60e3); return () => clearInterval(t); }, []);
   useEffect(() => {
@@ -86,6 +95,15 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id, sym, minute]);
+  // what the accepted order waits for, by its market as answered and the clock now; drawn again (and the ticket's own
+  // line read again) at the moment the sentence names
+  const waits = done ? waitsFor(done.order, done.markets) : null, until = waits ? done?.markets?.[done.order.venue]?.at ?? null : null;
+  useEffect(() => {
+    const ms = until ? Date.parse(until) - Date.now() : NaN;
+    if (!(ms > 0 && ms < 2 ** 31 - 100)) return;
+    const t = setTimeout(() => setMinute((m) => m + 1), ms + 50);
+    return () => clearTimeout(t);
+  }, [until]);
   const look = () => { const s = typed.trim().toUpperCase(); if (s !== sym) { setDone(null); setMsg(null); } setSym(s); };
   // the answer of the name now looked up only; none while a read fails
   const a = got && got.symbol === sym && !err ? got : null;
@@ -113,7 +131,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
     if (!canSend) return;
     setSending(true); setMsg(null);
     pfOrderPlace({ id: book.id, requestId: rid, symbol: sym, side, by: way, value: Number.isFinite(num) ? num : null })
-      .then((r) => { setDone(r.order); setValue(""); setRid(newRid()); flash(`Paper order accepted · ${orderWords(r.order)}`); })
+      .then((r) => { setDone({ order: r.order, markets: r.markets }); setValue(""); setRid(newRid()); flash(`Paper order accepted · ${orderWords(r.order)}`); })
       .catch((e: unknown) => {
         // An earlier press of this ticket did place an order (its answer never arrived) and the ticket has changed
         // since: nothing is announced, the page says what was placed, and the ticket as it now stands is a request of its own.
@@ -164,10 +182,15 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <input id="pf-t-value" ref={valueBox} inputMode="decimal" aria-label="Size" value={value} onChange={(e) => { setValue(e.target.value); if (done) setDone(null); }} /><span className="u">{unit}</span></span>
       </div>
       {result}
+      {takes && inst && a && (
+        <div className="pf-t-row pf-t-start"><span className="k">Start</span>
+          <span className={a.fill && a.fill.now ? "pf-t-fill" : "pf-t-fill warn"} id="pf-t-fill">{a.fill ? a.fill.words : FILL_NOT_ON_SERVER}</span></div>
+      )}
       {done ? (
         <div className="pf-t-lines pf-t-done" id="pf-t-done" role="status">
-          <div className="q" id="pf-t-accepted">Accepted {stampBoth(done.at, done.venue)} · working</div>
-          <div>{orderWords(done)} · sized on {priceWords(done.ccy, done.price.price)} {done.ccy} ({stampSgt(done.price.at)} · {done.price.source})</div>
+          <div className="q" id="pf-t-accepted">Accepted {stampBoth(done.order.at, done.order.venue)} · working</div>
+          {waits && <div className="warn" id="pf-t-waits">{waits}</div>}
+          <div>{orderWords(done.order)} · sized on {priceWords(done.order.ccy, done.order.price.price)} {done.order.ccy} ({stampSgt(done.order.price.at)} · {done.order.price.source})</div>
           <div className="pf-t-acts"><a className="pf-link" id="pf-t-seeorders" href={href(`${book.id}/orders`)}>{phone ? "See in Orders" : "SEE IN ORDERS"} &#8250;</a><button type="button" className="pf-link" id="pf-t-new" onClick={() => { setDone(null); valueBox.current?.focus(); }}>{phone ? "New order" : "NEW ORDER"}</button></div>
         </div>
       ) : takes ? (

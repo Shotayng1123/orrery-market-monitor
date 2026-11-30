@@ -1,6 +1,6 @@
 // Days of the paper portfolio (P-1): the valuation day, the session a change is in force from, the targets' window,
-// and the dates as the screens write them. Pure: the moment and the holidays are handed in. P-2 adds settlement days
-// and each exchange's sessions to this file.
+// and the dates as the screens write them. Pure: the moment and the holidays are handed in. P-2.1 added a venue's
+// sessions now, P-2.3a when an order can start to fill; settlement days come with the ledger (P-2.7).
 import type { LadderBase, ResetRow, StartId } from "./types.ts";
 
 const MONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -97,6 +97,73 @@ export function venueNow(venue: Venue, now: Date, hol: Holidays): { state: "open
   const i = segs.findIndex(([a, b]) => min >= a && min < Math.min(b, end));
   if (i < 0) return { state: "break", segStart: null, before: null, lastOpen };
   return { state: "open", segStart: venueAt(venue, ymd, segs[i][0]), before: i > 0 ? venueAt(venue, ymd, segs[0][0]) : prevDayOpen(ymd), lastOpen };
+}
+// ---- when an order can start to fill (P-2.3a, 30 Nov 2026) ----
+// What the ticket says under an order before it is sent, and ORDERS of a working order whose market is shut. The order
+// type that exists (Participate) fills on the market's one-minute bars, from the bar after its acceptance minute, inside
+// a regular session (the plan's §2.2). Every time here has a source, and what has none is said in words, never dated:
+//   Tokyo 09:00–11:30 and 12:30–15:30 JST: JPX, "Morning session is from 9:00 am to 11:30 am, while afternoon session is
+//     from 12:30 pm to 3:30 pm" (the probe pf_rules of 20 Nov 2026, its log l.122);
+//   New York 09:30–16:00 ET: the session Yahoo's own bars declare (pf_yahoo's log l.86, l.113), the Monitor's table;
+//   New York's early closes at 13:00 ET: NYSE's table for 2026–2028 (pf_rules' log l.24–26), handed in as `early`;
+//   holidays: the rows of `sessions_cal`, handed in, as far as they reach (`through`): past it nothing is named.
+//   Tokyo's first bars: an order that takes part fills on no first bar of a Tokyo session and starts on the next (the
+//     PMs' answers of 21 Nov 2026; the plan's V-3 addition 2 for the open, and V-24 for the 12:30 bar, which holds the
+//     lunch break's auction: pf_yahoo_hist's log l.63–84 and l.98–119, "an order resting over the break fills from
+//     12:31"). So a Tokyo sentence that names a session to come says so (the check of 30 Nov 2026: "from … opening
+//     auction, 09:00 JST" alone named a minute the rule leaves out). The plan has no such rule for New York.
+// Not known: which minute the bar after Tokyo's first is. The first bar read was stamped 09:00, with volume 0, on 16 Nov
+// and in the session of 24 Nov, and 09:05 on 17 to 20 Nov (pf_yahoo's log l.101–105; pf_yahoo_tokyo_tue24's l.35–43; the
+// plan's §3.1b: whether 09:00 to 09:04 are later merged is not answered): the sentence says the rule and that the
+// minute is not known, and names none.
+// Not known: whether an order can fill in Tokyo's last minutes. The one-minute bars read had volume to 15:24 JST and
+// none after (pf_yahoo's log l.101–105), and JPX's rule for the order period before its 15:30 closing auction has not
+// been read (the plan's §2.2): from 15:24 the line says so. The cut-offs of the open and the close auctions belong to
+// the order types that use them (P-2.3b).
+export const VENUE_CLOCK: Record<Venue, string> = { TSE: "JST", NYSE: "ET" };
+/** The last minute of Tokyo's day whose one-minute bar the probes saw with volume (15:24 JST). */
+export const TSE_LAST_BAR = 924;
+const hhmm = (minute: number): string => `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+/** Whether an order that takes part leaves a session's first bar out and starts on the bar after it (Tokyo: above). */
+export const SKIPS_FIRST_BAR: Record<Venue, boolean> = { TSE: true, NYSE: false };
+/** `state`: the venue now ("open" also in a session's last minute and in Tokyo's last minutes); `now`: in a session, with
+ *  its next one-minute bar inside it; `at`: in a session the start of the next minute; out of one, the start of the
+ *  session the sentence names, which is the moment the sentence holds to (a page stops showing it then) and not the bar
+ *  an order first fills on (in Tokyo the bar after the session's first); null where it is not known; `words`: the
+ *  sentence the page shows. */
+export interface FillFrom { state: "open" | "break" | "closed" | "weekend" | "holiday" | "unknown"; now: boolean; at: string | null; words: string }
+const NOT_KNOWN = "when an order can start to fill is not known.";
+export function fillFrom(venue: Venue, now: Date, hol: Holidays): FillFrom {
+  const name = VENUE_NAME[venue], z = VENUE_CLOCK[venue], segs = SEGMENTS[venue], p = parts(VENUE_TZ[venue], now), ymd = `${p.year}-${p.month}-${p.day}`, min = Number(p.hour) * 60 + Number(p.minute);
+  const unknown = (why: string): FillFrom => ({ state: "unknown", now: false, at: null, words: `${why}: ${NOT_KNOWN}` });
+  if (hol.through === null) return unknown("The holiday calendar could not be read");
+  // Tokyo's words after a session to come: the bar after its first, with its minute where the plan gives one (12:31)
+  const after = (first: number, known: boolean): string => !SKIPS_FIRST_BAR[venue] ? "" : known ? ` · an order can start to fill on the ${hhmm(first + 1)} bar, not on the ${hhmm(first)} bar` : " · an order can start to fill on the bar after the session's first (which minute that is is not known)";
+  const past = (d: string): boolean => hol.through != null && d > hol.through, notHeld = (d: string): string => `The holiday calendar is not held for ${d.slice(0, 4)}`;
+  if (past(ymd)) return unknown(notHeld(ymd));
+  const earlyOf = (d: string): number | undefined => hol.early?.[venue]?.[d], half = (d: string): string => `${hhmm(earlyOf(d)!)} ${z} (half day)`;
+  const trades = tradesOn(venue, ymd, hol), end = earlyOf(ymd) ?? segs[segs.length - 1][1], open = segs.filter(([a]) => a < end).map(([a, b]): [number, number] => [a, Math.min(b, end)]);
+  let state: FillFrom["state"], lead: string;
+  if (!trades) { state = [0, 6].includes(weekday(ymd)) ? "weekend" : "holiday"; lead = `${name} is closed (${state})`; }
+  else {
+    const i = open.findIndex(([a, b]) => min >= a && min < b);
+    if (i >= 0 && venue === "TSE" && min >= TSE_LAST_BAR) return { state: "open", now: false, at: null, words: `After ${hhmm(TSE_LAST_BAR)} JST Tokyo's one-minute bars showed no volume on the days read (Yahoo Finance, unofficial), and the exchange's rule for the minutes before its ${hhmm(end)} closing auction has not been read: whether an order can start to fill today is not known.` };
+    if (i >= 0 && min + 1 < open[i][1]) return { state: "open", now: true, at: new Date(Math.floor(now.getTime() / 60e3) * 60e3 + 60e3).toISOString(), words: `from the next 1-minute bar${earlyOf(ymd) != null ? ` · ${name} closes early today, ${half(ymd)}` : ""}` };
+    if (i >= 0) { state = "open"; lead = `${name}'s ${i < open.length - 1 ? "morning session" : "session"} ends this minute`; }
+    else if (min < open[0][0]) { state = "closed"; lead = `${name} is closed`; }
+    else if (min < end) { state = "break"; lead = `${name} is in its lunch break`; }
+    else { state = "closed"; lead = `${name} is closed${earlyOf(ymd) != null ? ` (early close, ${hhmm(end)} ${z})` : ""}`; }
+    // later today: the day's first session (not yet open), or the afternoon's
+    const j = open.findIndex(([a]) => a > min);
+    if (j > 0) return { state, now: false, at: new Date(venueAt(venue, ymd, open[j][0])).toISOString(), words: `${lead}: from the afternoon session, ${hhmm(open[j][0])} ${z}${after(open[j][0], true)}` };
+    if (j === 0) return { state, now: false, at: new Date(venueAt(venue, ymd, open[0][0])).toISOString(), words: `${lead}: from ${DAYS[weekday(ymd)]} ${dm(ymd)}'s opening auction, ${hhmm(open[0][0])} ${z}${after(open[0][0], false)}${earlyOf(ymd) != null ? ` · that day closes early, ${half(ymd)}` : ""}` };
+  }
+  // the next day the venue trades, as far as the holiday rows reach
+  for (let d = addDays(ymd, 1), k = 0; k < 14; k++, d = addDays(d, 1)) {
+    if (past(d)) return { state, now: false, at: null, words: `${lead}. ${notHeld(d)}: ${NOT_KNOWN}` };
+    if (tradesOn(venue, d, hol)) return { state, now: false, at: new Date(venueAt(venue, d, segs[0][0])).toISOString(), words: `${lead}: from ${DAYS[weekday(d)]} ${dm(d)}'s opening auction, ${hhmm(segs[0][0])} ${z}${after(segs[0][0], false)}${earlyOf(d) != null ? ` · that day closes early, ${half(d)}` : ""}` };
+  }
+  return { state, now: false, at: null, words: `${lead}. No session in the next 14 days of the holiday calendar: ${NOT_KNOWN}` };
 }
 /** The day a change made now is in force from, and the last book day already traded in (what the store's own guard
  *  takes as its "today": a change is never in force in a day a market of the book has traded in). With venues, the
