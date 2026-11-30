@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,035 checks in 61 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,283 checks in 62 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and NAV-TOP's new suite `tab-top` (248), and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -218,7 +218,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   fresh contexts of ten, with the list's answers late, and with the market table a second after the names; MARKETS
   the same when the morning note's answer comes a second after the table's; `nav-hold`: that hold gives way to the
   reader, a wheel or a key while the list is still on its way ending it, and is over once the answers have come, so
-  a later move of the page stays), the Home Screen app's frame, every account's (`phone-frame`:
+  a later move of the page stays; `tab-top`: on a phone, in the Home Screen app's frame, in a browser's tab and in the
+  classic layout, a tab other than the one on screen opens at its top whatever set its address, a key 1 to 7 or the
+  address itself, as a tapped notification or a script sets it, from a name's page left at 700, both with the answers
+  waiting and with the rows drawn before the browser's first layout, and in the frame Back and Forward still return
+  each page to where it was left, while in a browser's tab and the classic layout they bring no write of the page's
+  place by the page's navigation code; the same tab entered again, another index on EQUITIES and RESEARCH's own
+  placing do what they did; a click on the bar that no touch comes before, made inside the hold that a Back starts
+  (in the frame and in a browser's tab), opens the tab at its top; and on a computer a key that opens a tab reads
+  and writes nothing of the page's place), the Home Screen app's frame, every account's (`phone-frame`:
   in the Home Screen app's phone layout the document does not scroll and the tab bar is the last item of a column
   under the page, for an account outside the paper book's preview list, six items in its bar, as for one in it, seven,
   and not in a browser's tab, in the classic layout or on a computer (where the phone layout is not drawn the frame's
@@ -521,8 +529,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 61 suites and 4,014 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3 and P-2.4a together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 62 suites and 4,262 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a and NAV-TOP together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -944,6 +952,19 @@ phones, the source line opens a card with the publisher, the file and the same p
 words open Help, as on a computer). The words are in `web/src/lib/labels.ts`; the README's checks
 (`sim/readme.test.ts`) compare this paragraph with them, and `phone-portfolio` and `portfolio` check the lines on both
 layouts.
+
+**Yahoo's 429s in the list jobs' lines** (since 30 Nov 2026). Each run of a list job counts Yahoo's 429 answers ("too
+many requests") as they come, one for each answer, and its detail line in `job_runs` ends with the count, ", Yahoo 429s
+0": `daily:stats`, `daily:flow`, `daily:mflow` and `daily:sectors` on the server, `stats-actions:*` and
+`mflow-actions:*` on GitHub, and the relay's own runs of the same jobs. A run of `daily:stats`, `daily:flow` or
+`daily:mflow` that stands down while the relay writes prices asks Yahoo nothing, and its detail ("stood down: …")
+carries no count. A run that fails on a Yahoo read after Yahoo answered 429 in that run says so in fixed words in place
+of the error, "quotes: Yahoo answered 429 (1)"; any other failure keeps its own error, as before, even in a run that
+met a 429. `stats-topix` (`jobs/stats_deno.ts`) prints no error's own message in its public log: a list that fails prints
+"‹list›: failed", and the message goes to `job_runs`, which the public key cannot read (a failed request's message can
+carry the address, and with it Yahoo's crumb). The live check (`jobs/live_check.ts`) prints the first 160 characters of
+each job's last failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and
+`sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)
 

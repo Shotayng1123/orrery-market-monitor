@@ -883,6 +883,16 @@ What the Monitor does about it:
   plain quote's carry none: the page writes a stock with two decimals under 1,000 and none from 1,000, a yield with
   three, as before. A page older than this ignores the field.
 - EQUITIES while a market is open (19 Nov 2026): the flow job keeps each constituent's quote price, its previous close and the time it printed (`constituent_stats.q_price`, `q_prev`, `q_time`). `api?action=index_stats` reads a row at its quote when the quote is from a later session than the row's booked close (`_shared/intraday.ts`), for the whole list or not at all: at least half the names must have such a quote. The 1D figures (movers, breadth, sectors, heat map) are then today's moves so far, at most ten to twenty minutes old, and the answer carries `live: { asOf, n }`; changes over longer periods stay measured to the last close, and the page says so.
+- A list's count and date in `index_stats` (30 Nov 2026, IDX-1a-1): the answer carries a new field, `members: { n,
+  asOf }`, the number of rows `constituents` keeps for the list and the newest `as_of` among them (`_shared/members.ts`:
+  a count with no rows sent and one date), or null where the list has no rows or either read fails. The constituents
+  job writes a list's rows, then deletes the names that left it; on a day the list's read or write fails, the rows
+  from before stay (a write that stops part way leaves the rows it wrote beside them). So `n` counts the rows held,
+  which need not be today's list, and `asOf` is the newest date among them. A page of before reads no such field. The
+  list jobs' detail lines end with Yahoo's 429s in the run, bar a run that stands down while the relay writes prices,
+  which asks Yahoo nothing (README, "Yahoo's 429s in the list jobs' lines"), and a flow
+  run whose alert scan fails is noted ", alerts failed" without the error's own message, since `stats-topix` prints
+  that line in GitHub's public log.
 - Closing levels are held until the next session's first print: the quote is used only while its exchange-local date is newer than the last booked close.
 - WATCHLIST's index members while their market trades (24 Nov 2026; PM A's finding 1.3a): until then
   `api?action=watch_list` sent a member's row of `constituent_stats` at its booked close at every hour, while
