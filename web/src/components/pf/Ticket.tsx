@@ -39,7 +39,7 @@ import { ageWords, orderWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, t
 import { parseAmount } from "../../lib/pf/money.ts";
 import { stampBoth, stampSgt, timeSgt } from "../../lib/pf/calendar.ts";
 import { FILL_NOT_ON_SERVER, SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
-import { ADTV_NOT_ON_SERVER, ADTV_WORD, adtvLine, noOrderWords, paceLine, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATE_WORDS, rateOf, sharesShort } from "../../lib/pf/adtv.ts";
+import { ADTV_NOT_ON_SERVER, ADTV_WORD, adtvLine, keptLine, noOrderWords, paceLine, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATE_WORDS, rateOf } from "../../lib/pf/adtv.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { STARTS } from "../../lib/pf/presets.ts";
 
@@ -162,7 +162,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <div><b>{inst.name ?? a.symbol}</b> · {VENUE[inst.venue]}{inst.market ? ` · ${MARKET[inst.market]}` : ""} · lot {grp(inst.lot)} {inst.lot === 1 ? "share" : "shares"}</div>
           <div id="pf-t-print">{print ? <>last {priceWords(inst.ccy, print.price)} {inst.ccy} · {timeSgt(print.at)} SGT · {ageWords(age ?? print.ageMin)} old · {print.source}</> : <>last price: – (none read)</>}</div>
           {print?.tooOld && <div className="warn" id="pf-t-old">{print.why}</div>}
-          <div className="m">position: none (no order has been placed)</div>
+          <div className="m">position: none (nothing fills yet)</div>
           {takes && <div className={a.adtv && a.adtv.state !== "ok" ? "warn" : undefined} id="pf-t-adtv">{a.adtv ? adtvLine(a.adtv) : ADTV_NOT_ON_SERVER}</div>}
         </div>
       ) : sym && busy ? <p className="pf-mut">reading the price…</p> : <p className="pf-mut">Type a symbol: a Tokyo name ends in .T (7203.T); a US one has none (NVDA).</p>;
@@ -210,7 +210,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <div className="q" id="pf-t-accepted">Accepted {stampBoth(done.order.at, done.order.venue)} · working</div>
           {waits && <div className="warn" id="pf-t-waits">{waits}</div>}
           <div>{orderWords(done.order)} · sized on {priceWords(done.order.ccy, done.order.price.price)} {done.order.ccy} ({stampSgt(done.order.price.at)} · {done.order.price.source})</div>
-          {done.order.sized.rate != null && done.order.sized.adtv && <div id="pf-t-kept">at most {done.order.sized.rate}% of {ADTV_WORD} a session ({sharesShort(done.order.sized.adtv.shares)} over {done.order.sized.adtv.sessions} sessions, {done.order.sized.adtv.source})</div>}
+          {done.order.sized.rate != null && done.order.sized.adtv && <div id="pf-t-kept">{keptLine({ rate: done.order.sized.rate, adtv: done.order.sized.adtv })}</div>}
           <div className="pf-t-acts"><a className="pf-link" id="pf-t-seeorders" href={href(`${book.id}/orders`)}>{phone ? "See in Orders" : "SEE IN ORDERS"} &#8250;</a><button type="button" className="pf-link" id="pf-t-new" onClick={() => { setDone(null); valueBox.current?.focus(); }}>{phone ? "New order" : "NEW ORDER"}</button></div>
         </div>
       ) : takes ? (

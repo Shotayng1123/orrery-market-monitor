@@ -10,6 +10,8 @@
 // When a row leaves WORKING ORDERS the next one moves to its place, under the pointer or the finger that has just
 // pressed CANCEL there: every CANCEL is pressed in for a little over a second from a cancel's answer and from each change
 // of the rows drawn, so that a second press at the same place cancels nothing (P22-1 of the checks of 30 Nov 2026).
+// One order's page says the order's own rate and the average it was accepted on (the fix of 30 Nov 2026: before, only
+// the ticket's accepted block said them, and after NEW ORDER or a reload no screen did), in that block's own words.
 // A working order whose market is shut is not a bare "working" (P-2.3a, 30 Nov 2026): over the lists, one line for each
 // market that has working orders and is not in a session, in the sentence the ticket says ("Tokyo is closed (holiday):
 // from Tue 24 Nov's opening auction, 09:00 JST"), and the same sentence on the order's own page. The server makes the
@@ -24,6 +26,7 @@ import { useNet } from "../../lib/net";
 import { ageWords, enteredWords, orderWords, sharesWords, SIDE_WORD, type SizeBy } from "../../lib/pf/size.ts";
 import { stampBoth, stampSgt, VENUE_NAME, type Venue } from "../../lib/pf/calendar.ts";
 import { ORDERS_NOT_ON_SERVER, ORDERS_NOTE } from "../../lib/pf/words.ts";
+import { keptLine } from "../../lib/pf/adtv.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { fmtStamp } from "../../lib/time";
 
@@ -82,6 +85,7 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
         {waitsFor(o1, ready.data!.markets) && <div className="warn" id="pf-o-fill">{waitsFor(o1, ready.data!.markets)}</div>}
         <div id="pf-o-size">entered as "{entered(o1)}"{came} · rounded to {sharesWords(o1.qty)}{o1.lot > 1 ? ` (${grp(o1.lot)}-share lots)` : ""} · {s.leftShares != null ? `${sharesWords(s.leftShares)} not placed` : s.leftLocal != null ? `${money(o1.ccy, s.leftLocal)} not placed` : "not placed: –"}</div>
         <div id="pf-o-price">sizing price {priceWords(o1.ccy, o1.price.price)} {o1.ccy} · {stampSgt(o1.price.at)} · {ageWords(ageAt)} old at acceptance · {o1.price.source}{o1.price.tooOld ? " · too old to size an amount on: sized by shares" : ""}</div>
+        {s.rate != null && s.adtv && <div id="pf-o-rate">{keptLine({ rate: s.rate, adtv: s.adtv })}</div>}
         {o1.fx && <div id="pf-o-fx">USD/JPY {o1.fx.rate.toFixed(3)} · {stampSgt(o1.fx.at)} · {o1.fx.source}</div>}
         <div className="m">{o1.name ?? o1.symbol} · {ORDERS_NOTE}</div>
         {o1.state === "working" && <div className="pf-o-acts">{cancelBtn(o1, "pf-o-cancel")}</div>}

@@ -116,8 +116,15 @@ const saysFill = (p) => p.evaluate(() => /\bfilled\b|\bfill(s|ed)? (at|on) \d\d:
       const acc = await text(p, "#pf-t-accepted"), keptLine = await text(p, "#pf-t-kept"), store = await kept(p), f2 = await fit(p, "#pf-ticket"), again = await p.inputValue("#pf-t-rate");
       ck(`${L}: sent at 12.5%: "${acc}"; the accepted order says "${keptLine}"; the stand-in store keeps the rate and the average with the order (${store}); nothing filled is said; nothing cut`,
         can === true && block === null && /^Accepted 24 Nov 2026 09:30:\d\d SGT \(10:30:\d\d JST\) · working$/.test(acc ?? "") && keptLine === "at most 12.5% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily bars, unofficial)" && store === "1:7203.T:100400:12.5:25000000/60" && again === "12.5" && fits(f2) && !(await saysFill(p)) && errs.length === 0, { can, block, acc, keptLine, store, f2, errs });
+      // (the fix of 30 Nov) the ticket's line of the position says nothing false once an order in the name is accepted
+      const pos = await p.evaluate(() => [...document.querySelectorAll("#pf-ticket .m")].map((e) => e.innerText.replace(/\s+/g, " ").trim()).find((t) => /^position:/.test(t)) ?? null);
+      ck(`${L}: with the order accepted and working, the ticket's line of the position says only what is known ("${pos}"), not that no order has been placed`, pos === "position: none (nothing fills yet)" && !/no order has been placed/.test((await text(p, "#pf-ticket")) ?? ""), pos);
       await go(p, `portfolio/${ID(1)}/orders`, "#pf-working");
       ck(`${L}: ORDERS lists the order as working, and says no fill`, /7203\.T/.test((await text(p, "#pf-working")) ?? "") && !(await saysFill(p)) && fits(await fit(p, "#pf-orders")), await text(p, "#pf-working"));
+      // (the fix of 30 Nov) the order's own page says its rate and the average it was accepted on, as the accepted block did
+      await p.click('#pf-working tr[data-order="1"] a, #pf-working a[href$="/orders/1"]'); await p.waitForSelector("#pf-order #pf-o-price", { timeout: 15000 }); await settle(p);
+      const oRate = await text(p, "#pf-o-rate"), oOrder = await p.evaluate(() => { const r = document.querySelector("#pf-o-rate"), a = document.querySelector("#pf-o-size"), b = document.querySelector("#pf-o-price"); return !!r && !!a && !!b && a.getBoundingClientRect().bottom <= r.getBoundingClientRect().top + 0.5 && r.getBoundingClientRect().bottom <= b.getBoundingClientRect().top + 0.5; });
+      ck(`${L}: the order's own page says its rate and the average it was accepted on, in the accepted block's words ("${oRate}"), between its size and its price; nothing cut; no fill said`, oRate === keptLine && keptLine === "at most 12.5% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily bars, unofficial)" && oOrder && fits(await fit(p, "#pf-order")) && !(await saysFill(p)) && errs.length === 0, { oRate, oOrder, errs });
     } catch (e) { ck(`${L}: the rate and the pace ran to their end`, false, String(e).slice(0, 400)); }
     await ctx.close();
   }
@@ -176,6 +183,10 @@ const saysFill = (p) => p.evaluate(() => /\bfilled\b|\bfill(s|ed)? (at|on) \d\d:
       await p.locator("#pf-t-send").tap(); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p);
       const keptLine = await text(p, "#pf-t-kept"), f2 = await fit(p, "#pf-ticket");
       ck(`${L}: a rate of 21 cannot be sent ("${block}"); sent at 20% the accepted order says "${keptLine}" (${await kept(p)}); nothing cut`, block === RATE_WORDS && send === false && fits(fb) && keptLine === "at most 20% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily bars, unofficial)" && (await kept(p)) === "1:7203.T:100400:20:25000000/60" && fits(f2) && errs.length === 0, { block, send, keptLine, fb, f2, errs });
+      // (the fix of 30 Nov) on a phone too: the order's page says the rate, whole in the page's width
+      await go(p, `portfolio/${ID(1)}/orders/1`, "#pf-o-price", wide);
+      const oRate = await text(p, "#pf-o-rate"), oBox = await p.evaluate(() => { const r = document.querySelector("#pf-o-rate")?.getBoundingClientRect(); return r ? { l: Math.round(r.left), r: Math.round(r.right), w: innerWidth, side: document.documentElement.scrollWidth - innerWidth } : null; });
+      ck(`${L}: the order's own page says "${oRate}", inside the screen's width (${oBox?.l}-${oBox?.r} of ${oBox?.w}), no sideways scroll; no fill said`, oRate === keptLine && !!oBox && oBox.l >= 0 && oBox.r <= oBox.w && oBox.side <= 0 && !(await saysFill(p)) && errs.length === 0, { oRate, oBox, errs });
     } catch (e) { ck(`${L}: the phone's ticket ran to its end`, false, String(e).slice(0, 400)); }
     await ctx.close();
   }
