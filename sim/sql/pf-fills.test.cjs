@@ -123,6 +123,7 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
   await db.exec(two);
   const svc = (q, v) => as(db, "service_role", () => one(q, v));
   let eng = true; try { await db.exec(ENG); } catch (e) { eng = e.message; }   // the engine's file, so that a run can book (pf-engine.test.cjs checks it)
+  await refused(db, "select monitor_pf_wake_to('https://functions.invalid/functions/v1')");   // the wake's own address, set by its owner (pf-engine.test.cjs)
   ck("the engine's file applies after it (pg_net's queue closed to the API's roles)", eng === true, eng);
   const run = await runOf(db), store = sqlStore(rpcOf(db)), fills = sqlFills(rpcOf(db)), engine = sqlEngine(rpcOf(db), run);
   await db.exec("set role service_role");
@@ -273,7 +274,7 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
     const b4 = (await d2.query("select pf_selftest() as r")).rows[0].r;
     let ok = true; try { await d2.exec(SQL); await d2.exec(SQL); } catch (e) { ok = e.message; }
     ck("the change applies, twice, without an error", ok === true, ok);
-    const t1 = (await d2.query("select pf_selftest() as r")).rows[0].r; await d2.exec(ENG);   // the engine's file, so that a run can book
+    const t1 = (await d2.query("select pf_selftest() as r")).rows[0].r; await d2.exec(ENG); await refused(d2, "select monitor_pf_wake_to('https://functions.invalid/functions/v1')");   // the engine's file, so that a run can book; the wake's address
     await d2.exec(two);
     await d2.exec("reset role"); await d2.exec("set role service_role");
     const st2 = sqlStore(rpcOf(d2)); await st2.consentAgree(X, 1); const b2 = (await st2.create(X, BOOK("request-0201", "Hosted"), SETTINGS)).id;

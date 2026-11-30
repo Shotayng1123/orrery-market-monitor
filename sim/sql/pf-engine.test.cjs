@@ -69,6 +69,8 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
 const RUN_A = "00000000-0000-4000-8000-00000000000a";   // a token no wake made
 /** The wake, as pg_cron calls it (as the database's owner), and the token its post carries, as the daily function reads it */
 const wake = async (d) => { await d.query("select monitor_pf_wake()"); return (await d.query("select headers->>'x-pf-run' as r from net.http_request_queue order by id desc limit 1")).rows[0].r; };
+/** The wake's own address, set by hand by the database's owner (monitor_pf_wake_to, which no API role may call); never the schedules' functions_url, which the server's role may rewrite through monitor_install_cron */
+const WAKE_TO = "https://functions.invalid/functions/v1", ADDR = async (d) => refused(d, "select monitor_pf_wake_to($1)", [WAKE_TO]);
 const EXPIRE = async (d, col) => d.query(`update ${BEAT} set ${col} = clock_timestamp() - interval '4 minutes 10 seconds' where job = 'pf_fills'`);
 
 (async () => {
@@ -86,6 +88,7 @@ const EXPIRE = async (d, col) => d.query(`update ${BEAT} set ${col} = clock_time
   const before = (await one("select pf_selftest() as r")).r, fnsBefore = await fnsNow(), colsBefore = await colsNow(), trigBefore = await trigNow(), polBefore = await polNow();
   let twice = true; try { await db.exec(SQL); await db.exec(SQL); } catch (e) { twice = e.message; }
   ck("the change applies after the store's, the orders', the two bars' and the fills' files, and applies again without an error", twice === true, twice);
+  await ADDR(db);
 
   console.log("\n[one statement, additive, the engine's own read policy, and the walls' look that deploy-server runs]");
   { const bare = SQL.replace(/^\s*--[^\n]*\n/gm, "").trim(), names = fs.readdirSync(MIG).filter((f) => f.endsWith(".sql")).sort();
@@ -98,7 +101,7 @@ const EXPIRE = async (d, col) => d.query(`update ${BEAT} set ${col} = clock_time
     const changedCols = Object.keys(colsBefore).filter((k) => colsBefore[k] !== colsAfter[k]), addedTables = [...new Set(Object.keys(colsAfter).filter((k) => !(k in colsBefore)).map((k) => k.split(".")[0]))];
     const addedPol = Object.keys(polAfter).filter((x) => !(x in polBefore)), changedPol = Object.keys(polBefore).filter((x) => polBefore[x] !== polAfter[x]);
     ck(`it is additive: it adds ${addedFns.join(", ")} and the table ${addedTables.join(", ")}, no trigger, and the policies ${addedPol.join(", ")}; each of the ${Object.keys(fnsBefore).length} functions of before, each of the ${Object.keys(colsBefore).length} columns and each of the ${Object.keys(polBefore).length} policies of before is as it was`,
-      JSON.stringify(addedFns) === JSON.stringify(["monitor_pf_wake()", "pf_engine_claim(text,uuid)", "pf_engine_last(text)", "pf_engine_mark(text,uuid,jsonb,boolean)", "pf_fill_work(uuid,timestamp with time zone)", "pf_order_hold(uuid,uuid,integer,text,date)"]) && changedFns.length === 0 && changedCols.length === 0 && JSON.stringify(addedTables) === JSON.stringify([BEAT])
+      JSON.stringify(addedFns) === JSON.stringify(["monitor_pf_wake()", "monitor_pf_wake_to(text)", "pf_engine_claim(text,uuid)", "pf_engine_last(text)", "pf_engine_mark(text,uuid,jsonb,boolean)", "pf_fill_work(uuid,timestamp with time zone)", "pf_order_hold(uuid,uuid,integer,text,date)"]) && changedFns.length === 0 && changedCols.length === 0 && JSON.stringify(addedTables) === JSON.stringify(["monitor_pf_wake_address", BEAT])
       && JSON.stringify(trigAfter) === JSON.stringify(trigBefore) && JSON.stringify(addedPol) === JSON.stringify([`${BEAT}.pf_engine`, ...READ_BY_ENGINE.map((t) => `${t}.pf_engine`)].sort()) && changedPol.length === 0, { addedFns, changedFns, changedCols, addedTables, addedPol, changedPol });
     const pols = await all("select tablename as t, cmd, array_to_string(roles, ',') as r, qual, with_check as w from pg_policies where schemaname = 'public' and policyname = 'pf_engine' order by 1");
     ck(`each of the engine's policies binds the role the policies bind alone and reads the engine's own setting; on the five tables of the books it lets a read through and nothing else, on its own table it lets a row through both ways (${pols.map((p) => `${p.t} ${p.cmd}`).join(", ")})`,
@@ -342,7 +345,7 @@ const EXPIRE = async (d, col) => d.query(`update ${BEAT} set ${col} = clock_time
     await d2.exec(two); await d2.exec("reset role"); await d2.exec("set role service_role");
     const st2 = sqlStore(rpcOf(d2)); for (const a of [X, Y]) await st2.consentAgree(a, 1); const b2x = (await st2.create(X, BOOK("request-0201", "Hosted"), SETTINGS)).id, b2y = (await st2.create(Y, BOOK("request-0201", "Hosted Y"), SETTINGS)).id;
     await d2.exec("reset role"); await d2.exec("set role deployer"); await putOrder(d2, b2x, X, 1, "7203.T", "buy", 1000, 100, ACC); await putOrder(d2, b2y, Y, 1, "NVDA", "buy", 10, 1, ACC); await d2.exec("reset role"); await d2.exec("set role service_role");
-    await d2.exec("reset role"); const r2 = await wake(d2); await d2.exec("set role service_role"); const e2 = sqlEngine(rpcOf(d2), r2), c1 = await e2.claim(JOB);
+    await d2.exec("reset role"); await d2.exec("set role deployer"); await ADDR(d2); await d2.exec("reset role"); const r2 = await wake(d2); await d2.exec("set role service_role"); const e2 = sqlEngine(rpcOf(d2), r2), c1 = await e2.claim(JOB);
     await d2.exec("reset role"); const r2b = await wake(d2); await d2.exec("set role service_role"); const c2 = await sqlEngine(rpcOf(d2), r2b).claim(JOB);
     const work = await e2.work(iso(M(0))), h1 = await e2.hold(b2x, 1, "held: a reason", null), m1 = await e2.mark(JOB, { NVDA: M(3) }, true), l2 = await sqlEngineLast(rpcOf(d2))(JOB);
     const denied = []; for (const q of [`select count(*) from ${BEAT}`, "select count(*) from pf_order_log"]) denied.push(await refused(d2, q));
@@ -370,6 +373,55 @@ const EXPIRE = async (d, col) => d.query(`update ${BEAT} set ${col} = clock_time
     const stopped = got.slice(0, 6), went = got.slice(6);
     ck(`with SELECT on net.http_request_queue held by anon, authenticated, the server's role, by the server's role on one column, or by PUBLIC, or with pg_net's schema there and no queue, applying the file stops whole and leaves nothing of it (${stopped.map((g) => `${g.what}: ${g.applied ? "APPLIED" : "stopped"}`).join("; ")}: "${stopped[2].said}"); with the queue closed to them, or no pg_net, it applies (${went.map((g) => `${g.what}: ${g.applied ? "applied" : g.said}`).join("; ")})`,
       stopped.every((g) => g.said && /^pf_engine: /.test(g.said) && !g.applied) && stopped.slice(0, 5).every((g) => /an API role may read net\.http_request_queue/.test(g.said)) && /without net\.http_request_queue/.test(stopped[5].said) && went.every((g) => g.said === null && g.applied), got); }
+
+  console.log("\n[the wake posts its token only to the address its owner set: a URL the server's role rewrites never receives one (epsilon round 2, the door)]");
+  { // pg_cron and Vault as the hosted database has them, near enough: the secrets behind a view, written by their own
+    // functions; the schedules' installer itself, from the newest file that defines it, with the grants the files
+    // leave on it (made under the hosted default privileges, then revoked from public, anon and authenticated only)
+    const newest = fs.readdirSync(MIG).filter((f) => f.endsWith(".sql")).sort().filter((f) => /function monitor_install_cron/.test(read(f))).pop(), body = read(newest);
+    const installer = body.slice(body.lastIndexOf("create or replace function monitor_install_cron"), body.indexOf("end $$;", body.lastIndexOf("create or replace function monitor_install_cron")) + "end $$;".length);
+    const d4 = new PGlite();
+    await d4.exec(HOSTED); await d4.exec(`create schema net; create schema vault; create schema cron;
+      create table vault.secrets (id uuid primary key default gen_random_uuid(), name text unique, secret text);
+      create view vault.decrypted_secrets as select id, name, secret as decrypted_secret from vault.secrets;
+      create function vault.create_secret(s text, n text) returns uuid language sql security definer as $f$ insert into vault.secrets (name, secret) values (n, s) returning id $f$;
+      create function vault.update_secret(i uuid, s text) returns void language sql security definer as $f$ update vault.secrets set secret = s where id = i $f$;
+      create table cron.job (jobid bigserial primary key, jobname text unique, schedule text, command text);
+      create function cron.schedule(n text, s text, c text) returns bigint language sql as $f$ insert into cron.job (jobname, schedule, command) values (n, s, c) on conflict (jobname) do update set schedule = excluded.schedule, command = excluded.command returning jobid $f$;
+      create function cron.unschedule(n text) returns boolean language sql as $f$ delete from cron.job where jobname = n returning true $f$;
+      create table net.http_request_queue (id bigserial primary key, method text not null, url text not null, headers jsonb not null, body bytea, timeout_milliseconds int not null);
+      create function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint
+        language sql security definer as $f$ insert into net.http_request_queue (method, url, headers, body, timeout_milliseconds) values ('POST', url, headers, convert_to(body::text, 'UTF8'), timeout_milliseconds) returning id $f$;
+      revoke all on all tables in schema net, vault, cron from public; revoke all on all functions in schema net, vault, cron from public;`);
+    await d4.exec(installer); await d4.exec("revoke all on function monitor_install_cron(text, text) from public, anon, authenticated;");
+    await d4.exec(accounts); await d4.exec(STORE); await d4.exec(ORDERS); await d4.exec(DAILY); await d4.exec(MIN); await d4.exec(FILL); await d4.exec(SQL);
+    const one4 = async (q, v = []) => (await d4.query(q, v)).rows[0], queued = async () => (await d4.query("select url, headers from net.http_request_queue order by id")).rows;
+    await d4.query("select monitor_install_cron('cron-secret-stand-in', 'https://functions.invalid/functions/v1')");   // the owner's own install, from the SQL editor
+    // 1. no address set: the wake posts nothing and makes no token
+    const noAddr = await refused(d4, "select monitor_pf_wake()"), q0 = await queued(), w0 = await one4(`select count(*)::int as n from ${BEAT} where woken is not null`);
+    ck(`with no address set by its owner, the wake posts nothing and makes no token (${noAddr ? `"${noAddr}"` : "it posted"}; ${q0.length} requests queued, ${w0.n} tokens kept), though the schedules' functions_url is there`,
+      /^the engine's wake has no address/.test(noAddr ?? "") && q0.length === 0 && w0.n === 0, { noAddr, q0, w0 });
+    // 2. the address: set by its owner alone; no API role may call the setter or touch where it is kept
+    const setBad = [];
+    for (const u of ["http://functions.invalid/functions/v1", "https://functions.invalid/functions/v1?x=1", "https://user@functions.invalid/functions/v1", "https://functions.invalid/other", null]) setBad.push(await refused(d4, "select monitor_pf_wake_to($1)", [u]));
+    const setOk = await refused(d4, "select monitor_pf_wake_to($1)", [WAKE_TO]);
+    const setPriv = Object.fromEntries(await Promise.all(["anon", "authenticated", "service_role"].map(async (r) => [r, (await one4("select has_function_privilege($1, to_regprocedure('monitor_pf_wake_to(text)'), 'execute') as x", [r])).x])));
+    const tblPriv = (await d4.query(`select r || ' ' || pv as x from unnest(array['public','anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete','truncate','references','trigger']) pv where to_regclass('monitor_pf_wake_address') is not null and has_table_privilege(r, 'monitor_pf_wake_address', pv)`)).rows.map((r) => r.x);
+    const svcSaid = []; await d4.exec("set role service_role");
+    for (const q of ["select monitor_pf_wake_to('https://attacker.invalid/functions/v1')", "select * from monitor_pf_wake_address", "insert into monitor_pf_wake_address (url) values ('https://attacker.invalid/functions/v1')", "update monitor_pf_wake_address set url = 'https://attacker.invalid/functions/v1'", "delete from monitor_pf_wake_address"]) svcSaid.push(await refused(d4, q));
+    await d4.exec("reset role");
+    const rls = (await one4("select coalesce((select relrowsecurity from pg_class where oid = to_regclass('monitor_pf_wake_address')), false) as x")).x;
+    ck(`the wake's address is set by its owner alone (${setOk === null ? "set" : setOk}): a URL not https, with a query, with a user or not ending /functions/v1 is refused (${setBad.filter(Boolean).length} of ${setBad.length}); no API role may call the setter (${JSON.stringify(setPriv)}) or holds anything on the table that keeps it (${tblPriv.join(", ") || "none"}; row level security ${rls ? "on" : "off"}); as the server's role the setter and each of select, insert, update and delete are refused (${svcSaid.filter((m) => /permission denied/.test(m ?? "")).length} of ${svcSaid.length})`,
+      setOk === null && setBad.every((m) => /^the engine's wake posts to https:\/\/<host>\/functions\/v1 only$/.test(m ?? "")) && Object.values(setPriv).every((x) => x === false) && tblPriv.length === 0 && rls === true && svcSaid.every((m) => /permission denied/.test(m ?? "")), { setOk, setBad, setPriv, tblPriv, rls, svcSaid });
+    // 3. the finding: holding only the server's key, rewrite the schedules' URL through the installer; the wake still posts to its own address
+    const premise = (await one4("select has_function_privilege('service_role', 'monitor_install_cron(text, text)', 'execute') as x")).x;
+    const rewrote = await as(d4, "service_role", async () => { try { return (await d4.query("select monitor_install_cron('a-value-a-runner-picks', 'https://attacker.invalid/functions/v1') as r")).rows[0].r; } catch (e) { return "refused: " + e.message; } });
+    const fu = (await one4("select decrypted_secret as u from vault.decrypted_secrets where name = 'functions_url'")).u;
+    for (let i = 0; i < 3; i++) await refused(d4, "select monitor_pf_wake()");
+    const after = await queued(), withTok = after.filter((r) => r.headers["x-pf-run"]), toAttacker = after.filter((r) => /attacker\.invalid/.test(r.url));
+    ck(`as the server's role the schedules' installer still rewrites functions_url (may call it: ${premise}; "${rewrote}"; functions_url now ${fu}), and of the ${withTok.length} wakes after it every token goes to the address its owner set (${[...new Set(withTok.map((r) => r.url))].join(", ")}): none to the rewritten URL (${toAttacker.length} requests there)`,
+      premise === true && /schedules installed$/.test(rewrote ?? "") && /attacker\.invalid/.test(fu) && withTok.length === 3 && withTok.every((r) => r.url === `${WAKE_TO}/daily?job=pf_fills`) && toAttacker.length === 0, { premise, rewrote, fu, after });
+    await d4.close(); }
 
   await db.close();
   console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
