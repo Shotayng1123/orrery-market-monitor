@@ -175,7 +175,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,798 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,829 checks in 60 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and P-2.4a's new suite `pf-volume` (31)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -324,8 +324,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   with every face swapped for the generic monospace). A forced monospace alone widens next to nothing on a
   computer: IBM Plex Mono's letters are 0.600 of their size wide, DejaVu Sans Mono's 0.602, Liberation Mono's 0.600.
   The **paper portfolio** (P-1, on the development servers, where it is drawn switched on unless `om_paper` says
-  otherwise) has eleven suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
-  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview`, `pf-ticket`, `pf-orders` and `pf-sessions`), and the one-screen header's three (`header`, `header-sizes`,
+  otherwise) has twelve suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
+  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview`, `pf-ticket`, `pf-orders`, `pf-sessions` and `pf-volume`), and the one-screen header's three (`header`, `header-sizes`,
   `header-wide`) count six tabs and seven.
   `portfolio` (a computer): the seventh tab at six sizes with the header as tall as with six tabs, in the machine's
   fonts and in a wide one; key 7; with no book,
@@ -421,6 +421,19 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   that answers at once and 600 ms after with one that answers after 300 ms, finds the next order's CANCEL pressed in
   and cancels nothing: every CANCEL stays pressed in for a little over a second after a row leaves WORKING ORDERS
   (measured, a second or more), and after that a press there cancels the order standing there and no other.
+  `pf-volume` (P-2.4a, 30 Nov 2026, the stand-in preview account, the page's clock set): under the ticket's name the
+  line of the name's average daily volume, each figure worked out by hand beside its check ("avg daily volume (60d)
+  25.0m sh · 60 sessions to 20 Nov 2026 · Yahoo Finance daily bars, unofficial · splits not read yet"; three sessions
+  of none among 60 of 1.0m, 0.95m; three sessions missing from the feed, "57 of 60"; a session that is still the
+  feed's newest bar, "not counted yet"); the row of the order's own rate (20 to start, 5 to 20) and under it the
+  sessions the order needs ("sessions to fill at 5% of avg daily volume (60d): at least 5 (E) · at most 1,250,000
+  shares a session"); a rate of 4, 21, a word or none cannot be sent, and the sentence stands above SEND; the rate as
+  typed survives a reload; the accepted order says its rate and the stand-in store keeps it with the order; a name
+  listed 12 sessions ago, and one whose bars cannot be read, cannot be ordered and no figure is made up; a stand-in
+  server of before this step (the ticket says the average is not on the server yet, offers no rate, and SEND places
+  as before); on an iPhone 13 and an SE, once with a wide font, the same rows with nothing cut, no sideways scroll,
+  the rate's box 48 px tall beside its label in 16-px figures, and what each row adds to the ticket in px; no page
+  says a fill.
   `pf-sessions` (P-2.3a, 30 Nov 2026, the stand-in preview account): the ticket's START line for a Tokyo name
   (7203.T) and a New York name (NVDA) with the page's clock set in and out of each session: Tokyo open, its lunch
   break ("Tokyo is in its lunch break: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31
@@ -477,8 +490,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,798 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2 and P-2.3a together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 60 suites and 3,829 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a and P-2.4a together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -713,7 +726,16 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and an unmarked date stay as they were, and a second run changes nothing); and the limit chip's inputs
   (`limit-inputs.test.cjs`: before the migration a read of its columns is refused and the old read serves; the seven
   columns come nullable with no default, no row changes, a second run changes nothing, a job's write is stored, and a
-  write that names neither `lim_run` nor `lim_d` leaves both as they were).
+  write that names neither `lim_run` nor `lim_d` leaves both as they were); and the paper portfolio's daily bars
+  (`pf-bars.test.cjs`, P-2.4a: the bars' migration applied after the store's and the orders', twice, one statement;
+  its table holds market data only, with no column or key of an account, a portfolio or an order; no API role reads
+  or writes it, the server's own included; its two functions answer for the one name asked and none lists the names
+  held; a bar is stored once and is never changed or removed; `pf_selftest` ok over 9 tables and 20 functions with
+  bars held, and not ok with a function handed back, the policy dropped or a read granted; an order's rate bounded
+  by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
+  and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
+  database and against lists in memory, with a made-up source, every answer compared; the same as a role that may
+  make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1150,6 +1172,32 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   below it is a sale, whether an underweight, the benchmark's own weight or 0%; one equal to it is nothing to do; and
   no weight goes below 0% (a relative-return book holds no shorts). It sizes Close and Reduce by x% (on a position,
   from the fills of a later step), and never across zero. The route reads the book and the quotes and writes nothing.
+- **Average daily volume and an order's pace** (P-2.4a, 30 Nov 2026; `_shared/pf/adtv.ts`, `_shared/pfbars.ts`, the
+  migration `20261130000001_pf_bars.sql`). Under its name the ticket says the name's average daily volume: the mean
+  volume in shares of the 60 sessions of its exchange before the session an order sent now first works in (fixed for
+  that session: the day's own bar is never in it), by the Monitor's holiday rows. A session with no volume counts 0;
+  one missing from the feed is left out and counted ("57 of 60 sessions … 3 not in the feed"); with 20 to 59
+  sessions the mean of those is shown with its count; with fewer than 20 there is no average and no order can be
+  placed in the name ("No avg daily volume (60d): fewer than 20 sessions"), by the page and by the server alike.
+  The source is Yahoo Finance's daily bars (unofficial), read by the server with the chart reader the stock page
+  uses. A read's newest daily bar is never taken: a session that is still the feed's newest bar is "not counted
+  yet" and counts from a later read that holds a newer bar after it, so before an open and over a weekend the line
+  reads "59 of 60 sessions". A row takes the order's own participation rate, 5 to 20% of that average a session,
+  20 to start; under it "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000
+  shares a session": the most the order may fill in a session is its rate's share of the average in whole lots,
+  always down, and the sessions are the order's size over that, rounded up. It is an estimate: each later session's
+  average is fixed at its own start, and the caps per bar and per name, which come with fills, can only slow it. The
+  rate is kept with the order, with the average it was accepted on; the table refuses a rate outside 5 to 20.
+  **What is stored.** The daily bars of a name are stored once an order in it is accepted: the ten years the read
+  brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
+  stored bar is never changed or removed; later reads add the days after the last one held. A ticket that only looks
+  stores nothing. The server asks the source at most once per name in ten minutes, and not at all while the bars
+  held reach the window's last session; no GitHub job reads a name's bars, since a job's log is public. Nothing an
+  answer carries says whether a name's bars are held. **Not known, and said so:** whether a daily bar of a session
+  that has ended may count while it is still the feed's newest (the plan's rule was read on futures; no test for
+  "settled" is given for a stock's daily volume); the splits of a name whose bars are stored (corporate actions are
+  read from P-3 on: the line says "splits not read yet"); the step of the rate (any figure from 5 to 20 is taken).
+  One-minute bars for working orders are the next step's (P-2.4b), with the fills that read them.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
   again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in
@@ -1220,7 +1268,7 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   `om_mock_pf_delay` = `400` (every write answered after that many milliseconds), `om_mock_pf_off` = `1` (the stand-in
   server's paper switch off: every route answers "Paper portfolios are not available yet."), `om_mock_pf_ticket` = `0`
   (a stand-in server of before the order ticket), `om_mock_pf_orders` = `0` (one of before orders: no SEND, ORDERS says
-  where it stands), `om_mock_pf_fill` = `0` (one of before P-2.3a: no answer says when an order can start to fill). The stand-in books start with no order. The ticket's prices there are made up, timed by the page's clock as
+  where it stands), `om_mock_pf_fill` = `0` (one of before P-2.3a: no answer says when an order can start to fill), `om_mock_pf_bars` = `0` (one of before P-2.4a: no average daily volume and no rate; `fail`: its read of a name's daily bars fails). The stand-in books start with no order. The ticket's prices there are made up, timed by the page's clock as
   the feed would time them (7203.T at 2,987, NVDA at 187.30; 9984.T's feed stopped; USD/JPY 158.4). With
   `om_mock_now` = `2026-12-15T02:00:00Z` the targets' window is open. `om_paper = "0"` shows the local copy as the
   published page is today for an account outside the preview list, with six tabs; `om_paper = "preview"` as it is for

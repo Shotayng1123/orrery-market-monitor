@@ -19,6 +19,13 @@
 // holiday or after a close, the session it waits for, in the warning colour (SEND can still be pressed: the designer's
 // PF-5 table); what is not known in words. An order accepted while its market is shut repeats that sentence. A server
 // of before sends no such line, and the ticket says so.
+// PACE (P-2.4a, 30 Nov 2026): under the name, its average daily volume over the 60 sessions before the session an order
+// sent now first works in, with how many sessions it is the mean of, their dates and the source; a row for the order's
+// own participation rate (5 to 20% of that average a session, 20 to start); and under it the fewest sessions the order
+// needs at that rate, an estimate (lib/pf/adtv.ts, the server's own file, holds the rules and the words). A name with
+// fewer than 20 sessions, or whose average could not be worked out, cannot be ordered: the sentence stands above SEND,
+// which cannot be pressed (the designer's PF-5 table). A server of before sends no average: the ticket says so and
+// offers no rate.
 // The accepted order keeps its market as the server answered it, not the sentence: the sentence is asked at each draw
 // (lib/pf waitsFor) and the ticket is drawn again at the moment it names, so "Tokyo is in its lunch break: …" is gone
 // at 12:30 JST (P23-2 of the checks of 30 Nov 2026: kept as text, it stood on under a line that read "from the next
@@ -32,6 +39,7 @@ import { ageWords, orderWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, t
 import { parseAmount } from "../../lib/pf/money.ts";
 import { stampBoth, stampSgt, timeSgt } from "../../lib/pf/calendar.ts";
 import { FILL_NOT_ON_SERVER, SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
+import { ADTV_NOT_ON_SERVER, ADTV_WORD, adtvLine, noOrderWords, paceLine, RATE_DEFAULT, RATE_MAX, RATE_MIN, RATE_WORDS, rateOf, sharesShort } from "../../lib/pf/adtv.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { STARTS } from "../../lib/pf/presets.ts";
 
@@ -49,7 +57,7 @@ const noAnswer = (phone: boolean): string => `No answer from the server: the ord
 
 const DRAFT = "om_pf_ticket";
 /** The ticket as typed, with its request id, for one book and the account that typed it. */
-interface Draft { who: string; book: string; s: string; side: Side; by: SizeBy; value: string; rid: string }
+interface Draft { who: string; book: string; s: string; side: Side; by: SizeBy; value: string; rid: string; rate?: string }
 const newRid = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 8)}`;
 /** The ticket this tab keeps for this book, if it is this account's and for the name the address asks for (or for
  *  none); one that is another account's is removed. */
@@ -77,7 +85,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   const [d0] = useState(() => readDraft(book.id, init.s));
   const [typed, setTyped] = useState(init.s || d0?.s || ""), [sym, setSym] = useState((init.s || d0?.s || "").trim().toUpperCase());
   const [side, setSide] = useState<Side>((SIDES as string[]).includes(init.side) ? (init.side as Side) : d0?.side ?? "buy");
-  const [by, setBy] = useState<SizeBy>(d0?.by ?? "pct"), [value, setValue] = useState(d0?.value ?? "");
+  const [by, setBy] = useState<SizeBy>(d0?.by ?? "pct"), [value, setValue] = useState(d0?.value ?? ""), [rate, setRate] = useState(d0?.rate ?? String(RATE_DEFAULT));
   const [got, setA] = useState<TicketAnswer | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [minute, setMinute] = useState(0);
   // SEND: the ticket's request id, the press under way, what it came to, and the order accepted
   const [rid, setRid] = useState(() => d0?.rid ?? newRid()), [sending, setSending] = useState(false), [msg, setMsg] = useState<string | null>(null), [out, setOut] = useState(false), [done, setDone] = useState<{ order: OrderRow; markets?: Markets } | null>(null);
@@ -124,13 +132,17 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   // the print's age now: the server's figure at its read, plus the minutes since (the read is asked again each minute)
   const age = print && a ? print.ageMin + Math.max(0, Math.round((Date.now() - Date.parse(a.asked)) / 60e3)) : null;
   // what is typed is kept in this tab until its order is accepted
-  useEffect(() => { writeDraft(book.id, done ? null : { s: sym, side, by: way, value, rid }); }, [done, book.id, sym, side, way, value, rid]);
+  useEffect(() => { writeDraft(book.id, done ? null : { s: sym, side, by: way, value, rid, rate }); }, [done, book.id, sym, side, way, value, rid, rate]);
+  // PACE (P-2.4a): the name's average daily volume as the server answered it (none from a server of before), the rate
+  // as typed, and what keeps the order from being sent: no average, or a rate outside 5 to 20
+  const vol = a?.adtv ?? null, r8 = rate.trim() === "" ? ({ ok: false, text: RATE_WORDS } as const) : rateOf(rate);
+  const block = vol && inst ? (vol.state !== "ok" ? noOrderWords(vol) : r8.ok ? null : r8.text) : null;
   // SEND (P-2.2): where the server says it takes orders; pressed in while one is on its way, offline and after a 401
-  const takes = a?.orders === true, canSend = takes && !!sized && sized.ok && sized.qty > 0 && !sending && !net.offline && !out;
+  const takes = a?.orders === true, canSend = takes && !!sized && sized.ok && sized.qty > 0 && !sending && !net.offline && !out && !block;
   const sendOrder = () => {
     if (!canSend) return;
     setSending(true); setMsg(null);
-    pfOrderPlace({ id: book.id, requestId: rid, symbol: sym, side, by: way, value: Number.isFinite(num) ? num : null })
+    pfOrderPlace({ id: book.id, requestId: rid, symbol: sym, side, by: way, value: Number.isFinite(num) ? num : null, ...(vol && r8.ok ? { rate: r8.rate } : {}) })
       .then((r) => { setDone({ order: r.order, markets: r.markets }); setValue(""); setRid(newRid()); flash(`Paper order accepted · ${orderWords(r.order)}`); })
       .catch((e: unknown) => {
         // An earlier press of this ticket did place an order (its answer never arrived) and the ticket has changed
@@ -151,6 +163,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <div id="pf-t-print">{print ? <>last {priceWords(inst.ccy, print.price)} {inst.ccy} · {timeSgt(print.at)} SGT · {ageWords(age ?? print.ageMin)} old · {print.source}</> : <>last price: – (none read)</>}</div>
           {print?.tooOld && <div className="warn" id="pf-t-old">{print.why}</div>}
           <div className="m">position: none (no order has been placed)</div>
+          {takes && <div className={a.adtv && a.adtv.state !== "ok" ? "warn" : undefined} id="pf-t-adtv">{a.adtv ? adtvLine(a.adtv) : ADTV_NOT_ON_SERVER}</div>}
         </div>
       ) : sym && busy ? <p className="pf-mut">reading the price…</p> : <p className="pf-mut">Type a symbol: a Tokyo name ends in .T (7203.T); a US one has none (NVDA).</p>;
 
@@ -182,6 +195,12 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <input id="pf-t-value" ref={valueBox} inputMode="decimal" aria-label="Size" value={value} onChange={(e) => { setValue(e.target.value); if (done) setDone(null); }} /><span className="u">{unit}</span></span>
       </div>
       {result}
+      {takes && inst && vol && (
+        <div className="pf-t-row pf-t-rated"><span className="k">Rate</span>
+          <span className="pf-t-size pf-t-rate"><input id="pf-t-rate" inputMode="decimal" aria-label={`Participation rate, % of ${ADTV_WORD} a session`} value={rate} onChange={(e) => { setRate(e.target.value); if (done) setDone(null); }} /><span className="u">% of {ADTV_WORD} a session · {RATE_MIN} to {RATE_MAX}</span></span>
+        </div>
+      )}
+      {takes && inst && vol && vol.state === "ok" && r8.ok && sized && sized.ok && sized.qty > 0 && <div className="pf-t-lines"><div id="pf-t-pace">{paceLine(sized.qty, inst.lot, vol, r8.rate)}</div></div>}
       {takes && inst && a && (
         <div className="pf-t-row pf-t-start"><span className="k">Start</span>
           <span className={a.fill && a.fill.now ? "pf-t-fill" : "pf-t-fill warn"} id="pf-t-fill">{a.fill ? a.fill.words : FILL_NOT_ON_SERVER}</span></div>
@@ -191,10 +210,12 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <div className="q" id="pf-t-accepted">Accepted {stampBoth(done.order.at, done.order.venue)} · working</div>
           {waits && <div className="warn" id="pf-t-waits">{waits}</div>}
           <div>{orderWords(done.order)} · sized on {priceWords(done.order.ccy, done.order.price.price)} {done.order.ccy} ({stampSgt(done.order.price.at)} · {done.order.price.source})</div>
+          {done.order.sized.rate != null && done.order.sized.adtv && <div id="pf-t-kept">at most {done.order.sized.rate}% of {ADTV_WORD} a session ({sharesShort(done.order.sized.adtv.shares)} over {done.order.sized.adtv.sessions} sessions, {done.order.sized.adtv.source})</div>}
           <div className="pf-t-acts"><a className="pf-link" id="pf-t-seeorders" href={href(`${book.id}/orders`)}>{phone ? "See in Orders" : "SEE IN ORDERS"} &#8250;</a><button type="button" className="pf-link" id="pf-t-new" onClick={() => { setDone(null); valueBox.current?.focus(); }}>{phone ? "New order" : "NEW ORDER"}</button></div>
         </div>
       ) : takes ? (
         <div className="pf-t-send">
+          {block && <p className="pf-err" id="pf-t-block">{block}</p>}
           {said && <p className="pf-msg" id="pf-t-msg" role="status">{said}</p>}
           <button type="button" className={`pf-go${phone ? " big" : ""}`} id="pf-t-send" disabled={!canSend} onClick={sendOrder}>{sending ? (phone ? "Sending…" : "SENDING…") : phone ? "Send paper order" : "SEND ORDER"}</button>
         </div>

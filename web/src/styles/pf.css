@@ -499,6 +499,8 @@ body.pv2 .pf-err .pf-link{display:inline-flex;align-items:center;min-height:44px
 .pf-t-name .pf-go:hover{background:rgba(79,224,210,.12)}
 .pf-t-size input{width:120px;padding:4px 6px;font-size:12px;text-align:right;font-variant-numeric:tabular-nums}
 .pf-t-size .u{color:var(--mut)}
+.pf-t-size.pf-t-rate input{width:56px}
+.pf-t-rate .u{min-width:0;overflow-wrap:anywhere}
 .pf-t-sides{display:flex;gap:4px;flex-wrap:wrap}
 .pf-t-sides button{min-width:64px;padding:4px 8px;border:1px solid var(--bord2);border-radius:3px;background:transparent;color:var(--txt);font-family:var(--mono);font-size:11px;cursor:pointer}
 .pf-t-sides button.on{border-color:var(--amber);background:var(--sel);color:var(--amber)}
@@ -518,7 +520,11 @@ body.pv2 .pf-err .pf-link{display:inline-flex;align-items:center;min-height:44px
 .pf-ticket-form.ph .pf-t-row{flex-direction:column;align-items:stretch;gap:4px}
 .pf-ticket-form.ph .pf-t-row .k{flex:none;font-family:var(--sans);font-size:12px;text-transform:none}
 .pf-ticket-form.ph input,.pf-ticket-form.ph select{min-height:48px;box-sizing:border-box;padding:8px 10px;border-radius:10px;font-size:16px}
+.pf-ticket-form.ph input,.pf-ticket-form.ph select{scroll-margin:10px 0}
 .pf-ticket-form.ph .pf-t-size input{width:auto;flex:1 1 auto;min-width:0}
+.pf-ticket-form.ph .pf-t-row.pf-t-rated{flex-direction:row;align-items:center;gap:10px}
+.pf-ticket-form.ph .pf-t-size.pf-t-rate input{flex:0 0 68px;width:68px}
+.pf-ticket-form.ph .pf-t-rate .u{font-size:13px;line-height:1.35}
 .pf-ticket-form.ph .pf-go{min-height:48px;border-radius:10px;font-size:15px}
 .pf-ticket-form.ph .pf-t-sides{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .pf-ticket-form.ph .pf-t-sides button{min-width:0;min-height:48px;border-radius:10px;font-family:var(--sans);font-size:15px}
@@ -526,11 +532,11 @@ body.pv2 .pf-err .pf-link{display:inline-flex;align-items:center;min-height:44px
 .pf-ticket-form.ph .pf-t-lines .q{font-size:16px}
 /* ---- orders (P-2.2): SEND and what it came to on the ticket; ORDERS, one order, Cancel ---- */
 .pf-t-send{display:flex;flex-direction:column;align-items:flex-end;gap:6px;margin-top:2px}
-.pf-t-send .pf-msg{align-self:stretch;margin:0 0 0 54px}
+.pf-t-send .pf-msg,.pf-t-send .pf-err{align-self:stretch;margin:0 0 0 54px}
 .pf-t-done{padding:6px 8px;border:1px solid var(--cyan);border-radius:3px}
 .pf-t-acts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px}
 .pf-ticket-form.ph .pf-t-send{align-items:stretch}
-.pf-ticket-form.ph .pf-t-send .pf-msg{margin-left:0;font-size:13.5px}
+.pf-ticket-form.ph .pf-t-send .pf-msg,.pf-ticket-form.ph .pf-t-send .pf-err{margin-left:0;font-size:13.5px}
 .pf-ticket-form.ph .pf-t-send .pf-go{min-height:52px;border-radius:12px;font-size:16px}
 .pf-ticket-form.ph .pf-t-acts .pf-link{display:inline-flex;align-items:center;min-height:44px;font-size:15px}
 .pf-ticket.ro{border-top:0}
