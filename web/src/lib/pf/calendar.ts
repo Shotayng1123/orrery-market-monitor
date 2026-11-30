@@ -82,8 +82,8 @@ export function sessionOpens(venue: Venue, ymd: string, hol: Holidays): string |
 export const VENUE_TZ: Record<Venue, string> = { TSE: "Asia/Tokyo", NYSE: "America/New_York" };
 export const SEGMENTS: Record<Venue, Array<[number, number]>> = { TSE: [[540, 690], [750, 930]], NYSE: [[570, 960]] };
 export const FEED_DELAY_MIN: Record<Venue, number> = { TSE: 20, NYSE: 0 };
-/** The instant of a minute of a venue's local day. */
-function venueAt(venue: Venue, ymd: string, minute: number): number {
+/** The instant of a minute of a venue's local day (ms; P-2.4b reads a session's end with it: ./minute.ts). */
+export function venueAt(venue: Venue, ymd: string, minute: number): number {
   return venue === "TSE" ? Date.parse(`${ymd}T00:00:00Z`) + (minute - 540) * 60e3 : Date.parse(nyAt(ymd, 0)) + minute * 60e3;
 }
 const tradesOn = (venue: Venue, ymd: string, hol: Holidays): boolean => sessionOpens(venue, ymd, hol) != null;
