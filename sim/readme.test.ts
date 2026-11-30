@@ -374,5 +374,33 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
     measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
 }
 
+console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s in the list jobs' lines, of stats-topix's public log and of index_stats' `members` is what the code writes");
+{
+  const flat = (t: string) => t.replace(/\s+/g, " ");
+  const main = flat(readText(new URL("../README.md", import.meta.url), "utf8")), sup = flat(readText(new URL("../supabase/README.md", import.meta.url), "utf8"));
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const yahoo = src("supabase/functions/_shared/yahoo.ts"), istats = src("supabase/functions/_shared/istats.ts"), daily = src("supabase/functions/daily/index.ts"), deno = src("jobs/stats_deno.ts"), relay = src("jobs/relay_deno.ts");
+  const members = src("supabase/functions/_shared/members.ts"), api = src("supabase/functions/api/index.ts");
+  const para = main.slice(main.indexOf("**Yahoo's 429s in the list jobs' lines**"), main.indexOf("### When a closed market opens"));
+  // the words the README quotes, made by the code's own templates (yahoo.ts tallyTail and tallyFailure, as istats and daily call them)
+  const tailTpl = /export const tallyTail = \(t: Tally\): string => `, Yahoo 429s \$\{t\.n429\}`;/.test(yahoo), failTpl = /new Error\(`\$\{what\}: Yahoo answered 429 \(\$\{t\.n429\}\)`\)/.test(yahoo);
+  const quotesNote = /tallyFailure\("quotes", t, e\)/.test(istats), keeps = /: e instanceof Error \? e : new Error\(String\(e\)\);/.test(yahoo);
+  // the jobs it names: the server's daily frame logs `daily:<job>`, stats_deno `stats-actions:` and `mflow-actions:`, the relay `relay:<job>:<list>`
+  const named = ["`daily:stats`", "`daily:flow`", "`daily:mflow`", "`daily:sectors`", "`stats-actions:*`", "`mflow-actions:*`"].filter((j) => !para.includes(j));
+  const jobs = /case "sectors": detail = await sectorsJob\(/.test(daily) && /case "stats": [^\n]*computeIndexStats\(idx\)/.test(daily) && /case "mflow": [^\n]*computeMoneyFlow\(idx\)/.test(daily) && /case "flow": [^\n]*refreshQuotes\(idx\)/.test(daily) && /logRun\(`daily:\$\{job\}`, true, detail, t0\)/.test(daily)
+    && /let job = `stats-actions:\$\{idx\}`;[\s\S]*await logRun\(job, true, detail, t0\);[\s\S]*job = `mflow-actions:\$\{idx\}`;[\s\S]*await logRun\(job, true, d2, t0\);/.test(deno) && /computeIndexStats\(j\.idx as IndexId\) : await refreshQuotes\(j\.idx as IndexId\)/.test(relay);
+  const said = para.includes('ends with the count, ", Yahoo 429s 0"') && para.includes('in fixed words in place of the error, "quotes: Yahoo answered 429 (1)"') && para.includes("a run that fails otherwise keeps its error, as before")
+    && para.includes('a list that fails prints "‹list›: failed", and the message goes to `job_runs`, which is not public');
+  const prints = /console\.error\(`\$\{idx\}: failed`\);/.test(deno) && /logRun\(job, false, msg, t0\);/.test(deno);
+  ck(`README: the list jobs' 429 count, the failure note and stats-topix's log are as the code writes them (templates ${tailTpl && failTpl}, quotes' note ${quotesNote}, other failures kept ${keeps}; jobs named and run so: ${named.length ? `missing ${named.join(", ")}` : "all"} ${jobs}; stats_deno ${prints})`,
+    para.length > 0 && said && tailTpl && failTpl && quotesNote && keeps && named.length === 0 && jobs && prints, { para: para.slice(0, 120) });
+  // supabase/README.md: the new field and the alert scan's note
+  const field = sup.includes("the answer carries a new field, `members: { n, asOf }`, the number of rows `constituents` keeps for the list and the newest `as_of` among them")
+    && sup.includes("or null where the list has no rows or either read fails") && sup.includes('a flow run whose alert scan fails is noted ", alerts failed" without the error\'s own message');
+  const code = /export interface Members \{ n: number; asOf: string \| null \}/.test(members) && /select\("symbol", \{ count: "exact", head: true \}\)\.eq\("idx", idx\)/.test(members) && /select\("as_of"\)\.eq\("idx", idx\)\.order\("as_of", \{ ascending: false \}\)\.limit\(1\)/.test(members)
+    && /c\.count <= 0\) return null;/.test(members) && /shorts, rows, members \};/.test(api) && /alertNote = ", alerts failed";/.test(istats);
+  ck(`supabase/README.md: index_stats' \`members\` and the alert scan's note are as the code sends and writes them (words ${field}, code ${code})`, field && code);
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
