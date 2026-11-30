@@ -175,7 +175,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,829 checks in 60 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and P-2.4a's new suite `pf-volume` (31)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,836 checks in 60 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -432,7 +432,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   feed's newest bar, "not counted yet"); the row of the order's own rate (20 to start, 5 to 20) and under it the
   sessions the order needs ("sessions to fill at 5% of avg daily volume (60d): at least 5 (E) · at most 1,250,000
   shares a session"); a rate of 4, 21, a word or none cannot be sent, and the sentence stands above SEND; the rate as
-  typed survives a reload; the accepted order says its rate and the stand-in store keeps it with the order; a name
+  typed survives a reload; the accepted order says its rate and the stand-in store keeps it with the order, the order's own page says the
+  rate and the average in the same words, and the ticket's line of the position then says only "position: none
+  (nothing fills yet)"; a name
   listed 12 sessions ago, and one whose bars cannot be read, cannot be ordered and no figure is made up; a stand-in
   server of before this step (the ticket says the average is not on the server yet, offers no rate, and SEND places
   as before); on an iPhone 13 and an SE, once with a wide font, the same rows with nothing cut, no sideways scroll,
@@ -494,7 +496,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 60 suites and 3,829 checks of P-2.1, the Home Screen
+  28 minutes on the engineer's machine (the whole run for the 60 suites and 3,836 checks of P-2.1, the Home Screen
   frame, slice 11, W-1, P-2.2, P-2.3a and P-2.4a together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
@@ -1179,29 +1181,39 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   from the fills of a later step), and never across zero. The route reads the book and the quotes and writes nothing.
 - **Average daily volume and an order's pace** (P-2.4a, 30 Nov 2026; `_shared/pf/adtv.ts`, `_shared/pfbars.ts`, the
   migration `20261130000001_pf_bars.sql`). Under its name the ticket says the name's average daily volume: the mean
-  volume in shares of the 60 sessions of its exchange before the session an order sent now first works in (fixed for
-  that session: the day's own bar is never in it), by the Monitor's holiday rows. A session with no volume counts 0;
+  volume in shares of the 60 sessions of its exchange before the session an order sent now first works in (the
+  day's own bar is never in it), by the Monitor's holiday rows. A session with no volume counts 0;
   one missing from the feed is left out and counted ("57 of 60 sessions … 3 not in the feed"); with 20 to 59
   sessions the mean of those is shown with its count; with fewer than 20 there is no average and no order can be
   placed in the name ("No avg daily volume (60d): fewer than 20 sessions"), by the page and by the server alike.
   The source is Yahoo Finance's daily bars (unofficial), read by the server with the chart reader the stock page
   uses. A read's newest daily bar is never taken: a session that is still the feed's newest bar is "not counted
   yet" and counts from a later read that holds a newer bar after it, so before an open and over a weekend the line
-  reads "59 of 60 sessions". A row takes the order's own participation rate, 5 to 20% of that average a session,
+  reads "59 of 60 sessions". The figure is worked out at each read and is not yet fixed once for a session, as the
+  plan asks ("fixed at the session's start"): one session's line reads "59 of 60 sessions" before its open and "60
+  sessions" in it, an order keeps the average it was accepted on, and a name with exactly 20 sessions cannot be
+  ordered before an open (19 counted, one not yet). A row takes the order's own participation rate, 5 to 20% of that average a session,
   20 to start; under it "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000
   shares a session": the most the order may fill in a session is its rate's share of the average in whole lots,
-  always down, and the sessions are the order's size over that, rounded up. It is an estimate: each later session's
-  average is fixed at its own start, and the caps per bar and per name, which come with fills, can only slow it. The
+  always down, and the sessions are the order's size over that, rounded up. It is an estimate: each later session
+  has its own average, and the caps per bar and per name, which come with fills, can only slow it. The
   rate is kept with the order, with the average it was accepted on; the table refuses a rate outside 5 to 20.
   **What is stored.** The daily bars of a name are stored once an order in it is accepted: the ten years the read
   brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
-  stored bar is never changed or removed; later reads add the days after the last one held. A ticket that only looks
-  stores nothing. The server asks the source at most once per name in ten minutes on one server instance, and not
-  at all while the bars held reach the window's last session; no GitHub job reads a name's bars, since a job's log is public. Nothing an
-  answer carries says whether a name's bars are held. **Not known, and said so:** whether a daily bar of a session
+  stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
+  too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
+  every name, held or not (ten years of daily bars), at most once per name in ten minutes on one server instance;
+  a read that failed is asked again no sooner than a minute later, and looks that arrive together share one
+  request. While the source cannot be read no name has an average and no order can be placed, a held name's
+  included. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
+  does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
+  and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
   that has ended may count while it is still the feed's newest (the plan's rule was read on futures; no test for
-  "settled" is given for a stock's daily volume); the splits of a name whose bars are stored (corporate actions are
-  read from P-3 on: the line says "splits not read yet"); the step of the rate (any figure from 5 to 20 is taken).
+  "settled" is given for a stock's daily volume), which is why a session's figure is not fixed once yet; the splits
+  of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
+  after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
+  its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
   One-minute bars for working orders are the next step's (P-2.4b), with the fills that read them.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
