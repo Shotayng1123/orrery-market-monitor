@@ -46,8 +46,13 @@ export async function spark(symbols: string[], range: string, interval: string):
   return out;
 }
 
-export async function chart(symbol: string, range: string, interval: string): Promise<ChartSeries> {
-  const j = (await getJson(`/v8/finance/chart/${encodeURIComponent(symbol)}?range=${range}&interval=${interval}`, 40000)) as {
+/** A read of a span by its two ends, in seconds since 1970 (P-2.4b: the paper book's seven-day windows of one-minute
+ *  bars), and a limit of its own on each host's answer, in ms. Left out, the read is of `range` with 40 s a host, as
+ *  every caller of before asks it: its address is the same. */
+export interface ChartOptions { window?: { period1: number; period2: number }; limitMs?: number }
+export async function chart(symbol: string, range: string, interval: string, o: ChartOptions = {}): Promise<ChartSeries> {
+  const span = o.window ? `period1=${Math.floor(o.window.period1)}&period2=${Math.floor(o.window.period2)}` : `range=${range}`;
+  const j = (await getJson(`/v8/finance/chart/${encodeURIComponent(symbol)}?${span}&interval=${interval}`, o.limitMs ?? 40000)) as {
     chart: { result: Array<{ meta: { exchangeTimezoneName: string; regularMarketPrice?: number; regularMarketTime?: number; chartPreviousClose?: number; previousClose?: number }; timestamp?: number[]; indicators: { quote: Array<{ open?: Array<number | null>; high?: Array<number | null>; low?: Array<number | null>; close?: Array<number | null>; volume?: Array<number | null> }> } }> | null; error: { description?: string } | null };
   };
   const res = j.chart.result?.[0];

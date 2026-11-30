@@ -868,7 +868,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
   and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
   database and against lists in memory, with a made-up source, every answer compared; the same as a role that may
-  make roles and as one that may not).
+  make roles and as one that may not); and its one-minute bars (`pf-bars-1m.test.cjs`, P-2.4b: the migration applied
+  after the daily bars', twice, one statement, adding to what was there and changing none of it; its table holds
+  market data only; no API role reaches a row in any of ten ways, the server's own included; a minute is stored once,
+  and a later put of it with other figures adds nothing; the prune removes the bars over 30 days old by their own
+  minute and nothing else; a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that
+  applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with
+  the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a
+  trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
+  over 30 days old;
+  `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
+  database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1522,7 +1532,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
   too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
+  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
+  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
+  answers at once with its print and its size and the average as "– (the name's daily bars could not be read)", SEND
+  is refused in the same words, and the read, once in, is the next look's on that instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
   does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
   and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
@@ -1531,7 +1547,25 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
   after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
   its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
-  One-minute bars for working orders are the next step's (P-2.4b), with the fills that read them.
+  **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
+  for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
+  as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,
+  no portfolio, no order. Its door never writes a minute that is held again, so the stored bar is the record whatever
+  the source says of that minute later. A plain UPDATE, DELETE or TRUNCATE of the table is refused to the API's roles,
+  to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily` from this file on; the nightly
+  prune (`daily?job=prune`, which says nothing of it in its own line) removes a row once its own minute is more than
+  30 days old. The walls do not stop the table's owner, who can disable a trigger and then remove rows or truncate
+  either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who can then remove
+  the rows over 30 days old. **Its reader** (`_shared/pfbars.ts`
+  `minuteReader`, with the rules in `_shared/pf/minute.ts`) reads the one name it is handed with the same chart reader:
+  the day so far (`range=1d&interval=1m`, one request), and for the five sessions before a session one request shape,
+  seven-day windows by their two ends (one, or two where one does not reach the oldest; none once each of the five is
+  held). It stores a bar only once it is complete: a later bar of the name is in the same read, or the read was made
+  after the session's end plus the name's declared delay (PM A's ruling of 30 Nov 2026; the delay is handed to it, and
+  the server does not read it yet); where the delay is not known only a later bar completes one. The read's bar in progress is
+  never stored. The minute reader keeps nothing between runs: what it read is in the table. Nothing calls it yet, so
+  the server asks the source nothing more for it; which names it reads (those with a working order) and how often
+  are the fills' step's. Nothing fills yet.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
   again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in

@@ -343,5 +343,36 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
     flat.includes("Four probes ask a fixed list of addresses and nothing else") && entriesSaid === 4 && flat.slice(since, since + 1400).includes("the four probes above read theirs as their entries say"), { entriesSaid });
 }
 
+console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the paper book's bars reader asks the source, held to the code's own figures (the ledger's P24-R1 and P24-V5)");
+{
+  // P24-R1: "at most once per name in ten minutes on one server instance" was false for a failed read, then past 20
+  // names, and was taken out (829c684). It returns stating the 20, and every figure of the sentence is read here from
+  // the constants of supabase/functions/_shared/pfbars.ts and pf/route.ts (as text: this file imports no server file)
+  const code = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8"), route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8");
+  const c = /^export const MEMO_NAMES = (\d+), MEMO_MS = (\d+) \* 60e3, FAILED_MS = 60e3, READ_LIMIT_MS = (\d+);$/m.exec(code), wait = /^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "";
+  const uses = /if \(memo\.size > MEMO_NAMES\)/.test(code) && /m\.failed \? FAILED_MS : MEMO_MS/.test(code) && /read\(symbol, RANGE, "1d", \{ limitMs: READ_LIMIT_MS \}\)/.test(code) && /deps\.barsWaitMs \?\? BARS_WAIT_MS/.test(route);
+  const [names, mins, limit] = c ? [c[1], c[2], String(Number(c[3]) / 1000)] : ["?", "?", "?"], secs = wait ? String(Number(wait) / 1000) : "?";
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  const keeps = (t: string) => t.includes(`a server instance keeps its ${names} newest reads, one a name, a read that worked for ${mins} minutes and one that failed for 1 minute`.replace(/^a/, t === main ? "a" : "A")) && t.includes(`the read of a ${Number(names) + 1}st name drops the oldest, and that name is asked again at its next look, whatever its read's age`) && /so no bound holds across instances/.test(t);
+  const waits = (t: string) => t.includes(`Each request waits at most ${limit} seconds for a host's answer, and the ticket and SEND wait`) && t.includes(`for the read at most ${secs} seconds`);
+  const gone = [main, sup].filter((t) => /at most once per name in ten minutes/.test(t)).length;
+  ck(`P24-R1 and P24-V5: both READMEs say what the daily reader keeps, with the code's figures (${names} names, ${mins} minutes, 1 minute after a failure; a 21st name drops the oldest; no bound across instances), that each request waits at most ${limit} s a host and the ticket and SEND at most ${secs} s, and neither says the old bound (${gone})`,
+    !!c && wait !== "" && uses && keeps(main) && keeps(sup) && waits(main) && waits(sup) && gone === 0, { c: c?.slice(1), wait, uses, main: [keeps(main), waits(main)], sup: [keeps(sup), waits(sup)], gone });
+  ck("and that the minute reader keeps nothing between runs and is called by nothing yet, as its file says", /The minute reader keeps nothing between runs: what it read is in the table/.test(main) && /It keeps nothing between runs: what it read is in the\s?table/.test(sup) && /The minute reader keeps nothing between runs: what it read is in the table\./.test(code.replace(/\n\/\/ /g, " ")) && /Nothing calls it yet/.test(main) && /is called by no route and no job yet/.test(sup));
+  // P-2.4b's check (check/P24b vs, [2]): the table's owner who disables a trigger removed rows, and a superuser who set
+  // the prune's setting by hand removed rows over 30 days old. The READMEs said a bar inside 30 days could not be
+  // removed even by the database's owner, that a TRUNCATE was refused to the owner too, and that a row is removed only
+  // by the prune: false. They now say what sim/sql/pf-bars-1m.test.cjs measures, the two exceptions included
+  const sql = readText(new URL("./sql/pf-bars-1m.test.cjs", import.meta.url), "utf8");
+  const measured = /alter table \$\{T\} disable trigger pf_bars_1m_guard/.test(sql) && /alter table \$\{D\} disable trigger pf_bars_daily_whole/.test(sql) && /the superuser who sets the prune's own setting by hand removes a bar over 30 days old/.test(sql) && /update \$\{T\} set v = 5`\), await refused\(d2, `truncate \$\{T\}/.test(sql);
+  const falseSaid = [main, sup].flatMap((t) => ["even by the database's owner", "to the database's owner too", "removed only by the nightly prune", "removed only inside the prune", "a row is never changed, and it is removed", "A row is never changed; it is removed", "a minute is stored once and never changed"].filter((p) => t.includes(p)));
+  const plain = (t: string) => /A plain UPDATE, DELETE or TRUNCATE of the table is refused to the API's roles, to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily` from this file on/.test(t)
+    && /The walls do not stop the table's owner, who can disable a trigger and then remove rows or truncate either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who can then remove the rows over 30 days old/.test(t);
+  const tested = /a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows over 30 days old/.test(main);
+  ck(`P-2.4b: the READMEs say who cannot remove a one-minute bar and who can, as the SQL check measures it (${measured}); none says the owner cannot (${JSON.stringify(falseSaid)})`,
+    measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
