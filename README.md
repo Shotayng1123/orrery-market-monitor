@@ -1446,9 +1446,12 @@ on a computer, and on a phone a five-digit base no longer widens the table past 
 and R-1 of L-3). On a computer the row's tooltip has the session's day, the base's close, the whole reason and JPX's credit; on a phone's
 screen (the phone layout, the Home Screen frame, the classic layout), which has no tooltip, JPX's credit is on the
 line and a tap on it opens the line whole, with the session's day, the reason's whole sentence and the source (R-4).
-In the scrolling layout on a computer the row moves NEWS down 30 to 35 px: at 1,280 x 720 its panel head leaves the
-first view, and so does it at 1,920 x 1,080 with text XL; at 1,366 x 768 with text S and 1,440 x 900 with text M its
-first headline, whole on the live site, does; each of these views shows one more KEY DATA row whole. That is the
+In the scrolling layout on a computer the row moves NEWS down 30 to 48 px at the five sizes measured (30.23 at
+1,366 x 768 with text S, 31.99 at 1,280 x 720, 34.02 at 1,440 x 900, 35.44 at 1,440 x 900 with text M, 47.45 at
+1,920 x 1,080 with text XL, the same in both letter placements): at 1,280 x 720 its panel head leaves the first view,
+and so does it at 1,920 x 1,080 with text XL; at 1,366 x 768 with text S its first headline, whole on the live site,
+does, and so does it at 1,440 x 900 with text M as installed (with GitHub's letter placement that headline is not whole
+on the live site either); each of these views shows one more KEY DATA row whole. That is the
 owner's card (R-3, L3b-T1), and until it is answered the line is not for computers to ship.
 
 ### An instrument's page (`#asset/USDJPY%3DX`, `#asset/JGB10Y`, `#asset/GC%3DF` …, since 2026-11-20)
