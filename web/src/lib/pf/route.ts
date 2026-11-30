@@ -5,10 +5,10 @@
 // Every route is for the signed-in account and can name no other. With the switch off (./switch.ts) every route
 // refuses before it reads or writes anything. Nothing here logs: a portfolio's name, a note, a setting or an account
 // never reaches a log line; a refusal goes back to the page that asked, in words it shows.
-import type { Base, BookFull, CashRate, FormFacts, NewBook, NewSetting, PfStore } from "./types.ts";
+import type { Base, BookFull, CashRate, FormFacts, NewBook, NewSetting, OrderRow, PfStore } from "./types.ts";
 import { StoreRefusal } from "./types.ts";
-import { calendarGap, changeDays, nextSessionDay, nyDate, sgDate, targetWindow, valuationDay, venueNow, venuesOf, type Holidays } from "./calendar.ts";
-import { BOOK_NOT_OPEN, CALENDAR_UNREAD, calendarPast, FIXED_TARGETS, LESS_THAN_A_LOT, madeBefore, NEEDS_STATEMENT, NO_NOTE, NO_ORDER, NO_REQUEST, NO_SUCH, noPrint, NOT_YET, OLD_VERSION, ORDERS_MAX, placedBefore, TICKET_NOTE, WINDOW_CLOSED } from "./words.ts";
+import { calendarGap, changeDays, fillFrom, nextSessionDay, nyDate, sgDate, targetWindow, valuationDay, venueNow, venuesOf, type FillFrom, type Holidays, type Venue } from "./calendar.ts";
+import { BOOK_NOT_OPEN, CALENDAR_UNREAD, calendarPast, FIXED_TARGETS, LESS_THAN_A_LOT, madeBefore, NEEDS_STATEMENT, NO_NOTE, NO_ORDER, NO_REQUEST, NO_SUCH, noPrint, NOT_YET, OLD_VERSION, ORDERS_MAX, placedBefore, SERVER_FAULT, TICKET_NOTE, WINDOW_CLOSED } from "./words.ts";
 import { buildCreate, checkChange, checkForm, checkTargets, cleanName, nameRefusal, noteRefusal, outOfRange, reasonRefusal, type Raw } from "./form.ts";
 import { CAP_LINE, isStart, OPEN_CAP, STARTS } from "./presets.ts";
 import { changeBasis, settingsNow, valuesAhead, valuesNow } from "./view.ts";
@@ -58,6 +58,15 @@ async function priced(deps: PfDeps, book: BookFull, symbol: string, now: Date) {
   const age = q!.at && typeof q!.price === "number" && q!.price > 0 ? printAge(t.venue, q!.at, now, f.holidays) : null;
   const print = age ? { price: q!.price!, at: q!.at!, source: q!.source, ageMin: age.ageMin, tooOld: age.tooOld, why: age.why } : null;
   return { f, q, t, print, fx };
+}
+/** When a working order can start to fill (P-2.3a): for each venue with a working order among these, the venue now and
+ *  the sentence the ticket would say now (calendar.ts fillFrom). The orders are listed whatever becomes of the
+ *  calendar's read: where it fails, the sentence says that it could not be read. */
+async function marketsOf(deps: PfDeps, orders: OrderRow[], now: Date): Promise<Partial<Record<Venue, FillFrom>>> {
+  const venues = [...new Set(orders.filter((o) => o.state === "working").map((o) => o.venue))];
+  if (!venues.length) return {};
+  const hol: Holidays = await deps.facts().then((f) => f.holidays, () => ({ through: null }));
+  return Object.fromEntries(venues.map((v) => [v, fillFrom(v, now, hol)]));
 }
 /** Whether a stored book is what this create asks for (RT-4): the same name and every value fixed or set at creation.
  *  The USD equivalent of a yen book is left out: it follows the day's close, which may have moved between presses. */
@@ -195,7 +204,8 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const sized = SIDES.includes(side) && SIZE_BYS.includes(by) && v.trim() !== "" ? sizeOrder({ side, by, value: Number(v.replace(/,/g, "")), position, lot: t.lot, price: print && !print.tooOld ? print.price : null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital }) : null;
         // the market now, by the Monitor's session table and holidays: "open", "break" (Tokyo's lunch), "closed", "holiday"
         const market = venueNow(t.venue, now, f.holidays).state;
-        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized });
+        // `fill` (P-2.3a): when an order sent now can start to fill, in the sentence the ticket shows; a page of before reads `market`
+        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays) });
       }
       case "pf_order": {
         if (method !== "POST") {
@@ -203,7 +213,7 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
           const id = str(query("id")), n = Number(str(query("order")) || "x");
           if (!isId(id)) return no(404, NO_SUCH);
           const got = isN(n) ? await store.order(account, id, n) : null;
-          return got ? ok(got) : no(404, NO_ORDER);
+          return got ? ok({ ...got, markets: await marketsOf(deps, [got.order], now) }) : no(404, NO_ORDER);
         }
         // SEND (P-2.2): a paper order, accepted. The server sizes it again, on the print it reads now, and the order
         // keeps that price with its time and source. One request id per ticket: a second press, or a retry whose first
@@ -225,7 +235,7 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const book = await store.get(account, id);
         if (!book) return no(404, NO_SUCH);
         if (book.status !== "open") return no(400, BOOK_NOT_OPEN);
-        const { q, t, print, fx } = await priced(deps, book, symbol, now);
+        const { f, q, t, print, fx } = await priced(deps, book, symbol, now);
         if (!t.ok) return no(400, t.text);
         if (!print) return no(400, noPrint(symbol));
         const capital = fromMinor(book.base, book.startingNav);
@@ -234,19 +244,23 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         if (!(sized.qty > 0)) return no(400, LESS_THAN_A_LOT);
         // the rate is kept only where the size went through it (an amount in the book's currency of a name in another)
         const through = sized.askedBase != null && t.ccy !== book.base ? fx : null;
-        return ok({ order: await store.orderPlace(account, id, { requestId, symbol, name: q!.name, venue: t.venue, ccy: t.ccy, lot: t.lot, side, by, value, qty: sized.qty, price: { price: print.price, at: print.at, source: print.source, tooOld: print.tooOld }, fx: through,
-          sized: { askedBase: sized.askedBase, askedLocal: sized.askedLocal, placedLocal: sized.placedLocal, leftLocal: sized.leftLocal, leftShares: sized.leftShares, capital } }) });
+        const order = await store.orderPlace(account, id, { requestId, symbol, name: q!.name, venue: t.venue, ccy: t.ccy, lot: t.lot, side, by, value, qty: sized.qty, price: { price: print.price, at: print.at, source: print.source, tooOld: print.tooOld }, fx: through,
+          sized: { askedBase: sized.askedBase, askedLocal: sized.askedLocal, placedLocal: sized.placedLocal, leftLocal: sized.leftLocal, leftShares: sized.leftShares, capital } });
+        return ok({ order, markets: order.state === "working" ? { [order.venue]: fillFrom(order.venue, now, f.holidays) } : {} });
       }
       case "pf_orders": {
         const id = str(query("id"));
         if (!isId(id)) return no(404, NO_SUCH);
-        return ok({ orders: await store.orders(account, id), max: ORDERS_MAX, asked: now.toISOString() });
+        const orders = await store.orders(account, id);
+        return ok({ orders, max: ORDERS_MAX, asked: now.toISOString(), markets: await marketsOf(deps, orders, now) });
       }
       case "pf_order_cancel": { const n = Number(body.order); return isN(n) ? ok({ order: await store.orderCancel(account, str(body.id), n) }) : no(404, NO_ORDER); }
       default: return no(400, "unknown action");
     }
   } catch (e) {
     if (e instanceof StoreRefusal) return no(e.status, e.message);
-    return no(500, e instanceof Error ? e.message : String(e));
+    // anything else is the server's own fault, and its message stays here: a failed request's wording may carry the
+    // request's address, a database's a private table's name (P22-F2b). Nothing here logs.
+    return no(500, SERVER_FAULT);
   }
 }
