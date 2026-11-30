@@ -8,7 +8,7 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
-import { readdirSync, readFileSync as readText } from "node:fs";
+import { existsSync, readdirSync, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 
@@ -350,11 +350,12 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
   // the constants of supabase/functions/_shared/pfbars.ts and pf/route.ts (as text: this file imports no server file)
   const code = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8"), route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8");
   const c = /^export const MEMO_NAMES = (\d+), MEMO_MS = (\d+) \* 60e3, FAILED_MS = 60e3, READ_LIMIT_MS = (\d+);$/m.exec(code), wait = /^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "";
-  const uses = /if \(memo\.size > MEMO_NAMES\)/.test(code) && /m\.failed \? FAILED_MS : MEMO_MS/.test(code) && /read\(symbol, RANGE, "1d", \{ limitMs: READ_LIMIT_MS \}\)/.test(code) && /deps\.barsWaitMs \?\? BARS_WAIT_MS/.test(route);
+  const uses = /if \(mine\.size > MEMO_NAMES\)/.test(code) && /const mine = memo\.get\(account\)/.test(code) && /\.failed \? FAILED_MS : MEMO_MS/.test(code) && /read\(symbol, RANGE, "1d", \{ limitMs: READ_LIMIT_MS \}\)/.test(code) && /deps\.barsWaitMs \?\? BARS_WAIT_MS/.test(route);
   const [names, mins, limit] = c ? [c[1], c[2], String(Number(c[3]) / 1000)] : ["?", "?", "?"], secs = wait ? String(Number(wait) / 1000) : "?";
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
   const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
-  const keeps = (t: string) => t.includes(`a server instance keeps its ${names} newest reads, one a name, a read that worked for ${mins} minutes and one that failed for 1 minute`.replace(/^a/, t === main ? "a" : "A")) && t.includes(`the read of a ${Number(names) + 1}st name drops the oldest, and that name is asked again at its next look, whatever its read's age`) && /so no bound holds across instances/.test(t);
+  // (P-2.5 gamma's second fix round, PM A's A9 and the designer's D11 flag: the keep is each account's own)
+  const keeps = (t: string) => t.includes(`a server instance keeps, for each account, its ${names} newest reads, one a name, a read that worked for ${mins} minutes and one that failed for 1 minute`.replace(/^a/, t === main ? "a" : "A")) && t.includes(`the read of an account's ${Number(names) + 1}st name drops that account's oldest, and that name is asked again at its next look, whatever its read's age`) && t.includes(`two accounts that look at one name within ${mins} minutes ask twice where before they asked once`) && /so no bound holds across instances, nor on how many accounts' reads an instance keeps within \d+ minutes/.test(t) && !/a server instance keeps its \d+ newest reads/i.test(t);
   const waits = (t: string) => t.includes(`Each request waits at most ${limit} seconds for a host's answer, and the ticket and SEND wait`) && t.includes(`for the read at most ${secs} seconds`);
   const gone = [main, sup].filter((t) => /at most once per name in ten minutes/.test(t)).length;
   ck(`P24-R1 and P24-V5: both READMEs say what the daily reader keeps, with the code's figures (${names} names, ${mins} minutes, 1 minute after a failure; a 21st name drops the oldest; no bound across instances), that each request waits at most ${limit} s a host and the ticket and SEND at most ${secs} s, and neither says the old bound (${gone})`,
@@ -429,6 +430,86 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   const pubSaid = !para.includes("which is not public")
     && para.includes("The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last failure in the past 24 hours in its public log on GitHub, as before");
   ck(`README: job_runs is closed to the public key, and the live check prints 160 characters of a job's last failure publicly (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
+}
+
+console.log("\n[BC] P-2.5 F2 (30 Nov 2026): what the READMEs say of a session's one figure (PM A's A1 and A6), of who can remove a stored daily bar (the ledger's P24b-F1b) and of a slow read (P24b-N3)");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  // A1's and A6's done-when: the sentences of before are gone from both
+  const gone = ["not yet fixed once for a session", "is not fixed once yet", "a held name keeps the figures it was stored with", "a held name's days keep the figures", "A ticket that only looks at a name not held stores nothing", "after a split a stored name reads low by the ratio"];
+  const left = [main, sup].flatMap((t, i) => gone.filter((p) => t.includes(p)).map((p) => `${i ? "supabase/README.md" : "README.md"}: ${p}`));
+  ck(`neither README says what F2 makes false (${JSON.stringify(left)}); both say that a ticket that only looks at a name not held stores no bars, that the average is worked from the read for every name and the stored bars enter none, and README.md says how a session's one figure is fixed, kept and marked provisional before`,
+    left.length === 0 && /A ticket that only looks at a name not held stores no bars/.test(main) && /A ticket that only looks at a name not held stores no bars/.test(sup) && /the stored daily bars enter none/.test(main) && /the stored bars enter none/.test(sup)
+      && /an account's figure for a session is worked once, at that account's first read of the name made in that session that holds a daily bar dated that session/.test(main) && /never worked again for that account: every later line and order of the account in the session reads it, also where the source has since restated its figures/.test(main) && /marked in its record as provisional \(the line does not say "provisional" yet; a provisional figure carries no time\)/.test(main), left);
+  // P24b-F1b: the older sentences on the daily bars said a bar is never changed or removed; P-2.4b measured that the
+  // table's owner who disables a trigger removes rows (sim/sql/pf-bars-1m.test.cjs)
+  const never = ["a bar is stored once and is never changed or removed", "A stored bar is never changed or removed", "a row is never changed or removed (a trigger of its own)"].filter((p) => main.includes(p) || sup.includes(p));
+  ck(`P24b-F1b: no README says a stored daily bar is never changed or removed (${JSON.stringify(never)}); both say a plain change, removal or TRUNCATE is refused to every role, the owner's included, and that the table's owner who disables a trigger, or a superuser, can remove rows`,
+    never.length === 0 && /A plain change, removal or TRUNCATE of a stored bar is refused to every role, the table's owner's included; the table's owner who disables a trigger, or a superuser, can remove rows/.test(main)
+      && /a plain change, removal or TRUNCATE of a row is refused to every role, the table's owner's included \(a trigger of its own; the TRUNCATE from `20261130000002_pf_bars_1m\.sql` on\); the table's owner who disables a trigger, or a superuser, can remove rows/.test(sup), never);
+  // P24b-N3: the ticket answers a slow read when its 4 seconds are up, and SEND's refusal is a failed read's, not the ticket's line
+  const route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8"), adtv = readText(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url), "utf8");
+  const secs = Number(/^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "0") / 1000;
+  ck(`P24b-N3: README.md says the ticket answers a slow read when its ${secs} seconds are up (not "at once") and that SEND is refused as for a read that failed (not "in the same words": its words are noOrderWords', not the line's)`,
+    !/answers at once with its print/.test(main) && !/SEND is refused in the same words/.test(main) && main.includes(`the ticket answers when its ${secs} seconds are up with its print and its size`) && /SEND is refused as for a read that failed/.test(main) && /its daily bars could not be read/.test(adtv) && /the name's daily bars could not be read\)/.test(adtv));
+}
+
+console.log("\n[BD] P-2.5 F3 (30 Nov 2026): what README.md and Help say of the ceiling on an order's size (PM A's A5), as P-2.5 gamma's two checks measured it");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md"), help = flatOf("../web/src/components/Help.tsx"), checks = flatOf("../supabase/functions/_shared/pf/checks.ts");
+  // G1: a refused SEND stores the session's figure (volumeOf runs before the blocks; sim/logic.test.ts [BD] measures it)
+  ck(`README.md does not say a refused SEND "places and stores nothing (no order, no bar)"; it says it places nothing and stores no order and no bar, the session's figure being stored as by any look`,
+    !/places and stores nothing \(no order, no bar\)/.test(main) && /it places nothing and stores no order and no bar \(the session's figure is stored as by any look\)/.test(main));
+  // B-1: the long limits bind a buy that leaves the position long, the short limits a short that leaves it short (A5, points 1 and 4)
+  ck(`README.md says which limit binds by what the order leaves ("One name, long" where a buy leaves it long, "One name, short" where a short leaves it short), and that an order that brings the position nearer zero meets neither block`,
+    !/"One name, long" \(a buy\)/.test(main) && /may not be above "One name, long" where a buy leaves it long, or "One name, short" where a short leaves it short/.test(main) && /A buy that leaves the position short or at zero, or a short that leaves it long or at zero, brings it nearer zero and meets neither block/.test(main) && /long = i\.side === "buy"/.test(checks) && /if \(long \? after <= 0 : after >= 0\) return out;/.test(checks));
+  // G3: two SENDs at the same moment are checked one after the other (the database's own check)
+  const mig = existsSync(new URL("../supabase/migrations/20261130000004_pf_order_within.sql", import.meta.url));
+  ck(`README.md says two SENDs at the same moment are checked one after the other, by the database's own check (the file is there: ${mig}); supabase/README.md describes the file`,
+    mig && /Two SENDs at the same moment \(two tickets\) are checked one after the other: the database places an order only while the book's working orders in the name are those it was checked against \(migration `20261130000004_pf_order_within\.sql`\)/.test(main) && /\*\*The ceiling held at the moment of placing\*\* \(`20261130000004_pf_order_within\.sql`/.test(sup) && /\*\*26 functions\*\* after this file/.test(sup));
+  // G2: Help names the case in which the one-name check is not made (checks.ts: no value in the book's currency, no block)
+  ck(`Help's Order ticket row names the case in which the One name limit is not checked, as README.md's "Not known" does and as checks.ts does it`,
+    /Where the name's currency is not the book's and no USD\/JPY rate is held, the One name limit is not checked\./.test(help) && /where the name's currency is not the book's and no USD\/JPY rate is held, the one-name check is not made/.test(main) && /if \(one1 && value != null && i\.capital > 0\)/.test(checks));
+}
+
+console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): what the READMEs and Help say of each account's own figure (PM A's A9, A11; the designer's D11) and of the ceiling's words (D7, D8, D9)");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md"), help = flatOf("../web/src/components/Help.tsx"), checks = flatOf("../supabase/functions/_shared/pf/checks.ts");
+  const mig = flatOf("../supabase/migrations/20261130000003_pf_session_facts.sql"), ticket = flatOf("../web/src/components/pf/Ticket.tsx"), route = flatOf("../supabase/functions/_shared/pf/route.ts");
+  const size = flatOf("../supabase/functions/_shared/pf/size.ts");
+  // A9, point 3: "stores no bars" becomes "stores the account's own figure for the session"; no README says the figures are market data or one for every account
+  const old = ["the session's one figure is stored for every name alike", "a session's one figure is fixed and stored for every name alike", "Market data only, for every name alike, held or not (A6), with no account", "at the first look in the session whoever makes it", "neither takes an account and none lists the names held. `_shared/pfstore.ts` is the one file that names them. A row is written once"].filter((x) => main.includes(x) || sup.includes(x));
+  ck(`A9: both READMEs say a look stores the account's own figure for the session, each account's figure its own row that no answer of another account reads; none says what A9 made false (${JSON.stringify(old)}); the migration's table carries the account and its door names it`,
+    old.length === 0 && /it stores the account's own figure for the session/.test(main) && /It stores the account's own figure for the session/.test(sup) && /Each account's figure for a session is its own row; no answer reads another account's row or its time/.test(main) && /no answer reads another account's row or its time/.test(sup)
+      && /account text not null references accounts\(email\) on delete cascade/.test(mig) && /pf_sessfact_get\(p_account text, p_symbol text, p_session date\)/.test(mig), old);
+  // D11, point 7 (the part gamma draws) and A11: fixed for an account at its own first read; the time answered is that read's, never with a provisional figure
+  ck("D11 and A11: README.md says the figure is fixed for an account at that account's first read that holds the session's own daily bar and stays the same for that account for the whole session, that the answers carry the time of the account's read that fixed it, and that a provisional figure carries none",
+    /So it is fixed for an account at that account's first read that holds the session's own daily bar and stays the same for that account for the whole session\./.test(main) && /carry the time of the account's read that fixed it \(`readAt`; the page does not show it yet\)/.test(main) && /a provisional figure carries no time/.test(main) && /readAt: row\.at/.test(flatOf("../supabase/functions/_shared/pf/adtv.ts")));
+  // D7: rounded down, as many decimals as it takes (up to four), "more than" beyond
+  ck("D7: README.md says a block's figure after the order is rounded down, with as many decimals as it takes to read above the limit (up to four; beyond, \"more than\" the limit), so it never reads equal to its limit; checks.ts prints it so",
+    main.includes(`A block's figure after the order is rounded down, with as many decimals as it takes to read above the limit (up to four; beyond, "more than" the limit), so it never reads equal to its limit`) && /for \(let d = 1; d <= 4; d\+\+\)/.test(checks) && /more than \$\{one\(one1\.pct\)\}/.test(checks));
+  // D8: "Not a size", tested before the lot; (gamma round 2's B-2) a figure that is not a whole number above zero keeps
+  // the ticket's own words, so the README may not say every size outside the bound is "Not a size"
+  ck("D8: README.md says a whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is \"Not a size\", tested before the ceiling's checks and, typed, before it is rounded to a lot, and that a figure that is not a whole number above zero keeps the ticket's own words (size.ts's); it no longer says a size that is not a whole number up to the bound is refused as \"Not a size\"; no README says \"the engineer's bound\"; the route and the page test the typed figure first",
+    main.includes(`A whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is "Not a size", tested before the ceiling's checks and, typed, before it is rounded to a lot; a figure that is not a whole number above zero keeps the ticket's own words ("Shares are whole numbers: 1.5 is not one.", "Enter a figure above zero.").`)
+      && !main.includes("A size that is not a whole number of shares up to 9,007,199,254,740,991") && !/the engineer's bound/.test(main + sup + help)
+      && size.includes("text: `Shares are whole numbers: ${v} is not one.`") && size.includes('"Enter a figure above zero."')
+      && /if \(typedNotSize\(by, value\)\) return no\(400, NOT_A_SIZE\); const \{ f, q, t, print, fx \} = await priced/.test(route) && /const notSize = !!inst && value\.trim\(\) !== "" && typedNotSize\(way, num\);/.test(ticket));
+  // D9: every block that holds, the size's first, then the rate's; (gamma round 2's B-2) a name with no average says only
+  // that, and a figure that cannot be sized says why under the size, not in the block
+  ck("D9: README.md says the ticket's block names every rule the order breaks, the size's before the rate's, that a name with no average says only that and a figure that cannot be sized says why under the size, and the server's 400 the first it meets; Help's Order ticket row says the block says the rate too where it is outside 5 to 20",
+    main.includes(`The ticket's block names every rule the order breaks, the size's ("Not a size" or the ceiling's) before the rate's; a name with no average says only that, and a figure that cannot be sized says why under the size instead. The server's 400 names the first it meets.`)
+      && !main.includes("The ticket's block names every rule the order breaks, the size's before the rate's; the server's 400")
+      && help.includes("nothing overrides it. Where the rate is outside 5 to 20 as well, the block says that too.") && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticket)
+      && /vol\.state !== "ok" \? noOrderWords\(vol\)/.test(ticket) && /!sized\.ok \? <p className="pf-err" id="pf-t-why">/.test(ticket));
+  // D15 and D16 (D/p25-rulings3.md; gamma round 2's B-1): the block and Send are asked for in one view on the five frames
+  const frame = flatOf("../web/e2e/phone-frame.cjs");
+  ck("D16: README.md's Home Screen frame sentence says that with the ceiling's block above Send the block and Send are put whole in one view on all five screens, and phone-frame [7] asks it at the five frames",
+    main.includes("on a 320-px phone with START's longest sentence too, with the ceiling's block above Send, the block and Send put whole in one view on all five screens,")
+      && /const FIVE = \[\[430, 932\], \[393, 852\], \[390, 844\], \[375, 667\], \[320, 568\]\]/.test(frame) && /oneView\(/.test(frame));
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

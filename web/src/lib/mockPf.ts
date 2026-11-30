@@ -17,11 +17,17 @@
 //   om_mock_pf_orders = "0"        a stand-in server of before orders (P-2.2): pf_order, pf_orders and pf_order_cancel are
 //                                  unknown actions, and the ticket's answer does not say that orders are taken
 //   om_mock_pf_fill = "0"          a stand-in server of before P-2.3a: no answer says when an order can start to fill
+//   om_mock_pf_checks = "0"        a stand-in server of before P-2.5 F3: the ticket's answer carries no limits and no
+//                                  blocks (its SEND still refuses an order over them, as this server does)
 //   om_mock_pf_bars = "0"          a stand-in server of before P-2.4a: no average daily volume and no rate in any answer;
 //                    "fail"        … whose read of a name's daily bars fails
+//                    "slow"        … whose first read of a name in this page takes om_mock_pf_slow_ms (8,000 if not
+//                                  set) ms, longer than the ticket's 4 s: the ticket answers it as unread, and the
+//                                  read, once in, is the next look's, as the server's reader keeps it (the ledger's P24b-F2b)
+// A session's one average (P-2.5 F2) is kept with the list (`facts`), as the server keeps it in pf_session_facts.
 // The page's clock (om_mock_now, lib/mockclock.ts) is this store's clock: 2026-12-15T02:00:00Z opens the targets' window.
 import { pfRoute, type PfAnswer } from "./pf/route.ts";
-import { emptyState, memStore, type MemState } from "./pf/memstore.ts";
+import { emptyState, memFacts, memStore, type MemState } from "./pf/memstore.ts";
 import { buildCreate, checkForm, defaultRaw, type Raw } from "./pf/form.ts";
 import { bookDayStarts, changeDays, FEED_DELAY_MIN, nyDate, SEGMENTS, sessionOpens, valuationDay, venueNow, VENUE_TZ, venuesOf, ymdIn, type Venue } from "./pf/calendar.ts";
 import type { DayBar } from "./pf/adtv.ts";
@@ -110,7 +116,18 @@ const VOLUMES: Record<string, { v: number; zero?: number[]; gap?: number[]; last
   "7203.T": { v: 25_000_000 }, "6758.T": { v: 12_400_000 }, "1306.T": { v: 1_000_000, zero: [10, 25, 40] }, "9984.T": { v: 9_800_000 }, "9999.T": { v: 480_000, last: 12 },
   "NVDA": { v: 187_300_000 }, "AAPL": { v: 52_000_000, gap: [5, 20, 35] }, "SPY": { v: 71_500_000 },
 };
-const standInBars = (symbol: string, venue: Venue, want: { from: string; to: string }): Promise<{ bars: DayBar[]; newest: string | null } | null> => {
+// a slow source (om_mock_pf_bars = "slow"): a name's first read in this page waits; a read under way is joined, and one
+// that is in answers at once, as the server's reader keeps a read for the next look
+const slowDone = new Set<string>(), slowRead = new Map<string, Promise<void>>();
+const standInBars = (symbol: string, venue: Venue, want: { from: string; to: string }): Promise<{ bars: DayBar[]; newest: string | null; at: string } | null> => {
+  if (pref("om_mock_pf_bars") === "slow" && !slowDone.has(symbol)) {
+    let w = slowRead.get(symbol);
+    if (!w) { w = new Promise<void>((r) => setTimeout(r, Number(pref("om_mock_pf_slow_ms")) || 8000)).then(() => { slowDone.add(symbol); }); slowRead.set(symbol, w); }
+    return w.then(() => barsNow(symbol, venue, want));
+  }
+  return barsNow(symbol, venue, want);
+};
+const barsNow = (symbol: string, venue: Venue, want: { from: string; to: string }): Promise<{ bars: DayBar[]; newest: string | null; at: string } | null> => {
   const spec = VOLUMES[symbol], now = Date.now(), hol = { ...mockHolidays(HELD_FROM), early: { NYSE: EARLY_CLOSES.NYSE ?? {} } };
   if (!spec || pref("om_mock_pf_bars") === "fail") return Promise.reject(new Error("stand-in: the daily bars could not be read"));
   const lastOpen = venueNow(venue, new Date(now), hol).lastOpen, newest = lastOpen != null ? ymdIn(VENUE_TZ[venue], new Date(lastOpen)) : null;
@@ -118,7 +135,7 @@ const standInBars = (symbol: string, venue: Venue, want: { from: string; to: str
   for (let d = want.from; d <= want.to; d = new Date(Date.parse(`${d}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10)) if (sessionOpens(venue, d, hol) != null) days.push(d);
   const at = new Date(now - 60e3).toISOString();
   const bars = days.map((d, i): DayBar | null => (spec.gap?.includes(i) || (spec.last != null && i < days.length - spec.last) ? null : { d, v: spec.zero?.includes(i) ? 0 : spec.v, at })).filter((b): b is DayBar => !!b && (newest == null || b.d < newest));
-  return Promise.resolve({ bars, newest });
+  return Promise.resolve({ bars, newest, at });
 };
 
 // ---- the stand-in books (the designer's hard cases, D/p1-design.md §8) ----
@@ -182,9 +199,10 @@ export async function mockPf(action: string, method: string, query: Record<strin
   const old = pref("om_mock_pf_orders") === "0";
   if ((action === "pf_ticket" && pref("om_mock_pf_ticket") === "0") || (old && /^pf_order/.test(action))) return { status: 400, body: { error: "unknown action" } };
   // and one of before P-2.4a (om_mock_pf_bars = "0"): it reads no daily bars, so no answer carries an average or a rate
-  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes, ...(pref("om_mock_pf_bars") === "0" ? {} : { bars: standInBars }) }, action, account(), method, (k) => query[k] ?? null, body);
+  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes, ...(pref("om_mock_pf_bars") === "0" ? {} : { bars: standInBars, sessions: memFacts({ load, save }) }) }, action, account(), method, (k) => query[k] ?? null, body);
   if (old && action === "pf_ticket" && r.status === 200) delete (r.body as { orders?: boolean }).orders;
   // and one of before P-2.3a (om_mock_pf_fill = "0"): no answer says when an order can start to fill
+  if (pref("om_mock_pf_checks") === "0" && action === "pf_ticket" && r.status === 200) { delete (r.body as { limits?: unknown }).limits; delete (r.body as { blocks?: unknown }).blocks; }
   if (pref("om_mock_pf_fill") === "0" && r.status === 200) { delete (r.body as { fill?: unknown }).fill; delete (r.body as { markets?: unknown }).markets; }
   // the write is made, and its answer never arrives (om_mock_pf_refuse = "lost"): the page cannot know which
   return method === "POST" && refuse === "lost" ? { status: 0, body: { error: "No connection to the Monitor's server" } } : r;
