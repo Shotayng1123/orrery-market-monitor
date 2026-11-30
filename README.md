@@ -887,7 +887,16 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   reads and books none, and the keys refuse a fill for another account's portfolio; the sum by name equal to the
   fills; `pf_delete` and an account's deletion take them; the one-minute bars' prune removes no fill;
   `pf_selftest` ok with fills held, one table and three functions more than before; the routes' answers equal on a
-  database with the file and on one without it; the same as a role that may make roles and as one that may not).
+  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
+  the fill engine's door (`pf-engine.test.cjs`, P-2.5 S2: the migration applied after the fills', twice, one
+  statement, adding a table, five functions and the engine's policies and changing nothing of before; the role the
+  policies bind sees no row of any account with no setting, and `pf_selftest` run after the engine's functions in one
+  transaction sees none through the policies alone; the work handed back holds two accounts' open books and no closed
+  one's; a second hold of an order adds nothing; a claim held by one run refuses a second inside four minutes, and one
+  not marked for longer is taken; `pf_engine_last` hands back when and whether ok and nothing else; anon and
+  authenticated reach none of it, the server's own role no row but through the functions; `pf_selftest` ok, one table
+  and five functions more than before; the routes' answers equal on a database with the file and on one without it;
+  the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
