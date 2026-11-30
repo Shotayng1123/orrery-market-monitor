@@ -607,8 +607,8 @@ tables, and the orders' two.
   the source the same thing for a held name as for any other (ten years of daily bars). Nothing an answer carries
   says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
   the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
-  database once, and a held name keeps the figures it was stored with where the source later restates them. While
-  the source cannot be read no name has an average. **The
+  database once, and a held name keeps the figures it was stored with where the source later restates them. Where
+  that read fails the name has no average, a held name's included. **The
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
   the table gets a policy that lets a row through only inside a transaction in which one of the two functions has
   said so (`monitor.bars`), so `pf_selftest`'s look through the policies alone sees none of the bars; a refusal of
