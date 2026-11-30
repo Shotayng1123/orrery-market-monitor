@@ -215,7 +215,9 @@ jobs:
       # optional: hands the database the token with which it asks GitHub for the Morning Note at 22:15 UTC. This log is
       # public: a refusal is said by its HTTP status and the database's code (PostgREST's PGRST…, or Postgres's own: P0001
       # is monitor_set_github_token's "that does not look like a token"), never by the answer's text, which can carry an
-      # error's message, details and hint, or a gateway's page (LC-F2b).
+      # error's message, details and hint, or a gateway's page (LC-F2b). The code is printed only when the whole code is
+      # one: no line break (a line-by-line test let a code of several lines print each of them, R1 of the second re-check),
+      # and one code in all (a body of two JSON documents gives two: then none, as the length test says).
       - name: Morning Note token
         if: steps.keys.outputs.ready == 'true' && env.MODE == 'deploy' && env.NOTE_DISPATCH_TOKEN != ''
         run: |
@@ -224,7 +226,8 @@ jobs:
             --data "$(jq -n --arg t "$NOTE_DISPATCH_TOKEN" '{p_token: $t}')")
           if [ "$code" = "200" ]; then echo "the database holds the token that starts the Morning Note"
           else
-            dbcode=$(jq -r 'if type == "object" and (.code | type) == "string" then .code else empty end' /tmp/answer 2>/dev/null | grep -xE 'PGRST[0-9]{3}|[0-9A-Z]{5}' || true)
+            dbcode=$(jq -r 'if type == "object" and (.code|type) == "string" and (.code|test("^(PGRST[0-9]{3}|[0-9A-Z]{5})$")) and (.code|contains("\n")|not) then .code else empty end' /tmp/answer 2>/dev/null || true)
+            [ "${#dbcode}" -le 8 ] || dbcode=""
             echo "::warning title=Morning Note token::could not be stored (HTTP $code${dbcode:+, code $dbcode}; the database's answer is not printed: this log is public)"
           fi
 

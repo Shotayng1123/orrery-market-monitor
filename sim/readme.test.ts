@@ -427,8 +427,8 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   const sealed = migs.length > 0 && /unnest\(array\[[^\]]*'job_runs'[^\]]*\]\) loop\s*execute format\('alter table %I enable row level security', t\);/.test(src("supabase/migrations/20261107000001_init.sql"))
     && !migs.some((m) => /\bpolicy\b[^;]*\bjob_runs\b|\bjob_runs\b[^;]*disable row level security/i.test(m));
   const lc = src("jobs/live_check.ts");
-  const liveCheck = /day = rs\.filter\(\(r\) => now - Date\.parse\(r\.at\) < 86400e3\), bad = day\.filter\(\(r\) => !r\.ok\);/.test(lc) && /; last failure \$\{utc\(bad\[0\]\.at\)\}: \$\{plain\(bad\[0\]\.detail\)\}/.test(lc)
-    && /\$\{plain\(r\.detail\)\}/.test(lc) && /\$\{plain\(stood\[0\]\.detail\)\}/.test(lc) && /plain\(r\.detail\)\.replace\(/.test(lc) && /gap = ` \(message in \$\{where\}\)`/.test(lc) && /last ok \$\{age\(r\.last_ok\)\} \(message in source_status\)`/.test(lc)
+  const liveCheck = /day = rs\.filter\(\(r\) => now - Date\.parse\(r\.at\) < 86400e3\), bad = day\.filter\(\(r\) => !r\.ok\);/.test(lc) && /; last failure \$\{utc\(bad\[0\]\.at\)\}: \$\{plain\(bad\[0\]\.detail, job, bad\[0\]\.ok\)\}/.test(lc)
+    && /\$\{plain\(r\.detail, r\.job, r\.ok\)\}/.test(lc) && /\$\{plain\(stood\[0\]\.detail, stood\[0\]\.job, stood\[0\]\.ok\)\}/.test(lc) && /plain\(r\.detail, "tick", r\.ok\)\.replace\(/.test(lc) && /gap = ` \(message in \$\{where\}\)`/.test(lc) && /last ok \$\{age\(r\.last_ok\)\} \(message in source_status\)`/.test(lc)
     && /const HIDDEN = "message not printed: this log is public";/.test(lc) && !/\.message\b/.test(lc) && !/\.(?:detail|last_error|answer) \?\? ""/.test(lc) && !/console\.error\(e\)/.test(lc)
     && /pf_selftest could not be run: \$\{r\.error\.message\}/.test(src("jobs/lib/pfwalls.ts")) && src("sim/logic.test.ts").includes("[BB] LIVECHECK-LOG")
     && /await hushed\(\(\) => instrumentPage\(/.test(lc) && /await hushed\(\(\) => feedFor\(/.test(lc) && /of the server code's reads failed \(\$\{HIDDEN\}\)/.test(lc);

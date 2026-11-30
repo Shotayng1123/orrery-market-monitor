@@ -16,7 +16,7 @@ import { db } from "./lib/db.js";
 import { spark } from "./lib/yahoo.js";
 import { pfWalls } from "./lib/pfwalls.js";
 import { countShapes, MARKS_SINCE, marksLine } from "./lib/marks.js";
-import { RELAY_CRON } from "../supabase/functions/_shared/relay.ts";
+import { RELAY_CRON, RELAY_JOBS } from "../supabase/functions/_shared/relay.ts";
 import { quotes } from "../supabase/functions/_shared/yahoo.ts";
 import { feedFor, headlineQuery, instrumentPage, INSTRUMENT_COLS, tableRow } from "../supabase/functions/_shared/pagefeed.ts";
 import type { InstrumentDef } from "../supabase/functions/_shared/instrstats.ts";
@@ -50,25 +50,46 @@ const named = (s: string | null | undefined): string => (s && s.length <= 48 && 
 // its symbol, and ")": never "missing:", "roll:", "beyond …:" or "misprints …" (LC-B2), whose symbols a message could write,
 // never " (here …", which the code writes after no message (LC-F1). After a head that is a message ("failed: …", "gave up
 // after …: …"), nothing: jobs/relay_deno.ts writes nothing after it (l.114, l.115). No detail prints nothing (LC-N1).
+// A head is the code's own only for the job and the outcome that write it (LC-F1b): a job's failure is mostly a raw
+// message (tick/index.ts l.66, daily/index.ts l.67, stats_deno.ts l.31, relay_deno.ts l.57), and a message can begin with
+// any head's words. So each head names its writers: the relay's (job "relay", relay_deno.ts l.118, l.130; "dry: …" never
+// reaches job_runs), the minute job's ("tick", tick/index.ts l.40, l.51, l.61, all ok), the daily jobs' stand-down (the
+// relay's jobs under "daily:", daily/index.ts l.39), the list jobs' ("‹list›: …" when ok, "spark|quotes: Yahoo answered
+// 429 (n)" when failed: istats.ts, yahoo.ts tallyFailure; run as daily:stats|flow|mflow, relay:‹job›:‹list›,
+// stats-actions:‹list›, mflow-actions:‹list›), daily:sectors' "profiles: Yahoo answered 429 (n)" (daily/index.ts l.120),
+// and the history's (daily:history, relay:history, history-actions, ok); Yahoo's 429 note is the whole failure detail, as
+// tallyFailure writes it. Any other job's detail, or one with the other outcome, is a message from its first character,
+// and nothing of it prints: those jobs write nothing after a raw message, but for the minute job's failure, whose own
+// notes follow the pull's message (tick/index.ts l.48) and are read as after any message.
 const N = "\\d+(?:\\.\\d+)?", FR = `${N}/${N}`, SYM = "[A-Z0-9^][A-Z0-9^=.\\-]{0,11}", RUN = "(?:\\d{1,20}|local-\\d{1,16}|\\?)";
 const C6 = "\\d{1,6}(?![\\d.])", FR6 = `${C6}/${C6}`;   // a count after a message: whole, six digits at most
 const IDX = `(?:${[...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))].join("|")})`;   // the lists the jobs name
 const ISO = "(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?Z|\\?)", JOB = `(?:stats|flow|mflow|history)(?: ${IDX})?`, BEHIND = `${FR6} answered(?:, ${C6} min behind)?`;
 const READ = `(?:no report|${FR6} answered(?:, ${C6} min behind|, no market open long enough to expect a price)?)(?: \\(an old report\\))?`, SYMS = `${SYM}(?: ${SYM})*`;
+// the jobs that write the heads (see above): the relay; the minute job; either; the relay's jobs stood down under "daily:";
+// the list jobs; the history jobs
+const RELAY = /^relay$/, TICK = /^tick$/, MINUTE = /^(?:tick|relay)$/, DAILY_RELAY = new RegExp(`^daily:(?:${RELAY_JOBS.join("|")})$`);
+const LIST = new RegExp(`^(?:daily:(?:stats|flow|mflow)|relay:(?:stats|flow|mflow):${IDX}|(?:stats|mflow)-actions:${IDX})$`), HISTORY = /^(?:daily:history|relay:history|history-actions)$/;
 // opens: a message follows it; here: the relay's "here …" (paren: as " (here …"), which its "; on screen …" follows; screen:
 // that clause; own: its "; the server's own answers …", which follows that; close: ")"; count: it holds a count
-type Clause = { re: RegExp; at: "head" | "next" | "resume"; opens?: boolean; here?: boolean; paren?: boolean; screen?: boolean; own?: boolean; close?: boolean; count?: boolean };
+type Clause = { re: RegExp; at: "head" | "next" | "resume"; by?: (job: string, ok: boolean) => boolean; opens?: boolean; here?: boolean; paren?: boolean; screen?: boolean; own?: boolean; close?: boolean; count?: boolean };
 const clause = (at: Clause["at"], src: string, opens?: true): Clause => ({ re: new RegExp(src, "y"), at, ...(opens ? { opens } : {}), ...(src.startsWith("; here ") || src.startsWith(" \\(here ") ? { here: true } : {}), ...(src.startsWith(" \\(here ") ? { paren: true } : {}),
   ...(src.startsWith("; on screen") ? { screen: true } : {}), ...(src.startsWith("; the server's own answers ") ? { own: true } : {}), ...(src === "\\)" ? { close: true } : {}), ...(src.includes(C6) ? { count: true } : {}) });
 const CLAUSES: Clause[] = [
-  // the head of a detail: the tick's, the relay's minute and outcome, a stand-down, a list job's, the history's, a failure in fixed words
-  ...[`TOOK OVER\\. ${FR} quotes, ${N} 1m bars, table ${N} rows`, `${FR} quotes, ${N} 1m bars, table ${N} rows`, "holding, nothing written: this machine's answers are not usable", `dry: would (?:take over and )?write ${N} quotes`,
-    "not needed: the prices on screen are current", `gave up: no usable answers here for ${N} minutes while the prices on screen are behind\\. The source has stopped for this machine too`,
-    `handed back after writing for ${N} minutes: the server's own answers have been current for ${N} minutes`, `end of this shift \\(${N} minutes\\)(?: with the server's answers still stopped: the next shift is asked for)?`,
-    `another relay run \\(${RUN}\\) is writing: nothing to do here`, "idle: no market open", `standing down: prices are coming through GitHub \\(run ${RUN}, since ${ISO}\\); own answers: ${BEHIND}`,
-    `stood down: prices are coming through GitHub \\(run ${RUN}\\); this job runs there`, `${IDX}: ${N} names, ${N} quoted, ${N} breadth days`, `${IDX}: ${N} of ${N} quoted`, `${IDX}: no (?:constituents loaded|statistics yet)`,
-    `${N} closes for ${N} instruments \\(${N} currency pairs at the 17:00 New York close\\)`, `(?:spark|quotes|profiles): Yahoo answered 429 \\(${N}\\)`].map((s) => clause("head", s)),
-  clause("head", "failed: ", true), clause("head", "gave up after eight failed minutes in a row: ", true),
+  // the head of a detail, each with the job and the outcome that write it: the minute job's and the relay's, a stand-down,
+  // a list job's, the history's, a failure in fixed words
+  ...([[`TOOK OVER\\. ${FR} quotes, ${N} 1m bars, table ${N} rows`, RELAY, true], [`${FR} quotes, ${N} 1m bars, table ${N} rows`, MINUTE, true],
+    ["holding, nothing written: this machine's answers are not usable", RELAY, true], ["not needed: the prices on screen are current", RELAY, true],
+    [`gave up: no usable answers here for ${N} minutes while the prices on screen are behind\\. The source has stopped for this machine too`, RELAY, false],
+    [`handed back after writing for ${N} minutes: the server's own answers have been current for ${N} minutes`, RELAY, true],
+    [`end of this shift \\(${N} minutes\\)(?: with the server's answers still stopped: the next shift is asked for)?`, RELAY, true],
+    [`another relay run \\(${RUN}\\) is writing: nothing to do here`, RELAY, true], ["idle: no market open", TICK, true],
+    [`standing down: prices are coming through GitHub \\(run ${RUN}, since ${ISO}\\); own answers: ${BEHIND}`, TICK, true],
+    [`stood down: prices are coming through GitHub \\(run ${RUN}\\); this job runs there`, DAILY_RELAY, true], [`${IDX}: ${N} names, ${N} quoted, ${N} breadth days`, LIST, true],
+    [`${IDX}: ${N} of ${N} quoted`, LIST, true], [`${IDX}: no (?:constituents loaded|statistics yet)`, LIST, true],
+    [`${N} closes for ${N} instruments \\(${N} currency pairs at the 17:00 New York close\\)`, HISTORY, true], [`(?:spark|quotes): Yahoo answered 429 \\(\\d{1,6}\\)$`, LIST, false],
+    [`profiles: Yahoo answered 429 \\(\\d{1,6}\\)$`, /^daily:sectors$/, false]] as Array<[string, RegExp, boolean]>).map(([s, who, ok]) => ({ ...clause("head", s), by: (job: string, k: boolean) => k === ok && who.test(job) })),
+  { ...clause("head", "failed: ", true), by: (job, k) => !k && RELAY.test(job) }, { ...clause("head", "gave up after eight failed minutes in a row: ", true), by: (job, k) => !k && RELAY.test(job) },
   // what follows, as the code appends it
   ...[`, spark fallback for ${N}`, `, ${N} older than the stored print left alone`, `, missing: ${SYMS}`, `, futures ${FR} read`, `, roll: ${SYM} (?:${SYM}|\\?)→${SYM}(?: ${SYM} (?:${SYM}|\\?)→${SYM})*`,
     `, ${N} roll\\(s\\) moved a session later`, `, ${N} without data`, `, ${N} removed`, `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
@@ -79,7 +100,7 @@ const CLAUSES: Clause[] = [
     `, own answers stopped \\(${BEHIND}\\): relay (?:asked recently|no token|asked)`, `, jobs: ${JOB} done`, `; ${JOB} done`, `; here ${READ}`, ` \\(here ${READ}`, `; the server's own answers ${READ}`, `, Yahoo 429s ${C6}`, `; table ${C6} rows`].map((s) => clause("resume", s)),
   ...[", push failed: ", ", own reading not saved: ", ", relay not asked: ", ", futures not read: ", ", alerts failed: ", `, jobs: ${JOB} failed: `, `; ${JOB} failed: `, `, own answers stopped \\(${BEHIND}\\): relay not asked: `].map((s) => clause("resume", s, true)),
 ];
-const plain = (detail: string | null | undefined, where = "job_runs"): string => {
+const plain = (detail: string | null | undefined, job: string, ok: boolean, where = "job_runs"): string => {
   const s = detail ?? "", gap = ` (message in ${where})`, view = s.lastIndexOf("; here "), at = (pos: number, may: (c: Clause) => boolean): { c: Clause; text: string } | null => {
     for (const c of CLAUSES) { if (!may(c)) continue; c.re.lastIndex = pos; const m = c.re.exec(s); if (m && m[0]) return { c, text: m[0] }; }
     return null;
@@ -90,7 +111,7 @@ const plain = (detail: string | null | undefined, where = "job_runs"): string =>
   let out = "", pos = 0, after = false, read = false, last: Clause | null = null;
   const used = new Set<Clause>();
   const may = (c: Clause): boolean => (read && ((c.count && used.has(c)) || c.paren || (c.here && pos !== view) || (c.own && !last?.screen)) ? false
-    : after ? c.at === "resume" : pos === 0 ? c.at === "head" : !read ? c.at !== "head" : c.at === "resume" || !!c.close || (!!c.screen && !!last?.here));
+    : after ? c.at === "resume" : pos === 0 ? c.at === "head" && !!c.by?.(job, ok) : !read ? c.at !== "head" : c.at === "resume" || !!c.close || (!!c.screen && !!last?.here));
   while (pos < s.length) {
     const hit = at(pos, may);
     if (hit && hit.c.opens && hit.c.at === "head") { out = hit.text.replace(/: $/, "") + gap; break; }
@@ -99,7 +120,7 @@ const plain = (detail: string | null | undefined, where = "job_runs"): string =>
       out += hit.c.opens ? hit.text.replace(/: $/, "") + gap : read && hit.c.screen ? hit.text.replace(/\([^()]*\)$/, "(a symbol)") : hit.text;
       pos += hit.text.length; after = !!hit.c.opens; read ||= after; last = hit.c; continue;
     }
-    if (!after) { out += gap; after = read = true; }
+    if (!after) { out += gap; after = read = true; if (pos === 0 && !(TICK.test(job) && !ok)) break; }
     pos++;   // inside a message: on to the next place a clause that may follow one begins
   }
   return out.replace(/^ /, "") || gap.trim();
@@ -123,7 +144,7 @@ async function main(): Promise<void> {
     for (const r of rows) { const a = by.get(r.job) ?? []; a.push(r); by.set(r.job, a); }
     for (const [job, rs] of [...by].sort()) {
       const day = rs.filter((r) => now - Date.parse(r.at) < 86400e3), bad = day.filter((r) => !r.ok);
-      console.log(`  ${named(job)}: last ${age(rs[0].at)} (${rs[0].ok ? "ok" : "FAILED"}${rs[0].ms != null ? `, ${rs[0].ms} ms` : ""}); ${day.length} runs in 24 h, ${bad.length} failed${bad.length ? `; last failure ${utc(bad[0].at)}: ${plain(bad[0].detail)}` : ""}`);
+      console.log(`  ${named(job)}: last ${age(rs[0].at)} (${rs[0].ok ? "ok" : "FAILED"}${rs[0].ms != null ? `, ${rs[0].ms} ms` : ""}); ${day.length} runs in 24 h, ${bad.length} failed${bad.length ? `; last failure ${utc(bad[0].at)}: ${plain(bad[0].detail, job, bad[0].ok)}` : ""}`);
     }
     if (!by.size) console.log("  no runs on record in the last 48 hours");
   });
@@ -139,10 +160,10 @@ async function main(): Promise<void> {
     const runs = must(await sb.from("job_runs").select("job,at,ok,detail").like("job", "relay%").order("at", { ascending: false }).limit(400)) as Array<{ job: string; at: string; ok: boolean; detail: string | null }>;
     const mins = runs.filter((r) => r.job === "relay");
     console.log(`  relay lines on record (the newest 400 at most): ${mins.length} of the relay itself, ${runs.length - mins.length} of the jobs it ran`);
-    for (const r of mins.slice(0, 6)) console.log(`    ${utc(r.at)} ${r.ok ? "ok" : "FAILED"}: ${plain(r.detail)}`);
-    for (const r of runs.filter((x) => x.job !== "relay").slice(0, 6)) console.log(`    ${utc(r.at)} ${named(r.job)} ${r.ok ? "ok" : "FAILED"}: ${plain(r.detail)}`);
-    const stood = must(await sb.from("job_runs").select("job,at,detail").or("detail.like.standing down%,detail.like.stood down%").order("at", { ascending: false }).limit(5)) as Array<{ job: string; at: string; detail: string | null }>;
-    console.log(stood.length ? `  the server last stood down ${age(stood[0].at)}: ${named(stood[0].job)}: ${plain(stood[0].detail)}` : "  the server has never stood down for a relay");
+    for (const r of mins.slice(0, 6)) console.log(`    ${utc(r.at)} ${r.ok ? "ok" : "FAILED"}: ${plain(r.detail, r.job, r.ok)}`);
+    for (const r of runs.filter((x) => x.job !== "relay").slice(0, 6)) console.log(`    ${utc(r.at)} ${named(r.job)} ${r.ok ? "ok" : "FAILED"}: ${plain(r.detail, r.job, r.ok)}`);
+    const stood = must(await sb.from("job_runs").select("job,at,ok,detail").or("detail.like.standing down%,detail.like.stood down%").order("at", { ascending: false }).limit(5)) as Array<{ job: string; at: string; ok: boolean; detail: string | null }>;
+    console.log(stood.length ? `  the server last stood down ${age(stood[0].at)}: ${named(stood[0].job)}: ${plain(stood[0].detail, stood[0].job, stood[0].ok)}` : "  the server has never stood down for a relay");
     // how long a currency pair goes without a minute bar in ordinary hours: the relay is asked for at ten minutes
     // behind, so an ordinary pause of that length (the daily roll at 17:00 New York) would start it for nothing
     for (const sym of ["USDJPY=X", "EURUSD=X", "BTC-USD"]) {
@@ -347,7 +368,7 @@ async function main(): Promise<void> {
       if (from > now || now - from > 30 * day) continue;
       const rows = must(await sb.from("job_runs").select("at,ok,detail").eq("job", "tick").gte("at", new Date(from).toISOString()).lt("at", new Date(to).toISOString()).order("at", { ascending: true }).limit(400)) as Array<{ at: string; ok: boolean; detail: string | null }>;
       console.log(`  Sunday ${new Date(s).toISOString().slice(0, 10)}: ${rows.length} runs of the minute job`);
-      for (const r of rows) console.log(`    ${r.at.slice(11, 16)} ${r.ok ? "" : "FAILED "}${plain(r.detail).replace(/, table \d+ rows/, "")}`);
+      for (const r of rows) console.log(`    ${r.at.slice(11, 16)} ${r.ok ? "" : "FAILED "}${plain(r.detail, "tick", r.ok).replace(/, table \d+ rows/, "")}`);
     }
   });
 
