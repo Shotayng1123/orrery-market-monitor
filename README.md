@@ -734,7 +734,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   script" at their edges, ten pages of about 2 MB made to stall
   a reader and seven texts made to stall the two tests, read in time in proportion to their length, and the file
   itself:
-  one import, no address but its four), and TAIEX's stand-in list from TWSE's open API (section [AW], since IDX-0f:
+  one import, no address but its four; and, since the hold of 30 Nov 2026, the program itself on a stand-in fetch that
+  would answer every address, through its own function and as the program in a process of its own: no request, no
+  timer, the hold's one line and exit 0, while a copy of the file with `HELD` false, run the same way, asks
+  `robots.txt` first and then the Weighting page), and TAIEX's stand-in list from TWSE's open API (section [AW], since IDX-0f:
   `ix_twse` run offline in thirty-eight worlds: no `robots.txt` (404), the dataset's key in `swagger.json`, 1,050 rows
   with TWSE's Chinese keys and Yahoo answering; a `robots.txt` allowing, disallowing `/v1/` or the dataset alone,
   answering 500, 429 twice or a redirect to another host; a `swagger.json` without the dataset's key, with it under
@@ -811,7 +814,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   asked and each stop in the words of the log's header, the two tests of a page's text as the file has them, the budget
   of 5 (2 and 3), the summary's answers that speak only of pages read, the counts added, how a script, a noscript
   element, an empty comment and a name in capitals are read, each with its case in the logic checks, and for `ix_twse`
-  that a user and password before a Location's host are dropped as its fragment is. These run in `logic-tests` only, which runs on a change to either README as well.
+  that a user and password before a Location's host are dropped as its fragment is; and since the hold of 30 Nov 2026
+  the sentences that say `ix_giw` is on hold, since when and why, what a run does while it is and what returns as
+  IDX-0g, held to the file's constant, its one line and its program. These run in `logic-tests` only, which runs on a change to either README as well.
   `cd jobs && npx tsx ../sim/readme.test.ts`.
 - **Database checks** (`sim/sql`): the rules that live in database functions (the limits on verification emails;
   the queue for the reasons of big moves; the request for the second path),
@@ -971,7 +976,8 @@ contact the SEC asks automated readers to declare), which a probe of sec.gov (`p
 and never prints.
 
 Four probes ask a fixed list of addresses and nothing else (the first two since 24 Nov 2026, the last two since
-IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as its entry says):
+IDX-0f, 30 Nov 2026; the third, `ix_giw`, is on hold since that day and asks nothing while it is, as its entry says;
+the fourth then asks Yahoo through the probe helpers, as its entry says):
 
 - `ix_terms` (IDX-0e; run with runtime `deno`): the terms of the index candidates, read before any list of SOX or
   TAIEX is built. It asks these 13 addresses, all https, in this order: `www.nasdaq.com` `/robots.txt` and `/legal`;
@@ -1054,7 +1060,18 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   out of 4. Nothing else of an answer is printed: never a header's value, a cookie, a server's date, a company's name, a
   sector, a cap, another column's name or value, an address from an answer or an error's message. Its one import is
   from `ix_terms`: the rules for `robots.txt` and the helpers that read an answer, none of which prints anything.
-- `ix_giw` (IDX-0f; run with runtime `deno`): SOX's members from Nasdaq's index site, Global Index Watch, released by the
+- `ix_giw` (IDX-0f; run with runtime `deno`): **on hold since 30 Nov 2026, and it has not been run.** The re-check of
+  that day made two findings in its stop rule: in cases a server would have to construct on purpose, a page on which a
+  browser shows a password field, or a page with a meta refresh to another address, could be followed by a further
+  page, where the owner's release has the reading stop at a login. While `HELD` is `true` in `jobs/probes/ix_giw.ts`,
+  a run of the program makes no request of any kind, not to `robots.txt` either, sets no timer, prints one line
+  ("ix_giw is on hold since 30 Nov 2026: a re-check found constructed cases in which it could ask a further page after
+  a login page or after a meta refresh to another address. Nothing was asked: no request was made, not to robots.txt
+  either.") and ends with exit 0; `HELD` is a constant of the file, which no input of the workflow, no argument and no
+  variable of the environment sets. The probe returns as a new slice, IDX-0g, which asks `robots.txt` and one page a
+  run, the log of each run read before a later run asks a further page. What follows is the probe as it was reviewed:
+  what a run does once the hold is lifted, and what the logic checks still run offline (section [AV]).
+  SOX's members from Nasdaq's index site, Global Index Watch, released by the
   owner on 24 Nov 2026 after `ix_sox`' run found no SOX list on Nasdaq's list endpoint: the site may be read for SOX's
   members for personal use, at most 3 page reads; where the list needs a login or is not there the reading stops, and no
   account is created; the log's first lines state that release. It asks these 4 addresses, all https, in this order:

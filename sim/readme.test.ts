@@ -314,6 +314,28 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
       && tEntry.includes(PACE) && twse.includes(`(${PACE})`) && tEntry.includes("which is not this probe's 3 s and was accepted as theirs on 30 Nov 2026") && tEntry.includes("a 429 asked again once 5 s after that") && lib.includes("await pause(800);") && /^export const GAP = 1200;$/m.test(ylib) && ylib.includes("await pause(5000)"),
     { pathsMax, keysMax, pace: [tEntry.includes(PACE), twse.includes(`(${PACE})`)] });
 
+  // The hold (30 Nov 2026): round 3's re-check found the stop rule not strict in constructed cases, and ix_giw is on
+  // hold in this slice: not run, and back as IDX-0g, one page a run. The README's entry says so before it says anything
+  // else of the probe, in these sentences, held to the file: its constant, its one line and its program's first
+  // statement. Lifting the hold in the file without rewriting the entry fails here, and so does the reverse.
+  const heldValue = /^export const HELD: boolean = (true|false);$/m.exec(giw)?.[1] ?? "", heldLine = /^export const HELD_LINE = "([^"\n]+)";$/m.exec(giw)?.[1] ?? "";
+  const HOLD = [
+    "- `ix_giw` (IDX-0f; run with runtime `deno`): **on hold since 30 Nov 2026, and it has not been run.**",
+    "The re-check of that day made two findings in its stop rule: in cases a server would have to construct on purpose, a page on which a browser shows a password field, or a page with a meta refresh to another address, could be followed by a further page, where the owner's release has the reading stop at a login.",
+    `While \`HELD\` is \`true\` in \`jobs/probes/ix_giw.ts\`, a run of the program makes no request of any kind, not to \`robots.txt\` either, sets no timer, prints one line ("${heldLine}") and ends with exit 0; \`HELD\` is a constant of the file, which no input of the workflow, no argument and no variable of the environment sets.`,
+    "The probe returns as a new slice, IDX-0g, which asks `robots.txt` and one page a run, the log of each run read before a later run asks a further page.",
+    "What follows is the probe as it was reviewed: what a run does once the hold is lifted, and what the logic checks still run offline (section [AV]). SOX's members from Nasdaq's index site, Global Index Watch, released by the owner on 24 Nov 2026",
+  ];
+  const holdAt = HOLD.map((s) => gEntry.indexOf(s)), inOrder = holdAt.every((at, i) => at >= 0 && (i === 0 ? at === 0 : at > holdAt[i - 1]));
+  ck(`IDX-0f, the hold: the README's entry for ix_giw begins with the hold, in ${HOLD.length} passages in their order: on hold since 30 Nov 2026 and not run; why, in one sentence; what a run does while HELD is ${heldValue || "–"} in jobs/probes/ix_giw.ts (no request, the file's one line, quoted word for word, exit 0); what returns as IDX-0g; and that the rest of the entry is the probe as reviewed. The file has them so: the constant, the line, and a program whose first statement is the hold. The list of the four probes says the third asks nothing while it is on hold, and the README names the logic checks' three runs of the program`,
+    heldValue === "true" && heldLine !== "" && inOrder && /on hold since 30 Nov 2026/.test(heldLine) && /Nothing was asked/.test(heldLine)
+      && giw.endsWith("export async function program(io: Io = defaultIo()): Promise<GiwRun | null> {\n  if (HELD) { io.print(HELD_LINE); return null; }\n  return ixGiw(io);\n}\nif (asProgram()) await program();\n")
+      && flat.includes("the third, `ix_giw`, is on hold since that day and asks nothing while it is, as its entry says; the fourth then asks Yahoo through the probe helpers, as its entry says):")
+      && flat.includes("and, since the hold of 30 Nov 2026, the program itself on a stand-in fetch that would answer every address, through its own function and as the program in a process of its own: no request, no timer, the hold's one line and exit 0, while a copy of the file with `HELD` false, run the same way, asks `robots.txt` first and then the Weighting page), and TAIEX's stand-in list")
+      && logic.includes("ck(`the hold is what stops it: a copy of the file with HELD false and nothing else changed") && logic.includes("ck(`the hold, as the program (node with tsx, as the workflow's node runtime runs it) on the same stand-in:") && logic.includes("ck(`the hold, through the program's own function on a stand-in fetch that would answer every address:")
+      && flat.includes("and since the hold of 30 Nov 2026 the sentences that say `ix_giw` is on hold, since when and why, what a run does while it is and what returns as IDX-0g, held to the file's constant, its one line and its program"),
+    { heldValue, heldLine: heldLine.slice(0, 60), holdAt });
+
   // the list's first line counts its entries, and the paragraph on robots.txt after it names as many
   const entriesSaid = (flat.slice(flat.indexOf("Four probes ask a fixed list of addresses"), since).match(/(?:^| )- `ix_[a-z]+` \(IDX-0/g) ?? []).length;
   ck(`IDX-0f: the README's list of the probes that ask a fixed list says "Four probes" and holds ${entriesSaid} entries, and the paragraph on robots.txt after it says "the four probes above read theirs as their entries say"`,

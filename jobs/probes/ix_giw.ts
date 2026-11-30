@@ -118,6 +118,24 @@
 //     from JSON, or an error's message; nor a word of a body read for the two tests alone.
 import { capped, REDIRECTS_MAX, robotsAllows, robotsEnd, robotsFate, robotsRules, ROBOTS_SAYS, typeOf, whereTo, type Fixed, type TypeClass } from "./ix_terms.ts";
 
+// ---- the hold (30 Nov 2026) ----
+/** On hold since 30 Nov 2026. This probe has not been run, and while HELD is true the program makes no request of any
+ *  kind (not to robots.txt either), sets no timer, prints HELD_LINE and ends (exit 0).
+ *  Why: the re-check of round 3, that day, made two findings in the stop rule of (1). In cases a server would have to
+ *  construct on purpose, a page on which a browser shows a password field, or a page with a meta refresh to another
+ *  address, could be followed by a further page (a charset the two tests read otherwise than a browser does, an entity
+ *  an XML page defines for itself, a frame's page decoded more than four times over or held in a data: address; a "<"
+ *  inside a refresh's quoted value, a base element), where the owner's release has the reading stop at a login. It had
+ *  been ruled before that re-check that a fault of this kind found again puts the probe on hold in this slice.
+ *  What returns: a new slice, IDX-0g, which asks robots.txt and one page a run, the log of each run read before a
+ *  later run asks a further page. Everything else in this file is the probe as reviewed, kept for IDX-0g to cut down:
+ *  the header above and the logic below describe what a run does once the hold is lifted, and the logic checks ([AV])
+ *  still run that logic offline through ixGiw(), which the hold does not touch.
+ *  HELD is a constant of this file: no input of the workflow, no argument and no variable of the environment sets it. */
+export const HELD: boolean = true;
+/** The one line a held run prints, and all it prints. */
+export const HELD_LINE = "ix_giw is on hold since 30 Nov 2026: a re-check found constructed cases in which it could ask a further page after a login page or after a meta refresh to another address. Nothing was asked: no request was made, not to robots.txt either.";
+
 const F = (url: string, kind: "robots" | "html"): Fixed => { const u = new URL(url); return { url, host: u.host, path: u.pathname, kind }; };
 /** Every address this probe asks, in its order, and nothing else. */
 export const FIXED: readonly Fixed[] = [
@@ -725,4 +743,10 @@ const asProgram = (): boolean => {
   const arg = (globalThis as { process?: { argv?: string[] } }).process?.argv?.[1];
   return typeof arg === "string" && arg !== "" && decodeURIComponent(import.meta.url).endsWith(`/${arg.replace(/\\/g, "/").replace(/^(?:\.\/)+/, "").replace(/^\/+/, "")}`);
 };
-if (asProgram()) await ixGiw(defaultIo());
+/** The program. The hold comes first, before any request, any timer and any read of an input: while HELD is true it
+ *  prints the hold's one line and ends. `io` is the logic checks' stand-in; the program run passes none. */
+export async function program(io: Io = defaultIo()): Promise<GiwRun | null> {
+  if (HELD) { io.print(HELD_LINE); return null; }
+  return ixGiw(io);
+}
+if (asProgram()) await program();

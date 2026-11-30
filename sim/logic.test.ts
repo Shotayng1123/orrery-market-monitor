@@ -4963,6 +4963,56 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck("the page reader hands on, of a page's scripts and JSON, numbers and yes or no alone (PageRead's quoted, words and bracketed are counts; its only strings are the login words' keys, the symbols and the dates), and the log prints a symbol only through tickers() and a date only through dates()",
       /quoted: \{ scripts: number; scriptsDistinct: number; json: number; jsonDistinct: number; escaped: number; escapedDistinct: number \};/.test(pageType) && /words: \{ text: Record<string, number>; tags: Record<string, number>; scripts: Record<string, number> \};/.test(pageType) && /bracketed: \{ cells: number; distinct: number \};/.test(pageType) && (pageType.match(/string\[\]/g) ?? []).length === 2
       && (SRC.match(/\$\{tickers\(/g) ?? []).length === 1 && (SRC.match(/\$\{dates\(/g) ?? []).length === 1 && !/\$\{[^}]*\.symbols\.join/.test(SRC) && /const ok = list\.filter\(\(t\) => TICKER\.test\(t\)\);/.test(SRC), { pageType: pageType.slice(0, 200) });
+    // ---- the hold (30 Nov 2026) ----
+    // The re-check of round 3 found the stop rule of S1 not strict in cases a server would have to construct on
+    // purpose: a page on which a browser shows a password field, or one with a meta refresh to another address, could
+    // be followed by a further page. The orchestrator had ruled before that re-check that such a finding puts ix_giw
+    // on hold in this slice: it is not run from here and returns as IDX-0g, one page a run. So, while HELD is true,
+    // the program asks nothing and prints one line. The worlds above call ixGiw() itself, the logic as reviewed, which
+    // the hold does not touch. Here the program is run three ways on a stand-in fetch that would answer every address
+    // (robots.txt allowing every path, each page a login form): through its own function, as the program in a process
+    // of its own, and, in a copy with the constant false, as the program again, where it asks robots.txt first: so the
+    // hold is what stops it. No request leaves the machine.
+    const HOLD_LINE = "ix_giw is on hold since 30 Nov 2026: a re-check found constructed cases in which it could ask a further page after a login page or after a meta refresh to another address. Nothing was asked: no request was made, not to robots.txt either.";
+    const PROGRAM = "export async function program(io: Io = defaultIo()): Promise<GiwRun | null> {\n  if (HELD) { io.print(HELD_LINE); return null; }\n  return ixGiw(io);\n}\nif (asProgram()) await program();\n";
+    const code = SRC.split("\n").filter((l) => !/^\s*(?:\/\/|\/\*\*|\*)/.test(l)).join("\n");
+    ck(`the hold: HELD is true in jobs/probes/ix_giw.ts, a constant of the file that no argument, no variable of the environment and no input of the workflow sets (the file reads none of them: its one look at the arguments is whether it is the program), and its one line is fixed: "${gw?.HELD_LINE ?? "–"}"; the program's first statement is the hold, before any request or timer, and the probe itself is called from nowhere else`,
+      !!gw && gw.HELD === true && gw.HELD_LINE === HOLD_LINE && !/[\r\n]/.test(HOLD_LINE) && (SRC.match(/^export const HELD: boolean = true;$/gm) ?? []).length === 1 && !/\bHELD\s*=[^=]/.test(code.replace(/^export const HELD: boolean = true;$/m, "")) && SRC.endsWith(PROGRAM)
+      && (code.match(/\bixGiw\(/g) ?? []).length === 2 && (code.match(/\bprogram\(/g) ?? []).length === 2 && (code.match(/\bargv\b/g) ?? []).length === 2 && !/\bDeno\b|\.env\b|\bargs\b|\bstdin\b/.test(code), { held: gw?.HELD, line: gw?.HELD_LINE, ends: SRC.endsWith(PROGRAM) });
+    const hAsked: string[] = [], hWaits: number[] = [], hLines: string[] = [], hSaid: string[] = [];
+    const standIn = (url: string): Response => (url.endsWith("/robots.txt") ? new Response("User-agent: *\nAllow: /\n", { status: 200, headers: { "content-type": "text/plain" } }) : new Response("<html><body><form><input type=\"password\"></form></body></html>", { status: 200, headers: { "content-type": "text/html" } }));
+    let hOut: unknown = "not run";
+    if (gw && typeof gw.program === "function") {
+      const keep = { log: console.log, info: console.info, warn: console.warn, error: console.error, debug: console.debug };
+      for (const k of Object.keys(keep) as Array<keyof typeof keep>) console[k] = (...a: unknown[]) => { hSaid.push(a.map(String).join(" ")); };
+      try { hOut = await gw.program({ fetch: async (url: string) => { hAsked.push(url); return standIn(url); }, print: (l: string) => { hLines.push(l); }, wait: async (ms: number) => { hWaits.push(ms); } }); } catch (e) { hOut = String(e).slice(0, 160); } finally { Object.assign(console, keep); }
+    }
+    ck(`the hold, through the program's own function on a stand-in fetch that would answer every address: ${hAsked.length} requests, ${hWaits.length} waits and ${hLines.length} line, the hold's; the probe behind it is not run (it gives back nothing), and nothing reaches the console but through the function's print`,
+      hAsked.length === 0 && hWaits.length === 0 && hLines.length === 1 && hLines[0] === HOLD_LINE && hOut === null && hSaid.length === 0, { hAsked, hWaits, hLines, hOut, hSaid });
+    // as the program, in a process of its own: Node with tsx, as the workflow's node runtime runs a probe; a file loaded
+    // first puts the stand-in in fetch's place and notes each request and each timer of a second or longer
+    const probeFile = fileURLToPath(new URL("../jobs/probes/ix_giw.ts", import.meta.url)), jobsDir = dirname(dirname(probeFile)), tmpG = mkdtempSync(joinPath(tmpdir(), "orrery-giw-hold-"));
+    const asProgramRun = (file: string, tag: string): { status: number | null; out: string; err: string; seen: string[] } => {
+      const seenFile = joinPath(tmpG, `${tag}.seen`), pre = joinPath(tmpG, `${tag}.cjs`);
+      writeFileSync(seenFile, "");
+      writeFileSync(pre, `const { appendFileSync } = require("node:fs"), note = (l) => appendFileSync(${JSON.stringify(seenFile)}, l + "\\n");\nglobalThis.fetch = async (url) => { note("fetch " + String(url)); return String(url).endsWith("/robots.txt") ? new Response("User-agent: *\\nAllow: /\\n", { status: 200, headers: { "content-type": "text/plain" } }) : new Response('<html><body><form><input type="password"></form></body></html>', { status: 200, headers: { "content-type": "text/html" } }); };\nglobalThis.setTimeout = new Proxy(globalThis.setTimeout, { apply: (t, self, a) => { if (Number(a[1]) >= 1000) note("timer " + Math.round(Number(a[1]))); return Reflect.apply(t, self, a); } });\n`);
+      const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", file], { cwd: jobsDir, encoding: "utf8", timeout: 120e3 });
+      return { status: r.status, out: r.stdout || "", err: (r.stderr || "").slice(0, 300), seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+    };
+    try {
+      const heldRun = asProgramRun(probeFile, "held");
+      ck(`the hold, as the program (node with tsx, as the workflow's node runtime runs it) on the same stand-in: ${heldRun.seen.filter((l) => l.startsWith("fetch ")).length} requests, no timer of a second or longer, exactly one line on its output, the hold's, and exit ${heldRun.status}`,
+        heldRun.status === 0 && heldRun.out === `${HOLD_LINE}\n` && heldRun.seen.length === 0, heldRun);
+      // the same file with the constant false (and its one import by its full address, since the copy stands elsewhere,
+      // named .mts there so that it is read as a module as jobs/package.json has the file read)
+      const termsUrl = new URL("../jobs/probes/ix_terms.ts", import.meta.url).href, lifted = SRC.replace(/^export const HELD: boolean = true;$/m, "export const HELD: boolean = false;").replace("from \"./ix_terms.ts\";", `from ${JSON.stringify(termsUrl)};`);
+      const differ = lifted.split("\n").filter((l, i) => l !== SRC.split("\n")[i]).length, liftedFile = joinPath(tmpG, "ix_giw.mts");
+      writeFileSync(liftedFile, lifted);
+      const liftedRun = SRC !== "" && differ === 2 ? asProgramRun(liftedFile, "lifted") : { status: null, out: "", err: "no copy", seen: [] }, liftedAsked = liftedRun.seen.filter((l) => l.startsWith("fetch ")).map((l) => l.slice(6)), outLines = liftedRun.out.replace(/\n$/, "").split("\n");
+      ck(`the hold is what stops it: a copy of the file with HELD false and nothing else changed (${differ} lines differ: the constant, and its import by its full address), run the same way on the same stand-in, asks robots.txt first and then the Weighting page, 3 s later (${liftedAsked.length} requests: ${liftedAsked.map((u) => u.replace("https://indexes.nasdaqomx.com", "")).join(", ")}), stops at that page's password pattern, prints the probe's own log and not the hold's line, and ends with exit ${liftedRun.status}`,
+        differ === 2 && liftedRun.status === 0 && JSON.stringify(liftedRun.seen) === JSON.stringify([`fetch ${G_ROB}`, "timer 3000", `fetch ${G_W}`]) && outLines[0].startsWith("== ix_giw (IDX-0f, 30 Nov 2026)") && !liftedRun.out.includes("on hold") && outLines.some((l) => l.startsWith("pages asked: 1 of 3; the reading stopped at a login")) && outLines[outLines.length - 1] === "requests made: 2 of 5 (to robots.txt: 1 of 2; to page addresses: 1 of 3)",
+        { status: liftedRun.status, seen: liftedRun.seen, err: liftedRun.err, first: outLines[0]?.slice(0, 80), last: outLines[outLines.length - 1] });
+    } finally { rmSync(tmpG, { recursive: true, force: true }); }
   }
 
   console.log("\n[AW] TAIEX's stand-in list from TWSE's open API, and whether Yahoo prices it (IDX-0f, 30 Nov 2026; released by the owner on 24 Nov 2026, credited, STAND-IN): jobs/probes/ix_twse.ts run offline on a stand-in fetch: the site's robots.txt by ix_terms' RFC 9309 rules first, swagger.json, the listed-companies dataset only where swagger.json's paths hold its key, then Yahoo through the repository's probe helpers inside a budget of its own, and a public log with no company's name, no crumb and no word of an answer");
