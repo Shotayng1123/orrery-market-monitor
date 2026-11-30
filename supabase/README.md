@@ -651,6 +651,29 @@ tables, and the orders' two.
   shape (at most two, once), and stores a bar only once a later bar of the name is in the same read or the read was
   made after the session's end plus the name's declared delay. It keeps nothing between runs: what it read is in the
   table.
+- **Fills** (`20261201000001_pf_fill_log.sql`, P-2.5 S1, written 30 Nov 2026). `pf_fill_log` holds one row per fill:
+  its portfolio, its order, the bar's minute and a sequence, the account; the shares; what the fill used of its bar
+  (open, high, low, close and volume as stored, when the read was made, the source); the rate it worked at and whether
+  the order kept one; k with its five dates and the volume counted; the session's average daily volume and its
+  session; when it was booked; and the plan's cost fields, empty, for the costs step to fill when it books. Nothing
+  writes the table yet, and nothing is to book a fill before the costs step is live (the orchestrator's decision 1 of
+  30 Nov 2026), so no fill carries a mark that costs were not built. A fill is unique by its portfolio, its order, its
+  bar's minute and its sequence, so a booking made twice adds nothing. An UPDATE, a DELETE or a TRUNCATE of the table
+  is refused by the store's own guard, to a superuser and to the table's owner too; a fill goes only with its
+  portfolio (`pf_delete`, or its account's deletion). The walls do not stop the table's owner, who can disable the
+  guard and then remove rows, as on any table. No key ties a fill to a bar: the prune of the one-minute bars removes
+  no fill, and a fill keeps what it used of its bar. The walls are the orders': row level security on, no API role
+  holds a privilege on the table, the server's own included, and the only door is `pf_fill_book` (books a
+  portfolio's fills, each whole lots of its order, on a bar after the order's acceptance minute and not after its
+  cancel, never more in all than the order's size; for each order it adds fills to, one event, "partly filled" or
+  "filled"), `pf_fill_list` (one order's fills and its events with their detail) and `pf_fill_sums` (each order's
+  shares filled with its first and last bar; by name the shares filled by side, their signed sum, and the open
+  orders' unfilled shares by side, the working apart from the held), which the server's role may call and nobody
+  else, each naming the account in every statement. `_shared/pfstore.ts` is the one file that names them, and nothing
+  calls them yet. `pf_selftest` counts them without a change: one table and three functions more than before the file
+  (**11 tables, 26 functions** on a database whose last file before it is `20261130000002_pf_bars_1m.sql`), with a
+  policy on each table where the second wall is in force. `sim/sql/pf-fills.test.cjs` applies the five files on
+  PGlite three ways.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

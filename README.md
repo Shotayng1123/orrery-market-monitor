@@ -878,6 +878,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
   over 30 days old;
   `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
+  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
+  its fills (`pf-fills.test.cjs`, P-2.5 S1: the migration applied after the one-minute bars', twice, one statement,
+  adding to what was there and changing none of it; a fill booked once by its portfolio, order, bar time and
+  sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's size, with
+  the events "partly filled" and "filled"; an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's
+  owner, and what the walls do not stop measured too: the owner who disables the guard removes rows; another account
+  reads and books none, and the keys refuse a fill for another account's portfolio; the sum by name equal to the
+  fills; `pf_delete` and an account's deletion take them; the one-minute bars' prune removes no fill;
+  `pf_selftest` ok with fills held, one table and three functions more than before; the routes' answers equal on a
   database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 

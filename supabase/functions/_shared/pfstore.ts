@@ -2,7 +2,7 @@
 // The tables behind them are out of this role's reach (supabase/migrations/20261121000001_pf_store.sql): the API can
 // only call the functions, each of which names the account in every statement. This file is the one place that
 // names them; api/index.ts names no table of the portfolio (sim/logic.test.ts checks it). Nothing here logs.
-import type { BookFull, BookRow, ConsentState, OrderEvent, OrderRow, PfStore } from "./pf/types.ts";
+import type { BookFull, BookRow, ConsentState, FillEvent, FillRow, FillSums, OrderEvent, OrderRow, PfFillStore, PfStore } from "./pf/types.ts";
 import { StoreRefusal } from "./pf/types.ts";
 import { refusalStatus } from "./pf/words.ts";
 import type { DayBar } from "./pf/adtv.ts";
@@ -63,5 +63,41 @@ export function sqlMinBars(rpc: Rpc): MinBarsDb {
     get: async (symbol, from, to) => ((await call<Array<{ t: number | string; o: number | string | null; h: number | string | null; l: number | string | null; c: number | string | null; v: number | string | null; source: string; at: string }> | null>("pf_minbars_get", { p_symbol: symbol, p_from: from, p_to: to })) ?? [])
       .map((b): StoredMinBar => ({ t: Number(b.t), o: num(b.o), h: num(b.h), l: num(b.l), c: num(b.c), v: num(b.v), source: b.source, at: b.at })),
     prune: async () => { await call<null>("pf_minbars_prune", {}); },
+  };
+}
+
+/** The fills (P-2.5; supabase/migrations/20261201000001_pf_fill_log.sql): how an account reads them. Each function
+ *  names the account in every statement. A refusal the function raised (a book that is not the account's) is the
+ *  page's own words, as the store's; any other failure is said in this file's words: the database's message stays
+ *  here. Nothing calls this yet (the routes read fills from R1). */
+export const FILLS_UNREACHED = "the fills' store could not be reached";
+export function sqlFills(rpc: Rpc): PfFillStore {
+  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+    const { data, error } = await rpc(fn, args);
+    if (error) { if (error.code === "P0001" && refusalStatus(error.message) === 404) throw new StoreRefusal(error.message, 404); throw new Error(FILLS_UNREACHED); }
+    return data as T;
+  }
+  return {
+    fills: (account, id, n) => call<{ fills: FillRow[]; events: FillEvent[] } | null>("pf_fill_list", { p_account: account, p_id: id, p_n: n }),
+    fillSums: (account, id) => call<FillSums>("pf_fill_sums", { p_account: account, p_id: id }),
+  };
+}
+
+/** A fill as the engine books it: fills.ts's fill (its order, bar, shares, rate, k and volume counted) with what it
+ *  used of its stored bar and the session's average, and, from the costs step, its costs. */
+export interface FillToBook {
+  order: number; t: number; seq?: number; qty: number;
+  bar: { o: number | null; h: number | null; l: number | null; c: number | null; v: number; at: string; source: string };
+  rate: number; kept: boolean; k: number; days: string[]; counted: number; adtv: number; session: string;
+  costs?: Partial<FillRow["costs"]>;
+}
+/** The fill engine's door (P-2.5): the server's role alone calls these, from the fills job (W1, not built yet); no
+ *  route of an account reaches them. Each failure is said in this file's words. */
+export const ENGINE_UNREACHED = "the fill engine's store could not be reached";
+export function sqlEngine(rpc: Rpc) {
+  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> { const { data, error } = await rpc(fn, args); if (error) throw new Error(ENGINE_UNREACHED); return data as T; }
+  return {
+    /** books a portfolio's fills, once: a fill whose key is held is left as it stands; hands back those it added */
+    book: (account: string, id: string, fills: FillToBook[]) => call<Array<{ order: number; t: number; seq: number }>>("pf_fill_book", { p_account: account, p_id: id, p_fills: fills }),
   };
 }

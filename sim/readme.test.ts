@@ -8,7 +8,7 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
-import { readFileSync as readText } from "node:fs";
+import { readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 
@@ -372,6 +372,29 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
   const tested = /a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows over 30 days old/.test(main);
   ck(`P-2.4b: the READMEs say who cannot remove a one-minute bar and who can, as the SQL check measures it (${measured}); none says the owner cannot (${JSON.stringify(falseSaid)})`,
     measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
+}
+
+console.log("\n[BB] P-2.5, S1 and S2 (30 Nov 2026): what the READMEs say of where fills are kept and of the engine's door, held to the migrations and to the SQL checks that measure them");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  const mig = (f: string) => { try { return readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const runs = (sql: string) => sql.replace(/^\s*--.*$/gm, "");
+  const fillSql = mig("20261201000001_pf_fill_log.sql"), fillTest = readText(new URL("./sql/pf-fills.test.cjs", import.meta.url), "utf8");
+  // what calls the store file's new parts: nothing yet (the routes read fills from R1, the fills job books from W1)
+  const fnDir = new URL("../supabase/functions/", import.meta.url), callers: string[] = [];
+  const walk = (u: URL, rel: string) => { for (const f of readDir(u, { withFileTypes: true })) { const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) walk(at, `${rel}${f.name}/`); else if (/\.ts$/.test(f.name) && `${rel}${f.name}` !== "_shared/pfstore.ts" && /\bsql(Fills|Engine)\b/.test(readText(at, "utf8"))) callers.push(`${rel}${f.name}`); } };
+  walk(fnDir, "");
+  const fns = ["pf_fill_book", "pf_fill_list", "pf_fill_sums"].filter((f) => new RegExp(`create or replace function ${f}\\(p_account text`).test(fillSql));
+  const counted = /before\.tables === 10 && before\.functions === 23/.test(fillTest) && /t\.tables === before\.tables \+ 1/.test(fillTest) && /t\.functions === before\.functions \+ 3/.test(fillTest) && /t\.policies === t\.tables/.test(fillTest);
+  const guard = /create trigger pf_fill_log_guard before update or delete on pf_fill_log for each row execute function pf_guard_append\(\)/.test(fillSql) && /create trigger pf_fill_log_whole before truncate on pf_fill_log for each statement execute function pf_guard_append\(\)/.test(fillSql)
+    && /alter table \$\{T\} disable trigger pf_fill_log_guard; delete from \$\{T\}/.test(fillTest) && /the tables' owner is refused an update, a delete and a TRUNCATE by the guard/.test(fillTest);
+  const said = sup.includes("`pf_selftest` counts them without a change: one table and three functions more than before the file (**11 tables, 26 functions** on a database whose last file before it is `20261130000002_pf_bars_1m.sql`), with a policy on each table where the second wall is in force")
+    && sup.includes("An UPDATE, a DELETE or a TRUNCATE of the table is refused by the store's own guard, to a superuser and to the table's owner too") && sup.includes("The walls do not stop the table's owner, who can disable the guard and then remove rows, as on any table")
+    && sup.includes("so no fill carries a mark that costs were not built") && sup.includes("`_shared/pfstore.ts` is the one file that names them, and nothing calls them yet")
+    && main.includes("an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who disables the guard removes rows");
+  ck(`S1: the READMEs' account of the fills' table is the migration's and its check's: its three functions take the account first (${fns.join(", ")}); the counts (one table and three functions more, 11 and 26 after the one-minute bars' file) are the SQL check's; the guard refuses an UPDATE, a DELETE and a TRUNCATE and its owner can disable it, both measured; no column or line writes a mark "costs were not built"; nothing but the store's file names its calls (${callers.join(", ") || "none"})`,
+    fns.length === 3 && counted && guard && said && !/costs were not built/.test(runs(fillSql)) && callers.length === 0, { fns, counted, guard, said, callers });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
