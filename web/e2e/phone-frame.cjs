@@ -28,11 +28,19 @@
 //       is on from the first drawing, and the answer, whatever it says of the preview, moves nothing on the screen;
 //       signing out gives the window back; an account that must first replace its password gets that screen without
 //       the frame
-//   [7] the paper book's order ticket (P-2.1), a page of the book on a phone: opened by Buy / Sell at its top, a name
-//       typed and looked up, sized by shares, the boxes taking the typing in view above the bar, the whole ticket above
-//       the bar at the end and nothing of it under the bar; closed by Overview, then Back twice: the ticket's page,
-//       then Overview where it stood; on an iPhone SE's screen the size box, below the fold, typed into above the bar.
-//       (On an iPhone the on-screen keyboard then covers the bar: not drawn here.)
+//   [7] the paper book's order ticket (P-2.1), a page of the book on a phone: opened by Buy / Sell at its top with its
+//       title and name box in view, a name typed and looked up, sized by shares, the boxes taking the typing in view
+//       above the bar, no line of it cut or taller than the frame's room, nothing of it under the bar; at the frame's
+//       end the ticket's foot and the footer above the bar, and Send and the START sentence on the screen together;
+//       every control brought whole into view; closed by Overview, then Back twice: the ticket's page, then Overview
+//       where it stood; on an iPhone SE's screen the size box, below the fold, typed into above the bar; on a 320-px
+//       phone with START's longest sentence, the same of its lines, its controls and Send. The ticket's top is asked
+//       for at the frame's end no more (30 Nov 2026): with the START row (P-2.3a) the ticket and what stands under it
+//       need 809 px of this phone's 793-px frame on whole-px letters at the suite's clock, Tokyo shut (792 px as
+//       installed, 0.8 px to spare; more at Tokyo's 15:25), so the ticket is read by scrolling, as it already was on
+//       an iPhone SE. What is asked instead: while the ticket alone is no taller than the room under the row of
+//       views, it can be put whole in one view. (On an iPhone the on-screen keyboard then covers the bar: not drawn
+//       here.)
 //   [8] two sheets open at once and closed in the order they opened (by script: no reader's path to that is known), in
 //       Safari's tab and in the frame: the page behind holds still until the last one has gone, and nothing is left
 //       written on html, body or #pscroll (SHEET-2)
@@ -57,9 +65,9 @@ const near = (a, b, d = 1) => Math.abs(a - b) <= d;
 const OUT = { om_paper: "0" }, PREVIEW = { om_paper: "preview" };
 
 /** A page. `home`: opened from the Home Screen; `ls`: storage set before the page loads (the account, OUT or PREVIEW,
- *  and what else a case needs); `phone`: false for a computer; `vp`: a phone's screen other than 393 x 852; `person`: not a browser driven by a program, so that
+ *  and what else a case needs); `phone`: false for a computer; `vp`: a phone's screen other than 393 x 852; `now`: the page's clock where a case needs another than NOW; `person`: not a browser driven by a program, so that
  *  the opening plays (e2e/opening.cjs), and the page is handed over as soon as `sel` is drawn, while it plays. */
-async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle", person = false, vp = { width: 393, height: 852 } } = {}) {
+async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash = "market", sel = ".mp", route, wait = "networkidle", person = false, vp = { width: 393, height: 852 }, now = NOW } = {}) {
   const ctx = await b.newContext(phone ? { ...devices["iPhone 15 Pro"], viewport: vp, deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
   await ctx.addInitScript(([now, ls, home, person]) => {
     try { localStorage.setItem("om_mock_now", now); localStorage.setItem("om_a2hs_hide", "1"); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {}
@@ -72,7 +80,7 @@ async function open(b, { home = true, ls = OUT, phone = true, url = MOCK, hash =
     // display-mode here throw until 23 Nov 2026.
     window.__dmFollow = 0;
     window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: home }, media: { value: q }, addEventListener: { value(t) { if (t === "change") window.__dmFollow++; } }, removeEventListener: { value() {} } }) : m; };
-  }, [NOW, ls, home, person]);
+  }, [now, ls, home, person]);
   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   if (route) await route(p);
   await p.goto(url + "#" + hash, { waitUntil: wait });
@@ -456,12 +464,60 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
       const under = []; for (const x of [8, innerWidth / 4, innerWidth / 2, innerWidth * 3 / 4, innerWidth - 8]) for (const y of [n.top + 2, n.top + 30, n.bottom - 2]) { const e = document.elementFromPoint(x, y); if (!e || !e.closest("#pnav")) under.push(`${x},${Math.round(y)}:${e ? e.tagName + (e.id ? "#" + e.id : "") : "none"}`); }
       return { open: !!t, sec: r ? { top: r.top, bottom: r.bottom } : null, focus: a?.id ?? "", fbox: ar ? { top: ar.top, bottom: ar.bottom } : null, under, hash: location.hash, overview: !!document.getElementById("pf-overview"), qty: document.getElementById("pf-t-qty")?.innerText ?? null };
     });
+    // What the frame shows of the page: from V, the foot of the book's row of views (.pfp-views is sticky at the frame's
+    // top, so what stands above its foot is covered or scrolled away), to B, the bar's top. An element is WHOLE IN VIEW
+    // when its box lies between V and B (0.5 px) and inside the screen's width and the point at its middle is its own
+    // (nothing drawn over it). `bring`: each element is first brought to the frame's middle, as a reader scrolls to it;
+    // a reader's finger moves the frame up and down only, so an element that scrollIntoView reached by moving a box
+    // around it or the window sideways (`side`: a card that clips its content does move so) is not in view, and the
+    // boxes are put back before the next is brought.
+    const TITLE = ".mp-sec:has(#pf-ticket) > h2", SIDES = [1, 2, 3, 4].map((k) => `#pf-t-sides > button:nth-of-type(${k})`);
+    const CONTROLS = ["#pf-t-symbol", "#pf-t-look", ...SIDES, "#pf-t-by", "#pf-t-value", "#pf-t-send"];
+    const view = (p, sels, bring = false) => p.evaluate(async ([sels, bring]) => {
+      const s = document.getElementById("pscroll"), row = document.querySelector(".pfp-views"), n = document.getElementById("pnav"), out = [];
+      for (const sel of sels) {
+        const e = document.querySelector(sel);
+        if (!e) { out.push({ sel, missing: true, whole: false }); continue; }
+        if (bring) { e.scrollIntoView({ block: "center" }); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); }
+        const V = Math.max(s.getBoundingClientRect().top, row ? row.getBoundingClientRect().bottom : 0), B = n.getBoundingClientRect().top, r = e.getBoundingClientRect();
+        const at = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2), own = !!at && (at === e || e.contains(at));
+        const moved = []; for (let a = e.parentElement; a; a = a.parentElement) if (a.scrollLeft) moved.push(a);
+        const side = moved.reduce((n, a) => n + Math.abs(a.scrollLeft), Math.abs(window.scrollX));
+        out.push({ sel, top: r.top, bottom: r.bottom, left: r.left, right: r.right, V, B, own, side, over: own ? "" : at ? at.tagName + (at.id ? "#" + at.id : "") + (at.className ? "." + at.className : "") : "none", text: (e.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, 60),
+          whole: r.top >= V - 0.5 && r.bottom <= B + 0.5 && r.left >= 0 && r.right <= innerWidth && own && side === 0 });
+        if (side) { for (const a of moved) a.scrollLeft = 0; window.scrollTo(0, window.scrollY); }
+      }
+      return out;
+    }, [sels, bring]);
+    const span = (v) => (v.missing ? "not drawn" : `${Math.round(v.top)}-${Math.round(v.bottom)}`);
+    // The ticket's lines of words (the name's, the result's, the START sentence, the note): each one's own width against
+    // its box's (cut where its content is more than 1 px wider), its box against the screen's width, and its height
+    // against the frame's room, B less the frame's top and the row of views' height: a line taller than that could
+    // not be read in one piece. With them the ticket's section, the START sentence's words and its number of lines.
+    const lines = (p) => p.evaluate(() => {
+      const s = document.getElementById("pscroll").getBoundingClientRect(), row = document.querySelector(".pfp-views").getBoundingClientRect(), B = document.getElementById("pnav").getBoundingClientRect().top, room = B - s.top - row.height;
+      const sec = document.getElementById("pf-ticket")?.closest(".mp-sec")?.getBoundingClientRect(), f = document.getElementById("pf-t-fill");
+      const rows = (e) => { const g = document.createRange(); g.selectNodeContents(e); return new Set([...g.getClientRects()].filter((q) => q.width > 0).map((q) => Math.round(q.top))).size; };
+      return { room, rowH: row.height, iw: innerWidth, secH: sec ? sec.height : null, fill: f ? { text: f.textContent, lines: rows(f), warn: f.classList.contains("warn") } : null,
+        of: ["pf-t-name", "pf-t-result", "pf-t-fill", "pf-t-note"].map((id) => { const e = document.getElementById(id); if (!e) return { id, missing: true, ok: false }; const r = e.getBoundingClientRect();
+          return { id, sw: e.scrollWidth, cw: e.clientWidth, left: r.left, right: r.right, h: r.height, ok: e.scrollWidth <= e.clientWidth + 1 && r.left >= 0 && r.right <= innerWidth && r.height > 0 && r.height <= room }; }) };
+    });
+    const tall = (l) => l.of.map((x) => `${x.id.slice(5)} ${x.missing ? "not drawn" : Math.round(x.h)}`).join(", ");
+    // The ticket's section brought to the room's top (its top on V), or as near as the frame scrolls.
+    const toTop = (p) => p.evaluate(() => new Promise((res) => {
+      const s = document.getElementById("pscroll"), sec = document.getElementById("pf-ticket").closest(".mp-sec"), row = document.querySelector(".pfp-views").getBoundingClientRect();
+      s.scrollTop += sec.getBoundingClientRect().top - (s.getBoundingClientRect().top + row.height);
+      requestAnimationFrame(() => requestAnimationFrame(() => res(s.scrollTop)));
+    }));
     const { ctx, p, errs } = await open(b, { hash: `portfolio/${ID(1)}`, sel: "#pf-overview #pf-book", ls: PREVIEW });
     // Overview a little scrolled, Buy / Sell still in view: Back must find it there
     await scrollFrame(p, 150); await frames(p); const o0 = await state(p);
     await p.locator("#pf-buysell").click(); await p.waitForSelector("#pf-ticket", { timeout: 15000 }); await p.waitForTimeout(400);
     const s1 = await state(p), t1 = await tk(p);
     ck(`Overview at ${Math.round(o0.top)} › Buy / Sell: the ticket opens as a page of the book at the frame's top (${s1.top}; ${t1.hash}), Overview gone, the bar ${Math.round(s1.bar.top)}-${Math.round(s1.bar.bottom)} on the foot`, o0.top === 150 && t1.open && !t1.overview && t1.hash === `#portfolio/${ID(1)}/ticket` && s1.top === 0 && framed(s1), { o0, s1, t1 });
+    // as it opens, before any scroll: the ticket's head is on the screen (its title and the box a name is typed into)
+    const [h1, n1] = await view(p, [TITLE, "#pf-t-symbol"]);
+    ck(`the ticket as it opens, the frame at ${s1.top}: its title "${h1.text}" (${span(h1)}) and the name box (${span(n1)}) are whole in view between the row of views' foot ${Math.round(h1.V)} and the bar's top ${Math.round(h1.B)}, each one's middle its own`, s1.top === 0 && h1.whole && n1.whole, { h1, n1 });
     await p.locator("#pf-t-symbol").click(); await p.keyboard.type("7203.T"); await p.keyboard.press("Enter");
     await p.waitForSelector('.pf-ticket-form[data-asked="7203.T"]', { timeout: 15000 }); await p.waitForTimeout(250);
     const s2 = await state(p), t2 = await tk(p);
@@ -470,8 +526,31 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     ck(`the name typed into its box and looked up (focus ${t2.focus}, the box ${Math.round(t2.fbox?.top)}-${Math.round(t2.fbox?.bottom)}), then sized by shares in the size box (focus ${t3.focus}, ${Math.round(t3.fbox?.top)}-${Math.round(t3.fbox?.bottom)}): "${t3.qty}"; each box in view above the bar, the document at ${s3.winY}`,
       t2.focus === "pf-t-symbol" && t2.fbox.top >= s2.sTop && t2.fbox.bottom <= s2.bar.top && t3.focus === "pf-t-value" && t3.fbox.top >= s3.sTop && t3.fbox.bottom <= s3.bar.top && t3.qty === "→ Buy 1,000 shares (100-share lots)" && framed(s2) && framed(s3), { s2, t2, s3, t3 });
     ck(`with the ticket longer than the frame (its section ${Math.round(t3.sec.top)}-${Math.round(t3.sec.bottom)}): nothing of it is drawn under the bar (${t3.under.length} of 15 points at the bar's place outside it)`, t3.sec.bottom > s3.bar.top && t3.under.length === 0, t3.under);
-    await scrollFrame(p, "end"); await frames(p); const s4 = await state(p), t4 = await tk(p);
-    ck(`the frame at its end (${Math.round(s4.top)} of ${s4.max}): the whole ticket ${Math.round(t4.sec.top)}-${Math.round(t4.sec.bottom)} above the bar's top ${Math.round(s4.bar.top)}, the footer ${Math.round(s4.foot.top)}-${Math.round(s4.foot.bottom)} under it, the bar on the foot`, near(s4.top, s4.max, 1) && t4.sec.top >= s4.sTop - 0.5 && t4.sec.bottom <= s4.bar.top && s4.foot.bottom <= s4.bar.top + 0.5 && t4.under.length === 0 && framed(s4), { s4, t4 });
+    // its lines of words, the START sentence among them (the suite's clock is 00:10 in Tokyo: the market is shut, and the
+    // sentence says from when an order can start to fill): none cut, none wider than the screen or taller than the room
+    const l3 = await lines(p);
+    ck(`no line of the ticket is cut, wider than the screen (${l3.iw}) or taller than the frame's room (${Math.round(l3.room)} px under the row of views): heights ${tall(l3)}; START says "${l3.fill?.text}" on ${l3.fill?.lines} lines`,
+      l3.of.every((x) => x.ok) && /^Tokyo is closed: from Tue 24 Nov's opening auction, 09:00 JST · /.test(l3.fill?.text ?? "") && l3.fill.warn && l3.fill.lines >= 2, l3);
+    await scrollFrame(p, "end"); await frames(p); const s4 = await state(p), t4 = await tk(p), [send4, fill4] = await view(p, ["#pf-t-send", "#pf-t-fill"]);
+    // The frame's end. Not asked here since 30 Nov 2026: the ticket's top in view (`t4.sec.top >= s4.sTop - 0.5`, the
+    // header says why); the ticket starts where its length and the footer's leave it, and the words say where.
+    ck(`the frame at its end (${Math.round(s4.top)} of ${s4.max}): the ticket (from ${Math.round(t4.sec.top)}) ends at ${Math.round(t4.sec.bottom)}, above the bar's top ${Math.round(s4.bar.top)}; the footer ${Math.round(s4.foot.top)}-${Math.round(s4.foot.bottom)} after it, whole above the bar; nothing drawn at the bar's place (${t4.under.length} of 15 points outside it), the bar on the foot`,
+      near(s4.top, s4.max, 1) && t4.sec.bottom <= s4.bar.top && s4.foot.top >= t4.sec.bottom - 0.5 && s4.foot.bottom <= s4.bar.top + 0.5 && t4.under.length === 0 && framed(s4), { s4, t4 });
+    // what is read last and the button then pressed, on the screen together
+    ck(`at the frame's end the START sentence (${span(fill4)}) and Send (${span(send4)}) are whole in view at once, between the row of views' foot ${Math.round(send4.V)} and the bar's top ${Math.round(send4.B)}, each one's middle its own`, near(s4.top, s4.max, 1) && fill4.whole && send4.whole, { fill4, send4 });
+    // every control, brought to the frame's middle as a reader scrolls to it, is whole in view above the bar
+    const c4 = await view(p, CONTROLS, true), s4c = await state(p);
+    ck(`each control brought to the frame's middle is whole in view under the row of views and above the bar (${c4.filter((x) => x.whole).length} of ${c4.length}: the name box ${span(c4[0])}, Look up ${span(c4[1])}, ${c4.slice(2, 6).map((x) => `${x.text} ${span(x)}`).join(", ")}, the size's menu ${span(c4[6])} and box ${span(c4[7])}, Send ${span(c4[8])})`,
+      c4.length === 9 && c4.every((x) => x.whole) && framed(s4c), { c4, s4c });
+    // the ticket in one view: while its section is no taller than the room, it is whole between V and B with its top
+    // brought to the row of views' foot, its title and Send not covered; a longer ticket is read by scrolling
+    const one = l3.secH <= l3.room;
+    if (one) await toTop(p);
+    const t4o = await tk(p), [h4, send4o] = await view(p, [TITLE, "#pf-t-send"]);
+    ck(one ? `the ticket (${Math.round(l3.secH)} px) is no taller than the frame's room (${Math.round(l3.room)} px): with its top brought under the row of views it is whole in one view (${Math.round(t4o.sec.top)}-${Math.round(t4o.sec.bottom)} between ${Math.round(h4.V)} and ${Math.round(h4.B)}), its title (${span(h4)}) and Send (${span(send4o)}) with their middles their own, nothing at the bar's place`
+      : `the ticket (${Math.round(l3.secH)} px) is taller than the frame's room (${Math.round(l3.room)} px): it is read by scrolling, and its top is not asked for with its foot`,
+      !one || (t4o.sec.top >= h4.V - 0.5 && t4o.sec.bottom <= h4.B + 0.5 && h4.whole && send4o.whole && t4o.under.length === 0), { l3, t4o, h4, send4o });
+    await scrollFrame(p, "end"); await frames(p);
     // closed: on a phone the ticket takes Overview's place, so Overview in the view row (sticky at the frame's top) closes it
     await p.locator('.pfp-views a[href$="' + ID(1) + '"]').click(); await p.waitForSelector("#pf-overview", { timeout: 15000 }); await p.waitForTimeout(500);
     const s5 = await state(p), t5 = await tk(p);
@@ -494,6 +573,19 @@ const scrollFrame = (p, y) => p.evaluate((y) => { const s = document.getElementB
     ck(`an iPhone SE's screen: the size box first below the bar's top (${Math.round(below.top)} against ${Math.round(below.bar)}), then typed into in view above it (${Math.round(f1.fbox?.top)}-${Math.round(f1.fbox?.bottom)}, the bar ${Math.round(e1.bar.top)}-${Math.round(e1.bar.bottom)}): "${f1.qty}"`,
       below.top > below.bar && f1.focus === "pf-t-value" && f1.fbox.top >= e1.sTop && f1.fbox.bottom <= e1.bar.top && f1.qty === "→ Buy 200 shares (100-share lots)" && f1.under.length === 0 && framed(e1) && !se.errs.length, { below, e1, f1, errs: se.errs });
     await se.ctx.close();
+    // a 320-px phone (320 x 568) in Tokyo's last minutes (Tue 24 Nov, 15:25 JST), where START says its longest
+    // sentence: the lines, the bar's place at the frame's top and at its end, the controls and Send
+    const LONG = "After 15:24 JST Tokyo's one-minute bars showed no volume on the days read (Yahoo Finance, unofficial), and the exchange's rule for the minutes before its 15:30 closing auction has not been read: whether an order can start to fill today is not known.";
+    const sm = await open(b, { hash: `portfolio/${ID(1)}/ticket?s=7203.T&side=buy`, sel: '.pf-ticket-form[data-asked="7203.T"]', ls: PREVIEW, vp: { width: 320, height: 568 }, now: "2026-11-24T06:25:00Z" });
+    await sm.p.selectOption("#pf-t-by", "shares"); await sm.p.locator("#pf-t-value").click(); await sm.p.keyboard.type("1050"); await sm.p.waitForTimeout(300);
+    await scrollFrame(sm.p, 0); await frames(sm.p); const m0 = await state(sm.p), u0 = await tk(sm.p), lm = await lines(sm.p);
+    await scrollFrame(sm.p, "end"); await frames(sm.p); const m1 = await state(sm.p), u1 = await tk(sm.p), [sendm, fillm] = await view(sm.p, ["#pf-t-send", "#pf-t-fill"]);
+    ck(`a 320-px phone at 15:25 in Tokyo, START's longest sentence (${lm.fill?.text.length} letters on ${lm.fill?.lines} lines): no line of the ticket is cut, wider than the screen (${lm.iw}) or taller than the frame's room (${Math.round(lm.room)} px): heights ${tall(lm)}; nothing drawn at the bar's place at the frame's top or at its end (${u0.under.length} and ${u1.under.length} of 15 points outside it)`,
+      lm.iw === 320 && lm.fill?.text === LONG && lm.fill.warn && lm.of.every((x) => x.ok) && u0.under.length === 0 && u1.under.length === 0 && m0.top === 0 && near(m1.top, m1.max, 1) && framed(m0) && framed(m1), { lm, u0, u1, m0, m1 });
+    const cm = await view(sm.p, CONTROLS, true), m2 = await state(sm.p);
+    ck(`there the ticket (${Math.round(lm.secH)} px in a room of ${Math.round(lm.room)}) is read by scrolling: at the frame's end it ends at ${Math.round(u1.sec.bottom)}, the footer ${Math.round(m1.foot.top)}-${Math.round(m1.foot.bottom)} after it, above the bar's top ${Math.round(m1.bar.top)}, with Send (${span(sendm)}) whole in view (the sentence ${span(fillm)}, the row of views' foot ${Math.round(sendm.V)}); each control brought to the frame's middle is whole in view (${cm.filter((x) => x.whole).length} of ${cm.length})`,
+      u1.sec.bottom <= m1.bar.top && m1.foot.top >= u1.sec.bottom - 0.5 && m1.foot.bottom <= m1.bar.top + 0.5 && sendm.whole && cm.length === 9 && cm.every((x) => x.whole) && framed(m2) && !sm.errs.length, { u1, m1, sendm, fillm, cm, errs: sm.errs });
+    await sm.ctx.close();
   }
 
   console.log("\n[8] two sheets open at once, closed in the order they opened (by script: no reader's path to it is known)");

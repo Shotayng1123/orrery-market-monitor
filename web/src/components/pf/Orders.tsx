@@ -10,15 +10,19 @@
 // When a row leaves WORKING ORDERS the next one moves to its place, under the pointer or the finger that has just
 // pressed CANCEL there: every CANCEL is pressed in for a little over a second from a cancel's answer and from each change
 // of the rows drawn, so that a second press at the same place cancels nothing (P22-1 of the checks of 30 Nov 2026).
+// A working order whose market is shut is not a bare "working" (P-2.3a, 30 Nov 2026): over the lists, one line for each
+// market that has working orders and is not in a session, in the sentence the ticket says ("Tokyo is closed (holiday):
+// from Tue 24 Nov's opening auction, 09:00 JST"), and the same sentence on the order's own page. The server makes the
+// sentence at each read; a server of before sends none.
 import { useEffect, useState, type ReactNode } from "react";
 import { Panel } from "../Panel";
 import { Section } from "../PhoneKit";
 import { Drawer, flash, href, Muted } from "./shared";
 import { grp, money, priceWords } from "./Ticket";
-import { failureWords, noTicketRoute, PfError, pfOrder, pfOrderCancel, serverWords, useRead, type OrderAnswer, type OrdersAnswer } from "../../lib/pf";
+import { failureWords, noTicketRoute, PfError, pfOrder, pfOrderCancel, serverWords, useRead, waitsFor, type OrderAnswer, type OrdersAnswer } from "../../lib/pf";
 import { useNet } from "../../lib/net";
 import { ageWords, enteredWords, orderWords, sharesWords, SIDE_WORD, type SizeBy } from "../../lib/pf/size.ts";
-import { stampBoth, stampSgt } from "../../lib/pf/calendar.ts";
+import { stampBoth, stampSgt, VENUE_NAME, type Venue } from "../../lib/pf/calendar.ts";
 import { ORDERS_NOT_ON_SERVER, ORDERS_NOTE } from "../../lib/pf/words.ts";
 import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { fmtStamp } from "../../lib/time";
@@ -75,6 +79,7 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
     return (
       <div className={phone ? "pfp-lines pf-o" : "pf-t-lines pf-o"}>
         <div id="pf-o-states">{ready.data!.events.map((e, i) => <div key={i}>{EVENT[e.kind] ?? e.kind} {stampBoth(e.at, o1.venue)} · by {e.by === "account" ? "you" : e.by}</div>)}</div>
+        {waitsFor(o1, ready.data!.markets) && <div className="warn" id="pf-o-fill">{waitsFor(o1, ready.data!.markets)}</div>}
         <div id="pf-o-size">entered as "{entered(o1)}"{came} · rounded to {sharesWords(o1.qty)}{o1.lot > 1 ? ` (${grp(o1.lot)}-share lots)` : ""} · {s.leftShares != null ? `${sharesWords(s.leftShares)} not placed` : s.leftLocal != null ? `${money(o1.ccy, s.leftLocal)} not placed` : "not placed: –"}</div>
         <div id="pf-o-price">sizing price {priceWords(o1.ccy, o1.price.price)} {o1.ccy} · {stampSgt(o1.price.at)} · {ageWords(ageAt)} old at acceptance · {o1.price.source}{o1.price.tooOld ? " · too old to size an amount on: sized by shares" : ""}</div>
         {o1.fx && <div id="pf-o-fx">USD/JPY {o1.fx.rate.toFixed(3)} · {stampSgt(o1.fx.at)} · {o1.fx.source}</div>}
@@ -87,8 +92,11 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
 
   // ---- the lists ----
   const d = list.data, rows = d?.orders ?? [], working = rows.filter((o) => o.state === "working");
+  // each market with working orders that is not in a session: how many wait, and for what
+  const waiting = (["TSE", "NYSE"] as Venue[]).map((v) => { const of = working.filter((o) => o.venue === v); return { v, k: of.length, words: of.length ? waitsFor(of[0], d?.markets) : null }; }).filter((x) => x.words);
   const lines: ReactNode = (
     <>
+      {waiting.length > 0 && <div className="pf-msg pf-orders-markets" id="pf-orders-markets">{waiting.map((x) => <div key={x.v} data-venue={x.v}>{x.k} working {x.k === 1 ? "order" : "orders"} in {VENUE_NAME[x.v]} · {x.words}</div>)}</div>}
       {list.keptAt != null && <p className="pf-mut pf-kept" id="pf-orders-kept">Offline: what this device last read, as of {fmtStamp(new Date(list.keptAt))}. A cancel needs the server.</p>}
       {(msg || (net.offline && working.length > 0)) && <p className="pf-msg" id="pf-orders-msg" role="status">{msg ?? CANCEL_OFFLINE}</p>}
     </>

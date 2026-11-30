@@ -64,3 +64,9 @@ export const placedBefore = (order: string): string => `an earlier press of this
  *  read in pages (the engineer's number, for the PMs to accept, as R-50's). */
 export const ORDERS_MAX = 500;
 export const ORDERS_FULL = "this portfolio holds 500 orders, the most one may hold until its log is read in pages: every order is kept, so no further order can be placed";
+// ---- when an order can start to fill (P-2.3a, 30 Nov 2026) ----
+/** The ticket's words where its server sends no such line yet (a page newer than its server). */
+export const FILL_NOT_ON_SERVER = "When an order can start to fill is not on the Monitor's server yet: it comes with the server's next update.";
+/** What a route answers for anything that is not a store's refusal (P22-F2b): fixed words, never a thrown error's own
+ *  message, which may carry what the page must not see (a request's address, a private table's name). */
+export const SERVER_FAULT = "the Monitor's server met an error of its own and could not answer";

@@ -175,7 +175,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,728 checks in 58 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,798 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -209,9 +209,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   sheet holds the page still and
   closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
   has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
-  order ticket, opened from a book, typed into and sized by shares (on an iPhone
-  SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
-  nothing of it under the bar, and closes by Overview and by Back, the page is in the frame before the server has
+  order ticket, opened from a book with its title and name box in view, typed into and sized by shares (on an iPhone
+  SE's screen too, its size box below the fold typed into above the bar), has no line cut, wider than the screen or
+  taller than the frame's room and nothing of it under the bar, ends above the bar at the frame's end with the footer
+  after it and Send and the START sentence on the screen together, can be put whole in one view while it is no taller
+  than the room under the book's row of views (its top is not asked for at the frame's end: with the START row the
+  ticket and what stands under it need 809 px of a 393 x 852 screen's 793-px frame on whole-px letters while Tokyo is
+  shut overnight, 792 px as installed), has every control brought whole into
+  view above the bar, on a 320-px phone with START's longest sentence too, and closes by Overview and by Back, the
+  page is in the frame before the server has
   said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
   screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
   MARKETS opened at the screen's lower edge, its tile wholly under the frame's foot, is drawn without being scrolled
@@ -318,8 +324,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   with every face swapped for the generic monospace). A forced monospace alone widens next to nothing on a
   computer: IBM Plex Mono's letters are 0.600 of their size wide, DejaVu Sans Mono's 0.602, Liberation Mono's 0.600.
   The **paper portfolio** (P-1, on the development servers, where it is drawn switched on unless `om_paper` says
-  otherwise) has ten suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
-  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview`, `pf-ticket` and `pf-orders`), and the one-screen header's three (`header`, `header-sizes`,
+  otherwise) has eleven suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
+  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview`, `pf-ticket`, `pf-orders` and `pf-sessions`), and the one-screen header's three (`header`, `header-sizes`,
   `header-wide`) count six tabs and seven.
   `portfolio` (a computer): the seventh tab at six sizes with the header as tall as with six tabs, in the machine's
   fonts and in a wide one; key 7; with no book,
@@ -415,6 +421,23 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   that answers at once and 600 ms after with one that answers after 300 ms, finds the next order's CANCEL pressed in
   and cancels nothing: every CANCEL stays pressed in for a little over a second after a row leaves WORKING ORDERS
   (measured, a second or more), and after that a press there cancels the order standing there and no other.
+  `pf-sessions` (P-2.3a, 30 Nov 2026, the stand-in preview account): the ticket's START line for a Tokyo name
+  (7203.T) and a New York name (NVDA) with the page's clock set in and out of each session: Tokyo open, its lunch
+  break ("Tokyo is in its lunch break: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31
+  bar, not on the 12:30 bar"), its afternoon, its last minutes (what is not known, in words), New York open, a weekend,
+  Tokyo's holiday of Mon 23 Nov 2026 ("Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST · an
+  order can start to fill on the bar after the session's first (which minute that is is not known)"), the eve of
+  Thanksgiving, and New York's half day of Fri 27 Nov 2026 in
+  session and after its 13:00 ET close; in the warning colour whenever the market is not in a session, SEND still to
+  be pressed, nothing cut. An order sent on Tokyo's holiday says the ticket's sentence when it is accepted, over the
+  lists of ORDERS (one line for each market with a working order) and on its own page; cancelled, its line goes; an
+  order sent in a session has none. A SEND whose answer is lost and is pressed again shows the one order accepted, with
+  the same sentence; an order accepted at 12:29:30 JST, in Tokyo's lunch break, says what it waits for until 12:30 and
+  no longer in the first seconds after it, when the ticket's own line reads "from the next 1-minute bar" (a computer
+  and an iPhone 13: the two findings of this step's checks of 30 Nov 2026). A stand-in server of before this step: the
+  ticket says the line is not on the
+  server yet, SEND still places, ORDERS reads as before; one of before orders draws no such row. On a computer at C1
+  and XL, on an iPhone 13 and an SE, once with a wide font: no sideways scroll, the preview line first.
   `source-lines` (round 3b, the designer's B.0.3 and B.1): every panel head's source line drawn whole or in its short
   form, never cut, at six windows and in a wider face, also as the window is resized; "personal use" whole, opening
   Help at its paragraph (in FULL too), and on a phone a space on each side of its dot; JPX's calendar named with
@@ -454,13 +477,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,728 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1 and P-2.2 together is not timed in one run: GitHub runs every suite in both placements (since
-  slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
-  `phone-frame` takes 184 to 195 s since it goes Back and Forward between tabs (150 to 154 s as every account's
+  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,798 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2 and P-2.3a together is not timed in one run: GitHub runs every suite in both placements
+  (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
+  `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
+  machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
+  since it goes Back and Forward between tabs (150 to 154 s as every account's
   frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
-  88 s as slice 11's new suite, before it opened the frame for both kinds of account), and P-2.2's, `pf-orders`, 70
-  to 73 s; the whole run of P-2.1's 55 suites and 3,319 checks,
+  88 s as slice 11's new suite, before it opened the frame for both kinds of account), P-2.2's, `pf-orders`, 70 to
+  73 s, and P-2.3a's, `pf-sessions`, 136 to 138 s; the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
@@ -555,7 +580,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   no workflow, job or function naming a private table; both switches off; the "personal use" paragraph's words; and,
   section [AT], P-2.2's orders: the routes over a store with a counting quote reader, a ticket's request id, the print
   an order is sized on at acceptance, what is refused, Cancel, another account, the cap, the door for the three new
-  routes, the orders' migration as text and the walls' look after it), the fixes after
+  routes, the orders' migration as text and the walls' look after it; and, section [AU], P-2.3a's sessions: when an
+  order can start to fill in and out of each of Tokyo's and New York's sessions, on a weekend, a holiday and each early
+  close of NYSE's table (none on 24 Dec 2027), on the days New York's clock changes, at the year's end, with what is not
+  known said in words; the routes' answers; and a thrown error's own message never answered), the fixes after
   the checks of round 3b (section [AG]: which closes the table's last session takes, whatever order the stored
   closes come back in and however many rows an answer is cut at; a table kept on a device and read long after its
   answer; the week's first hours on a Monday; a results date that is past), the feed's health in the week's first
@@ -1060,12 +1088,13 @@ relative-return starts that are named and not offered yet, the two targets (cash
 with what they mean together, the ladder and its three bases, a book's Overview and Settings with a reason asked for
 every change and a history that is only ever added to, notes of up to 2,000 characters, and delete after typing the
 name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out an order's size, and since P-2.2 (24
-Nov 2026) its SEND places a paper order, which ORDERS lists as working and can cancel (both below). Nothing fills, and
+Nov 2026) its SEND places a paper order, which ORDERS lists as working and can cancel (both below). Since P-2.3a (30
+Nov 2026) the ticket says when an order can start to fill, and so does ORDERS while its market is shut. Nothing fills, and
 there is no NAV and no limit at work yet: the book's page says so in one line.
 
 - **Where the rules live.** `supabase/functions/_shared/pf/` is the engine: the five starts' defaults, ranges,
   reasons and whose each is (`presets.ts`), the form's rules and refusals (`form.ts`), the targets' arithmetic and the
-  ladder's words (`targets.ts`), the next session and the targets' window (`calendar.ts`), what a screen reads from the
+  ladder's words (`targets.ts`), the next session, the targets' window and when an order can start to fill (`calendar.ts`), what a screen reads from the
   stored rows (`view.ts`), and the routes over a store (`route.ts`). Pure TypeScript: no database, no clock of its
   own, no package. The server runs it over the database's functions (`_shared/pfstore.ts`); the page has a copy
   (`web/src/lib/pf/`, written by `node tools/sync-pf.cjs`) so the form on screen and the server refuse by the same
@@ -1142,6 +1171,36 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   cancelled; fills on the market's own one-minute bars, the columns they bring, amending an order and the log's CSV
   come with later steps. A book holds at most 500 orders until the log is read in pages (the engineer's number). The
   pre-trade checks are not built: an order in the opposite direction of a working one is accepted.
+- **When an order can start to fill** (P-2.3a, 30 Nov 2026; `calendar.ts` `fillFrom`; no migration). Under the ticket's
+  size, START says it in one sentence the server makes at each read: "from the next 1-minute bar" in a session; "Tokyo
+  is in its lunch break: from the afternoon session, 12:30 JST · an order can start to fill on the 12:31 bar, not on
+  the 12:30 bar"; "Tokyo is closed (holiday): from Tue 24 Nov's opening auction, 09:00 JST · an order can start to fill
+  on the bar after the session's first (which minute that is is not known)" (a weekend and a plain close likewise); on
+  New York's half days "from the next 1-minute bar · New York closes early today, 13:00 ET (half day)" and, after 13:00
+  ET, "New York is closed (early close, 13:00 ET): from Mon 30 Nov's opening auction, 09:30 ET". Outside a session the
+  sentence is in the warning colour and SEND can still be pressed. An order accepted while its market is shut repeats
+  the sentence under "Accepted … · working", also when SEND is pressed a second time or again after a lost answer, and
+  until the moment the sentence names: the ticket is drawn again then, and the sentence goes; ORDERS has one line over
+  its lists for each market with a working order that is not in a session ("1 working order in Tokyo · Tokyo is closed
+  (holiday): …"), and the order's own page the same sentence. Each time has its source: Tokyo's 09:00–11:30 and
+  12:30–15:30 JST from JPX's page, New York's 13:00 ET early closes from NYSE's table for 2026–2028 (27 Nov and 24 Dec
+  2026, 26 Nov 2027, 3 Jul and 24 Nov 2028; none on 24 Dec 2027, a holiday), both read by the probe `pf_rules` on 20
+  Nov 2026; New York's 09:30–16:00 ET is the session Yahoo Finance's own bars declare; holidays are the rows of
+  `sessions_cal`. In Tokyo an order that takes part fills on no first bar of a session and starts on the next (the PMs'
+  rule of 21 Nov 2026: the 12:30 bar holds the lunch break's auction, five times the next ten bars or more on 19, 19,
+  19 and 15 of the 19 sessions the probe `pf_yahoo_hist` read for four names, so an order resting over the break fills
+  from 12:31); the plan has no such rule for New York. **What is not known is said, never dated**: which minute the bar
+  after Tokyo's first is at an open (the first one-minute bar read was stamped 09:00, with volume 0, on 16 Nov and in
+  the session of 24 Nov 2026, and 09:05 on 17 to 20 Nov), so that sentence names no minute; from 15:24 JST, since
+  Tokyo's one-minute bars showed no volume after 15:24 on the days read and JPX's rule for the minutes before its 15:30
+  closing auction has not been read; for any day after the holiday rows end (31 Dec 2027: "The holiday calendar is not
+  held for 2028: when an order can start to fill is not known."); and when the rows cannot be read. The order type is
+  the one that exists, an order that takes part in the market's one-minute bars; Limit, At the open and At the close,
+  with the auctions' cut-offs, are the next step (P-2.3b). Nothing fills yet. A server of before this step sends no
+  such sentence: the ticket then says "When an order can start to fill is not on the Monitor's server yet: it comes
+  with the server's next update.", and ORDERS reads "working" as before. Since this step a route that fails for a
+  reason of the server's own answers fixed words ("the Monitor's server met an error of its own and could not answer"),
+  never the failure's own message (P22-F2b).
 - **Notes held.** A book holds at most 500 notes (a removed one counts); from 450 a line under the box says how many
   are left ("50 notes left: every note is kept"). Raising the bound waits for the notes to be read in pages (PM A asks
   for 5,000, PM B for 2,500).
@@ -1161,7 +1220,7 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   `om_mock_pf_delay` = `400` (every write answered after that many milliseconds), `om_mock_pf_off` = `1` (the stand-in
   server's paper switch off: every route answers "Paper portfolios are not available yet."), `om_mock_pf_ticket` = `0`
   (a stand-in server of before the order ticket), `om_mock_pf_orders` = `0` (one of before orders: no SEND, ORDERS says
-  where it stands). The stand-in books start with no order. The ticket's prices there are made up, timed by the page's clock as
+  where it stands), `om_mock_pf_fill` = `0` (one of before P-2.3a: no answer says when an order can start to fill). The stand-in books start with no order. The ticket's prices there are made up, timed by the page's clock as
   the feed would time them (7203.T at 2,987, NVDA at 187.30; 9984.T's feed stopped; USD/JPY 158.4). With
   `om_mock_now` = `2026-12-15T02:00:00Z` the targets' window is open. `om_paper = "0"` shows the local copy as the
   published page is today for an account outside the preview list, with six tabs; `om_paper = "preview"` as it is for
