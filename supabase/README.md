@@ -690,18 +690,24 @@ tables, and the orders' two.
   A run of the engine is one the database woke (PM A's ruling A12, (a2)), because the server's key is held by GitHub
   runners too: `monitor_pf_wake()`, which no API role may call (the server's own included; W2's schedule is to call it
   from pg_cron), makes a token, keeps only its sha256 in `pf_engine_beat`, and posts to `daily?job=pf_fills` with the
-  cron secret, as `monitor_call` does, and the token in the header `x-pf-run`. `pf_engine_claim` takes the job only
-  with a token whose hash is the last wake's, under four minutes old and not yet spent, and spends it; `pf_fill_work`,
-  `pf_order_hold`, `pf_engine_mark` and `pf_fill_book` answer only for a run that holds a fresh claim. Without one
-  (no token, another's, a stale or spent one, or one after the run's end) each refuses in the same words, writes no
-  row and hands back no book; `_shared/pfstore.ts` makes no call at all without a token. pg_net keeps a request's
-  headers in `net.http_request_queue` until it is sent, so the file first checks that anon, authenticated and the
-  server's role hold no SELECT on that table or any of its columns, and stops whole if one does, or if pg_net's
-  schema is there without that table. Whether the server's role can read that table on the hosted database has not
-  been measured here (no local pg_net); the file's own check stands for it at the deploy. `pf_engine_beat` holds one
-  row per job: when its last run ended and whether ok, the hash of the last wake's token until a claim spends it, the
-  hash of the claim of the run that holds the job, and per name the mark of the bars worked; no account, no
-  portfolio, no order and no token. The door is five functions, which the server's role may call and nobody else:
+  cron secret, as `monitor_call` does, and the token in the header `x-pf-run`. The wake posts only to the address its
+  owner set by hand with `monitor_pf_wake_to(url)` (an `https://<host>/functions/v1` address, kept in
+  `monitor_pf_wake_address`), never to the schedules' `functions_url`, which the server's role may rewrite through
+  `monitor_install_cron`; no API role may call `monitor_pf_wake_to` or holds anything on that table, and without an
+  address the wake fails and posts nothing (run it from the SQL editor,
+  `select monitor_pf_wake_to('https://<ref>.supabase.co/functions/v1');`, before W2's schedule calls the wake).
+  `pf_engine_claim` takes the job only with a token whose hash is the last wake's, under four minutes old and not yet
+  spent, and spends it; `pf_fill_work`, `pf_order_hold`, `pf_engine_mark` and `pf_fill_book` answer only for a run
+  that holds a fresh claim. Without one (no token, another's, a stale or spent one, or one after the run's end) each
+  refuses in the same words, writes no row and hands back no book; `_shared/pfstore.ts` makes no call at all without a
+  token. pg_net keeps a request's headers in `net.http_request_queue` until it is sent, so the file first checks that
+  anon, authenticated and the server's role hold no SELECT on that table or any of its columns, and stops whole if one
+  does, or if pg_net's schema is there without that table. Whether the server's role can read that table on the hosted
+  database has not been measured here (no local pg_net); the file's own check stands for it at the deploy.
+  `pf_engine_beat` holds one row per job: when its last run ended and whether ok, the hash of the last wake's token
+  until a claim spends it, the hash of the claim of the run that holds the job, and per name the mark of the bars
+  worked; no account, no portfolio, no order and no token. The door is five functions, which the server's role may
+  call and nobody else:
   `pf_fill_work` (every open book's working orders, and its cancelled ones with shares unfilled until 8 days after
   the cancel, so that a bar from before the cancel that is stored late still fills (PM A's A13: the window read's
   reach of 7 days and one more), as accepted, with their shares filled and held reason; each book by its id, never by

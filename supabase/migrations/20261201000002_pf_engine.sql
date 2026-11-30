@@ -28,6 +28,12 @@
 -- or marked less than four minutes ago); otherwise each refuses in the same words ("not a run of the engine"), writes
 -- no row and hands back no book. pf_engine_last takes no run and hands back only when the job last ended and whether
 -- ok. The work names a book by its id, never by its account: pf_order_hold and pf_fill_book find the account inside.
+-- The wake posts only to the address its owner set by hand with monitor_pf_wake_to(url) (an https://<host>/functions/v1
+-- address, kept in monitor_pf_wake_address), never to the schedules' functions_url in Vault: the server's role may call
+-- monitor_install_cron, which rewrites functions_url, so a runner's key could otherwise point the wake, and its token,
+-- at a host of its own (epsilon's check, round 2). No API role may call monitor_pf_wake_to or holds anything on that
+-- table (row level security on, no policy); it is run from the SQL editor, before W2's schedule calls the wake. Without
+-- an address the wake fails and posts nothing, and makes no token.
 -- pg_net keeps a request's headers in net.http_request_queue until it is sent: so that the token cannot be read
 -- there, this file first asserts that anon, authenticated and the server's role hold no SELECT on that table (nor on
 -- any of its columns), and stops whole if one does, or if pg_net's schema is there without that table. Where pg_net is
@@ -63,6 +69,8 @@
 --   pf_engine_last(job): when the job last ended and whether it ended ok; nothing else.
 --   monitor_pf_wake(): the wake above. It stays with its maker, as monitor_call does, and pf_selftest does not count
 --     it (it counts the functions named pf_…).
+--   monitor_pf_wake_to(url): sets the wake's address, by hand; stays with its maker; no API role may call it. Neither it
+--     nor its table (monitor_pf_wake_address, one row) is named pf_…, so pf_selftest counts neither.
 --
 -- THE WALLS. The second wall follows the store as it stands in the database this file is applied to: where the role
 -- the policies bind (monitor_account) owns the store's functions, it is given these five, the engine's read policy on
@@ -108,14 +116,37 @@ alter table pf_engine_beat enable row level security;
 -- ---------- nothing granted to the API's roles ----------
 revoke all on pf_engine_beat from public, anon, authenticated, service_role;
 
+-- ---------- the wake's address: its owner's, by hand; no API role's ----------
+create table if not exists monitor_pf_wake_address (
+  one  boolean primary key default true check (one),
+  url  text not null check (url ~ '^https://[a-z0-9.-]+(:[0-9]{1,5})?/functions/v1$'),
+  at   timestamptz not null default clock_timestamp()
+);
+alter table monitor_pf_wake_address enable row level security;
+revoke all on monitor_pf_wake_address from public, anon, authenticated, service_role;
+
+create or replace function monitor_pf_wake_to(p_url text) returns text
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  if p_url is null or p_url !~ '^https://[a-z0-9.-]+(:[0-9]{1,5})?/functions/v1$' then
+    raise exception 'the engine''s wake posts to https://<host>/functions/v1 only';
+  end if;
+  insert into monitor_pf_wake_address (one, url, at) values (true, p_url, clock_timestamp())
+    on conflict (one) do update set url = excluded.url, at = excluded.at;
+  return 'the engine''s wake posts to ' || p_url;
+end $$;
+revoke all on function monitor_pf_wake_to(text) from public, anon, authenticated, service_role;
+
 -- ---------- the wake: pg_cron's, no API role's ----------
 create or replace function monitor_pf_wake() returns bigint
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare v_run uuid := gen_random_uuid(); base text; secret text; rid bigint;
 begin
-  select decrypted_secret into base   from vault.decrypted_secrets where name = 'functions_url';
+  -- the address its owner set, never Vault's functions_url, which the server's role may rewrite through monitor_install_cron
+  select url into base from monitor_pf_wake_address where one;
+  if base is null then raise exception 'the engine''s wake has no address: its owner sets it with monitor_pf_wake_to(url)'; end if;
   select decrypted_secret into secret from vault.decrypted_secrets where name = 'cron_secret';
-  if base is null or secret is null then raise exception 'the schedules are not installed'; end if;
+  if secret is null then raise exception 'the schedules are not installed'; end if;
   insert into pf_engine_beat (job) values ('pf_fills') on conflict (job) do nothing;
   update pf_engine_beat set woken = sha256(convert_to(v_run::text, 'UTF8')), woken_at = clock_timestamp() where job = 'pf_fills';
   select net.http_post(
