@@ -603,7 +603,10 @@ tables, and the orders' two.
   `pf_daybars_get` (one name's bars from a day on, and the last day held), which the server's role may call and
   nobody else; neither takes an account and no function lists the names held. `_shared/pfstore.ts` is the one file
   that names them; `_shared/pfbars.ts` reads Yahoo Finance's chart with the Monitor's own reader and stores what it
-  read once an order in the name is accepted (the API's own code path, never a GitHub job: the plan's C-1). **The
+  read once an order in the name is accepted (the API's own code path, never a GitHub job: the plan's C-1). It asks
+  the source the same thing for a held name as for any other (ten years of daily bars; at most once per name in ten
+  minutes on an instance, a failed read again no sooner than a minute later), so neither an answer nor the time it
+  takes says which names are held; while the source cannot be read no name has an average. **The
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
   the table gets a policy that lets a row through only inside a transaction in which one of the two functions has
   said so (`monitor.bars`), so `pf_selftest`'s look through the policies alone sees none of the bars; a refusal of

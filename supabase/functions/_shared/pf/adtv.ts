@@ -2,13 +2,14 @@
 // moment are handed in. Every rule here is the plan's settled text (C/portfolio-plan.md, the line beside each); where
 // the plan gives no rule, the case is said in words and no figure is made up.
 //
-// THE AVERAGE (the plan's §2.2 "ADTV for the cap", X-3: l.390, l.1566–1572). Fixed for each session at its start: the
-// mean volume in shares of the 60 sessions of the name's exchange before that session, by the exchange's own calendar
-// (`sessions_cal`, handed in as the holidays). A session the exchange held with zero volume counts 0. A session
-// missing from the feed is left out and counted in `gaps`. With 20 to 59 sessions, the mean of those, with its count;
-// under 20, no order (P-A14; the designer's PF-5 table: "No avg daily volume (60d): fewer than 20 sessions"). The
-// session's own bar is never in it: with 60 sessions of 1.0m shares the average is 1.0m all day, whatever the day's
-// bar has reached; with three of them at zero, 0.95m (l.2319).
+// THE AVERAGE (the plan's §2.2 "ADTV for the cap", X-3: l.390, l.1566–1572). For each session (the plan: "fixed at its
+// start"; NOT KNOWN below says what of that is not enforced yet): the mean volume in shares of the 60 sessions of the
+// name's exchange before that session, by the exchange's own calendar (`sessions_cal`, handed in as the holidays). A
+// session the exchange held with zero volume counts 0. A session missing from the feed is left out and counted in
+// `gaps`. With 20 to 59 sessions, the mean of those, with its count; under 20, no order (P-A14; the designer's PF-5
+// table: "No avg daily volume (60d): fewer than 20 sessions"). The session's own bar is never in it: with 60 sessions
+// of 1.0m shares the average is 1.0m all day, whatever the day's bar has reached; with three of them at zero, 0.95m
+// (l.2319).
 // THE FEED'S NEWEST BAR (V-37, l.1319: "the 60-session average … take[s] trade dates up to the day before the newest;
 // the newest bar's volume counts only once read again"). A read's newest daily bar is not taken; it is taken from a
 // later read that holds a newer bar after it. While a session of the window is still the feed's newest bar it is not
@@ -16,18 +17,27 @@
 // SPLITS (X-6, l.393, l.1753–1758): a bar is stored as fetched and never re-adjusted; a statistic reads the bars
 // through "the splits recorded … after each bar was stored": a bar from before a split's ex-date, stored before the
 // split was recorded, counts × the ratio, from the session of the ex-date on. After a split of one share into ten the
-// next day's average in shares is ten times the day before's (l.2321).
+// next day's average in shares is ten times the day before's (l.2321). A bar stored on or after the ex-date, by the
+// exchange's own day, is never multiplied, whenever the split was recorded: a read made then "arrives split-adjusted"
+// (l.1432, l.1756), so it is in new shares already (the fix of 30 Nov 2026: a split recorded some hours late no longer
+// multiplies twice the bars read on its ex-date).
 // THE RATE (X-4, l.391, l.1545): each order has its own participation rate, 5–20%, default 20%, the maximum.
 // THE PACE: an order fills in one session at most lot_floor(rate × the average) shares (l.1547, the order's own daily
-// cap), so an order of q shares needs at least ceil(q ÷ that) sessions. It is an estimate (E): each later session's
-// average is fixed at its own start, and the caps per bar and per name (P-2.5) can only slow it.
+// cap), so an order of q shares needs at least ceil(q ÷ that) sessions. It is an estimate (E): each later session has
+// its own average, and the caps per bar and per name (P-2.5) can only slow it.
 //
 // NOT KNOWN, and said so where it shows:
 //   – whether a daily bar of a session that has ended may count while it is still the feed's newest bar. V-37 was read
 //     on futures and its row names P-2; the plan gives no test for "settled" for a stock's daily volume, so the newest
 //     bar waits for a later read (before an open and over a weekend the line reads "59 of 60 sessions").
+//     So one session can show two figures, "59 of 60" before its open and "60 sessions" in it: the plan's "fixed at
+//     its start" (X-3) is NOT enforced yet. The figure is worked out at each read and an order keeps the one it was
+//     accepted on. It waits for PM A's ruling on when an ended session's bar may count, before P-2.5 uses it for a cap.
 //   – the splits of a name whose bars are stored: the table of corporate actions (`ca_events`) comes with P-3, so none
-//     is recorded yet and the line says "splits not read yet".
+//     is recorded yet and the line says "splits not read yet": a stored name reads low by the ratio after a split until
+//     then. For P-3: the hour at which the source restates its bars on an ex-date (a bar stored earlier that day is
+//     taken as adjusted), and a split recorded before its ex-date (the plan's words "recorded after the bar was
+//     stored" would leave the bars stored between the two unmultiplied).
 //   – the step of the rate: the plan gives its bounds and its default, no step; any figure from 5 to 20 is taken.
 import { calendarGap, dm, dmy, sessionOpens, venueNow, VENUE_TZ, ymdIn, type Holidays, type Venue } from "./calendar.ts";
 
@@ -94,7 +104,7 @@ export function adtvOf(venue: Venue, session: string, bars: DayBar[], hol: Holid
     const b = by.get(d);
     if (!b || typeof b.v !== "number" || !Number.isFinite(b.v) || b.v < 0) { if (o.newest === d) pending = d; else gaps++; continue; }
     let v = b.v;
-    for (const s of o.splits ?? []) if (d < s.ex && s.ex <= session && s.ratio > 0 && b.at != null && Date.parse(s.recordedAt) > Date.parse(b.at)) { v *= s.ratio; applied.add(s.ex); }
+    for (const s of o.splits ?? []) if (d < s.ex && s.ex <= session && s.ratio > 0 && b.at != null && Date.parse(s.recordedAt) > Date.parse(b.at) && ymdIn(VENUE_TZ[venue], new Date(b.at)) < s.ex) { v *= s.ratio; applied.add(s.ex); }
     sum += v; n++; if (v === 0) zero++;
   }
   const ok = n >= ADTV_MIN;
@@ -138,6 +148,12 @@ export function noOrderWords(a: AdtvAnswer): string | null {
 }
 /** What an accepted order keeps of its pace: its rate, and the average it was accepted on. */
 export interface OrderPace { rate: number; adtv: { shares: number; sessions: number; window: number; gaps: number; pending: string | null; session: string; from: string; to: string; source: string } }
+/** An accepted order's own rate and the average it was accepted on, in the words of the ticket's accepted block and of
+ *  the order's page: "at most 12.5% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily
+ *  bars, unofficial)". */
+export function keptLine(p: { rate: number; adtv: { shares: number; sessions: number; source: string } }): string {
+  return `at most ${p.rate}% of ${ADTV_WORD} a session (${sharesShort(p.adtv.shares)} over ${p.adtv.sessions} sessions, ${p.adtv.source})`;
+}
 /** The ticket's line: the figure, how many sessions it is the mean of and the last of them (the exchange's 60
  *  sessions that end on that day), the source, and what is not read. "avg daily volume (60d) 25.0m sh · 60 sessions
  *  to 27 Nov 2026 · Yahoo Finance daily bars, unofficial · splits not read yet". */

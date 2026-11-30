@@ -7,18 +7,24 @@
 // WHAT IS STORED, AND WHEN (the plan's l.1432: daily bars of names "held, ever ordered, or benchmarks", stored as
 // fetched and never re-adjusted; a 10-year backfill on first use). A name's bars are stored when an order in it is
 // accepted (`keep`, which the route calls after the order is placed): the ten years the read brought, in one write.
-// A ticket that only looks stores nothing. For a name that is held, a later read adds the days after the last one
-// held; a day that is held is never written again.
+// A ticket that only looks at a name not held stores nothing. For a name that is held, a later read adds the days after
+// the last one held (by a look too); a day that is held is never written again.
 // WHAT A READ GIVES. Every read leaves its newest daily bar out (the plan's V-37, l.1319: the average takes "trade
 // dates up to the day before the newest; the newest bar's volume counts only once read again"): that bar is taken,
 // and stored, from a later read that holds a newer bar after it. Its date is handed back (`newest`), so the average
 // can say that a session is not counted yet rather than call it missing from the feed.
-// HOW OFTEN THE SOURCE IS ASKED. Not at all while the bars held reach the window's last session. Otherwise one chart
-// request per name: ten years of daily bars for a name not held (or held with a gap of five months or more), six
-// months for a top-up; and at most one per name in ten minutes on one server instance (the ticket asks again each
-// minute while it is open; ten minutes is the engineer's bound on requests, not a figure any screen shows).
-// The same answer for a name that is held as for one that is not: nothing handed back says which, so which names are
-// stored cannot be read through the API. Nothing here logs.
+// HOW OFTEN THE SOURCE IS ASKED (the engineer's bounds on requests, not figures any screen shows). One request shape
+// for every name, held or not: ten years of daily bars. On one server instance a read that worked is kept ten minutes
+// (the ticket asks again each minute while it is open), a read that failed one minute; looks at one name that arrive
+// together share the one request in flight. So the source is asked for a name at most once in ten minutes on an
+// instance, and after a read that failed at most once a minute until one works.
+// WHICH NAMES ARE HELD IS NOT TOLD (the fix of 30 Nov 2026, the verifier's V-1). A look does the same work outside
+// whether the name is held or not: the same request under the same rule, also where the bars held already reach the
+// window's last session (before, such a look asked nothing, and the clock told a held name from another). Where the
+// read fails the look fails for every name alike, in the same words: no answer is made of the store alone. Nothing
+// handed back says which, so which names are stored cannot be read through the API. What is left: for a held name a
+// look also writes a new day's row once (one call to the database, no outside request), and a held name's days keep
+// the figures they were stored with where the source later restates them (./pf/adtv.ts, splits). Nothing here logs.
 import { chart, type ChartSeries } from "./yahoo.ts";
 import { VENUE_TZ, ymdIn, type Venue } from "./pf/calendar.ts";
 import { BARS_SOURCE, type DayBar } from "./pf/adtv.ts";
@@ -45,22 +51,27 @@ export function barsOf(s: ChartSeries, venue: Venue): { rows: FetchedBar[]; newe
   const newest = all.reduce<string | null>((m, b) => (m == null || b.d > m ? b.d : m), null), seen = new Set<string>();
   return { rows: all.filter((b) => b.d < (newest ?? "") && !seen.has(b.d) && !!seen.add(b.d)).sort((a, b) => (a.d < b.d ? -1 : 1)), newest };
 }
-const MEMO_MS = 10 * 60e3, GAP_DAYS = 150;
+const MEMO_MS = 10 * 60e3, FAILED_MS = 60e3, RANGE = "10y";
+/** What a failed read says, for every name alike: no address, no symbol, nothing of the source's own message. */
+export const BARS_UNREAD = "the name's daily bars could not be read";
 
 export function barsReader(db: BarsDb, o: { read?: ReadChart; now?: () => Date } = {}): (symbol: string, venue: Venue, want: { from: string; to: string }) => Promise<BarsRead> {
   const read = o.read ?? chart, now = o.now ?? (() => new Date());
-  const memo = new Map<string, { at: number; whole: boolean; rows: FetchedBar[]; newest: string | null }>();
+  // one entry per name: the request in flight or its answer (null: it failed), and when it was started
+  type Got = { rows: FetchedBar[]; newest: string | null };
+  const memo = new Map<string, { at: number; failed: boolean; got: Promise<Got | null> }>();
   return async (symbol, venue, want) => {
-    const held = await db.get(symbol, want.from), nothing = (): Promise<void> => Promise.resolve();
-    if (held.last != null && held.last >= want.to) return { bars: held.rows, newest: null, keep: nothing };
-    const t = now(), whole = held.last == null || (t.getTime() - Date.parse(`${held.last}T00:00:00Z`)) / 86400e3 > GAP_DAYS;
+    const held = await db.get(symbol, want.from), nothing = (): Promise<void> => Promise.resolve(), t = now().getTime();
     let m = memo.get(symbol);
-    if (!m || t.getTime() - m.at >= MEMO_MS || (whole && !m.whole)) {
-      m = { at: t.getTime(), whole, ...barsOf(await read(symbol, whole ? "10y" : "6mo", "1d"), venue) };
-      memo.set(symbol, m);
+    if (!m || t - m.at >= (m.failed ? FAILED_MS : MEMO_MS)) {
+      const fresh = { at: t, failed: false, got: Promise.resolve<Got | null>(null) };
+      fresh.got = read(symbol, RANGE, "1d").then((s): Got | null => barsOf(s, venue)).catch((): null => { fresh.failed = true; return null; });
+      m = fresh; memo.delete(symbol); memo.set(symbol, m);
       if (memo.size > 20) memo.delete(memo.keys().next().value as string);   // (a read of ten years is some 2,500 bars: a few names' at most are kept)
     }
-    const got = m, after = got.rows.filter((b) => held.last == null || b.d > held.last), at = new Date(got.at).toISOString();
+    const got = await m.got;
+    if (!got) throw new Error(BARS_UNREAD);
+    const after = got.rows.filter((b) => held.last == null || b.d > held.last), at = new Date(m.at).toISOString();
     // a name that is held: the days after the last one held are added now, as fetched (a failed write is the next read's)
     if (held.last != null && after.length) await db.put(symbol, BARS_SOURCE, after).catch(() => 0);
     const bars: DayBar[] = [...held.rows, ...after.filter((b) => b.d >= want.from).map((b) => ({ d: b.d, v: b.v, at }))];

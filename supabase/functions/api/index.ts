@@ -187,8 +187,9 @@ async function paperFacts(): Promise<PfFacts> {
 }
 /** The first day `sessions_cal` holds Tokyo's and New York's holidays for (2026 and 2027: _shared/sessions.ts). */
 const HOLIDAYS_FROM = "2026-01-01";
-/** A name's daily bars for the ticket and for an order's acceptance (P-2.4a): the bars stored, else Yahoo Finance's
- *  chart, read by this function and stored once an order in the name is accepted (_shared/pfbars.ts). */
+/** A name's daily bars for the ticket and for an order's acceptance (P-2.4a): Yahoo Finance's chart, read by this
+ *  function in the same way for every name, with the bars stored for a name an order was accepted in; stored once an
+ *  order in the name is accepted (_shared/pfbars.ts). */
 const paperBars = barsReader(sqlBars((fn, args) => db.rpc(fn, args)));
 /** The order ticket's prints (P-2.1): Yahoo Finance's quote, the one a stock's page shows, in one request per ticket
  *  read; the print's own time (regularMarketTime). Asked only by the ticket's read and, since P-2.2, by an order's

@@ -35,7 +35,7 @@ export interface PfDeps {
    *  Asked only by the ticket (P-2.1) and by an order's acceptance (P-2.2), only for an account the routes admit */
   quotes?: (symbols: string[]) => Promise<Record<string, TicketQuote | null>>;
   /** a name's daily bars between two of its exchange's sessions, as the server holds or reads them (P-2.4a; on the
-   *  server _shared/pfbars.ts: the bars stored, else Yahoo Finance's chart), the feed's newest bar left out and its day
+   *  server _shared/pfbars.ts: Yahoo Finance's chart beside the bars stored), the feed's newest bar left out and its day
    *  handed back; `keep` stores what was read, and is called once an order in the name is accepted. Asked only by the
    *  ticket and by an order's acceptance. A server without it answers as one of before P-2.4a: no average, no rate. */
   bars?: (symbol: string, venue: Venue, want: { from: string; to: string }) => Promise<{ bars: DayBar[]; newest: string | null; keep?: () => Promise<void> } | null>;
