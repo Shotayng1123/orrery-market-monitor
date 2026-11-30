@@ -13,6 +13,10 @@
 //   [4] a phone: Send paper order at the ticket's foot, Orders as a page of the book (cards and rows of three lines,
 //       Cancel a 44-px tap), one order as a page of its own; nothing cut, no sideways scroll, the preview line first
 //   [5] the Home Screen frame: the same, with the page scrolling in the frame and the bar on its foot
+//   [6] the two findings of the checks of 30 Nov 2026, on a computer and a phone. P22-2: a SEND whose answer is lost says
+//       that the order may have been placed (not "Offline"). P22-1: a second press where CANCEL was, once the row has
+//       left and the next stands there, cancels nothing; every CANCEL is pressed in for about a second after a row
+//       leaves WORKING ORDERS, and works again after it
 // Run from web/:  node e2e/run.cjs pf-orders   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const fs = require("fs"), path = require("path");
@@ -25,6 +29,8 @@ const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const words = fs.readFileSync(path.join(__dirname, "..", "src", "lib", "pf", "words.ts"), "utf8");
 const word = (name) => { const m = new RegExp(`export const ${name} = "((?:[^"\\\\]|\\\\.)*)";`).exec(words); return m ? JSON.parse(`"${m[1]}"`) : `(${name} is not in words.ts)`; };
 const SEND_NOTE = word("SEND_NOTE"), OLD_NOTE = word("TICKET_NOTE"), NOT_ON_SERVER = word("ORDERS_NOT_ON_SERVER"), NO_SUCH = word("NO_SUCH");
+// a SEND with no answer: the order may have been placed (P22-2), in the words of the layout
+const NO_ANSWER = (phone) => `No answer from the server: the order may have been placed. ${phone ? "Orders" : "ORDERS"} shows it if it was; ${phone ? "Send paper order" : "SEND"} again places no second.`;
 const OFFLINE = "Offline: an order needs the server. The ticket is kept on this device.", SIGNED_OUT = "Signed out: sign in again. The order was not sent; the ticket is kept.";
 
 async function open(b, { phone = null, ls = {}, size = null, frame = false } = {}) {
@@ -130,7 +136,7 @@ const SGT = "24 Nov 09:3\\d:\\d\\d", JST = "10:3\\d:\\d\\d JST", ET = "23 Nov 20
       await ticket(p, 1, "7203.T", "buy", "shares", "400"); await ls(p, "om_mock_pf_refuse", "lost");
       await send(p); await p.waitForSelector("#pf-t-msg", { timeout: 15000 }); const lost = await text(p, "#pf-t-msg"), k2 = await kept(p); await ls(p, "om_mock_pf_refuse", null);
       await send(p); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p, 150); const k3 = await kept(p), fl = await text(p, ".pf-flash");
-      ck(`an answer lost on its way back says "${lost}" and announces nothing, though the stand-in server placed the order (${k2.length} kept); SEND again, with the ticket's own request id, is that order: "${fl}", still ${k3.length} kept, the same id (${k3[1]?.rid === k2[1]?.rid})`, lost === OFFLINE && k2.length === 2 && k2[1].qty === 400 && k3.length === 2 && k3[1].rid === k2[1].rid && fl === "Paper order accepted · Buy 400 7203.T", { lost, k2, k3, fl });
+      ck(`an answer lost on its way back says "${lost}" and announces nothing, though the stand-in server placed the order (${k2.length} kept); SEND again, with the ticket's own request id, is that order: "${fl}", still ${k3.length} kept, the same id (${k3[1]?.rid === k2[1]?.rid})`, lost === NO_ANSWER(false) && k2.length === 2 && k2[1].qty === 400 && k3.length === 2 && k3[1].rid === k2[1].rid && fl === "Paper order accepted · Buy 400 7203.T", { lost, k2, k3, fl });
       // lost again, and the ticket changed before it is sent again: nothing new, in words; then a ticket of its own
       await ticket(p, 1, "7203.T", "buy", "shares", "500"); await ls(p, "om_mock_pf_refuse", "lost");
       await send(p); await p.waitForSelector("#pf-t-msg", { timeout: 15000 }); await ls(p, "om_mock_pf_refuse", null);
@@ -232,6 +238,43 @@ const SGT = "24 Nov 09:3\\d:\\d\\d", JST = "10:3\\d:\\d\\d JST", ET = "23 Nov 20
       const after = await p.evaluate(() => ({ working: document.querySelectorAll("#pf-working .pfp-order").length, log: [...document.querySelectorAll("#pf-log .pfp-order .l1")].map((x) => x.innerText.replace(/\s+/g, " ").trim()).join("|") }));
       ck(`${L}: Cancel on the order's page: "${fl2}", its second state drawn at once; back in Orders no working order is left and the log keeps it ("${after.log}"); the store has one order with both events (${k.map((o) => o.events).join()})`, fl2 === "Paper order cancelled · Buy 106,000 7203.T" && after.working === 0 && after.log === "Buy 7203.T CANCELLED" && k.length === 1 && k[0].events === "accepted,cancelled" && errs.length === 0, { fl2, after, k, errs });
     } catch (e) { ck(`${L}: the phone's flow ran to its end`, false, String(e).slice(0, 400)); }
+    await ctx.close();
+  }
+
+  console.log("\n[6] a SEND whose answer is lost says what the page knows; a second press where CANCEL was cancels nothing");
+  for (const ph of [null, "P2"]) {
+    const { ctx, p, errs } = await open(b, { phone: ph }), L = ph ?? "C1";
+    try {
+      // P22-2: the order is placed and its answer never arrives
+      await ticket(p, 1, "7203.T", "buy", "shares", "100"); await ls(p, "om_mock_pf_refuse", "lost");
+      await send(p, ph); await p.waitForSelector("#pf-t-msg", { timeout: 15000 }); const lost = await text(p, "#pf-t-msg"), again = await p.evaluate(() => document.querySelector("#pf-t-send")?.disabled === false), k0 = await kept(p), f0 = await fit(p, "#pf-ticket"); await ls(p, "om_mock_pf_refuse", null);
+      await go(p, `portfolio/${ID(1)}/orders`, "#pf-working"); const shown = await p.evaluate(() => [...document.querySelectorAll("#pf-working [data-order]")].map((r) => r.dataset.order).join());
+      await go(p, `portfolio/${ID(1)}/ticket`, '.pf-ticket-form[data-asked="7203.T"]'); await send(p, ph); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p, 150); const k1 = await kept(p);
+      ck(`${L}: a SEND whose answer is lost on its way back: "${lost}" (never "Offline": the order was placed, ${k0.length} kept), whole on the ticket; ${ph ? "Orders" : "ORDERS"} shows it (order ${shown}); ${ph ? "Send paper order" : "SEND"} can be pressed again and places no second (${k1.length} kept, the same request id: ${k1[0]?.rid === k0[0]?.rid})`,
+        lost === NO_ANSWER(!!ph) && again && f0.cut.length === 0 && f0.sideways <= 0 && k0.length === 1 && k0[0].qty === 100 && shown === "1" && k1.length === 1 && k1[0].rid === k0[0].rid && (await text(p, ".pf-flash")) === "Paper order accepted · Buy 100 7203.T", { lost, again, f0, k0, shown, k1 });
+      // P22-1: four working orders, the newest first; every press is at the first CANCEL's own place
+      for (const v of ["200", "300", "400"]) { await ticket(p, 1, "7203.T", "buy", "shares", v); await send(p, ph); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); }
+      await go(p, `portfolio/${ID(1)}/orders`, "#pf-working"); await p.locator("#pf-working [data-cancel]").first().scrollIntoViewIfNeeded(); await settle(p, 150);
+      const pt = await p.evaluate(() => { const r = document.querySelector("#pf-working [data-cancel]").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      const press = () => (ph ? p.touchscreen.tap(pt[0], pt[1]) : p.mouse.click(pt[0], pt[1]));
+      const under = () => p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y)?.closest("[data-cancel]"); return e ? `order ${e.dataset.cancel}${e.disabled ? ", pressed in" : ""}` : "no CANCEL"; }, pt);
+      const states = async () => (await kept(p)).map((o) => `${o.id} ${/cancelled/.test(o.events) ? "cancelled" : "working"}`).join(", ");
+      const free = () => p.waitForFunction(([x, y]) => { const e = document.elementFromPoint(x, y)?.closest("[data-cancel]"); return !!e && !e.disabled; }, pt, { timeout: 8000 });
+      // the stand-in server answers at once
+      const u0 = await under(); await press(); await p.waitForTimeout(150); const u1 = await under(); await press(); await p.waitForTimeout(500); const s1 = await states();
+      ck(`${L}: a press on the first CANCEL (${u0}) and a second at the same place 150 ms later, the server answering at once: the second finds "${u1}" there and cancels nothing (${s1})`, u0 === "order 4" && u1 === "order 3, pressed in" && s1 === "1 working, 2 working, 3 working, 4 cancelled" && errs.length === 0, { u0, u1, s1, errs });
+      // the server answers after 300 ms: a second press 600 ms after the first; and how long the next CANCEL stays pressed in
+      await free(); await ls(p, "om_mock_pf_delay", "300");
+      await p.evaluate(([x, y]) => { const h = (window.__hold = { left: null, on: null }), see = () => { const e = document.elementFromPoint(x, y)?.closest("[data-cancel]"); if (!e || e.dataset.cancel !== "2") return; if (h.left == null) h.left = performance.now(); if (h.on == null && !e.disabled) h.on = performance.now(); };
+        new MutationObserver(see).observe(document.querySelector("#pf-orders"), { subtree: true, childList: true, attributes: true }); }, pt);
+      await press(); await p.waitForTimeout(600); const u2 = await under(); await press(); await p.waitForTimeout(800); const s2 = await states();
+      await free(); const held = await p.evaluate(() => Math.round(window.__hold.on - window.__hold.left)); await ls(p, "om_mock_pf_delay", null);
+      ck(`${L}: the same with a server that answers after 300 ms and a second press 600 ms after the first: it finds "${u2}" and cancels nothing (${s2}); the CANCEL that moved there stays pressed in for ${held} ms after its row arrived (a second or more, so a press 900 ms after the answer finds it so too; at most 2.5 s)`, u2 === "order 2, pressed in" && s2 === "1 working, 2 working, 3 cancelled, 4 cancelled" && held >= 1000 && held <= 2500 && errs.length === 0, { u2, s2, held, errs });
+      // after that, CANCEL is a button again: a press there cancels the order now standing there, and no other
+      const u3 = await under(); await press(); await p.waitForFunction(() => /Buy 200 7203\.T/.test(document.querySelector(".pf-flash")?.textContent ?? ""), null, { timeout: 15000 }).catch(() => undefined); await settle(p, 150);
+      const fl = await text(p, ".pf-flash"), s3 = await states(), left = await p.evaluate(() => [...document.querySelectorAll("#pf-working [data-order]")].map((r) => r.dataset.order).join());
+      ck(`${L}: once it is a button again, a press there (${u3}) cancels that order and no other: "${fl}" (${s3}); WORKING ORDERS keeps order ${left}`, u3 === "order 2" && fl === "Paper order cancelled · Buy 200 7203.T" && s3 === "1 working, 2 cancelled, 3 cancelled, 4 cancelled" && left === "1" && errs.length === 0, { u3, fl, s3, left, errs });
+    } catch (e) { ck(`${L}: the flow of the second press ran to its end`, false, String(e).slice(0, 400)); }
     await ctx.close();
   }
 

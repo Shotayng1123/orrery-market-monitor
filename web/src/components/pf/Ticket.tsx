@@ -10,6 +10,8 @@
 // as typed is kept in this tab (sessionStorage, `om_pf_ticket`) with that id, for the account that typed it, until its
 // order is accepted: offline, signed out (the same person signs in again) or refused, it is there when the ticket opens
 // again. lib/api.ts removes it at SIGN OUT; a ticket that is another account's is dropped when one opens.
+// A SEND that gets no answer may have placed its order (the answer lost on its way back): the ticket says that, and
+// not that nothing was sent (P22-2 of the checks of 30 Nov 2026).
 // A server of before P-2.2 does not say that it takes orders: the ticket is then drawn as that server knows it, without
 // SEND and with the server's own line.
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -32,6 +34,9 @@ const VENUE: Record<string, string> = { TSE: "Tokyo", NYSE: "New York" };
 const MARKET: Record<string, string> = { open: "open", break: "lunch break", closed: "closed", holiday: "holiday" };
 // the designer's PF-5 table: what the ticket says when an order cannot be sent
 const OFFLINE = "Offline: an order needs the server. The ticket is kept on this device.", SIGNED_OUT = "Signed out: sign in again. The order was not sent; the ticket is kept.";
+/** A SEND that got no answer: the page cannot know whether the order was placed, and says where to see and what a
+ *  second press does (the ticket's request id is kept, so the same ticket sent again is the same order). */
+const noAnswer = (phone: boolean): string => `No answer from the server: the order may have been placed. ${phone ? "Orders" : "ORDERS"} shows it if it was; ${phone ? "Send paper order" : "SEND"} again places no second.`;
 
 const DRAFT = "om_pf_ticket";
 /** The ticket as typed, with its request id, for one book and the account that typed it. */
@@ -114,7 +119,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
         // since: nothing is announced, the page says what was placed, and the ticket as it now stands is a request of its own.
         if (e instanceof PfError && e.placed) { setRid(newRid()); setMsg(`Nothing new was placed: an earlier press of this ticket placed ${orderWords(e.placed)}, which is in ${phone ? "Orders" : "ORDERS"}. Press ${phone ? "Send paper order" : "SEND"} again to place this one as well.`); return; }
         if (e instanceof PfError && e.status === 401) setOut(true);
-        setMsg(failureWords(e, { offline: OFFLINE, signedOut: SIGNED_OUT, refused: (w) => `Not sent: ${w}. Nothing was placed.` }));
+        setMsg(failureWords(e, { offline: noAnswer(phone), signedOut: SIGNED_OUT, refused: (w) => `Not sent: ${w}. Nothing was placed.` }));
       })
       .finally(() => setSending(false));
   };

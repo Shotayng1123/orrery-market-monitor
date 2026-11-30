@@ -7,6 +7,9 @@
 // On a computer two panels, and an order opens at their right, read-only; on a phone cards and rows of three lines,
 // and an order takes their place. What the device last read stands in for a lost connection, as on the book's other
 // pages; a cancel needs the server. A server of before P-2.2 has no such routes: the page says so.
+// When a row leaves WORKING ORDERS the next one moves to its place, under the pointer or the finger that has just
+// pressed CANCEL there: every CANCEL is pressed in for a little over a second from a cancel's answer and from each change
+// of the rows drawn, so that a second press at the same place cancels nothing (P22-1 of the checks of 30 Nov 2026).
 import { useEffect, useState, type ReactNode } from "react";
 import { Panel } from "../Panel";
 import { Section } from "../PhoneKit";
@@ -22,6 +25,8 @@ import { fmtStamp } from "../../lib/time";
 
 const TIMES = "times in SGT, the exchange's beside";
 const CANCEL_OFFLINE = "Offline: a cancel needs the server. The order is still working.";
+/** How long every CANCEL stays pressed in after a row of WORKING ORDERS has left or moved (ms). */
+const HOLD_MS = 1200;
 const EVENT: Record<string, string> = { accepted: "Accepted", cancelled: "Cancelled" };
 /** A moment's two parts, each kept whole: in a narrow column (the lists beside an open order, at a large text size) the
  *  exchange's own time goes to a second line and nothing is cut. */
@@ -42,17 +47,23 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
     return () => { alive = false; };
   }, [book.id, n, again]);
 
+  // the working orders as drawn, and the hold after they change (not when the first rows arrive: nothing has moved)
+  const ids = (list.data?.orders ?? []).filter((o) => o.state === "working").map((o) => o.id).join();
+  const [drawn, setDrawn] = useState(ids), [hold, setHold] = useState(false);
+  if (drawn !== ids) { setDrawn(ids); if (drawn) setHold(true); }
+  useEffect(() => { if (!hold) return; const t = setTimeout(() => setHold(false), HOLD_MS); return () => clearTimeout(t); }, [hold, ids]);
+
   const off = net.offline || list.keptAt != null;
   const entered = (o: OrderRow): string => enteredWords(o.by as SizeBy, o.value, book.kind, book.base, o.ccy);
   const cancel = (o: OrderRow) => {
-    if (busy != null || off) return;
+    if (busy != null || off || hold) return;
     setBusy(o.id); setMsg(null);
-    pfOrderCancel(book.id, o.id).then(() => { flash(`Paper order cancelled · ${orderWords(o)}`); setAgain((k) => k + 1); })
+    pfOrderCancel(book.id, o.id).then(() => { flash(`Paper order cancelled · ${orderWords(o)}`); setHold(true); setAgain((k) => k + 1); })
       // an answer that never came may be of a cancel that was made: the page says what it knows, and the list says which
       .catch((e: unknown) => setMsg(failureWords(e, { offline: "No answer from the server: the cancel may not have been made. This page shows the order's state once the server answers.", signedOut: "Signed out: sign in again. The order was not cancelled.", refused: (w) => `Not cancelled: ${w}. Nothing was changed.` })))
       .finally(() => setBusy(null));
   };
-  const cancelBtn = (o: OrderRow, id?: string) => <button type="button" className="pf-cancel" id={id} data-cancel={o.id} disabled={off || busy != null} onClick={() => cancel(o)}>{phone ? "Cancel" : "CANCEL"}</button>;
+  const cancelBtn = (o: OrderRow, id?: string) => <button type="button" className="pf-cancel" id={id} data-cancel={o.id} disabled={off || busy != null || hold} onClick={() => cancel(o)}>{phone ? "Cancel" : "CANCEL"}</button>;
   const state = (o: OrderRow): ReactNode => (o.state === "cancelled" ? <>Cancelled <Both t={stampBoth(o.cancelledAt ?? "", o.venue, true)} /></> : "Working");
 
   // ---- one order ----

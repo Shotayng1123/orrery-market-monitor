@@ -160,7 +160,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,634 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (50)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,642 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -373,7 +373,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   refused; a book with no order; another account; and a stand-in server of before orders (the ticket without SEND,
   ORDERS saying where it stands). On an iPhone 13 and an SE, once with a wide font, and on an iPhone 13 in the Home
   Screen frame: Send paper order (52 px), Orders as a page of the book with cards and rows of three lines, Cancel a
-  44-px tap, one order as a page of its own, nothing cut and no sideways scroll.
+  44-px tap, one order as a page of its own, nothing cut and no sideways scroll. And the two findings of the checks of
+  30 Nov 2026, on a computer and an iPhone 13: a SEND whose answer is lost says "No answer from the server: the order
+  may have been placed. ORDERS shows it if it was; SEND again places no second." (not "Offline"), ORDERS shows the
+  order and a second press places no second; and a second press where CANCEL was, 150 ms after the first with a server
+  that answers at once and 600 ms after with one that answers after 300 ms, finds the next order's CANCEL pressed in
+  and cancels nothing: every CANCEL stays pressed in for a little over a second after a row leaves WORKING ORDERS
+  (measured, a second or more), and after that a press there cancels the order standing there and no other.
   `source-lines` (round 3b, the designer's B.0.3 and B.1): every panel head's source line drawn whole or in its short
   form, never cut, at six windows and in a wider face, also as the window is resized; "personal use" whole, opening
   Help at its paragraph (in FULL too), and on a phone a space on each side of its dot; JPX's calendar named with
@@ -410,10 +416,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,634 checks of P-2.1, the Home Screen
+  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,642 checks of P-2.1, the Home Screen
   frame, slice 11, W-1 and P-2.2 together is not timed in one run: GitHub runs every suite in both placements (since
   slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
-  `phone-frame` takes 120 to 129 s, slice 11's new suite, `tour`, 85 to 88 s, and P-2.2's, `pf-orders`, 49 to 53 s; the
+  `phone-frame` takes 120 to 129 s, slice 11's new suite, `tour`, 85 to 88 s, and P-2.2's, `pf-orders`, 70 to 73 s; the
   whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
@@ -1086,10 +1092,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   with what is typed in the tab's storage until its order is accepted: a second press, or a retry after an answer that
   never came, is the first order's answer and places nothing, and a ticket changed since is told what that id placed
   and places nothing either. Offline, signed out or refused, the ticket says so and stays as typed (removed at SIGN
-  OUT). ORDERS (`#portfolio/<id>/orders`) lists WORKING ORDERS and, under them, the ORDER LOG, newest first: ACCEPTED
+  OUT). A SEND that gets no answer may have placed its order, and the ticket says that and not "Offline": "No answer
+  from the server: the order may have been placed. ORDERS shows it if it was; SEND again places no second." ORDERS (`#portfolio/<id>/orders`) lists WORKING ORDERS and, under them, the ORDER LOG, newest first: ACCEPTED
   (SGT, the exchange's own time beside it), SIDE, NAME, SIZE AS ENTERED, ROUNDED and STATE; an order's name opens it
   (`…/orders/<number>`) with its states and by whom, its size and its sizing price. Cancel writes an event; an order
-  is never edited or deleted, and its state is read from its events. Nothing fills: a working order waits until it is
+  is never edited or deleted, and its state is read from its events. When a row leaves WORKING ORDERS the next one
+  takes its place, so every CANCEL is pressed in for a little over a second (1.2 s) from a cancel's answer and from
+  each change of the rows drawn: a second press at the same place cancels nothing. Nothing fills: a working order waits until it is
   cancelled; fills on the market's own one-minute bars, the columns they bring, amending an order and the log's CSV
   come with later steps. A book holds at most 500 orders until the log is read in pages (the engineer's number). The
   pre-trade checks are not built: an order in the opposite direction of a working one is accepted.
