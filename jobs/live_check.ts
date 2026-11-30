@@ -44,16 +44,22 @@ const named = (s: string | null | undefined): string => (s && s.length <= 48 && 
 // and said so; text no clause allows is left out the same way, and the reading goes on at the next clause that may stand
 // after a message. A symbol is printed only in its own place ("missing: …", "(…)", a list's name in "‹list›: …"). Once a
 // message has been read, the rest of the detail may print only the clauses that may follow one (fixed words, a list the
-// jobs name, counts of at most six digits: as wide as the code writes them), the relay's own "; on screen …" right after
-// its "here …", and ")": never "missing:", "roll:", "beyond …:" or "misprints …" (LC-B2), whose symbols a message could write.
+// jobs name, counts of at most six digits: as wide as the code writes them, each count clause once), the relay's own view
+// ("; here …; on screen …; the server's own answers …", the end of its detail: jobs/relay_deno.ts l.85, l.109) only at
+// the detail's last "; here ", with "(a symbol)" in place of
+// its symbol, and ")": never "missing:", "roll:", "beyond …:" or "misprints …" (LC-B2), whose symbols a message could write,
+// never " (here …", which the code writes after no message (LC-F1). After a head that is a message ("failed: …", "gave up
+// after …: …"), nothing: jobs/relay_deno.ts writes nothing after it (l.114, l.115). No detail prints nothing (LC-N1).
 const N = "\\d+(?:\\.\\d+)?", FR = `${N}/${N}`, SYM = "[A-Z0-9^][A-Z0-9^=.\\-]{0,11}", RUN = "(?:\\d{1,20}|local-\\d{1,16}|\\?)";
 const C6 = "\\d{1,6}(?![\\d.])", FR6 = `${C6}/${C6}`;   // a count after a message: whole, six digits at most
 const IDX = `(?:${[...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))].join("|")})`;   // the lists the jobs name
 const ISO = "(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?Z|\\?)", JOB = `(?:stats|flow|mflow|history)(?: ${IDX})?`, BEHIND = `${FR6} answered(?:, ${C6} min behind)?`;
 const READ = `(?:no report|${FR6} answered(?:, ${C6} min behind|, no market open long enough to expect a price)?)(?: \\(an old report\\))?`, SYMS = `${SYM}(?: ${SYM})*`;
-// opens: a message follows it; here: the relay's "here …", which its "; on screen …" follows; screen: that clause; close: ")"
-type Clause = { re: RegExp; at: "head" | "next" | "resume"; opens?: boolean; here?: boolean; screen?: boolean; close?: boolean };
-const clause = (at: Clause["at"], src: string, opens?: true): Clause => ({ re: new RegExp(src, "y"), at, ...(opens ? { opens } : {}), ...(src.startsWith("; here ") || src.startsWith(" \\(here ") ? { here: true } : {}), ...(src.startsWith("; on screen") ? { screen: true } : {}), ...(src === "\\)" ? { close: true } : {}) });
+// opens: a message follows it; here: the relay's "here …" (paren: as " (here …"), which its "; on screen …" follows; screen:
+// that clause; own: its "; the server's own answers …", which follows that; close: ")"; count: it holds a count
+type Clause = { re: RegExp; at: "head" | "next" | "resume"; opens?: boolean; here?: boolean; paren?: boolean; screen?: boolean; own?: boolean; close?: boolean; count?: boolean };
+const clause = (at: Clause["at"], src: string, opens?: true): Clause => ({ re: new RegExp(src, "y"), at, ...(opens ? { opens } : {}), ...(src.startsWith("; here ") || src.startsWith(" \\(here ") ? { here: true } : {}), ...(src.startsWith(" \\(here ") ? { paren: true } : {}),
+  ...(src.startsWith("; on screen") ? { screen: true } : {}), ...(src.startsWith("; the server's own answers ") ? { own: true } : {}), ...(src === "\\)" ? { close: true } : {}), ...(src.includes(C6) ? { count: true } : {}) });
 const CLAUSES: Clause[] = [
   // the head of a detail: the tick's, the relay's minute and outcome, a stand-down, a list job's, the history's, a failure in fixed words
   ...[`TOOK OVER\\. ${FR} quotes, ${N} 1m bars, table ${N} rows`, `${FR} quotes, ${N} 1m bars, table ${N} rows`, "holding, nothing written: this machine's answers are not usable", `dry: would (?:take over and )?write ${N} quotes`,
@@ -74,16 +80,25 @@ const CLAUSES: Clause[] = [
   ...[", push failed: ", ", own reading not saved: ", ", relay not asked: ", ", futures not read: ", ", alerts failed: ", `, jobs: ${JOB} failed: `, `; ${JOB} failed: `, `, own answers stopped \\(${BEHIND}\\): relay not asked: `].map((s) => clause("resume", s, true)),
 ];
 const plain = (detail: string | null | undefined, where = "job_runs"): string => {
-  const s = detail ?? "", gap = ` (message in ${where})`, at = (pos: number, may: (c: Clause) => boolean): { c: Clause; text: string } | null => {
+  const s = detail ?? "", gap = ` (message in ${where})`, view = s.lastIndexOf("; here "), at = (pos: number, may: (c: Clause) => boolean): { c: Clause; text: string } | null => {
     for (const c of CLAUSES) { if (!may(c)) continue; c.re.lastIndex = pos; const m = c.re.exec(s); if (m && m[0]) return { c, text: m[0] }; }
     return null;
   };
-  // after: the last thing read was a message, or text no clause allows; read: a message has been read in this detail
+  if (!s) return "";
+  // after: the last thing read was a message, or text no clause allows; read: a message has been read in this detail;
+  // used: the count clauses printed since then
   let out = "", pos = 0, after = false, read = false, last: Clause | null = null;
-  const may = (c: Clause): boolean => (after ? c.at === "resume" : pos === 0 ? c.at === "head" : !read ? c.at !== "head" : c.at === "resume" || !!c.close || (!!c.screen && !!last?.here));
+  const used = new Set<Clause>();
+  const may = (c: Clause): boolean => (read && ((c.count && used.has(c)) || c.paren || (c.here && pos !== view) || (c.own && !last?.screen)) ? false
+    : after ? c.at === "resume" : pos === 0 ? c.at === "head" : !read ? c.at !== "head" : c.at === "resume" || !!c.close || (!!c.screen && !!last?.here));
   while (pos < s.length) {
     const hit = at(pos, may);
-    if (hit) { out += hit.c.opens ? hit.text.replace(/: $/, "") + gap : hit.text; pos += hit.text.length; after = !!hit.c.opens; read ||= after; last = hit.c; continue; }
+    if (hit && hit.c.opens && hit.c.at === "head") { out = hit.text.replace(/: $/, "") + gap; break; }
+    if (hit) {
+      if (read && hit.c.count) used.add(hit.c);
+      out += hit.c.opens ? hit.text.replace(/: $/, "") + gap : read && hit.c.screen ? hit.text.replace(/\([^()]*\)$/, "(a symbol)") : hit.text;
+      pos += hit.text.length; after = !!hit.c.opens; read ||= after; last = hit.c; continue;
+    }
     if (!after) { out += gap; after = read = true; }
     pos++;   // inside a message: on to the next place a clause that may follow one begins
   }
