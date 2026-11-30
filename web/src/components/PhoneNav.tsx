@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { ViewId } from "./Topbar";
 import { PORTFOLIO, TAB_BAR } from "../lib/labels";
+import { navLeaving } from "../lib/nav";
 import { usePaper } from "../lib/paper";
 import { scrollToY } from "../lib/scroller";
 
@@ -26,7 +27,7 @@ export function PhoneNav({ view, onNav }: { view: ViewId; onNav: (v: ViewId) => 
     <nav id="pnav" aria-label="Tabs" className={seven ? "n7" : undefined}>
       {ITEMS.map((i) => (
         <a key={i.id} href={`#${i.id}`} aria-label={seven ? i.label : undefined} className={i.id === view ? "on" : undefined} aria-current={i.id === view ? "page" : undefined}
-          onClick={(e) => { e.preventDefault(); onNav(i.id); scrollToY(0); }}>
+          onClick={(e) => { e.preventDefault(); navLeaving(`#${i.id}`); onNav(i.id); scrollToY(0); }}>
           {i.icon}<span>{i.label}</span>
         </a>
       ))}

@@ -1,4 +1,5 @@
-// A paper portfolio's own pages (P-1): the strip with its switcher and its two views, and Overview.
+// A paper portfolio's own pages (P-1): the strip with its switcher and its views (Overview, Orders since P-2.2,
+// Settings), and Overview.
 // Overview shows what the book is: its starting NAV, its targets, its ladder's rule, its Reference, what it can
 // trade, its limits as set, its notes and what happened to it. Nothing on it stands for something that does not exist
 // yet: no NAV but the starting one, no P&L, no chart, no "now" or "used" beside a limit. One muted line under the
@@ -10,6 +11,7 @@ import { Sheet } from "../Sheet";
 import { ByTag, href, justCreated, Muted, PaperMark, setLastBook, lastBook } from "./shared";
 import { TradeLists } from "./Blocks";
 import { Activity, Notes } from "./Notes";
+import { Orders } from "./Orders";
 import { Settings } from "./Settings";
 import { Ticket } from "./Ticket";
 import { serverWords, switchedOff, useRead, type BookAnswer, type ListAnswer } from "../../lib/pf";
@@ -163,9 +165,9 @@ export const NoSuch = ({ phone }: { phone: boolean }) => (
   <div className={phone ? "mp pfp" : "pf"}><p className="pf-err" id="pf-nosuch">{NO_SUCH} <a className="pf-link" href={href("all")}>ALL PORTFOLIOS &#8250;</a></p></div>
 );
 
-/** `#portfolio/<id>` (Overview) and `#portfolio/<id>/settings[/<section>]`. Any other view of a book is not built: it
- *  opens Overview. */
-export function Book({ id, view, section, phone, tick, ticket = null }: { id: string; view: "overview" | "settings"; section: string; phone: boolean; tick: number; ticket?: { s: string; side: string } | null }) {
+/** `#portfolio/<id>` (Overview), `#portfolio/<id>/orders[/<order>]` (P-2.2) and `#portfolio/<id>/settings[/<section>]`.
+ *  Any other view of a book is not built: it opens Overview. */
+export function Book({ id, view, section, phone, tick, ticket = null }: { id: string; view: "overview" | "orders" | "settings"; section: string; phone: boolean; tick: number; ticket?: { s: string; side: string } | null }) {
   // what is on screen is the account's own: asked again every few minutes, after every change, and as soon as the
   // valuation day turns at 17:00 New York, so that "in force now" and "from the next session" are the server's (RT-9)
   const slow = `${Math.floor(tick / 5)}|${valuationDay(new Date())}`;
@@ -187,7 +189,7 @@ export function Book({ id, view, section, phone, tick, ticket = null }: { id: st
   const a = book.data, b = a.book, def = STARTS[b.start], rows = list.data?.rows ?? [b];
   const others = rows.filter((r) => r.id !== b.id).map((r) => r.name), csvBook = bookWord(b, rows.some((r) => r.id === b.id) ? rows : [...rows, b]);
   const kept = book.keptAt != null ? <p className="pf-mut pf-kept" id="pf-kept">Offline: what this device last read, as of {fmtStamp(new Date(book.keptAt))}. A change needs the server.</p> : null;
-  const page = view === "settings" ? <Settings a={a} section={section} others={others} phone={phone} onChanged={changed} csvBook={csvBook} /> : <Overview a={a} phone={phone} onChanged={changed} csvBook={csvBook} />;
+  const page = view === "settings" ? <Settings a={a} section={section} others={others} phone={phone} onChanged={changed} csvBook={csvBook} /> : view === "orders" ? <Orders book={b} phone={phone} section={section} tick={slow} /> : <Overview a={a} phone={phone} onChanged={changed} csvBook={csvBook} />;
   // the order ticket (P-2.1): BUY / SELL opens it, on an open book; on a phone in the place of Overview, on a computer
   // beside it at the right (`#portfolio/<id>/ticket`, with `?s=7203.T&side=buy` to fill it in)
   const open = b.status === "open", tk = open && ticket ? <Ticket key={`${b.id}|${ticket.s}|${ticket.side}`} book={b} phone={phone} init={ticket} /> : null;
@@ -201,6 +203,7 @@ export function Book({ id, view, section, phone, tick, ticket = null }: { id: st
       </div>
       <nav className="pfp-views" aria-label="This portfolio's pages">
         <a className={view === "overview" && !tk ? "on" : undefined} aria-current={view === "overview" && !tk ? "page" : undefined} href={href(b.id)}>Overview</a>
+        <a className={view === "orders" ? "on" : undefined} aria-current={view === "orders" ? "page" : undefined} href={href(`${b.id}/orders`)}>Orders</a>
         <a className={view === "settings" ? "on" : undefined} aria-current={view === "settings" ? "page" : undefined} href={href(`${b.id}/settings`)}>Settings</a>
       </nav>
       {kept}
@@ -214,6 +217,7 @@ export function Book({ id, view, section, phone, tick, ticket = null }: { id: st
         <span className="meta">{def.short} · {def.kind} · {b.base} · <PaperMark /> · {createdWords(createdDay(b.createdAt))}</span>
         <nav className="views" aria-label="This portfolio's pages">
           <a className={`chip-sm${view === "overview" ? " on" : ""}`} aria-current={view === "overview" ? "page" : undefined} href={href(b.id)}>OVERVIEW</a>
+          <a className={`chip-sm${view === "orders" ? " on" : ""}`} aria-current={view === "orders" ? "page" : undefined} href={href(`${b.id}/orders`)}>ORDERS</a>
           <a className={`chip-sm${view === "settings" ? " on" : ""}`} aria-current={view === "settings" ? "page" : undefined} href={href(`${b.id}/settings`)}>SETTINGS</a>
         </nav>
         {open && <a className="pf-go" id="pf-buysell" href={href(`${b.id}/ticket`)} aria-current={tk ? "page" : undefined}>BUY / SELL</a>}

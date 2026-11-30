@@ -489,10 +489,12 @@ the reasons can be there before the page is opened: Actions › move-causes › 
 ## The paper portfolio (added 2026-11-21; migration `20261121000001_pf_store.sql`)
 
 P-1 of the paper portfolio: the statement an account agrees to, its portfolios, their settings with the history, and
-its notes. No orders, no prices and no NAV yet. **Nothing of it is usable on the live Monitor until P-4a is accepted**,
+its notes; and, since P-2.2 (24 Nov 2026; migration `20261124000002_pf_orders.sql`), its orders: two more tables and
+five more functions, under the same walls (the last point below). No fills, no stored prices and no NAV yet. **Nothing of it is usable on the live Monitor until P-4a is accepted**,
 but for the preview: the API's portfolio routes refuse while `PAPER_ON_SERVER` (`functions/_shared/pf/switch.ts`) is
 `false`, and the page shows no entry while `PAPER_ON_LIVE_SITE` (`web/src/lib/paper.ts`) is `false`. Both are turned in
-one pull request (`README.md`, "The paper portfolio's two switches"). The migration deploys now: six tables.
+one pull request (`README.md`, "The paper portfolio's two switches"). The migrations deploy now: the store's six
+tables, and the orders' two.
 
 - **The preview** (the owner, 23 Nov 2026: "Yeah just turn on for me for now and you can keep refining them"). With
   both switches off, the routes admit an account whose sign-in email is in the server's secret `PF_PREVIEW_EMAILS`
@@ -509,7 +511,8 @@ one pull request (`README.md`, "The paper portfolio's two switches"). The migrat
 - **Tables**: `consent_statements` (version 1 seeded), `account_consents`, `pf_portfolios`, `pf_settings` (append-only:
   a change is a new row, in force from the next session), `pf_notes` (never edited; a removed note keeps a line with
   its time and loses its text), `pf_ladder_events` (January's reset lines; written from P-3).
-- **Who may see what.** A portfolio belongs to one account. Row level security is on for all six tables, and nothing
+- **Who may see what.** A portfolio belongs to one account. Row level security is on for all six tables (and for the
+  orders' two, below), and nothing
   is granted to `anon`, `authenticated` or `service_role` (Supabase grants new tables to all three by default; the
   migration takes that away). The only door is the functions `pf_*(p_account, …)`, which `service_role` may call and
   nobody else, each naming the account in every statement. A second wall: a role without login, `monitor_account`,
@@ -564,6 +567,28 @@ one pull request (`README.md`, "The paper portfolio's two switches"). The migrat
   back.
   `sim/logic.test.ts` sections [AF] and [AH] check the engine, the routes over the local copy's store, and the guards
   that keep a private row out of a log or a job.
+- **Orders** (P-2.2, 24 Nov 2026; `20261124000002_pf_orders.sql`, one DO block). `pf_order_log`: one row per order
+  accepted (its number in its own portfolio, the ticket's request id, the name, the side, the size as entered and as
+  rounded to whole lots, and the sizing price: the print the server read at acceptance, with its time, its source and
+  whether it was too old to size an amount on). `pf_order_events`: what happened to it (`accepted`, then `cancelled`;
+  later steps add theirs), numbered inside its own order. Both are append-only by the store's own guard
+  (`pf_guard_append`): a cancel is a new event, and an order's state is read from its events. Both carry
+  `(portfolio_id, account)` with the foreign key to `pf_portfolios (id, account)`, have row level security on, and no
+  privilege for any API role, the server's own included. The door is five functions the server's role alone may call:
+  `pf_order_request` (the order a ticket's request id has placed in the account), `pf_order_place` (once: a request id
+  that has placed an order hands it back and writes nothing; one placing at a time per account), `pf_order_list`,
+  `pf_order_get` (an order with its events) and `pf_order_cancel`. The API's routes are `pf_order` (a POST places; a
+  GET reads one), `pf_orders` and `pf_order_cancel`; the table of orders is not named after the route that lists them,
+  because no function of the server, the routes' file among them, may name a private table. The file replaces no
+  function and alters no table of the store: `pf_delete` takes a portfolio's orders with it by their foreign keys.
+  **The second wall follows the store as it stands**: where `monitor_account` owns the store's functions (the live
+  database, since 22 Nov 2026) the new functions are handed to it and each new table gets its policy, with no handler
+  around it, so a refusal of any part stops the whole file and the deploy before the functions are uploaded (the page
+  then says orders are not on the server yet); where the store's fallback is in force neither is made. `pf_selftest`
+  counts them without a change (8 tables, 18 functions), and deploy-server's last step fails if the walls are half in
+  force. A portfolio holds at most 500 orders until the log is read in pages. `sim/sql/pf-orders.test.cjs` applies
+  both files on PGlite three ways and compares 39 calls through the engine with the local copy's store;
+  `sim/logic.test.ts` section [AT] checks the routes, the door and the file's text.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

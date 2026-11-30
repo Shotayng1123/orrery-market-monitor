@@ -121,6 +121,25 @@ export interface NewBook {
 }
 export interface NewSetting { key: string; value: number | string; cls: After; basis: string }
 
+/** A paper order (P-2.2) as the store keeps it and the page reads it. `id`: its number in its own portfolio, from 1;
+ *  `at`: the acceptance stamp, the store's clock; `by` and `value`: the size as entered; `qty`: as rounded, whole lots,
+ *  always down; `price`: the sizing price, the latest print the server read at acceptance, with its time and source
+ *  (`tooOld`: too old to size an amount on: an order by shares); `fx`: USD/JPY where the size went through it; `sized`:
+ *  the sizer's own figures then. Nothing of it changes: what happens to an order is a row of its events. */
+export interface OrderRow {
+  id: number; at: string; symbol: string; name: string | null; venue: "TSE" | "NYSE"; ccy: Base; lot: number;
+  side: "buy" | "sell" | "short" | "cover"; by: string; value: number | null; qty: number;
+  price: { price: number; at: string; source: string; tooOld: boolean };
+  fx: { rate: number; at: string; source: string } | null;
+  sized: { askedBase: number | null; askedLocal: number | null; placedLocal: number | null; leftLocal: number | null; leftShares: number | null; capital: number };
+  /** from its events: working until one cancels it (fills come with P-2.5) */
+  state: "working" | "cancelled"; cancelledAt: string | null;
+}
+/** What happened to an order, and by whom ("account": the account itself). */
+export interface OrderEvent { kind: "accepted" | "cancelled"; by: string; at: string }
+/** What an acceptance asks the store to write: the order, and the ticket's request id. */
+export type NewOrder = Omit<OrderRow, "id" | "at" | "state" | "cancelledAt"> & { requestId: string };
+
 /** A refusal of the form: the field and its sentence. */
 export interface Refusal { key: string; text: string }
 
@@ -142,6 +161,16 @@ export interface PfStore {
   noteAdd(account: string, id: string, body: string): Promise<void>;
   noteRemove(account: string, id: string, note: number): Promise<void>;
   remove(account: string, id: string, name: string): Promise<void>;
+  // ---- orders (P-2.2). Each refuses a portfolio that is not the account's as no such portfolio ----
+  /** the order a ticket's request id has already placed in this account, with its book, if any */
+  orderByRequest(account: string, requestId: string): Promise<{ bookId: string; order: OrderRow } | null>;
+  /** places an order, once: a request id that has placed one hands that order back and writes nothing */
+  orderPlace(account: string, id: string, order: NewOrder): Promise<OrderRow>;
+  /** the book's orders, newest first */
+  orders(account: string, id: string): Promise<OrderRow[]>;
+  order(account: string, id: string, n: number): Promise<{ order: OrderRow; events: OrderEvent[] } | null>;
+  /** a new event; a cancelled order is handed back as it is */
+  orderCancel(account: string, id: string, n: number): Promise<OrderRow>;
 }
 export class StoreRefusal extends Error {
   status: number;

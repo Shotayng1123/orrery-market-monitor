@@ -9,10 +9,13 @@
 //   ?mock=cap in the address       five open books: the most an account may hold (kept in memory only)
 //   om_mock_pf_account = "2"       a second account, which sees none of them
 //   om_mock_pf_refuse = "1"        every write is refused by the stand-in server ("stand-in failure");
-//                      "offline"   … fails as without a connection; "signedout" … as with an expired sign-in
+//                      "offline"   … fails as without a connection; "signedout" … as with an expired sign-in;
+//                      "lost"      … is made by the stand-in server, and its answer is lost on the way back
 //   om_mock_pf_delay = "400"       every write is answered after that many milliseconds (a slow connection)
 //   om_mock_pf_off = "1"           the stand-in server's paper switch is off: every route answers "not available yet"
 //   om_mock_pf_ticket = "0"        a stand-in server of before the order ticket: pf_ticket is an unknown action
+//   om_mock_pf_orders = "0"        a stand-in server of before orders (P-2.2): pf_order, pf_orders and pf_order_cancel are
+//                                  unknown actions, and the ticket's answer does not say that orders are taken
 // The page's clock (om_mock_now, lib/mockclock.ts) is this store's clock: 2026-12-15T02:00:00Z opens the targets' window.
 import { pfRoute, type PfAnswer } from "./pf/route.ts";
 import { emptyState, memStore, type MemState } from "./pf/memstore.ts";
@@ -146,9 +149,14 @@ export async function mockPf(action: string, method: string, query: Record<strin
   await prepared();
   const refuse = pref("om_mock_pf_refuse"), delay = Number(pref("om_mock_pf_delay")) || 0;
   if (method === "POST" && delay > 0) await new Promise((r) => setTimeout(r, Math.min(delay, 10_000)));
-  if (method === "POST" && refuse) return refuse === "offline" ? { status: 0, body: { error: "No connection to the Monitor's server" } } : refuse === "signedout" ? { status: 401, body: { error: "Signed out" } } : { status: 500, body: { error: "stand-in failure" } };
+  if (method === "POST" && refuse && refuse !== "lost") return refuse === "offline" ? { status: 0, body: { error: "No connection to the Monitor's server" } } : refuse === "signedout" ? { status: 401, body: { error: "Signed out" } } : { status: 500, body: { error: "stand-in failure" } };
   const store: PfStore = memStore({ load, save, now: () => new Date(), newId });
-  // a stand-in server of before the ticket (om_mock_pf_ticket = "0"): pf_ticket is an unknown action there
-  if (action === "pf_ticket" && pref("om_mock_pf_ticket") === "0") return { status: 400, body: { error: "unknown action" } };
-  return pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes }, action, account(), method, (k) => query[k] ?? null, body);
+  // a stand-in server of before the ticket (om_mock_pf_ticket = "0"): pf_ticket is an unknown action there; and one of
+  // before orders (om_mock_pf_orders = "0"): the three routes are unknown, and the ticket's answer has no `orders`
+  const old = pref("om_mock_pf_orders") === "0";
+  if ((action === "pf_ticket" && pref("om_mock_pf_ticket") === "0") || (old && /^pf_order/.test(action))) return { status: 400, body: { error: "unknown action" } };
+  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes }, action, account(), method, (k) => query[k] ?? null, body);
+  if (old && action === "pf_ticket" && r.status === 200) delete (r.body as { orders?: boolean }).orders;
+  // the write is made, and its answer never arrives (om_mock_pf_refuse = "lost"): the page cannot know which
+  return method === "POST" && refuse === "lost" ? { status: 0, body: { error: "No connection to the Monitor's server" } } : r;
 }

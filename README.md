@@ -36,20 +36,35 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             a view says an answer that draws at or above its list is still on its way (an element marked
             data-nav-wait: a phone's WATCHLIST is first drawn without its names, and its line of the markets that
             are shut grows when the market table comes; a phone's MARKETS draws its morning note above the list),
-            and finds a phone list's open line still open (each history entry carries a key in history.state). Which pages
+            and finds a phone list's open line still open (each history entry carries a key in history.state). In the
+            Home Screen app's frame, whose scroll the browser's own restoring does not reach, it keeps the place of
+            every entry as it is left: Back and Forward show a tab or a page where it was left, and at its top when
+            the place is not kept (after a reload). Which pages
             open at their top is the rule in src/lib/pagetop.ts, a file with no imports, so that the logic checks
             can read it where React is not installed.
-            src/lib/scroller.ts: the Home Screen app's frame, for the accounts in the preview list first: in the app
-            added to an iPhone's Home Screen the document does not scroll, the page scrolls in #pscroll and the tab
-            bar stands under it at the screen's foot (until the phone layout is drawn, the gate reads and follows
-            nothing, so a computer's window does all it did before). Where the phone layout reads or moves the page's
-            scroll, it does so through this file (a scrollIntoView finds the frame by itself). While a box is typed
-            into in the frame (search, the watchlist's add box, the order ticket), the on-screen keyboard covers the
-            tab bar (on an iPhone; not checked there: the browser checks draw no keyboard).
+            src/lib/scroller.ts: the Home Screen app's frame, every account's since 30 Nov 2026 (in its first week
+            the preview list's accounts alone had it; the switch is FRAME_FOR_EVERYONE in this file): in the phone
+            layout of the app added to a phone's Home Screen (display-mode standalone, or Safari's
+            navigator.standalone) the document does not scroll, the page scrolls in #pscroll and the tab bar
+            stands under it at the screen's foot, from the page's first drawing. A browser's tab, the classic phone
+            layout, the sign-in screens and a computer are drawn as before (until the phone layout is drawn, the
+            gate reads and follows nothing, so a computer's window does all it did before). Where the phone layout
+            reads or moves the page's scroll, it does so through this file (a scrollIntoView finds the frame by
+            itself), and a sheet's hold on the page is counted here, so that sheets closed in any order leave the
+            page scrolling; a chart's tile, which asks for its history once it is near the screen
+            (src/components/ChartPanel.tsx), measures that against the frame too, where it is on. While a box is
+            typed into in the frame (search, the watchlist's add box, the order
+            ticket), the on-screen keyboard covers the tab bar (on an iPhone; not checked there: the browser checks
+            draw no keyboard). The fault the frame mends was seen on an iPhone; an Android phone's installed app
+            reports display-mode standalone too and gets the frame (not checked on one).
             src/components/Sheet.tsx: a phone's sheet from the bottom edge (a dialog: focus stays inside it, the
             page behind does not scroll, and ✕, Esc, a tap on the dimmed page or the browser's Back closes it).
             Help, drawn at the page's root, takes the same one history entry in the phone layout, so Back closes it
-            there and the tab under it stays (since the final review of pull request #50).
+            there and the tab under it stays (since the final review of pull request #50); a click or a tap on the
+            dimmed page around its box closes it too, and the box itself has no click handler: a phone's browser
+            gives a tap to the innermost thing near the finger that answers one, and gave a tap in the 10 px above
+            the box to the box whenever a row of the page behind lay near the finger and not under it (S2-N1 of the
+            check of 23 Nov 2026; src/components/Help.tsx).
             "Add Orrery to your Home Screen" opens in it, from its line on MARKETS or from the menu.
             public/tour/: the 1-minute tour, its film, still and page (see "The tour"); src/components/Tour.tsx
             plays it over the Monitor from Help's first row.
@@ -162,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,762 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, and slice L-3's new suite `limit-chip` (178)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,906 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and slice L-3's new suite `limit-chip` (178)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -203,16 +218,31 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   fresh contexts of ten, with the list's answers late, and with the market table a second after the names; MARKETS
   the same when the morning note's answer comes a second after the table's; `nav-hold`: that hold gives way to the
   reader, a wheel or a key while the list is still on its way ending it, and is over once the answers have come, so
-  a later move of the page stays), the Home Screen app's frame, for an account in the preview list only (`phone-frame`:
-  in an iPhone's Home Screen app the document does not scroll and the tab bar is the last item of a column under the
-  page (on a computer the frame's gate follows nothing), so on the nine phone screens the bar stands on the window's
-  foot and the sticky heads at the top, at the top, middle and end, a form's sticky foot on the bar, also with the
+  a later move of the page stays), the Home Screen app's frame, every account's (`phone-frame`:
+  in the Home Screen app's phone layout the document does not scroll and the tab bar is the last item of a column
+  under the page, for an account outside the paper book's preview list, six items in its bar, as for one in it, seven,
+  and not in a browser's tab, in the classic layout or on a computer (where the phone layout is not drawn the frame's
+  gate follows nothing); CLASSIC LAYOUT in the menu gives the page back to the window and NEW LAYOUT takes it into
+  the frame again; so on everyone's six tabs and a company's page, and on the preview account's MARKETS and
+  PORTFOLIO, the bar stands on the window's foot and the sticky heads at the top, at the top, middle and end and
+  through a long scroll and back by the wheel, a form's sticky foot on the bar, also with the
   window turned, and a piece prints in full; a tab
-  opens at its top, Back returns WATCHLIST and RESEARCH where they stood, every kind of sheet holds the page still and
-  closes three ways, the paper book's order ticket, opened from a book, typed into and sized by shares (on an iPhone
+  opens at its top, Back returns WATCHLIST and RESEARCH where they stood, Forward then shows the company's page at its
+  top again and Back from it, scrolled, the list where it stood, tabs left at different places from the bar are shown
+  where they were left by Back and by Forward, and at their top once a reload has forgotten the places, every kind of
+  sheet holds the page still and
+  closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
+  has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
+  order ticket, opened from a book, typed into and sized by shares (on an iPhone
   SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
-  nothing of it under the bar, and closes by Overview and by Back, and the preview flag arriving after the page is
-  drawn moves nothing on the screen; Chromium only, which cannot draw the iOS fault the frame is for, nor the
+  nothing of it under the bar, and closes by Overview and by Back, the page is in the frame before the server has
+  said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
+  screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
+  MARKETS opened at the screen's lower edge, its tile wholly under the frame's foot, is drawn without being scrolled
+  to, and on a 320-px phone's WATCHLIST, in the frame as in a browser's tab, no head's grey words reach past the
+  head (IN RESEARCH's break under each other beside its title), the other heads are as they were and nothing of the
+  page lies beside the screen; Chromium only, which
+  cannot draw the iOS fault the frame is for, nor the
   on-screen keyboard, which on an iPhone covers the tab bar while a box is typed into in the frame), results
   dates (`results-dates`: the day in each company's own market and no time of day, in KEY DATA, on WATCHLIST and in
   NEWS › Results calendar, both layouts; the mark after each date as its source gives it, "conf.", "est." or a dash
@@ -258,12 +288,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   itself for a reader who has asked for less motion; Help's first row and its PLAY, the film over the Monitor whole
   inside the window at eleven windows and layouts (text S, AUTO and XL, the one-screen layout's floor and XL's least
   window, phones of 320 to 390 px, one on its side, the classic phone layout), Esc and on a phone Back closing the
-  player first and Help after it, with no navigation; in the Home Screen app's frame, for the preview account, Back,
+  player first and Help after it, with no navigation; in the Home Screen app's frame, for an account outside the
+  preview list and for one in it, Back,
   Esc, CLOSE and a tap outside closing the player first and Help after it, with the bar on the window's foot and the
   frame where it stood, also scrolled down and with Help opened at a row, and the page scrolling again after, no
-  overflow left on html, body or #pscroll; and the page's two small taps, "Read the tour instead" and the mark with the
-  name, 44 px to the finger on an iPhone 13, an SE and an iPhone 13 on its side, a tap at the top of the first's reach
-  opening the words).
+  overflow left on html, body or #pscroll; on a phone, in the frame for both kinds of account and in a browser's tab,
+  a tap in the 10 px of dimmed page above Help's box closing Help whatever of the page lies under it (a row of MARKETS
+  within the finger's reach and not under it, after PLAY and a tap above the film: the tap used to be moved into the
+  box there, and Help stayed open; the row under the finger itself; the page at its top), and a tap on the box
+  leaving it open and the page behind as it was; and the page's two small taps, "Read the tour instead" and the mark
+  with the name, 44 px to the finger on an iPhone 13, an SE and an iPhone 13 on its side, a tap at the top of the
+  first's reach opening the words).
   The **layout guard** (`layout-guard`) opens all eight screens at five computer sizes (1280×720 to 2560×1440, and
   1440×900 with small text), at 1440×900 with large text (every screen but EQUITIES, which joins once it is fixed
   there) and on two phones, and a stock's two pages at three more windows (1366×768 and 1536×864 at text L,
@@ -308,8 +343,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   with every face swapped for the generic monospace). A forced monospace alone widens next to nothing on a
   computer: IBM Plex Mono's letters are 0.600 of their size wide, DejaVu Sans Mono's 0.602, Liberation Mono's 0.600.
   The **paper portfolio** (P-1, on the development servers, where it is drawn switched on unless `om_paper` says
-  otherwise) has nine suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
-  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview` and `pf-ticket`), and the one-screen header's three (`header`, `header-sizes`,
+  otherwise) has ten suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
+  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview`, `pf-ticket` and `pf-orders`), and the one-screen header's three (`header`, `header-sizes`,
   `header-wide`) count six tabs and seven.
   `portfolio` (a computer): the seventh tab at six sizes with the header as tall as with six tabs, in the machine's
   fonts and in a wide one; key 7; with no book,
@@ -382,7 +417,29 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   capital, 66,900 shares, not as JPY 2; NVDA again keeps "% of capital"). On a computer, scrolled half-way and to the
   end at 1440x900, 1280x720 and 1440x900 XL, the ticket stands under the header with its head, ✕, NAME and LOOK UP in
   view and taking the click; at 1280x720 XL, where it is taller than the room under the header, it is held to that room
-  and scrolls inside (L2-1).
+  and scrolls inside (L2-1). Since P-2.2 the ticket is taller by SEND, and at the page's very end, where the end of the
+  book's page and the footer leave less room than the window, it is held to that room too: its head stays under the
+  header there at all four sizes (before, a ticket as tall as its room was lifted under the header by the page's end).
+  `pf-orders` (P-2.2, 24 Nov 2026, the stand-in preview account, the page's clock at Tue 24 Nov 2026, 10:30 JST): on a
+  computer at C1 and XL, SEND, the ticket's only filled button, places an order ("Paper order accepted · Buy 1,000
+  7203.T" at the foot, the moment of acceptance in SGT with the exchange's own time, New York's own day where it is
+  another); ORDERS as a page of the book under the preview line, WORKING ORDERS and ORDER LOG with ACCEPTED, SIDE, NAME,
+  SIZE AS ENTERED, ROUNDED and STATE; one order at the right of the lists (460 px, read-only) with who did what and
+  when, its size as entered and as rounded and the sizing price with its time, its age at acceptance and its source,
+  the lists beside it whole at XL; Cancel, from the list and from the order. A double tap, a slow server, an answer
+  lost on its way back and a ticket changed with its request id kept place one order each time. Offline, signed out
+  and refused each say so in the designer's words, with the ticket kept across a reload (and one kept by another
+  account dropped when the ticket opens); a cancel offline and
+  refused; a book with no order; another account; and a stand-in server of before orders (the ticket without SEND,
+  ORDERS saying where it stands). On an iPhone 13 and an SE, once with a wide font, and on an iPhone 13 in the Home
+  Screen frame: Send paper order (52 px), Orders as a page of the book with cards and rows of three lines, Cancel a
+  44-px tap, one order as a page of its own, nothing cut and no sideways scroll. And the two findings of the checks of
+  30 Nov 2026, on a computer and an iPhone 13: a SEND whose answer is lost says "No answer from the server: the order
+  may have been placed. ORDERS shows it if it was; SEND again places no second." (not "Offline"), ORDERS shows the
+  order and a second press places no second; and a second press where CANCEL was, 150 ms after the first with a server
+  that answers at once and 600 ms after with one that answers after 300 ms, finds the next order's CANCEL pressed in
+  and cancels nothing: every CANCEL stays pressed in for a little over a second after a row leaves WORKING ORDERS
+  (measured, a second or more), and after that a press there cancels the order standing there and no other.
   `source-lines` (round 3b, the designer's B.0.3 and B.1): every panel head's source line drawn whole or in its short
   form, never cut, at six windows and in a wider face, also as the window is resized; "personal use" whole, opening
   Help at its paragraph (in FULL too), and on a phone a space on each side of its dot; JPX's calendar named with
@@ -409,7 +466,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   for an account outside the preview list, a server of before the preview and nobody signed in, six tabs, no
   "PORTFOLIO" or "Portfolio" anywhere, `#portfolio/new` showing MARKETS, no portfolio route asked and the screens' file
   never fetched; for an account in the list, the seventh tab, the form from the screens' own file, and the preview
-  line; and no file of the portfolio's stand-in books among the published files. `pf-preview` draws the preview on the
+  line; opened once more as the Home Screen app opens it (an iPhone 15 Pro's whole screen), the Home Screen app's
+  frame on for each of those signed-in accounts, whatever the server says of the preview, and off for nobody signed
+  in, in a browser's tab and on a computer; and no file of the portfolio's stand-in books among the published files.
+  `pf-preview` draws the preview on the
   local copy (`om_paper = "preview"`): the line first on every screen of the tab, the whole sentence on a computer, one
   line in a 44-px tap on an iPhone 13 and an iPhone SE (and whole, in its tap, with a wide font forced) that opens the
   sentence in a sheet, the statement still asked at the first CREATE, Help's Preview row, the classic phone layout, and
@@ -419,10 +479,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,762 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1 and L-3 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
-  since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
-  120 to 129 s and slice 11's new suite, `tour`, 85 to 88 s; the whole run of P-2.1's 55 suites and 3,319 checks,
+  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,906 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2 and L-3 together is not timed in one run: GitHub runs every suite in both placements (since
+  slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
+  `phone-frame` takes 184 to 195 s since it goes Back and Forward between tabs (150 to 154 s as every account's
+  frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
+  88 s as slice 11's new suite, before it opened the frame for both kinds of account), and P-2.2's, `pf-orders`, 70
+  to 73 s; the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
@@ -514,7 +577,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   statement first, a second account, the cap, a change's history and delete; with the server's switch off, all twelve
   routes refusing without reaching the store; the statement's words the same in the engine and the migration's seed,
   and in the owner's record where `OWNER_DECISIONS` names it; the page's copy of the engine equal to the server's files;
-  no workflow, job or function naming a private table; both switches off; the "personal use" paragraph's words), the fixes after
+  no workflow, job or function naming a private table; both switches off; the "personal use" paragraph's words; and,
+  section [AT], P-2.2's orders: the routes over a store with a counting quote reader, a ticket's request id, the print
+  an order is sized on at acceptance, what is refused, Cancel, another account, the cap, the door for the three new
+  routes, the orders' migration as text and the walls' look after it), the fixes after
   the checks of round 3b (section [AG]: which closes the table's last session takes, whatever order the stored
   closes come back in and however many rows an answer is cut at; a table kept on a device and read long after its
   answer; the week's first hours on a Monday; a results date that is past), the feed's health in the week's first
@@ -611,7 +677,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   asks, the terms gate's examples put to the gate itself, the widths block's suites, length and command against
   `web/e2e/widths.cjs` and `deploy-web`), and the sentences of the two READMEs that name the code
   (the "personal use" paragraph word for word, the paper portfolio's two switches and how its preview is given and
-  taken back, with the page's three states as `web/src/lib/paper.ts` names them, the account statement as
+  taken back, with the page's three states as `web/src/lib/paper.ts` names them and what the preview's line says comes
+  next as `web/src/components/pf/Preview.tsx` says it, the account statement as
   `supabase/README.md` quotes it). The logic checks stop a deploy of the server and of the site; until 23 Nov 2026 they
   held all of these, a change to either README alone ran no check at all, and a rewording could merge unchecked and
   stop the next deploy. Since then the logic checks read neither README (the checks of the checks left them first, the
@@ -633,7 +700,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   role reading a table; one scenario of 56 calls run through the engine against the database's functions and against
   the local copy's store, every answer compared; the append-only and fixed-column rules tried from outside the
   functions; rows numbered inside their own book; the caps; `pf_selftest`'s verdict with a grant put back; an
-  account's rows going with it); and
+  account's rows going with it); and its orders (`pf-orders.test.cjs`, P-2.2: the orders' migration applied after
+  the store's, twice, one statement; `pf_selftest` ok over 8 tables and 18 functions, and not ok with one of the new
+  functions handed back, a policy dropped or a read granted; one scenario of 39 calls through the engine against the
+  database and the local copy's store, every answer compared; an order and its events append-only; another account
+  refused by each function; a request id sent twice placing nothing, in the same book and in another; the table's own
+  bounds; a portfolio that is not open; 500 orders, then the next refused; `pf_delete` and a deleted account taking
+  orders with them; the same as a role that may make roles and as one that may not); and
   the results mark's migration (`results-mark.test.cjs`: every stored "confirmed" becomes "not said", an estimate
   and an unmarked date stay as they were, and a second run changes nothing); and the limit chip's inputs
   (`limit-inputs.test.cjs`: before the migration a read of its columns is refused and the old read serves; the seven
@@ -1035,8 +1108,9 @@ with three absolute-return starts (Equity long/short · Japan, Equity long/short
 relative-return starts that are named and not offered yet, the two targets (cash + x% a year and a target volatility)
 with what they mean together, the ladder and its three bases, a book's Overview and Settings with a reason asked for
 every change and a history that is only ever added to, notes of up to 2,000 characters, and delete after typing the
-name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out an order's size and places nothing
-(below). There are no orders, no NAV and no limits at work yet: the book's page says so in one line.
+name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out an order's size, and since P-2.2 (24
+Nov 2026) its SEND places a paper order, which ORDERS lists as working and can cancel (both below). Nothing fills, and
+there is no NAV and no limit at work yet: the book's page says so in one line.
 
 - **Where the rules live.** `supabase/functions/_shared/pf/` is the engine: the five starts' defaults, ranges,
   reasons and whose each is (`presets.ts`), the form's rules and refusals (`form.ts`), the targets' arithmetic and the
@@ -1050,7 +1124,8 @@ name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out 
   store, or prints a row: the live check's part `pf` calls one function that returns counts and prints
   `pf_selftest ok`, and fails the run when a wall is down (deploy-server runs it after each deploy). On the device:
   a form's unsent drafts, one per start with the name typed (UI-4), belong to the account that typed them (dropped for
-  another account, removed at SIGN OUT); a
+  another account, removed at SIGN OUT), and so does an order ticket as typed, with its request id, until its order
+  is accepted (P-2.2; the tab's storage, `om_pf_ticket`); a
   book's last answers are kept on the device for a week only where the sign-in is remembered, and in memory for the
   tab otherwise; an answer that arrives after its sign-in ended is not kept; a deleted book's answers go with it; a
   start that finds no sign-in empties what an ended session left.
@@ -1095,6 +1170,27 @@ name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out 
   below it is a sale, whether an underweight, the benchmark's own weight or 0%; one equal to it is nothing to do; and
   no weight goes below 0% (a relative-return book holds no shorts). It sizes Close and Reduce by x% (on a position,
   from the fills of a later step), and never across zero. The route reads the book and the quotes and writes nothing.
+- **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
+  `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
+  again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in
+  words what it cannot size (no print at all, less than one lot, an amount on a print too old, a side the position does
+  not allow), and keeps the order with that sizing price, its time, its source and whether it was too old to size an
+  amount on (then an order by shares), and with USD/JPY where the size went through it. So the size accepted is the
+  server's, and the ticket says what was accepted and when ("Accepted 24 Nov 2026 09:30:12 SGT (10:30:12 JST) ·
+  working"; "Paper order accepted · Buy 1,000 7203.T" at the foot for six seconds). A ticket has one request id, kept
+  with what is typed in the tab's storage until its order is accepted: a second press, or a retry after an answer that
+  never came, is the first order's answer and places nothing, and a ticket changed since is told what that id placed
+  and places nothing either. Offline, signed out or refused, the ticket says so and stays as typed (removed at SIGN
+  OUT). A SEND that gets no answer may have placed its order, and the ticket says that and not "Offline": "No answer
+  from the server: the order may have been placed. ORDERS shows it if it was; SEND again places no second." ORDERS (`#portfolio/<id>/orders`) lists WORKING ORDERS and, under them, the ORDER LOG, newest first: ACCEPTED
+  (SGT, the exchange's own time beside it), SIDE, NAME, SIZE AS ENTERED, ROUNDED and STATE; an order's name opens it
+  (`…/orders/<number>`) with its states and by whom, its size and its sizing price. Cancel writes an event; an order
+  is never edited or deleted, and its state is read from its events. When a row leaves WORKING ORDERS the next one
+  takes its place, so every CANCEL is pressed in for a little over a second (1.2 s) from a cancel's answer and from
+  each change of the rows drawn: a second press at the same place cancels nothing. Nothing fills: a working order waits until it is
+  cancelled; fills on the market's own one-minute bars, the columns they bring, amending an order and the log's CSV
+  come with later steps. A book holds at most 500 orders until the log is read in pages (the engineer's number). The
+  pre-trade checks are not built: an order in the opposite direction of a working one is accepted.
 - **Notes held.** A book holds at most 500 notes (a removed one counts); from 450 a line under the box says how many
   are left ("50 notes left: every note is kept"). Raising the bound waits for the notes to be read in pages (PM A asks
   for 5,000, PM B for 2,500).
@@ -1103,15 +1199,18 @@ name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out 
   later book with the same file name.
 - **Addresses.** `#portfolio` (the book last opened on this device, else the list, else the starts),
   `#portfolio/all`, `#portfolio/new[/<start>]`, `#portfolio/<id>`, `#portfolio/<id>/settings[/<section>]`,
-  `#portfolio/<id>/ticket[?s=<symbol>&side=buy]` (the order ticket, filled in). `<id>` is
+  `#portfolio/<id>/ticket[?s=<symbol>&side=buy]` (the order ticket, filled in), `#portfolio/<id>/orders[/<number>]`
+  (its orders; one order). `<id>` is
   the portfolio's own id, never its name.
 - **The local copy.** Three stand-in books to start (`om_mock_pf` in the browser's storage: one with every default,
   two changes and four notes; one on a yen base with a 60-character name; one macro book), `?mock=empty` (no book, an
   account that has not agreed), `?mock=cap` (five open books), `om_mock_pf_account = "2"` (a second account, which
-  sees none of them), `om_mock_pf_refuse` = `1` · `offline` · `signedout` (a write that fails each way),
+  sees none of them), `om_mock_pf_refuse` = `1` · `offline` · `signedout` (a write that fails each way) · `lost` (a
+  write that is made, its answer lost on the way back),
   `om_mock_pf_delay` = `400` (every write answered after that many milliseconds), `om_mock_pf_off` = `1` (the stand-in
   server's paper switch off: every route answers "Paper portfolios are not available yet."), `om_mock_pf_ticket` = `0`
-  (a stand-in server of before the order ticket). The ticket's prices there are made up, timed by the page's clock as
+  (a stand-in server of before the order ticket), `om_mock_pf_orders` = `0` (one of before orders: no SEND, ORDERS says
+  where it stands). The stand-in books start with no order. The ticket's prices there are made up, timed by the page's clock as
   the feed would time them (7203.T at 2,987, NVDA at 187.30; 9984.T's feed stopped; USD/JPY 158.4). With
   `om_mock_now` = `2026-12-15T02:00:00Z` the targets' window is open. `om_paper = "0"` shows the local copy as the
   published page is today for an account outside the preview list, with six tabs; `om_paper = "preview"` as it is for
@@ -1132,8 +1231,8 @@ that change midway. Until P-4a is accepted both switches are **off**, with one e
 `PF_PREVIEW_EMAILS` see the paper book, and nobody else does. The page is then in one of three states
 (`web/src/lib/paper.ts`): **off** (every other account, and anyone signed out: the page as above, its screens' file
 never fetched), **preview** (an account in the list: the seventh tab, its screens, and on every one of them a first
-line that says it is a preview only this account sees, that its rules are still being built (orders and fills, the
-daily NAV, and the limits and the ladder at work come next), and that a book made now may be reset when they change;
+line that says it is a preview only this account sees, that its rules are still being built (fills, the daily NAV,
+and the limits and the ladder at work come next), and that a book made now may be reset when they change;
 on a phone one line whose tap opens that sentence), and **on** (the switches turned: every account, without the line).
 The server decides alone: each portfolio route admits an account when `PAPER_ON_SERVER` is true or the account's email
 is in the list, and refuses every other, and a request with no account, as above, before it reads anything. The API's
