@@ -177,14 +177,14 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,449 checks in 64 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and NAV-TOP's new suite `tab-top` (248)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,518 checks in 65 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (105 as installed; 107 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
   booked close by that session's date otherwise, on a computer, a phone and in the Home Screen frame; the window, or the day of a figure that is not today's, under every phone change; σ never shown as Σ; headed tables; an older server's answer still read), one
   format (`one-format`: USD/JPY with the same decimals in nine places on both layouts, a yield's level in "%", no
   "11/19", "16-Nov-26", "2026-11-19" or "−0.0" on any screen or tooltip, the glossary's words alike on both layouts), the
-  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2` and `limit-chip-3`, since L-3: at a set clock where the stand-in 7203.T trades
+  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3` and `limit-chip-4`, since L-3: at a set clock where the stand-in 7203.T trades
   at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and in the
   phone layout on two phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base
   with its close's date, the source and the delay, its box a badge's within 0.1 px, the head and the chart no taller and
@@ -214,9 +214,14 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   screen (`limit-chip-3`: the phone layout at 320, 375, 390 and 430 px, the Home Screen frame at 390 x 844 and
   320 x 568, the classic layout at 390 and 320 px) JPX's credit on the line, nothing of the table outside its card or
   the screen for a five-digit base and a reason, every other value where it is, and a tap that opens the line and its
-  reason whole; NVDA and 1306.T without it; with the switch on, WATCHLIST as with it off, though a row carries `lim`,
-  at 1,440 x 900 and 1,280 x 720, scrolling (at S, L and XL too) and one-screen, on two phones and in the classic
-  layout; the switch off as on the live site, and Help's paragraph with it on), the
+  reason whole; NVDA and 1306.T without it; WATCHLIST's chip (`limit-chip-4`, since L-3c): on a computer at 1,440 x 900
+  and 1,280 x 720 at every text size, at 1,179 x 540 and in the one-screen layout, every row's box, every cell's and every
+  figure's place as with the switch off on the same answers within 0.05 px and every word the same, the chip after the
+  symbol and inside its cell where it shows, the one-screen line with the name cut and the symbol whole, nothing of
+  it seen where it does not fit; in the phone layout and the Home Screen frame at 390 and 320 px the short form under
+  the price inside the line's height, a tap on it that opens its card and a tap on the price that opens the page, the
+  classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
+  the limit; NVDA and 1306.T never; the switch off as on the live site, and Help's paragraph with it on), the
   stock page (chart marks, performance, statements; its NEWS of headlines and alerts, the document behind each
   statements column, big moves in their sign's colours, a move opened on the phone's chart, a tap on a phone chart,
   5Y and 10Y, the two-column page and a server from before NEWS), an instrument's page (`instrument-pages`: a pair, two
@@ -540,8 +545,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 64 suites and 4,449 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, and NAV-TOP together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 65 suites and 4,518 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP and L-3c together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -552,7 +557,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   work on the machine; 64 s on whole px); L3-T's two halves of `limit-chip`, `limit-chip` and `limit-chip-2`, 154 to 174 s and 149 to
   165 s (three runs as installed and one on whole px, the one-minute load 5.5 to 14.9; 299 to 302 s as one suite); since L-3b, with its KEY DATA checks on a computer measured against the page with the line hidden in the same
   window, `limit-chip` 97 to 102 s, `limit-chip-2` 139 to 150 s and its third part, `limit-chip-3`, 70 to 78 s (three runs
-  as installed and one on whole px, the load 2.3 to 7.9); the whole run of P-2.1's 55 suites and 3,319 checks,
+  as installed and one on whole px, the load 2.3 to 7.9); since L-3c, `limit-chip` 162 to 176 s, `limit-chip-2` 81 to 91 s
+  without WATCHLIST's checks, `limit-chip-3` 71 to 76 s and its fourth part, `limit-chip-4`, 93 to 97 s (three runs as
+  installed and one on whole px, the one-minute load 1.2 to 5.4 at a run's start); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
