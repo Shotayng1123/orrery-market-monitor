@@ -646,7 +646,7 @@ tables, and the orders' two.
   on PGlite it is added by a superuser and by a role of the hosted kind that owns the table, and if it were refused
   the file would stop whole, before any function is deployed. `sim/sql/pf-bars-1m.test.cjs` applies the four files
   on PGlite three ways. The reader that will write the table, `_shared/pfbars.ts` `minuteReader` (its rules in
-  `_shared/pf/minute.ts`, `sim/logic.test.ts` section [AW]), is called by no route and no job yet: it reads the one
+  `_shared/pf/minute.ts`, `sim/logic.test.ts` section [AY]), is called by no route and no job yet: it reads the one
   name it is handed, the day so far in one request and the five sessions before a session in seven-day windows of one
   shape (at most two, once), and stores a bar only once a later bar of the name is in the same read or the read was
   made after the session's end plus the name's declared delay. It keeps nothing between runs: what it read is in the

@@ -2,7 +2,9 @@
   "version": "5",
   "specifiers": {
     "npm:@supabase/supabase-js@2": "2.119.0",
+    "npm:fflate@0.8.2": "0.8.2",
     "npm:pdfjs-dist@4.10.38": "4.10.38",
+    "npm:unpdf@*": "2.2.1_pdfjs-dist@4.10.38",
     "npm:unpdf@2.2.1": "2.2.1_pdfjs-dist@4.10.38",
     "npm:xlsx@0.18.5": "0.18.5"
   },
@@ -139,6 +141,9 @@
     "crc-32@1.2.2": {
       "integrity": "sha512-ROmzCKrTnOwybPcJApAA6WBWij23HVfGVNKqqrZpuyZOHqK2CwHSvpGuyt/UNNvaIjEd8X5IFGp4Mh+Ie1IHJQ==",
       "bin": true
+    },
+    "fflate@0.8.2": {
+      "integrity": "sha512-cPJU47OaAoCbg0pBvzsgpTPhmhqI5eJjh/JIu8tPj5q+T7iLvW/JAYUqmE7KOB4R1ZyEhzBaIQpQpardBF5z8A=="
     },
     "frac@1.1.2": {
       "integrity": "sha512-w/XBfkibaTl3YDqASwfDUqkna4Z2p9cFSr1aHDt0WoMTECnRfBOv2WArlZILlqgWlmdIlALXGpM2AOhEk5W3IA=="
