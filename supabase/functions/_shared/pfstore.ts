@@ -5,6 +5,8 @@
 import type { BookFull, BookRow, ConsentState, OrderEvent, OrderRow, PfStore } from "./pf/types.ts";
 import { StoreRefusal } from "./pf/types.ts";
 import { refusalStatus } from "./pf/words.ts";
+import type { DayBar } from "./pf/adtv.ts";
+import type { BarsDb } from "./pfbars.ts";
 
 /** The database client's call of a function, as far as this file uses it (supabase-js's `rpc`, or a stand-in). */
 export type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
@@ -35,5 +37,15 @@ export function sqlStore(rpc: Rpc): PfStore {
     orders: (account, id) => call<OrderRow[]>("pf_order_list", { p_account: account, p_id: id }),
     order: (account, id, n) => call<{ order: OrderRow; events: OrderEvent[] } | null>("pf_order_get", { p_account: account, p_id: id, p_n: n }),
     orderCancel: (account, id, n) => call<OrderRow>("pf_order_cancel", { p_account: account, p_id: id, p_n: n }),
+  };
+}
+
+/** The stored daily bars (P-2.4a; supabase/migrations/20261130000001_pf_bars.sql): the database's two functions, which
+ *  answer for the one name they are asked for and list no other. Market data only: no account goes in or comes out. */
+export function sqlBars(rpc: Rpc): BarsDb {
+  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> { const { data, error } = await rpc(fn, args); if (error) throw new Error(error.message); return data as T; }
+  return {
+    get: async (symbol, from) => { const r = await call<{ last: string | null; rows: Array<{ d: string; v: number | string | null; at: string }> } | null>("pf_daybars_get", { p_symbol: symbol, p_from: from }); return { last: r?.last ?? null, rows: (r?.rows ?? []).map((b): DayBar => ({ d: b.d, v: b.v == null ? null : Number(b.v), at: b.at })) }; },
+    put: (symbol, source, rows) => call<number>("pf_daybars_put", { p_symbol: symbol, p_source: source, p_rows: rows }),
   };
 }
