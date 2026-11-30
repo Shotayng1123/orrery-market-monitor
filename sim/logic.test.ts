@@ -50,7 +50,7 @@ import { contractLine, contractSource, lastRoll, lastRollLine, rollMarks, rollsO
 import { mockSegments } from "../web/src/lib/mockInstr.ts";
 import type { TableRow } from "../web/src/lib/types.ts";
 import { byResultsDay, calendarFlag, fmtResultsDate, resultsAhead, RESULTS_KEPT_MS, jpxDated, listingCity, listingTz, MARKS_NOTE, RESULTS_NOTE, resultsDay, resultsDayLabel, resultsMark, resultsStatus, resultsStatusShort, resultsTip, resultsWords } from "../web/src/lib/results.ts";
-import { opensAtTop } from "../web/src/lib/pagetop.ts";
+import { opensAnotherTab, opensAtTop } from "../web/src/lib/pagetop.ts";
 import { bookWord, csvFile, fileWord, sgDay } from "../web/src/lib/csvname.ts";
 import { selectAll, selectCols } from "../supabase/functions/_shared/paging.ts";
 import * as probe from "../jobs/probes/lib.ts";
@@ -1595,6 +1595,11 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const R = (view: string, sub = "") => ({ view, sub });
     ck("a page opened from a list starts at its top: a name's page from any tab or from another name's; an index's page on EQUITIES from another tab", opensAtTop(R("market"), R("asset", "USDJPY=X")) && opensAtTop(R("watch"), R("asset", "GC=F")) && opensAtTop(R("asset", "NVDA"), R("asset", "7203.T")) && opensAtTop(null, R("asset", "NVDA")) && opensAtTop(R("market"), R("equities", "nk225")) && opensAtTop(R("news"), R("equities", "sp500")));
     ck("and nothing else: the same name again, another index from EQUITIES' own picker, a tab of its own, a piece of RESEARCH (it places itself)", !opensAtTop(R("asset", "NVDA"), R("asset", "NVDA")) && !opensAtTop(R("equities", "topix"), R("equities", "nk225")) && !opensAtTop(R("market"), R("equities")) && !opensAtTop(R("market"), R("news")) && !opensAtTop(R("research"), R("research", "note:2026-11-20")) && !opensAtTop(R("market"), R("asset")));
+    // NAV-TOP, 30 Nov 2026: on a phone a tab other than the one on screen opens at its top, whatever set its address
+    ck("another tab than the one on screen (on a phone it opens at its top, whatever set its address): every tab from a name's page, a tab from another tab, PORTFOLIO's own address, MARKETS when nothing was on screen",
+      ["market", "news", "research", "equities", "rates", "watch", "portfolio"].every((t) => opensAnotherTab(R("asset", "7203.T"), R(t))) && opensAnotherTab(R("rates"), R("watch")) && opensAnotherTab(R("market"), R("portfolio")) && opensAnotherTab(R("watch"), R("research", "report:1")) && opensAnotherTab(null, R("market")));
+    ck("and not the same tab entered again (an index chosen on EQUITIES, the list from an index's page, a piece of RESEARCH and its list, a section of the paper book's Settings), nor a name's page, which is no tab",
+      !opensAnotherTab(R("equities"), R("equities", "nk225")) && !opensAnotherTab(R("equities", "nk225"), R("equities")) && !opensAnotherTab(R("research"), R("research", "report:1")) && !opensAnotherTab(R("research", "report:1"), R("research")) && !opensAnotherTab(R("portfolio", "b1/settings"), R("portfolio", "b1/settings/limits")) && !opensAnotherTab(R("market"), R("market")) && !opensAnotherTab(R("market"), R("asset", "NVDA")) && !opensAnotherTab(R("asset", "NVDA"), R("asset", "7203.T")));
   }
 
   console.log("\n[Z] fixes after the check of round 3a (20 Nov 2026): σ vs 1M avg never across a change of contract (F1), a σ move's line on WATCHLIST (F3), the results calendar's flag as the source gives it (F4), a Tokyo date's mark (S5), the contract's source (S2)");
