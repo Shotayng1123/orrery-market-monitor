@@ -91,12 +91,13 @@ export interface FillToBook {
   rate: number; kept: boolean; k: number; days: string[]; counted: number; adtv: number; session: string;
   costs?: Partial<FillRow["costs"]>;
 }
-/** An open book as the engine works it (pf_fill_work): its account, base, start and capital (the starting NAV, minor
- *  units), its rows of the settings A5's two blocks read (every row: the run takes the one in force), its working
- *  orders (and cancelled ones the stored bars have not passed) as accepted with their shares filled and held reason,
- *  and its fills since the moment asked in the names it works. */
+/** An open book as the engine works it (pf_fill_work), named by its id and never by its account (PM A's ruling A12,
+ *  (e)): its base, start and capital (the starting NAV, minor units), its rows of the settings A5's two blocks read
+ *  (every row: the run takes the one in force), its working orders (and cancelled ones with shares unfilled, until 8
+ *  days after the cancel: A13) as accepted with their shares filled and held reason, and its fills since the moment
+ *  asked in the names it works. */
 export interface WorkBook {
-  id: string; account: string; base: "USD" | "JPY"; start: string; capital: number;
+  id: string; base: "USD" | "JPY"; start: string; capital: number;
   settings: Array<{ n: number; key: string; value: unknown; origin: "creation" | "change"; effectiveFrom: string | null; at: string }>;
   orders: Array<Omit<OrderRow, "state" | "cancelledAt"> & { cancelled: string | null; held: { words: string; session: string | null; at: string } | null; filled: number }>;
   fills: Array<{ order: number; t: number; seq: number; qty: number; session: string }>;
@@ -105,20 +106,36 @@ export interface WorkBook {
  *  the server's role alone calls these, from the fills job (W1, not built yet); no route of an account reaches them.
  *  Each failure is said in this file's words: the database's message stays here. */
 export const ENGINE_UNREACHED = "the fill engine's store could not be reached";
-export function sqlEngine(rpc: Rpc) {
-  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> { const { data, error } = await rpc(fn, args); if (error) throw new Error(ENGINE_UNREACHED); return data as T; }
+/** A run of the engine is one the database woke (A12, (a2)): monitor_pf_wake() makes a token, keeps only its hash, and
+ *  posts to `daily?job=pf_fills` with it in this header. The engine's calls carry it; without it none is made. */
+export const PF_RUN_HEADER = "x-pf-run";
+export const ENGINE_NOT_RUN = "no run of the fill engine holds this";
+/** The run's token from the wake's request, or null where the request carries none (a manual call with the server's
+ *  key carries none: no runner holds a token). */
+export function engineRun(req: Request): string | null {
+  const v = (req.headers.get(PF_RUN_HEADER) ?? "").trim().toLowerCase();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v) ? v : null;
+}
+export function sqlEngine(rpc: Rpc, run: string | null) {
+  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> {
+    if (!run) throw new Error(ENGINE_NOT_RUN);   // no store call without the wake's token
+    const { data, error } = await rpc(fn, { ...args, p_run: run });
+    if (error) throw new Error(error.code === "P0001" && error.message === "not a run of the engine" ? ENGINE_NOT_RUN : ENGINE_UNREACHED);
+    return data as T;
+  }
   return {
     /** books a portfolio's fills, once: a fill whose key is held is left as it stands; hands back those it added */
-    book: (account: string, id: string, fills: FillToBook[]) => call<Array<{ order: number; t: number; seq: number }>>("pf_fill_book", { p_account: account, p_id: id, p_fills: fills }),
+    book: (id: string, fills: FillToBook[]) => call<Array<{ order: number; t: number; seq: number }>>("pf_fill_book", { p_id: id, p_fills: fills }),
     /** every open book's working orders, and the books' fills since `since` (an ISO moment) in the names worked */
     work: async (since: string) => (await call<WorkBook[] | null>("pf_fill_work", { p_since: since })) ?? [],
     /** one "held" event an order: `added` false where it was held already (its first reason stands); null where the
      *  order is not open (cancelled, or filled whole) */
-    hold: (account: string, id: string, n: number, words: string, session: string | null) => call<{ added: boolean; words: string; session: string | null; at: string } | null>("pf_order_hold", { p_account: account, p_id: id, p_n: n, p_words: words, p_session: session }),
-    /** takes the job for this run and hands back each name's mark; null where another run holds it */
-    claim: (job: string, run: string) => call<{ marks: Record<string, number> } | null>("pf_engine_claim", { p_job: job, p_run: run }),
-    /** moves the marks forward for the run that holds the claim; with `ok`, ends the run; false where the claim is another's */
-    mark: (job: string, run: string, marks: Record<string, number>, ok: boolean | null) => call<boolean>("pf_engine_mark", { p_job: job, p_run: run, p_marks: marks, p_ok: ok }),
+    hold: (id: string, n: number, words: string, session: string | null) => call<{ added: boolean; words: string; session: string | null; at: string } | null>("pf_order_hold", { p_id: id, p_n: n, p_words: words, p_session: session }),
+    /** takes the job for this run (the token the wake made, unspent and under four minutes old) and hands back each
+     *  name's mark; null where another run holds it */
+    claim: (job: string) => call<{ marks: Record<string, number> } | null>("pf_engine_claim", { p_job: job }),
+    /** moves the marks forward for the run that holds a fresh claim; with `ok`, ends the run */
+    mark: (job: string, marks: Record<string, number>, ok: boolean | null) => call<boolean>("pf_engine_mark", { p_job: job, p_marks: marks, p_ok: ok }),
   };
 }
 /** The one engine call an account's route may reach (from R1): when the job last ended, and whether ok. Nothing else. */

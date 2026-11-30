@@ -25,7 +25,8 @@
 --
 -- WHO MAY SEE WHAT: the walls of pf_order_log (20261124000002_pf_orders.sql, its head). Row level security on and no
 -- privilege for any role of the API, the server's own included; the only door is the three functions below, which the
--- server's role may call and nobody else, and each of which names the account in every statement; every row carries
+-- server's role may call and nobody else, and each of which names the account in every statement (pf_fill_book once it
+-- has found it from the book); every row carries
 -- (portfolio_id, account) with a foreign key to pf_portfolios (id, account), and (portfolio_id, order_n) with one to
 -- pf_order_log, so no fill can name another account's portfolio or an order of another portfolio. The second wall
 -- follows the store as it stands in the database this file is applied to: where the role the policies bind
@@ -35,8 +36,12 @@
 -- owner, so it looks at these without a change: after this file it counts one table and three functions more than
 -- before it, whatever files came before it, and a policy on each table where the second wall is in force.
 --
--- THE THREE FUNCTIONS. pf_fill_book(account, portfolio, fills) books a portfolio's fills: a fill whose key is held is
--- left as it stands; each fill must be whole lots of its order, on a bar after its order's acceptance minute and not
+-- THE THREE FUNCTIONS. pf_fill_book(run, portfolio, fills) books a portfolio's fills. It is the engine's: it answers
+-- only for a run that holds a fresh claim of the engine (PM A's ruling A12, (a2): a token the database's wake makes,
+-- whose hash pf_engine_beat keeps; the next file, 20261201000002_pf_engine.sql, makes that table and the wake, and
+-- until it is applied pf_fill_book books nothing), and otherwise refuses in the engine's words ("not a run of the
+-- engine") and writes no row. It names a book by its id and finds the account inside (A12, (e)). A fill whose key is
+-- held is left as it stands; each fill must be whole lots of its order, on a bar after its order's acceptance minute and not
 -- on one that starts after its cancel (the plan's l.1539–1541, l.1593–1594), and an order's fills may not add up to
 -- more than its size (l.1547: q_b = min(left, …)); otherwise nothing of the call is booked. For each order a call adds
 -- fills to, it adds one event, "filled" where the fills reach the order's size and "partly filled" otherwise, kinds
@@ -105,16 +110,23 @@ drop trigger if exists pf_fill_log_whole on pf_fill_log;
 create trigger pf_fill_log_whole before truncate on pf_fill_log for each statement execute function pf_guard_append();
 
 -- ---------- the only door: pf_fill_*(p_account, …) ----------
--- Books a portfolio's fills. Each is {order, t (the bar's minute, seconds since 1970), seq (1 when left out), qty, bar:
+-- Books a portfolio's fills, for the engine's run that holds a fresh claim. Each is {order, t (the bar's minute, seconds since 1970), seq (1 when left out), qty, bar:
 -- {o, h, l, c, v, at, source}, rate, kept, k, days, counted, adtv, session} and, from the costs step, its costs. Hands
 -- back the fills it added, {order, t, seq}, oldest first.
-create or replace function pf_fill_book(p_account text, p_id uuid, p_fills jsonb) returns jsonb
+create or replace function pf_fill_book(p_run uuid, p_id uuid, p_fills jsonb) returns jsonb
 language plpgsql security definer set search_path = public, pg_temp as $$
-declare added jsonb; v_bad text; r record; v_n int; v_qty numeric; v_sum numeric;
+declare added jsonb; v_bad text; r record; v_n int; v_qty numeric; v_sum numeric; p_account text; v_e text := current_setting('monitor.engine', true);
 begin
+  perform set_config('monitor.engine', 'on', true);   -- to read the engine's claim, and whose book it is
+  if p_run is null or not exists (select 1 from pf_engine_beat b where b.claim = sha256(convert_to(p_run::text, 'UTF8')) and b.claimed_at > clock_timestamp() - interval '4 minutes') then
+    raise exception 'not a run of the engine';
+  end if;
+  select account into p_account from pf_portfolios where id = p_id;
+  perform set_config('monitor.engine', coalesce(v_e, ''), true);
+  if p_account is null then raise exception 'No such paper portfolio.'; end if;
   perform set_config('monitor.account', p_account, true);
   perform 1 from pf_portfolios where id = p_id and account = p_account for update;   -- one write to a portfolio at a time
-  if not found then raise exception 'No such paper portfolio in your account.'; end if;
+  if not found then raise exception 'No such paper portfolio.'; end if;
   if jsonb_typeof(p_fills) is distinct from 'array' then raise exception 'fills are booked as a list'; end if;
   -- each fill against its order, before anything is written
   select case when o.n is null then 'a fill names no order of this portfolio'
