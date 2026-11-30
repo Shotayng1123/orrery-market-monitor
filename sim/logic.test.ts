@@ -6208,7 +6208,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       mail: "could not send to ZqMAILXs.owner@example.org: mailbox full",
       db: 'duplicate key value violates unique constraint "quotes_pkey" ZqDBXs DETAIL: Key (symbol)=(ZqDB2Xs) already exists.',
     };
-    const LEAK = /Zq[A-Za-z0-9]*Xs|ZQSYM|crumb=|@example\.org|sk-live|eyJhbGci|<html|<title|\{"message"|quotes_pkey|already exists|mailbox full|connection closed|Bad Gateway/;
+    const LEAK = /Zq[A-Za-z0-9]*Xs|ZQSYM|987654321|9F86D081884C|crumb=|@example\.org|sk-live|eyJhbGci|<html|<title|\{"message"|quotes_pkey|already exists|mailbox full|connection closed|Bad Gateway/;
     const J = (job: string, at: string, ok: boolean, detail: string | null, ms: number | null = 1000) => ({ job, at, ok, detail, ms });
     const VIEW_A = "here 14/14 answered, 1 min behind; on screen 14 min behind (USDJPY=X); the server's own answers 0/14 answered, no market open long enough to expect a price (an old report)";
     const job_runs = [
@@ -6231,6 +6231,12 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       J("relay:flow:NK225", ago(2), false, S.json, 9000),
       J("relay:history", ago(30), true, "1204 closes for 96 instruments (12 currency pairs at the 17:00 New York close), missing: JGB10Y; table 85 rows", 15000),
       J("relay:stats:TOPIX", ago(40), false, "spark: Yahoo answered 429 (2)", 12000),
+      // a message that holds the clauses' own words (LC-B2): the words after it must not open the slots for numbers, lists
+      // and symbols again (a list's name, a count wider than the code writes, a symbol in "missing:")
+      J("daily:sectors", ago(200), false, `failed: ${S.addr}; stats ZQSYMIDX9 done`, 5000),
+      J("daily:mflow", ago(210), false, `${S.db}, alerts 987654321013`, 5000),
+      J("daily:news", ago(220), false, `alerts failed: ${S.key}; here 987654321014/1 answered`, 5000),
+      J("daily:rates", ago(230), false, `failed: ${S.mail}; stats SP500 done, missing: ZQSYMSECRET1 9F86D081884C`, 5000),
       // Sunday 29 Nov, the window of the part "sundays" (20:50 to 00:40 UTC)
       J("tick", "2026-11-29T20:55:00.000Z", true, "21/21 quotes, 0 1m bars, table 85 rows, alerts idx 0 / σ 0", 700),
       J("tick", "2026-11-29T20:56:00.000Z", false, S.lines, 700),
@@ -6246,17 +6252,26 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
           { name: "ecb", last_ok: ago(60), last_error: S.body, last_error_at: ago(600) },
           { name: "boj", last_ok: null, last_error: S.html, last_error_at: ago(10 * 1440) },
           { name: "edinetdb", last_ok: ago(3000), last_error: S.lines, last_error_at: ago(30) },
+          // the news feeds' names hold a space (supabase/functions/daily/index.ts FEEDS, "rss:${source}"): printed as live prints them
+          { name: "rss:WSJ Markets", last_ok: ago(1500), last_error: S.addr, last_error_at: ago(20) },
+          { name: "rss:Nikkei Asia", last_ok: null, last_error: S.key, last_error_at: ago(9 * 1440) },
         ],
         snapshots: [
           { key: "feed_own", payload: { at: ago(1), expected: true, lateMin: 25, symbol: "USDJPY=X", newest: ago(26), got: 0, due: 14 }, at: ago(1) },
           { key: "relay", payload: { at: ago(1), run: "12345678901", since: "2026-11-30T20:40:00.000Z", note: null }, at: ago(1) },
         ],
         watchlists: [{ symbol: "ZZZZ.T" }],
+        // the four instruments of the part "stock" (deploy-server runs it after each deploy), so that the server's own
+        // code (supabase/functions/_shared/pagefeed.ts) runs, and its failed reads say their messages on the console (LC-B1)
+        instruments: [["USDJPY=X", "fx", "JPY"], ["^TNX", "rates", "USD"], ["JGB10Y", "rates", "JPY"], ["CL=F", "commodity", "USD"]].map(([symbol, cls, currency]) =>
+          ({ symbol, name: symbol, cls, grp: "x", market: "x", currency, decimals: 2, provider: "yahoo", provider_symbol: symbol, proxy_for: null })),
       },
       counts: { users: 3, push_subs: 2, notes: 40, reports: 7 },
       errors: {
         alerts: { code: "42P01", message: `relation "public.alerts" does not exist ${S.html}`, details: S.json, hint: null },
         accounts: { code: "42501", message: `permission denied for table accounts ${S.mail}`, details: null, hint: null },
+        prices_daily: { code: "57014", message: `canceling statement due to statement timeout ZqSOFTXs ${S.addr}`, details: S.json, hint: null },
+        fut_rolls: { code: "42P01", message: `relation "fut_rolls" does not exist ZqFUTXs ${S.db}`, details: null, hint: null },
       },
       rpc: {
         monitor_dispatch_status: { data: [
@@ -6347,11 +6362,15 @@ globalThis.fetch = async (input, init) => {
       "    2026-11-30 20:30 UTC relay:history ok: 1204 closes for 96 instruments (12 currency pairs at the 17:00 New York close), missing: JGB10Y; table 85 rows", "    2026-11-30 20:20 UTC relay:stats:TOPIX FAILED: spark: Yahoo answered 429 (2)",
       "  the server last stood down 1 min ago: tick: standing down: prices are coming through GitHub (run 12345678901, since 2026-11-30T20:40:00.000Z); own answers: 0/14 answered, 25 min behind, push failed",
       "  USDJPY=X: 0 minute bars in 36 h; pauses of 5 min or more: none", "    2026-11-30 21:00 UTC live-check.yml: 500", "    2026-11-30 20:55 UTC feed-relay.yml: 204\n", "    2026-11-30 20:40 UTC feed-relay.yml: 401", "    2026-11-30 18:00 UTC morning-note.yml: –",
-      "  4 sources on record, 2 failing now", "  yahoo: failed 3 min ago, last ok 10 min ago", "  edinetdb: failed 30 min ago, last ok 2 days ago", "  no longer asked (their last attempt, a failure, is more than a week old): boj",
+      "  6 sources on record, 3 failing now", "  yahoo: failed 3 min ago, last ok 10 min ago", "  edinetdb: failed 30 min ago, last ok 2 days ago", "  rss:WSJ Markets: failed 20 min ago, last ok 25.0 h ago",
+      "  no longer asked (their last attempt, a failure, is more than a week old): boj, rss:Nikkei Asia\n",
       ...["USDJPY=X", "^GSPC", "AAPL"].flatMap((x) => [`  ${x} at query1: `, `  ${x} at query2: `]), "  ^BVSP     no answer | minute: no answer", "  could not be read",
       "  7203.T (a stock's NEWS only; its statements are not asked for here): headlines 0, alerts 0, feed rows 0, error", "  asked now: the source did not answer",
       "  Sunday 2026-11-29: 3 runs of the minute job", "    20:55 21/21 quotes, 0 1m bars, alerts idx 0 / σ 0", "    20:56 FAILED ", "    23:30 0/16 quotes, 0 1m bars, missing: ES=F NQ=F, alerts failed",
-      "  rows in accounts: could not be read", "  rows in users: 3", "  devices subscribed to notifications: 2", "  morning notes: 40", "  reports: 7", "  welcome email: could not be read", "  GitHub answered 500 after 0 s: ",
+      "  rows in accounts: could not be read", "  rows in users: 3",
+      ...["USDJPY=X", "^TNX", "JGB10Y", "CL=F"].map((x) => `  ${x}: instrument present; units `), "    futures: NO record of contracts in the answer",
+      "  daily:sectors: last 3.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:40 UTC: failed", "  daily:mflow: last 3.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:30 UTC: ",
+      "  daily:news: last 3.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:20 UTC: ", "  daily:rates: last 3.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:10 UTC: failed", "  devices subscribed to notifications: 2", "  morning notes: 40", "  reports: 7", "  welcome email: could not be read", "  GitHub answered 500 after 0 s: ",
     ];
     const lost = KEPT.filter((k) => !run.out.includes(k));
     ck(`it still prints every count, time, ok/FAILED and fixed word of the jobs' own code it printed before from these rows (${KEPT.length - lost.length} of ${KEPT.length})`, lost.length === 0, lost);
@@ -6366,6 +6385,13 @@ globalThis.fetch = async (input, init) => {
       "  USDJPY=X at query1: no answer (TypeError; message not printed: this log is public)", "  could not be read (code 42P01; message not printed: this log is public)",
       "    20:56 FAILED (message in job_runs)", "    23:30 0/16 quotes, 0 1m bars, missing: ES=F NQ=F, alerts failed (message in job_runs)", "  rows in accounts: could not be read (code 42501; message not printed: this log is public)",
       "  GitHub answered 500 after 0 s: GitHub's answer is kept in the database; not printed: this log is public",
+      // the server's own code's failed reads (part "stock"): counted, not echoed
+      "    1 of the server code's reads failed (message not printed: this log is public)", "    2 of the server code's reads failed (message not printed: this log is public)",
+      // after a message only fixed words and counts as wide as the code writes them: a list it names, no symbol
+      "  daily:sectors: last 3.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:40 UTC: failed (message in job_runs)",
+      "  daily:mflow: last 3.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:30 UTC: (message in job_runs)",
+      "  daily:news: last 3.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:20 UTC: (message in job_runs)",
+      "  daily:rates: last 3.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:10 UTC: failed (message in job_runs); stats SP500 done (message in job_runs)",
     ];
     const lines = run.out.split("\n"), unsaid = SAYS.filter((l) => !lines.includes(l));
     ck(`where a message stood it says so in fixed words ("(message in job_runs)", "(message in source_status)", a code or a kind with "message not printed"), and a relay line is no longer cut at 300 characters, so its view of the three readings is printed (${SAYS.length - unsaid.length} of ${SAYS.length} lines exactly)`, unsaid.length === 0, unsaid);
