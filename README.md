@@ -1438,6 +1438,26 @@ and from 15:00 to the close; `web/src/lib/mock.ts`). Where the chip puts the hea
 layout), the chart's tile grows by that line, so that the chart keeps the height it has without the chip
 (`web/src/components/ChartPanel.tsx`, `lead`).
 
+On **WATCHLIST** (since L-3c, 30 Nov 2026, behind the same switch) the chip is drawn from the row's `lim`, with the
+stock page's card but "since" (the list keeps no one-minute bars) and its base by date from the page's calendar
+(`limBaseDay`), by `RowLimit` in `web/src/components/LimitChip.tsx`. It is laid over its row, outside the table's
+layout, so that no row is taller and no figure or column moves for it (the page verifier's R-2 of L-3: after the symbol
+it took 7203.T's row a line taller at 1,280 x 720 with text L and XL), and it is shown only where it fits, measured when
+the row's cell changes size and once the faces have come; where it does not fit, the row is the live site's and the
+stock page it opens has the chip. In the scrolling layout on a computer the full form stands after the symbol, on the
+symbol's line, where the cell has room for it beside the whole name: the name never gives way there. In the one-screen
+layout the name, the symbol and the full form stand on one line over the cell, the name giving way with an ellipsis as
+in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026), the whole name in the cell's tooltip and on its
+page. In the phone layout and the Home Screen frame the short form, ▲ LIMIT, stands under the price, beside the line's
+signed move and inside the line's own height (measured in at 390 and 320 px wide, in a browser's tab and in the frame);
+a tap on it opens its card, and a tap on the price still opens the page. The classic phone layout draws none. In the
+local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text
+AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720
+with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so
+with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name
+already takes two lines there, and the chip shows on the second). Where the scrolling layout's name could give way for
+the chip is the owner's to say (a card), as the one-screen layout's was.
+
 KEY DATA's **Daily limits** line (since L-3b, 30 Nov 2026, behind the same switch) gives every Nikkei 225 or TOPIX
 stock the limits of the latest session, the one of the page's print, "2,487–3,487 JPY", with under its label the base
 as the close it is, its day and its width ("20 Nov close 2,987 ± 500"), or "not known today" with in a few words why
