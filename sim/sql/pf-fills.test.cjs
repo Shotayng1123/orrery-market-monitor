@@ -8,7 +8,11 @@
 // bars removes no fill and loses nothing a fill used (A2); the walls as the orders' (pf_selftest ok with fills held);
 // the server's store file reads them in its own words; the routes answer on a database with this file as on one
 // without it. The file is also applied by a role that may make roles but is no superuser (the hosted database's kind),
-// and by one that may not (the store's fallback). No request leaves the machine. From sim/sql:  npm test
+// and by one that may not (the store's fallback). pf_fill_book is the engine's (PM A's A12, (a2)): it books only for a
+// run that holds a fresh claim of the engine (the next file, 20261201000002_pf_engine.sql, is applied for that, with
+// pg_net and Vault stood in), names the book by its id and finds the account inside (A12, (e)); pf-engine.test.cjs
+// tries it without a token, with another's, a stale, a spent one and one after the run's end. No request leaves the
+// machine. From sim/sql:  npm test
 // To run the routes of an older tree as well (the server of before on the new database):
 //   PF_OLD_SHARED=/path/to/that/tree/supabase/functions/_shared node --experimental-strip-types pf-fills.test.cjs
 const { PGlite } = require("@electric-sql/pglite");
@@ -17,16 +21,27 @@ const ROOT = path.join(__dirname, "..", ".."), MIG = path.join(ROOT, "supabase",
 let pass = 0, fail = 0;
 const ck = (name, cond, detail) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (detail !== undefined ? "  ->  " + JSON.stringify(detail).slice(0, 1500) : "")); } };
 const FILE = "20261201000001_pf_fill_log.sql", NEXT = "20261201000002_pf_engine.sql", read = (f) => (fs.existsSync(path.join(MIG, f)) ? fs.readFileSync(path.join(MIG, f), "utf8") : "");
-const STORE = read("20261121000001_pf_store.sql"), ORDERS = read("20261124000002_pf_orders.sql"), DAILY = read("20261130000001_pf_bars.sql"), MIN = read("20261130000002_pf_bars_1m.sql"), SQL = read(FILE), accounts = read("20261116000001_accounts.sql");
+const STORE = read("20261121000001_pf_store.sql"), ORDERS = read("20261124000002_pf_orders.sql"), DAILY = read("20261130000001_pf_bars.sql"), MIN = read("20261130000002_pf_bars_1m.sql"), SQL = read(FILE), ENG = read(NEXT), accounts = read("20261116000001_accounts.sql");
 const X = "x@example.com", Y = "y@example.com", T = "pf_fill_log", SRC = "Yahoo Finance one-minute bars, unofficial";
 const HOSTED = `create role anon; create role authenticated; create role service_role bypassrls;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;`;
+// pg_net and Vault stood in (PGlite has neither), so that the engine's wake can post a run's token (pf-engine.test.cjs)
+const NET = (owner = null) => `create schema net; create schema vault;
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+  insert into vault.decrypted_secrets values ('functions_url', 'https://functions.invalid/functions/v1'), ('cron_secret', 'cron-secret-stand-in');
+  create table net.http_request_queue (id bigserial primary key, method text not null, url text not null, headers jsonb not null, body bytea, timeout_milliseconds int not null);
+  create function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint
+    language sql security definer as $f$ insert into net.http_request_queue (method, url, headers, body, timeout_milliseconds) values ('POST', url, headers, convert_to(body::text, 'UTF8'), timeout_milliseconds) returning id $f$;
+  revoke all on all tables in schema net, vault from public;` + (owner ? ` grant usage on schema net, vault to ${owner}; grant select on vault.decrypted_secrets to ${owner}; grant execute on function net.http_post(text, jsonb, jsonb, jsonb, int) to ${owner};` : "");
+/** the engine's wake, as pg_cron calls it, then the claim as the server's role: the run's token, fresh */
+const runOf = async (d) => { await d.query("select monitor_pf_wake()"); const run = (await d.query("select headers->>'x-pf-run' as r from net.http_request_queue order by id desc limit 1")).rows[0].r;
+  await d.exec("set role service_role"); try { await d.query("select pf_engine_claim('pf_fills', $1::uuid)", [run]); } finally { await d.exec("reset role"); } return run; };
 const two = `insert into accounts (email, pw_hash, pw_salt, pw_iter, status) values ('${X}','h','s',1,'active'), ('${Y}','h','s',1,'active')`;
 const refused = async (db, q, v = []) => { try { await db.query(q, v); return null; } catch (e) { return e.message; } };
 const as = async (db, role, f) => { await db.exec(`set role ${role}`); try { return await f(); } finally { await db.exec("reset role"); } };
-const JSONB = new Set(["p_book", "p_settings", "p_value", "p_order", "p_rows", "p_fills"]), CAST = { p_id: "uuid", p_today: "date", p_effective: "date", p_x: "numeric", p_vol: "numeric", p_version: "int", p_note: "int", p_n: "int", p_from: "date" };
+const JSONB = new Set(["p_book", "p_settings", "p_value", "p_order", "p_rows", "p_fills"]), CAST = { p_id: "uuid", p_today: "date", p_effective: "date", p_x: "numeric", p_vol: "numeric", p_version: "int", p_note: "int", p_n: "int", p_from: "date", p_run: "uuid" };
 const rpcOf = (db) => async (fn, args) => {
   const keys = Object.keys(args), vals = keys.map((k) => (JSONB.has(k) ? JSON.stringify(args[k]) : args[k]));
   try { const r = await db.query(`select ${fn}(${keys.map((k, i) => `${k} => $${i + 1}::${JSONB.has(k) ? "jsonb" : CAST[k] ?? "text"}`).join(", ")}) as r`, vals); return { data: r.rows[0].r, error: null }; }
@@ -40,6 +55,7 @@ const held = async (d) => {
     ...(await q(`select r || ' ' || pv || ' ' || c.relname as x from pg_class c join pg_namespace n on n.oid = c.relnamespace, unnest(array['public','anon','authenticated','service_role']) r, unnest(array['select','insert','update','delete','truncate','references','trigger']) pv
       where n.nspname = 'public' and c.relkind in ('r','p') and (c.relname like 'pf\\_%' or c.relname in ('consent_statements','account_consents')) and has_table_privilege(r, c.oid, pv)`)),
   ]; };
+const NOBOOK = "00000000-0000-4000-8000-0000000000b0";   // a book id no book has
 const BOOK = (requestId, name) => ({ requestId, name, kind: "AR", start: "ar-ls-jp", base: "USD", startingNav: 10000000000, fx: null, targetX: 5, targetVol: 5, reference: "MSCI Japan, hedged", blend: null, ladderBase: "guarded", ladder: { cut1: 4, cap1: 50, cut2: 2, cap2: 30, out: 2, cooling: 20, deadline: 1 }, houseMultiple: 1, valuation: "17:00 New York", startedOn: "2026-11-21" });
 const SETTINGS = [{ key: "one_long", value: 10, cls: "limit", basis: "default (PM advice: A)" }, { key: "exit_long", value: 5, cls: "limit", basis: "default (PM advice: A)" }];
 // Every minute is counted from a minute two hours before the run (BASE), so that the orders, accepted at BASE + 10 s,
@@ -58,10 +74,10 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
 
 (async () => {
   if (!SQL) { ck(`the migration ${FILE} is there`, false); console.log(`\n✗ ${fail} failed, ${pass} passed\n`); process.exit(1); }
-  const { sqlStore, sqlFills, sqlEngine, FILLS_UNREACHED, ENGINE_UNREACHED } = await import(path.join(SHARED, "pfstore.ts"));
+  const { sqlStore, sqlFills, sqlEngine, FILLS_UNREACHED, ENGINE_UNREACHED, ENGINE_NOT_RUN } = await import(path.join(SHARED, "pfstore.ts"));
   const { StoreRefusal } = await import(path.join(SHARED, "pf", "types.ts"));
   const db = new PGlite();
-  await db.exec(HOSTED); await db.exec(accounts); await db.exec(STORE); await db.exec(ORDERS); await db.exec(DAILY); await db.exec(MIN);
+  await db.exec(HOSTED); await db.exec(NET()); await db.exec(accounts); await db.exec(STORE); await db.exec(ORDERS); await db.exec(DAILY); await db.exec(MIN);
   const one = async (q, v = []) => (await db.query(q, v)).rows[0];
   const all = async (q, v = []) => (await db.query(q, v)).rows;
   const count = async (t, where = "true", v = []) => Number((await one(`select count(*) as n from ${t} where ${where}`, v)).n);
@@ -91,7 +107,7 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
     const changedCols = Object.keys(colsBefore).filter((k) => colsBefore[k] !== colsAfter[k]), addedTables = [...new Set(Object.keys(colsAfter).filter((k) => !(k in colsBefore)).map((k) => k.split(".")[0]))];
     const addedTrig = trigAfter.filter((x) => !trigBefore.includes(x)), goneTrig = trigBefore.filter((x) => !trigAfter.includes(x)), addedPol = polAfter.filter((x) => !polBefore.includes(x)), gonePol = polBefore.filter((x) => !polAfter.includes(x));
     ck(`it is additive: it adds ${addedFns.join(", ")}, the table ${addedTables.join(", ")}, the triggers ${addedTrig.join(", ")} and the policy ${addedPol.join(", ")}; each of the ${Object.keys(fnsBefore).length} functions of before has the source, the owner and the grants it had, each of the ${Object.keys(colsBefore).length} columns of before is as it was, no trigger and no policy is gone`,
-      JSON.stringify(addedFns) === JSON.stringify(["pf_fill_book(text,uuid,jsonb)", "pf_fill_list(text,uuid,integer)", "pf_fill_sums(text,uuid)"]) && changedFns.length === 0 && Object.keys(fnsBefore).length >= 26 && changedCols.length === 0 && JSON.stringify(addedTables) === JSON.stringify([T])
+      JSON.stringify(addedFns) === JSON.stringify(["pf_fill_book(uuid,uuid,jsonb)", "pf_fill_list(text,uuid,integer)", "pf_fill_sums(text,uuid)"]) && changedFns.length === 0 && Object.keys(fnsBefore).length >= 26 && changedCols.length === 0 && JSON.stringify(addedTables) === JSON.stringify([T])
       && JSON.stringify(addedTrig) === JSON.stringify(["pf_fill_log.pf_fill_log_guard", "pf_fill_log.pf_fill_log_whole"]) && goneTrig.length === 0 && JSON.stringify(addedPol) === JSON.stringify(["pf_fill_log.pf_own"]) && gonePol.length === 0, { addedFns, changedFns, changedCols, addedTables, addedTrig, addedPol });
     const t = (await one("select pf_selftest() as r")).r;
     ck(`pf_selftest ok after it, its counts read from it and from the one before: ${t.rls} of ${t.tables} tables with row level security (${before.tables} before, one more), a policy for the account role on ${t.policies} of them, ${t.definerOwner} of ${t.functions} functions owned by the role the policies bind (${before.functions} before, three more), ${t.openGrants} privileges held by anon or authenticated, ${t.serviceRoleGrants} by the server's own role, ${t.sequenceGrants} on a sequence, ${t.openFunctions} functions open, ${t.rowsSeen} rows seen as a made-up account`,
@@ -99,13 +115,16 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
     const args = (await all("select p.proname as f, pg_get_function_arguments(p.oid) as a from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'pf\\_fill\\_%' and p.prosecdef order by 1")).map((r) => `${r.f}(${r.a})`);
     const stmts = SQL.split(/create or replace function /).slice(1).map((b) => b.split(/\nend \$\$;/)[0]);
     const unnamed = stmts.flatMap((b) => b.replace(/^\s*--.*$/gm, "").split(";").filter((s) => /\b(from|into|update)\s+pf_(fill_log|order_log|order_events|portfolios)\b/.test(s) && !/p_account/.test(s)).map((s) => s.trim().slice(0, 80)));
-    ck(`each of the three takes the account first and names it in every statement that reaches a table (${args.join("; ")}; ${unnamed.length} statements without it)`,
-      JSON.stringify(args) === JSON.stringify(["pf_fill_book(p_account text, p_id uuid, p_fills jsonb)", "pf_fill_list(p_account text, p_id uuid, p_n integer)", "pf_fill_sums(p_account text, p_id uuid)"]) && stmts.length === 3 && unnamed.length === 0, { args, unnamed }); }
+    const finds = /select account into p_account from pf_portfolios where id = p_id;/.test(stmts[0] ?? "") && /b\.claim = sha256\(convert_to\(p_run::text, 'UTF8'\)\) and b\.claimed_at > clock_timestamp\(\) - interval '4 minutes'/.test(stmts[0] ?? "");
+    ck(`the two that read take the account first; the one that books takes the engine's run first and finds the account from the book (A12, (a2) and (e): ${finds}); each names the account in every statement that reaches a table (${args.join("; ")}; ${unnamed.length} statements without it)`,
+      finds && JSON.stringify(args) === JSON.stringify(["pf_fill_book(p_run uuid, p_id uuid, p_fills jsonb)", "pf_fill_list(p_account text, p_id uuid, p_n integer)", "pf_fill_sums(p_account text, p_id uuid)"]) && stmts.length === 3 && unnamed.length === 0, { args, unnamed }); }
 
   console.log("\n[booked once, append-only, whole lots, after the acceptance minute and not after the cancel, never over the order's size]");
   await db.exec(two);
   const svc = (q, v) => as(db, "service_role", () => one(q, v));
-  const store = sqlStore(rpcOf(db)), fills = sqlFills(rpcOf(db)), engine = sqlEngine(rpcOf(db));
+  let eng = true; try { await db.exec(ENG); } catch (e) { eng = e.message; }   // the engine's file, so that a run can book (pf-engine.test.cjs checks it)
+  ck("the engine's file applies after it (pg_net's queue closed to the API's roles)", eng === true, eng);
+  const run = await runOf(db), store = sqlStore(rpcOf(db)), fills = sqlFills(rpcOf(db)), engine = sqlEngine(rpcOf(db), run);
   await db.exec("set role service_role");
   for (const a of [X, Y]) await store.consentAgree(a, 1);
   const bx = (await store.create(X, BOOK("request-0101", "Tokyo L/S"), SETTINGS)).id, bx2 = (await store.create(X, BOOK("request-0102", "Second"), SETTINGS)).id, by = (await store.create(Y, BOOK("request-0101", "Y's book"), SETTINGS)).id;
@@ -119,9 +138,9 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
   await putOrder(db, bx2, X, 1, "7203.T", "buy", 200, 100, ACC);
   await putOrder(db, by, Y, 1, "7203.T", "buy", 300, 100, ACC);
   { await db.exec("set role service_role");
-    const a1 = await engine.book(X, bx, [fill(1, 1, 300), fill(1, 2, 300)]), ev1 = (await fills.fills(X, bx, 1)).events;
-    const a2 = await engine.book(X, bx, [fill(1, 1, 300), fill(1, 2, 300)]), ev2 = (await fills.fills(X, bx, 1)).events;
-    const a3 = await engine.book(X, bx, [fill(1, 2, 300), fill(1, 3, 400, { k: 1.333, counted: 50000 })]), got = await fills.fills(X, bx, 1);
+    const a1 = await engine.book(bx, [fill(1, 1, 300), fill(1, 2, 300)]), ev1 = (await fills.fills(X, bx, 1)).events;
+    const a2 = await engine.book(bx, [fill(1, 1, 300), fill(1, 2, 300)]), ev2 = (await fills.fills(X, bx, 1)).events;
+    const a3 = await engine.book(bx, [fill(1, 2, 300), fill(1, 3, 400, { k: 1.333, counted: 50000 })]), got = await fills.fills(X, bx, 1);
     await db.exec("reset role");
     ck(`a booking adds the fills not held and says which (${JSON.stringify(a1.map((x) => x.t - BASE))}), with one "partly filled" event, by the engine, detail ${JSON.stringify(ev1[1]?.detail)}; the same rows booked twice add nothing (${JSON.stringify(a2)}, ${ev2.length} events as before); one more fill and one held: ${a3.length} added, and the order's fills reach its size: "filled" (${got.events.map((e) => e.kind).join(", ")})`,
       JSON.stringify(a1.map((x) => [x.order, x.t, x.seq])) === JSON.stringify([[1, M(1), 1], [1, M(2), 1]]) && ev1.length === 2 && ev1[1].kind === "partly filled" && ev1[1].by === "engine" && ev1[1].detail.filled === 600 && ev1[1].detail.qty === 1000 && ev1[1].detail.fills === 2
@@ -134,10 +153,10 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
     const bad = {};
     await db.exec("set role service_role");
     for (const [k, f] of Object.entries({ lots: [fill(2, 1, 150)], acceptance: [fill(2, 0, 100)], cancel: [fill(4, 6, 100)], over: [fill(2, 4, 300), fill(2, 5, 300)], noOrder: [fill(9, 1, 100)], oneBad: [fill(2, 6, 100), fill(2, 7, 150)] }))
-      bad[k] = await engine.book(X, bx, f).then(() => "booked", (e) => e.message);
-    const late = await engine.book(X, bx, [fill(4, 5, 100)]);
+      bad[k] = await engine.book(bx, f).then(() => "booked", (e) => e.message);
+    const late = await engine.book(bx, [fill(4, 5, 100)]);
     await db.exec("reset role");
-    const said = []; for (const f of [[fill(2, 1, 150)], [fill(2, 0, 100)], [fill(4, 6, 100)], [fill(2, 4, 300), fill(2, 5, 300)], [fill(9, 1, 100)]]) said.push(await refused(db, "select pf_fill_book($1, $2::uuid, $3::jsonb)", [X, bx, JSON.stringify(f)]));
+    const said = []; for (const f of [[fill(2, 1, 150)], [fill(2, 0, 100)], [fill(4, 6, 100)], [fill(2, 4, 300), fill(2, 5, 300)], [fill(9, 1, 100)]]) said.push(await refused(db, "select pf_fill_book($1::uuid, $2::uuid, $3::jsonb)", [run, bx, JSON.stringify(f)]));
     ck(`refused, and nothing of the call booked: a fill not whole lots of its order ("${said[0]}"), on the acceptance minute ("${said[1]}"), on a bar that starts after the cancel ("${said[2]}"), fills over the order's size ("${said[3]}"), an order the book does not have ("${said[4]}"), a call of a good fill and a bad one; a bar that starts before the cancel, stored later, still fills (${late.length}); the server's store file says each in its own words ("${bad.lots}")`,
       /not whole lots/.test(said[0] ?? "") && /does not start after its order's acceptance minute/.test(said[1] ?? "") && /starts after its order's cancel/.test(said[2] ?? "") && /may not add up to more than its size/.test(said[3] ?? "") && /names no order/.test(said[4] ?? "")
       && Object.values(bad).every((m) => m === ENGINE_UNREACHED) && late.length === 1 && (await count(T)) === n0 + 1 && (await count("pf_order_events")) === e0 + 1, { said, bad, late, n: await count(T) });
@@ -148,18 +167,18 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
 
   console.log("\n[another account, the keys, the sums]");
   { await db.exec("set role service_role");
-    const other = [await engine.book(X, by, [fill(1, 1, 100)]).then(() => "booked", (e) => e.message), await fills.fills(Y, bx, 1).then(() => "read", (e) => e), await fills.fillSums(Y, bx).then(() => "read", (e) => e)];
+    const other = [await engine.book(NOBOOK, [fill(1, 1, 100)]).then(() => "booked", (e) => e.message), await fills.fills(Y, bx, 1).then(() => "read", (e) => e), await fills.fillSums(Y, bx).then(() => "read", (e) => e)];
     const ys = await fills.fillSums(Y, by), yl = await fills.fills(Y, by, 1), none = await fills.fills(X, bx, 99);
     await db.exec("reset role");
-    const direct = [await refused(db, "select pf_fill_book($1, $2::uuid, $3::jsonb)", [X, by, JSON.stringify([fill(1, 1, 100)])]), await refused(db, "select pf_fill_list($1, $2::uuid, 1)", [Y, bx]), await refused(db, "select pf_fill_sums($1, $2::uuid)", [Y, bx])];
+    const direct = [await refused(db, "select pf_fill_book($1::uuid, $2::uuid, $3::jsonb)", [run, NOBOOK, JSON.stringify([fill(1, 1, 100)])]), await refused(db, "select pf_fill_list($1, $2::uuid, 1)", [Y, bx]), await refused(db, "select pf_fill_sums($1, $2::uuid)", [Y, bx])];
     const keys = [await refused(db, `insert into ${T} (portfolio_id, order_n, t, account, qty, bar_v, bar_read_at, bar_source, rate, rate_kept, k, k_days, counted, adtv, session) values ($1, 1, to_timestamp($2), $3, 100, 1, now(), 's', 20, true, 1, $4::date[], 1, 1, '2026-11-27')`, [bx, M(9), Y, DAYS]),
       await refused(db, `insert into ${T} (portfolio_id, order_n, t, account, qty, bar_v, bar_read_at, bar_source, rate, rate_kept, k, k_days, counted, adtv, session) values ($1, 2, to_timestamp($2), $3, 100, 1, now(), 's', 20, true, 1, $4::date[], 1, 1, '2026-11-27')`, [by, M(9), Y, DAYS])];
-    ck(`another account books into no book of another, reads none of its fills or sums (${direct.map((m) => `"${m}"`).join(", ")}; the store file: a refusal of ${other[1]?.status} and ${other[2]?.status} in the store's own words), and sees nothing of the first account in its own (${ys.names.length} name, ${yl.fills.length} fills); an order the book does not have reads as none (${none})`,
-      direct.every((m) => /No such paper portfolio in your account/.test(m ?? "")) && other[0] === ENGINE_UNREACHED && other[1] instanceof StoreRefusal && other[1].status === 404 && other[2] instanceof StoreRefusal && other[2].status === 404 && /No such paper portfolio/.test(other[1].message)
+    ck(`a booking names a book that is there or is refused, and another account reads none of a book's fills or sums (${direct.map((m) => `"${m}"`).join(", ")}; the store file: a refusal of ${other[1]?.status} and ${other[2]?.status} in the store's own words), and sees nothing of the first account in its own (${ys.names.length} name, ${yl.fills.length} fills); an order the book does not have reads as none (${none})`,
+      /^No such paper portfolio\.$/.test(direct[0] ?? "") && direct.slice(1).every((m) => /No such paper portfolio in your account/.test(m ?? "")) && other[0] === ENGINE_UNREACHED && other[1] instanceof StoreRefusal && other[1].status === 404 && other[2] instanceof StoreRefusal && other[2].status === 404 && /No such paper portfolio/.test(other[1].message)
       && ys.names.length === 1 && ys.names[0].net === 0 && ys.names[0].working.buy === 300 && yl.fills.length === 0 && none === null && !JSON.stringify(ys).includes("NVDA"), { direct, other: other.map(String), ys, yl, none });
     ck(`a fill for another account's portfolio, or naming an order its portfolio does not have, is refused by the keys whoever writes it, a superuser included (${keys.map((m) => `"${(m ?? "").slice(0, 70)}"`).join(", ")})`, keys.every((m) => /foreign key/.test(m ?? "")), keys);
     await db.exec("set role service_role");
-    await engine.book(X, bx, [fill(2, 4, 200), fill(5, 1, 120, { order: 5 }), fill(5, 2, 30)]);
+    await engine.book(bx, [fill(2, 4, 200), fill(5, 1, 120, { order: 5 }), fill(5, 2, 30)]);
     await db.exec("reset role");
     await db.query("insert into pf_order_events (portfolio_id, order_n, n, account, kind, by_whom, detail) values ($1, 3, 2, $2, 'held', 'engine', '{\"words\": \"Held: a short fills once its locate and price tests are built.\"}'::jsonb)", [bx, X]);
     await db.exec("set role service_role"); const s = await fills.fillSums(X, bx); await db.exec("reset role");
@@ -174,7 +193,7 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
   { const ways = [`select * from ${T}`, `insert into ${T} (portfolio_id, order_n, t, account, qty, bar_v, bar_read_at, bar_source, rate, rate_kept, k, k_days, counted, adtv, session) values (gen_random_uuid(), 1, date_trunc('minute', now()), 'a', 1, 1, now(), 's', 20, true, 1, '{2026-11-19,2026-11-20,2026-11-24,2026-11-25,2026-11-26}', 1, 1, '2026-11-27')`, `update ${T} set qty = 1`, `delete from ${T}`, `truncate ${T}`, `select set_config('monitor.account', '${X}', false); select count(*) from ${T}`];
     const denied = {};
     for (const role of ["anon", "authenticated", "service_role"]) { denied[role] = 0; for (const q of ways) { let m = null; await db.exec(`set role ${role}`); try { await db.exec(q); } catch (e) { m = e.message; } await db.exec("reset role"); await db.exec("select set_config('monitor.account', '', false)"); if (/permission denied for table pf_fill_log/.test(m ?? "")) denied[role]++; } }
-    const called = []; for (const role of ["anon", "authenticated"]) called.push(await as(db, role, () => refused(db, `select pf_fill_list('${X}', '${bx}'::uuid, 1)`)), await as(db, role, () => refused(db, `select pf_fill_sums('${X}', '${bx}'::uuid)`)), await as(db, role, () => refused(db, `select pf_fill_book('${X}', '${bx}'::uuid, '[]'::jsonb)`)));
+    const called = []; for (const role of ["anon", "authenticated"]) called.push(await as(db, role, () => refused(db, `select pf_fill_list('${X}', '${bx}'::uuid, 1)`)), await as(db, role, () => refused(db, `select pf_fill_sums('${X}', '${bx}'::uuid)`)), await as(db, role, () => refused(db, `select pf_fill_book(gen_random_uuid(), '${bx}'::uuid, '[]'::jsonb)`)));
     ck(`anon, authenticated and the server's own role are each refused ${ways.length} ways to the rows ("permission denied for table pf_fill_log"), and anon and authenticated may call none of the three functions`, ["anon", "authenticated", "service_role"].every((r) => denied[r] === ways.length) && called.length === 6 && called.every((m) => /permission denied for function pf_fill_/.test(m ?? "")), { denied, called });
     const t = (await one("select pf_selftest() as r")).r;
     await db.exec("begin"); await db.exec("set local role monitor_account"); const bare = await count(T); await db.query("select set_config('monitor.account', $1, true)", [Y]); const asY = await count(T); await db.query("select set_config('monitor.account', $1, true)", [X]); const asX = await count(T); await db.exec("commit");
@@ -184,14 +203,14 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
     const OLD = Math.floor(Date.now() / 60e3) * 60 - 31 * 86400;
     await putOrder(db, bx2, X, 2, "6758.T", "buy", 500, 100, iso(OLD - 600));
     await svc("select pf_minbars_put('6758.T', $1, $2::timestamptz, $3::jsonb) as r", [SRC, iso(OLD + 1260), JSON.stringify([{ t: OLD, o: 3000, h: 3010, l: 2990, c: 3005, v: 70000 }])]);
-    await db.exec("set role service_role"); await engine.book(X, bx2, [{ ...fill(2, 0, 200), t: OLD, bar: { o: 3000, h: 3010, l: 2990, c: 3005, v: 70000, at: iso(OLD + 1260), source: SRC } }]); const beforePrune = (await fills.fills(X, bx2, 2)).fills; await db.exec("reset role");
+    await db.exec("set role service_role"); await engine.book(bx2, [{ ...fill(2, 0, 200), t: OLD, bar: { o: 3000, h: 3010, l: 2990, c: 3005, v: 70000, at: iso(OLD + 1260), source: SRC } }]); const beforePrune = (await fills.fills(X, bx2, 2)).fills; await db.exec("reset role");
     const barHad = await count("pf_bars_1m", "symbol = '6758.T'"); await svc("select pf_minbars_prune() as r"); const barLeft = await count("pf_bars_1m", "symbol = '6758.T'");
     await db.exec("set role service_role"); const afterPrune = (await fills.fills(X, bx2, 2)).fills; await db.exec("reset role");
     ck(`the prune of the one-minute bars removes the bar of 31 days (${barHad}, then ${barLeft}) and no fill; the fill keeps all it used of the bar, its minute, five figures, read time and source (${JSON.stringify(afterPrune[0]?.bar)})`,
       barHad === 1 && barLeft === 0 && afterPrune.length === 1 && JSON.stringify(afterPrune) === JSON.stringify(beforePrune) && afterPrune[0].t === OLD && afterPrune[0].bar.c === 3005 && afterPrune[0].bar.v === 70000, { beforePrune, afterPrune });
     // the server's own file on a database without this file: its own words, never the database's
     const dbOld = new PGlite(); await dbOld.exec(HOSTED); await dbOld.exec(accounts); await dbOld.exec(STORE); await dbOld.exec(ORDERS); await dbOld.exec(DAILY); await dbOld.exec(MIN); await dbOld.exec("set role service_role");
-    const fo = sqlFills(rpcOf(dbOld)), eo = sqlEngine(rpcOf(dbOld)), saidOld = [await fo.fills(X, bx, 1).then(() => "read", (e) => e.message), await fo.fillSums(X, bx).then(() => "read", (e) => e.message), await eo.book(X, bx, []).then(() => "booked", (e) => e.message)];
+    const fo = sqlFills(rpcOf(dbOld)), eo = sqlEngine(rpcOf(dbOld), run), saidOld = [await fo.fills(X, bx, 1).then(() => "read", (e) => e.message), await fo.fillSums(X, bx).then(() => "read", (e) => e.message), await eo.book(bx, []).then(() => "booked", (e) => e.message)];
     await dbOld.close();
     ck(`on a database without this file the server's store file says so in its own words ("${saidOld[0]}", "${saidOld[2]}"), never in the database's: no function's name, no table's`, saidOld[0] === FILLS_UNREACHED && saidOld[1] === FILLS_UNREACHED && saidOld[2] === ENGINE_UNREACHED && !/pf_|function|schema|relation/.test(saidOld.join(" ")), saidOld);
     // pf_delete and an account's deletion
@@ -249,21 +268,22 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
     console.log(`\n[applied by ${what}]`);
     const d2 = new PGlite();
     await d2.exec(`create role deployer login ${attrs}; alter schema public owner to deployer; grant all on schema public to deployer;`);
-    await d2.exec(HOSTED.replace(/alter default privileges/g, "alter default privileges for role deployer"));
+    await d2.exec(HOSTED.replace(/alter default privileges/g, "alter default privileges for role deployer")); await d2.exec(NET("deployer"));
     await d2.exec("set role deployer"); await d2.exec(accounts); await d2.exec(STORE); await d2.exec(ORDERS); await d2.exec(DAILY); await d2.exec(MIN);
     const b4 = (await d2.query("select pf_selftest() as r")).rows[0].r;
     let ok = true; try { await d2.exec(SQL); await d2.exec(SQL); } catch (e) { ok = e.message; }
     ck("the change applies, twice, without an error", ok === true, ok);
+    const t1 = (await d2.query("select pf_selftest() as r")).rows[0].r; await d2.exec(ENG);   // the engine's file, so that a run can book
     await d2.exec(two);
     await d2.exec("reset role"); await d2.exec("set role service_role");
     const st2 = sqlStore(rpcOf(d2)); await st2.consentAgree(X, 1); const b2 = (await st2.create(X, BOOK("request-0201", "Hosted"), SETTINGS)).id;
-    await d2.exec("reset role"); await d2.exec("set role deployer"); await putOrder(d2, b2, X, 1, "7203.T", "buy", 1000, 100, ACC); await d2.exec("reset role"); await d2.exec("set role service_role");
-    const added = await sqlEngine(rpcOf(d2)).book(X, b2, [fill(1, 1, 300)]), again = await sqlEngine(rpcOf(d2)).book(X, b2, [fill(1, 1, 300)]), sums = await sqlFills(rpcOf(d2)).fillSums(X, b2);
+    await d2.exec("reset role"); await d2.exec("set role deployer"); await putOrder(d2, b2, X, 1, "7203.T", "buy", 1000, 100, ACC); await d2.exec("reset role"); const run2 = await runOf(d2); await d2.exec("set role service_role");
+    const added = await sqlEngine(rpcOf(d2), run2).book(b2, [fill(1, 1, 300)]), again = await sqlEngine(rpcOf(d2), run2).book(b2, [fill(1, 1, 300)]), sums = await sqlFills(rpcOf(d2)).fillSums(X, b2);
     const denied = []; for (const q of [`select count(*) from ${T}`, `delete from ${T}`]) denied.push(await refused(d2, q));
     await d2.exec("reset role"); await d2.exec("set role deployer");
     const t = (await d2.query("select pf_selftest() as r")).rows[0].r, guard = [await refused(d2, `update ${T} set qty = 1`), await refused(d2, `delete from ${T}`), await refused(d2, `truncate ${T}`)];
-    ck(wantOwner ? `the role the policies bind owns the three new functions too (${t.definerOwner} of ${t.functions}; ${b4.functions} before), with a policy on the new table (on ${t.policies} of ${t.tables}); pf_selftest ok with a fill held` : `where the store's functions stayed with their maker, so do the new ones (${t.definerOwner} of ${t.functions} handed over) and no policy is made (${t.policies}): never in between; pf_selftest ok with a fill held`,
-      t.ok === true && t.tables === b4.tables + 1 && t.rls === t.tables && t.functions === b4.functions + 3 && t.openGrants === 0 && t.serviceRoleGrants === 0 && t.openFunctions === 0 && t.rowsSeen === 0 && (wantOwner ? t.definerOwner === t.functions && t.policies === t.tables && t.rowsThroughPolicies === 0 : t.definerOwner === 0 && t.policies === 0 && t.rowsThroughPolicies === null), t);
+    ck(wantOwner ? `the role the policies bind owns the three new functions too (${t1.definerOwner} of ${t1.functions}; ${b4.functions} before), with a policy on the new table (on ${t1.policies} of ${t1.tables}); pf_selftest ok after it, and with a fill held once the engine's file is there too (${t.definerOwner} of ${t.functions})` : `where the store's functions stayed with their maker, so do the new ones (${t1.definerOwner} of ${t1.functions} handed over) and no policy is made (${t1.policies}): never in between; pf_selftest ok after it, and with a fill held`,
+      t1.ok === true && t1.tables === b4.tables + 1 && t1.rls === t1.tables && t1.functions === b4.functions + 3 && t1.definerOwner === (wantOwner ? t1.functions : 0) && t1.policies === (wantOwner ? t1.tables : 0) && t.ok === true && t.rls === t.tables && t.openGrants === 0 && t.serviceRoleGrants === 0 && t.openFunctions === 0 && t.rowsSeen === 0 && (wantOwner ? t.definerOwner === t.functions && t.policies === t.tables && t.rowsThroughPolicies === 0 : t.definerOwner === 0 && t.policies === 0 && t.rowsThroughPolicies === null), t);
     ck("called as the server's own role the functions book a fill once and sum it, and that role still reads or removes no row of the table itself; the tables' owner is refused an update, a delete and a TRUNCATE by the guard",
       added.length === 1 && again.length === 0 && sums.names[0].net === 300 && denied.every((m) => /permission denied/.test(m ?? "")) && guard.every((m) => /append-only/.test(m ?? "")), { added, again, sums, denied, guard });
     // what the walls do not stop (the check of P-2.4b, V-1): the owner of a table may disable its triggers, as on any table

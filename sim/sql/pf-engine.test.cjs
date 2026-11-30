@@ -6,7 +6,11 @@
 // and calls not ok, while the account's functions still hand back only their own; pf_fill_work hands back two accounts' working orders and no closed book's; a second hold of
 // an order adds nothing; a claim held by one run refuses a second inside four minutes; pf_engine_last hands back when
 // and whether ok, nothing else; anon and authenticated get nothing from any of it, and the server's own role reaches
-// no row but through the functions. The routes answer on a database with this file as on one without it; the file is
+// no row but through the functions. PM A's A12, (a2): a run is one the database woke (monitor_pf_wake, which no API
+// role may call, makes a token, keeps its hash and posts it): as the server's role each engine function, with no
+// token, another's, a stale one, a spent one or one after the run's end, refuses in fixed words, writes no row and
+// hands back no book; the work names books by id, never by e-mail; the file stops whole where an API role may read
+// pg_net's queue. A13: a cancelled order stays in the work until 8 days after its cancel. The routes answer on a database with this file as on one without it; the file is
 // also applied by a role that may make roles but is no superuser, and by one that may not. No request leaves the
 // machine. From sim/sql:  npm test
 // To run the routes of an older tree as well (the server of before on the new database):
@@ -19,11 +23,21 @@ const ck = (name, cond, detail) => { if (cond) { pass++; console.log("  ✓ " + 
 const FILE = "20261201000002_pf_engine.sql", FILLS = "20261201000001_pf_fill_log.sql", read = (f) => (fs.existsSync(path.join(MIG, f)) ? fs.readFileSync(path.join(MIG, f), "utf8") : "");
 const STORE = read("20261121000001_pf_store.sql"), ORDERS = read("20261124000002_pf_orders.sql"), DAILY = read("20261130000001_pf_bars.sql"), MIN = read("20261130000002_pf_bars_1m.sql"), FILL = read(FILLS), SQL = read(FILE), accounts = read("20261116000001_accounts.sql");
 const X = "x@example.com", Y = "y@example.com", BEAT = "pf_engine_beat", SRC = "Yahoo Finance one-minute bars, unofficial", JOB = "pf_fills";
-const ENGINE_FNS = ["pf_engine_claim", "pf_engine_last", "pf_engine_mark", "pf_fill_work", "pf_order_hold"], READ_BY_ENGINE = ["pf_fill_log", "pf_order_events", "pf_order_log", "pf_portfolios", "pf_settings"];
+const ENGINE_FNS = ["pf_engine_claim", "pf_engine_last", "pf_engine_mark", "pf_fill_work", "pf_order_hold"], NOT_RUN = /^not a run of the engine$/, READ_BY_ENGINE = ["pf_fill_log", "pf_order_events", "pf_order_log", "pf_portfolios", "pf_settings"];
 const HOSTED = `create role anon; create role authenticated; create role service_role bypassrls;
   alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
   alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;`;
+// pg_net and Vault as this check stands them in (PGlite has neither): the wake's post is kept as pg_net keeps it, in
+// net.http_request_queue, which no API role may read; the daily function's side reads the token from there, as the
+// superuser here, as the function would from its header
+const NET = (owner = null) => `create schema net; create schema vault;
+  create table vault.decrypted_secrets (name text primary key, decrypted_secret text);
+  insert into vault.decrypted_secrets values ('functions_url', 'https://functions.invalid/functions/v1'), ('cron_secret', 'cron-secret-stand-in');
+  create table net.http_request_queue (id bigserial primary key, method text not null, url text not null, headers jsonb not null, body bytea, timeout_milliseconds int not null);
+  create function net.http_post(url text, body jsonb default '{}'::jsonb, params jsonb default '{}'::jsonb, headers jsonb default '{}'::jsonb, timeout_milliseconds int default 5000) returns bigint
+    language sql security definer as $f$ insert into net.http_request_queue (method, url, headers, body, timeout_milliseconds) values ('POST', url, headers, convert_to(body::text, 'UTF8'), timeout_milliseconds) returning id $f$;
+  revoke all on all tables in schema net, vault from public;` + (owner ? ` grant usage on schema net, vault to ${owner}; grant select on vault.decrypted_secrets to ${owner}; grant execute on function net.http_post(text, jsonb, jsonb, jsonb, int) to ${owner};` : "");
 const two = `insert into accounts (email, pw_hash, pw_salt, pw_iter, status) values ('${X}','h','s',1,'active'), ('${Y}','h','s',1,'active')`;
 const refused = async (db, q, v = []) => { try { await db.query(q, v); return null; } catch (e) { return e.message; } };
 const as = async (db, role, f) => { await db.exec(`set role ${role}`); try { return await f(); } finally { await db.exec("reset role"); } };
@@ -52,13 +66,16 @@ async function putOrder(db, book, account, n, symbol, side, qty, lot, at, cancel
   await db.query("insert into pf_order_events (portfolio_id, order_n, n, account, kind, by_whom, at) values ($1, $2, 1, $3, 'accepted', 'account', $4)", [book, n, account, at]);
   if (cancelAt) await db.query("insert into pf_order_events (portfolio_id, order_n, n, account, kind, by_whom, at) values ($1, $2, 2, $3, 'cancelled', 'account', $4)", [book, n, account, cancelAt]);
 }
-const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-4000-8000-00000000000b";
+const RUN_A = "00000000-0000-4000-8000-00000000000a";   // a token no wake made
+/** The wake, as pg_cron calls it (as the database's owner), and the token its post carries, as the daily function reads it */
+const wake = async (d) => { await d.query("select monitor_pf_wake()"); return (await d.query("select headers->>'x-pf-run' as r from net.http_request_queue order by id desc limit 1")).rows[0].r; };
+const EXPIRE = async (d, col) => d.query(`update ${BEAT} set ${col} = clock_timestamp() - interval '4 minutes 10 seconds' where job = 'pf_fills'`);
 
 (async () => {
   if (!SQL || !FILL) { ck(`the migration ${FILE} is there, after ${FILLS}`, false); console.log(`\n✗ ${fail} failed, ${pass} passed\n`); process.exit(1); }
-  const { sqlStore, sqlEngine, sqlEngineLast, ENGINE_UNREACHED } = await import(path.join(SHARED, "pfstore.ts"));
+  const { sqlStore, sqlEngine, sqlEngineLast, ENGINE_UNREACHED, ENGINE_NOT_RUN } = await import(path.join(SHARED, "pfstore.ts"));
   const db = new PGlite();
-  await db.exec(HOSTED); await db.exec(accounts); await db.exec(STORE); await db.exec(ORDERS); await db.exec(DAILY); await db.exec(MIN); await db.exec(FILL);
+  await db.exec(HOSTED); await db.exec(NET()); await db.exec(accounts); await db.exec(STORE); await db.exec(ORDERS); await db.exec(DAILY); await db.exec(MIN); await db.exec(FILL);
   const one = async (q, v = []) => (await db.query(q, v)).rows[0];
   const all = async (q, v = []) => (await db.query(q, v)).rows;
   const count = async (t, where = "true", v = []) => Number((await one(`select count(*) as n from ${t} where ${where}`, v)).n);
@@ -75,13 +92,13 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
     ck(`the migration is one statement, a single DO block; its name sorts last, after the fills' file (${names.length} files); and after it no API role holds anything on a table of the store, nor anon or authenticated EXECUTE on a pf_ function`,
       /^do \$pf_engine\$\s/.test(bare) && /\bend \$pf_engine\$;$/.test(bare) && bare.split("$pf_engine$").length === 3 && names[names.length - 1] === FILE && names[names.length - 2] === FILLS && (await held(db)).length === 0, { held: (await held(db)).slice(0, 4), last: names.slice(-3) });
     const cols = (await all(`select column_name as c from information_schema.columns where table_schema = 'public' and table_name = '${BEAT}' order by ordinal_position`)).map((r) => r.c), fks = await count("pg_constraint", `conrelid = '${BEAT}'::regclass and contype = 'f'`);
-    ck(`its table holds no account, no portfolio and no order: ${cols.join(", ")} (${fks} foreign keys)`, JSON.stringify(cols) === JSON.stringify(["job", "at", "ok", "claim", "claimed_at", "marks"]) && fks === 0, cols);
+    ck(`its table holds no account, no portfolio and no order, and of a run's token only its hash: ${cols.join(", ")} (${fks} foreign keys)`, JSON.stringify(cols) === JSON.stringify(["job", "at", "ok", "claim", "claimed_at", "marks", "woken", "woken_at"]) && fks === 0, cols);
     const fnsAfter = await fnsNow(), colsAfter = await colsNow(), trigAfter = await trigNow(), polAfter = await polNow();
     const addedFns = Object.keys(fnsAfter).filter((f) => !(f in fnsBefore)), changedFns = Object.keys(fnsBefore).filter((f) => fnsBefore[f] !== fnsAfter[f]);
     const changedCols = Object.keys(colsBefore).filter((k) => colsBefore[k] !== colsAfter[k]), addedTables = [...new Set(Object.keys(colsAfter).filter((k) => !(k in colsBefore)).map((k) => k.split(".")[0]))];
     const addedPol = Object.keys(polAfter).filter((x) => !(x in polBefore)), changedPol = Object.keys(polBefore).filter((x) => polBefore[x] !== polAfter[x]);
     ck(`it is additive: it adds ${addedFns.join(", ")} and the table ${addedTables.join(", ")}, no trigger, and the policies ${addedPol.join(", ")}; each of the ${Object.keys(fnsBefore).length} functions of before, each of the ${Object.keys(colsBefore).length} columns and each of the ${Object.keys(polBefore).length} policies of before is as it was`,
-      JSON.stringify(addedFns) === JSON.stringify(["pf_engine_claim(text,uuid)", "pf_engine_last(text)", "pf_engine_mark(text,uuid,jsonb,boolean)", "pf_fill_work(timestamp with time zone)", "pf_order_hold(text,uuid,integer,text,date)"]) && changedFns.length === 0 && changedCols.length === 0 && JSON.stringify(addedTables) === JSON.stringify([BEAT])
+      JSON.stringify(addedFns) === JSON.stringify(["monitor_pf_wake()", "pf_engine_claim(text,uuid)", "pf_engine_last(text)", "pf_engine_mark(text,uuid,jsonb,boolean)", "pf_fill_work(uuid,timestamp with time zone)", "pf_order_hold(uuid,uuid,integer,text,date)"]) && changedFns.length === 0 && changedCols.length === 0 && JSON.stringify(addedTables) === JSON.stringify([BEAT])
       && JSON.stringify(trigAfter) === JSON.stringify(trigBefore) && JSON.stringify(addedPol) === JSON.stringify([`${BEAT}.pf_engine`, ...READ_BY_ENGINE.map((t) => `${t}.pf_engine`)].sort()) && changedPol.length === 0, { addedFns, changedFns, changedCols, addedTables, addedPol, changedPol });
     const pols = await all("select tablename as t, cmd, array_to_string(roles, ',') as r, qual, with_check as w from pg_policies where schemaname = 'public' and policyname = 'pf_engine' order by 1");
     ck(`each of the engine's policies binds the role the policies bind alone and reads the engine's own setting; on the five tables of the books it lets a read through and nothing else, on its own table it lets a row through both ways (${pols.map((p) => `${p.t} ${p.cmd}`).join(", ")})`,
@@ -92,7 +109,7 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
 
   // ---- two accounts' books, as the engine finds them ----
   await db.exec(two);
-  const store = sqlStore(rpcOf(db)), engine = sqlEngine(rpcOf(db)), last = sqlEngineLast(rpcOf(db));
+  const store = sqlStore(rpcOf(db)), E = (run) => sqlEngine(rpcOf(db), run), last = sqlEngineLast(rpcOf(db));
   await db.exec("set role service_role");
   for (const a of [X, Y]) await store.consentAgree(a, 1);
   const bx = (await store.create(X, BOOK("request-0101", "Tokyo L/S"), SETTINGS)).id, bxc = (await store.create(X, BOOK("request-0102", "Closed one"), SETTINGS)).id, by = (await store.create(Y, BOOK("request-0101", "Y's book"), SETTINGS)).id;
@@ -106,62 +123,120 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
   await putOrder(db, bxc, X, 1, "7203.T", "buy", 300, 100, ACC);                    // in a book that is closed
   await putOrder(db, by, Y, 1, "7203.T", "buy", 300, 100, ACC);                     // the other account's
   await db.query("update pf_portfolios set status = 'closed' where id = $1", [bxc]);
+  const run0 = await wake(db), e0 = E(run0);
   await db.exec("set role service_role");
-  await engine.book(X, bx, [fill(1, 1, 300), fill(2, 1, 200), fill(3, 2, 100)]);
+  const c0 = await e0.claim(JOB);
+  await e0.book(bx, [fill(1, 1, 300), fill(2, 1, 200), fill(3, 2, 100)]);
   await db.query("select pf_minbars_put('6758.T', $1, now(), $2::jsonb)", [SRC, JSON.stringify([{ t: M(5), o: 1, h: 1, l: 1, c: 1, v: 1 }])]);
   await db.query("select pf_minbars_put('9984.T', $1, now(), $2::jsonb)", [SRC, JSON.stringify([{ t: M(4), o: 1, h: 1, l: 1, c: 1, v: 1 }])]);
   await db.exec("reset role");
 
-  console.log("\n[the engine's work: every open book's working orders, two accounts, no closed book's]");
+  console.log("\n[the engine's work: every open book's working orders, two accounts, no closed book's; books by id, never by e-mail]");
   { await db.exec("set role service_role");
-    const holdA = await engine.hold(X, bx, 5, "Held: a short fills once its locate and price tests are built.", null), holdB = await engine.hold(X, bx, 5, "Held: a short fills once its locate and price tests are built.", null), holdC = await engine.hold(X, bx, 5, "held: another reason", "2026-11-27");
-    const work = await engine.work(iso(M(0))), late = await engine.work(iso(M(2)));
+    const holdA = await e0.hold(bx, 5, "Held: a short fills once its locate and price tests are built.", null), holdB = await e0.hold(bx, 5, "Held: a short fills once its locate and price tests are built.", null), holdC = await e0.hold(bx, 5, "held: another reason", "2026-11-27");
+    const work = await e0.work(iso(M(0))), late = await e0.work(iso(M(2)));
     await db.exec("reset role");
-    const books = Object.fromEntries(work.map((b) => [b.id, b])), wx = books[bx], wy = books[by];
-    ck(`pf_fill_work hands back the open books with working orders of both accounts (${work.length}: ${work.map((b) => (b.account === X ? "x" : "y")).join(", ")}), and nothing of the closed book (${books[bxc] ? "there" : "not there"})`, work.length === 2 && !!wx && !!wy && wx.account === X && wy.account === Y && !books[bxc] && !JSON.stringify(work).includes("Closed one"), work.map((b) => [b.account, b.id === bxc]));
-    const ids = wx.orders.map((o) => o.id), o1 = wx.orders.find((o) => o.id === 1), o4 = wx.orders.find((o) => o.id === 4), o5 = wx.orders.find((o) => o.id === 5);
-    ck(`each book's orders still to work (x: ${ids.join(", ")}): the part filled with its shares filled (${o1?.filled}), the cancelled one whose cancel minute no stored bar has passed (4: cancelled ${o4?.cancelled ? "at its time" : "-"}), the held one with its reason (${JSON.stringify(o5?.held?.words)}); not the one filled whole (2), nor the cancelled one a stored bar has passed (3); each as accepted (the rate kept ${o1?.sized?.rate}, the sizing price ${o1?.price?.price}, the lot ${o1?.lot})`,
-      JSON.stringify(ids) === "[1,4,5]" && o1.filled === 300 && o1.qty === 1000 && o1.cancelled === null && o1.held === null && o4.filled === 0 && !!o4.cancelled && o5.held.words === "Held: a short fills once its locate and price tests are built." && o5.held.session === null && o1.sized.rate === 12.5 && o1.price.price === 100 && o1.lot === 100 && o1.side === "buy" && o1.symbol === "7203.T" && JSON.stringify(wy.orders.map((o) => o.id)) === "[1]", wx.orders);
+    const books = Object.fromEntries(work.map((b) => [b.id, b])), wx = books[bx], wy = books[by], text = JSON.stringify(work);
+    ck(`a run the wake made claims the job (${JSON.stringify(c0)}); pf_fill_work hands back the open books with working orders of both accounts (${work.length}), each by its id, and nothing of the closed book (${books[bxc] ? "there" : "not there"}); no book carries its account: no key "account" and no "@" in the work (${/"account"/.test(text) || text.includes("@") ? "there" : "none"})`,
+      JSON.stringify(c0) === JSON.stringify({ marks: {} }) && work.length === 2 && !!wx && !!wy && !books[bxc] && !text.includes("Closed one") && !/"account"/.test(text) && !text.includes("@") && work.every((b) => JSON.stringify(Object.keys(b).sort()) === '["base","capital","fills","id","orders","settings","start"]'), work.map((b) => Object.keys(b)));
+    const ids = wx.orders.map((o) => o.id), o1 = wx.orders.find((o) => o.id === 1), o3 = wx.orders.find((o) => o.id === 3), o4 = wx.orders.find((o) => o.id === 4), o5 = wx.orders.find((o) => o.id === 5);
+    ck(`each book's orders still to work (x: ${ids.join(", ")}): the part filled with its shares filled (${o1?.filled}), both cancelled ones with shares unfilled, the one a stored bar has passed (3: ${o3?.filled} filled, cancelled ${o3?.cancelled ? "at its time" : "-"}) and the one no stored bar has passed (4) (A13: until 8 days after the cancel, so a bar from before it still fills), the held one with its reason (${JSON.stringify(o5?.held?.words)}); not the one filled whole (2); each as accepted (the rate kept ${o1?.sized?.rate}, the sizing price ${o1?.price?.price}, the lot ${o1?.lot})`,
+      JSON.stringify(ids) === "[1,3,4,5]" && o1.filled === 300 && o1.qty === 1000 && o1.cancelled === null && o1.held === null && o3.filled === 100 && !!o3.cancelled && o4.filled === 0 && !!o4.cancelled && o5.held.words === "Held: a short fills once its locate and price tests are built." && o5.held.session === null && o1.sized.rate === 12.5 && o1.price.price === 100 && o1.lot === 100 && o1.side === "buy" && o1.symbol === "7203.T" && JSON.stringify(wy.orders.map((o) => o.id)) === "[1]", wx.orders);
     ck(`with its capital (${wx.capital}, the starting NAV) and the rows of the settings A5's blocks read, each with its origin and the day it is in force from (${wx.settings.map((s) => `${s.key} ${s.value}`).join(", ")}; the book's other settings not handed back)`,
       wx.capital === 10000000000 && wx.base === "USD" && JSON.stringify(wx.settings.map((s) => s.key)) === JSON.stringify(["one_long", "one_short", "exit_long", "exit_short"]) && wx.settings.every((s) => s.origin === "creation" && s.effectiveFrom === "2026-11-21") && !JSON.stringify(wx.settings).includes("gross"), wx.settings);
     ck(`and the book's fills from the moment asked in the names it works, the state the engine works from (${wx.fills.map((f) => `order ${f.order} at ${f.t - BASE} s: ${f.qty}`).join("; ")}); from a later moment, the later ones only (${late.find((b) => b.id === bx)?.fills.length})`,
-      JSON.stringify(wx.fills.map((f) => [f.order, f.t, f.qty, f.session])) === JSON.stringify([[1, M(1), 300, "2026-11-27"], [2, M(1), 200, "2026-11-27"]]) && late.find((b) => b.id === bx).fills.length === 0 && wy.fills.length === 0, wx.fills);
-    const ev = (await all("select kind, by_whom, detail from pf_order_events where portfolio_id = $1 and order_n = 5 order by n", [bx]));
-    ck(`one "held" event an order, by the engine, with its words: the first hold adds it (${holdA?.added}), a second of the same reason adds nothing (${holdB?.added}), nor one of another reason (${holdC?.added}, "${holdC?.words}" stands); ${ev.length} events`,
-      holdA.added === true && holdB.added === false && holdC.added === false && holdC.words === holdA.words && ev.length === 2 && ev[1].kind === "held" && ev[1].by_whom === "engine" && ev[1].detail.words === holdA.words && !("session" in ev[1].detail), { holdA, holdB, holdC, ev });
+      JSON.stringify(wx.fills.map((f) => [f.order, f.t, f.qty, f.session])) === JSON.stringify([[1, M(1), 300, "2026-11-27"], [2, M(1), 200, "2026-11-27"], [3, M(2), 100, "2026-11-27"]]) && late.find((b) => b.id === bx).fills.length === 1 && wy.fills.length === 0, wx.fills);
+    const ev = (await all("select kind, by_whom, account, detail from pf_order_events where portfolio_id = $1 and order_n = 5 order by n", [bx]));
+    ck(`one "held" event an order, by the engine, with its words, in the book's own account found from its id (${ev[1]?.account === X}): the first hold adds it (${holdA?.added}), a second of the same reason adds nothing (${holdB?.added}), nor one of another reason (${holdC?.added}, "${holdC?.words}" stands); ${ev.length} events`,
+      holdA.added === true && holdB.added === false && holdC.added === false && holdC.words === holdA.words && ev.length === 2 && ev[1].kind === "held" && ev[1].by_whom === "engine" && ev[1].account === X && ev[1].detail.words === holdA.words && !("session" in ev[1].detail), { holdA, holdB, holdC, ev });
     await db.exec("set role service_role");
-    const notOpen = [await engine.hold(X, bx, 2, "held: a reason", null), await engine.hold(X, bx, 3, "held: a reason", null)];
-    const other = [await engine.hold(Y, bx, 1, "held: a reason", null).then(() => "held", (e) => e.message), await engine.hold(X, bx, 99, "held: a reason", null).then(() => "held", (e) => e.message)];
-    const withSession = await engine.hold(Y, by, 1, "held: avg daily volume (60d) not yet known (19 of 20 sessions)", "2026-11-27");
+    const notOpen = [await e0.hold(bx, 2, "held: a reason", null), await e0.hold(bx, 3, "held: a reason", null)];
+    const other = [await e0.hold(RUN_A, 1, "held: a reason", null).then(() => "held", (e) => e.message), await e0.hold(bx, 99, "held: a reason", null).then(() => "held", (e) => e.message)];
+    const withSession = await e0.hold(by, 1, "held: avg daily volume (60d) not yet known (19 of 20 sessions)", "2026-11-27");
     await db.exec("reset role");
-    const said = [await refused(db, "select pf_order_hold($1, $2::uuid, 1, 'held: a reason', null)", [Y, bx]), await refused(db, "select pf_order_hold($1, $2::uuid, 1, '', null)", [X, bx])];
-    ck(`an order filled whole or cancelled is not held (${JSON.stringify(notOpen)}); another account's book is refused ("${said[0]}"; the store file in its own words: "${other[0]}"), so is a hold with no reason ("${said[1]}"); a hold may name the session it holds from (${withSession?.session})`,
-      notOpen.every((x) => x === null) && /No such paper portfolio in your account/.test(said[0] ?? "") && /a hold names its reason/.test(said[1] ?? "") && other.every((m) => m === ENGINE_UNREACHED) && withSession.added === true && withSession.session === "2026-11-27"
-      && (await count("pf_order_events", "kind = 'held'")) === 2, { notOpen, said, other, withSession }); }
+    const said = [await refused(db, "select pf_order_hold($1::uuid, $2::uuid, 1, 'held: a reason', null)", [run0, RUN_A]), await refused(db, "select pf_order_hold($1::uuid, $2::uuid, 1, '', null)", [run0, bx])];
+    const yEv = await one("select account from pf_order_events where portfolio_id = $1 and kind = 'held'", [by]);
+    ck(`an order filled whole or cancelled is not held (${JSON.stringify(notOpen)}); a book that is not there is refused ("${said[0]}"; the store file in its own words: "${other[0]}"), so is a hold with no reason ("${said[1]}"); a hold may name the session it holds from (${withSession?.session}), and lands in that book's own account (${yEv?.account === Y})`,
+      notOpen.every((x) => x === null) && /^No such paper portfolio\.$/.test(said[0] ?? "") && /a hold names its reason/.test(said[1] ?? "") && other.every((m) => m === ENGINE_UNREACHED) && withSession.added === true && withSession.session === "2026-11-27" && yEv?.account === Y
+      && (await count("pf_order_events", "kind = 'held'")) === 2, { notOpen, said, other, withSession });
+    await db.exec("set role service_role"); const endedOk = await e0.mark(JOB, {}, true); await db.exec("reset role");
+    ck(`the run ends with ok (${endedOk})`, endedOk === true);
+    // A13: a cancelled order with shares unfilled stays in the work until 8 days after its cancel, then leaves it
+    await putOrder(db, bx, X, 6, "6758.T", "buy", 500, 100, iso(Math.floor(Date.now() / 1000) - 9 * 86400), iso(Math.floor(Date.now() / 1000) - 8 * 86400 - 60));   // cancelled 8 days and a minute ago
+    await putOrder(db, bx, X, 7, "6758.T", "buy", 500, 100, iso(Math.floor(Date.now() / 1000) - 9 * 86400), iso(Math.floor(Date.now() / 1000) - 8 * 86400 + 120));  // cancelled 2 minutes short of 8 days ago
+    const r8 = await wake(db), e8 = E(r8); await db.exec("set role service_role"); await e8.claim(JOB); const w8 = (await e8.work(iso(M(0)))).find((b) => b.id === bx); await e8.mark(JOB, {}, true); await db.exec("reset role");
+    ck(`A13: a cancelled order with shares unfilled stays in the work until 8 days after its cancel, a stored bar after its cancel minute or not (the one 2 minutes short of 8 days is there; the one 8 days and a minute after is not: ${w8.orders.map((o) => o.id).join(", ")})`,
+      JSON.stringify(w8.orders.map((o) => o.id)) === "[7,1,3,4,5]" && !w8.orders.some((o) => o.id === 6) && w8.orders.some((o) => o.id === 7), w8.orders.map((o) => o.id)); }
+
+  console.log("\n[a run is one the database woke: the token, kept as its hash, spent by the claim (A12, (a2))]");
+  { const q = (await one("select url, headers from net.http_request_queue order by id desc limit 1")), tok = q.headers["x-pf-run"], beat = await one(`select row_to_json(b)::text as r, encode(b.claim, 'hex') as c from ${BEAT} b where job = $1`, [JOB]);
+    const priv = Object.fromEntries(await Promise.all(["anon", "authenticated", "service_role"].map(async (r) => [r, (await one("select has_function_privilege($1, 'monitor_pf_wake()', 'execute') as x", [r])).x])));
+    const asSvc = await as(db, "service_role", () => refused(db, "select monitor_pf_wake()"));
+    ck(`the wake posts to daily?job=pf_fills with the cron secret and the run's token in x-pf-run (${q.url.replace(/^.*\/functions\/v1/, "…")}, ${Object.keys(q.headers).sort().join(", ")}); the beat keeps no token, only hashes (the token in the row: ${beat.r.includes(tok) ? "yes" : "no"}); no API role may call the wake (${JSON.stringify(priv)}; as the server's role: "${asSvc}")`,
+      /\/daily\?job=pf_fills$/.test(q.url) && q.headers["x-cron-secret"] === "cron-secret-stand-in" && /^[0-9a-f-]{36}$/.test(tok) && !beat.r.includes(tok) && Object.values(priv).every((x) => x === false) && /permission denied for function monitor_pf_wake/.test(asSvc ?? ""), { q, priv, asSvc });
+    // each engine function, as the server's role, in each case: no token, another run's (one no wake made, and one an
+    // earlier wake made that a later wake replaced), a stale one (a wake's over four minutes, a claim not marked for
+    // over four minutes), a spent one (a token that claimed, used to claim again; a run's whose claim the next run took),
+    // and one after the run's end. Each refuses in the same words, writes no row and hands back no book.
+    const rows = async () => JSON.stringify([await count("pf_fill_log"), await count("pf_order_events"), (await one(`select row_to_json(b)::text as r from ${BEAT} b where job = $1`, [JOB])).r]);
+    const fns = (run) => ({ claim: () => sqlEngine(rpcOf(db), run).claim(JOB), work: () => sqlEngine(rpcOf(db), run).work(iso(M(0))), hold: () => sqlEngine(rpcOf(db), run).hold(bx, 1, "held: a reason", null), mark: () => sqlEngine(rpcOf(db), run).mark(JOB, { "7203.T": M(60) }, true), book: () => sqlEngine(rpcOf(db), run).book(bx, [fill(1, 40, 100)]) });
+    const direct = (run) => ({ claim: ["select pf_engine_claim($1, $2::uuid) as r", [JOB, run]], work: ["select pf_fill_work($1::uuid, now() - interval '1 day') as r", [run]], hold: ["select pf_order_hold($1::uuid, $2::uuid, 1, 'held: a reason', null) as r", [run, bx]], mark: ["select pf_engine_mark($1, $2::uuid, '{}'::jsonb, true) as r", [JOB, run]], book: ["select pf_fill_book($1::uuid, $2::uuid, $3::jsonb) as r", [run, bx, JSON.stringify([fill(1, 40, 100)])]] });
+    const tried = {}; let wrote = [];
+    const attempt = async (label, run, which = ["claim", "work", "hold", "mark", "book"]) => {
+      for (const k of which) {
+        const b4 = await rows(); await db.exec("set role service_role");
+        const viaStore = await fns(run)[k]().then((v) => ({ got: v }), (e) => e.message), viaSql = await refused(db, ...direct(run)[k]);
+        await db.exec("reset role");
+        tried[`${label} ${k}`] = [viaStore, viaSql]; if ((await rows()) !== b4) wrote.push(`${label} ${k}`);
+      } };
+    await attempt("no token", null);
+    await attempt("one no wake made", RUN_A);
+    const t1 = await wake(db), t2 = await wake(db);          // t1 replaced by t2 before any claim
+    await attempt("an earlier wake's", t1);
+    await attempt("a wake's that has not claimed", t2, ["work", "hold", "mark", "book"]);
+    await EXPIRE(db, "woken_at"); await attempt("a wake's over four minutes", t2, ["claim"]);
+    const t3 = await wake(db); await db.exec("set role service_role"); const c3 = await E(t3).claim(JOB); await db.exec("reset role");
+    await attempt("a spent one", t3, ["claim"]);
+    await EXPIRE(db, "claimed_at"); await attempt("a claim not marked for over four minutes", t3, ["work", "hold", "mark", "book"]);
+    const t4 = await wake(db); await db.exec("set role service_role"); const c4 = await E(t4).claim(JOB); await db.exec("reset role");
+    await attempt("a run's whose claim the next run took", t3);
+    await db.exec("set role service_role"); const w4 = await E(t4).work(iso(M(0))), b4 = await E(t4).book(bx, [fill(1, 41, 100)]), h4 = await E(t4).hold(by, 1, "held: a reason", null), m4 = await E(t4).mark(JOB, { "7203.T": M(41) }, null), end4 = await E(t4).mark(JOB, {}, true); await db.exec("reset role");
+    await attempt("one after the run's end", t4);
+    const cases = Object.entries(tried), storeSaid = cases.map(([, v]) => v[0]), sqlSaid = cases.map(([, v]) => v[1]);
+    ck(`as the server's role each of the five, with no token, one no wake made, an earlier wake's, a stale one, a spent one, a run's whose claim the next took, and one after the run's end (${cases.length} calls, each through the store's file and straight): every one refused, the database's words always "not a run of the engine" (${[...new Set(sqlSaid)].join(" | ")}), the store's "${[...new Set(storeSaid.map(String))].join(" | ")}" with no store call at all where there is no token; no row written (${wrote.join(", ") || "none"}), no book handed back`,
+      cases.length === 35 && sqlSaid.every((m) => NOT_RUN.test(m ?? "")) && storeSaid.every((m) => m === ENGINE_NOT_RUN) && wrote.length === 0 && !cases.some(([, v]) => typeof v[0] === "object"), { wrong: cases.filter(([, v]) => !NOT_RUN.test(v[1] ?? "") || v[0] !== ENGINE_NOT_RUN), wrote });
+    ck(`with the wake's own token, claimed, the five work: the claim (${JSON.stringify(c3?.marks ? "marks" : c3)}, then the next wake's ${c4 ? "marks" : c4}), the work (${w4.length} books), a booking (${b4.length} fill), a hold (${h4?.added}), a mark and the end (${m4}, ${end4})`,
+      !!c3 && !!c4 && w4.length === 2 && b4.length === 1 && h4?.added === false && m4 === true && end4 === true, { c3, c4, w4: w4.length, b4, h4, m4, end4 });
+    const noCall = []; const spy = sqlEngine(async (fn) => { noCall.push(fn); return { data: null, error: null }; }, null);
+    for (const f of [() => spy.claim(JOB), () => spy.work(iso(M(0))), () => spy.hold(bx, 1, "w", null), () => spy.mark(JOB, {}, true), () => spy.book(bx, [])]) await f().catch(() => null);
+    ck(`the store's file with no token makes no store call (${noCall.length})`, noCall.length === 0, noCall); }
 
   console.log("\n[the claim, the marks, the beat; pf_engine_last hands back when and whether ok]");
-  { await db.exec("set role service_role");
-    const never = await last(JOB), a1 = await engine.claim(JOB, RUN_A), b1 = await engine.claim(JOB, RUN_B), aMark = await engine.mark(JOB, RUN_A, { "7203.T": M(3), "9984.T": M(2) }, null), bMark = await engine.mark(JOB, RUN_B, { "7203.T": M(9) }, true);
-    const back = await engine.mark(JOB, RUN_A, { "7203.T": M(1), NVDA: M(2) }, null), mid = await last(JOB), aEnd = await engine.mark(JOB, RUN_A, {}, true), done = await last(JOB), b2 = await engine.claim(JOB, RUN_B);
+  { await db.query(`update ${BEAT} set marks = '{}'::jsonb, at = null, ok = null where job = $1`, [JOB]);
+    const never = await as(db, "service_role", () => last(JOB));
+    const ra = await wake(db); await db.exec("set role service_role"); const a1 = await E(ra).claim(JOB); await db.exec("reset role");
+    const rb = await wake(db); await db.exec("set role service_role");
+    const b1 = await E(rb).claim(JOB), bMark = await E(rb).mark(JOB, { "7203.T": M(9) }, true).then(() => "marked", (e) => e.message), aMark = await E(ra).mark(JOB, { "7203.T": M(3), "9984.T": M(2) }, null);
+    const back = await E(ra).mark(JOB, { "7203.T": M(1), NVDA: M(2) }, null), mid = await last(JOB), aEnd = await E(ra).mark(JOB, {}, true), done = await last(JOB), b2 = await E(rb).claim(JOB);
     await db.exec("reset role");
-    const row = await one(`select marks, claim, ok from ${BEAT} where job = $1`, [JOB]);
-    ck(`a run claims the job and gets the marks (${JSON.stringify(a1)}); a second run inside four minutes is refused (${b1}) and writes nothing (${bMark}); the run that holds the claim moves each name's mark forward and never back (7203.T stays ${row.marks["7203.T"] - BASE} s, NVDA added); it ends with ok, and the claim is let go: the next run gets the marks (${JSON.stringify(b2?.marks ? Object.keys(b2.marks) : null)})`,
-      JSON.stringify(a1) === JSON.stringify({ marks: {} }) && b1 === null && bMark === false && aMark === true && back === true && aEnd === true && JSON.stringify(b2.marks) === JSON.stringify({ NVDA: M(2), "7203.T": M(3), "9984.T": M(2) }) && row.claim === RUN_B && row.ok === true, { a1, b1, bMark, b2, row });
+    const row = await one(`select marks, encode(claim, 'hex') as claim, ok from ${BEAT} where job = $1`, [JOB]), hashB = (await one("select encode(sha256(convert_to($1, 'UTF8')), 'hex') as h", [rb])).h;
+    ck(`a run claims the job and gets the marks (${JSON.stringify(a1)}); a second run woken inside four minutes is refused (${b1}), its token unspent, and writes nothing ("${bMark}"); the run that holds the claim moves each name's mark forward and never back (7203.T stays ${row.marks["7203.T"] - BASE} s, NVDA added); it ends with ok, and the claim is let go: the second run's token then claims and gets the marks (${JSON.stringify(b2?.marks ? Object.keys(b2.marks) : null)}); the claim kept is its token's hash`,
+      JSON.stringify(a1) === JSON.stringify({ marks: {} }) && b1 === null && bMark === ENGINE_NOT_RUN && aMark === true && back === true && aEnd === true && JSON.stringify(b2.marks) === JSON.stringify({ NVDA: M(2), "7203.T": M(3), "9984.T": M(2) }) && row.claim === hashB && row.ok === true, { a1, b1, bMark, b2, row });
     ck(`pf_engine_last hands back when the job last ended and whether ok, and nothing else (never ran: ${JSON.stringify(never)}; while a run works: ${JSON.stringify(mid)}; after it: ok ${done.ok}, ${Object.keys(done).join(" and ")})`,
       JSON.stringify(never) === JSON.stringify({ at: null, ok: null }) && JSON.stringify(mid) === JSON.stringify({ at: null, ok: null }) && done.ok === true && Date.now() - Date.parse(done.at) < 600e3 && JSON.stringify(Object.keys(done).sort()) === '["at","ok"]'
       && JSON.stringify(Object.keys((await one("select pf_engine_last($1) as r", [JOB])).r).sort()) === '["at","ok"]', { never, mid, done });
     // a run that dies holds its claim four minutes; one that marks keeps it fresh
     await db.query(`update ${BEAT} set claimed_at = clock_timestamp() - interval '3 minutes 50 seconds' where job = $1`, [JOB]);
-    const stillB = await as(db, "service_role", () => engine.claim(JOB, RUN_A));
-    await db.query(`update ${BEAT} set claimed_at = clock_timestamp() - interval '4 minutes 10 seconds' where job = $1`, [JOB]);
-    const fresh = await as(db, "service_role", () => engine.mark(JOB, RUN_B, {}, null)), afterMark = await as(db, "service_role", () => engine.claim(JOB, RUN_A));
-    await db.query(`update ${BEAT} set claimed_at = clock_timestamp() - interval '4 minutes 10 seconds' where job = $1`, [JOB]);
-    const taken = await as(db, "service_role", () => engine.claim(JOB, RUN_A)), lateMark = await as(db, "service_role", () => engine.mark(JOB, RUN_B, { "7203.T": M(50) }, false));
-    const row2 = await one(`select marks, claim, ok from ${BEAT} where job = $1`, [JOB]);
-    ck(`a claim of 3 min 50 s refuses another run (${stillB}); a run that marks keeps its claim fresh (${fresh}, then refused: ${afterMark}); a claim not marked for over four minutes is taken by the next run (${taken ? "taken" : "refused"}), and the run that lost it writes nothing more (${lateMark}; 7203.T's mark stays ${row2.marks["7203.T"] - BASE} s)`,
-      stillB === null && fresh === true && afterMark === null && JSON.stringify(taken?.marks) === JSON.stringify(b2.marks) && lateMark === false && row2.claim === RUN_A && row2.marks["7203.T"] === M(3) && row2.ok === true, { stillB, fresh, afterMark, taken, lateMark, row2 });
-    const bad = [await as(db, "service_role", () => refused(db, `select pf_engine_mark($1, $2::uuid, '{"lower case": 1}'::jsonb, null)`, [JOB, RUN_A])), await as(db, "service_role", () => refused(db, `select pf_engine_mark($1, $2::uuid, '{"7203.T": "x"}'::jsonb, null)`, [JOB, RUN_A])), await as(db, "service_role", () => refused(db, "select pf_engine_claim('Not A Job', $1::uuid)", [RUN_A])), await as(db, "service_role", () => refused(db, "select pf_engine_claim('pf_fills', null)"))];
-    ck("a mark that is not a name and a minute, a job that is no job's name, a run with no id: refused", /a mark is a name and a minute/.test(bad[0] ?? "") && /a mark is a name and a minute/.test(bad[1] ?? "") && /check constraint/.test(bad[2] ?? "") && /a run names itself/.test(bad[3] ?? ""), bad); }
+    const rc = await wake(db), stillB = await as(db, "service_role", () => E(rc).claim(JOB));
+    const fresh = await as(db, "service_role", () => E(rb).mark(JOB, {}, null)), afterMark = await as(db, "service_role", () => E(rc).claim(JOB));
+    await EXPIRE(db, "claimed_at");
+    const taken = await as(db, "service_role", () => E(rc).claim(JOB)), lateMark = await as(db, "service_role", () => E(rb).mark(JOB, { "7203.T": M(50) }, false).then(() => "marked", (e) => e.message));
+    const row2 = await one(`select marks, encode(claim, 'hex') as claim, ok from ${BEAT} where job = $1`, [JOB]), hashC = (await one("select encode(sha256(convert_to($1, 'UTF8')), 'hex') as h", [rc])).h;
+    ck(`a claim of 3 min 50 s refuses another run (${stillB}); a run that marks keeps its claim fresh (${fresh}, then refused: ${afterMark}); a claim not marked for over four minutes is taken by the next run (${taken ? "taken" : "refused"}), and the run that lost it writes nothing more ("${lateMark}"; 7203.T's mark stays ${row2.marks["7203.T"] - BASE} s)`,
+      stillB === null && fresh === true && afterMark === null && JSON.stringify(taken?.marks) === JSON.stringify(b2.marks) && lateMark === ENGINE_NOT_RUN && row2.claim === hashC && row2.marks["7203.T"] === M(3) && row2.ok === true, { stillB, fresh, afterMark, taken, lateMark, row2 });
+    const bad = [await as(db, "service_role", () => refused(db, `select pf_engine_mark($1, $2::uuid, '{"lower case": 1}'::jsonb, null)`, [JOB, rc])), await as(db, "service_role", () => refused(db, `select pf_engine_mark($1, $2::uuid, '{"7203.T": "x"}'::jsonb, null)`, [JOB, rc])), await as(db, "service_role", () => refused(db, "select pf_engine_claim('Not A Job', $1::uuid)", [rc])), await as(db, "service_role", () => refused(db, "select pf_engine_claim('pf_fills', null)"))];
+    ck("a mark that is not a name and a minute is refused; a job that is no job's name and a run with no token are not a run of the engine", /a mark is a name and a minute/.test(bad[0] ?? "") && /a mark is a name and a minute/.test(bad[1] ?? "") && NOT_RUN.test(bad[2] ?? "") && NOT_RUN.test(bad[3] ?? ""), bad);
+    await as(db, "service_role", () => E(rc).mark(JOB, {}, true)); }
 
   console.log("\n[who reaches what: the policies' role alone sees no row; anon and authenticated get nothing; the walls' look]");
   { const tables = [...READ_BY_ENGINE, BEAT, "pf_bars_1m"], bare = {}, asProbe = {}, byHand = {};
@@ -171,10 +246,12 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
     }
     ck(`the role the policies bind sees no row of any of ${tables.length} tables with no setting (${Object.values(bare).join(" ")}) and as a made-up account (${Object.values(asProbe).join(" ")}); the engine's setting set by hand opens the books' tables and its own to it (${Object.values(byHand).join(" ")}): that role has no login, and of the files' functions only the engine's five set it (the setting set by hand as the server's role is measured below)`,
       Object.values(bare).every((n) => n === 0) && Object.values(asProbe).every((n) => n === 0) && READ_BY_ENGINE.every((tb) => byHand[tb] > 0) && byHand[BEAT] === 1 && byHand.pf_bars_1m === 0, { bare, asProbe, byHand });
-    await db.exec("begin"); await db.exec("set local role service_role"); const inTx = (await db.query("select pf_fill_work(now() - interval '1 day') as w, pf_engine_last('pf_fills') as l, pf_selftest() as s, current_setting('monitor.engine', true) as e, current_setting('monitor.minbars', true) as m")).rows[0]; await db.exec("commit");
+    const rt = await wake(db); await as(db, "service_role", () => E(rt).claim(JOB));
+    await db.exec("begin"); await db.exec("set local role service_role"); const inTx = (await db.query("select pf_fill_work($1::uuid, now() - interval '1 day') as w, pf_engine_last('pf_fills') as l, pf_selftest() as s, current_setting('monitor.engine', true) as e, current_setting('monitor.minbars', true) as m", [rt])).rows[0]; await db.exec("commit");
+    await as(db, "service_role", () => E(rt).mark(JOB, {}, true));
     const t = (await one("select pf_selftest() as r")).r;
-    ck(`each engine function takes its setting back: in one transaction after pf_fill_work and pf_engine_last (${inTx.w.length} books handed back) pf_selftest is ok and sees ${inTx.s.rowsThroughPolicies} rows through the policies alone ("${inTx.e}", "${inTx.m}" left set); as a made-up account it still sees ${t.rowsSeen} rows with orders, fills, a hold and the beat held`,
-      inTx.w.length === 2 && inTx.s.ok === true && inTx.s.rowsThroughPolicies === 0 && inTx.s.rowsSeen === 0 && inTx.e === "" && inTx.m === "" && t.ok === true && t.rowsSeen === 0 && t.rowsThroughPolicies === 0, { inTx, t });
+    ck(`each engine function takes its setting back: in one transaction after pf_fill_work and pf_engine_last (${inTx.w.length} books handed back) pf_selftest is ok and sees ${inTx.s.rowsThroughPolicies} rows through the policies alone ("${inTx.e}" left set; the bars' "${inTx.m ?? ""}": the work reads no bar); as a made-up account it still sees ${t.rowsSeen} rows with orders, fills, a hold and the beat held`,
+      inTx.w.length === 2 && inTx.s.ok === true && inTx.s.rowsThroughPolicies === 0 && inTx.s.rowsSeen === 0 && inTx.e === "" && (inTx.m ?? "") === "" && t.ok === true && t.rowsSeen === 0 && t.rowsThroughPolicies === 0, { inTx, t });
     // What the wall does not stop (the second check of P-2.5 epsilon): a session that runs its own SQL, as the server's
     // role on a direct connection, may set the engine's setting by hand with no engine function called. Then every
     // function of the store that runs as the policies' role reads every account's rows through the engine's policy:
@@ -189,7 +266,7 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
     const kept = (await handSet("select pf_engine_last('pf_fills') as l, current_setting('monitor.engine', true) as e")).e;
     ck(`what the wall does not stop, measured: the engine's setting set by hand as the server's role, with no engine function called, lets pf_selftest see every account's rows through the policies (${hs.rowsThroughPolicies} of ${allRows}) and say not ok (ok ${hs.ok}); the account's functions hand back the same as without it (one account's sums equal: ${JSON.stringify(sumsOn) === JSON.stringify(sumsOff)}; another account naming that book refused both ways: "${otherOn.refused}"; its fills' list too: "${listOn.refused}"); an engine function puts back the "${kept}" it found`,
       hs.ok === false && hs.rowsThroughPolicies === allRows && allRows > 0 && sumsOn.r != null && JSON.stringify(sumsOn) === JSON.stringify(sumsOff) && /No such paper portfolio in your account/.test(otherOn.refused ?? "") && otherOn.refused === otherOff.refused && /No such paper portfolio in your account/.test(listOn.refused ?? "") && kept === "on", { hs, allRows, sumsOn, sumsOff, otherOn, otherOff, listOn, kept });
-    const calls = ["select pf_fill_work(now())", "select pf_order_hold('x@example.com', gen_random_uuid(), 1, 'w', null)", "select pf_engine_claim('pf_fills', gen_random_uuid())", "select pf_engine_mark('pf_fills', gen_random_uuid(), '{}'::jsonb, true)", "select pf_engine_last('pf_fills')"];
+    const calls = ["select pf_fill_work(gen_random_uuid(), now())", "select pf_order_hold(gen_random_uuid(), gen_random_uuid(), 1, 'w', null)", "select pf_engine_claim('pf_fills', gen_random_uuid())", "select pf_engine_mark('pf_fills', gen_random_uuid(), '{}'::jsonb, true)", "select pf_engine_last('pf_fills')"];
     const ways = [`select * from ${BEAT}`, `insert into ${BEAT} (job) values ('x')`, `update ${BEAT} set ok = false`, `delete from ${BEAT}`, `select set_config('monitor.engine', 'on', false); select count(*) from pf_order_log`];
     const got = {};
     for (const role of ["anon", "authenticated", "service_role"]) { got[role] = { fns: 0, rows: 0 }; for (const q of calls) if (/permission denied for function/.test((await as(db, role, () => refused(db, q))) ?? "")) got[role].fns++; for (const q of ways) { let m = null; await db.exec(`set role ${role}`); try { await db.exec(q); } catch (e) { m = e.message; } await db.exec("reset role"); await db.exec("select set_config('monitor.engine', '', false)"); if (/permission denied for table/.test(m ?? "")) got[role].rows++; } }
@@ -198,15 +275,17 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
     const me = (await one("select current_user as u")).u;
     await db.exec(`alter function pf_engine_last(text) owner to ${me}`); const half = (await one("select pf_selftest() as r")).r; await db.exec("alter function pf_engine_last(text) owner to monitor_account");
     await db.exec(`drop policy pf_engine on ${BEAT}`); const noPol = (await one("select pf_selftest() as r")).r; await db.exec(SQL); const backOk = (await one("select pf_selftest() as r")).r;
-    await db.exec("grant execute on function pf_fill_work(timestamptz) to authenticated"); const open = (await one("select pf_selftest() as r")).r; await db.exec("revoke execute on function pf_fill_work(timestamptz) from authenticated");
+    await db.exec("grant execute on function pf_fill_work(uuid, timestamptz) to authenticated"); const open = (await one("select pf_selftest() as r")).r; await db.exec("revoke execute on function pf_fill_work(uuid, timestamptz) from authenticated");
     ck(`the walls' look covers the new table and functions: one handed back to its maker (${half.definerOwner} of ${half.functions}: ok ${half.ok}), the beat's policy dropped (on ${noPol.policies} of ${noPol.tables}: ok ${noPol.ok}), the work handed to authenticated (ok ${open.ok}) each make it say not ok; the file applied again puts the policy back (ok ${backOk.ok})`,
       half.ok === false && half.definerOwner === half.functions - 1 && noPol.ok === false && noPol.policies === noPol.tables - 1 && open.ok === false && open.openFunctions === 1 && backOk.ok === true && (await one("select pf_selftest() as r")).r.ok === true, { half, noPol, open, backOk });
     const dbOld = new PGlite(); await dbOld.exec(HOSTED); await dbOld.exec(accounts); await dbOld.exec(STORE); await dbOld.exec(ORDERS); await dbOld.exec(DAILY); await dbOld.exec(MIN); await dbOld.exec(FILL); await dbOld.exec("set role service_role");
-    const eo = sqlEngine(rpcOf(dbOld)), saidOld = [await eo.work(iso(M(0))).then(() => "worked", (e) => e.message), await eo.claim(JOB, RUN_A).then(() => "claimed", (e) => e.message), await eo.hold(X, bx, 1, "w", null).then(() => "held", (e) => e.message), await sqlEngineLast(rpcOf(dbOld))(JOB).then(() => "read", (e) => e.message)];
+    const eo = sqlEngine(rpcOf(dbOld), RUN_A), saidOld = [await eo.work(iso(M(0))).then(() => "worked", (e) => e.message), await eo.claim(JOB).then(() => "claimed", (e) => e.message), await eo.hold(bx, 1, "w", null).then(() => "held", (e) => e.message), await eo.mark(JOB, {}, true).then(() => "marked", (e) => e.message), await eo.book(bx, []).then(() => "booked", (e) => e.message), await sqlEngineLast(rpcOf(dbOld))(JOB).then(() => "read", (e) => e.message)];
+    const noRun = await sqlEngine(rpcOf(dbOld), null).work(iso(M(0))).then(() => "worked", (e) => e.message);
     await dbOld.close();
-    ck(`on a database without this file the server's store file says so in its own words ("${saidOld[0]}"), never in the database's`, saidOld.every((m) => m === ENGINE_UNREACHED) && !/pf_|function|schema|relation/.test(saidOld.join(" ")), saidOld);
+    ck(`on a database without this file the server's store file says so in its own words ("${saidOld[0]}"; with no token: "${noRun}"), never in the database's`, saidOld.every((m) => m === ENGINE_UNREACHED) && noRun === ENGINE_NOT_RUN && !/pf_|function|schema|relation/.test(saidOld.join(" ")), saidOld);
     await db.query("select pf_delete($1, $2, 'Tokyo L/S')", [X, bx]); await db.query("delete from accounts where email in ($1, $2)", [X, Y]);
-    ck(`the books deleted, the beat stays and holds no account (${await count(BEAT)} row); pf_selftest is still ok`, (await count(BEAT)) === 1 && (await count("pf_order_events")) === 0 && (await one("select pf_selftest() as r")).r.ok === true && !JSON.stringify((await one(`select marks from ${BEAT}`)).marks).includes("@"));
+    const toks = (await all("select headers->>'x-pf-run' as t from net.http_request_queue")).map((r) => r.t), beatText = (await one(`select row_to_json(b)::text as r from ${BEAT} b`)).r;
+    ck(`the books deleted, the beat stays and holds no account and none of the ${toks.length} tokens the wakes made (${await count(BEAT)} row); pf_selftest is still ok`, (await count(BEAT)) === 1 && (await count("pf_order_events")) === 0 && (await one("select pf_selftest() as r")).r.ok === true && !beatText.includes("@") && toks.length > 5 && toks.every((t) => !beatText.includes(t)));
   }
 
   console.log("\n[the routes on a database with this file and on one without it]");
@@ -255,7 +334,7 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
     console.log(`\n[applied by ${what}]`);
     const d2 = new PGlite();
     await d2.exec(`create role deployer login ${attrs}; alter schema public owner to deployer; grant all on schema public to deployer;`);
-    await d2.exec(HOSTED.replace(/alter default privileges/g, "alter default privileges for role deployer"));
+    await d2.exec(HOSTED.replace(/alter default privileges/g, "alter default privileges for role deployer")); await d2.exec(NET("deployer"));
     await d2.exec("set role deployer"); await d2.exec(accounts); await d2.exec(STORE); await d2.exec(ORDERS); await d2.exec(DAILY); await d2.exec(MIN); await d2.exec(FILL);
     const b4 = (await d2.query("select pf_selftest() as r")).rows[0].r;
     let ok = true; try { await d2.exec(SQL); await d2.exec(SQL); } catch (e) { ok = e.message; }
@@ -263,16 +342,34 @@ const RUN_A = "00000000-0000-4000-8000-00000000000a", RUN_B = "00000000-0000-400
     await d2.exec(two); await d2.exec("reset role"); await d2.exec("set role service_role");
     const st2 = sqlStore(rpcOf(d2)); for (const a of [X, Y]) await st2.consentAgree(a, 1); const b2x = (await st2.create(X, BOOK("request-0201", "Hosted"), SETTINGS)).id, b2y = (await st2.create(Y, BOOK("request-0201", "Hosted Y"), SETTINGS)).id;
     await d2.exec("reset role"); await d2.exec("set role deployer"); await putOrder(d2, b2x, X, 1, "7203.T", "buy", 1000, 100, ACC); await putOrder(d2, b2y, Y, 1, "NVDA", "buy", 10, 1, ACC); await d2.exec("reset role"); await d2.exec("set role service_role");
-    const e2 = sqlEngine(rpcOf(d2)), work = await e2.work(iso(M(0))), c1 = await e2.claim(JOB, RUN_A), c2 = await e2.claim(JOB, RUN_B), m1 = await e2.mark(JOB, RUN_A, { NVDA: M(3) }, true), l2 = await sqlEngineLast(rpcOf(d2))(JOB), h1 = await e2.hold(X, b2x, 1, "held: a reason", null);
+    await d2.exec("reset role"); const r2 = await wake(d2); await d2.exec("set role service_role"); const e2 = sqlEngine(rpcOf(d2), r2), c1 = await e2.claim(JOB);
+    await d2.exec("reset role"); const r2b = await wake(d2); await d2.exec("set role service_role"); const c2 = await sqlEngine(rpcOf(d2), r2b).claim(JOB);
+    const work = await e2.work(iso(M(0))), h1 = await e2.hold(b2x, 1, "held: a reason", null), m1 = await e2.mark(JOB, { NVDA: M(3) }, true), l2 = await sqlEngineLast(rpcOf(d2))(JOB);
     const denied = []; for (const q of [`select count(*) from ${BEAT}`, "select count(*) from pf_order_log"]) denied.push(await refused(d2, q));
     await d2.exec("reset role"); await d2.exec("set role deployer");
     const t = (await d2.query("select pf_selftest() as r")).rows[0].r;
     ck(wantOwner ? `the role the policies bind owns the five new functions too (${t.definerOwner} of ${t.functions}; ${b4.functions} before), with a policy on the new table (on ${t.policies} of ${t.tables}); pf_selftest ok with work held` : `where the store's functions stayed with their maker, so do the new ones (${t.definerOwner} of ${t.functions} handed over) and no policy is made (${t.policies}): never in between; pf_selftest ok`,
       t.ok === true && t.tables === b4.tables + 1 && t.rls === t.tables && t.functions === b4.functions + 5 && t.openGrants === 0 && t.serviceRoleGrants === 0 && t.openFunctions === 0 && t.rowsSeen === 0 && (wantOwner ? t.definerOwner === t.functions && t.policies === t.tables && t.rowsThroughPolicies === 0 : t.definerOwner === 0 && t.policies === 0 && t.rowsThroughPolicies === null), t);
-    ck(`called as the server's own role the five work: two accounts' books (${work.length}), a claim and a second refused (${!!c1}, ${c2}), an end with ok (${m1}, ${l2.ok}), a hold (${h1?.added}); that role still reads no row of the beat or of the orders itself`,
-      work.length === 2 && new Set(work.map((b) => b.account)).size === 2 && !!c1 && c2 === null && m1 === true && l2.ok === true && h1.added === true && denied.every((m) => /permission denied/.test(m ?? "")), { work: work.length, c1, c2, m1, l2, h1, denied });
+    ck(`called as the server's own role, with the token the wake (left with its maker) made, the five work: two accounts' books (${work.length}), a claim and a second run's refused (${!!c1}, ${c2}), an end with ok (${m1}, ${l2.ok}), a hold (${h1?.added}); that role still reads no row of the beat or of the orders itself`,
+      work.length === 2 && JSON.stringify(work.map((b) => b.id).sort()) === JSON.stringify([b2x, b2y].sort()) && !!c1 && c2 === null && m1 === true && l2.ok === true && h1.added === true && denied.every((m) => /permission denied/.test(m ?? "")), { work: work.length, c1, c2, m1, l2, h1, denied });
+    const wakeOwner = (await d2.query("select pg_get_userbyid(p.proowner) as o, p.prosecdef as d from pg_proc p where p.proname = 'monitor_pf_wake'")).rows[0];
+    ck(`the wake stays with its maker (${wakeOwner?.o}), as monitor_call does, and runs as it`, wakeOwner?.o === "deployer" && wakeOwner?.d === true, wakeOwner);
     await d2.close();
   }
+
+  console.log("\n[the file stops whole where an API role may read the requests pg_net holds, where the run's token waits]");
+  { const tries = [["SELECT on the queue granted to anon", "grant usage on schema net to anon; grant select on net.http_request_queue to anon"], ["to authenticated", "grant select on net.http_request_queue to authenticated"], ["to the server's role", "grant select on net.http_request_queue to service_role"],
+      ["one column of it (the headers) to the server's role", "grant select (headers) on net.http_request_queue to service_role"], ["to PUBLIC", "grant select on net.http_request_queue to public"], ["pg_net's schema without the queue", "drop table net.http_request_queue cascade"], ["none of it (pg_net's schema there, its queue closed)", ""], ["no pg_net at all", null]];
+    const got = [];
+    for (const [what, grant] of tries) {
+      const d3 = new PGlite(); await d3.exec(HOSTED); if (grant !== null) await d3.exec(NET()); await d3.exec(accounts); await d3.exec(STORE); await d3.exec(ORDERS); await d3.exec(DAILY); await d3.exec(MIN); await d3.exec(FILL); if (grant) await d3.exec(grant);
+      let m = null; try { await d3.exec(SQL); } catch (e) { m = e.message; }
+      const left = (await d3.query("select to_regclass('pf_engine_beat') is not null as t, exists (select 1 from pg_proc where proname in ('monitor_pf_wake', 'pf_fill_work')) as f")).rows[0];
+      got.push({ what, said: m, applied: left.t || left.f }); await d3.close();
+    }
+    const stopped = got.slice(0, 6), went = got.slice(6);
+    ck(`with SELECT on net.http_request_queue held by anon, authenticated, the server's role, by the server's role on one column, or by PUBLIC, or with pg_net's schema there and no queue, applying the file stops whole and leaves nothing of it (${stopped.map((g) => `${g.what}: ${g.applied ? "APPLIED" : "stopped"}`).join("; ")}: "${stopped[2].said}"); with the queue closed to them, or no pg_net, it applies (${went.map((g) => `${g.what}: ${g.applied ? "applied" : g.said}`).join("; ")})`,
+      stopped.every((g) => g.said && /^pf_engine: /.test(g.said) && !g.applied) && stopped.slice(0, 5).every((g) => /an API role may read net\.http_request_queue/.test(g.said)) && /without net\.http_request_queue/.test(stopped[5].said) && went.every((g) => g.said === null && g.applied), got); }
 
   await db.close();
   console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
