@@ -8,7 +8,7 @@ import { Sheet } from "../Sheet";
 import { usePaper } from "../../lib/paper";
 
 export const PREVIEW_WORD = "PREVIEW";
-export const PREVIEW_TEXT = "Only your account sees the paper portfolio for now, while its rules are still being built: orders and fills, the daily NAV, and the limits and the ladder at work come next. A book made now may be reset when they change.";
+export const PREVIEW_TEXT = "Only your account sees the paper portfolio for now, while its rules are still being built: fills, the daily NAV, and the limits and the ladder at work come next. A book made now may be reset when they change.";
 export const PREVIEW_SHORT = "Only you · being built · may be reset";
 
 export function PreviewLine({ phone }: { phone: boolean }) {

@@ -1,8 +1,9 @@
 // Small pieces every screen of the paper portfolio shares (P-1): going to an address, the BY tag with its card, the
 // PAPER mark, the line that says a thing was done, and one field as the form, the change form and the targets' re-set
 // draw it.
-import { useEffect, useId, useLayoutEffect, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { zoomNow } from "../../lib/prefs";
+import { Panel } from "../Panel";
 import { Sheet, sheetsSettled } from "../Sheet";
 import { ONLY_YOU, ONLY_YOU_TIP, PAPER_TIP, PAPER_WORD } from "../../lib/labels";
 import type { Field } from "../../lib/pf/types.ts";
@@ -54,6 +55,42 @@ export function useHeaderTop(el: RefObject<HTMLElement | null>): void {
     window.addEventListener("resize", set);
     return () => { ro?.disconnect(); window.removeEventListener("resize", set); };
   }, [el]);
+}
+
+/** A panel at the right of a book's page, 460 px wide, that stays in view as the page scrolls (the designer's PF-5: a
+ *  drawer): the order ticket, and one order, read-only (no teal line at its top). It stands under the header where the
+ *  header stays at the top of the window, as the book's other cards that stay in view do (L2-1 of the night review of 23
+ *  Nov 2026), and is never taller than the room it has there (--pf-room, in the page's own px): the window's room under
+ *  the header (in a small window at a large text size its foot would otherwise stay below the window while the book
+ *  scrolls), less, at the page's end, what the end of the book's page and the footer under it take of the window (a
+ *  panel taller than that room was lifted there by the page's own end, its head back under the header). Held to its
+ *  room, it scrolls inside. Esc and ✕ go to `close`. */
+export function Drawer({ id, label, title, close, closeId, closeLabel, readOnly = false, children }: { id: string; label: string; title: string; close: string; closeId: string; closeLabel: string; readOnly?: boolean; children: ReactNode }) {
+  const panel = useRef<HTMLElement>(null);
+  useHeaderTop(panel);
+  useLayoutEffect(() => {
+    const box = panel.current, bar = document.getElementById("topbar");
+    if (!box) return;
+    const set = () => {
+      const top = parseFloat(box.style.getPropertyValue("--pf-top")) || 0, s = document.scrollingElement, wrap = box.parentElement;
+      // what stands under the book's page in the document (the footer), and how much of it the scroll has brought into
+      // the window: from the document's own measures, which the panel's height does not move
+      const below = s && wrap ? Math.max(0, s.scrollHeight - (wrap.getBoundingClientRect().bottom + s.scrollTop)) : 0;
+      const end = s ? Math.max(0, below - (s.scrollHeight - s.scrollTop - innerHeight)) : 0;
+      const room = `${Math.max(240, Math.floor((innerHeight - end) / zoomNow() - top - 8))}px`;
+      if (box.style.getPropertyValue("--pf-room") !== room) box.style.setProperty("--pf-room", room);
+    };
+    set();
+    const ro = typeof ResizeObserver !== "undefined" && bar ? new ResizeObserver(set) : null;
+    if (bar) ro?.observe(bar);
+    window.addEventListener("resize", set); window.addEventListener("scroll", set, { passive: true });
+    return () => { ro?.disconnect(); window.removeEventListener("resize", set); window.removeEventListener("scroll", set); };
+  }, []);
+  return (
+    <aside ref={panel} className={`pf-ticket${readOnly ? " ro" : ""}`} id={id} aria-label={label} onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); location.hash = close; } }}>
+      <Panel no="" title={title} k={id} csv={false} aux={<a className="pf-link" id={closeId} href={close} aria-label={closeLabel}>&#10005;</a>}>{children}</Panel>
+    </aside>
+  );
 }
 
 /** PAPER and "only you", beside every portfolio's name. On a phone a tap opens the same words in a sheet. */

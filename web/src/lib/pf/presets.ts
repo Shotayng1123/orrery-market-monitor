@@ -190,7 +190,7 @@ export function notBuiltLines(start: StartId): string[] {
   return [notBuiltLine(), ...(start === "ar-macro" && stocks && !futures ? ["Until then this book can hold only stocks and ETFs, within its equity limits."] : [])];
 }
 /** Under Overview's panels, once: what of the book is not built in this copy. */
-export const NOT_BUILT_YET = "Not built yet in this copy: orders and fills · the daily NAV · limits and the ladder at work · performance and risk.";
+export const NOT_BUILT_YET = "Not built yet in this copy: fills · the daily NAV · limits and the ladder at work · performance and risk.";
 
 const AFTER_WORD: Record<After, string> = { fixed: "fixed", limit: "limit", assumption: "assumption", window: "window" };
 export const afterWord = (a: After): string => AFTER_WORD[a];

@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, onSignInEnd, remembered, tokenId } from "./api";
 import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
-import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, Refusal, Base, Kind, StartId } from "./pf/types.ts";
+import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
 import type { Venue } from "./pf/calendar.ts";
 import { NOT_YET } from "./pf/words.ts";
@@ -22,9 +22,12 @@ export class PfError extends Error {
   status: number; refusals: Refusal[] | null; consent: ConsentState | null;
   /** a create refused because an earlier press of the same form already made a book: that book */
   made: { id: string; name: string } | null;
+  /** an order refused because an earlier press of the same ticket already placed one (P-2.2): that order */
+  placed: OrderRow | null;
   constructor(status: number, message: string, body?: unknown) {
     super(message);
-    const b = (body ?? {}) as { refusals?: Refusal[]; consent?: ConsentState; made?: { id?: unknown; name?: unknown } };
+    const b = (body ?? {}) as { refusals?: Refusal[]; consent?: ConsentState; made?: { id?: unknown; name?: unknown }; placed?: { order?: OrderRow } };
+    this.placed = b.placed?.order && typeof b.placed.order.qty === "number" ? b.placed.order : null;
     this.status = status; this.refusals = Array.isArray(b.refusals) ? b.refusals : null; this.consent = b.consent ?? null;
     this.made = b.made && typeof b.made.id === "string" && typeof b.made.name === "string" ? { id: b.made.id, name: b.made.name } : null;
   }
@@ -50,11 +53,11 @@ onSignInEnd(() => inTab.clear());
 function hold(key: string, data: unknown): void { if (remembered()) keepSet(key, data); else inTab.set(key, { at: Date.now(), data }); }
 async function held<T>(key: string): Promise<Kept<T> | null> { return (inTab.get(key) as Kept<T> | undefined) ?? (remembered() ? await keepGet<T>(key) : null); }
 function drop(key: string): void { inTab.delete(key); keepDel(key); }
-/** A book is gone (deleted here, or no longer found in the account): its last answer goes from memory and from the
- *  device, and so do the list's and the form's, which name it. */
+/** A book is gone (deleted here, or no longer found in the account): its last answer and its orders' go from memory and
+ *  from the device, and so do the list's and the form's, which name it. */
 function forgetBook(id: string): void {
   const who = accountId();
-  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_list", {})); drop(keepKey(who, "pf_form", {}));
+  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_list", {})); drop(keepKey(who, "pf_form", {}));
 }
 async function call<T>(action: string, query?: Query, body?: Record<string, unknown>): Promise<T> {
   if (MOCK) {
@@ -87,7 +90,9 @@ export const consentAgree = (version: number): Promise<ConsentState> => call("co
  *  no such route: it answers 400 "unknown action". */
 export interface TicketAnswer {
   book: { id: string; name: string; base: Base; kind: Kind; start: StartId; capital: number };
-  symbol: string; position: number; sides: Side[]; note: string; asked: string;
+  /** `orders`: the server takes orders (P-2.2): the ticket then draws SEND; a server of before 24 Nov 2026 sends none,
+   *  and the ticket is drawn as that server knows it, with its own `note` under it */
+  symbol: string; position: number; sides: Side[]; note: string; orders?: boolean; asked: string;
   /** `market`: the market now by the Monitor's session table (a server of before 23 Nov 2026 15:00 UTC sends none) */
   instrument: { name: string | null; exchange: string | null; venue: Venue; ccy: Base; lot: number; market?: "open" | "break" | "closed" | "holiday" } | null;
   refusal: string | null;
@@ -96,8 +101,15 @@ export interface TicketAnswer {
   sized: SizeOut | null;
 }
 export const pfTicket = (id: string, s: string): Promise<TicketAnswer> => call("pf_ticket", { id, s });
-/** Whether a failure is a server of before the ticket (no pf_ticket route). */
+/** Whether a failure is a server of before the ticket (no pf_ticket route), or of before orders (no pf_orders). */
 export const noTicketRoute = (e: unknown): boolean => e instanceof PfError && e.status === 400 && /unknown action/i.test(e.message);
+// ---- orders (P-2.2): SEND, the book's orders, one order with what happened to it, Cancel ----
+export interface OrdersAnswer { orders: OrderRow[]; max: number; asked: string }
+export interface OrderAnswer { order: OrderRow; events: OrderEvent[] }
+/** `requestId`: the ticket's own, kept until its order is accepted, so that a second press or a retry places one order. */
+export const pfOrderPlace = (b: { id: string; requestId: string; symbol: string; side: Side; by: string; value: number | null }): Promise<{ order: OrderRow }> => call("pf_order", undefined, b);
+export const pfOrder = (id: string, order: number): Promise<OrderAnswer> => call("pf_order", { id, order: String(order) });
+export const pfOrderCancel = (id: string, order: number): Promise<{ order: OrderRow }> => call("pf_order_cancel", undefined, { id, order });
 
 /** The server's words as part of a sentence of the page's: without the full stop they may end in. */
 export const serverWords = (e: unknown): string => (e instanceof Error ? e.message : String(e)).trim().replace(/\.+$/, "");
@@ -111,9 +123,9 @@ export function failureWords(e: unknown, what: { offline: string; signedOut: str
 }
 
 export interface Read<T> { data: T | null; error: PfError | null; loading: boolean; keptAt: number | null; reload: () => void }
-/** One of the three reads, asked when the screen opens, again whenever `tick` changes and after `reload()`. The last
+/** One of the four reads, asked when the screen opens, again whenever `tick` changes and after `reload()`. The last
  *  answer stays on screen while the next is on its way; without a connection, what this device last read. */
-export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get", query: Query | null, tick: number | string): Read<T> {
+export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders", query: Query | null, tick: number | string): Read<T> {
   const [s, set] = useState<{ data: T | null; error: PfError | null; loading: boolean; keptAt: number | null }>({ data: null, error: null, loading: query != null, keptAt: null });
   const [again, setAgain] = useState(0), key = query ? JSON.stringify(query) : null, last = useRef<string | null>(null);
   useEffect(() => {

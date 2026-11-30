@@ -69,6 +69,16 @@ const down = (x: number): number => Math.floor(x + 1e-9);   // always down; a fi
 const group = (n: number): string => String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 /** "1,000 shares". */
 export const sharesWords = (n: number): string => `${group(n)} share${Math.abs(n) === 1 ? "" : "s"}`;
+/** A figure as typed, grouped in thousands, its decimals kept: "1,000,000", "1,000.5". */
+const figure = (n: number): string => { const [i, f] = String(Math.abs(n)).split("."); return `${n < 0 ? "-" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${f ? `.${f}` : ""}`; };
+/** An order in a line (P-2.2): "Buy 1,000 7203.T". */
+export const orderWords = (o: { side: Side; qty: number; symbol: string }): string => `${SIDE_WORD[o.side]} ${group(o.qty)} ${o.symbol}`;
+/** An order's size as entered (P-2.2, ORDERS' column): "2% of capital", "50 bp of NAV", "USD 1,000,000", "1,050 shares". */
+export function enteredWords(by: SizeBy, value: number | null, kind: Kind, base: Base, ccy: Base): string {
+  const v = value ?? 0, of = kind === "AR" ? "capital" : "NAV";
+  return by === "pct" ? `${figure(v)}% of ${of}` : by === "bps" ? `${figure(v)} bp of ${of}` : by === "base" ? `${base} ${figure(v)}` : by === "local" ? `${ccy} ${figure(v)}` : by === "shares" ? sharesWords(v)
+    : by === "weight" ? `to ${figure(v)}% of NAV` : by === "active" ? `to ${figure(v)} bp active` : by === "reduce" ? `Reduce by ${figure(v)}%` : "Close";
+}
 
 export interface SizeIn {
   side: Side; by: SizeBy;

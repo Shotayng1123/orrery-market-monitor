@@ -184,7 +184,8 @@ async function paperFacts(): Promise<PfFacts> {
   return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays: { TSE: days("TSE"), NYSE: days("NYSE"), through, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } } };
 }
 /** The order ticket's prints (P-2.1): Yahoo Finance's quote, the one a stock's page shows, in one request per ticket
- *  read; the print's own time (regularMarketTime). Asked only by pf_ticket, for an account the routes admit. */
+ *  read; the print's own time (regularMarketTime). Asked only by the ticket's read and, since P-2.2, by an order's
+ *  acceptance, which sizes on the print it reads then; for an account the routes admit. */
 async function ticketQuotes(symbols: string[]): Promise<Record<string, TicketQuote | null>> {
   const got = await quotes(symbols);
   return Object.fromEntries(symbols.map((s) => {

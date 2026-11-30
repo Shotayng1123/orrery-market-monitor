@@ -3,15 +3,19 @@
 // keeps it in the browser, web/src/lib/mockPf.ts). It follows the database's rules one for one
 // (supabase/migrations/20261121000001_pf_store.sql) and refuses with the same words: sim/sql/pf.test.cjs runs one
 // scenario against both and compares the answers. Stand-in only: the server never loads this file.
-import type { After, BookFull, BookRow, ConsentState, NewBook, NewSetting, PfStore, SettingRow } from "./types.ts";
+import type { After, BookFull, BookRow, ConsentState, NewBook, NewOrder, NewSetting, OrderEvent, OrderRow, PfStore, SettingRow } from "./types.ts";
 import { StoreRefusal } from "./types.ts";
 import { STATEMENT_LABEL, STATEMENT_TEXT, STATEMENT_VERSION } from "./statement.ts";
 import { CAP_LINE, OPEN_CAP } from "./presets.ts";
 import { targetWindow } from "./calendar.ts";
 import { NOTE_MAX, REASON_MAX, REASON_MIN } from "./form.ts";
+import { BOOK_NOT_OPEN, NO_ORDER, ORDERS_FULL, ORDERS_MAX } from "./words.ts";
 import { CHANGES_FULL, CHANGES_MAX, FIXED_SETTING, FIXED_TARGETS, NAME_TAKEN, NEEDS_STATEMENT, NEVER_BACK, NO_NOTE, NO_SUCH, NOT_ITS_NAME, NOTE_LONG, NOTES_FULL, NOTES_MAX, OLD_VERSION, REASON_LONG, REASON_SHORT, refusalStatus, RENAMES_FULL, RENAMES_MAX, resetsFull, RESETS_MAX, TOGETHER, WINDOW_CLOSED } from "./words.ts";
 
-export interface MemBook extends BookFull { account: string; requestId: string }
+/** An order as this store keeps it: the row, its ticket's request id and its events. */
+export type MemOrder = Omit<OrderRow, "state" | "cancelledAt"> & { requestId: string; events: OrderEvent[] };
+/** `orders`: none until the first is placed (a list kept by a browser of before P-2.2 has no such key). */
+export interface MemBook extends BookFull { account: string; requestId: string; orders?: MemOrder[] }
 /** `seq`: kept for the state a browser already holds; rows are numbered inside their own book (SQ-1), as the database
  *  numbers them, so no number counts another account's rows. */
 export interface MemState { seq: number; consents: Record<string, { version: number; agreedAt: string }>; books: MemBook[] }
@@ -26,6 +30,8 @@ const pub = (b: MemBook): BookRow => ({ id: b.id, name: b.name, kind: b.kind, st
   ladderBase: b.ladderBase, ladder: b.ladder, houseMultiple: b.houseMultiple, valuation: b.valuation, status: b.status, createdAt: b.createdAt, startedOn: b.startedOn });
 /** The list's row also carries the targets' re-sets and the January lines, so that it can say the targets in force. */
 const listed = (b: MemBook): BookRow => ({ ...pub(b), resets: [...b.resets], retargets: b.settings.filter((r) => r.forYear != null).sort((x, y) => x.id - y.id) });
+/** An order as the page reads it: its state from its events, and neither its request id nor the events themselves. */
+function ord(o: MemOrder): OrderRow { const { requestId: _r, events, ...row } = o, c = events.find((e) => e.kind === "cancelled"); return { ...row, state: c ? "cancelled" : "working", cancelledAt: c?.at ?? null }; }
 /** A row's number inside its book, from 1 (the database's column n). */
 const nextN = (rows: Array<{ id: number }>): number => rows.reduce((m, r) => Math.max(m, r.id), 0) + 1;
 
@@ -129,9 +135,38 @@ export function memStore(deps: MemDeps): PfStore {
       try {
         const s = deps.load(), b = mine(s, account, id);
         if (name !== b.name) throw refuse(NOT_ITS_NAME);
-        s.books = s.books.filter((x) => x !== b);   // its settings, their history and its notes go with it; the agreement stays
+        s.books = s.books.filter((x) => x !== b);   // its settings, their history, its notes and its orders go with it; the agreement stays
         deps.save(s);
         return Promise.resolve();
+      } catch (e) { return Promise.reject(e); }
+    },
+    orderByRequest: (account, requestId) => {
+      for (const b of deps.load().books) if (b.account === account) { const o = (b.orders ?? []).find((x) => x.requestId === requestId); if (o) return Promise.resolve(copy({ bookId: b.id, order: ord(o) })); }
+      return Promise.resolve(null);
+    },
+    orderPlace: (account, id, x: NewOrder) => {
+      try {
+        const s = deps.load(), b = mine(s, account, id);
+        const had = s.books.filter((k) => k.account === account).flatMap((k) => k.orders ?? []).find((o) => o.requestId === x.requestId);
+        if (had) return Promise.resolve(copy(ord(had)));   // a second press, or a retry: the order it placed, never a second
+        if (b.status !== "open") throw refuse(BOOK_NOT_OPEN);
+        const list = (b.orders ??= []);
+        if (list.length >= ORDERS_MAX) throw refuse(ORDERS_FULL);
+        const at = iso(), o: MemOrder = { ...x, id: nextN(list), at, events: [{ kind: "accepted", by: "account", at }] };
+        list.push(o); deps.save(s);
+        return Promise.resolve(copy(ord(o)));
+      } catch (e) { return Promise.reject(e); }
+    },
+    orders: (account, id) => { try { return Promise.resolve(copy([...(mine(deps.load(), account, id).orders ?? [])].sort((x, y) => y.id - x.id).map(ord))); } catch (e) { return Promise.reject(e); } },
+    order: (account, id, n) => {
+      try { const o = (mine(deps.load(), account, id).orders ?? []).find((x) => x.id === n); return Promise.resolve(o ? copy({ order: ord(o), events: o.events }) : null); } catch (e) { return Promise.reject(e); }
+    },
+    orderCancel: (account, id, n) => {
+      try {
+        const s = deps.load(), o = (mine(s, account, id).orders ?? []).find((x) => x.id === n);
+        if (!o) throw refuse(NO_ORDER);
+        if (!o.events.some((e) => e.kind === "cancelled")) { o.events.push({ kind: "cancelled", by: "account", at: iso() }); deps.save(s); }   // a second press changes nothing
+        return Promise.resolve(copy(ord(o)));
       } catch (e) { return Promise.reject(e); }
     },
   };

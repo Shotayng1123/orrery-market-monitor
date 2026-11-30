@@ -160,7 +160,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,584 checks in 57 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,642 checks in 58 suites on 24 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58)): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -283,8 +283,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   with every face swapped for the generic monospace). A forced monospace alone widens next to nothing on a
   computer: IBM Plex Mono's letters are 0.600 of their size wide, DejaVu Sans Mono's 0.602, Liberation Mono's 0.600.
   The **paper portfolio** (P-1, on the development servers, where it is drawn switched on unless `om_paper` says
-  otherwise) has nine suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
-  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview` and `pf-ticket`), and the one-screen header's three (`header`, `header-sizes`,
+  otherwise) has ten suites (`portfolio`, `phone-portfolio`, `layout-guard-portfolio`, `portfolio-accounts`,
+  `portfolio-fixes`, `pf-verdicts-forms`, `pf-verdicts-settings`, `pf-preview`, `pf-ticket` and `pf-orders`), and the one-screen header's three (`header`, `header-sizes`,
   `header-wide`) count six tabs and seven.
   `portfolio` (a computer): the seventh tab at six sizes with the header as tall as with six tabs, in the machine's
   fonts and in a wide one; key 7; with no book,
@@ -357,7 +357,29 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   capital, 66,900 shares, not as JPY 2; NVDA again keeps "% of capital"). On a computer, scrolled half-way and to the
   end at 1440x900, 1280x720 and 1440x900 XL, the ticket stands under the header with its head, ✕, NAME and LOOK UP in
   view and taking the click; at 1280x720 XL, where it is taller than the room under the header, it is held to that room
-  and scrolls inside (L2-1).
+  and scrolls inside (L2-1). Since P-2.2 the ticket is taller by SEND, and at the page's very end, where the end of the
+  book's page and the footer leave less room than the window, it is held to that room too: its head stays under the
+  header there at all four sizes (before, a ticket as tall as its room was lifted under the header by the page's end).
+  `pf-orders` (P-2.2, 24 Nov 2026, the stand-in preview account, the page's clock at Tue 24 Nov 2026, 10:30 JST): on a
+  computer at C1 and XL, SEND, the ticket's only filled button, places an order ("Paper order accepted · Buy 1,000
+  7203.T" at the foot, the moment of acceptance in SGT with the exchange's own time, New York's own day where it is
+  another); ORDERS as a page of the book under the preview line, WORKING ORDERS and ORDER LOG with ACCEPTED, SIDE, NAME,
+  SIZE AS ENTERED, ROUNDED and STATE; one order at the right of the lists (460 px, read-only) with who did what and
+  when, its size as entered and as rounded and the sizing price with its time, its age at acceptance and its source,
+  the lists beside it whole at XL; Cancel, from the list and from the order. A double tap, a slow server, an answer
+  lost on its way back and a ticket changed with its request id kept place one order each time. Offline, signed out
+  and refused each say so in the designer's words, with the ticket kept across a reload (and one kept by another
+  account dropped when the ticket opens); a cancel offline and
+  refused; a book with no order; another account; and a stand-in server of before orders (the ticket without SEND,
+  ORDERS saying where it stands). On an iPhone 13 and an SE, once with a wide font, and on an iPhone 13 in the Home
+  Screen frame: Send paper order (52 px), Orders as a page of the book with cards and rows of three lines, Cancel a
+  44-px tap, one order as a page of its own, nothing cut and no sideways scroll. And the two findings of the checks of
+  30 Nov 2026, on a computer and an iPhone 13: a SEND whose answer is lost says "No answer from the server: the order
+  may have been placed. ORDERS shows it if it was; SEND again places no second." (not "Offline"), ORDERS shows the
+  order and a second press places no second; and a second press where CANCEL was, 150 ms after the first with a server
+  that answers at once and 600 ms after with one that answers after 300 ms, finds the next order's CANCEL pressed in
+  and cancels nothing: every CANCEL stays pressed in for a little over a second after a row leaves WORKING ORDERS
+  (measured, a second or more), and after that a press there cancels the order standing there and no other.
   `source-lines` (round 3b, the designer's B.0.3 and B.1): every panel head's source line drawn whole or in its short
   form, never cut, at six windows and in a wider face, also as the window is resized; "personal use" whole, opening
   Help at its paragraph (in FULL too), and on a phone a space on each side of its dot; JPX's calendar named with
@@ -394,10 +416,11 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 57 suites and 3,539 checks of P-2.1, the Home Screen
-  frame and slice 11 together is not timed in one run: GitHub runs every suite in both placements (since slice 8), and
-  since that was calibrated (pull request #55) the engineer runs only the suites a slice touches; `phone-frame` takes
-  120 to 129 s and slice 11's new suite, `tour`, 85 to 88 s; the whole run of P-2.1's 55 suites and 3,319 checks,
+  28 minutes on the engineer's machine (the whole run for the 58 suites and 3,642 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1 and P-2.2 together is not timed in one run: GitHub runs every suite in both placements (since
+  slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
+  `phone-frame` takes 120 to 129 s, slice 11's new suite, `tour`, 85 to 88 s, and P-2.2's, `pf-orders`, 70 to 73 s; the
+  whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
@@ -489,7 +512,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   statement first, a second account, the cap, a change's history and delete; with the server's switch off, all twelve
   routes refusing without reaching the store; the statement's words the same in the engine and the migration's seed,
   and in the owner's record where `OWNER_DECISIONS` names it; the page's copy of the engine equal to the server's files;
-  no workflow, job or function naming a private table; both switches off; the "personal use" paragraph's words), the fixes after
+  no workflow, job or function naming a private table; both switches off; the "personal use" paragraph's words; and,
+  section [AT], P-2.2's orders: the routes over a store with a counting quote reader, a ticket's request id, the print
+  an order is sized on at acceptance, what is refused, Cancel, another account, the cap, the door for the three new
+  routes, the orders' migration as text and the walls' look after it), the fixes after
   the checks of round 3b (section [AG]: which closes the table's last session takes, whatever order the stored
   closes come back in and however many rows an answer is cut at; a table kept on a device and read long after its
   answer; the week's first hours on a Monday; a results date that is past), the feed's health in the week's first
@@ -585,7 +611,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   asks, the terms gate's examples put to the gate itself, the widths block's suites, length and command against
   `web/e2e/widths.cjs` and `deploy-web`), and the sentences of the two READMEs that name the code
   (the "personal use" paragraph word for word, the paper portfolio's two switches and how its preview is given and
-  taken back, with the page's three states as `web/src/lib/paper.ts` names them, the account statement as
+  taken back, with the page's three states as `web/src/lib/paper.ts` names them and what the preview's line says comes
+  next as `web/src/components/pf/Preview.tsx` says it, the account statement as
   `supabase/README.md` quotes it). The logic checks stop a deploy of the server and of the site; until 23 Nov 2026 they
   held all of these, a change to either README alone ran no check at all, and a rewording could merge unchecked and
   stop the next deploy. Since then the logic checks read neither README (the checks of the checks left them first, the
@@ -607,7 +634,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   role reading a table; one scenario of 56 calls run through the engine against the database's functions and against
   the local copy's store, every answer compared; the append-only and fixed-column rules tried from outside the
   functions; rows numbered inside their own book; the caps; `pf_selftest`'s verdict with a grant put back; an
-  account's rows going with it); and
+  account's rows going with it); and its orders (`pf-orders.test.cjs`, P-2.2: the orders' migration applied after
+  the store's, twice, one statement; `pf_selftest` ok over 8 tables and 18 functions, and not ok with one of the new
+  functions handed back, a policy dropped or a read granted; one scenario of 39 calls through the engine against the
+  database and the local copy's store, every answer compared; an order and its events append-only; another account
+  refused by each function; a request id sent twice placing nothing, in the same book and in another; the table's own
+  bounds; a portfolio that is not open; 500 orders, then the next refused; `pf_delete` and a deleted account taking
+  orders with them; the same as a role that may make roles and as one that may not); and
   the results mark's migration (`results-mark.test.cjs`: every stored "confirmed" becomes "not said", an estimate
   and an unmarked date stay as they were, and a second run changes nothing); and the limit chip's inputs
   (`limit-inputs.test.cjs`: before the migration a read of its columns is refused and the old read serves; the seven
@@ -986,8 +1019,9 @@ with three absolute-return starts (Equity long/short · Japan, Equity long/short
 relative-return starts that are named and not offered yet, the two targets (cash + x% a year and a target volatility)
 with what they mean together, the ladder and its three bases, a book's Overview and Settings with a reason asked for
 every change and a history that is only ever added to, notes of up to 2,000 characters, and delete after typing the
-name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out an order's size and places nothing
-(below). There are no orders, no NAV and no limits at work yet: the book's page says so in one line.
+name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out an order's size, and since P-2.2 (24
+Nov 2026) its SEND places a paper order, which ORDERS lists as working and can cancel (both below). Nothing fills, and
+there is no NAV and no limit at work yet: the book's page says so in one line.
 
 - **Where the rules live.** `supabase/functions/_shared/pf/` is the engine: the five starts' defaults, ranges,
   reasons and whose each is (`presets.ts`), the form's rules and refusals (`form.ts`), the targets' arithmetic and the
@@ -1001,7 +1035,8 @@ name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out 
   store, or prints a row: the live check's part `pf` calls one function that returns counts and prints
   `pf_selftest ok`, and fails the run when a wall is down (deploy-server runs it after each deploy). On the device:
   a form's unsent drafts, one per start with the name typed (UI-4), belong to the account that typed them (dropped for
-  another account, removed at SIGN OUT); a
+  another account, removed at SIGN OUT), and so does an order ticket as typed, with its request id, until its order
+  is accepted (P-2.2; the tab's storage, `om_pf_ticket`); a
   book's last answers are kept on the device for a week only where the sign-in is remembered, and in memory for the
   tab otherwise; an answer that arrives after its sign-in ended is not kept; a deleted book's answers go with it; a
   start that finds no sign-in empties what an ended session left.
@@ -1046,6 +1081,27 @@ name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out 
   below it is a sale, whether an underweight, the benchmark's own weight or 0%; one equal to it is nothing to do; and
   no weight goes below 0% (a relative-return book holds no shorts). It sizes Close and Reduce by x% (on a position,
   from the fills of a later step), and never across zero. The route reads the book and the quotes and writes nothing.
+- **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
+  `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
+  again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in
+  words what it cannot size (no print at all, less than one lot, an amount on a print too old, a side the position does
+  not allow), and keeps the order with that sizing price, its time, its source and whether it was too old to size an
+  amount on (then an order by shares), and with USD/JPY where the size went through it. So the size accepted is the
+  server's, and the ticket says what was accepted and when ("Accepted 24 Nov 2026 09:30:12 SGT (10:30:12 JST) ·
+  working"; "Paper order accepted · Buy 1,000 7203.T" at the foot for six seconds). A ticket has one request id, kept
+  with what is typed in the tab's storage until its order is accepted: a second press, or a retry after an answer that
+  never came, is the first order's answer and places nothing, and a ticket changed since is told what that id placed
+  and places nothing either. Offline, signed out or refused, the ticket says so and stays as typed (removed at SIGN
+  OUT). A SEND that gets no answer may have placed its order, and the ticket says that and not "Offline": "No answer
+  from the server: the order may have been placed. ORDERS shows it if it was; SEND again places no second." ORDERS (`#portfolio/<id>/orders`) lists WORKING ORDERS and, under them, the ORDER LOG, newest first: ACCEPTED
+  (SGT, the exchange's own time beside it), SIDE, NAME, SIZE AS ENTERED, ROUNDED and STATE; an order's name opens it
+  (`…/orders/<number>`) with its states and by whom, its size and its sizing price. Cancel writes an event; an order
+  is never edited or deleted, and its state is read from its events. When a row leaves WORKING ORDERS the next one
+  takes its place, so every CANCEL is pressed in for a little over a second (1.2 s) from a cancel's answer and from
+  each change of the rows drawn: a second press at the same place cancels nothing. Nothing fills: a working order waits until it is
+  cancelled; fills on the market's own one-minute bars, the columns they bring, amending an order and the log's CSV
+  come with later steps. A book holds at most 500 orders until the log is read in pages (the engineer's number). The
+  pre-trade checks are not built: an order in the opposite direction of a working one is accepted.
 - **Notes held.** A book holds at most 500 notes (a removed one counts); from 450 a line under the box says how many
   are left ("50 notes left: every note is kept"). Raising the bound waits for the notes to be read in pages (PM A asks
   for 5,000, PM B for 2,500).
@@ -1054,15 +1110,18 @@ name. Since P-2.1 (23 Nov 2026) BUY / SELL opens an order ticket that works out 
   later book with the same file name.
 - **Addresses.** `#portfolio` (the book last opened on this device, else the list, else the starts),
   `#portfolio/all`, `#portfolio/new[/<start>]`, `#portfolio/<id>`, `#portfolio/<id>/settings[/<section>]`,
-  `#portfolio/<id>/ticket[?s=<symbol>&side=buy]` (the order ticket, filled in). `<id>` is
+  `#portfolio/<id>/ticket[?s=<symbol>&side=buy]` (the order ticket, filled in), `#portfolio/<id>/orders[/<number>]`
+  (its orders; one order). `<id>` is
   the portfolio's own id, never its name.
 - **The local copy.** Three stand-in books to start (`om_mock_pf` in the browser's storage: one with every default,
   two changes and four notes; one on a yen base with a 60-character name; one macro book), `?mock=empty` (no book, an
   account that has not agreed), `?mock=cap` (five open books), `om_mock_pf_account = "2"` (a second account, which
-  sees none of them), `om_mock_pf_refuse` = `1` · `offline` · `signedout` (a write that fails each way),
+  sees none of them), `om_mock_pf_refuse` = `1` · `offline` · `signedout` (a write that fails each way) · `lost` (a
+  write that is made, its answer lost on the way back),
   `om_mock_pf_delay` = `400` (every write answered after that many milliseconds), `om_mock_pf_off` = `1` (the stand-in
   server's paper switch off: every route answers "Paper portfolios are not available yet."), `om_mock_pf_ticket` = `0`
-  (a stand-in server of before the order ticket). The ticket's prices there are made up, timed by the page's clock as
+  (a stand-in server of before the order ticket), `om_mock_pf_orders` = `0` (one of before orders: no SEND, ORDERS says
+  where it stands). The stand-in books start with no order. The ticket's prices there are made up, timed by the page's clock as
   the feed would time them (7203.T at 2,987, NVDA at 187.30; 9984.T's feed stopped; USD/JPY 158.4). With
   `om_mock_now` = `2026-12-15T02:00:00Z` the targets' window is open. `om_paper = "0"` shows the local copy as the
   published page is today for an account outside the preview list, with six tabs; `om_paper = "preview"` as it is for
@@ -1083,8 +1142,8 @@ that change midway. Until P-4a is accepted both switches are **off**, with one e
 `PF_PREVIEW_EMAILS` see the paper book, and nobody else does. The page is then in one of three states
 (`web/src/lib/paper.ts`): **off** (every other account, and anyone signed out: the page as above, its screens' file
 never fetched), **preview** (an account in the list: the seventh tab, its screens, and on every one of them a first
-line that says it is a preview only this account sees, that its rules are still being built (orders and fills, the
-daily NAV, and the limits and the ladder at work come next), and that a book made now may be reset when they change;
+line that says it is a preview only this account sees, that its rules are still being built (fills, the daily NAV,
+and the limits and the ladder at work come next), and that a book made now may be reset when they change;
 on a phone one line whose tap opens that sentence), and **on** (the switches turned: every account, without the line).
 The server decides alone: each portfolio route admits an account when `PAPER_ON_SERVER` is true or the account's email
 is in the list, and refuses every other, and a request with no account, as above, before it reads anything. The API's

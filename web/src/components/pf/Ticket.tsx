@@ -1,52 +1,79 @@
-// The order ticket (P-2.1, 23 Nov 2026): what an order typed in comes to, before anything is placed (the designer's
-// PF-5, its first rows). Name, side and size; under them the quantity in whole lots, the part not placed, and the price
-// it is sized on with its time, its age and its source. It places nothing: the line at its foot says placing comes next.
+// The order ticket (P-2.1, 23 Nov 2026; SEND, P-2.2, 24 Nov 2026): what an order typed in comes to, and its sending
+// (the designer's PF-5, its first rows). Name, side and size; under them the quantity in whole lots, the part not
+// placed, and the price it is sized on with its time, its age and its source; then SEND, the ticket's only filled
+// button, which places a paper order. The server sizes it again on the print it reads then, and the ticket says what
+// was accepted. Nothing fills yet, and the line at the ticket's foot says so.
 // On a computer a 460-px panel at the right of the book, beside Overview, under the preview line; on a phone a page of
 // the book. The server reads the price (pf_ticket, asked when the name is looked up and again each minute); the size is
 // worked out here with the server's own rules (lib/pf/size.ts, the same file), so it follows every key at once.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { Panel } from "../Panel";
+// One request id per ticket: a second press, or a retry after an answer that never came, places one order. The ticket
+// as typed is kept in this tab (sessionStorage, `om_pf_ticket`) with that id, for the account that typed it, until its
+// order is accepted: offline, signed out (the same person signs in again) or refused, it is there when the ticket opens
+// again. lib/api.ts removes it at SIGN OUT; a ticket that is another account's is dropped when one opens.
+// A SEND that gets no answer may have placed its order (the answer lost on its way back): the ticket says that, and
+// not that nothing was sent (P22-2 of the checks of 30 Nov 2026).
+// A server of before P-2.2 does not say that it takes orders: the ticket is then drawn as that server knows it, without
+// SEND and with the server's own line.
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Section } from "../PhoneKit";
-import { href, useHeaderTop } from "./shared";
-import { zoomNow } from "../../lib/prefs";
-import { failureWords, noTicketRoute, pfTicket, type TicketAnswer } from "../../lib/pf";
-import { ageWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, type SizeBy } from "../../lib/pf/size.ts";
+import { Drawer, flash, href } from "./shared";
+import { accountId, failureWords, noTicketRoute, PfError, pfOrderPlace, pfTicket, type TicketAnswer } from "../../lib/pf";
+import { useNet } from "../../lib/net";
+import { ageWords, orderWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, type SizeBy } from "../../lib/pf/size.ts";
 import { parseAmount } from "../../lib/pf/money.ts";
-import { timeSgt } from "../../lib/pf/calendar.ts";
-import { TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
-import type { BookFull } from "../../lib/pf/types.ts";
+import { stampBoth, stampSgt, timeSgt } from "../../lib/pf/calendar.ts";
+import { SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
+import type { BookFull, OrderRow } from "../../lib/pf/types.ts";
 import { STARTS } from "../../lib/pf/presets.ts";
 
-const grp = (n: number, dp = 0): string => { const [i, f] = Math.abs(n).toFixed(dp).split("."); return `${n < 0 ? "-" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${f ? `.${f}` : ""}`; };
+export const grp = (n: number, dp = 0): string => { const [i, f] = Math.abs(n).toFixed(dp).split("."); return `${n < 0 ? "-" : ""}${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${f ? `.${f}` : ""}`; };
 /** Money as a sentence writes it: yen whole, dollars with their cents when there are any. */
-const money = (ccy: string, n: number): string => `${ccy} ${grp(n, ccy === "USD" && Math.round(n * 100) % 100 !== 0 ? 2 : 0)}`;
-const priceWords = (ccy: string, p: number): string => grp(p, ccy === "JPY" ? 1 : 2);
+export const money = (ccy: string, n: number): string => `${ccy} ${grp(n, ccy === "USD" && Math.round(n * 100) % 100 !== 0 ? 2 : 0)}`;
+export const priceWords = (ccy: string, p: number): string => grp(p, ccy === "JPY" ? 1 : 2);
 const VENUE: Record<string, string> = { TSE: "Tokyo", NYSE: "New York" };
 const MARKET: Record<string, string> = { open: "open", break: "lunch break", closed: "closed", holiday: "holiday" };
+// the designer's PF-5 table: what the ticket says when an order cannot be sent
+const OFFLINE = "Offline: an order needs the server. The ticket is kept on this device.", SIGNED_OUT = "Signed out: sign in again. The order was not sent; the ticket is kept.";
+/** A SEND that got no answer: the page cannot know whether the order was placed, and says where to see and what a
+ *  second press does (the ticket's request id is kept, so the same ticket sent again is the same order). */
+const noAnswer = (phone: boolean): string => `No answer from the server: the order may have been placed. ${phone ? "Orders" : "ORDERS"} shows it if it was; ${phone ? "Send paper order" : "SEND"} again places no second.`;
+
+const DRAFT = "om_pf_ticket";
+/** The ticket as typed, with its request id, for one book and the account that typed it. */
+interface Draft { who: string; book: string; s: string; side: Side; by: SizeBy; value: string; rid: string }
+const newRid = (): string => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}${Math.random().toString(36).slice(2, 8)}`;
+/** The ticket this tab keeps for this book, if it is this account's and for the name the address asks for (or for
+ *  none); one that is another account's is removed. */
+function readDraft(book: string, s: string): Draft | null {
+  try {
+    const d = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Partial<Draft> | null;
+    if (!d) return null;
+    if (!accountId() || d.who !== accountId()) { sessionStorage.removeItem(DRAFT); return null; }
+    const ok = d.book === book && typeof d.s === "string" && typeof d.rid === "string" && typeof d.value === "string" && (SIDES as string[]).includes(d.side ?? "") && (!s.trim() || s.trim().toUpperCase() === d.s);
+    return ok ? (d as Draft) : null;
+  } catch { return null; }
+}
+/** Keeps the ticket as typed; with nothing typed, or once its order is accepted (`d` null), this book's own goes (a
+ *  ticket kept for another book of the account stays until one is typed here). */
+function writeDraft(book: string, d: Omit<Draft, "who" | "book"> | null): void {
+  try {
+    const who = accountId();
+    if (who && d && (d.s || d.value)) { sessionStorage.setItem(DRAFT, JSON.stringify({ ...d, book, who })); return; }
+    const had = JSON.parse(sessionStorage.getItem(DRAFT) ?? "null") as Partial<Draft> | null;
+    if (!who || !had || had.who !== who || had.book === book) sessionStorage.removeItem(DRAFT);
+  } catch { /* not kept */ }
+}
 
 export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; init: { s: string; side: string } }) {
-  const [typed, setTyped] = useState(init.s), [sym, setSym] = useState(init.s.trim().toUpperCase());
-  const [side, setSide] = useState<Side>((SIDES as string[]).includes(init.side) ? (init.side as Side) : "buy");
-  const [by, setBy] = useState<SizeBy>("pct"), [value, setValue] = useState("");
+  const [d0] = useState(() => readDraft(book.id, init.s));
+  const [typed, setTyped] = useState(init.s || d0?.s || ""), [sym, setSym] = useState((init.s || d0?.s || "").trim().toUpperCase());
+  const [side, setSide] = useState<Side>((SIDES as string[]).includes(init.side) ? (init.side as Side) : d0?.side ?? "buy");
+  const [by, setBy] = useState<SizeBy>(d0?.by ?? "pct"), [value, setValue] = useState(d0?.value ?? "");
   const [got, setA] = useState<TicketAnswer | null>(null), [err, setErr] = useState<string | null>(null), [busy, setBusy] = useState(false), [minute, setMinute] = useState(0);
+  // SEND: the ticket's request id, the press under way, what it came to, and the order accepted
+  const [rid, setRid] = useState(() => d0?.rid ?? newRid()), [sending, setSending] = useState(false), [msg, setMsg] = useState<string | null>(null), [out, setOut] = useState(false), [done, setDone] = useState<OrderRow | null>(null);
+  const net = useNet(), valueBox = useRef<HTMLInputElement>(null);
   useEffect(() => { const t = setInterval(() => setMinute((m) => m + 1), 60e3); return () => clearInterval(t); }, []);
-  // on a computer the panel stays in view as the book scrolls, under the header where the header stays at the top (the
-  // scrolling layout), as the book's other cards that stay in view do (L2-1 of the night review of 23 Nov 2026: at top 0
-  // it slid under the header, its head, ✕, NAME and LOOK UP hidden); on a phone there is no panel and this does nothing
-  const panel = useRef<HTMLElement>(null);
-  useHeaderTop(panel);
-  // and never taller than the window's room under it (--pf-room, in the page's own px): in a small window at a large text
-  // size (1280x720 at XL) its foot would otherwise stay below the window while the book scrolls; it then scrolls inside
-  useLayoutEffect(() => {
-    const box = panel.current, bar = document.getElementById("topbar");
-    if (!box) return;
-    const set = () => { const top = parseFloat(box.style.getPropertyValue("--pf-top")) || 0; box.style.setProperty("--pf-room", `${Math.max(240, Math.floor(innerHeight / zoomNow() - top - 8))}px`); };
-    set();
-    const ro = typeof ResizeObserver !== "undefined" && bar ? new ResizeObserver(set) : null;
-    if (bar) ro?.observe(bar);
-    window.addEventListener("resize", set);
-    return () => { ro?.disconnect(); window.removeEventListener("resize", set); };
-  }, []);
   useEffect(() => {
     if (!sym) { setA(null); setErr(null); return; }
     let alive = true;
@@ -59,7 +86,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [book.id, sym, minute]);
-  const look = () => setSym(typed.trim().toUpperCase());
+  const look = () => { const s = typed.trim().toUpperCase(); if (s !== sym) { setDone(null); setMsg(null); } setSym(s); };
   // the answer of the name now looked up only; none while a read fails
   const a = got && got.symbol === sym && !err ? got : null;
   const inst = a?.instrument ?? null, print = a?.print ?? null, cap = book.kind === "AR" ? "capital" : "NAV";
@@ -78,6 +105,25 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   const sized = inst && print && value.trim() !== "" ? sizeOrder({ side, by: way, value: num, position: a!.position, lot: inst.lot, price: print.tooOld ? null : print.price, ccy: inst.ccy, base: book.base, usdjpy: a!.fx?.rate ?? null, kind: book.kind, capital: a!.book.capital }) : null;
   // the print's age now: the server's figure at its read, plus the minutes since (the read is asked again each minute)
   const age = print && a ? print.ageMin + Math.max(0, Math.round((Date.now() - Date.parse(a.asked)) / 60e3)) : null;
+  // what is typed is kept in this tab until its order is accepted
+  useEffect(() => { writeDraft(book.id, done ? null : { s: sym, side, by: way, value, rid }); }, [done, book.id, sym, side, way, value, rid]);
+  // SEND (P-2.2): where the server says it takes orders; pressed in while one is on its way, offline and after a 401
+  const takes = a?.orders === true, canSend = takes && !!sized && sized.ok && sized.qty > 0 && !sending && !net.offline && !out;
+  const sendOrder = () => {
+    if (!canSend) return;
+    setSending(true); setMsg(null);
+    pfOrderPlace({ id: book.id, requestId: rid, symbol: sym, side, by: way, value: Number.isFinite(num) ? num : null })
+      .then((r) => { setDone(r.order); setValue(""); setRid(newRid()); flash(`Paper order accepted · ${orderWords(r.order)}`); })
+      .catch((e: unknown) => {
+        // An earlier press of this ticket did place an order (its answer never arrived) and the ticket has changed
+        // since: nothing is announced, the page says what was placed, and the ticket as it now stands is a request of its own.
+        if (e instanceof PfError && e.placed) { setRid(newRid()); setMsg(`Nothing new was placed: an earlier press of this ticket placed ${orderWords(e.placed)}, which is in ${phone ? "Orders" : "ORDERS"}. Press ${phone ? "Send paper order" : "SEND"} again to place this one as well.`); return; }
+        if (e instanceof PfError && e.status === 401) setOut(true);
+        setMsg(failureWords(e, { offline: noAnswer(phone), signedOut: SIGNED_OUT, refused: (w) => `Not sent: ${w}. Nothing was placed.` }));
+      })
+      .finally(() => setSending(false));
+  };
+  const said = msg ?? (net.offline && takes ? OFFLINE : null);
 
   const nameLine: ReactNode = err ? <p className="pf-err" id="pf-t-error">{err}</p>
     : a?.refusal ? <p className="pf-err" id="pf-t-refusal">{a.refusal}</p>
@@ -115,17 +161,25 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
       </div>
       <div className="pf-t-row"><span className="k">Size</span>
         <span className="pf-t-size"><select id="pf-t-by" aria-label="Size by" value={way} onChange={(e) => setBy(e.target.value as SizeBy)}>{ways.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-          <input id="pf-t-value" inputMode="decimal" aria-label="Size" value={value} onChange={(e) => setValue(e.target.value)} /><span className="u">{unit}</span></span>
+          <input id="pf-t-value" ref={valueBox} inputMode="decimal" aria-label="Size" value={value} onChange={(e) => { setValue(e.target.value); if (done) setDone(null); }} /><span className="u">{unit}</span></span>
       </div>
       {result}
-      <p className={phone ? "mp-note pf-t-note" : "pf-mut pf-t-note"} id="pf-t-note">{a?.note ?? TICKET_NOTE}</p>
+      {done ? (
+        <div className="pf-t-lines pf-t-done" id="pf-t-done" role="status">
+          <div className="q" id="pf-t-accepted">Accepted {stampBoth(done.at, done.venue)} · working</div>
+          <div>{orderWords(done)} · sized on {priceWords(done.ccy, done.price.price)} {done.ccy} ({stampSgt(done.price.at)} · {done.price.source})</div>
+          <div className="pf-t-acts"><a className="pf-link" id="pf-t-seeorders" href={href(`${book.id}/orders`)}>{phone ? "See in Orders" : "SEE IN ORDERS"} &#8250;</a><button type="button" className="pf-link" id="pf-t-new" onClick={() => { setDone(null); valueBox.current?.focus(); }}>{phone ? "New order" : "NEW ORDER"}</button></div>
+        </div>
+      ) : takes ? (
+        <div className="pf-t-send">
+          {said && <p className="pf-msg" id="pf-t-msg" role="status">{said}</p>}
+          <button type="button" className={`pf-go${phone ? " big" : ""}`} id="pf-t-send" disabled={!canSend} onClick={sendOrder}>{sending ? (phone ? "Sending…" : "SENDING…") : phone ? "Send paper order" : "SEND ORDER"}</button>
+        </div>
+      ) : null}
+      {a && <p className={phone ? "mp-note pf-t-note" : "pf-mut pf-t-note"} id="pf-t-note">{takes ? SEND_NOTE : a.note ?? TICKET_NOTE}</p>}
     </div>
   );
   const title = `${book.name} (${book.kind} · ${book.base})`;
   if (phone) return <Section title="Paper order" aux={STARTS[book.start].short} pad><div id="pf-ticket" className="pfp-ticket">{form}</div></Section>;
-  return (
-    <aside ref={panel} className="pf-ticket" id="pf-ticket" aria-label="Paper order" onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); location.hash = href(book.id); } }}>
-      <Panel no="" title={`PAPER ORDER · ${title}`} k="pf-ticket" csv={false} aux={<a className="pf-link" id="pf-t-close" href={href(book.id)} aria-label="Close the ticket">&#10005;</a>}>{form}</Panel>
-    </aside>
-  );
+  return <Drawer id="pf-ticket" label="Paper order" title={`PAPER ORDER · ${title}`} close={href(book.id)} closeId="pf-t-close" closeLabel="Close the ticket">{form}</Drawer>;
 }
