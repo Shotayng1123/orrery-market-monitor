@@ -6,8 +6,9 @@
 // purpose, and a message can carry an address with Yahoo's crumb, a key, a database message or a body's start: so this
 // file prints no message (LIVECHECK-LOG, 30 Nov 2026). Of a job's detail only what `plain` allows is printed (the counts,
 // times and fixed words the jobs' own code writes), and "(message in job_runs)" where anything else stood; of an error,
-// `told` gives a code or a kind in fixed words. The walls' look (part "pf", jobs/lib/pfwalls.ts) prints its own lines,
-// as before: counts, and the database's message when the look cannot be made.
+// `told` gives a code or a kind in fixed words; of the server's own code run here (part "stock"), which says a failed read
+// with its message on the console, `hushed` counts the lines and prints none. The walls' look (part "pf",
+// jobs/lib/pfwalls.ts) prints its own lines, as before: counts, and the database's message when the look cannot be made.
 //
 //   npx tsx live_check.ts
 // Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (workflow live-check: Actions > live-check > Run workflow).
@@ -15,6 +16,7 @@ import { db } from "./lib/db.js";
 import { spark } from "./lib/yahoo.js";
 import { pfWalls } from "./lib/pfwalls.js";
 import { countShapes, MARKS_SINCE, marksLine } from "./lib/marks.js";
+import { RELAY_CRON } from "../supabase/functions/_shared/relay.ts";
 import { quotes } from "../supabase/functions/_shared/yahoo.ts";
 import { feedFor, headlineQuery, instrumentPage, INSTRUMENT_COLS, tableRow } from "../supabase/functions/_shared/pagefeed.ts";
 import type { InstrumentDef } from "../supabase/functions/_shared/instrstats.ts";
@@ -26,19 +28,32 @@ const head = (t: string): void => console.log(`\n== ${t}`);
 // What may be printed of an error: its code (PostgREST's, Postgres's, a socket's) or its kind, never its message.
 const HIDDEN = "message not printed: this log is public";
 const told = (e: unknown): string => { const c = (e as { code?: unknown } | null)?.code, n = e instanceof Error ? e.name : ""; return typeof c === "string" && /^(?:PGRST\d{3}|[0-9A-Z]{5}|E[A-Z]{3,12})$/.test(c) ? `code ${c}` : ["TypeError", "AbortError", "TimeoutError", "SyntaxError", "RangeError"].includes(n) ? n : "an error"; };
-// A job's or a source's name as its own code writes it, or fixed words
-const named = (s: string | null | undefined): string => (s && /^[A-Za-z0-9_.:-]{1,48}$/.test(s) ? s : "(a name not printed)");
+// The server's own code run here (supabase/functions/_shared/pagefeed.ts `soft`) says a failed read with its message on
+// the console ("stock: ‹what›: ‹message›"): while it runs, the console counts its lines and prints none (LC-B1)
+const hushed = async <T>(f: () => Promise<T>): Promise<{ v: T; reads: number; other: number }> => {
+  const { log, warn, error } = console; let reads = 0, other = 0;
+  console.log = console.warn = console.error = (...a: unknown[]): void => { if (typeof a[0] === "string" && a[0].startsWith("stock: ")) reads++; else other++; };
+  try { const v = await f(); return { v, reads, other }; } finally { Object.assign(console, { log, warn, error }); }
+};
+const unsaid = (h: { reads: number; other: number }): string[] => [...(h.reads ? [`${h.reads} of the server code's reads failed (${HIDDEN})`] : []), ...(h.other ? [`${h.other} other line(s) of the server code (${HIDDEN})`] : [])];
+// A job's or a source's name as its own code writes it (words joined by single spaces: "rss:WSJ Markets"), or fixed words
+const named = (s: string | null | undefined): string => (s && s.length <= 48 && /^[A-Za-z0-9_.:-]+(?: [A-Za-z0-9_.:-]+)*$/.test(s) ? s : "(a name not printed)");
 // What may be printed of a job's detail (an allow-list): the clauses the jobs' own code writes (supabase/functions/tick,
 // daily, _shared/tick.ts, istats.ts, history.ts, push.ts; jobs/relay_deno.ts), each of fixed words, counts, times,
 // symbols and run numbers only. Where a clause names a message (", push failed: …", "failed: …") its message is left out
 // and said so; text no clause allows is left out the same way, and the reading goes on at the next clause that may stand
-// after a message. A symbol is printed only in its own place ("missing: …", "(…)", a list's name in "‹list›: …"); of those
-// places only the relay's own view ("on screen … (‹symbol›)") and a list named in its jobs may come after a message.
-const N = "\\d+(?:\\.\\d+)?", FR = `${N}/${N}`, SYM = "[A-Z0-9^][A-Z0-9^=.\\-]{0,11}", IDX = "[A-Z][A-Z0-9]{1,9}", RUN = "(?:\\d{1,20}|local-\\d{1,16}|\\?)";
-const ISO = "(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?Z|\\?)", JOB = `(?:stats|flow|mflow|history)(?: ${IDX})?`, BEHIND = `${FR} answered(?:, ${N} min behind)?`;
-const READ = `(?:no report|${FR} answered(?:, ${N} min behind|, no market open long enough to expect a price)?)(?: \\(an old report\\))?`, SYMS = `${SYM}(?: ${SYM})*`;
-type Clause = { re: RegExp; at: "head" | "next" | "resume"; opens?: true };   // opens: a message follows it
-const clause = (at: Clause["at"], src: string, opens?: true): Clause => ({ re: new RegExp(src, "y"), at, ...(opens ? { opens } : {}) });
+// after a message. A symbol is printed only in its own place ("missing: …", "(…)", a list's name in "‹list›: …"). Once a
+// message has been read, the rest of the detail may print only the clauses that may follow one (fixed words, a list the
+// jobs name, counts of at most six digits: as wide as the code writes them), the relay's own "; on screen …" right after
+// its "here …", and ")": never "missing:", "roll:", "beyond …:" or "misprints …" (LC-B2), whose symbols a message could write.
+const N = "\\d+(?:\\.\\d+)?", FR = `${N}/${N}`, SYM = "[A-Z0-9^][A-Z0-9^=.\\-]{0,11}", RUN = "(?:\\d{1,20}|local-\\d{1,16}|\\?)";
+const C6 = "\\d{1,6}(?![\\d.])", FR6 = `${C6}/${C6}`;   // a count after a message: whole, six digits at most
+const IDX = `(?:${[...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))].join("|")})`;   // the lists the jobs name
+const ISO = "(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?Z|\\?)", JOB = `(?:stats|flow|mflow|history)(?: ${IDX})?`, BEHIND = `${FR6} answered(?:, ${C6} min behind)?`;
+const READ = `(?:no report|${FR6} answered(?:, ${C6} min behind|, no market open long enough to expect a price)?)(?: \\(an old report\\))?`, SYMS = `${SYM}(?: ${SYM})*`;
+// opens: a message follows it; here: the relay's "here …", which its "; on screen …" follows; screen: that clause; close: ")"
+type Clause = { re: RegExp; at: "head" | "next" | "resume"; opens?: boolean; here?: boolean; screen?: boolean; close?: boolean };
+const clause = (at: Clause["at"], src: string, opens?: true): Clause => ({ re: new RegExp(src, "y"), at, ...(opens ? { opens } : {}), ...(src.startsWith("; here ") || src.startsWith(" \\(here ") ? { here: true } : {}), ...(src.startsWith("; on screen") ? { screen: true } : {}), ...(src === "\\)" ? { close: true } : {}) });
 const CLAUSES: Clause[] = [
   // the head of a detail: the tick's, the relay's minute and outcome, a stand-down, a list job's, the history's, a failure in fixed words
   ...[`TOOK OVER\\. ${FR} quotes, ${N} 1m bars, table ${N} rows`, `${FR} quotes, ${N} 1m bars, table ${N} rows`, "holding, nothing written: this machine's answers are not usable", `dry: would (?:take over and )?write ${N} quotes`,
@@ -52,10 +67,10 @@ const CLAUSES: Clause[] = [
   ...[`, spark fallback for ${N}`, `, ${N} older than the stored print left alone`, `, missing: ${SYMS}`, `, futures ${FR} read`, `, roll: ${SYM} (?:${SYM}|\\?)→${SYM}(?: ${SYM} (?:${SYM}|\\?)→${SYM})*`,
     `, ${N} roll\\(s\\) moved a session later`, `, ${N} without data`, `, ${N} removed`, `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
     `; NOT BOOKED, the answers in hand reaching only \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12})(?:, \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12}))*: the newest close of ${N} instruments \\(${SYMS}(?: …)?\\)`,
-    `; on screen (?:${N} min behind \\(${SYM}\\)|nothing expected)`, "\\)"].map((s) => clause("next", s)),
+    `; on screen (?:${C6} min behind \\(${SYM}\\)|nothing expected)`, "\\)"].map((s) => clause("next", s)),
   // clauses that may follow a message: fixed words and counts only
-  ...[`, alerts idx ${N} / σ ${N}(?: / stocks ${N} of ${N})?`, `, alerts ${N}`, ", alerts failed(?!:)", `, push: ${N} alerts, no devices`, `, push: ${N} alerts, ${N} sent(?:, ${N} failed)?(?:, ${N} devices gone)?(?:, ${N} over the limit)?`,
-    `, own answers stopped \\(${BEHIND}\\): relay (?:asked recently|no token|asked)`, `, jobs: ${JOB} done`, `; ${JOB} done`, `; here ${READ}`, ` \\(here ${READ}`, `; the server's own answers ${READ}`, `, Yahoo 429s ${N}`, `; table ${N} rows`].map((s) => clause("resume", s)),
+  ...[`, alerts idx ${C6} / σ ${C6}(?: / stocks ${C6} of ${C6})?`, `, alerts ${C6}`, ", alerts failed(?!:)", `, push: ${C6} alerts, no devices`, `, push: ${C6} alerts, ${C6} sent(?:, ${C6} failed)?(?:, ${C6} devices gone)?(?:, ${C6} over the limit)?`,
+    `, own answers stopped \\(${BEHIND}\\): relay (?:asked recently|no token|asked)`, `, jobs: ${JOB} done`, `; ${JOB} done`, `; here ${READ}`, ` \\(here ${READ}`, `; the server's own answers ${READ}`, `, Yahoo 429s ${C6}`, `; table ${C6} rows`].map((s) => clause("resume", s)),
   ...[", push failed: ", ", own reading not saved: ", ", relay not asked: ", ", futures not read: ", ", alerts failed: ", `, jobs: ${JOB} failed: `, `; ${JOB} failed: `, `, own answers stopped \\(${BEHIND}\\): relay not asked: `].map((s) => clause("resume", s, true)),
 ];
 const plain = (detail: string | null | undefined, where = "job_runs"): string => {
@@ -63,11 +78,13 @@ const plain = (detail: string | null | undefined, where = "job_runs"): string =>
     for (const c of CLAUSES) { if (!may(c)) continue; c.re.lastIndex = pos; const m = c.re.exec(s); if (m && m[0]) return { c, text: m[0] }; }
     return null;
   };
-  let out = "", pos = 0, after = false;   // after: the last thing read was a message, or text no clause allows
+  // after: the last thing read was a message, or text no clause allows; read: a message has been read in this detail
+  let out = "", pos = 0, after = false, read = false, last: Clause | null = null;
+  const may = (c: Clause): boolean => (after ? c.at === "resume" : pos === 0 ? c.at === "head" : !read ? c.at !== "head" : c.at === "resume" || !!c.close || (!!c.screen && !!last?.here));
   while (pos < s.length) {
-    const hit = at(pos, (c) => (after ? c.at === "resume" : pos === 0 ? c.at === "head" : c.at !== "head"));
-    if (hit) { out += hit.c.opens ? hit.text.replace(/: $/, "") + gap : hit.text; pos += hit.text.length; after = !!hit.c.opens; continue; }
-    if (!after) { out += gap; after = true; }
+    const hit = at(pos, may);
+    if (hit) { out += hit.c.opens ? hit.text.replace(/: $/, "") + gap : hit.text; pos += hit.text.length; after = !!hit.c.opens; read ||= after; last = hit.c; continue; }
+    if (!after) { out += gap; after = read = true; }
     pos++;   // inside a message: on to the next place a clause that may follow one begins
   }
   return out.replace(/^ /, "") || gap.trim();
@@ -256,9 +273,10 @@ async function main(): Promise<void> {
     for (const symbol of ["USDJPY=X", "^TNX", "JGB10Y", "CL=F"]) {
       const def = must(await sb.from("instruments").select(INSTRUMENT_COLS).eq("symbol", symbol).maybeSingle()) as InstrumentDef | null;
       if (!def) { console.log(`  ${symbol}: not in the instruments table`); continue; }
-      const p = await instrumentPage({ db: sb, dailyBars: async () => { throw new Error("not asked from here"); } }, symbol, def, null);
-      const i = p.instrument, f = p.feed, inTable = !!(await tableRow(sb, symbol));
+      const h = await hushed(() => instrumentPage({ db: sb, dailyBars: async () => { throw new Error("not asked from here"); } }, symbol, def, null));
+      const p = h.v, i = p.instrument, f = p.feed, inTable = !!(await tableRow(sb, symbol));
       console.log(`  ${symbol}: instrument ${i ? "present" : "MISSING"}; units ${i.units}; ${i.official ? "official, " : ""}source ${i.source}; as of ${i.asOfKind ?? "–"} ${i.asOf ?? "–"}; last ${i.last ?? "–"}; ${inTable ? "the market table's row" : "NOT in the market table"}; ${i.history.n} stored closes (${i.history.from ?? "–"} to ${i.history.to ?? "–"})`);
+      for (const l of unsaid(h)) console.log(`    ${l}`);
       console.log(`    events ${i.events.rows.length} (${i.events.ccys.join(" and ") || "no currency"})${i.events.error ? `, error (${HIDDEN})` : ""}; headlines ${f.news.length}, alerts ${f.alerts.length}, feed rows ${f.news.length + f.alerts.length}${f.error ? `, error (${HIDDEN})` : ""}; matched by: ${i.matched.join(", ") || "no words"}`);
       // B-27 (I-6): a future's record of contracts, as its page names them (the contract, its last roll, since when)
       const fu = i.futures;
@@ -270,8 +288,9 @@ async function main(): Promise<void> {
         console.log(`    the headline pattern: ${r.error ? `REFUSED (${told(r.error)}; ${HIDDEN}); the route asks by plain parts instead` : `accepted, ${(r.data ?? []).length} rows before the page's own rule`}`);
       }
     }
-    const f = await feedFor(sb, "7203.T");
+    const h = await hushed(() => feedFor(sb, "7203.T")), f = h.v;
     console.log(`  7203.T (a stock's NEWS only; its statements are not asked for here): headlines ${f.news.length}, alerts ${f.alerts.length}, feed rows ${f.news.length + f.alerts.length}${f.error ? `, error (${HIDDEN})` : ""}`);
+    for (const l of unsaid(h)) console.log(`    ${l}`);
   });
 
   // A results date's mark by the shape of Yahoo's answer (A-37, RM-2; jobs/lib/marks.ts): per list, the stored marks the

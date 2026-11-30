@@ -954,8 +954,9 @@ public log on GitHub either (since 30 Nov 2026): of each job's last failure in t
 server's last stand-down and the minute job's Sunday lines it prints the time, ok or FAILED, the counts and the fixed
 words the jobs' own code writes ("quotes: Yahoo answered 429 (1)" among them), and "(message in job_runs)" where a
 message stood; of a failing source, "(message in source_status)"; of GitHub's answers, the status; of an error in its
-own reads, at most a code or the error's kind, with "message not printed: this log is public". The walls' look (part
-`pf`) prints the database's message when the look cannot be made, as before. `sim/logic.test.ts` [IX] and [BB] and
+own reads, at most a code or the error's kind, and of the server's own code that it runs (part `stock`), how many of its
+reads failed, each with "message not printed: this log is public". The walls' look (part `pf`) prints the database's
+message when the look cannot be made, as before. `sim/logic.test.ts` [IX] and [BB] and
 `sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)
