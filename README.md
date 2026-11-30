@@ -707,7 +707,93 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   of the sentinels planted in `robots.txt`, headers, cookies, redirect targets, error messages and every field of the
   JSON, no date of the server's and no word but its own, a number or a ticker the world served; with its shape check
   held to `fetchNasdaq100`'s own read in 17 answers, its ticker form in 12 values, and the file itself: one import,
-  `ix_terms`' rules for `robots.txt`, no address but its three and the two header values).
+  `ix_terms`' rules for `robots.txt`, no address but its three and the two header values), and SOX's members from
+  Nasdaq's index site (section [AW], since IDX-0f, 30 Nov 2026: `ix_giw` run offline in ninety-nine worlds: no
+  `robots.txt` (404) and the list with its weights on the first page, the Weighting page, which ends the reading (1 page
+  asked); and, since round 2 of IDX-0f (30 Nov 2026: the probe stops at a login), a first page with a login form
+  and no list, a first page answering 401 and a first page redirecting to the same host or to another (each: 1 page
+  asked, then no further page); since round 3 of that day (the next page is asked only after a page whose whole body
+  was read as text, holds no password pattern and names no other address in a meta refresh or a Refresh header), every
+  other stop
+  alone on the first page, each with 1 page asked and its own words in the summary: a 403 that carries a login form; a
+  meta refresh to another address on a 200 page, on an ASCII page whose Content-Type names UTF-16, and in a 404's body,
+  and a Refresh header to another host; a 429 (a page is never asked a second time); no
+  answer; a body not read whole as text (over 4 MB, a PDF, JSON, an image, bytes that do not decode, a charset not
+  known); and the password pattern in the body of a 404, a 500 and a 203, of a 200 with no Content-Type or typed
+  text/plain, of a page in UTF-16, of pages whose meta names UTF-16 (read as UTF-8, as a browser does) and of an ASCII
+  page whose Content-Type names UTF-16; twenty-five spellings of the pattern, each alone on the first page (the seven a
+  tag reader missed and the twelve it caught in the check of round 2, three that are no field in a browser, a character
+  reference with no semicolon, a script that sets `.type = "password"` and a field inside a comment), and three texts
+  that are no pattern (the three pages asked); a meta refresh to the page's own address and one with no address, and such a Refresh header (no
+  stop); every page answering 403 (1 asked) or 404 with a small body that holds no pattern (the three asked), a 404
+  first and then the two other pages, and a 401 on the second (the third is not asked); every page public with a link
+  named Log in in its menu and its table drawn by script
+  (no table, the quoted strings of a ticker's form in its scripts and in its JSON counted and none printed; behind a
+  login: unknown, never yes; the list may be drawn by script: yes, its two conditions apart), such a page beside a 404
+  and a page with neither,
+  and before a login page (yes, for the password pattern alone; the third page not asked); pages with nothing on them
+  (drawn by script: no) and pages with the menu's table alone; an empty shell that loads two script files (not known:
+  a script's file is never asked) and one with a holder named for the weights and a table of its heading row only;
+  three pages that meet the two conditions of "yes" apart (quoted strings, strings between escaped quotes, the word
+  weight); thirty cells of the shape "Name (NVDA)", counted and not read as the list; the list on the Breakdown page
+  alone, without weights;
+  27 symbols, and weights given as fractions; a page with the list and a login form of its own (the list is read, so
+  it is no stop at a login); a `robots.txt` answering sixteen ways (allowing; disallowing every page,
+  the Weighting page alone, or for Mozilla alone; a Crawl-delay of 45 s; an HTML page in its place; a redirect to
+  itself once, every time, and then a 429; a redirect to another host; 403; 429 twice, 429 and then 200, and 429 with a
+  Retry-After given as a date; 500; no answer), where a page the file disallows or a file not read
+  leaves the pages unasked, since this probe has no release despite `robots.txt`; the Weighting page held by the file
+  and two pages read with no list (the summary: "none of the 2 pages read"); a Crawl-delay of 7 s; the table in
+  three shapes (symbols in `th` cells with `scope="row"`; a symbol and a name in one cell; each symbol in a table of
+  its own, inside a layout table); and the caps of a public log: a column of 45 symbols, 40 printed; a value with two
+  dots and one of eight letters, counted and not printed, while BRK.B stays; header-like cells, counted and not
+  printed; and a list with no number in any row, found by its count with none printed. In each the requests are its
+  four addresses in its order and nothing else, 5 at most, 2 to `robots.txt` at most and 3 to page addresses at most
+  with no page a second time, a page asked after another only where that one let the reading go on, each a GET with
+  redirect `manual`, no
+  body and no cookie, with the Monitor's User-Agent, 3 s apart, and the log names none of the sentinels planted in
+  `robots.txt`, headers, cookies, redirect targets, error messages, the bodies of 403, 404, 429, 500 and 203 answers and
+  a page's title, headings, sentences, links,
+  scripts, JSON, comments, fields and cells that are no ticker, no string of a ticker's form that stood only in a
+  script, in JSON or in brackets, no date of the server's and no word but its own, a number or a symbol a table of the
+  world served;
+  with the summary's five lines in each, the log's header word for word, the page reader held alone in 22 pages and 15
+  values of a cell, the password pattern in 48 texts and the meta refresh in 27, the thresholds of "may be drawn by
+  script" at their edges, ten pages of about 2 MB made to stall
+  a reader and seven texts made to stall the two tests, read in time in proportion to their length, and the file
+  itself:
+  one import, no address but its four; and, since the hold of 30 Nov 2026, the program itself on a stand-in fetch that
+  would answer every address, through its own function and as the program in a process of its own: no request, no
+  timer, the hold's one line and exit 0, while a copy of the file with `HELD` false, run the same way, asks
+  `robots.txt` first and then the Weighting page), and TAIEX's stand-in list from TWSE's open API (section [AX], since IDX-0f:
+  `ix_twse` run offline in thirty-eight worlds: no `robots.txt` (404), the dataset's key in `swagger.json`, 1,050 rows
+  with TWSE's Chinese keys and Yahoo answering; a `robots.txt` allowing, disallowing `/v1/` or the dataset alone,
+  answering 500, 429 twice or a redirect to another host; a `swagger.json` without the dataset's key, with it under
+  another base, with OpenAPI 3's servers or no base, as an HTML page, without paths, redirecting and not answering, the
+  dataset asked only in the worlds where the key is there under no other base; a 429 asked again inside the budget of
+  4; a dataset that is no list, an HTML page, a redirect, a 403, an empty list, rows with no company code, and 12 rows
+  whose code is found by its values; Yahoo answering the quote 429 twice, 429 on the quote and then on the spark (the
+  retry that would be a sixth request is not made), redirecting the quote to another address (not followed) and giving
+  no crumb; since IDX-0f's check, Yahoo redirecting to one of the helpers' own four addresses, which the helpers would
+  follow and the gate refuses: the quote to itself, to `getcrumb` and to the spark's exact address (the spark is then
+  not asked), the spark to `getcrumb`, and the cookie's address to `getcrumb` (no session, so no quote); since round 2
+  (30 Nov 2026), the quote to the spark's exact address with a fragment after it (a Location is compared without its
+  fragment, so the spark is not asked there either) and a 300 with no Location (counted among the answers of 3xx);
+  since round 3 of that day, the quote to the spark's exact address with a user and password before its host (compared
+  without them too);
+  seven requests no helper
+  makes, put to the gate while Yahoo answers (an address asked again without a 429, or back in the order), each
+  refused; and a
+  `swagger.json` of 450 path keys, 200 printed, with two keys of a path's form in every world that begin with `//` or
+  hold a `..` segment and are counted, not printed, and a dataset whose rows have 45 keys, the first 40 read. In each the requests are its three addresses in its order, 4 at most,
+  each a GET with redirect `manual` and the Monitor's User-Agent, 3 s apart, then, only where the dataset was read with
+  a four-digit code, Yahoo's through the probe helpers, 5 at most, each one of the helpers' four addresses with
+  redirect `manual`; and the log names none of the sentinels planted in `robots.txt`, headers, cookies, redirect
+  targets, error messages, `swagger.json`'s titles, descriptions and odd path keys, the dataset's names, addresses,
+  websites and odd key names, and Yahoo's cookie, crumb and names, no date of the server's, no symbol and no code, and
+  no word but its own, a number, or a path key or key name the world served in a form the probe prints; nothing of the
+  helpers' own lines reaches the console, and `fetch` and the console are the caller's again after each run; with the
+  log's header word for word, the helpers' pace read in their own files, the two readers held alone and the file itself: three imports, no address but its three and the four the helpers ask).
   `cd jobs && npx tsx ../sim/logic.test.ts`.
   The same command checks the file itself, in its last two sections. GitHub installs `jobs/` alone before it runs the
   logic checks (`logic-tests`, and `deploy-server` before a deploy), so nothing the file imports, directly or through
@@ -744,7 +830,21 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   pages; and since IDX-0e2 the entry of `ix_sox` to `jobs/probes/ix_sox.ts`: its three addresses in its order, its
   budget, the form of a ticker it prints and the owner's release; since IDX-0e3 also the owner's release of its two lists
   despite `robots.txt` (the switch's value, the two lines its log prints) and the one exception it makes to the
-  paragraph on `robots.txt` below. These run in `logic-tests` only, which runs on a change to either README as well.
+  paragraph on `robots.txt` below; and since IDX-0f (30 Nov 2026) the entries of `ix_giw` and `ix_twse` to their
+  files: the addresses each asks, in its order, its budgets, the forms of what it prints (a ticker, a path key, a key
+  name), its login words, the most it prints, the dataset's key, what Yahoo is asked, the owner's release, and the
+  number of worlds the logic checks run each in; and since IDX-0f's check, when `ix_giw` says "behind a login: yes",
+  that `ix_twse` follows no redirect, the counts of its Yahoo line and which path keys it prints; and since round 2 of
+  IDX-0f, where `ix_giw` stops and that a login word alone does not
+  stop it, its six words for the list, the two thresholds of "may be drawn by script", the shapes of a table it reads
+  and what it counts without printing, and for `ix_twse` that a Location is compared without its fragment and the pace
+  of the Yahoo helpers as their own files have it; and since round 3 of IDX-0f, for `ix_giw`, when the next page is
+  asked and each stop in the words of the log's header, the two tests of a page's text as the file has them, the budget
+  of 5 (2 and 3), the summary's answers that speak only of pages read, the counts added, how a script, a noscript
+  element, an empty comment and a name in capitals are read, each with its case in the logic checks, and for `ix_twse`
+  that a user and password before a Location's host are dropped as its fragment is; and since the hold of 30 Nov 2026
+  the sentences that say `ix_giw` is on hold, since when and why, what a run does while it is and what returns as
+  IDX-0g, held to the file's constant, its one line and its program. These run in `logic-tests` only, which runs on a change to either README as well.
   `cd jobs && npx tsx ../sim/readme.test.ts`.
 - **Database checks** (`sim/sql`): the rules that live in database functions (the limits on verification emails;
   the queue for the reasons of big moves; the request for the second path),
@@ -776,7 +876,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
   and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
   database and against lists in memory, with a made-up source, every answer compared; the same as a role that may
-  make roles and as one that may not).
+  make roles and as one that may not); and its one-minute bars (`pf-bars-1m.test.cjs`, P-2.4b: the migration applied
+  after the daily bars', twice, one statement, adding to what was there and changing none of it; its table holds
+  market data only; no API role reaches a row in any of ten ways, the server's own included; a minute is stored once,
+  and a later put of it with other figures adds nothing; the prune removes the bars over 30 days old by their own
+  minute and nothing else; a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that
+  applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with
+  the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a
+  trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
+  over 30 days old;
+  `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
+  database with the file and on one without it; the same as a role that may make roles and as one that may not).
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -912,7 +1022,9 @@ name: the input `sec_user_agent` = true gives the probe's own step, and no other
 contact the SEC asks automated readers to declare), which a probe of sec.gov (`pf_sec`) sends only as its User-Agent
 and never prints.
 
-Two probes ask a fixed list of addresses and nothing else (since 24 Nov 2026):
+Four probes ask a fixed list of addresses and nothing else (the first two since 24 Nov 2026, the last two since
+IDX-0f, 30 Nov 2026; the third, `ix_giw`, is on hold since that day and asks nothing while it is, as its entry says;
+the fourth then asks Yahoo through the probe helpers, as its entry says):
 
 - `ix_terms` (IDX-0e; run with runtime `deno`): the terms of the index candidates, read before any list of SOX or
   TAIEX is built. It asks these 13 addresses, all https, in this order: `www.nasdaq.com` `/robots.txt` and `/legal`;
@@ -995,6 +1107,174 @@ Two probes ask a fixed list of addresses and nothing else (since 24 Nov 2026):
   out of 4. Nothing else of an answer is printed: never a header's value, a cookie, a server's date, a company's name, a
   sector, a cap, another column's name or value, an address from an answer or an error's message. Its one import is
   from `ix_terms`: the rules for `robots.txt` and the helpers that read an answer, none of which prints anything.
+- `ix_giw` (IDX-0f; run with runtime `deno`): **on hold since 30 Nov 2026, and it has not been run.** The re-check of
+  that day made two findings in its stop rule: in cases a server would have to construct on purpose, a page on which a
+  browser shows a password field, or a page with a meta refresh to another address, could be followed by a further
+  page, where the owner's release has the reading stop at a login. While `HELD` is `true` in `jobs/probes/ix_giw.ts`,
+  a run of the program makes no request of any kind, not to `robots.txt` either, sets no timer, prints one line
+  ("ix_giw is on hold since 30 Nov 2026: a re-check found constructed cases in which it could ask a further page after
+  a login page or after a meta refresh to another address. Nothing was asked: no request was made, not to robots.txt
+  either.") and ends with exit 0; `HELD` is a constant of the file, which no input of the workflow, no argument and no
+  variable of the environment sets. With runtime `deno` the public log may first show Deno's own download of the npm
+  packages the jobs use, before the program starts: that is the runtime's, as for every Deno probe, not the probe's.
+  The probe returns as a new slice, IDX-0g, which asks `robots.txt` and one page a
+  run, the log of each run read before a later run asks a further page. What follows is the probe as it was reviewed:
+  what a run does once the hold is lifted, and what the logic checks still run offline (section [AW]).
+  SOX's members from Nasdaq's index site, Global Index Watch, released by the
+  owner on 24 Nov 2026 after `ix_sox`' run found no SOX list on Nasdaq's list endpoint: the site may be read for SOX's
+  members for personal use, at most 3 page reads; where the list needs a login or is not there the reading stops, and no
+  account is created; the log's first lines state that release. It asks these 4 addresses, all https, in this order:
+  `indexes.nasdaqomx.com` `/robots.txt`, `/Index/Weighting/SOX`, `/Index/Overview/SOX` and `/Index/Breakdown/SOX`. Its
+  `robots.txt` comes first, read by `ix_terms`' rules (above), for every reader and for each product the Monitor's
+  User-Agent names, which it sends. There is no release despite `robots.txt` for this probe: a page the file disallows
+  is not asked, nor any page when the file was not read or asks for more than 30 s between requests.
+  When the next page is asked (since round 3 of IDX-0f, 30 Nov 2026; the log's header says the same): only after a
+  page whose whole body was read as text, that holds no password pattern and names no other address in a meta refresh
+  or a Refresh header, and on which no list was read. Everything else ends the reading, and the summary names the stop with the count of pages
+  asked: the list (28 or more symbols) read on a page; an answer of 401 or of 403 (a refusal is read as a login; its
+  body is not read); any answer of 3xx (not followed); a meta refresh in the page's text, or a Refresh header, to another address (compared
+  without the fragment; one with no address or to the page's own address is none; one whose address the probe could
+  not read counts as to another); an answer of 429 (a page is never asked a second time: the owner's "at most 3 page
+  reads" is read as at most 3 requests to page addresses in all); no answer; a body that could not be read whole as
+  text (over 4 MB, a type that is not text such as a PDF, an image or JSON, or bytes that do not decode); and the
+  password pattern in the body. A login word alone (a link named "Log in") does not stop the reading. For every status
+  but 401, 403, 429 and 3xx (200, 203, 404, 410, 5xx and the rest) the body is read, up to 4 MB, when it is typed HTML or
+  text or carries no Content-Type, and the two tests are applied to it; the list, the counts and the symbols are read
+  only from an answer of 200 typed HTML. (Until round 2 the three pages were asked whatever the first answered; in
+  round 2 the probe stopped at a 401, a password field or a redirect, looked for the field with a tag reader on a 200
+  typed HTML alone, and asked a page that answered 429 a second time.)
+  The two tests are tests of the page's text, not of its tags, and err on the side of stopping. The body is decoded by
+  its byte-order mark, else by the charset its Content-Type names, else by the one a meta names in its first 4,096
+  bytes (UTF-16 there is read as UTF-8, as a browser does), else as UTF-8; character references are decoded first
+  (named, decimal and hex, with or without their semicolon; for the password pattern up to four times over, since an
+  iframe's srcdoc is decoded again as the frame's page); comments, scripts, styles, templates, noscript and
+  textareas are included; and each test is made again on the body with each of its bytes read as one character, so
+  that a charset named wrongly hides nothing of an ASCII page. The password pattern is "type", "=" and "password" in that order, in any letter case, with
+  optional white space between them and an optional quote of either kind before "password"
+  (`type\s*=\s*["']?\s*password`), with no limit on a tag's length: the test is of the page's text and may stop where a browser shows no field (a
+  script that sets `.type = "password"` stops the reading too). The meta refresh is looked for wherever "http-equiv",
+  "=" and "refresh" stand so: the text from the `<` before (4,096 characters back at most) to the `<` after is searched
+  for each content value, whose address is set on the page's address; the worst of several counts. A Refresh header, which a meta
+  refresh stands for, is read the same way, its value as a content value. The log prints
+  "a meta refresh or a Refresh header: no", "to itself or with no address" or "to another address", never the address.
+  The requests are
+  3 s apart, or the file's Crawl-delay where that is longer, each a GET with redirect `manual`: no redirect is followed
+  (the log says only that the answer redirected, to the same host or to another), no cookie is sent, no form is
+  submitted, no link of a page is read, and no export or download address is built. At most 5 requests: at most 2 to
+  `robots.txt` (one that answered 429, only where the site asked for no longer wait, or that redirected to itself, is
+  asked once more, after 10 s; no Crawl-delay is known before the file is read) and at most 3 to page addresses, each
+  page once; so a run reads 3 pages at most. For a page whose whole body was read as text the log gives its status,
+  type and bytes and the two tests' answers. A page that answered 200 as
+  HTML is read for the list, and the log gives the
+  characters of its visible text, the login words of the probe's own list that it holds, each once with its count (log
+  in, login, sign in, sign-in, subscribe, subscription, register, password). Then,
+  so that one log tells a table drawn by script from one that is not there as far as a page's HTML can (a script's file
+  is never asked), counts alone: its script elements, those
+  with a src (no address is printed), its forms and whether it has a noscript element; the quoted strings of a ticker's
+  form inside its scripts, and those that stand as a value in JSON elsewhere in the page, each with the count of
+  distinct ones (none is printed), and, counted apart, the strings of a ticker's form between escaped quotes inside its
+  scripts; and how often each of the probe's six words for the list (SOX, weight, constituent,
+  component, symbol, ticker) stands in the visible text, in the tags outside scripts (the names and values of
+  attributes: ids, classes, data- attributes; the values of href, src, action and formaction left out) and, separately,
+  inside the scripts (SOX in capitals, the others
+  in any case and inside a longer word; weight not after "font"). Then its tables: their number, those with no row and
+  the rows of the largest whether or not it holds a ticker, those of them that hold a `td`, and the cells that hold a
+  token of a ticker's form in brackets (the shape "Name (NVDA)": counted, never printed); and, of the table whose one
+  column has the most distinct
+  cells of a ticker's form (`^[A-Z][A-Z0-9]{0,5}(\.[A-Z])?$`: one dot at most, so BRK.B stays): its rows, those cells,
+  the symbols themselves (40 at most; the rest, and any other value of that column, are counted, not printed), the
+  cells that are header-like (a cell of a ticker's form in a row whose other cells hold no number, that is no digit,
+  as SYMBOL over a column: counted, not printed) and the values of a ticker's letters that are longer or hold a second dot (counted,
+  not printed), whether a column of numbers with a decimal point or a % exists, with the cells and the sum
+  to two places of the one that sums nearest 100 (a weight column sums to about 100), and whether a date-shaped token
+  (digits and separators) stands within 40 characters after "as of", "trade date" or "date", or in a field named for a
+  date. A cell is a `td`, or a `th` outside the table's first row (a `th` in the first row is a heading, unless it says
+  `scope="row"`); a cell that holds a symbol and a name gives its first piece between two tags that is of a ticker's
+  form (`NVDA<br>Name`, or a symbol in a link followed by text). A name of several words with no tag between them gives
+  none; a one-word name of six capitals or fewer, or a first word in a tag of its own, is of a ticker's form and is read
+  as a symbol; a table nested in a cell is read on its own, and
+  its outer table goes on after it. A script element is read to its first closing tag (the double-escaped form is not
+  followed, so what a browser still holds as script there is read as the page); a noscript element's text counts as
+  visible text; an empty comment written `<!-->` or `<!--->` is a closed comment. Then a summary of five lines, which
+  never answers for what was not read: how many of the 3 pages were asked and why the
+  reading stopped (where it did not: "none of the N pages read" carries the list or holds either test's pattern); SOX's
+  list found (28 or more symbols in one column of one table, the header-like among them), yes or
+  no, with the pages read for the list;
+  behind a login, yes (no list was read, and the last page asked holds the password pattern or answered 401), no (the
+  list was read, or the three pages were read for the list and none holds a login word or the password pattern) or
+  unknown (no list was read, and a page
+  only links to or names a login while none asks for one, which is how a public page with a login link in its menu and
+  a table drawn by script reads, with the pages read and not read for the list counted; or the last page asked answered
+  403, a refusal that stops the reading as a login does and does not say that a login would open the page; or it
+  redirected or names another address in a meta refresh or a Refresh header, which is not followed,
+  so that what it leads to is not read; or a page was not read: one not asked, not answered or not read whole says
+  nothing of a login); weights, yes where
+  the list's page has a column of 28 or more numbers that sums to about 100, or to about 1; and whether the list may
+  be drawn by script: yes where no list was read and a page read for the list meets one of two conditions, which the
+  line prints apart: pages whose scripts or JSON hold 28 or more distinct strings of a ticker's form (quoted, or
+  between escaped quotes), and pages whose scripts name "weight" or "constituent" 1 time or more; no where
+  the list was read in a table, or where no page read for the list meets either or has a script element with a src;
+  not known where no page was read for the list, or where neither condition is met and a page read has a script element
+  with a src ("script elements with a src on the pages read: N; a script's file is never asked"). Under that last
+  answer the login line says "the list is not in these pages' HTML" in place of "the list is not on these pages"; under
+  "yes" it says that no table of these pages carries the list; and where a page holds 28 or more cells with a token in
+  brackets it says so. Then the requests made
+  out of 5, with those to `robots.txt` out of 2 and to page addresses out of 3. Nothing else
+  of an answer is printed: never a title, a sentence, a header's value, a link or an address from an answer, a cookie, a
+  server's date, a company's name of several words, a cell that is no ticker, a string of a script or of JSON, a word of
+  a body read for the two tests alone, or an error's message. Its
+  one import is from `ix_terms`.
+- `ix_twse` (IDX-0f; run with runtime `deno`): TAIEX's stand-in list from TWSE's open API, released by the owner on
+  24 Nov 2026 ("Go ahead on the search evidence"): TWSE's listed-companies data may be read from its open API, credited
+  and marked STAND-IN, although the licence page (`data.gov.tw`) could not be read and `swagger.json` names no licence;
+  the log's first lines state that release. It asks these 3 addresses, all https, in this order: `openapi.twse.com.tw`
+  `/robots.txt`, `/v1/swagger.json` and `/v1/opendata/t187ap03_L`. Its `robots.txt` comes first, read by `ix_terms`'
+  rules (above), for every reader and for each product the Monitor's User-Agent names, which it sends; there is no
+  release despite `robots.txt` for this probe. The dataset (TWSE's listed companies; its path comes from third-party
+  code) is asked only when `swagger.json`'s paths hold exactly the key `/opendata/t187ap03_L` and the description gives
+  no other base than `/v1`: else the log says "not in swagger", with the count of path keys that contain "t187ap03".
+  The requests are 3 s apart, or the file's Crawl-delay where that is longer (one over 30 s holds both), each a GET
+  with redirect `manual`: no redirect is followed and no address is built. At most 4 requests to TWSE: an address that
+  answered 429 is asked once more, after 10 s, only where the site asked for no longer wait, and the `robots.txt` again
+  where it redirected to itself, each only where the budget keeps a place for every address still to come. Then, only
+  when the dataset was read and holds a four-digit code, Yahoo Finance (unofficial) is asked through the probe helpers
+  alone (`yahooSession` of `jobs/probes/lib.ts`; `quotes`, `yget` and `sparkOf` of `jobs/probes/yahoo_lib.ts`), at their
+  own pace, which is not this probe's 3 s and was accepted as theirs on 30 Nov 2026 (0.8 s between the cookie's request
+  and the crumb's, none after the crumb's, 1.2 s after the quote's and after the spark's, and a 429 asked again once
+  5 s after that): the session (2 requests), one quote of the first 100 four-digit codes, each as `<code>.TW`, and one 5-year
+  daily spark of the first 20 of them. At most 5 requests to Yahoo: while the helpers run, `fetch` is the probe's own
+  gate, which lets through those four addresses alone, each with redirect `manual`, in the order cookie, crumb, quote,
+  spark, the cookie's and the crumb's once and the quote's and the spark's a second time only after a 429, counts the
+  429s and makes no request once 5 are made (so the helpers' retry of a second 429 may go unasked). No redirect is
+  followed, whatever its target: the helpers follow one by asking again, and until IDX-0f's check (30 Nov 2026) the
+  gate let that request through when the target was one of the four addresses. Now it counts every answer of
+  3xx and refuses every request after it, to any address, until the probe begins its next step (the session,
+  the quote, the spark), and an address a redirect named is not asked afterwards in the run (a quote that redirects to
+  the spark's address leaves the spark unasked; a cookie's address that redirects leaves the crumb unasked); since
+  round 2 of 30 Nov 2026 the address a Location names is compared without its fragment, which no request sends, so the
+  spark's address with a fragment after it is the spark's address, and since round 3 of that day without a user and
+  password before its host; and
+  the console is silent, since the helpers print an address, a content type and the first characters of an answer that
+  is not JSON. The session's cookie and crumb are never printed. The log gives for `swagger.json` its status, type and
+  bytes, the count of its path keys, the keys that are plain paths (`^\/[A-Za-z0-9_/.-]{1,59}$`, 200 at most; so a key of 60 characters at most, and of them only
+  those with no `//` and no `..` segment, since a key that begins `//host/` reads as an address; the others
+  are counted) and whether its base is `/v1`; for the dataset its status, type and bytes, whether it is a JSON list, its
+  rows (20,000 at most are read), the first row's key names (`^[\p{L}\p{N}_]{1,40}$`: letters, digits, CJK and underscores; 40 keys at most; the
+  others are counted), for each key how many rows carry a value, the company code's key (by its name, 公司代號 first,
+  else the key whose values are four digits in the most rows) with the rows whose code is four digits, of another shape
+  or empty, the distinct values with their counts of every key whose values are all one or two digits (industry
+  codes), and the least and the greatest value of every key whose values are all 7 or 8 digits and each a date (ROC or
+  Gregorian; a key of such digits that are not all dates is counted, not printed); for Yahoo whether the session was
+  received, whether the quote answered, the symbols it returned, how many carry a price and how many a market cap above
+  zero, whether the spark answered, the symbols it returned and how many have 64 closes or more, and a line of counts: the
+  answers of 429, the answers of 3xx (a redirect, or a 300 with no Location), the redirects followed (a request sent next to the address one named:
+  none, by the gate's rules), the requests refused while a redirect stood, those not made to an address a redirect had
+  named, those not made because 5 were made, and other requests not made (another address, or out of the probe's
+  order); and then the requests made out of 4 to TWSE and out of 5 to Yahoo. No company's name is printed, no symbol and no code, and
+  nothing else of an answer: never a title, a sentence, a header's value, a cookie, a crumb, a server's date, an address
+  from an answer or an error's message. Its imports are `ix_terms` (the rules for `robots.txt`) and the two helper
+  files; `jobs/deno.lock` holds the packages `lib.ts` names (fflate, unpdf) since IDX-0f, so that Deno checks the probe
+  with the lock frozen.
 
 Since 21 Nov 2026 (the paper portfolio's second run of probes, `pf_*`) a probe reads a site's `robots.txt` before any
 page or file of it, does not ask a path that file holds (one exception, the owner's: since IDX-0e3 `ix_sox` asks its two
@@ -1002,7 +1282,7 @@ Nasdaq lists although a `robots.txt` that was read disallows them, as its entry 
 `jobs/probes/lib.ts`: a `robots.txt` that answers 404 or another 4xx, or with an HTML page in its place, is "no
 robots.txt read", never a file that allows, and the probe reads on, as RFC 9309 reads a 4xx; a file of directives is
 the site's rules whatever type it is served as; one that answers 5xx holds every path; one that answers 429 is asked
-once more; a Crawl-delay longer than the probe's own pace is kept, up to thirty seconds; the two probes above read
+once more; a Crawl-delay longer than the probe's own pace is kept, up to thirty seconds; the four probes above read
 theirs as their entries say). Whether a site whose
 `robots.txt` answers 401, 403 or 418 should be read at all is a question put to the owner: until it is answered a probe
 still reads such a site's pages and says so, and sends it no form (`pf_rates` holds its one POST there). The probes of
@@ -1260,7 +1540,13 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
   too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
+  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
+  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
+  answers at once with its print and its size and the average as "– (the name's daily bars could not be read)", SEND
+  is refused in the same words, and the read, once in, is the next look's on that instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
   does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
   and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
@@ -1269,7 +1555,25 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
   after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
   its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
-  One-minute bars for working orders are the next step's (P-2.4b), with the fills that read them.
+  **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
+  for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
+  as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,
+  no portfolio, no order. Its door never writes a minute that is held again, so the stored bar is the record whatever
+  the source says of that minute later. A plain UPDATE, DELETE or TRUNCATE of the table is refused to the API's roles,
+  to a superuser and to the table's owner, and so is a TRUNCATE of `pf_bars_daily` from this file on; the nightly
+  prune (`daily?job=prune`, which says nothing of it in its own line) removes a row once its own minute is more than
+  30 days old. The walls do not stop the table's owner, who can disable a trigger and then remove rows or truncate
+  either bars table, as on any table, nor a superuser who sets the prune's own setting by hand, who can then remove
+  the rows over 30 days old. **Its reader** (`_shared/pfbars.ts`
+  `minuteReader`, with the rules in `_shared/pf/minute.ts`) reads the one name it is handed with the same chart reader:
+  the day so far (`range=1d&interval=1m`, one request), and for the five sessions before a session one request shape,
+  seven-day windows by their two ends (one, or two where one does not reach the oldest; none once each of the five is
+  held). It stores a bar only once it is complete: a later bar of the name is in the same read, or the read was made
+  after the session's end plus the name's declared delay (PM A's ruling of 30 Nov 2026; the delay is handed to it, and
+  the server does not read it yet); where the delay is not known only a later bar completes one. The read's bar in progress is
+  never stored. The minute reader keeps nothing between runs: what it read is in the table. Nothing calls it yet, so
+  the server asks the source nothing more for it; which names it reads (those with a working order) and how often
+  are the fills' step's. Nothing fills yet.
 - **Orders** (P-2.2, 24 Nov 2026; the routes `pf_order`, `pf_orders` and `pf_order_cancel`; the migration
   `20261124000002_pf_orders.sql`). SEND, the ticket's only filled button, places a paper order: the server sizes it
   again by the same rules on the print it reads at that moment (one more request to Yahoo Finance's quote), refuses in

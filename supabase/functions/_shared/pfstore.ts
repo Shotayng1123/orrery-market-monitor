@@ -6,7 +6,7 @@ import type { BookFull, BookRow, ConsentState, OrderEvent, OrderRow, PfStore } f
 import { StoreRefusal } from "./pf/types.ts";
 import { refusalStatus } from "./pf/words.ts";
 import type { DayBar } from "./pf/adtv.ts";
-import type { BarsDb } from "./pfbars.ts";
+import type { BarsDb, MinBarsDb, StoredMinBar } from "./pfbars.ts";
 
 /** The database client's call of a function, as far as this file uses it (supabase-js's `rpc`, or a stand-in). */
 export type Rpc = (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>;
@@ -47,5 +47,21 @@ export function sqlBars(rpc: Rpc): BarsDb {
   return {
     get: async (symbol, from) => { const r = await call<{ last: string | null; rows: Array<{ d: string; v: number | string | null; at: string }> } | null>("pf_daybars_get", { p_symbol: symbol, p_from: from }); return { last: r?.last ?? null, rows: (r?.rows ?? []).map((b): DayBar => ({ d: b.d, v: b.v == null ? null : Number(b.v), at: b.at })) }; },
     put: (symbol, source, rows) => call<number>("pf_daybars_put", { p_symbol: symbol, p_source: source, p_rows: rows }),
+  };
+}
+
+/** The stored one-minute bars (P-2.4b; supabase/migrations/20261130000002_pf_bars_1m.sql): the database's three
+ *  functions. Two answer for the one name they are asked for and list no other; the third removes the bars whose own
+ *  minute is more than 30 days old and hands nothing back, not even a count. Market data only: no account goes in or
+ *  comes out. A failure is said in this file's own words: the database's message stays here. */
+export const MINBARS_UNREACHED = "the one-minute bars' store could not be reached";
+export function sqlMinBars(rpc: Rpc): MinBarsDb {
+  async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> { const { data, error } = await rpc(fn, args); if (error) throw new Error(MINBARS_UNREACHED); return data as T; }
+  const num = (x: number | string | null | undefined): number | null => (x == null ? null : Number(x));
+  return {
+    put: async (symbol, source, readAt, rows) => ((await call<Array<number | string> | null>("pf_minbars_put", { p_symbol: symbol, p_source: source, p_read_at: readAt, p_rows: rows })) ?? []).map(Number),
+    get: async (symbol, from, to) => ((await call<Array<{ t: number | string; o: number | string | null; h: number | string | null; l: number | string | null; c: number | string | null; v: number | string | null; source: string; at: string }> | null>("pf_minbars_get", { p_symbol: symbol, p_from: from, p_to: to })) ?? [])
+      .map((b): StoredMinBar => ({ t: Number(b.t), o: num(b.o), h: num(b.h), l: num(b.l), c: num(b.c), v: num(b.v), source: b.source, at: b.at })),
+    prune: async () => { await call<null>("pf_minbars_prune", {}); },
   };
 }
