@@ -163,7 +163,9 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const list = /^export const FIXED: readonly Fixed\[\] = \[$([\s\S]*?)^\];$/m.exec(src)?.[1] ?? "";
   const fixed = [...list.matchAll(/\bF\("([^"]+)", "[a-z]+"\)/g)].map((m) => m[1]), entries = (list.match(/\bF\(/g) ?? []).length;
   const budget = /^export const BUDGET = (\d+);$/m.exec(src)?.[1] ?? "", ticker = /^export const TICKER = \/(.+)\/;$/m.exec(src)?.[1] ?? "";
-  const from = flat.indexOf("- `ix_sox` (IDX-0e2"), to = flat.indexOf("Since 21 Nov 2026 (the paper portfolio's second run of probes", from), entry = from >= 0 && to > from ? flat.slice(from, to) : "";
+  // (since IDX-0f the entries of ix_giw and ix_twse follow ix_sox's: its entry ends where theirs begin, and `to` is
+  // still the paragraph on robots.txt after the list)
+  const from = flat.indexOf("- `ix_sox` (IDX-0e2"), to = flat.indexOf("Since 21 Nov 2026 (the paper portfolio's second run of probes", from), next = flat.indexOf("- `ix_giw` (IDX-0f", from), entry = from >= 0 && to > from ? flat.slice(from, next > from && next < to ? next : to) : "";
   const order = /It asks these (\d+) addresses, all https, in this order: (.*?)\. Its `robots\.txt` comes first/.exec(entry), said: string[] = [];
   let host = "";
   for (const [, t] of (order?.[2] ?? "").matchAll(/`([^`]+)`/g)) { if (t.startsWith("/")) said.push(`https://${host}${t}`); else host = t; }
@@ -183,6 +185,55 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   ck(`IDX-0e3: the README's entry for ix_sox gives the owner's release as the file has it (OWNER_RELEASED_DESPITE_ROBOTS = ${value || "–"}), of 24 Nov 2026, about 13:30 UTC, and the two lines its log prints ("${perList || "–"}"; "${release || "–"}"); the paragraph on robots.txt names the exception${value === "true" ? "" : " only while it is true"}`,
     value !== "" && entry.includes(`\`OWNER_RELEASED_DESPITE_ROBOTS = ${value}\``) && /24 Nov 2026, about 13:30 UTC/.test(entry) && release !== "" && entry.includes(`"${release}"`) && perList !== "" && entry.includes(`"${perList}"`) && excepted === (value === "true"),
     { value, release, perList, excepted });
+}
+
+{
+  // IDX-0f (30 Nov 2026): the README's entries for ix_giw and ix_twse, held to jobs/probes/ix_giw.ts and
+  // jobs/probes/ix_twse.ts as the entries above are held to theirs (the files read as text): the addresses each asks, in
+  // its order, its budgets, the forms and the most of what it prints, its own lists, the owner's release, and the
+  // number of worlds sim/logic.test.ts runs each in ([AV], [AW]: the number each section's own check holds)
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), read = (p: string): string => { try { return readText(new URL(p, import.meta.url), "utf8"); } catch { return ""; } };
+  const giw = read("../jobs/probes/ix_giw.ts"), twse = read("../jobs/probes/ix_twse.ts"), logic = read("./logic.test.ts"), lib = read("../jobs/probes/lib.ts"), lock = read("../jobs/deno.lock");
+  const fixedOf = (src: string): { fixed: string[]; entries: number } => { const list = /^export const FIXED: readonly Fixed\[\] = \[$([\s\S]*?)^\];$/m.exec(src)?.[1] ?? ""; return { fixed: [...list.matchAll(/\bF\("([^"]+)", "[a-z]+"\)/g)].map((m) => m[1]), entries: (list.match(/\bF\(/g) ?? []).length }; };
+  const num = (src: string, name: string): string => new RegExp(`\\b${name} = (\\d+)[,;]`).exec(src)?.[1] ?? "", re = (src: string, name: string): string => new RegExp(`^export const ${name} = /(.+)/u?;$`, "m").exec(src)?.[1] ?? "";
+  const saidOf = (entry: string): { n: string; said: string[] } => {
+    const order = /It asks these (\d+) addresses, all https, in this order: (.*?)\. Its `robots\.txt` comes first/.exec(entry), said: string[] = [];
+    let host = "";
+    for (const [, t] of (order?.[2] ?? "").matchAll(/`([^`]+)`/g)) { if (t.startsWith("/")) said.push(`https://${host}${t}`); else host = t; }
+    return { n: order?.[1] ?? "", said };
+  };
+  const words = ["twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"], units = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
+  const word = (n: number): string => (n >= 20 && n < 100 ? `${words[Math.floor(n / 10) - 2]}${n % 10 ? `-${units[n % 10]}` : ""}` : String(n));
+  const worlds = (tag: string, counter: string): number => Number(new RegExp(`ck\\(\`\\[${tag}\\] ran the probe in \\$\\{${counter}\\} worlds \\(the README says ([a-z-]+)\\)\`, ${counter} === (\\d+),`).exec(logic)?.[2] ?? NaN);
+  const since = flat.indexOf("Since 21 Nov 2026 (the paper portfolio's second run of probes"), gFrom = flat.indexOf("- `ix_giw` (IDX-0f"), tFrom = flat.indexOf("- `ix_twse` (IDX-0f", gFrom);
+  const gEntry = gFrom >= 0 && tFrom > gFrom ? flat.slice(gFrom, tFrom) : "", tEntry = tFrom >= 0 && since > tFrom ? flat.slice(tFrom, since) : "";
+
+  const g = fixedOf(giw), gSaid = saidOf(gEntry), gBudget = num(giw, "export const BUDGET"), gPages = g.fixed.filter((u) => !u.endsWith("/robots.txt")).length;
+  const ticker = re(giw, "TICKER"), members = num(giw, "export const MEMBERS_MIN"), symbols = num(giw, "export const SYMBOLS_MAX"), login = [...(/^export const LOGIN: [^\n]*\n([\s\S]*?)^\];$/m.exec(giw)?.[1] ?? "").matchAll(/\{ w: "([^"]+)", re: /g)].map((m) => m[1]);
+  const gWorlds = worlds("AV", "gWorlds");
+  ck(`IDX-0f: the README's entry for ix_giw names the ${g.fixed.length} addresses of FIXED in jobs/probes/ix_giw.ts in its order ("these ${gSaid.n || "–"} addresses", ${gSaid.said.length} named), its budget, BUDGET = ${gBudget || "–"}, the ${gPages} pages a run reads at most, the form of a ticker it prints (TICKER = /${ticker || "–"}/), the ${members || "–"} symbols that make a list, the ${symbols || "–"} it prints at most, its ${login.length} login words in the file's order, and the owner's release of 24 Nov 2026; and the README says the logic checks run it in ${word(gWorlds)} worlds, as [AV] holds (${gWorlds})`,
+    g.fixed.length > 0 && g.fixed.length === g.entries && g.fixed.every((u) => u.startsWith("https://")) && JSON.stringify(gSaid.said) === JSON.stringify(g.fixed) && Number(gSaid.n) === g.fixed.length
+      && gBudget !== "" && new RegExp(`\\bAt most ${gBudget} requests: an address that answered 429\\b`).test(gEntry) && gEntry.includes(`then the requests made out of ${gBudget}.`) && gPages === 3 && gEntry.includes(`at most ${gPages} page reads`) && gEntry.includes(`so a run reads ${gPages} pages at most`)
+      && ticker !== "" && gEntry.includes(`\`${ticker}\``) && members !== "" && gEntry.includes(`SOX's list found (${members} or more symbols`) && gEntry.includes(`a column of ${members} or more numbers`) && symbols !== "" && gEntry.includes(`the symbols themselves (${symbols} at most;`)
+      && login.length === 8 && gEntry.includes(`(log in, ${login.slice(1).join(", ")})`) && login[0] === "log in" && /released by the owner on 24 Nov 2026/.test(gEntry) && /personal use/.test(gEntry) && /no account is created/.test(gEntry) && /There is no release despite `robots\.txt` for this probe/.test(gEntry)
+      && Number.isFinite(gWorlds) && flat.includes(`section [AV], since IDX-0f, 30 Nov 2026: \`ix_giw\` run offline in ${word(gWorlds)} worlds`), { fixed: g.fixed, said: gSaid.said, gBudget, gPages, ticker, members, symbols, login, gWorlds });
+
+  const t = fixedOf(twse), tSaid = saidOf(tEntry), tBudget = num(twse, "export const BUDGET"), yBudget = num(twse, "export const YAHOO_BUDGET"), key = /^export const DATASET_KEY = "([^"]+)";$/m.exec(twse)?.[1] ?? "";
+  const counts = /^export const QUOTE_N = (\d+), SPARK_N = (\d+), CLOSES_MIN = (\d+);$/m.exec(twse), pathKey = re(twse, "PATH_KEY"), keyName = re(twse, "KEY_NAME"), pathsMax = num(twse, "export const PATHS_MAX"), keysMax = num(twse, "export const KEYS_MAX"), rowsMax = num(twse, "export const ROWS_MAX"), firstName = /^export const CODE_NAMES: readonly string\[\] = \["([^"]+)"/m.exec(twse)?.[1] ?? "";
+  const tWorlds = worlds("AW", "tWorlds"), named = [...lib.matchAll(/import\("(npm:[^"]+)"\)/g)].map((m) => m[1]), locked = named.filter((s) => lock.includes(`"${/@[^@]*$/.test(s.slice(4)) ? s : `${s}@*`}": `));
+  ck(`IDX-0f: the README's entry for ix_twse names the ${t.fixed.length} addresses of FIXED in jobs/probes/ix_twse.ts in its order ("these ${tSaid.n || "–"} addresses", ${tSaid.said.length} named), its budgets, BUDGET = ${tBudget || "–"} and YAHOO_BUDGET = ${yBudget || "–"}, the dataset's key (${key || "–"}), what Yahoo is asked (${counts?.slice(1).join(", ") ?? "–"}) and through which helpers, the forms of a path key and a key name it prints and the most of each (${pathsMax || "–"}, ${keysMax || "–"}), the most rows it reads (${rowsMax || "–"}), the first name of the company code's key (${firstName || "–"}), and the owner's release of 24 Nov 2026; jobs/deno.lock holds the ${named.length} packages lib.ts names (${locked.length}); and the README says the logic checks run it in ${word(tWorlds)} worlds, as [AW] holds (${tWorlds})`,
+    t.fixed.length > 0 && t.fixed.length === t.entries && t.fixed.every((u) => u.startsWith("https://")) && JSON.stringify(tSaid.said) === JSON.stringify(t.fixed) && Number(tSaid.n) === t.fixed.length
+      && tBudget !== "" && yBudget !== "" && new RegExp(`\\bAt most ${tBudget} requests to TWSE: an address that answered 429\\b`).test(tEntry) && tEntry.includes(`At most ${yBudget} requests to Yahoo:`) && tEntry.includes(`makes no request once ${yBudget} are made`) && tEntry.includes(`then the requests made out of ${tBudget} to TWSE and out of ${yBudget} to Yahoo.`)
+      && key !== "" && tEntry.includes(`hold exactly the key \`${key}\``) && t.fixed[2] === `https://openapi.twse.com.tw/v1${key}` && !!counts && tEntry.includes(`one quote of the first ${counts[1]} four-digit codes, each as \`<code>.TW\``) && tEntry.includes(`spark of the first ${counts[2]} of them`) && tEntry.includes(`how many have ${counts[3]} closes or more`)
+      && pathKey !== "" && tEntry.includes(`(\`${pathKey}\`, ${pathsMax} at most;`) && keyName !== "" && tEntry.includes(`(\`${keyName}\`: letters, digits, CJK and underscores; ${keysMax} keys at most;`) && firstName !== "" && tEntry.includes(`by its name, ${firstName} first`) && rowsMax !== "" && tEntry.includes(`its rows (${Number(rowsMax).toLocaleString("en-US")} at most are read)`)
+      && /^import \{ yahooSession \} from "\.\/lib\.ts";$/m.test(twse) && /^import \{ num, quotes, sparkOf, yget \} from "\.\/yahoo_lib\.ts";$/m.test(twse) && tEntry.includes("(`yahooSession` of `jobs/probes/lib.ts`; `quotes`, `yget` and `sparkOf` of `jobs/probes/yahoo_lib.ts`)")
+      && /released by the owner on 24 Nov 2026/.test(tEntry) && /credited and marked STAND-IN/.test(tEntry) && /there is no release despite `robots\.txt` for this probe/.test(tEntry) && named.length === 3 && locked.length === named.length && /`jobs\/deno\.lock` holds the packages `lib\.ts` names \(fflate, unpdf\) since IDX-0f/.test(tEntry)
+      && Number.isFinite(tWorlds) && flat.includes(`section [AW], since IDX-0f: \`ix_twse\` run offline in ${word(tWorlds)} worlds`), { fixed: t.fixed, said: tSaid.said, tBudget, yBudget, key, counts: counts?.slice(1), pathKey, keyName, pathsMax, keysMax, rowsMax, firstName, named, locked, tWorlds });
+
+  // the list's first line counts its entries, and the paragraph on robots.txt after it names as many
+  const entriesSaid = (flat.slice(flat.indexOf("Four probes ask a fixed list of addresses"), since).match(/(?:^| )- `ix_[a-z]+` \(IDX-0/g) ?? []).length;
+  ck(`IDX-0f: the README's list of the probes that ask a fixed list says "Four probes" and holds ${entriesSaid} entries, and the paragraph on robots.txt after it says "the four probes above read theirs as their entries say"`,
+    flat.includes("Four probes ask a fixed list of addresses and nothing else") && entriesSaid === 4 && flat.slice(since, since + 1400).includes("the four probes above read theirs as their entries say"), { entriesSaid });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

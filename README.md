@@ -653,7 +653,41 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   of the sentinels planted in `robots.txt`, headers, cookies, redirect targets, error messages and every field of the
   JSON, no date of the server's and no word but its own, a number or a ticker the world served; with its shape check
   held to `fetchNasdaq100`'s own read in 17 answers, its ticker form in 12 values, and the file itself: one import,
-  `ix_terms`' rules for `robots.txt`, no address but its three and the two header values).
+  `ix_terms`' rules for `robots.txt`, no address but its three and the two header values), and SOX's members from
+  Nasdaq's index site (section [AV], since IDX-0f, 30 Nov 2026: `ix_giw` run offline in twenty-six worlds: no
+  `robots.txt` (404) and the list with its weights on the Weighting page; every page a login page; every page
+  redirecting to a login on the same host or on another (not followed: each page asked once); every page answering 403
+  or 404, and a 401 among them; pages with no table of the list; the list on the Breakdown page alone, without weights;
+  27 symbols, and weights given as fractions; no answer, an answer that is not HTML and a page over the size read; a
+  page answering 429 (asked again in the budget's one place more, then none left, and not where the site asks for a wait
+  given as a date); a `robots.txt` answering twelve ways (allowing; disallowing every page, the Weighting page alone, or
+  for Mozilla alone; a Crawl-delay of 45 s; an HTML page in its place; a redirect to itself and to another host; 403;
+  429 twice; 500; no answer), where a page the file disallows or a file not read leaves the pages unasked, since this
+  probe has no release despite `robots.txt`; a Crawl-delay of 7 s; and a column of 70 symbols, 60 printed. In each the
+  requests are its four addresses in its order and nothing else, 5 at most, each a GET with redirect `manual`, no body
+  and no cookie, with the Monitor's User-Agent, 3 s apart, and the log names none of the sentinels planted in
+  `robots.txt`, headers, cookies, redirect targets, error messages and a page's title, headings, sentences, links,
+  scripts, comments, fields and cells that are no ticker, no date of the server's and no word but its own, a number or a
+  ticker the world served; with the summary's three lines in each, the page reader held alone in 7 pages and 11 values
+  of a cell, five pages of about 2 MB made to stall a reader read in time in proportion to their length, and the file itself:
+  one import, no address but its four), and TAIEX's stand-in list from TWSE's open API (section [AW], since IDX-0f:
+  `ix_twse` run offline in twenty-eight worlds: no `robots.txt` (404), the dataset's key in `swagger.json`, 1,050 rows
+  with TWSE's Chinese keys and Yahoo answering; a `robots.txt` allowing, disallowing `/v1/` or the dataset alone,
+  answering 500, 429 twice or a redirect to another host; a `swagger.json` without the dataset's key, with it under
+  another base, with OpenAPI 3's servers or no base, as an HTML page, without paths, redirecting and not answering, the
+  dataset asked only in the worlds where the key is there under no other base; a 429 asked again inside the budget of
+  4; a dataset that is no list, an HTML page, a redirect, a 403, an empty list, rows with no company code, and 12 rows
+  whose code is found by its values; Yahoo answering the quote 429 twice, 429 on the quote and then on the spark (the
+  retry that would be a sixth request is not made), redirecting the quote (not followed) and giving no crumb; and a
+  `swagger.json` of 450 path keys, 400 printed. In each the requests are its three addresses in its order, 4 at most,
+  each a GET with redirect `manual` and the Monitor's User-Agent, 3 s apart, then, only where the dataset was read with
+  a four-digit code, Yahoo's through the probe helpers, 5 at most, each one of the helpers' four addresses with
+  redirect `manual`; and the log names none of the sentinels planted in `robots.txt`, headers, cookies, redirect
+  targets, error messages, `swagger.json`'s titles, descriptions and odd path keys, the dataset's names, addresses,
+  websites and odd key names, and Yahoo's cookie, crumb and names, no date of the server's, no symbol and no code, and
+  no word but its own, a number, or a path key or key name the world served in a form the probe prints; nothing of the
+  helpers' own lines reaches the console, and `fetch` and the console are the caller's again after each run; with the
+  two readers held alone and the file itself: three imports, no address but its three and the four the helpers ask).
   `cd jobs && npx tsx ../sim/logic.test.ts`.
   The same command checks the file itself, in its last two sections. GitHub installs `jobs/` alone before it runs the
   logic checks (`logic-tests`, and `deploy-server` before a deploy), so nothing the file imports, directly or through
@@ -690,7 +724,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   pages; and since IDX-0e2 the entry of `ix_sox` to `jobs/probes/ix_sox.ts`: its three addresses in its order, its
   budget, the form of a ticker it prints and the owner's release; since IDX-0e3 also the owner's release of its two lists
   despite `robots.txt` (the switch's value, the two lines its log prints) and the one exception it makes to the
-  paragraph on `robots.txt` below. These run in `logic-tests` only, which runs on a change to either README as well.
+  paragraph on `robots.txt` below; and since IDX-0f (30 Nov 2026) the entries of `ix_giw` and `ix_twse` to their
+  files: the addresses each asks, in its order, its budgets, the forms of what it prints (a ticker, a path key, a key
+  name), its login words, the most it prints, the dataset's key, what Yahoo is asked, the owner's release, and the
+  number of worlds the logic checks run each in. These run in `logic-tests` only, which runs on a change to either README as well.
   `cd jobs && npx tsx ../sim/readme.test.ts`.
 - **Database checks** (`sim/sql`): the rules that live in database functions (the limits on verification emails;
   the queue for the reasons of big moves; the request for the second path),
@@ -849,7 +886,8 @@ name: the input `sec_user_agent` = true gives the probe's own step, and no other
 contact the SEC asks automated readers to declare), which a probe of sec.gov (`pf_sec`) sends only as its User-Agent
 and never prints.
 
-Two probes ask a fixed list of addresses and nothing else (since 24 Nov 2026):
+Four probes ask a fixed list of addresses and nothing else (the first two since 24 Nov 2026, the last two since
+IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as its entry says):
 
 - `ix_terms` (IDX-0e; run with runtime `deno`): the terms of the index candidates, read before any list of SOX or
   TAIEX is built. It asks these 13 addresses, all https, in this order: `www.nasdaq.com` `/robots.txt` and `/legal`;
@@ -932,6 +970,70 @@ Two probes ask a fixed list of addresses and nothing else (since 24 Nov 2026):
   out of 4. Nothing else of an answer is printed: never a header's value, a cookie, a server's date, a company's name, a
   sector, a cap, another column's name or value, an address from an answer or an error's message. Its one import is
   from `ix_terms`: the rules for `robots.txt` and the helpers that read an answer, none of which prints anything.
+- `ix_giw` (IDX-0f; run with runtime `deno`): SOX's members from Nasdaq's index site, Global Index Watch, released by the
+  owner on 24 Nov 2026 after `ix_sox`' run found no SOX list on Nasdaq's list endpoint: the site may be read for SOX's
+  members for personal use, at most 3 page reads; where the list needs a login or is not there the reading stops, and no
+  account is created; the log's first lines state that release. It asks these 4 addresses, all https, in this order:
+  `indexes.nasdaqomx.com` `/robots.txt`, `/Index/Weighting/SOX`, `/Index/Overview/SOX` and `/Index/Breakdown/SOX`. Its
+  `robots.txt` comes first, read by `ix_terms`' rules (above), for every reader and for each product the Monitor's
+  User-Agent names, which it sends. There is no release despite `robots.txt` for this probe: a page the file disallows
+  is not asked, nor any page when the file was not read or asks for more than 30 s between requests. The requests are
+  3 s apart, or the file's Crawl-delay where that is longer, each a GET with redirect `manual`: no redirect is followed
+  (the log says only that the answer redirected, to the same host or to another), no cookie is sent, no form is
+  submitted, no link of a page is read, and no export or download address is built. At most 5 requests: an address that
+  answered 429 is asked once more, after 10 s, only where the site asked for no longer wait, and the `robots.txt` again
+  where it redirected to itself, each only where the budget keeps a place for every address still to come; so a run
+  reads 3 pages at most. A page that answered 200 as HTML is read, and the log gives its status, type and bytes, the
+  characters of its visible text, the login words of the probe's own list that it holds, each once with its count (log
+  in, login, sign in, sign-in, subscribe, subscription, register, password), whether it has a password field, the number
+  of its tables and, of the table with the most cells of a ticker's form (`^[A-Z][A-Z0-9.]{0,6}$`, in data cells, in the
+  column that has the most): its rows, those cells, the symbols themselves (60 at most; any other value of that column
+  is counted, not printed), whether a column of numbers with a decimal point or a % exists, with the cells and the sum
+  to two places of the one that sums nearest 100 (a weight column sums to about 100), and whether a date-shaped token
+  (digits and separators) stands within 40 characters after "as of", "trade date" or "date", or in a field named for a
+  date. Then a summary of three lines: SOX's list found (28 or more symbols in one column of one table), yes or no;
+  behind a login, yes (no list was read, and a page holds a login word or a password field, or answered 401: a page
+  that only links to a login reads the same), no (the list was read, or the three pages were read and hold neither) or
+  unknown (a redirect is not followed, and a refusal says nothing of a login); weights, yes where the list's page has a
+  column of 28 or more numbers that sums to about 100, or to about 1; and then the requests made out of 5. Nothing else
+  of an answer is printed: never a title, a sentence, a header's value, a link or an address from an answer, a cookie, a
+  server's date, a company's name, a cell that is no ticker or an error's message. Its one import is from `ix_terms`.
+- `ix_twse` (IDX-0f; run with runtime `deno`): TAIEX's stand-in list from TWSE's open API, released by the owner on
+  24 Nov 2026 ("Go ahead on the search evidence"): TWSE's listed-companies data may be read from its open API, credited
+  and marked STAND-IN, although the licence page (`data.gov.tw`) could not be read and `swagger.json` names no licence;
+  the log's first lines state that release. It asks these 3 addresses, all https, in this order: `openapi.twse.com.tw`
+  `/robots.txt`, `/v1/swagger.json` and `/v1/opendata/t187ap03_L`. Its `robots.txt` comes first, read by `ix_terms`'
+  rules (above), for every reader and for each product the Monitor's User-Agent names, which it sends; there is no
+  release despite `robots.txt` for this probe. The dataset (TWSE's listed companies; its path comes from third-party
+  code) is asked only when `swagger.json`'s paths hold exactly the key `/opendata/t187ap03_L` and the description gives
+  no other base than `/v1`: else the log says "not in swagger", with the count of path keys that contain "t187ap03".
+  The requests are 3 s apart, or the file's Crawl-delay where that is longer (one over 30 s holds both), each a GET
+  with redirect `manual`: no redirect is followed and no address is built. At most 4 requests to TWSE: an address that
+  answered 429 is asked once more, after 10 s, only where the site asked for no longer wait, and the `robots.txt` again
+  where it redirected to itself, each only where the budget keeps a place for every address still to come. Then, only
+  when the dataset was read and holds a four-digit code, Yahoo Finance (unofficial) is asked through the probe helpers
+  alone (`yahooSession` of `jobs/probes/lib.ts`; `quotes`, `yget` and `sparkOf` of `jobs/probes/yahoo_lib.ts`), at their
+  own pace: the session (2 requests), one quote of the first 100 four-digit codes, each as `<code>.TW`, and one 5-year
+  daily spark of the first 20 of them. At most 5 requests to Yahoo: while the helpers run, `fetch` is the probe's own
+  gate, which lets through those four addresses alone, each with redirect `manual`, counts the 429s and makes no
+  request once 5 are made (so a redirect is never followed, and the helpers' retry of a second 429 may go unasked); and
+  the console is silent, since the helpers print an address, a content type and the first characters of an answer that
+  is not JSON. The session's cookie and crumb are never printed. The log gives for `swagger.json` its status, type and
+  bytes, the count of its path keys, the keys that are plain paths (`^\/[A-Za-z0-9_/.-]{1,80}$`, 400 at most; the others
+  are counted) and whether its base is `/v1`; for the dataset its status, type and bytes, whether it is a JSON list, its
+  rows (20,000 at most are read), the first row's key names (`^[\p{L}\p{N}_]{1,40}$`: letters, digits, CJK and underscores; 80 keys at most; the
+  others are counted), for each key how many rows carry a value, the company code's key (by its name, 公司代號 first,
+  else the key whose values are four digits in the most rows) with the rows whose code is four digits, of another shape
+  or empty, the distinct values with their counts of every key whose values are all one or two digits (industry
+  codes), and the least and the greatest value of every key whose values are all 7 or 8 digits and each a date (ROC or
+  Gregorian; a key of such digits that are not all dates is counted, not printed); for Yahoo whether the session was
+  received, whether the quote answered, the symbols it returned, how many carry a price and how many a market cap above
+  zero, whether the spark answered, the symbols it returned and how many have 64 closes or more, and the 429s; and then
+  the requests made out of 4 to TWSE and out of 5 to Yahoo. No company's name is printed, no symbol and no code, and
+  nothing else of an answer: never a title, a sentence, a header's value, a cookie, a crumb, a server's date, an address
+  from an answer or an error's message. Its imports are `ix_terms` (the rules for `robots.txt`) and the two helper
+  files; `jobs/deno.lock` holds the packages `lib.ts` names (fflate, unpdf) since IDX-0f, so that Deno checks the probe
+  with the lock frozen.
 
 Since 21 Nov 2026 (the paper portfolio's second run of probes, `pf_*`) a probe reads a site's `robots.txt` before any
 page or file of it, does not ask a path that file holds (one exception, the owner's: since IDX-0e3 `ix_sox` asks its two
@@ -939,7 +1041,7 @@ Nasdaq lists although a `robots.txt` that was read disallows them, as its entry 
 `jobs/probes/lib.ts`: a `robots.txt` that answers 404 or another 4xx, or with an HTML page in its place, is "no
 robots.txt read", never a file that allows, and the probe reads on, as RFC 9309 reads a 4xx; a file of directives is
 the site's rules whatever type it is served as; one that answers 5xx holds every path; one that answers 429 is asked
-once more; a Crawl-delay longer than the probe's own pace is kept, up to thirty seconds; the two probes above read
+once more; a Crawl-delay longer than the probe's own pace is kept, up to thirty seconds; the four probes above read
 theirs as their entries say). Whether a site whose
 `robots.txt` answers 401, 403 or 418 should be read at all is a question put to the owner: until it is answered a probe
 still reads such a site's pages and says so, and sends it no form (`pf_rates` holds its one POST there). The probes of
