@@ -8,7 +8,7 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
-import { readFileSync as readText } from "node:fs";
+import { readdirSync, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 
@@ -389,8 +389,8 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   const named = ["`daily:stats`", "`daily:flow`", "`daily:mflow`", "`daily:sectors`", "`stats-actions:*`", "`mflow-actions:*`"].filter((j) => !para.includes(j));
   const jobs = /case "sectors": detail = await sectorsJob\(/.test(daily) && /case "stats": [^\n]*computeIndexStats\(idx\)/.test(daily) && /case "mflow": [^\n]*computeMoneyFlow\(idx\)/.test(daily) && /case "flow": [^\n]*refreshQuotes\(idx\)/.test(daily) && /logRun\(`daily:\$\{job\}`, true, detail, t0\)/.test(daily)
     && /let job = `stats-actions:\$\{idx\}`;[\s\S]*await logRun\(job, true, detail, t0\);[\s\S]*job = `mflow-actions:\$\{idx\}`;[\s\S]*await logRun\(job, true, d2, t0\);/.test(deno) && /computeIndexStats\(j\.idx as IndexId\) : await refreshQuotes\(j\.idx as IndexId\)/.test(relay);
-  const said = para.includes('ends with the count, ", Yahoo 429s 0"') && para.includes('in fixed words in place of the error, "quotes: Yahoo answered 429 (1)"') && para.includes("a run that fails otherwise keeps its error, as before")
-    && para.includes('a list that fails prints "‹list›: failed", and the message goes to `job_runs`, which is not public');
+  const said = para.includes('ends with the count, ", Yahoo 429s 0"') && para.includes('in fixed words in place of the error, "quotes: Yahoo answered 429 (1)"') && para.includes("any other failure keeps its own error, as before")
+    && para.includes('a list that fails prints "‹list›: failed", and the message goes to `job_runs`, which the public key cannot read');
   const prints = /console\.error\(`\$\{idx\}: failed`\);/.test(deno) && /logRun\(job, false, msg, t0\);/.test(deno);
   ck(`README: the list jobs' 429 count, the failure note and stats-topix's log are as the code writes them (templates ${tailTpl && failTpl}, quotes' note ${quotesNote}, other failures kept ${keeps}; jobs named and run so: ${named.length ? `missing ${named.join(", ")}` : "all"} ${jobs}; stats_deno ${prints})`,
     para.length > 0 && said && tailTpl && failTpl && quotesNote && keeps && named.length === 0 && jobs && prints, { para: para.slice(0, 120) });
@@ -400,6 +400,35 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   const code = /export interface Members \{ n: number; asOf: string \| null \}/.test(members) && /select\("symbol", \{ count: "exact", head: true \}\)\.eq\("idx", idx\)/.test(members) && /select\("as_of"\)\.eq\("idx", idx\)\.order\("as_of", \{ ascending: false \}\)\.limit\(1\)/.test(members)
     && /c\.count <= 0\) return null;/.test(members) && /shorts, rows, members \};/.test(api) && /alertNote = ", alerts failed";/.test(istats);
   ck(`supabase/README.md: index_stats' \`members\` and the alert scan's note are as the code sends and writes them (words ${field}, code ${code})`, field && code);
+  // the two verifiers of 30 Nov (19:10-19:40 UTC): four sentences that were false in a case each measured
+  // (1) fixed words only where a Yahoo read fails: every tallyFailure wraps a spark, quotes or profiles read, and any
+  // other throw (breadth_history's write, for one) reaches the daily frame, which logs the error's own message
+  const calls = (s: string) => (s.match(/tallyFailure\(/g) ?? []).length, wraps = (s: string) => (s.match(/\b(?:spark|quotes|profiles)\([^;\n]*?\)\.catch\(\(e\) => \{ throw tallyFailure\("(?:spark|quotes|profiles)", t, e\); \}\)/g) ?? []).length;
+  const onlyReads = calls(istats) === 2 && wraps(istats) === 2 && calls(daily) === 1 && wraps(daily) === 1 && /const msg = e instanceof Error \? e\.message : String\(e\);\s*await logRun\(`daily:\$\{job\}`, false, msg, t0\);/.test(daily);
+  const readSaid = para.includes('A run whose Yahoo read fails after Yahoo answered 429 in that run says so in fixed words in place of the error') && !para.includes("A run that fails after Yahoo answered 429");
+  ck(`README: fixed words only where a Yahoo read fails after a 429; a run that meets a 429 and then fails otherwise keeps its own error (words ${readSaid}, code ${onlyReads}: tallyFailure calls ${calls(istats)}+${calls(daily)}, on a read ${wraps(istats)}+${wraps(daily)})`, readSaid && onlyReads);
+  // (2) a run that stands down while the relay writes prices returns before the job: no Yahoo request, no count
+  const relayShared = src("supabase/functions/_shared/relay.ts");
+  const stands = /detail = `stood down: prices are coming through GitHub \(run \$\{relay\.run \?\? "\?"\}\); this job runs there`;\s*await logRun\(`daily:\$\{job\}`, true, detail, t0\);\s*return /.test(daily)
+    && /export const RELAY_JOBS: readonly RelayJob\[\] = \["flow", "mflow", "stats", "history"\];/.test(relayShared);
+  const standSaid = para.includes('A run of `daily:stats`, `daily:flow` or `daily:mflow` that stands down while the relay writes prices asks Yahoo nothing, and its detail ("stood down: …") carries no count')
+    && sup.includes("bar a run that stands down while the relay writes prices, which asks Yahoo nothing");
+  ck(`READMEs: a run that stands down while the relay writes carries no count (words ${standSaid}, code ${stands})`, standSaid && stands);
+  // (3) `n` is the rows held: the constituents job deletes the names that left only after its read and write went
+  // through; a failed read or write leaves the rows from before (the catch notes "ERR" and deletes nothing)
+  const keepsOld = /\.from\("constituents"\)\.upsert\(part, \{ onConflict: "idx,symbol" \}\); if \(error\) throw new Error\(error\.message\); \}[\s\S]{0,700}?if \(gone\.length\) await db\.from\("constituents"\)\.delete\(\)\.eq\("idx", name\)\.in\("symbol", gone\);[\s\S]{0,400}?\} catch \(e\) \{ parts\.push\(`\$\{name\} ERR/.test(daily);
+  const nSaid = !sup.includes("so `n` is today's list") && !members.includes("today's list")
+    && sup.includes("on a day the list's read or write fails, the rows from before stay (a write that stops part way leaves the rows it wrote beside them). So `n` counts the rows held, which need not be today's list, and `asOf` is the newest date among them");
+  ck(`supabase/README.md: \`members.n\` is the rows held, not today's list on a day the list's read fails (words ${nSaid}, code ${keepsOld})`, nSaid && keepsOld);
+  // (4) job_runs: the public key reads none of it (row-level security, no policy in any migration), but the live check
+  // prints the first 160 characters of a job's last failure in its public log on GitHub
+  const migs = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).map((f) => src(`supabase/migrations/${f}`)); } catch { return [] as string[]; } })();
+  const sealed = migs.length > 0 && /unnest\(array\[[^\]]*'job_runs'[^\]]*\]\) loop\s*execute format\('alter table %I enable row level security', t\);/.test(src("supabase/migrations/20261107000001_init.sql"))
+    && !migs.some((m) => /\bpolicy\b[^;]*\bjob_runs\b|\bjob_runs\b[^;]*disable row level security/i.test(m));
+  const liveCheck = /day = rs\.filter\(\(r\) => now - Date\.parse\(r\.at\) < 86400e3\), bad = day\.filter\(\(r\) => !r\.ok\);/.test(src("jobs/live_check.ts")) && /\$\{\(bad\[0\]\.detail \?\? ""\)\.slice\(0, 160\)\}/.test(src("jobs/live_check.ts"));
+  const pubSaid = !para.includes("which is not public")
+    && para.includes("The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last failure in the past 24 hours in its public log on GitHub, as before");
+  ck(`README: job_runs is closed to the public key, and the live check prints 160 characters of a job's last failure publicly (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
