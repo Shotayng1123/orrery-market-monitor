@@ -5895,6 +5895,119 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     }
   }
 
+  console.log("\n[BA] P-2.5 E2, the fill engine's second half (pure: supabase/functions/_shared/pf/fills.ts): k by A2 (v' = v × min(1, k) in the two per-bar terms; no k, no fill, in A2's own words), Tokyo's left-out bars by A3's five lines (off the stored bars; no clock constant for the first fill), a limit-locked Tokyo bar (the plan's l.1542–1544, _shared/rules/pricelimit.ts), and what is held and never filled (A8, gaps 3 and 5)");
+  {
+    type FB = { t: number; o: number | null; h: number | null; l: number | null; c: number | null; v: number | null };
+    type SB = FB & { readAt: string };
+    type KF = { k: number; days: string[]; daily: number; minutes: number } | { k: null; days: string[] | null; words: string };
+    type FO = { book: string; id: number; side: "buy" | "sell" | "short" | "cover"; qty: number; lot: number; rate?: number | null; accepted: string; cancelled?: string | null; held?: string | null; block?: string | null; unit?: string | null };
+    type FF = { book: string; id: number; t: number; session: string; qty: number; v: number; rate: number; kept: boolean; k: number; counted: number; days: string[] };
+    type FG = { adtv: number | null; sessions: number; k?: KF; prevClose?: number | null };
+    type FR = { fills: FF[]; held: Array<{ book: string; id: number; words: string }>; notWorked: Array<{ session: string; bars: number[]; words: string }>; notKnown: Array<{ book: string; id: number; words: string }> };
+    type FM = { SHORT_HELD: string; NO_FIGURE: string; NO_PREV_CLOSE: string; noKWords: (session: string, n: number) => string; kOf: (v: "TSE" | "NYSE", session: string, daily: Array<{ d: string; v: number | null }>, bars: SB[], delayMin: number | null, hol: pfCal.Holidays) => KF;
+      fillsOf: (r: { venue: "TSE" | "NYSE"; bars: FB[]; batch?: number[]; orders: FO[]; fills: FF[]; figures: Record<string, FG>; hol?: pfCal.Holidays }) => FR };
+    const FL0 = (await import(new URL("../supabase/functions/_shared/pf/fills.ts", import.meta.url).href).catch(() => null)) as FM | null, FL = typeof FL0?.kOf === "function" ? FL0 : null;   // E1's file alone: none of this half
+    const PA = (await import(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url).href)) as { ADTV_SHORT: string; sessionsBefore: (v: "TSE" | "NYSE", day: string, n: number, hol: pfCal.Holidays) => string[] | null };
+    ck("the fill engine's second half is there: kOf, the held sentence of a short, the words of no k and of no close before (fills.ts)", typeof FL?.kOf === "function" && typeof FL?.noKWords === "function" && typeof FL?.SHORT_HELD === "string" && typeof FL?.NO_PREV_CLOSE === "string");
+    const hol: pfCal.Holidays = { ...mockHolidays(Date.parse("2026-01-03T00:00:00Z")), through: "2027-12-31", since: "2026-01-01", early: { NYSE: srv.EARLY_CLOSES.NYSE ?? {} } } as pfCal.Holidays;
+    const sec = (iso: string) => Date.parse(iso) / 1000;
+    const jst = (d: string, hm: string, s = "00") => `${d}T${hm}:${s}+09:00`, ny = (d: string, hm: string, s = "00") => `${d}T${hm}:${s}-05:00`;
+    const hmT = (t: number) => new Date(t * 1000).toLocaleTimeString("en-GB", { timeZone: "Asia/Tokyo", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const hmN = (t: number) => new Date(t * 1000).toLocaleTimeString("en-GB", { timeZone: "America/New_York", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const span = (iso: (d: string, hm: string) => string, d: string, from: string, to: string, v = 10_000, p = 1000): FB[] => { const out: FB[] = []; for (let t = sec(iso(d, from)); t <= sec(iso(d, to)); t += 60) out.push({ t, o: p, h: p + 1, l: p - 1, c: p, v }); return out; };
+    const kOne: KF = { k: 1, days: [], daily: 1, minutes: 1 };
+    const figT = (o: Partial<FG> = {}): FG => ({ adtv: 1e9, sessions: 60, k: kOne, prevClose: 1000, ...o });
+    const empty: FR = { fills: [], held: [], notWorked: [], notKnown: [] };
+    const run = (venue: "TSE" | "NYSE", bars: FB[], orders: FO[], figures: Record<string, FG>, o: { fills?: FF[]; batch?: number[] } = {}): FR => (FL ? FL.fillsOf({ venue, bars, orders, figures, fills: o.fills ?? [], batch: o.batch, hol }) : empty);
+    const TUE = "2026-12-01", DAY_BEFORE = jst("2026-11-30", "15:00");
+    const order = (id: number, side: FO["side"] = "buy", more: Partial<FO> = {}): FO => ({ book: "b1", id, side, qty: 1e9, lot: 100, rate: 20, accepted: DAY_BEFORE, ...more });
+    const times = (r: FR, id = 1) => r.fills.filter((f) => f.id === id).map((f) => hmT(f.t));
+
+    // ---- k (A2): the five sessions' daily volume over their stored one-minute volume ----
+    {
+      const days = PA.sessionsBefore("NYSE", TUE, 5, hol) ?? [];
+      const dayEnd = (d: string) => new Date(Date.parse(ny(d, "16:00")) + 60 * 60e3).toISOString();   // a read an hour after the close: past the end plus any declared delay
+      const minutes = (perDay: number, readAt: (d: string) => string = dayEnd, skip = ""): SB[] => days.filter((d) => d !== skip).flatMap((d) => span(ny, d, "09:30", "09:39", perDay / 10).map((b) => ({ ...b, readAt: readAt(d) })));
+      const daily = (perDay: number) => days.map((d) => ({ d, v: perDay }));
+      const k02 = FL ? FL.kOf("NYSE", TUE, daily(2_000_000), minutes(10_000_000), 15, hol) : null, k1333 = FL ? FL.kOf("NYSE", TUE, daily(800_000), minutes(600_000), 15, hol) : null;
+      ck(`k of a made-up name whose five sessions' daily bars sum to 10.0m and minutes to 50.0m: ${k02?.k?.toFixed(3)} over ${k02?.days?.join(", ")}; daily 4.0m over minutes 3.0m: ${k1333?.k?.toFixed(3)}`,
+        !!FL && days.length === 5 && k02?.k === 0.2 && k02.days?.join() === days.join() && k02.daily === 10_000_000 && k02.minutes === 50_000_000 && k1333?.k != null && k1333.k.toFixed(3) === "1.333");
+      const bar = [{ t: sec(ny(TUE, "10:00")), o: 100, h: 101, l: 99, c: 100, v: 100_000 }], buy = [{ ...order(1), lot: 1, accepted: ny("2026-11-30", "15:00") }];
+      const at02 = run("NYSE", bar, buy, { [TUE]: { adtv: 1e9, sessions: 60, k: k02 ?? undefined } }), at1333 = run("NYSE", bar, buy, { [TUE]: { adtv: 1e9, sessions: 60, k: k1333 ?? undefined } });
+      ck(`v' = v × min(1, k) in the two per-bar terms: a bar of 100,000 counts ${at02.fills[0]?.counted} at k 0.200 and fills ${at02.fills[0]?.qty} at 20%; at k 1.333 it counts ${at1333.fills[0]?.counted} and fills ${at1333.fills[0]?.qty}; each fill keeps the bar's volume as fetched, k and its five dates`,
+        !!FL && at02.fills.length === 1 && at02.fills[0].counted === 20_000 && at02.fills[0].qty === 4_000 && at02.fills[0].v === 100_000 && at02.fills[0].k === 0.2 && at02.fills[0].days.join() === days.join() && at1333.fills[0]?.counted === 100_000 && at1333.fills[0]?.qty === 20_000);
+      const early = (d: string) => (d === days[2] ? ny(d, "15:30") : dayEnd(d));
+      const k4 = FL ? FL.kOf("NYSE", TUE, daily(2_000_000), minutes(10_000_000, early), 15, hol) : null, k4b = FL ? FL.kOf("NYSE", TUE, daily(2_000_000), minutes(10_000_000, dayEnd, days[4]), 15, hol) : null;
+      const words = FL?.noKWords(TUE, 4), none = run("NYSE", bar, buy, { [TUE]: { adtv: 1e9, sessions: 60, k: k4 ?? undefined } });
+      ck(`minute bars for 4 of 5 sessions (one session's read before its end plus the declared delay, or none held): no k, "${k4 && "words" in k4 ? k4.words : ""}"; no bar of the session fills and the reason is kept (${none.fills.length} fills, "${none.notWorked[0]?.words}")`,
+        !!FL && k4?.k === null && k4b?.k === null && "words" in k4 && k4.words === words && "words" in k4b! && k4b.words === words && words === "no per-bar factor for 1 Dec: one-minute bars of 4 of 5 sessions" && none.fills.length === 0 && none.notWorked[0]?.words === words);
+      const zero = FL ? FL.kOf("NYSE", TUE, daily(2_000_000), minutes(0), 15, hol) : null;
+      ck(`the minute sum zero while the daily is not: no k, in the same rule's words ("${zero && "words" in zero ? zero.words : ""}")`, !!FL && zero?.k === null && "words" in zero && zero.words === FL.noKWords(TUE, 5));
+      const kless = run("NYSE", bar, buy, { [TUE]: { adtv: 1e9, sessions: 60 } });
+      ck("a session's figure handed in with no k is not fixed (k is fixed with it: A2, point 2): no fill", !!FL && kless.fills.length === 0 && kless.notWorked[0]?.words === FL.NO_FIGURE);
+    }
+    // ---- Tokyo, an order that takes part (A3's five lines) ----
+    {
+      // a Tokyo day: the morning's bars from `first` (its first traded bar) to 11:30, the afternoon's from `pm` to 15:29
+      const dayT = (first: string, o: { zero900?: boolean; pm?: string; big?: number } = {}): FB[] => [
+        ...(o.zero900 ? [{ t: sec(jst(TUE, "09:00")), o: 1000, h: 1000, l: 1000, c: 1000, v: 0 }] : []),
+        ...span(jst, TUE, first, "11:30"), ...span(jst, TUE, o.pm ?? "12:30", "15:29"),
+      ].map((b) => (o.big && FL && leftOutOf(b, first, o.pm) ? { ...b, v: o.big } : b));
+      const leftOutOf = (b: FB, first: string, pm?: string) => { const x = hmT(b.t); return x <= first || x === "11:30" || x === "12:30" || x === (pm ?? "12:30") || x >= "15:25"; };
+      const firsts: Array<[string, boolean]> = [["09:01", true], ["09:05", false], ["09:06", false], ["09:09", false]];
+      const got = firsts.map(([f, z]) => times(run("TSE", dayT(f, { zero900: z }), [order(1)], { [TUE]: figT() }))[0]);
+      ck(`the first traded bar at 09:01 (after a 09:00 bar of volume 0), 09:05, 09:06, 09:09: the first fill is on the next bar with volume each time (${got.join(", ")})`, !!FL && got.join() === "09:02,09:06,09:07,09:10");
+      const plain = run("TSE", dayT("09:05"), [order(1)], { [TUE]: figT() }), zero = run("TSE", dayT("09:05", { zero900: true }), [order(1)], { [TUE]: figT() });
+      ck("a 09:00 bar of volume 0 changes nothing", !!FL && plain.fills.length > 0 && JSON.stringify(plain.fills) === JSON.stringify(zero.fills));
+      const o903 = run("TSE", dayT("09:05"), [order(1, "buy", { accepted: jst(TUE, "09:03", "20") })], { [TUE]: figT() });
+      ck(`an order accepted at 09:03 on a day whose first traded bar is 09:05 fills nothing on 09:05 (first fill ${times(o903)[0]})`, !!FL && times(o903)[0] === "09:06");
+      const day = times(plain);
+      ck(`11:29 fills, 11:30 and 12:30 never, 12:31 does (${["11:29", "11:30", "12:30", "12:31"].map((x) => `${x} ${day.includes(x) ? "fills" : "no"}`).join(", ")})`, !!FL && day.includes("11:29") && !day.includes("11:30") && !day.includes("12:30") && day.includes("12:31"));
+      const no1230 = times(run("TSE", dayT("09:05", { pm: "12:31" }), [order(1)], { [TUE]: figT() }));
+      ck(`a day with no 12:30 bar and a first afternoon bar at 12:31: the afternoon fills from the next (${no1230.find((x) => x >= "12:00")})`, !!FL && no1230.find((x) => x >= "12:00") === "12:32" && !no1230.includes("12:31"));
+      ck(`a bar stamped 15:25 or later never fills (the day's last fill ${day[day.length - 1]})`, !!FL && day[day.length - 1] === "15:24" && !day.some((x) => x >= "15:25"));
+      const big = run("TSE", dayT("09:05", { big: 50_000_000 }), [order(1), order(2, "buy", { rate: 15 })], { [TUE]: figT({ adtv: 400_000 }) }), small = run("TSE", dayT("09:05"), [order(1), order(2, "buy", { rate: 15 })], { [TUE]: figT({ adtv: 400_000 }) });
+      ck(`none of the left-out bars' volume is in any cap: their volume raised to 50.0m changes no fill (${big.fills.length} fills, ${big.fills.reduce((s, f) => s + f.qty, 0)} shares, the day's cap 80,000 binding)`, !!FL && big.fills.length > 0 && JSON.stringify(big.fills) === JSON.stringify(small.fills) && big.fills.reduce((s, f) => s + f.qty, 0) === 80_000);
+      const nyFirst = FL ? FL.fillsOf({ venue: "NYSE", bars: span(ny, TUE, "09:30", "09:35"), orders: [{ ...order(1), lot: 1, accepted: ny("2026-11-30", "15:00") }], figures: { [TUE]: figT() }, fills: [], hol }).fills.map((f) => hmN(f.t)) : [];
+      ck(`New York: no bar left out (the first fill on the 09:30 bar: ${nyFirst[0]})`, !!FL && nyFirst[0] === "09:30");
+    }
+    // ---- a limit-locked Tokyo bar (the plan's l.1542–1544): no buy at limit-up, no sell at limit-down ----
+    {
+      const lim = pl.limitsOf(1000)!, at = (hm: string, p: number): FB => ({ t: sec(jst(TUE, hm)), o: p, h: p, l: p, c: p, v: 10_000 });
+      const bars = [...span(jst, TUE, "09:05", "09:59"), at("10:00", lim.upper), at("10:01", lim.lower!), ...span(jst, TUE, "10:02", "10:05")];
+      const r = run("TSE", bars, [order(1), order(2, "sell")], { [TUE]: figT() });
+      const b = times(r, 1), s = times(r, 2);
+      ck(`a bar locked at limit-up (high = low = ${lim.upper}, from the stored close 1,000 by pricelimit.ts) gives no buy and a sell fills on it; one locked at limit-down (${lim.lower}) gives no sell and a buy fills on it`, !!FL && !b.includes("10:00") && b.includes("10:01") && s.includes("10:00") && !s.includes("10:01") && b.includes("10:02"));
+      const noClose = run("TSE", bars, [order(1)], { [TUE]: figT({ prevClose: null }) });
+      ck(`the close of the session before not stored: no bar of the session fills for the name and no limit is assumed ("${noClose.notWorked[0]?.words}")`, !!FL && noClose.fills.length === 0 && noClose.notWorked[0]?.words === FL.NO_PREV_CLOSE && noClose.notWorked[0].bars.length === bars.length);
+    }
+    // ---- held, never filled (A8, gaps 3 and 5) ----
+    {
+      const bars = span(jst, TUE, "09:05", "09:30"), figs = { [TUE]: figT() };
+      const r = run("TSE", bars, [order(1, "short"), order(2)], figs);
+      ck(`a working short: no fill and one held reason, A8's sentence ("${r.held[0]?.words}"); a buy beside it fills (${times(r, 2).length} fills)`, !!FL && r.fills.every((f) => f.id === 2) && times(r, 2).length > 0 && r.held.length === 1 && r.held[0].id === 1 && r.held[0].words === "Held: a short fills once its locate and price tests are built.");
+      const A5 = "One name, long: limit 10.0% of capital (USD 10.0m); after this order 5,000.0% (USD 5,000.0m).", A4 = "Cannot be ordered yet: this Tokyo fund's trading unit is not on file. JPX's 100-share unit is for domestic shares; a fund has its own.";
+      const os = [order(1, "buy", { qty: 1e15, block: A5 }), order(2, "buy", { unit: A4 }), order(3)];
+      const one = run("TSE", bars, os, figs), two = run("TSE", bars, os.map((o) => ({ ...o, held: one.held.find((h) => h.id === o.id)?.words ?? null })), figs);
+      ck(`a 1e15-share order over A5's block and a 1306.T order A4 refuses (both handed in): one held reason each, in the rule's sentence ("${one.held.map((h) => h.words).join("\" · \"")}"), no fill; an ordinary order fills; run twice, nothing is added`,
+        !!FL && one.held.length === 2 && one.held[0].words === `held: ${A5}` && one.held[1].words === `held: ${A4}` && one.fills.every((f) => f.id === 3) && one.fills.length > 0 && two.held.length === 0 && JSON.stringify(two.fills) === JSON.stringify(one.fills));
+      const few = run("TSE", bars, [order(1)], { [TUE]: figT({ adtv: null, sessions: 19 }) });
+      ck(`an order whose name has fewer than 20 counted sessions is held, in the rule's sentence ("${few.held[0]?.words}"), and no bar fills`, !!FL && few.fills.length === 0 && few.held.length === 1 && few.held[0].words === `held: ${PA.ADTV_SHORT} (19 of 60 sessions)`);
+      const done = run("TSE", bars, [order(1, "short", { cancelled: jst(TUE, "09:00") }), order(2, "short", { held: "Held: a short fills once its locate and price tests are built." })], figs);
+      ck("an order already held, or no longer working, gets no new held reason; the order itself is handed back unchanged", !!FL && done.held.length === 0 && done.fills.length === 0);
+    }
+    // ---- the file itself ----
+    {
+      const src = readText(new URL("../supabase/functions/_shared/pf/fills.ts", import.meta.url), "utf8");
+      const ts = createRequire(new URL("../jobs/package.json", import.meta.url))("typescript") as typeof import("typescript");
+      const sf = ts.createSourceFile("fills.ts", src, ts.ScriptTarget.Latest), ids: string[] = [];
+      const visit = (n: import("typescript").Node): void => { if (ts.isIdentifier(n)) ids.push(n.text); ts.forEachChild(n, visit); };
+      visit(sf);
+      ck(`fills.ts imports nothing of fillFrom and reads no FillFrom or 'at' (${ids.filter((x) => x === "at").length} identifiers named at); the halves' spans come from calendar.ts's SEGMENTS; the file holds none of 541, 545, 546 and no "09:0"`,
+        src.length > 0 && !/fillFrom|FillFrom/.test(src) && !ids.includes("at") && /^import \{[^}]*\bSEGMENTS\b[^}]*\} from "\.\/calendar\.ts";$/m.test(src) && ids.filter((x) => x === "SEGMENTS").length >= 3 && !/\b(541|545|546)\b/.test(src) && !src.includes("09:0"));
+    }
+  }
+
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
   // site when it fails, and since the check of fix part 4 it reads neither README, so no sentence of either can stop a
   // deploy (the check of fix part 3 found, by experiment, that a README change alone ran no check and would then stop the
