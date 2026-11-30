@@ -10,6 +10,7 @@ import { pageLine, tileState } from "../lib/opens";
 import { pageHash } from "../lib/indices";
 import { Flash } from "./Flash";
 import { LONG_PERIODS, PERIOD_DAYS, type ChartPeriod } from "../lib/periods";
+import { scroller } from "../lib/scroller";
 
 export { ASSET_PERIODS, CHART_PERIODS, type ChartPeriod } from "../lib/periods";
 /** The table's own change for a period, where it keeps one (5Y and 10Y it does not: read from the chart's history). */
@@ -47,7 +48,12 @@ export function ChartPanel({ row, period, tick, sigmaWindow = "m12", shape = "wi
     const el = box.current;
     if (!el || seen) return;
     if (typeof IntersectionObserver === "undefined") { setSeen(true); return; }
-    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { rootMargin: "400px" });
+    // "near": within 400 px of the box the page scrolls in, which is the window or, in the Home Screen app, the frame
+    // (lib/scroller.ts). Measured against the window, a tile under the frame's foot is not near until it is in view:
+    // the frame cuts what lies past its edge, and the chart of a row opened at the screen's lower edge stayed at
+    // "loading…" until it was scrolled to, where under a window's foot it is drawn by then (24 Nov 2026).
+    const frame = scroller();
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setSeen(true); io.disconnect(); } }, { root: frame && frame.contains(el) ? frame : null, rootMargin: "400px" });
     io.observe(el);
     return () => io.disconnect();
   }, [seen]);

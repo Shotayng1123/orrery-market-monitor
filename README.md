@@ -36,20 +36,35 @@ web/        Vite + React + TypeScript. src/styles/tokens.css is the design syste
             a view says an answer that draws at or above its list is still on its way (an element marked
             data-nav-wait: a phone's WATCHLIST is first drawn without its names, and its line of the markets that
             are shut grows when the market table comes; a phone's MARKETS draws its morning note above the list),
-            and finds a phone list's open line still open (each history entry carries a key in history.state). Which pages
+            and finds a phone list's open line still open (each history entry carries a key in history.state). In the
+            Home Screen app's frame, whose scroll the browser's own restoring does not reach, it keeps the place of
+            every entry as it is left: Back and Forward show a tab or a page where it was left, and at its top when
+            the place is not kept (after a reload). Which pages
             open at their top is the rule in src/lib/pagetop.ts, a file with no imports, so that the logic checks
             can read it where React is not installed.
-            src/lib/scroller.ts: the Home Screen app's frame, for the accounts in the preview list first: in the app
-            added to an iPhone's Home Screen the document does not scroll, the page scrolls in #pscroll and the tab
-            bar stands under it at the screen's foot (until the phone layout is drawn, the gate reads and follows
-            nothing, so a computer's window does all it did before). Where the phone layout reads or moves the page's
-            scroll, it does so through this file (a scrollIntoView finds the frame by itself). While a box is typed
-            into in the frame (search, the watchlist's add box, the order ticket), the on-screen keyboard covers the
-            tab bar (on an iPhone; not checked there: the browser checks draw no keyboard).
+            src/lib/scroller.ts: the Home Screen app's frame, every account's since 30 Nov 2026 (in its first week
+            the preview list's accounts alone had it; the switch is FRAME_FOR_EVERYONE in this file): in the phone
+            layout of the app added to a phone's Home Screen (display-mode standalone, or Safari's
+            navigator.standalone) the document does not scroll, the page scrolls in #pscroll and the tab bar
+            stands under it at the screen's foot, from the page's first drawing. A browser's tab, the classic phone
+            layout, the sign-in screens and a computer are drawn as before (until the phone layout is drawn, the
+            gate reads and follows nothing, so a computer's window does all it did before). Where the phone layout
+            reads or moves the page's scroll, it does so through this file (a scrollIntoView finds the frame by
+            itself), and a sheet's hold on the page is counted here, so that sheets closed in any order leave the
+            page scrolling; a chart's tile, which asks for its history once it is near the screen
+            (src/components/ChartPanel.tsx), measures that against the frame too, where it is on. While a box is
+            typed into in the frame (search, the watchlist's add box, the order
+            ticket), the on-screen keyboard covers the tab bar (on an iPhone; not checked there: the browser checks
+            draw no keyboard). The fault the frame mends was seen on an iPhone; an Android phone's installed app
+            reports display-mode standalone too and gets the frame (not checked on one).
             src/components/Sheet.tsx: a phone's sheet from the bottom edge (a dialog: focus stays inside it, the
             page behind does not scroll, and ✕, Esc, a tap on the dimmed page or the browser's Back closes it).
             Help, drawn at the page's root, takes the same one history entry in the phone layout, so Back closes it
-            there and the tab under it stays (since the final review of pull request #50).
+            there and the tab under it stays (since the final review of pull request #50); a click or a tap on the
+            dimmed page around its box closes it too, and the box itself has no click handler: a phone's browser
+            gives a tap to the innermost thing near the finger that answers one, and gave a tap in the 10 px above
+            the box to the box whenever a row of the page behind lay near the finger and not under it (S2-N1 of the
+            check of 23 Nov 2026; src/components/Help.tsx).
             "Add Orrery to your Home Screen" opens in it, from its line on MARKETS or from the menu.
             public/tour/: the 1-minute tour, its film, still and page (see "The tour"); src/components/Tour.tsx
             plays it over the Monitor from Help's first row.
@@ -160,7 +175,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 3,705 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 3,791 checks in 59 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -179,16 +194,31 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   fresh contexts of ten, with the list's answers late, and with the market table a second after the names; MARKETS
   the same when the morning note's answer comes a second after the table's; `nav-hold`: that hold gives way to the
   reader, a wheel or a key while the list is still on its way ending it, and is over once the answers have come, so
-  a later move of the page stays), the Home Screen app's frame, for an account in the preview list only (`phone-frame`:
-  in an iPhone's Home Screen app the document does not scroll and the tab bar is the last item of a column under the
-  page (on a computer the frame's gate follows nothing), so on the nine phone screens the bar stands on the window's
-  foot and the sticky heads at the top, at the top, middle and end, a form's sticky foot on the bar, also with the
+  a later move of the page stays), the Home Screen app's frame, every account's (`phone-frame`:
+  in the Home Screen app's phone layout the document does not scroll and the tab bar is the last item of a column
+  under the page, for an account outside the paper book's preview list, six items in its bar, as for one in it, seven,
+  and not in a browser's tab, in the classic layout or on a computer (where the phone layout is not drawn the frame's
+  gate follows nothing); CLASSIC LAYOUT in the menu gives the page back to the window and NEW LAYOUT takes it into
+  the frame again; so on everyone's six tabs and a company's page, and on the preview account's MARKETS and
+  PORTFOLIO, the bar stands on the window's foot and the sticky heads at the top, at the top, middle and end and
+  through a long scroll and back by the wheel, a form's sticky foot on the bar, also with the
   window turned, and a piece prints in full; a tab
-  opens at its top, Back returns WATCHLIST and RESEARCH where they stood, every kind of sheet holds the page still and
-  closes three ways, the paper book's order ticket, opened from a book, typed into and sized by shares (on an iPhone
+  opens at its top, Back returns WATCHLIST and RESEARCH where they stood, Forward then shows the company's page at its
+  top again and Back from it, scrolled, the list where it stood, tabs left at different places from the bar are shown
+  where they were left by Back and by Forward, and at their top once a reload has forgotten the places, every kind of
+  sheet holds the page still and
+  closes three ways, two sheets open at once (by script: no reader's path to that is known) hold it until the last
+  has gone and leave nothing written on html, body or #pscroll, in a browser's tab as in the frame, the paper book's
+  order ticket, opened from a book, typed into and sized by shares (on an iPhone
   SE's screen too, its size box below the fold typed into above the bar), stands whole above the bar at the end with
-  nothing of it under the bar, and closes by Overview and by Back, and the preview flag arriving after the page is
-  drawn moves nothing on the screen; Chromium only, which cannot draw the iOS fault the frame is for, nor the
+  nothing of it under the bar, and closes by Overview and by Back, the page is in the frame before the server has
+  said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
+  screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
+  MARKETS opened at the screen's lower edge, its tile wholly under the frame's foot, is drawn without being scrolled
+  to, and on a 320-px phone's WATCHLIST, in the frame as in a browser's tab, no head's grey words reach past the
+  head (IN RESEARCH's break under each other beside its title), the other heads are as they were and nothing of the
+  page lies beside the screen; Chromium only, which
+  cannot draw the iOS fault the frame is for, nor the
   on-screen keyboard, which on an iPhone covers the tab bar while a box is typed into in the frame), results
   dates (`results-dates`: the day in each company's own market and no time of day, in KEY DATA, on WATCHLIST and in
   NEWS › Results calendar, both layouts; the mark after each date as its source gives it, "conf.", "est." or a dash
@@ -234,12 +264,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   itself for a reader who has asked for less motion; Help's first row and its PLAY, the film over the Monitor whole
   inside the window at eleven windows and layouts (text S, AUTO and XL, the one-screen layout's floor and XL's least
   window, phones of 320 to 390 px, one on its side, the classic phone layout), Esc and on a phone Back closing the
-  player first and Help after it, with no navigation; in the Home Screen app's frame, for the preview account, Back,
+  player first and Help after it, with no navigation; in the Home Screen app's frame, for an account outside the
+  preview list and for one in it, Back,
   Esc, CLOSE and a tap outside closing the player first and Help after it, with the bar on the window's foot and the
   frame where it stood, also scrolled down and with Help opened at a row, and the page scrolling again after, no
-  overflow left on html, body or #pscroll; and the page's two small taps, "Read the tour instead" and the mark with the
-  name, 44 px to the finger on an iPhone 13, an SE and an iPhone 13 on its side, a tap at the top of the first's reach
-  opening the words).
+  overflow left on html, body or #pscroll; on a phone, in the frame for both kinds of account and in a browser's tab,
+  a tap in the 10 px of dimmed page above Help's box closing Help whatever of the page lies under it (a row of MARKETS
+  within the finger's reach and not under it, after PLAY and a tap above the film: the tap used to be moved into the
+  box there, and Help stayed open; the row under the finger itself; the page at its top), and a tap on the box
+  leaving it open and the page behind as it was; and the page's two small taps, "Read the tour instead" and the mark
+  with the name, 44 px to the finger on an iPhone 13, an SE and an iPhone 13 on its side, a tap at the top of the
+  first's reach opening the words).
   The **layout guard** (`layout-guard`) opens all eight screens at five computer sizes (1280×720 to 2560×1440, and
   1440×900 with small text), at 1440×900 with large text (every screen but EQUITIES, which joins once it is fixed
   there) and on two phones, and a stock's two pages at three more windows (1366×768 and 1536×864 at text L,
@@ -423,7 +458,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   for an account outside the preview list, a server of before the preview and nobody signed in, six tabs, no
   "PORTFOLIO" or "Portfolio" anywhere, `#portfolio/new` showing MARKETS, no portfolio route asked and the screens' file
   never fetched; for an account in the list, the seventh tab, the form from the screens' own file, and the preview
-  line; and no file of the portfolio's stand-in books among the published files. `pf-preview` draws the preview on the
+  line; opened once more as the Home Screen app opens it (an iPhone 15 Pro's whole screen), the Home Screen app's
+  frame on for each of those signed-in accounts, whatever the server says of the preview, and off for nobody signed
+  in, in a browser's tab and on a computer; and no file of the portfolio's stand-in books among the published files.
+  `pf-preview` draws the preview on the
   local copy (`om_paper = "preview"`): the line first on every screen of the tab, the whole sentence on a computer, one
   line in a 44-px tap on an iPhone 13 and an iPhone SE (and whole, in its tap, with a wide font forced) that opens the
   sentence in a sheet, the statement still asked at the first CREATE, Help's Preview row, the classic phone layout, and
@@ -433,11 +471,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,705 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2 and P-2.3a together is not timed in one run: GitHub runs every suite in both placements (since
-  slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
-  `phone-frame` takes 120 to 129 s, slice 11's new suite, `tour`, 85 to 88 s, P-2.2's, `pf-orders`, 70 to 73 s, and P-2.3a's, `pf-sessions`, 136 to 138 s; the
-  whole run of P-2.1's 55 suites and 3,319 checks,
+  28 minutes on the engineer's machine (the whole run for the 59 suites and 3,791 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2 and P-2.3a together is not timed in one run: GitHub runs every suite in both placements
+  (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
+  `phone-frame` takes 184 to 195 s since it goes Back and Forward between tabs (150 to 154 s as every account's
+  frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
+  88 s as slice 11's new suite, before it opened the frame for both kinds of account), P-2.2's, `pf-orders`, 70 to
+  73 s, and P-2.3a's, `pf-sessions`, 136 to 138 s; the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
