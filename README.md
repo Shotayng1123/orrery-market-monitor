@@ -730,7 +730,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   script, in JSON or in brackets, no date of the server's and no word but its own, a number or a symbol a table of the
   world served;
   with the summary's five lines in each, the log's header word for word, the page reader held alone in 22 pages and 15
-  values of a cell, the password pattern in 48 texts and the meta refresh in 26, the thresholds of "may be drawn by
+  values of a cell, the password pattern in 48 texts and the meta refresh in 27, the thresholds of "may be drawn by
   script" at their edges, ten pages of about 2 MB made to stall
   a reader and seven texts made to stall the two tests, read in time in proportion to their length, and the file
   itself:
