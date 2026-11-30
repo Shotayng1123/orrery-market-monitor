@@ -323,6 +323,7 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
     "- `ix_giw` (IDX-0f; run with runtime `deno`): **on hold since 30 Nov 2026, and it has not been run.**",
     "The re-check of that day made two findings in its stop rule: in cases a server would have to construct on purpose, a page on which a browser shows a password field, or a page with a meta refresh to another address, could be followed by a further page, where the owner's release has the reading stop at a login.",
     `While \`HELD\` is \`true\` in \`jobs/probes/ix_giw.ts\`, a run of the program makes no request of any kind, not to \`robots.txt\` either, sets no timer, prints one line ("${heldLine}") and ends with exit 0; \`HELD\` is a constant of the file, which no input of the workflow, no argument and no variable of the environment sets.`,
+    "With runtime `deno` the public log may first show Deno's own download of the npm packages the jobs use, before the program starts: that is the runtime's, as for every Deno probe, not the probe's.",
     "The probe returns as a new slice, IDX-0g, which asks `robots.txt` and one page a run, the log of each run read before a later run asks a further page.",
     "What follows is the probe as it was reviewed: what a run does once the hold is lifted, and what the logic checks still run offline (section [AW]). SOX's members from Nasdaq's index site, Global Index Watch, released by the owner on 24 Nov 2026",
   ];

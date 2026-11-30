@@ -1097,7 +1097,9 @@ the fourth then asks Yahoo through the probe helpers, as its entry says):
   ("ix_giw is on hold since 30 Nov 2026: a re-check found constructed cases in which it could ask a further page after
   a login page or after a meta refresh to another address. Nothing was asked: no request was made, not to robots.txt
   either.") and ends with exit 0; `HELD` is a constant of the file, which no input of the workflow, no argument and no
-  variable of the environment sets. The probe returns as a new slice, IDX-0g, which asks `robots.txt` and one page a
+  variable of the environment sets. With runtime `deno` the public log may first show Deno's own download of the npm
+  packages the jobs use, before the program starts: that is the runtime's, as for every Deno probe, not the probe's.
+  The probe returns as a new slice, IDX-0g, which asks `robots.txt` and one page a
   run, the log of each run read before a later run asks a further page. What follows is the probe as it was reviewed:
   what a run does once the hold is lifted, and what the logic checks still run offline (section [AW]).
   SOX's members from Nasdaq's index site, Global Index Watch, released by the
