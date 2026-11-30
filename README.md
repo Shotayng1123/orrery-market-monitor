@@ -891,7 +891,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   the fill engine's door (`pf-engine.test.cjs`, P-2.5 S2: the migration applied after the fills', twice, one
   statement, adding a table, five functions and the engine's policies and changing nothing of before; the role the
   policies bind sees no row of any account with no setting, and `pf_selftest` run after the engine's functions in one
-  transaction sees none through the policies alone; the work handed back holds two accounts' open books and no closed
+  transaction sees none through the policies alone; the engine's setting set by hand as the server's role opens every
+  account's rows to `pf_selftest`, which then says not ok, while an account's function still hands back only its own; the work handed back holds two accounts' open books and no closed
   one's; a second hold of an order adds nothing; a claim held by one run refuses a second inside four minutes, and one
   not marked for longer is taken; `pf_engine_last` hands back when and whether ok and nothing else; anon and
   authenticated reach none of it, the server's own role no row but through the functions; `pf_selftest` ok, one table

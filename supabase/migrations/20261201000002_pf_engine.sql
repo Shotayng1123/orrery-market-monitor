@@ -8,9 +8,13 @@
 -- portfolios, as a broker's books do"). Every other function of the store answers for the one account it is handed.
 -- The engine must read every open book's working orders at once, and it does so through a policy of its own, as the
 -- bars' tables do (20261130000001_pf_bars.sql, `monitor.bars`): on the store's tables a read is let through to the role
--- the policies bind only inside a transaction in which one of the engine's functions has said so (`monitor.engine`),
--- and each of them takes the setting back before it returns, so nothing after it in the transaction, pf_selftest
--- among them, sees a row by it. The engine writes no fill and no event through it: booking (pf_fill_book, the fills'
+-- the policies bind only where the engine's setting (`monitor.engine`) is on. The engine's functions set it and put
+-- back what they found before they return, so nothing after one in the transaction, pf_selftest among them, sees a row
+-- by it. No request through the API sets it (no function the API may call sets it but the engine's five), but a
+-- session that runs its own SQL on the database can, as the server's role on a direct connection: then every function
+-- of the store that runs as the policies' role reads every account's rows through the engine's policy; pf_selftest
+-- counts them and says not ok, and the account's functions, which name the account in every statement, still hand
+-- back only that account's rows (sim/sql/pf-engine.test.cjs measures it). The engine writes no fill and no event through it: booking (pf_fill_book, the fills'
 -- file) and holding (pf_order_hold below) name the account, as every account's function does.
 --
 -- THE TABLE. pf_engine_beat holds one row per job ("pf_fills"): when its last run ended and whether it ended ok; the
@@ -46,10 +50,9 @@
 -- pf_portfolios, pf_settings, pf_order_log, pf_order_events and pf_fill_log, and a policy on the new table, each
 -- reading `monitor.engine`; a refusal of any part stops this file whole (it is one statement). Where the store's
 -- functions stayed with their maker, so do these, with no policy. pf_selftest() counts every table named pf_… and
--- every function that runs as its owner: after this file it counts one table and five functions more than before it
--- (12 and 31 on a database whose last file before it is 20261201000001_pf_fill_log.sql), and a policy on each table
--- where the second wall is in force (17 policies in all on such a database: 12 tables with the account's or the bars'
--- own, and the engine's on six).
+-- every function that runs as its owner: after this file it counts one table and five functions more than before it,
+-- whatever files came before it, and a policy on each table where the second wall is in force: six policies more,
+-- one on the new table and the engine's on five of the books' tables, which already had one each.
 --
 -- WHAT IS NOT TOUCHED. No function, no column and no row of an earlier file is replaced, altered or removed; the one
 -- addition to earlier tables is the engine's read policy, which lets nothing through outside the engine's functions.

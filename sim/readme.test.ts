@@ -417,7 +417,7 @@ console.log("\n[BB] P-2.5, S1 and S2 (30 Nov 2026): what the READMEs say of wher
   // inside a transaction in which one of the engine's functions has said so".
   const para = (from: string, to: string) => { const i = sup.indexOf(from); return i < 0 ? "" : sup.slice(i, sup.indexOf(to, i + from.length)); };
   const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fill engine's door**"), s2p = para("- **The fill engine's door** (`20261201000002_pf_engine.sql`", "- **Kept by the jobs.**");
-  const head = (sql: string) => sql.split(/^do \$/m)[0].replace(/\s+/g, " ");
+  const head = (sql: string) => sql.split(/^do \$/m)[0].replace(/^--\s?/gm, "").replace(/\s+/g, " ");
   const heads = [head(mig("20261201000001_pf_fill_log.sql")), head(mig("20261201000002_pf_engine.sql"))];
   const totals = [s1p, s2p, ...heads].flatMap((t) => t.match(/\d+ tables|\d+ functions|\d+ policies|\d+ and \d+ on a database|of \d+ tables/g) ?? []);
   const handSaid = "No request through the API sets it (no function the API may call sets it but the engine's five), but a session that runs its own SQL on the database can, as the server's role on a direct connection: then every function of the store that runs as the policies' role reads every account's rows through the engine's policy; `pf_selftest` counts them and says not ok, and the account's functions, which name the account in every statement, still hand back only that account's rows";

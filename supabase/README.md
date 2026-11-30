@@ -670,17 +670,20 @@ tables, and the orders' two.
   shares filled with its first and last bar; by name the shares filled by side, their signed sum, and the open
   orders' unfilled shares by side, the working apart from the held), which the server's role may call and nobody
   else, each naming the account in every statement. `_shared/pfstore.ts` is the one file that names them, and nothing
-  calls them yet. `pf_selftest` counts them without a change: one table and three functions more than before the file
-  (**11 tables, 26 functions** on a database whose last file before it is `20261130000002_pf_bars_1m.sql`), with a
-  policy on each table where the second wall is in force. `sim/sql/pf-fills.test.cjs` applies the five files on
+  calls them yet. `pf_selftest` counts them without a change: one table and three functions more than before the file,
+  with a policy on each table where the second wall is in force. `sim/sql/pf-fills.test.cjs` applies the five files on
   PGlite three ways.
 - **The fill engine's door** (`20261201000002_pf_engine.sql`, P-2.5 S2, written 30 Nov 2026). The plan has the fills
   job run as the server's role across all portfolios (l.1371–1372). Every other function of the store answers for the
   account it is handed; the engine reads every open book's working orders at once through a read policy of its own on
   `pf_portfolios`, `pf_settings`, `pf_order_log`, `pf_order_events` and `pf_fill_log`, which lets a row through to the
-  role the policies bind only inside a transaction in which one of the engine's functions has said so
-  (`monitor.engine`), as the bars' tables do; each of them takes the setting back before it returns, so `pf_selftest`
-  run after one in the same transaction still sees no row through the policies alone. It writes no fill and no event
+  role the policies bind only where the engine's setting (`monitor.engine`) is on, as the bars' tables do with theirs.
+  The engine's functions set it and put back what they found before they return, so `pf_selftest` run after one in the
+  same transaction still sees no row through the policies alone. No request through the API sets it (no function the
+  API may call sets it but the engine's five), but a session that runs its own SQL on the database can, as the
+  server's role on a direct connection: then every function of the store that runs as the policies' role reads every
+  account's rows through the engine's policy; `pf_selftest` counts them and says not ok, and the account's functions,
+  which name the account in every statement, still hand back only that account's rows. It writes no fill and no event
   through that policy: booking (`pf_fill_book`) and holding name the account. `pf_engine_beat` holds one row per job:
   when its last run ended and whether ok, the claim of the run that holds it, and per name the mark of the bars worked;
   no account, no portfolio and no order. The door is five functions, which the server's role may call and nobody
@@ -693,10 +696,10 @@ tables, and the orders' two.
   for the run that holds the claim, never back; with ok given, ends the run) and `pf_engine_last` (when the job last
   ended and whether ok, nothing else). `_shared/pfstore.ts` is the one file that names them; of the five only
   `pf_engine_last` is ever to be reached from an account's route (from the routes' next step), and nothing calls any
-  of them yet. `pf_selftest` counts them without a change: one table and five functions more than before the file
-  (**12 tables, 31 functions** on a database whose last file before it is `20261201000001_pf_fill_log.sql`), with a
-  policy on each table where the second wall is in force, 17 policies in all; deploy-server's last step says "a
-  policy on 12 of 12 tables". `sim/sql/pf-engine.test.cjs` applies the six files on PGlite three ways.
+  of them yet. `pf_selftest` counts them without a change: one table and five functions more than before the file,
+  and where the second wall is in force six policies more (one on the new table and the engine's on five of the books'
+  tables), with a policy on each table; deploy-server's last step says a policy on every table it counts ("a policy on
+  n of n tables"). `sim/sql/pf-engine.test.cjs` applies the six files on PGlite three ways.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 

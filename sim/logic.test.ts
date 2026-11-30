@@ -2321,9 +2321,9 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       // nothing that would let a red verdict pass.
       {
         const answers = (xs: Array<{ data?: unknown; error?: string }>) => { let i = 0; return { rpc: () => Promise.resolve(((x) => ({ data: x.data ?? null, error: x.error ? { message: x.error } : null }))(xs[Math.min(i++, xs.length - 1)])) }; };
-        // pf_selftest's own counts after P-2.5's S2 on a database whose files run to 20261201000002_pf_engine.sql (sim/sql/
-        // pf-engine.test.cjs reads them from the function): 12 tables, 31 functions; its "policies" counts the tables with
-        // a policy for the role, 12, while the policies are 17 (the engine's read policy is a second one on five tables),
+        // stand-in counts of the shape pf_selftest gives after P-2.5's S2 (on the files of this branch alone, without the
+        // session figures' file, which merges first: production's totals are higher); its "policies" counts the tables
+        // with a policy for the role, fewer than the policies (the engine's read policy is a second one on five tables),
         // so the line says "a policy on 12 of 12 tables" and never "12 policies"
         const OK = { ok: true, rls: 12, tables: 12, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 31, definerOwner: 31, policies: 12, rowsThroughPolicies: 0 };
         const w = {

@@ -33,8 +33,7 @@
 -- refusal of any part stops this file whole (it is one statement). Where the store's functions stayed with their
 -- maker, so do these, with no policy. pf_selftest() counts every table named pf_… and every function that runs as its
 -- owner, so it looks at these without a change: after this file it counts one table and three functions more than
--- before it (11 and 26 on a database whose last file before this one is 20261130000002_pf_bars_1m.sql), and a policy
--- on each table where the second wall is in force.
+-- before it, whatever files came before it, and a policy on each table where the second wall is in force.
 --
 -- THE THREE FUNCTIONS. pf_fill_book(account, portfolio, fills) books a portfolio's fills: a fill whose key is held is
 -- left as it stands; each fill must be whole lots of its order, on a bar after its order's acceptance minute and not
