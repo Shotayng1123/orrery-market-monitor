@@ -8,7 +8,7 @@ const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const fmts = new Map<string, Intl.DateTimeFormat>();
 function parts(tz: string, d: Date): Record<string, string> {
   let f = fmts.get(tz);
-  if (!f) { f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); fmts.set(tz, f); }
+  if (!f) { f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" }); fmts.set(tz, f); }
   const p: Record<string, string> = {};
   for (const x of f.formatToParts(d)) if (x.type !== "literal") p[x.type] = x.value;
   return p;
@@ -140,6 +140,15 @@ export function timeSgt(iso: string): string {
   if (Number.isNaN(t.getTime())) return "–";
   const p = parts("Asia/Singapore", t);
   return `${Number(p.day)} ${MONS[Number(p.month) - 1]} ${p.hour}:${p.minute}`;
+}
+/** An order's moment (P-2.2; P-A01): to the second in Singapore, the exchange's own time beside it, with its day where
+ *  that is another: "24 Nov 2026 09:30:12 SGT (10:30:12 JST)", "24 Nov 2026 05:00:05 SGT (23 Nov 16:00:05 ET)". `bare`:
+ *  under a head that says "times in SGT", "24 Nov 09:30:12 (10:30:12 JST)". */
+export function stampBoth(iso: string, venue: Venue, bare = false): string {
+  const t = new Date(iso);
+  if (Number.isNaN(t.getTime())) return "–";
+  const sg = parts("Asia/Singapore", t), ex = parts(VENUE_TZ[venue], t), day = (p: Record<string, string>) => `${Number(p.day)} ${MONS[Number(p.month) - 1]}`, hms = (p: Record<string, string>) => `${p.hour}:${p.minute}:${p.second}`;
+  return `${day(sg)}${bare ? "" : ` ${sg.year}`} ${hms(sg)}${bare ? "" : " SGT"} (${day(ex) === day(sg) ? "" : `${day(ex)} `}${hms(ex)} ${venue === "TSE" ? "JST" : "ET"})`;
 }
 /** "17:02": the time of day in Singapore. */
 export function hmSgt(iso: string): string { const t = new Date(iso); if (Number.isNaN(t.getTime())) return "–"; const p = parts("Asia/Singapore", t); return `${p.hour}:${p.minute}`; }

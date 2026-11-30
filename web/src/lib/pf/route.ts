@@ -1,5 +1,5 @@
 // COPY of supabase/functions/_shared/pf/route.ts: edit that file, then run `node tools/sync-pf.cjs` from web/.
-// The paper portfolio's routes (P-1), over a store: the server hands in the database's functions
+// The paper portfolio's routes (P-1; the ticket P-2.1; orders P-2.2), over a store: the server hands in the database's functions
 // (_shared/pfstore.ts), the local copy a list kept in the browser (./memstore.ts). One set of rules for both.
 //
 // Every route is for the signed-in account and can name no other. With the switch off (./switch.ts) every route
@@ -8,18 +8,19 @@
 import type { Base, BookFull, CashRate, FormFacts, NewBook, NewSetting, PfStore } from "./types.ts";
 import { StoreRefusal } from "./types.ts";
 import { calendarGap, changeDays, nextSessionDay, nyDate, sgDate, targetWindow, valuationDay, venueNow, venuesOf, type Holidays } from "./calendar.ts";
-import { CALENDAR_UNREAD, calendarPast, FIXED_TARGETS, madeBefore, NEEDS_STATEMENT, NO_NOTE, NO_SUCH, NOT_YET, OLD_VERSION, TICKET_NOTE, WINDOW_CLOSED } from "./words.ts";
+import { BOOK_NOT_OPEN, CALENDAR_UNREAD, calendarPast, FIXED_TARGETS, LESS_THAN_A_LOT, madeBefore, NEEDS_STATEMENT, NO_NOTE, NO_ORDER, NO_REQUEST, NO_SUCH, noPrint, NOT_YET, OLD_VERSION, ORDERS_MAX, placedBefore, TICKET_NOTE, WINDOW_CLOSED } from "./words.ts";
 import { buildCreate, checkChange, checkForm, checkTargets, cleanName, nameRefusal, noteRefusal, outOfRange, reasonRefusal, type Raw } from "./form.ts";
 import { CAP_LINE, isStart, OPEN_CAP, STARTS } from "./presets.ts";
 import { changeBasis, settingsNow, valuesAhead, valuesNow } from "./view.ts";
-import { printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type Side, type SizeBy, type TicketQuote } from "./size.ts";
+import { orderWords, printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type Side, type SizeBy, type TicketQuote } from "./size.ts";
 import { fromMinor } from "./money.ts";
 
-export const PF_ACTIONS = ["pf_form", "pf_list", "pf_get", "pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent", "consent_agree", "pf_ticket"] as const;
+export const PF_ACTIONS = ["pf_form", "pf_list", "pf_get", "pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent", "consent_agree", "pf_ticket", "pf_order", "pf_orders", "pf_order_cancel"] as const;
 export const isPfAction = (a: string): boolean => (PF_ACTIONS as readonly string[]).includes(a);
-const WRITES = new Set<string>(["pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent_agree"]);
+// (pf_order is a write when it is a POST, the placing of an order, and a read of one order otherwise)
+const WRITES = new Set<string>(["pf_create", "pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "consent_agree", "pf_order_cancel"]);
 /** The writes to one portfolio: each names it by its id, and one that names none is refused as no such portfolio. */
-const OF_A_BOOK = new Set<string>(["pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete"]);
+const OF_A_BOOK = new Set<string>(["pf_rename", "pf_setting_set", "pf_targets_set", "pf_note_add", "pf_note_remove", "pf_delete", "pf_order_cancel"]);
 
 export interface PfFacts { rates: Record<Base, CashRate | null>; usdjpy: { rate: number; d: string; source: string } | null; holidays: Holidays }
 export interface PfDeps {
@@ -30,7 +31,7 @@ export interface PfDeps {
   /** what the server holds besides the books: the overnight rates once they are stored, the USD/JPY close, the holidays */
   facts: () => Promise<PfFacts>;
   /** the latest prints of these symbols, as the server reads them (Yahoo Finance's quote); null for one it has none of.
-   *  Asked only by the ticket (P-2.1), only for an account the routes admit */
+   *  Asked only by the ticket (P-2.1) and by an order's acceptance (P-2.2), only for an account the routes admit */
   quotes?: (symbols: string[]) => Promise<Record<string, TicketQuote | null>>;
 }
 export interface PfAnswer { status: number; body: unknown }
@@ -42,6 +43,22 @@ const str = (v: unknown): string => (typeof v === "string" ? v : typeof v === "n
 const changeDaysOf = (book: BookFull, now: Date, hol: Holidays) => changeDays(now, hol, venuesOf(book.start, valuesNow(settingsNow(book, valuationDay(now))).foreign));
 /** A portfolio's own id, as the store makes them; anything else names no portfolio. */
 const isId = (v: string): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
+/** An order's number in its book: a whole number from 1. */
+const isN = (n: number): boolean => Number.isInteger(n) && n >= 1 && n <= 2147483647;
+const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,19}$/, SYMBOL_WORDS = "type a symbol, for example 7203.T or NVDA";
+/** What the ticket and an order's acceptance read alike (P-2.1, P-2.2), in one request to the quote reader: whether the
+ *  name can be traded here, its latest print with its time, age and source, and USD/JPY where its currency is not the
+ *  book's. */
+async function priced(deps: PfDeps, book: BookFull, symbol: string, now: Date) {
+  const f = await deps.facts(), v0 = venueOfSymbol(symbol), read = await deps.quotes!(v0 && VENUE_CCY[v0] !== book.base ? [symbol, "USDJPY=X"] : [symbol]);
+  const q = read[symbol] ?? null, t = tradable(symbol, q);
+  if (!t.ok) return { f, q, t, print: null, fx: null };
+  const fxq = t.ccy !== book.base ? read["USDJPY=X"] ?? null : null;
+  const fx = fxq && typeof fxq.price === "number" && fxq.price > 0 && fxq.at ? { rate: fxq.price, at: fxq.at, source: fxq.source } : null;
+  const age = q!.at && typeof q!.price === "number" && q!.price > 0 ? printAge(t.venue, q!.at, now, f.holidays) : null;
+  const print = age ? { price: q!.price!, at: q!.at!, source: q!.source, ageMin: age.ageMin, tooOld: age.tooOld, why: age.why } : null;
+  return { f, q, t, print, fx };
+}
 /** Whether a stored book is what this create asks for (RT-4): the same name and every value fixed or set at creation.
  *  The USD equivalent of a yen book is left out: it follows the day's close, which may have moved between presses. */
 function sameCreate(had: BookFull, book: NewBook, settings: NewSetting[]): boolean {
@@ -163,26 +180,69 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         // book and the quotes and writes nothing: no order, no row, no log line
         const id = str(query("id")), symbol = str(query("s")).trim().toUpperCase();
         if (!isId(id)) return no(404, NO_SUCH);
-        if (!/^[A-Z0-9^][A-Z0-9.=^-]{0,19}$/.test(symbol)) return no(400, "type a symbol, for example 7203.T or NVDA");
+        if (!SYMBOL.test(symbol)) return no(400, SYMBOL_WORDS);
         if (!deps.quotes) return no(503, "the ticket's prices cannot be read on this server");
         const book = await store.get(account, id);
         if (!book) return no(404, NO_SUCH);
-        const f = await deps.facts(), capital = fromMinor(book.base, book.startingNav), position = 0;   // no order exists before P-2.2
-        const answer = { book: { id: book.id, name: book.name, base: book.base, kind: book.kind, start: book.start, capital }, symbol, position, sides: sidesFor(position), note: TICKET_NOTE, asked: now.toISOString() };
+        const capital = fromMinor(book.base, book.startingNav), position = 0;   // nothing fills before P-2.5: no position
+        // `note`: the line a page of before P-2.2 shows under its ticket, which has no SEND; `orders`: this server takes
+        // orders (the page of now then draws SEND, with its own line)
+        const answer = { book: { id: book.id, name: book.name, base: book.base, kind: book.kind, start: book.start, capital }, symbol, position, sides: sidesFor(position), note: TICKET_NOTE, orders: true, asked: now.toISOString() };
         // one read for the name and, where its currency is not the book's, USD/JPY (the server's one request to Yahoo)
-        const v0 = venueOfSymbol(symbol), read = await deps.quotes(v0 && VENUE_CCY[v0] !== book.base ? [symbol, "USDJPY=X"] : [symbol]);
-        const q = read[symbol] ?? null, t = tradable(symbol, q);
+        const { f, q, t, print, fx } = await priced(deps, book, symbol, now);
         if (!t.ok) return ok({ ...answer, instrument: null, refusal: t.text, print: null, fx: null, sized: null });
-        const fxq = t.ccy !== book.base ? read["USDJPY=X"] ?? null : null;
-        const fx = fxq && typeof fxq.price === "number" && fxq.price > 0 && fxq.at ? { rate: fxq.price, at: fxq.at, source: fxq.source } : null;
-        const age = q!.at && typeof q!.price === "number" && q!.price > 0 ? printAge(t.venue, q!.at, now, f.holidays) : null;
-        const print = age ? { price: q!.price!, at: q!.at!, source: q!.source, ageMin: age.ageMin, tooOld: age.tooOld, why: age.why } : null;
         const side = str(query("side")) as Side, by = str(query("by")) as SizeBy, v = str(query("v"));
         const sized = SIDES.includes(side) && SIZE_BYS.includes(by) && v.trim() !== "" ? sizeOrder({ side, by, value: Number(v.replace(/,/g, "")), position, lot: t.lot, price: print && !print.tooOld ? print.price : null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital }) : null;
         // the market now, by the Monitor's session table and holidays: "open", "break" (Tokyo's lunch), "closed", "holiday"
         const market = venueNow(t.venue, now, f.holidays).state;
         return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized });
       }
+      case "pf_order": {
+        if (method !== "POST") {
+          // one order, with what happened to it
+          const id = str(query("id")), n = Number(str(query("order")) || "x");
+          if (!isId(id)) return no(404, NO_SUCH);
+          const got = isN(n) ? await store.order(account, id, n) : null;
+          return got ? ok(got) : no(404, NO_ORDER);
+        }
+        // SEND (P-2.2): a paper order, accepted. The server sizes it again, on the print it reads now, and the order
+        // keeps that price with its time and source. One request id per ticket: a second press, or a retry whose first
+        // answer was lost, is the first order's answer and places nothing. Nothing fills (P-2.5).
+        const id = str(body.id), requestId = str(body.requestId), symbol = str(body.symbol).trim().toUpperCase(), side = str(body.side) as Side, by = str(body.by) as SizeBy;
+        const value = by === "close" ? null : typeof body.value === "number" ? body.value : body.value == null || str(body.value).trim() === "" ? Number.NaN : Number(str(body.value).replace(/,/g, ""));
+        if (!isId(id)) return no(404, NO_SUCH);
+        if (!/^[A-Za-z0-9_-]{8,64}$/.test(requestId)) return no(400, NO_REQUEST);
+        if (!SYMBOL.test(symbol)) return no(400, SYMBOL_WORDS);
+        if (!SIDES.includes(side) || !SIZE_BYS.includes(by)) return no(400, "No such way to size an order.");
+        if (!deps.quotes) return no(503, "the ticket's prices cannot be read on this server");
+        const before = await store.orderByRequest(account, requestId);
+        if (before) {
+          // the same ticket again is its order; a ticket changed since (its first answer lost on the way) is not the
+          // same press: nothing is placed, and the page is told what that id placed, so it announces no other order
+          const o = before.order, same = before.bookId === id && o.symbol === symbol && o.side === side && o.by === by && o.value === value;
+          return same ? ok({ order: o }) : no(400, placedBefore(orderWords(o)), { placed: { id: before.bookId, order: o } });
+        }
+        const book = await store.get(account, id);
+        if (!book) return no(404, NO_SUCH);
+        if (book.status !== "open") return no(400, BOOK_NOT_OPEN);
+        const { q, t, print, fx } = await priced(deps, book, symbol, now);
+        if (!t.ok) return no(400, t.text);
+        if (!print) return no(400, noPrint(symbol));
+        const capital = fromMinor(book.base, book.startingNav);
+        const sized = sizeOrder({ side, by, value, position: 0, lot: t.lot, price: print.tooOld ? null : print.price, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, kind: book.kind, capital });
+        if (!sized.ok) return no(400, sized.text);
+        if (!(sized.qty > 0)) return no(400, LESS_THAN_A_LOT);
+        // the rate is kept only where the size went through it (an amount in the book's currency of a name in another)
+        const through = sized.askedBase != null && t.ccy !== book.base ? fx : null;
+        return ok({ order: await store.orderPlace(account, id, { requestId, symbol, name: q!.name, venue: t.venue, ccy: t.ccy, lot: t.lot, side, by, value, qty: sized.qty, price: { price: print.price, at: print.at, source: print.source, tooOld: print.tooOld }, fx: through,
+          sized: { askedBase: sized.askedBase, askedLocal: sized.askedLocal, placedLocal: sized.placedLocal, leftLocal: sized.leftLocal, leftShares: sized.leftShares, capital } }) });
+      }
+      case "pf_orders": {
+        const id = str(query("id"));
+        if (!isId(id)) return no(404, NO_SUCH);
+        return ok({ orders: await store.orders(account, id), max: ORDERS_MAX, asked: now.toISOString() });
+      }
+      case "pf_order_cancel": { const n = Number(body.order); return isN(n) ? ok({ order: await store.orderCancel(account, str(body.id), n) }) : no(404, NO_ORDER); }
       default: return no(400, "unknown action");
     }
   } catch (e) {

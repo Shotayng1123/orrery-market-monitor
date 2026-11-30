@@ -2,7 +2,7 @@
 // The tables behind them are out of this role's reach (supabase/migrations/20261121000001_pf_store.sql): the API can
 // only call the functions, each of which names the account in every statement. This file is the one place that
 // names them; api/index.ts names no table of the portfolio (sim/logic.test.ts checks it). Nothing here logs.
-import type { BookFull, BookRow, ConsentState, PfStore } from "./pf/types.ts";
+import type { BookFull, BookRow, ConsentState, OrderEvent, OrderRow, PfStore } from "./pf/types.ts";
 import { StoreRefusal } from "./pf/types.ts";
 import { refusalStatus } from "./pf/words.ts";
 
@@ -29,5 +29,11 @@ export function sqlStore(rpc: Rpc): PfStore {
     noteAdd: async (account, id, body) => { await call<null>("pf_note_add", { p_account: account, p_id: id, p_body: body }); },
     noteRemove: async (account, id, note) => { await call<null>("pf_note_remove", { p_account: account, p_id: id, p_note: note }); },
     remove: async (account, id, name) => { await call<null>("pf_delete", { p_account: account, p_id: id, p_name: name }); },
+    // orders (P-2.2; supabase/migrations/20261124000002_pf_orders.sql)
+    orderByRequest: (account, requestId) => call<{ bookId: string; order: OrderRow } | null>("pf_order_request", { p_account: account, p_request: requestId }),
+    orderPlace: (account, id, order) => call<OrderRow>("pf_order_place", { p_account: account, p_id: id, p_order: order }),
+    orders: (account, id) => call<OrderRow[]>("pf_order_list", { p_account: account, p_id: id }),
+    order: (account, id, n) => call<{ order: OrderRow; events: OrderEvent[] } | null>("pf_order_get", { p_account: account, p_id: id, p_n: n }),
+    orderCancel: (account, id, n) => call<OrderRow>("pf_order_cancel", { p_account: account, p_id: id, p_n: n }),
   };
 }
