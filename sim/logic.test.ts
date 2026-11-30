@@ -17,6 +17,7 @@ import { avgTurnover, barOnOrBefore, betaCorr, maxDrawdown, monthsBack, perfRows
 import { fyLabel, justReported, LAYOUT_FOREIGN, LAYOUT_JP, pickUnit, progress, qEndLabel, qLabel, quarterEnd, ratiosOf, resultsDateToWatch, singleQuarters, valuation, type FinPeriod, type FinRowId, type FinSet } from "../supabase/functions/_shared/fin.ts";
 import { docUrl, edinetCodeOf, edinetFin, edinetWaiting, filingLink, legacyStatements, yahooFin, yahooFinTypes } from "../supabase/functions/_shared/finsrc.ts";
 import { earningsOf, keyStatsOf } from "../supabase/functions/_shared/yahoo.ts";
+import * as yahooLib from "../supabase/functions/_shared/yahoo.ts";
 import { MOVE_RULE, SWING_PCT, SWING_PCT_2, bigMoves, isLargeCap, moveCtx, moveText, settledBars, siblingKind, turningPoints } from "../supabase/functions/_shared/bigmoves.ts";
 import { liveRows } from "../supabase/functions/_shared/intraday.ts";
 import { CAUSE_SYSTEM, causeQuestion, readCause, type MoveCtx } from "../supabase/functions/_shared/movecause.ts";
@@ -6053,6 +6054,138 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       ck(`fills.ts imports nothing of fillFrom and reads no FillFrom or 'at' (${ids.filter((x) => x === "at").length} identifiers named at); the halves' spans come from calendar.ts's SEGMENTS; the file holds none of 541, 545, 546 and no "09:0"`,
         src.length > 0 && !/fillFrom|FillFrom/.test(src) && !ids.includes("at") && /^import \{[^}]*\bSEGMENTS\b[^}]*\} from "\.\/calendar\.ts";$/m.test(src) && ids.filter((x) => x === "SEGMENTS").length >= 3 && !/\b(541|545|546)\b/.test(src) && !src.includes("09:0"));
     }
+  }
+
+  console.log("\n[IX] IDX-1a-1, Yahoo's 429s counted in each list job's own run, the public log of stats-topix in fixed words, and a list's count and date in index_stats (30 Nov 2026): the reads count a 429 where it is answered and are otherwise the same, byte for byte; each job passes one tally to every read and ends its detail with it; a failure after a 429 is said in fixed words; stats_deno prints no error's message; `members` is the rows of constituents for the list");
+  {
+    // the reads, on a stand-in fetch (no request leaves the machine): a namespace import, so that on a tree without the
+    // tally each check below fails by itself instead of the whole file
+    const Y = yahooLib as unknown as Record<string, unknown>;
+    const newT = Y.newTally as (() => { n429: number }) | undefined, tail = Y.tallyTail as ((t: { n429: number }) => string) | undefined, failed = Y.tallyFailure as ((w: string, t: { n429: number }, e: unknown) => Error) | undefined;
+    type Ask = { url: string; method: string; headers: Record<string, string> | null; redirect: string | null };
+    type Answer = { status: number; body?: string; cookie?: string };
+    const realFetch = globalThis.fetch;
+    const world = async <T>(answer: (url: string, n: number) => Answer, fn: (asked: Ask[]) => Promise<T>): Promise<{ v: T | null; err: unknown; asked: Ask[] }> => {
+      const asked: Ask[] = [];
+      globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const url = String(input); asked.push({ url, method: String(init?.method ?? "GET"), headers: (init?.headers as Record<string, string> | undefined) ?? null, redirect: (init?.redirect as string | undefined) ?? null });
+        const a = answer(url, asked.filter((x) => x.url === url).length);
+        return new Response(a.status === 204 ? null : a.body ?? "", { status: a.status, headers: a.cookie ? { "set-cookie": a.cookie } : {} });
+      }) as typeof fetch;
+      try { return { v: await fn(asked), err: null, asked }; } catch (e) { return { v: null, err: e, asked }; } finally { globalThis.fetch = realFetch; }
+    };
+    const SPARK = JSON.stringify({ "7203.T": { timestamp: [1764460800, 1764547200], close: [3400, 3456], previousClose: 3390, chartPreviousClose: 3390, dataGranularity: 86400 } });
+    const CHART = JSON.stringify({ chart: { result: [{ meta: { exchangeTimezoneName: "Asia/Tokyo", regularMarketPrice: 3456 }, timestamp: [1764460800], indicators: { quote: [{ close: [3456] }] } }], error: null } });
+    const QUOTE = JSON.stringify({ quoteResponse: { result: [{ symbol: "7203.T", regularMarketPrice: 3456, marketCap: 5.6e13 }] } });
+    const PROFILE = JSON.stringify({ quoteSummary: { result: [{ assetProfile: { sector: "Consumer Cyclical", industry: "Auto Manufacturers" } }] } });
+    const site = (over: (url: string, n: number) => Answer | null) => (url: string, n: number): Answer => over(url, n) ?? (url === "https://fc.yahoo.com" ? { status: 404, cookie: "A3=x; Path=/" } : url.includes("/v1/test/getcrumb") ? { status: 200, body: "CRUMB" } : url.includes("/v7/finance/quote") ? { status: 200, body: QUOTE } : url.includes("/v10/finance/quoteSummary") ? { status: 200, body: PROFILE } : url.includes("/v8/finance/spark") ? { status: 200, body: SPARK } : { status: 200, body: CHART });
+    const q1Then2 = (path: string) => (url: string) => url.startsWith("https://query1.finance.yahoo.com" + path) ? { status: 429 } : null;
+    // the crumb is kept 25 minutes by the module (yahoo.ts crumb()): its own 429 is tried first, while none is kept
+    const tc = newT ? newT() : { n429: 0 };
+    const crumb429 = await world(site((u) => u.includes("/v1/test/getcrumb") ? { status: 429 } : null), () => yahooLib.quotes(["7203.T"], tc as never));
+    const noteCrumb = failed ? failed("quotes", tc, crumb429.err).message : "";
+    ck(`a 429 on the crumb counts one, and quotes() fails as before; the job's failure note is "${noteCrumb}"`, !!newT && tc.n429 === 1 && crumb429.err instanceof Error && noteCrumb === "quotes: Yahoo answered 429 (1)", { tc, err: String(crumb429.err) });
+    const ts = newT ? newT() : { n429: 0 };
+    const sp = await world(site(q1Then2("/v8/finance/spark")), () => yahooLib.spark(["7203.T"], "5y", "1d", ts as never));
+    const spBare = await world(site(q1Then2("/v8/finance/spark")), () => yahooLib.spark(["7203.T"], "5y", "1d"));
+    ck(`a spark that answers 429 on query1 and 200 on query2: one 429 counted, the detail ends "${tail ? tail(ts) : "(no tallyTail)"}", and the series is the one read without a tally (${Object.keys(sp.v ?? {}).join(",")})`,
+      !!tail && ts.n429 === 1 && tail(ts) === ", Yahoo 429s 1" && JSON.stringify(sp.v) === JSON.stringify(spBare.v) && sp.v?.["7203.T"]?.close.length === 2 && sp.asked.length === 2, { ts, asked: sp.asked.map((a) => a.url) });
+    const tq = newT ? newT() : { n429: 0 };
+    const q429 = await world(site((u) => u.includes("/v7/finance/quote") ? { status: 429 } : null), () => yahooLib.quotes(["7203.T"], tq as never));
+    const noteQ = failed ? failed("quotes", tq, q429.err).message : "";
+    ck(`refreshQuotes' case (A-7): quotes() answered 429 throws as it did ("${q429.err instanceof Error ? q429.err.message : q429.err}") and counts one; the failure note in job_runs is "${noteQ}"`,
+      tq.n429 === 1 && q429.err instanceof Error && q429.err.message === "yahoo quote: HTTP 429" && noteQ === "quotes: Yahoo answered 429 (1)", { tq });
+    const t0 = newT ? newT() : { n429: 0 }, other = new Error("yahoo quote: HTTP 500"), kept = failed ? failed("quotes", t0, other) : null;
+    ck("a failure with no 429 in the run keeps its own error, as before (the note is not made up)", kept === other && t0.n429 === 0);
+    const tch = newT ? newT() : { n429: 0 };
+    const ch = await world(site(q1Then2("/v8/finance/chart/")), () => yahooLib.chart("7203.T", "1d", "1m", {}, tch as never));
+    const tp = newT ? newT() : { n429: 0 };
+    const pr = await world(site((u) => u.includes("/v10/finance/quoteSummary/6758.T") ? { status: 429 } : null), () => yahooLib.profiles(["7203.T", "6758.T"], undefined, tp as never));
+    ck(`chart() 429 then 200 counts one and reads the series (${ch.v?.close.join(",") ?? "none"}); profiles() with one name answered 429 counts one and leaves that name out, as before (${Object.keys(pr.v ?? {}).join(",")})`,
+      tch.n429 === 1 && ch.v?.close[0] === 3456 && tp.n429 === 1 && JSON.stringify(Object.keys(pr.v ?? {})) === JSON.stringify(["7203.T"]), { tch, tp });
+    const t2 = newT ? newT() : { n429: 0 };
+    const both = await world(site((u) => u.includes("/v8/finance/spark") ? { status: 429 } : null), () => yahooLib.spark(["7203.T"], "5y", "1d", t2 as never));
+    ck(`both hosts answer 429: two counted (one per answer; with YAHOO_RETRIES, as on GitHub, each round's answers too), and the run's note is "${failed ? failed("spark", t2, both.err).message : ""}"`, t2.n429 === 2 && both.err instanceof Error && !!failed && failed("spark", t2, both.err).message === "spark: Yahoo answered 429 (2)", { t2 });
+    // the relay's and the tick's reads (spark and chart: _shared/tick.ts, which jobs/relay_deno.ts runs) and the list
+    // jobs' (crumb and quotes) ask what they asked at 047d063 (= live 1a9651b), with a tally or without: these are the
+    // addresses, methods, headers and redirect modes recorded there on the same stand-in fetch
+    const WANT = [
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/spark?symbols=%5EN225%2CUSDJPY%3DX%2C7203.T&range=1d&interval=1m\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/spark?symbols=7203.T%2C6758.T&range=5y&interval=1d\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/chart/%5EN225?range=1d&interval=1m\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/chart/7203.T?period1=1764460800&period2=1764547200&interval=1m\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://fc.yahoo.com\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"*/*\"},\"redirect\":\"manual\"}",
+      "{\"url\":\"https://query2.finance.yahoo.com/v1/test/getcrumb\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"*/*\",\"cookie\":\"A3=x\"},\"redirect\":null}",
+      "{\"url\":\"https://query2.finance.yahoo.com/v7/finance/quote?symbols=7203.T%2CNVDA&fields=symbol,marketCap,regularMarketPrice,regularMarketVolume,averageDailyVolume3Month,averageDailyVolume10Day,currency,shortName,longName,fullExchangeName,quoteType,regularMarketPreviousClose,regularMarketTime,regularMarketDayHigh,regularMarketDayLow,regularMarketOpen,earningsTimestamp,earningsTimestampStart,isEarningsDateEstimate&crumb=CRUMB\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\",\"cookie\":\"A3=x\"},\"redirect\":null}",
+    ];
+    const ok200 = site(() => null);
+    const asks = async (withTally: boolean): Promise<string[]> => {
+      const t = newT ? newT() : undefined, tt = (withTally ? t : undefined) as never;
+      const r = await world(ok200, async () => {
+        await yahooLib.spark(["^N225", "USDJPY=X", "7203.T"], "1d", "1m", tt); await yahooLib.spark(["7203.T", "6758.T"], "5y", "1d", tt);
+        await yahooLib.chart("^N225", "1d", "1m", {}, tt); await yahooLib.chart("7203.T", "1d", "1m", { window: { period1: 1764460800, period2: 1764547200 }, limitMs: 5000 }, tt);
+        await yahooLib.quotes(["7203.T", "NVDA"], tt);
+      });
+      return r.asked.filter((a) => !/fc\.yahoo\.com|getcrumb/.test(a.url) || WANT.some((w) => w.includes(a.url))).map((a) => JSON.stringify(a));
+    };
+    const bare = await asks(false), tallied = await asks(true), cached = WANT.filter((w) => !/fc\.yahoo\.com|getcrumb/.test(w));
+    ck(`the reads' requests are byte-equal to 047d063's, with a tally and without (${bare.length} and ${tallied.length} requests; the crumb is kept from the reads above, so its two requests are compared where a run asks them: ${crumb429.asked.length} asked in the first world)`,
+      JSON.stringify(bare) === JSON.stringify(cached) && JSON.stringify(tallied) === JSON.stringify(cached) && JSON.stringify(crumb429.asked.slice(0, 2).map((a) => JSON.stringify(a))) === JSON.stringify(WANT.filter((w) => /fc\.yahoo\.com|getcrumb/.test(w))), { bare, cached });
+    // each job makes one tally, passes it to every read and ends each detail line with it (the jobs need the database,
+    // which this file does not reach: their wiring is read from the code)
+    const istats = readText(new URL("../supabase/functions/_shared/istats.ts", import.meta.url), "utf8"), daily = readText(new URL("../supabase/functions/daily/index.ts", import.meta.url), "utf8");
+    const body = (src: string, head: string): string => { const i = src.indexOf(head); if (i < 0) return ""; const j = src.indexOf("\n}\n", i); return src.slice(i, j < 0 ? undefined : j); };
+    const jobs: Array<[string, string, RegExp[]]> = [
+      ["computeIndexStats (daily:stats, stats-actions:*, relay:stats:*)", body(istats, "export async function computeIndexStats("), [/spark\(list\.map\(\(c\) => c\.symbol\), "5y", "1d", t\)\.catch\(\(e\) => \{ throw tallyFailure\("spark", t, e\); \}\)/, /quotes\(rows\.map\(\(r\) => r\.symbol as string\), t\)/]],
+      ["refreshQuotes (daily:flow, daily:mflow, mflow-actions:*, relay:flow:*)", body(istats, "export async function refreshQuotes("), [/quotes\(rows\.map\(\(r\) => r\.symbol\), t\)\.catch\(\(e\) => \{ throw tallyFailure\("quotes", t, e\); \}\)/]],
+      ["sectorsJob (daily:sectors)", body(daily, "async function sectorsJob("), [/profiles\(needSector, undefined, t\)\.catch\(\(e\) => \{ throw tallyFailure\("profiles", t, e\); \}\)/, /quotes\(needName, t\)/]],
+    ];
+    const wiring = jobs.map(([name, src, calls]) => {
+      const reads = [...src.matchAll(/\b(spark|quotes|profiles|chart|futuresQuotes|keyStats)\(/g)].length, returns = [...src.matchAll(/\n\s*(?:if \([^\n]*\) )?return [^\n]*;/g)].map((m) => m[0]);
+      return { name, tally: (src.match(/const t = newTally\(\);/g) ?? []).length === 1, calls: calls.every((r) => r.test(src)), reads, readsTallied: calls.length, returns: returns.length, tailed: returns.filter((r) => /\$\{tallyTail\(t\)\}`;$/.test(r.trim())).length };
+    });
+    ck(`each list job makes one tally, passes it to each of its Yahoo reads and ends every detail it returns with ", Yahoo 429s N" (computeMoneyFlow, which daily:mflow and mflow-actions:* run, is refreshQuotes): ${wiring.map((w) => `${w.name}: ${w.readsTallied} of ${w.reads} reads, ${w.tailed} of ${w.returns} returns`).join("; ")}`,
+      wiring.every((w) => w.tally && w.calls && w.reads === w.readsTallied && w.returns > 0 && w.tailed === w.returns) && /export async function computeMoneyFlow\(idx: IndexId, _log: \(s: string\) => void = \(\) => \{\}\): Promise<string> \{ return refreshQuotes\(idx\); \}/.test(istats), wiring);
+    // LOG-1: GitHub's log of stats-topix is public. The job prints a detail or fixed words; the details and the log
+    // callback's lines hold no error's message (istats l.121 printed `quotes failed: ${e.message}`, whose address carries
+    // the crumb; refreshQuotes' detail carried the alert scan's message)
+    const deno = readText(new URL("../jobs/stats_deno.ts", import.meta.url), "utf8"), wf = readText(new URL("../.github/workflows/stats-topix.yml", import.meta.url), "utf8");
+    const prints = [...deno.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]);
+    const leaky = prints.filter((p) => /\bmsg\b|\.message\b|String\(e\)|\$\{e\}/.test(p));
+    const logLines = [...istats.matchAll(/\blog\(([^;]*?)\);/g)].map((m) => m[1]).filter((p) => /message|\$\{e\b|String\(e\)/.test(p));
+    const detailMsgs = [body(istats, "export async function computeIndexStats("), body(istats, "export async function refreshQuotes(")].flatMap((src) => [...src.matchAll(/(?:alertNote|return)[^\n]*\.message[^\n]*/g)].map((m) => m[0]));
+    const steps = [...wf.matchAll(/\n {8}run: ([^\n]*)/g)].map((m) => m[1]);
+    ck(`stats_deno prints no error's message (${prints.length} prints, ${leaky.length} with one; a failure prints "<list>: failed" and is logged in job_runs under the run that failed, stats-actions or mflow-actions), istats' log lines and the two jobs' details hold none (${logLines.length}, ${detailMsgs.length}), and stats-topix's step runs stats_deno and prints nothing else`,
+      prints.length > 0 && leaky.length === 0 && /console\.error\(`\$\{idx\}: failed`\);/.test(deno) && /logRun\(job, false, msg, t0\)/.test(deno) && /let job = `stats-actions:\$\{idx\}`;[\s\S]*job = `mflow-actions:\$\{idx\}`;\n    if \(mflow\)/.test(deno) && logLines.length === 0 && detailMsgs.length === 0
+        && steps.filter((s) => /stats_deno\.ts/.test(s)).length === 1 && steps.every((s) => /^deno run -A --node-modules-dir=none jobs\/stats_deno\.ts /.test(s) || /^\|$/.test(s)), { leaky, logLines, detailMsgs, steps });
+    // `members` in index_stats: the rows of constituents for the list and their newest as_of, on a stand-in database
+    // (the server's supabase-js chain: select with a head count, eq, order, limit)
+    type Row = { idx: string; symbol: string; as_of: string };
+    const fixture: Row[] = [
+      { idx: "NDX", symbol: "AAPL", as_of: "2026-11-27" }, { idx: "NDX", symbol: "MSFT", as_of: "2026-11-28" }, { idx: "NDX", symbol: "NVDA", as_of: "2026-11-28" },
+      { idx: "SP500", symbol: "AAPL", as_of: "2026-11-26" }, { idx: "SP500", symbol: "MSFT", as_of: "2026-11-26" }, { idx: "TOPIX", symbol: "7203.T", as_of: "2026-11-30" },
+    ];
+    const fakeDb = (rows: Row[], fail: "count" | "date" | null = null) => ({ from: (table: string) => {
+      let head = false, counted = false, f: Row[] = table === "constituents" ? [...rows] : [], n: number | null = null;
+      const q = {
+        select: (_c: string, o?: { count?: string; head?: boolean }) => { head = !!o?.head; counted = o?.count === "exact"; return q; },
+        eq: (k: keyof Row, v: string) => { f = f.filter((r) => r[k] === v); return q; },
+        order: (k: keyof Row, o?: { ascending?: boolean }) => { f.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (o?.ascending === false ? -1 : 1)); return q; },
+        limit: (k: number) => { n = k; return q; },
+        then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve((fail === "count" && counted) || (fail === "date" && !counted) ? { data: null, count: null, error: { message: "relation \"constituents\" does not exist" } } : { data: head ? null : f.slice(0, n ?? f.length), count: counted ? f.length : null, error: null }).then(res, rej),
+      };
+      return q;
+    } });
+    let M: { membersOf: (db: unknown, idx: string) => Promise<{ n: number; asOf: string | null } | null> } | null = null, mErr = "";
+    try { M = await import("../supabase/functions/_shared/members.ts") as never; } catch (e) { mErr = e instanceof Error ? e.message.split("\n")[0] : String(e); }
+    const ndx = M ? await M.membersOf(fakeDb(fixture), "NDX") : null, topix = M ? await M.membersOf(fakeDb(fixture), "TOPIX") : null, none = M ? await M.membersOf(fakeDb(fixture), "KOSPI200") : undefined;
+    const errC = M ? await M.membersOf(fakeDb(fixture, "count"), "NDX") : undefined, errD = M ? await M.membersOf(fakeDb(fixture, "date"), "NDX") : undefined;
+    ck(`index_stats' members for NDX is the fixture's ${fixture.filter((r) => r.idx === "NDX").length} rows of constituents for NDX and their newest as_of (${JSON.stringify(ndx)}; TOPIX ${JSON.stringify(topix)}); a list with no rows, or a read the database refuses, gives null, never a count it did not read${mErr ? ` (${mErr})` : ""}`,
+      !!M && JSON.stringify(ndx) === JSON.stringify({ n: 3, asOf: "2026-11-28" }) && JSON.stringify(topix) === JSON.stringify({ n: 1, asOf: "2026-11-30" }) && none === null && errC === null && errD === null, { ndx, topix, none, errC, errD });
+    const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), route = body(api, "async function indexStats(");
+    ck("the route sends `members` beside every field of before, in both of its answers (with statistics, and with none yet): a new field, none renamed or removed",
+      /^import \{ membersOf \} from "\.\.\/_shared\/members\.ts";$/m.test(api) && /membersOf\(db, idx\)/.test(route) && /shorts: null, members \};/.test(route) && /shorts, rows, members \};/.test(route)
+        && /return \{ idx, asOf: null, live: null, rows: \[\], breadth: null, sectors: \[\], movers: \{ top: \[\], bottom: \[\] \}, shorts: null, members \};/.test(route) && /return \{ idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: \{ top: sorted\.slice\(0, 15\), bottom: sorted\.slice\(-15\)\.reverse\(\) \}, shorts, rows, members \};/.test(route));
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
