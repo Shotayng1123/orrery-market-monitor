@@ -680,21 +680,23 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   JSON, no date of the server's and no word but its own, a number or a ticker the world served; with its shape check
   held to `fetchNasdaq100`'s own read in 17 answers, its ticker form in 12 values, and the file itself: one import,
   `ix_terms`' rules for `robots.txt`, no address but its three and the two header values), and SOX's members from
-  Nasdaq's index site (section [AV], since IDX-0f, 30 Nov 2026: `ix_giw` run offline in ninety-seven worlds: no
+  Nasdaq's index site (section [AV], since IDX-0f, 30 Nov 2026: `ix_giw` run offline in ninety-nine worlds: no
   `robots.txt` (404) and the list with its weights on the first page, the Weighting page, which ends the reading (1 page
   asked); and, since round 2 of IDX-0f (30 Nov 2026: the probe stops at a login), a first page with a login form
   and no list, a first page answering 401 and a first page redirecting to the same host or to another (each: 1 page
   asked, then no further page); since round 3 of that day (the next page is asked only after a page whose whole body
-  was read as text and holds neither the password pattern nor a meta refresh to another address), every other stop
+  was read as text, holds no password pattern and names no other address in a meta refresh or a Refresh header), every
+  other stop
   alone on the first page, each with 1 page asked and its own words in the summary: a 403 that carries a login form; a
-  meta refresh to another address on a 200 page, on an ASCII page whose Content-Type names UTF-16, and in a 404's body; a 429 (a page is never asked a second time); no
+  meta refresh to another address on a 200 page, on an ASCII page whose Content-Type names UTF-16, and in a 404's body,
+  and a Refresh header to another host; a 429 (a page is never asked a second time); no
   answer; a body not read whole as text (over 4 MB, a PDF, JSON, an image, bytes that do not decode, a charset not
   known); and the password pattern in the body of a 404, a 500 and a 203, of a 200 with no Content-Type or typed
   text/plain, of a page in UTF-16, of pages whose meta names UTF-16 (read as UTF-8, as a browser does) and of an ASCII
   page whose Content-Type names UTF-16; twenty-five spellings of the pattern, each alone on the first page (the seven a
   tag reader missed and the twelve it caught in the check of round 2, three that are no field in a browser, a character
   reference with no semicolon, a script that sets `.type = "password"` and a field inside a comment), and three texts
-  that are no pattern (the three pages asked); a meta refresh to the page's own address and one with no address (no
+  that are no pattern (the three pages asked); a meta refresh to the page's own address and one with no address, and such a Refresh header (no
   stop); every page answering 403 (1 asked) or 404 with a small body that holds no pattern (the three asked), a 404
   first and then the two other pages, and a 401 on the second (the third is not asked); every page public with a link
   named Log in in its menu and its table drawn by script
@@ -728,7 +730,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   script, in JSON or in brackets, no date of the server's and no word but its own, a number or a symbol a table of the
   world served;
   with the summary's five lines in each, the log's header word for word, the page reader held alone in 22 pages and 15
-  values of a cell, the password pattern in 45 texts and the meta refresh in 26, the thresholds of "may be drawn by
+  values of a cell, the password pattern in 48 texts and the meta refresh in 26, the thresholds of "may be drawn by
   script" at their edges, ten pages of about 2 MB made to stall
   a reader and seven texts made to stall the two tests, read in time in proportion to their length, and the file
   itself:
@@ -1061,10 +1063,10 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   User-Agent names, which it sends. There is no release despite `robots.txt` for this probe: a page the file disallows
   is not asked, nor any page when the file was not read or asks for more than 30 s between requests.
   When the next page is asked (since round 3 of IDX-0f, 30 Nov 2026; the log's header says the same): only after a
-  page whose whole body was read as text and holds no password pattern and no meta refresh to another address, and on
-  which no list was read. Everything else ends the reading, and the summary names the stop with the count of pages
+  page whose whole body was read as text, that holds no password pattern and names no other address in a meta refresh
+  or a Refresh header, and on which no list was read. Everything else ends the reading, and the summary names the stop with the count of pages
   asked: the list (28 or more symbols) read on a page; an answer of 401 or of 403 (a refusal is read as a login; its
-  body is not read); any answer of 3xx (not followed); a meta refresh to another address in the page's text (compared
+  body is not read); any answer of 3xx (not followed); a meta refresh in the page's text, or a Refresh header, to another address (compared
   without the fragment; one with no address or to the page's own address is none; one whose address the probe could
   not read counts as to another); an answer of 429 (a page is never asked a second time: the owner's "at most 3 page
   reads" is read as at most 3 requests to page addresses in all); no answer; a body that could not be read whole as
@@ -1078,15 +1080,17 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   The two tests are tests of the page's text, not of its tags, and err on the side of stopping. The body is decoded by
   its byte-order mark, else by the charset its Content-Type names, else by the one a meta names in its first 4,096
   bytes (UTF-16 there is read as UTF-8, as a browser does), else as UTF-8; character references are decoded first
-  (named, decimal and hex, with or without their semicolon); comments, scripts, styles, templates, noscript and
+  (named, decimal and hex, with or without their semicolon; for the password pattern up to four times over, since an
+  iframe's srcdoc is decoded again as the frame's page); comments, scripts, styles, templates, noscript and
   textareas are included; and each test is made again on the body with each of its bytes read as one character, so
   that a charset named wrongly hides nothing of an ASCII page. The password pattern is "type", "=" and "password" in that order, in any letter case, with
   optional white space between them and an optional quote of either kind before "password"
   (`type\s*=\s*["']?\s*password`), with no limit on a tag's length: the test is of the page's text and may stop where a browser shows no field (a
   script that sets `.type = "password"` stops the reading too). The meta refresh is looked for wherever "http-equiv",
   "=" and "refresh" stand so: the text from the `<` before (4,096 characters back at most) to the `<` after is searched
-  for each content value, whose address is set on the page's address; the worst of several counts, and the log prints
-  "a meta refresh: no", "to itself or with no address" or "to another address", never the address.
+  for each content value, whose address is set on the page's address; the worst of several counts. A Refresh header, which a meta
+  refresh stands for, is read the same way, its value as a content value. The log prints
+  "a meta refresh or a Refresh header: no", "to itself or with no address" or "to another address", never the address.
   The requests are
   3 s apart, or the file's Crawl-delay where that is longer, each a GET with redirect `manual`: no redirect is followed
   (the log says only that the answer redirected, to the same host or to another), no cookie is sent, no form is
@@ -1136,7 +1140,7 @@ IDX-0f, 30 Nov 2026; the fourth then asks Yahoo through the probe helpers, as it
   only links to or names a login while none asks for one, which is how a public page with a login link in its menu and
   a table drawn by script reads, with the pages read and not read for the list counted; or the last page asked answered
   403, a refusal that stops the reading as a login does and does not say that a login would open the page; or it
-  redirected or holds a meta refresh to another address, which is not followed,
+  redirected or names another address in a meta refresh or a Refresh header, which is not followed,
   so that what it leads to is not read; or a page was not read: one not asked, not answered or not read whole says
   nothing of a login); weights, yes where
   the list's page has a column of 28 or more numbers that sums to about 100, or to about 1; and whether the list may

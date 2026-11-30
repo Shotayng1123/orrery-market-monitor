@@ -21,12 +21,13 @@
 //     pages: the plan's address is the Overview page, which the earlier, unmerged probe (ix_lists, branch s-IDX0c) also
 //     took and which it only searched for links that name weights or constituents; no better-evidenced address for
 //     the table is written anywhere in the repository, so the page named for weights is asked first.
-//     When the next page may be asked (S1): only after a page whose whole body was read as text and holds no password
-//     pattern and no meta refresh to another address, and on which no list was read. Everything else ends the reading
+//     When the next page may be asked (S1): only after a page whose whole body was read as text, that holds no
+//     password pattern and names no other address in a meta refresh or a Refresh header, and on which no list was read. Everything else ends the reading
 //     (the owner's "stop", read strictly), and the summary names the stop with the count of pages asked:
 //       the list (MEMBERS_MIN symbols or more) read on a page (fewer reads is better);
 //       an answer of 401 or of 403 (a refusal is read as a login; its body is not read);
-//       any answer of 3xx (not followed), and a page whose text holds a meta refresh to another address;
+//       any answer of 3xx (not followed), and a page that names another address in a meta refresh in its text or in
+//       a Refresh header;
 //       an answer of 429: a page is never asked a second time (the owner's "at most 3 page reads" is read as at most
 //       3 requests to page addresses in all);
 //       no answer (an error of the network or none within 30 s);
@@ -48,7 +49,8 @@
 //     that do not decode so are not read), and again on the body with each of its bytes read as one character (a
 //     charset named wrongly hides nothing of an ASCII page); comments, scripts, styles, templates, noscript and
 //     textareas included, with character references decoded first (named, decimal and hex, with or without their
-//     semicolon).
+//     semicolon; for the password pattern up to four times over, since an iframe's srcdoc is decoded again as the
+//     frame's page).
 //     The password pattern (PASSWORD): any occurrence, in any letter case, of "type", optional white space, "=",
 //     optional white space, an optional quote of either kind, optional white space, "password". No length limit on a
 //     tag. So a script that sets .type = "password" stops the reading too: the test is of the page's text and may stop
@@ -57,7 +59,8 @@
 //     characters back at most) to the "<" after is searched for content = a value; the value's address (after its
 //     digits, a ";" or ",", and "url =") is set on the page's address and compared without the fragment. With no
 //     address, or to the page's own address, the refresh is none that stops; to another address, or where no "<" or no
-//     content stands there, it counts as to another address.
+//     content stands there, it counts as to another address. A Refresh header, which a meta refresh stands for, is
+//     read the same way: its value is a content value.
 // (3) The reading for the list: of a page that answered 200 typed HTML. Its visible text is its text without scripts,
 //     styles, templates and comments, with the alt, title, placeholder and aria-label attributes and the words on its
 //     buttons. A script element is read to its first closing tag (the double-escaped form, a script inside a comment
@@ -98,7 +101,7 @@
 //     list and hold neither a login word nor the password pattern (the line then says "the list is not on these
 //     pages" only where the script line says "no"; "not in these pages' HTML" where it says "not known"; and that a
 //     table holds MEMBERS_MIN or more cells with a token in brackets where one does); "unknown" too where the reading stopped at a
-//     redirect or a meta refresh (not followed) or at a page that was not read. The list may be drawn by script:
+//     redirect or a refresh (not followed) or at a page that was not read. The list may be drawn by script:
 //     "yes" where no list was read and a page read for the list meets one of two conditions, printed apart: its
 //     scripts or its JSON hold SCRIPT_TICKERS_MIN distinct strings of a ticker's form or more (quoted, or between
 //     escaped quotes); its scripts name "weight" or "constituent" SCRIPT_WORDS_MIN times or more. "no" where the list
@@ -190,9 +193,19 @@ const refs = (s: string): string => s.replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+)
  *  between them, in any letter case. A test of the raw text, not of tags. */
 export const PASSWORD = /type\s*=\s*["']?\s*password/i;
 /** Whether a page's text holds the password pattern: the whole text, comments, scripts, styles, templates, noscript and
- *  textareas included, with character references decoded first. It errs on the side of stopping: a script that sets
- *  .type = "password" holds it too. */
-export const hasPassword = (text: string): boolean => PASSWORD.test(refs(text));
+ *  textareas included, as it stands and with its character references decoded, REFS_PASSES times over at most (a
+ *  field inside an iframe's srcdoc is decoded once with the attribute and again as the frame's page). It errs on the
+ *  side of stopping: a script that sets .type = "password" holds it too. */
+const REFS_PASSES = 4;
+export const hasPassword = (text: string): boolean => {
+  let t = text;
+  for (let pass = 0; ; pass++) {
+    if (PASSWORD.test(t)) return true;
+    const next = pass < REFS_PASSES ? refs(t) : t;
+    if (next === t) return false;
+    t = next;
+  }
+};
 /** What a page's text says of a meta refresh: the three answers the log prints. */
 export type Refresh = "no" | "to itself or with no address" | "to another address";
 const REFRESH_BACK = 4096;
@@ -464,7 +477,7 @@ export interface Io {
   wait: (ms: number) => Promise<void>;
 }
 /** Why the reading stopped before the pages still to come (S1): the list was read; a page answered 401 or 403; a page
- *  redirected; a page's text holds a meta refresh to another address; a page answered 429; a page gave no answer; a
+ *  redirected; a page names another address in a meta refresh or a Refresh header; a page answered 429; a page gave no answer; a
  *  page's body could not be read whole as text; a page's text holds the password pattern. */
 export type Stop = "list" | "refused" | "redirect" | "refresh" | "429" | "none" | "unread" | "password";
 export interface GiwRun {
@@ -496,7 +509,7 @@ const textOf = (b: Uint8Array, contentType: string): string | null => {
 export async function ixGiw(io: Io): Promise<GiwRun> {
   const run: GiwRun = { made: 0, robots: "disallow", pages: {}, tested: {}, statuses: {}, asked: 0, requests: { robots: 0, pages: 0 }, stop: null, unread: null, found: null, login: "unknown", weights: false, script: "not known" };
   for (const f of FIXED) if (f.kind === "html") { run.pages[f.url] = null; run.tested[f.url] = null; run.statuses[f.url] = null; }
-  const say = sayer(io.print), types = new Map<string, string>(), pagesAsked = new Set<string>(), rf = FIXED[0];
+  const say = sayer(io.print), types = new Map<string, string>(), refreshes = new Map<string, string | null>(), pagesAsked = new Set<string>(), rf = FIXED[0];
   let before = false;
 
   /** One request to an address of FIXED, inside the budget: 5 in all, 2 to robots.txt, 3 to page addresses, and no page
@@ -514,6 +527,7 @@ export async function ixGiw(io: Io): Promise<GiwRun> {
       if (robots ? robotsFate(r.status) !== "file" : r.status === 401 || r.status === 403 || r.status === 429) { const retryAfter = r.headers.get("retry-after"); await drop(r); return { kind: "status", status: r.status, retryAfter }; }
       const contentType = r.headers.get("content-type"), type = typeOf(contentType), untyped = (contentType ?? "").split(";")[0].trim() === "", textual = robots || untyped || type === "html" || type === "text";
       types.set(f.url, contentType ?? "");
+      refreshes.set(f.url, r.headers.get("refresh"));
       if (!textual) { await drop(r); return { kind: "ok", status: r.status, type, untyped, textual, n: 0, over: false, bytes: new Uint8Array(0) }; }
       return { kind: "ok", status: r.status, type, untyped, textual, ...(await capped(r, robots ? ROBOTS_CAP : PAGE_CAP)) };
     } catch { return { kind: "none" }; }
@@ -551,8 +565,8 @@ export async function ixGiw(io: Io): Promise<GiwRun> {
   try {
     say`== ix_giw (IDX-0f, 30 Nov 2026): SOX's members from Nasdaq's index site, Global Index Watch (indexes.nasdaqomx.com)`;
     say`Released by the owner on 24 Nov 2026: Global Index Watch may be read for SOX's members for personal use, at most 3 page reads; where the list needs a login or is not there the reading stops, and no account is created.`;
-    say`When the next page is asked: only after a page whose whole body was read as text and holds no password pattern and no meta refresh to another address, and on which no list was read. Everything else ends the reading, and the summary names the stop with the count of pages asked: the list (28 or more symbols) read on a page; an answer of 401 or of 403 (a refusal is read as a login; its body is not read); any answer of 3xx (not followed); a meta refresh to another address in the page's text (compared without the fragment; one with no address or to the page's own address is none; one whose address the probe could not read counts as to another); an answer of 429 (a page is never asked a second time: the owner's "at most 3 page reads" is read as at most 3 requests to page addresses in all); no answer; a body that could not be read whole as text (over 4 MB, a type that is not text such as a PDF, an image or JSON, or bytes that do not decode); and the password pattern in the body. A login word alone (a link named "Log in") does not stop the reading.`;
-    say`The password pattern is "type", "=" and "password" in that order, in any letter case, with optional white space between them and an optional quote of either kind before "password". It is looked for in the whole body, as decoded and again with each of its bytes read as one character, comments, scripts, styles, templates, noscript and textareas included, with character references decoded first, and so is a meta refresh: the test is of the page's text and may stop where a browser shows no field (a script that sets .type = "password" stops the reading too). For every status but 401, 403, 429 and 3xx (200, 203, 404, 410, 5xx and the rest) the body is read, up to 4 MB, when it is typed HTML or text or carries no Content-Type, and the two tests are applied to it; the list, the counts and the symbols are read only from an answer of 200 typed HTML.`;
+    say`When the next page is asked: only after a page whose whole body was read as text, that holds no password pattern and names no other address in a meta refresh or a Refresh header, and on which no list was read. Everything else ends the reading, and the summary names the stop with the count of pages asked: the list (28 or more symbols) read on a page; an answer of 401 or of 403 (a refusal is read as a login; its body is not read); any answer of 3xx (not followed); a meta refresh in the page's text, or a Refresh header, to another address (compared without the fragment; one with no address or to the page's own address is none; one whose address the probe could not read counts as to another); an answer of 429 (a page is never asked a second time: the owner's "at most 3 page reads" is read as at most 3 requests to page addresses in all); no answer; a body that could not be read whole as text (over 4 MB, a type that is not text such as a PDF, an image or JSON, or bytes that do not decode); and the password pattern in the body. A login word alone (a link named "Log in") does not stop the reading.`;
+    say`The password pattern is "type", "=" and "password" in that order, in any letter case, with optional white space between them and an optional quote of either kind before "password". It is looked for in the whole body, as decoded and again with each of its bytes read as one character, comments, scripts, styles, templates, noscript and textareas included, with character references decoded first (up to four times over: an iframe's srcdoc is decoded again), and so is a meta refresh: the test is of the page's text and may stop where a browser shows no field (a script that sets .type = "password" stops the reading too). For every status but 401, 403, 429 and 3xx (200, 203, 404, 410, 5xx and the rest) the body is read, up to 4 MB, when it is typed HTML or text or carries no Content-Type, and the two tests are applied to it; the list, the counts and the symbols are read only from an answer of 200 typed HTML.`;
     say`Its robots.txt first, read by RFC 9309 §2.3.1 (a 4xx other than 429: no file, every path allowed; a 5xx or no answer: complete disallow) and, stricter than the RFC, a 429 as complete disallow too, for every reader and for each product of the User-Agent; then only the pages it allows (no release despite robots.txt), 3 s apart, or its Crawl-delay where that is longer. No redirect is followed, no cookie is sent, no form is submitted, no link is read and no export or download address is built; no other address is asked.`;
     say`At most 5 requests: at most 2 to robots.txt (one that answered 429, or that redirected to itself, is asked once more, after 10 s; no Crawl-delay is known before the file is read) and at most 3 to page addresses, each page once.`;
     say`Read for the list: a script element is read to its first closing tag (the double-escaped form is not followed, so what a browser still holds as script there is read as the page); a noscript element's text counts as visible text; an empty comment written <!--> or <!---> is a closed comment. A cell's symbol is its text of a ticker's form, or its first piece between two tags of that form: a name of several words with no tag between them gives none, while a one-word name of six capitals or fewer, or a first word in a tag of its own, is of a ticker's form.`;
@@ -616,12 +630,13 @@ export async function ixGiw(io: Io): Promise<GiwRun> {
       // the whole body, as text: the two tests, whatever the status; the list, the counts and the symbols only of 200 typed HTML
       // (as decoded, and again with each byte read as one character: a charset named wrongly hides nothing of an ASCII page)
       const bytewise = new TextDecoder("latin1").decode(g.bytes);
-      const t = { password: hasPassword(text) || hasPassword(bytewise), refresh: worse(metaRefresh(text, f.url), metaRefresh(bytewise, f.url)) }, p = g.status === 200 && g.type === "html" ? readPage(text) : null;
+      const header = refreshes.get(f.url) ?? null;
+      const t = { password: hasPassword(text) || hasPassword(bytewise), refresh: worse(worse(metaRefresh(text, f.url), metaRefresh(bytewise, f.url)), header === null ? "no" : refreshTo(header, f.url)) }, p = g.status === 200 && g.type === "html" ? readPage(text) : null;
       run.tested[f.url] = t;
       run.pages[f.url] = p;
       if (p === null) say`GET ${f.url}: ${g.status}, ${kind}, ${g.n} bytes. NOT READ for the list (an answer of 200 typed html is); its whole text read for the two tests`;
       else say`GET ${f.url}: 200, html, ${g.n} bytes, ${p.chars} characters of visible text; redirected: no`;
-      say`  the password pattern (type = password) in the page's text: ${t.password}; a meta refresh: ${t.refresh}`;
+      say`  the password pattern (type = password) in the page's text: ${t.password}; a meta refresh or a Refresh header: ${t.refresh}`;
       if (p !== null) {
         say`  login words of the probe's list in the visible text: ${words(p.login)}`;
         say`  script elements: ${p.scripts}; with a src (counted, no address printed): ${p.scriptsSrc}; forms: ${p.forms}; a noscript element: ${p.noscript}`;
@@ -663,11 +678,11 @@ export async function ixGiw(io: Io): Promise<GiwRun> {
     else if (run.stop === "password") say`pages asked: ${run.asked} of 3; the reading stopped at a login: the last page asked holds the password pattern (type = password) in its text, and no list was read on it; no further page is asked`;
     else if (run.stop === "refused") say`pages asked: ${run.asked} of 3; the reading stopped at a refusal, read as a login: the last page asked answered ${refusal} (its body is not read); no further page is asked`;
     else if (run.stop === "redirect") say`pages asked: ${run.asked} of 3; the reading stopped as at a login: the last page asked redirected (not followed, so what it leads to is not read); no further page is asked`;
-    else if (run.stop === "refresh") say`pages asked: ${run.asked} of 3; the reading stopped as at a login: the last page asked holds a meta refresh to another address (not followed, so what it leads to is not read), and no list was read on it; no further page is asked`;
+    else if (run.stop === "refresh") say`pages asked: ${run.asked} of 3; the reading stopped as at a login: the last page asked names another address in a meta refresh or a Refresh header (not followed, so what it leads to is not read), and no list was read on it; no further page is asked`;
     else if (run.stop === "429") say`pages asked: ${run.asked} of 3; the reading stopped: the last page asked answered 429, and a page is never asked a second time; no further page is asked`;
     else if (run.stop === "none") say`pages asked: ${run.asked} of 3; the reading stopped: the last page asked gave no answer (an error of the network or no answer within 30 s); no further page is asked`;
     else if (run.stop === "unread") say`pages asked: ${run.asked} of 3; the reading stopped: the body of the last page asked could not be read whole as text (${run.unread === "over" ? "it is over 4 MB" : run.unread === "type" ? "its type is not text" : "its bytes do not decode"}), so the two tests could not be applied to it; no further page is asked`;
-    else say`pages asked: ${run.asked} of 3; the reading did not stop early: none of the ${tested.length} pages read carries the list, holds the password pattern or holds a meta refresh to another address (pages robots.txt holds: ${PAGES - go.length})`;
+    else say`pages asked: ${run.asked} of 3; the reading did not stop early: none of the ${tested.length} pages read carries the list, holds the password pattern or names another address in a meta refresh or a Refresh header (pages robots.txt holds: ${PAGES - go.length})`;
     const fp = run.found === null ? null : run.pages[run.found] ?? null;
     if (run.found !== null) say`SOX's list found (28 or more symbols of a ticker's form in one column of one table): yes, on ${run.found}: ${members(fp)} symbols (header-like among them, counted and not printed: ${fp?.list?.headerLike ?? 0})`;
     else say`SOX's list found (28 or more symbols of a ticker's form in one column of one table): no (pages read for the list: ${read.length} of 3; the most symbols on one: ${most})`;
@@ -676,7 +691,7 @@ export async function ixGiw(io: Io): Promise<GiwRun> {
     else if (run.stop === "refused" && refusal === 401) say`behind a login: ${run.login} (no list was read, and the last page asked answered 401)`;
     else if (run.stop === "refused") say`behind a login: ${run.login} (no list was read, and the last page asked answered ${refusal}: a refusal stops the reading as a login does, and does not say that a login would open the page)`;
     else if (run.stop === "redirect") say`behind a login: ${run.login} (no list was read, and the last page asked redirected: a redirect is not followed, so whether it leads to a login is not read)`;
-    else if (run.stop === "refresh") say`behind a login: ${run.login} (no list was read, and the last page asked holds a meta refresh to another address: it is not followed, so whether it leads to a login is not read)`;
+    else if (run.stop === "refresh") say`behind a login: ${run.login} (no list was read, and the last page asked names another address in a meta refresh or a Refresh header: it is not followed, so whether it leads to a login is not read)`;
     else if (run.stop !== null) say`behind a login: ${run.login} (no list was read, and the last page asked was not read, as the first line says: a page not read says nothing of a login)`;
     else if (run.login === "no") say`behind a login: ${run.login} (the three pages were read for the list, and none holds a login word or the password pattern: ${read.some((u) => some(u, (p) => p.bracketed.distinct >= MEMBERS_MIN)) ? "a table of these pages holds 28 or more cells with a token of a ticker's form in brackets, which the probe counts and does not read as the list" : run.script === "no" ? "the list is not on these pages" : run.script === "not known" ? "the list is not in these pages' HTML" : "no table of these pages carries the list"})`;
     else if (naming > 0) say`behind a login: ${run.login} (no list was read; ${naming} of the ${read.length} pages read for the list link to or name a login, and none asks for one: no password pattern, and no page answered 401 or 403; pages not read for the list: ${PAGES - read.length})`;
