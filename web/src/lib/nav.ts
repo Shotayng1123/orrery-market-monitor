@@ -22,8 +22,16 @@
 //     and a phone's MARKETS draws its morning note above the list (44 px). NEWS and EQUITIES do not mark theirs yet.
 //   - A list's own state that sets its height (MARKETS' and RATES & FX's open row on a phone) is kept with its entry
 //     (useEntryState), so Back finds the row open where it was.
+//   - In the Home Screen app's frame (lib/scroller.ts) the page scrolls in an element of its own, which the browser's
+//     restoring does not reach. Back or Forward to a tab showed it at the place of the tab just left, or at the top
+//     (0 of 36 returns right), and Forward to a name's page could show it at its list's place, the name off the screen
+//     (6 of 19; the checks of 30 Nov 2026: on the owner's own app since the frame's first day). So while the frame is
+//     on, the place of every entry is kept as it is left, whatever is opened next, and a return goes to it, held as a
+//     list's is; a return to an entry whose place is not kept (after a reload) goes to its top. The phone's bar sets
+//     the address and takes the page to its top in one go, before the change of address is told here: it says first
+//     that it is leaving (navLeaving). In a browser's tab and on a computer nothing of this runs.
 // Nothing is stored: the keys' positions live in this page's memory. After a reload the browser's own restoring is
-// all there is, as before.
+// all there is, as before; in the frame, the page's top.
 // Which pages open at their top is the rule in lib/pagetop.ts, a file that imports nothing: the logic checks read it
 // on GitHub, where React is not installed and this file, which imports it for useEntryState, cannot be loaded.
 import { useCallback, useState } from "react";
@@ -39,7 +47,8 @@ let current: string | null = null;           // the key of the entry on screen
 let shown: NavRoute | null = null;            // its address, read
 let shownHash = "";                           // and as written
 let pending: { top: true } | { y: number } | null = null;
-const leftAt = new Map<string, number>();     // where an entry stood when a page was opened from it
+const leftAt = new Map<string, number>();     // where an entry stood when a page was opened from it; in the frame, whenever it was left
+let leaving: number | null = null;            // in the frame: where the page stood when the bar set a new address (navLeaving)
 const entryUi = new Map<string, Record<string, unknown>>();
 let stopHold: (() => void) | null = null;
 
@@ -55,20 +64,28 @@ function stamp(): string {
 /** Once, before the first page is drawn: the entry the Monitor opens on gets its key (a reload keeps the one it had). */
 export function navStart(route: NavRoute): void { if (!current) current = keyOf() ?? stamp(); shown = route; shownHash = location.hash; }
 
+/** For what sets a new address and moves the page in one go (the phone's bar: a tab, and its top): called before
+ *  either, with the address it is about to set. In the frame the place the page stands at is kept for navChanged,
+ *  which hears of the change only after the page has moved. The address already on screen: nothing changes, nothing
+ *  is kept. */
+export function navLeaving(hash: string): void { leaving = hash !== location.hash && scroller() ? pageScroll() : null; }
+
 /** On every change of address, before the new page is drawn. */
 export function navChanged(route: NavRoute): void {
   stopHold?.();
-  const k = keyOf();
+  const k = keyOf(), framed = scroller() != null, was = leaving ?? pageScroll();   // in the frame nothing has moved the page yet but the bar
+  leaving = null;
   if (k == null) {   // a new entry: a link, a name in a list, search, a tab
     const top = opensAtTop(shown, route);
-    if (current) { if (top) leftAt.set(current, pageScroll()); else leftAt.delete(current); }
+    if (current) { if (top || framed) leftAt.set(current, was); else leftAt.delete(current); }
     current = stamp();
     pending = top ? { top: true } : null;
   } else {           // Back or Forward to a page seen before
+    if (framed && current && current !== k) leftAt.set(current, was);
     current = k;
     const y = leftAt.get(k);
     leftAt.delete(k);
-    pending = y != null ? { y } : null;
+    pending = y != null ? { y } : framed ? { top: true } : null;
   }
   shown = route; shownHash = location.hash;
 }

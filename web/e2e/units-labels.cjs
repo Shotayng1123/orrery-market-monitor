@@ -92,8 +92,8 @@ async function tnxBoth(p) {
     for (const [lname, opts, home] of LAYOUTS) for (const [what, at, printed, closed, shut] of home ? CLOCKS.slice(0, 1) : CLOCKS) {
       const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
       await ctx.addInitScript(([at, home]) => {
-        try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); if (home) localStorage.setItem("om_paper", "preview"); } catch {}
-        if (home) {   // the Home Screen app, as an iPhone reports it (phone-frame.cjs)
+        try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); if (home) localStorage.setItem("om_paper", "0"); } catch {}
+        if (home) {   // the Home Screen app, as an iPhone reports it, for an account outside the paper book's preview list: the frame is every account's (phone-frame.cjs)
           Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
           const mm = window.matchMedia.bind(window);
           window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; };

@@ -12,6 +12,10 @@
 // showing MARKETS, key 7 doing nothing, no call to a portfolio route, the screens' file never fetched; and for an
 // account in the list: the seventh tab, its screens' file, the preview line. When the switch is turned the same block
 // checks every account for the seventh tab, without the line.
+// The same accounts are opened once more as the Home Screen app opens the site (an iPhone 15 Pro's whole screen,
+// navigator.standalone and display-mode standalone): there, in the phone layout, whoever is signed in has the page in
+// the Home Screen app's frame (src/lib/scroller.ts, every account's since 30 Nov 2026), whatever the server says of
+// the preview; nobody signed in, a browser's tab and a computer do not.
 // Run from web/:  node e2e/run.cjs local-copy   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const fs = require("fs"), path = require("path");
 const { S } = require("./standin.cjs"); const { routes } = require("./harness.cjs");
@@ -196,10 +200,13 @@ const calRows = (p, phone) => p.evaluate((phone) => phone
     // harness's default answer is no form's, and the tab would fail on it (PC-7)
     const FORM = { today: "2026-11-21", nextSession: "2026-11-23", valuationDay: "2026-11-20", nyDate: "2026-11-21", rates: { USD: null, JPY: null }, usdjpy: null, cap: 5, open: 0, names: [], consent: { version: 1, text: "Private notes, levels and paper portfolios are kept for your account only.", label: "I will not enter non-public or confidential information.", agreedAt: null } };
     const ACCOUNTS = [["outside the list", { paperPreview: false }], ["of a server of before the preview (no paperPreview)", {}], ["in the preview list", { paperPreview: true }], ["signed out", null]];
-    for (const [name, opts, phone] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]]) {
+    for (const [name, opts, phone, home] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false, false], ["iPhone 13", { ...devices["iPhone 13"] }, true, false], ["iPhone 15 Pro in the Home Screen app", { ...devices["iPhone 15 Pro"], viewport: { width: 393, height: 852 } }, true, true]]) {
       for (const [who, me] of ACCOUNTS) {
         const listed = !!me?.paperPreview, shown = PAPER_ON_LIVE_SITE || listed;
         const ctx = await b.newContext(opts); if (me) await ctx.addInitScript((t) => { try { localStorage.setItem("om_token", t); } catch {} }, token);
+        // opened from the Home Screen, as an iPhone reports it (e2e/phone-frame.cjs)
+        if (home) await ctx.addInitScript(() => { Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true }); const mm = window.matchMedia.bind(window);
+          window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; });
         const p = await ctx.newPage(); const errs = [], asked = [], fetched = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("request", (r) => { if (/\/assets\/Portfolio-/.test(r.url())) fetched.push(r.url().split("/").pop()); });
         await routes(p);
         await p.route("**/fakeapi?*", (r) => { const a = new URL(r.request().url()).searchParams.get("action"); asked.push(a); if (a === "me") return r.fulfill(ok({ email: "reader@example.com", role: "user", mustChange: false, ...me })); if (shown && a === "pf_form") return r.fulfill(ok(FORM)); if (shown && a === "pf_list") return r.fulfill(ok({ rows: [], cap: 5, open: 0 })); return r.fallback(); });
@@ -218,6 +225,13 @@ const calRows = (p, phone) => p.evaluate((phone) => phone
         else if (!shown) ck(`the built site on a ${name}, an account ${who}: ${seen.tabs.length} ${phone ? "items in the bar" : "tabs"} (${seen.tabs.join(" · ")}), #portfolio/new shows MARKETS${phone ? "" : ", key 7 does nothing"}, no "PORTFOLIO" and no "Portfolio" on the page, in a tooltip or in a label, no portfolio route asked and the screens' file never fetched (${asked.length} calls)`, seen.tabs.length === 6 && seen.view === "market" && seen.hash === "#portfolio/new" && seen.word === null && !seen.marks && !seen.dev && !seen.line && routesAsked.length === 0 && fetched.length === 0 && asked.length > 0 && errs.length === 0, { seen, routesAsked, fetched, errs });
         else ck(`the built site on a ${name}, an account ${who}: the seventh ${phone ? "item" : "tab"}, #portfolio/new opens the tab's own screen (the form, not the crash notice) from its own file (${fetched.join(", ")})${PAPER_ON_LIVE_SITE ? "" : `, its first line the preview's ("${seen.line?.text.slice(0, 40)}…"${phone ? `, one line in ${seen.line?.h} px` : ""})`}`, seen.tabs.length === 7 && seen.view === "portfolio" && seen.marks && seen.form && !seen.crash && fetched.some((f) => f.endsWith(".js")) && errs.length === 0
           && (PAPER_ON_LIVE_SITE ? !seen.line : !!seen.line && seen.line.first && /^PREVIEW Only you/.test(seen.line.text) && (!phone || (seen.line.lines === 1 && seen.line.h === 44))), { seen, fetched, errs });
+        // the Home Screen app's frame: on for whoever is signed in, in the phone layout in the Home Screen app, and
+        // nowhere else; where it is on the page scrolls in #pscroll, the document does not, and the bar is on the foot
+        const fr = await p.evaluate(() => { const f = document.getElementById("pscroll"), n = document.getElementById("pnav"), r = n ? n.getBoundingClientRect() : null, max = f ? f.scrollHeight - f.clientHeight : 0; if (f && max > 0) f.scrollTop = 200;
+          return { on: document.documentElement.classList.contains("pframe"), box: f ? getComputedStyle(f).display : null, bar: n ? getComputedStyle(n).position : null, foot: r ? Math.round(r.bottom) : null, ih: innerHeight, top: f ? f.scrollTop : null, max, winY: scrollY, docH: document.documentElement.scrollHeight }; });
+        const framed = home && !!me;
+        ck(`the built site on a ${name}, ${me ? `an account ${who}` : "nobody signed in"}: the Home Screen app's frame is ${framed ? `on (the bar's foot at ${fr.foot} of the window's ${fr.ih}, the page scrolled to ${fr.top} of ${fr.max} in #pscroll, the document at ${fr.winY})` : `off (pframe ${fr.on}, #pscroll ${fr.box ?? "not drawn"}, the bar ${fr.bar ?? "not drawn"})`}`,
+          framed ? fr.on && fr.box === "block" && fr.bar === "relative" && fr.foot === fr.ih && fr.top === Math.min(200, fr.max) && fr.winY === 0 && fr.docH <= fr.ih : !fr.on && (fr.box === null || fr.box === "contents") && (fr.bar === null || fr.bar === "fixed"), fr);
         await ctx.close();
       }
     } }
