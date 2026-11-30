@@ -883,17 +883,23 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   adding to what was there and changing none of it; a fill booked once by its portfolio, order, bar time and
   sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's size, with
   the events "partly filled" and "filled"; an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's
-  owner, and what the walls do not stop measured too: the owner who disables the guard removes rows; another account
-  reads and books none, and the keys refuse a fill for another account's portfolio; the sum by name equal to the
-  fills; `pf_delete` and an account's deletion take them; the one-minute bars' prune removes no fill;
+  owner, and what the walls do not stop measured too: the owner who disables the guard removes rows; only a run of
+  the engine books, by the book's id, and a book that is not there is refused; another account reads none, and the
+  keys refuse a fill for another account's portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars' prune removes no fill;
   `pf_selftest` ok with fills held, one table and three functions more than before; the routes' answers equal on a
   database with the file and on one without it; the same as a role that may make roles and as one that may not); and
   the fill engine's door (`pf-engine.test.cjs`, P-2.5 S2: the migration applied after the fills', twice, one
-  statement, adding a table, five functions and the engine's policies and changing nothing of before; the role the
-  policies bind sees no row of any account with no setting, and `pf_selftest` run after the engine's functions in one
-  transaction sees none through the policies alone; the engine's setting set by hand as the server's role opens every
-  account's rows to `pf_selftest`, which then says not ok, while an account's function still hands back only its own; the work handed back holds two accounts' open books and no closed
-  one's; a second hold of an order adds nothing; a claim held by one run refuses a second inside four minutes, and one
+  statement, adding a table, five functions, the wake and the engine's policies and changing nothing of before; the
+  role the policies bind sees no row of any account with no setting, and `pf_selftest` run after the engine's
+  functions in one transaction sees none through the policies alone; the engine's setting set by hand as the server's
+  role opens every account's rows to `pf_selftest`, which then says not ok, while an account's function still hands
+  back only its own; a run is one the database woke: no API role may call the wake, and as the server's role each
+  engine function with no token, one no wake made, an earlier wake's, a stale one, a spent one, a run's whose claim
+  the next run took, or one after the run's end refuses in the same words, writes no row and hands back no book; the
+  file stops whole, leaving nothing of it, where anon, authenticated, the server's role or PUBLIC may read pg_net's
+  queue; the work handed back holds two accounts' open books, each by its id with no account and no "@" in it, and no
+  closed one's, and a cancelled order with shares unfilled until 8 days after its cancel; a second hold of an order
+  adds nothing; a claim held by one run refuses a second inside four minutes, and one
   not marked for longer is taken; `pf_engine_last` hands back when and whether ok and nothing else; anon and
   authenticated reach none of it, the server's own role no row but through the functions; `pf_selftest` ok, one table
   and five functions more than before; the routes' answers equal on a database with the file and on one without it;
