@@ -18,12 +18,20 @@
 // can say that a session is not counted yet rather than call it missing from the feed.
 // HOW OFTEN THE SOURCE IS ASKED (README.md and supabase/README.md say it with these constants' figures, and
 // sim/readme.test.ts reads them here, so the sentence cannot drift: the ledger's P24-R1). One request shape for every
-// name, held or not: ten years of daily bars. A server instance keeps its MEMO_NAMES newest reads, one a name: a read
-// that worked for MEMO_MS (the ticket asks again each minute while it is open), a read that failed for FAILED_MS;
-// looks at a name whose read is kept or in flight share it. The read of a 21st name drops the oldest read of the 20,
-// and that name is then asked again at its next look, whatever the read's age (the re-check of 30 Nov 2026: 21 names,
-// then the first again, asked twice inside its ten minutes, and inside its minute after a failed read). Each instance
-// keeps its own: no bound holds across instances. Each request waits at most READ_LIMIT_MS for a host's answer (the
+// name, held or not: ten years of daily bars. A server instance keeps, FOR EACH ACCOUNT, its MEMO_NAMES newest reads,
+// one a name: a read that worked for MEMO_MS (the ticket asks again each minute while it is open), a read that failed
+// for FAILED_MS; that account's looks at a name whose read is kept or in flight share it. An account's reads serve no
+// other account (PM A's A9, and the designer's D11 flag: a read kept for the name alone let another account's look,
+// within ten minutes, be answered from it, and so be told by its figure and its time that the name had been looked at):
+// another account's look at the name asks the source itself. So a look asks the source at most once, as before, and N
+// accounts that look at one name within ten minutes on one instance ask N times where before they asked once. The read
+// of an account's 21st name drops that account's oldest read of the 20, never another account's, and that name is then
+// asked again at the account's next look, whatever the read's age (the re-check of 30 Nov 2026: 21 names, then the first
+// again, asked twice inside its ten minutes, and inside its minute after a failed read). Reads past their time are let
+// go, the oldest first and at most MEMO_NAMES at a look of any account, which changes no answer (a read past its time is
+// asked again anyway) and keeps a look's own work the same however many reads other accounts hold (a sweep of every
+// account's reads at each look took 0.8 ms with 20,000 held: C/p25g2/sweep.log). Each instance keeps its own: no bound
+// holds across instances, and none on how many accounts' reads an instance holds within ten minutes. Each request waits at most READ_LIMIT_MS for a host's answer (the
 // work order of 30 Nov 2026, §1: "Each call has its own limit of 8 s a host"; the chart reader's own is 40 s), and the
 // ticket waits for the read at most ./pf/route.ts BARS_WAIT_MS: a read that takes longer goes on, and is the next
 // look's (the ledger's P24-V5). The minute reader keeps nothing between runs: what it read is in the table.
@@ -89,19 +97,30 @@ const RANGE = "10y";
 /** What a failed read says, for every name alike: no address, no symbol, nothing of the source's own message. */
 export const BARS_UNREAD = "the name's daily bars could not be read";
 
-export function barsReader(db: BarsDb, o: { read?: ReadChart; now?: () => Date } = {}): (symbol: string, venue: Venue, want: { from: string; to: string }) => Promise<BarsRead> {
+export function barsReader(db: BarsDb, o: { read?: ReadChart; now?: () => Date } = {}): (symbol: string, venue: Venue, want: { from: string; to: string }, account?: string) => Promise<BarsRead> {
   const read = o.read ?? chart, now = o.now ?? (() => new Date());
-  // one entry per name: the request in flight or its answer (null: it failed), and when it was started
+  // for each account, one entry per name: the request in flight or its answer (null: it failed), and when it was started
   type Got = { rows: FetchedBar[]; newest: string | null };
-  const memo = new Map<string, { at: number; failed: boolean; got: Promise<Got | null> }>();
-  return async (symbol, venue, want) => {
+  type Kept = { at: number; failed: boolean; got: Promise<Got | null> };
+  const memo = new Map<string, Map<string, Kept>>(), stale = (k: Kept, t: number): boolean => t - k.at >= (k.failed ? FAILED_MS : MEMO_MS);
+  // every kept read, oldest first, whoever's it is: what the sweep below walks (a read made again goes to the end)
+  const order = new Map<Kept, { who: string; name: string }>();
+  const drop = (k: Kept): void => { const e = order.get(k); order.delete(k); const kept = e ? memo.get(e.who) : undefined; if (e && kept?.get(e.name) === k) { kept.delete(e.name); if (!kept.size) memo.delete(e.who); } };
+  return async (symbol, venue, want, account = "") => {
     const held = await db.get(symbol, want.from), nothing = (): Promise<void> => Promise.resolve(), t = now().getTime();
-    let m = memo.get(symbol);
-    if (!m || t - m.at >= (m.failed ? FAILED_MS : MEMO_MS)) {
-      const fresh = { at: t, failed: false, got: Promise.resolve<Got | null>(null) };
+    // reads past their time are let go, the oldest first and at most MEMO_NAMES a look: each would be asked again at its
+    // account's next look anyway, and a look's own work does not grow with the reads other accounts hold
+    let swept = 0;
+    for (const k of order.keys()) { if (swept++ >= MEMO_NAMES || !stale(k, t)) break; drop(k); }
+    const mine = memo.get(account) ?? new Map<string, Kept>();
+    let m = mine.get(symbol);
+    if (!m || stale(m, t)) {
+      const fresh: Kept = { at: t, failed: false, got: Promise.resolve<Got | null>(null) };
       fresh.got = read(symbol, RANGE, "1d", { limitMs: READ_LIMIT_MS }).then((s): Got | null => barsOf(s, venue)).catch((): null => { fresh.failed = true; return null; });
-      m = fresh; memo.delete(symbol); memo.set(symbol, m);
-      if (memo.size > MEMO_NAMES) memo.delete(memo.keys().next().value as string);   // (a read of ten years is some 2,500 bars: a few names' at most are kept)
+      if (m) drop(m);
+      m = fresh; mine.set(symbol, m); order.set(m, { who: account, name: symbol });
+      if (mine.size > MEMO_NAMES) drop(mine.values().next().value as Kept);   // (a read of ten years is some 2,500 bars: a few names' at most are kept for an account)
+      memo.set(account, mine);
     }
     const got = await m.got;
     if (!got) throw new Error(BARS_UNREAD);

@@ -888,13 +888,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   over 30 days old;
   `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
   database with the file and on one without it; the same as a role that may make roles and as one that may not); and
-  the session figures (`pf-session-facts.test.cjs`, P-2.5 F1: the migration applied after the one-minute bars',
-  twice, one statement, adding to what was there and changing none of it; its table holds market data only; no API
-  role reaches a row in any of ten ways, the server's own included; a second put of a name's session leaves the first
-  figures and hands them back; a plain UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's owner,
-  and what the walls do not stop, measured too: the owner who disables the trigger removes rows; nothing prunes it;
-  `pf_selftest` ok with figures held, one table and two functions more than before; the routes' answers equal on a
-  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
+  the session figures (`pf-session-facts.test.cjs`, P-2.5 F1 with PM A's A9: the migration applied after the
+  one-minute bars', twice, one statement, adding to what was there and changing none of it; each row carries its
+  account, with a key that removes it with its account; no API role reaches a row in any of ten ways, the server's
+  own included; a second put of an account's session leaves its first figures and hands them back, and another
+  account keeps a figure of its own; as a made-up account and as another account, through the policy and through both
+  functions, no row of another account is handed back; a plain UPDATE, DELETE or TRUNCATE refused to a superuser and
+  to the table's owner, and what the walls do not stop, measured too: the owner who disables the trigger removes rows;
+  nothing prunes it; `pf_selftest` ok with figures held, one table and two functions more than before; A9's
+  counterfactual: another account's look and order, within ten minutes and with a source that restates, change none
+  of an account's answers; the routes' answers equal on a database with the file and on one without it; the same as a
+  role that may make roles and as one that may not); and
   the ceiling held at the moment of placing (`pf-order-within.test.cjs`, P-2.5 F3: the migration applied after the
   session figures', twice, one statement, one function added and none changed; only the server's role may call it; an
   order checked against a figure that is not the book's working orders in the name is not placed; two buys of 6% sent
@@ -1552,13 +1556,19 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   The source is Yahoo Finance's daily bars (unofficial), read by the server with the chart reader the stock page
   uses. A read's newest daily bar is never taken: a session that is still the feed's newest bar is "not counted
   yet" and counts from a later read that holds a newer bar after it, so before an open and over a weekend the line
-  reads "59 of 60 sessions". **One figure a session** (P-2.5 F2, PM A's A1 and A6): a session's figure is worked once,
-  at the first read of the name made in that session that holds a daily bar dated that session (by a ticket's look or
-  a SEND, for every name alike), stored with its counts and the five sessions before it as that read gave them, and
-  never worked again: every later line and order of the session reads it, also where the source has since restated
-  its figures. Before that read (before the open, over a weekend, on a holiday) the line reads "59 of 60 sessions",
+  reads "59 of 60 sessions". **One figure a session, for each account** (P-2.5 F2, PM A's A1, A6
+  and A9): an account's figure for a session is worked once, at that account's first read of the name made in that
+  session that holds a daily bar dated that session (its ticket's look or its SEND, for every name alike: a read made
+  for that account), stored as the account's own row with its counts, the five sessions before it as that read gave
+  them and the time of that read, and never worked again for that account: every later line and order of the account
+  in the session reads it, also where the source has since restated its figures. So it is fixed for an account at that
+  account's first read that holds the session's own daily bar and stays the same for that account for the whole
+  session. Each account's figure for a session is its own row; no answer reads another account's row or its time, so
+  two accounts may see two figures for one name and session, each true of the read it came from. The ticket's answer
+  and an order's kept figure carry the time of the account's read that fixed it (`readAt`; the page does not show it
+  yet). Before that read (before the open, over a weekend, on a holiday) the line reads "59 of 60 sessions",
   worked from that read and not fixed yet; an order accepted then keeps that figure, marked in its record as
-  provisional (the line does not say "provisional" yet), and a name with exactly 20 sessions cannot be ordered before
+  provisional (the line does not say "provisional" yet; a provisional figure carries no time), and a name with exactly 20 sessions cannot be ordered before
   an open (19 counted, one not yet). The average is worked from the read for every name, held or not; the stored
   daily bars enter none. A row takes the order's own participation rate, 5 to 20% of that average a session,
   20 to start; under it "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000
@@ -1585,21 +1595,26 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
   plain change, removal or TRUNCATE of a stored bar is refused to every role, the table's owner's included; the
   table's owner who disables a trigger, or a superuser, can remove rows. Later reads add the days after the last one
-  held (a ticket's look at a held name too). A ticket that only looks at a name not held stores no bars; the
-  session's one figure is stored for every name alike, in `pf_session_facts` (market data only, never pruned). The server asks the source the same thing for
+  held (a ticket's look at a held name too). A ticket that only looks at a name not held stores no bars; it stores the account's own figure for the session, in
+  `pf_session_facts` (the account's private data, behind the store's walls like every row of the paper book; never
+  pruned, it goes only with its account). The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
-  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
-  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
-  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  in it is accepted, a held name's included. **How often:** a server instance keeps, for each account, its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and that account's looks at a name whose read is
+  kept share it; another account's look at the name asks the source itself (PM A's A9: a read kept for the name alone
+  let another account's look be answered from it), so a look asks the source at most once, as before, and two accounts
+  that look at one name within 10 minutes ask twice where before they asked once; the read of an account's 21st name
+  drops that account's oldest, and that name is asked again at its next look, whatever its read's age. Each instance
+  keeps its own, so no bound holds across instances, nor on how many accounts' reads an instance keeps within 10
+  minutes. Each request waits at most 8 seconds for a host's
   answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
   answers when its 4 seconds are up with its print and its size and the average as "– (the name's daily bars could
   not be read)", SEND is refused as for a read that failed, and the read, once in, is the next look's on that
   instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
   does not say it either (what is left: for a held name a look also writes a new day's row to the database once;
-  and every look makes one call to the session figures' store, which writes the session's row once, at the first
-  look in the session whoever makes it). **Not known, and said so:** whether a daily bar of a session that has ended
+  and every look makes one call to the session figures' store, which writes the account's row for the session once,
+  at the account's first look that holds the session's own bar). **Not known, and said so:** whether a daily bar of a session that has ended
   may count while it is still the feed's newest (the plan's rule was read on futures; no test for "settled" is given
   for a stock's daily volume), which is why a session's figure is fixed in the session and not before its open;
   splits (corporate actions are read from P-3 on: the line says "splits not read yet"; the average reads the

@@ -609,12 +609,14 @@ tables, and the orders' two.
   says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
   the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
   database once. The average is worked from that read for every name, held or not, and the stored bars enter none
-  (PM A's A6); a session's one figure is fixed and stored for every name alike (`pf_session_facts`, below). A ticket
+  (PM A's A6); each account's one figure for a session is fixed and stored as that account's own row, for every name alike
+  (`pf_session_facts`, below). A ticket
   that only looks at a name not held stores no bars. Where
-  that read fails the name has no average, a held name's included. A server instance keeps its 20 newest reads, one
-  a name, a read that worked for 10 minutes and one that failed for 1 minute; the read of a 21st name drops the
-  oldest, and that name is asked again at its next look, whatever its read's age; each instance keeps its own, so no
-  bound holds across instances. Each request waits at most 8 seconds for a host's answer, and the ticket and SEND wait
+  that read fails the name has no average, a held name's included. A server instance keeps, for each account, its 20 newest reads, one a name, a read that worked for 10 minutes and one
+  that failed for 1 minute; another account's look at the name asks the source itself (PM A's A9), so two accounts that
+  look at one name within 10 minutes ask twice where before they asked once; the read of an account's 21st name drops
+  that account's oldest, and that name is asked again at its next look, whatever its read's age; each instance keeps
+  its own, so no bound holds across instances, nor on how many accounts' reads an instance keeps within 10 minutes. Each request waits at most 8 seconds for a host's answer, and the ticket and SEND wait
   for the read at most 4 seconds (`_shared/pf/route.ts` `BARS_WAIT_MS`): a read that takes longer goes on, is answered
   as one that could not be read, in the same words, and is the next look's on that instance. **The
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
@@ -654,24 +656,34 @@ tables, and the orders' two.
   shape (at most two, once), and stores a bar only once a later bar of the name is in the same read or the read was
   made after the session's end plus the name's declared delay. It keeps nothing between runs: what it read is in the
   table.
-- **Session figures** (`20261130000003_pf_session_facts.sql`, P-2.5 F1, 30 Nov 2026). `pf_session_facts` holds one
-  row a name, a session and a kind: `adtv`, the session's one average daily volume (60d) with its counts, its window
-  and the five sessions before it as the read gave them (PM A's A1: worked once, at the first read of the name made in
-  the session that holds the session's own daily bar), and `k`, the fills' per-bar factor (A2), which a later step
-  writes; each with its figures, the source, when the server made the read and when the row was stored. Market data
-  only, for every name alike, held or not (A6), with no account, no portfolio and no order in it. Row level security
-  is on and no API role holds a privilege on it, the server's own included. The only door is `pf_sessfact_put`
-  (stores a name's figures for a session; where a row is held for that name, session and kind it is left as it is;
-  it hands back the row that stands) and `pf_sessfact_get` (one name's rows of one session), which the server's role
-  may call and nobody else; neither takes an account and none lists the names held. `_shared/pfstore.ts` is the one
-  file that names them. A row is written once and never changed: the daily bars' own guard (`pf_bars_guard`), used
-  and not replaced, refuses a plain UPDATE, DELETE or TRUNCATE of the table to the API's roles, to a superuser and to
-  the table's owner; the walls do not stop the table's owner, who can disable the trigger and then remove rows, as on
-  any table. Nothing prunes it (A6: it is an order's audit trail). The second wall follows the store as the bars' do,
-  with a setting of its own (`monitor.sessfacts`). `pf_selftest` counts them without a change: **11 tables, 25
-  functions** after this file (11 policies where the second wall is in force). The file replaces no function and
-  alters no column or table of an earlier file. `sim/sql/pf-session-facts.test.cjs` applies the five files on PGlite
-  three ways; `sim/logic.test.ts` section [BB] checks the file's text, the door and the walls' look.
+- **Session figures** (`20261130000003_pf_session_facts.sql`, P-2.5 F1, 30 Nov 2026; rewritten in place before it was
+  applied anywhere, by PM A's A9). `pf_session_facts` holds one row an account, a name, a session and a kind: `adtv`,
+  the account's one average daily volume (60d) for the session, with its counts, its window and the five sessions
+  before it as the read gave them (PM A's A1, per account by A9: worked once, at the account's first read of the name
+  made in the session that holds the session's own daily bar, a read made for that account), and `k`, the fills'
+  per-bar factor (A2), which a later step writes; each with its figures, the source, when the server made the read and
+  when the row was stored. It stores the account's own figure for the session: each account's figure for a session is
+  its own row, the account's private data, and two accounts may hold two figures for one name and session. Every row
+  carries its account, with a foreign key to `accounts` (email) that removes it with its account. Row level security
+  is on and no API role holds a privilege on it, the server's own included. The only door is
+  `pf_sessfact_put(p_account, …)` (stores the account's figures for a name and session; where the account holds a row
+  for that name, session and kind it is left as it is; it hands back the account's row that stands) and
+  `pf_sessfact_get(p_account, …)` (the account's rows of one name for one session), which the server's role may call
+  and nobody else; each names the account in every statement, none lists the names held, and no answer reads another
+  account's row or its time. `_shared/pfstore.ts` is the one file that names them. A row is never changed and is
+  removed only with its account: the table's own guard (`pf_facts_guard`) refuses a plain UPDATE, and a DELETE but
+  of the rows of an account that has been deleted, to the API's roles, to a superuser and to the table's owner, and
+  the daily bars' guard (`pf_bars_guard`), used and not replaced, refuses a TRUNCATE; the walls do not stop the
+  table's owner, who can disable a trigger and then remove rows, as on any table. Nothing prunes it (an order's
+  audit trail); how long an account's rows are kept beyond that is not ruled. The second wall follows the store as
+  the orders' does, with the store's own policy (`pf_own`: a row only of the account the function set,
+  `monitor.account`). `pf_selftest` counts them without a change: **11 tables, 25 functions** after this file (the
+  guard runs as its caller and is not counted; 11 policies where the second wall is in force), and its look as a
+  made-up account reads this table too. The file replaces no function and alters no column or table of an earlier
+  file. `sim/sql/pf-session-facts.test.cjs` applies the files on PGlite three ways and runs A9's counterfactual on
+  the database (another account's look and order change nothing of an account's answers);
+  `sim/logic.test.ts` sections [BB] and [BE] check the file's text, the door, the walls' look and the same
+  counterfactual in the routes.
 - **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`, P-2.5 F3, 30 Nov 2026).
   `pf_order_place_within(p_account, p_id, p_order, p_working)` places an order only while the book's working orders in
   the order's name, summed signed (a buy or a cover adds shares, a sale or a short takes them away), come to

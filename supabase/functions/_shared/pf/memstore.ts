@@ -182,21 +182,23 @@ export function memStore(deps: MemDeps): PfStore {
   return store;
 }
 
-/** The stored session figures without a database (P-2.5 F2): kept with the list (`facts`, by name, session and kind),
- *  by the rules of supabase/migrations/20261130000003_pf_session_facts.sql: market data only; a put where a row is held
- *  for that name, session and kind leaves it and hands it back; a get answers for one name and session, by kind; a
- *  row is never changed or removed; what the table refuses is refused. sim/sql/pf.test.cjs compares the two. */
+/** The stored session figures without a database (P-2.5 F2): kept with the list (`facts`, by account, name, session and
+ *  kind), by the rules of supabase/migrations/20261130000003_pf_session_facts.sql: each account's rows are its own (PM
+ *  A's A9); a put where the account holds a row for that name, session and kind leaves it and hands it back; a get
+ *  answers for one account, name and session, by kind, and never with another account's row; a row is never changed or
+ *  removed; what the table refuses is refused. sim/sql/pf.test.cjs compares the two. */
 export function memFacts(deps: { load: () => MemState; save: (s: MemState) => void }): FactsDb {
   const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,19}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
-  const key = (symbol: string, session: string, kind: FactKind): string => `${symbol}|${session}|${kind}`;
+  const key = (account: string, symbol: string, session: string, kind: FactKind): string => JSON.stringify([account, symbol, session, kind]);
+  const parts = (k: string): unknown[] => { try { const x = JSON.parse(k); return Array.isArray(x) ? x : []; } catch { return []; } };
   return {
-    get: (symbol, session) => {
+    get: (account, symbol, session) => {
       const f = deps.load().facts ?? {};
-      return Promise.resolve(Object.keys(f).filter((k) => k.startsWith(`${symbol}|${session}|`)).sort().map((k) => copy(f[k])));
+      return Promise.resolve(Object.keys(f).filter((k) => { const [a, s, d] = parts(k); return a === account && s === symbol && d === session; }).sort().map((k) => copy(f[k])));
     },
-    put: (symbol, session, kind, figures, readAt, source) => {
-      if (!SYMBOL.test(symbol) || !DAY.test(session) || (kind !== "adtv" && kind !== "k") || !figures || typeof figures !== "object" || Array.isArray(figures) || !(source.length >= 1 && source.length <= 200) || Number.isNaN(Date.parse(readAt))) return Promise.reject(new Error("refused by the table"));
-      const s = deps.load(), f = (s.facts ??= {}), k = key(symbol, session, kind);
+    put: (account, symbol, session, kind, figures, readAt, source) => {
+      if (typeof account !== "string" || account === "" || !SYMBOL.test(symbol) || !DAY.test(session) || (kind !== "adtv" && kind !== "k") || !figures || typeof figures !== "object" || Array.isArray(figures) || !(source.length >= 1 && source.length <= 200) || Number.isNaN(Date.parse(readAt))) return Promise.reject(new Error("refused by the table"));
+      const s = deps.load(), f = (s.facts ??= {}), k = key(account, symbol, session, kind);
       if (!f[k]) { f[k] = { kind, figures: copy(figures), at: new Date(readAt).toISOString(), source }; deps.save(s); }
       return Promise.resolve(copy(f[k]));
     },

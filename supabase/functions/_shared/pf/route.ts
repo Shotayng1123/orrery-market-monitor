@@ -37,11 +37,14 @@ export interface PfDeps {
   /** a name's daily bars between two of its exchange's sessions, as the server holds or reads them (P-2.4a; on the
    *  server _shared/pfbars.ts: Yahoo Finance's chart beside the bars stored), the feed's newest bar left out and its day
    *  handed back; `keep` stores what was read, and is called once an order in the name is accepted. Asked only by the
-   *  ticket and by an order's acceptance. A server without it answers as one of before P-2.4a: no average, no rate. */
-  bars?: (symbol: string, venue: Venue, want: { from: string; to: string }) => Promise<{ bars: DayBar[]; newest: string | null; at?: string; keep?: () => Promise<void> } | null>;
+   *  ticket and by an order's acceptance. A server without it answers as one of before P-2.4a: no average, no rate.
+   *  `account` (P-2.5, PM A's A9): whose look it is; the server's reader keeps each account's reads apart, so the read
+   *  that fixes an account's figure is made for that account. */
+  bars?: (symbol: string, venue: Venue, want: { from: string; to: string }, account?: string) => Promise<{ bars: DayBar[]; newest: string | null; at?: string; keep?: () => Promise<void> } | null>;
   /** the stored session figures (P-2.5 F2; on the server _shared/pfstore.ts sqlFacts, in the local copy ./memstore.ts
-   *  memFacts): a session's one average is stored at the first read made in the session that holds its own daily bar,
-   *  and read by every later look and order of the session. A server without it answers from each read, provisional. */
+   *  memFacts): an account's one average for a session is stored at the account's first read made in the session that
+   *  holds its own daily bar, and read by every later look and order of that account in the session (PM A's A9: each
+   *  account's own row). A server without it answers from each read, provisional. */
   sessions?: FactsDb;
   /** how long the ticket and an order's acceptance wait for `bars` (ms; left out, BARS_WAIT_MS) */
   barsWaitMs?: number;
@@ -91,22 +94,24 @@ function within<T>(p: Promise<T>, ms: number): Promise<T | null> {
 /** A name's average daily volume for the session an order sent now first works in (P-2.4a; adtv.ts holds the rules):
  *  the figures, or in a word why there are none: the holiday rows do not reach its 60 sessions ("calendar"), or its
  *  daily bars could not be read, or not within BARS_WAIT_MS ("unread"). `keep` stores the bars that were read.
- *  ONE FIGURE A SESSION (P-2.5 F2; PM A's A1 and A6): every look makes the same read under the same rule, whether the
- *  session's figure is stored or not, and fails alike where the read fails; then exactly one call to the figures'
- *  store, for every name alike: where the read holds a daily bar dated the session, the figure worked from it is
- *  stored and the row that stands is the answer (the first such read's, whoever made it); else the row stored for the
- *  session, if any; else the read's own figure, provisional. A store that is missing or cannot be reached leaves the
- *  read's figure, provisional: its failure is never answered. */
-async function volumeOf(deps: PfDeps, symbol: string, venue: Venue, now: Date, hol: Holidays): Promise<{ answer: AdtvAnswer; keep: (() => Promise<void>) | null }> {
+ *  ONE FIGURE A SESSION, FOR EACH ACCOUNT (P-2.5 F2; PM A's A1, A6, A9 and A11): every look makes the same read under
+ *  the same rule, whether the session's figure is stored or not, and fails alike where the read fails; the read is the
+ *  account's own (the reader keeps each account's reads apart). Then exactly one call to the figures' store, for every
+ *  name alike, with the account: where the read holds a daily bar dated the session, the figure worked from it is
+ *  stored as the account's own row and that row is the answer (the account's first such read's); else the account's
+ *  row for the session, if any; else the read's own figure, provisional and with no time. A fixed figure carries the
+ *  time of the account's read that fixed it (`readAt`). No other account's row is read. A store that is missing or
+ *  cannot be reached leaves the read's figure, provisional: its failure is never answered. */
+async function volumeOf(deps: PfDeps, account: string, symbol: string, venue: Venue, now: Date, hol: Holidays): Promise<{ answer: AdtvAnswer; keep: (() => Promise<void>) | null }> {
   const session = sessionOf(venue, now, hol), days = session ? sessionsBefore(venue, session, ADTV_SESSIONS, hol) : null;
   if (!session || !days) return { answer: { state: "calendar", source: BARS_SOURCE }, keep: null };
-  const r = await within(deps.bars!(symbol, venue, { from: days[0], to: days[days.length - 1] }), deps.barsWaitMs ?? BARS_WAIT_MS);
+  const r = await within(deps.bars!(symbol, venue, { from: days[0], to: days[days.length - 1] }, account), deps.barsWaitMs ?? BARS_WAIT_MS);
   const a = r ? adtvOf(venue, session, r.bars, hol, { newest: r.newest }) : null;
   if (!r || !a) return { answer: { state: "unread", source: BARS_SOURCE }, keep: null };
   const store = deps.sessions, read: AdtvAnswer = { ...a, source: BARS_SOURCE, provisional: true };
   const fixed = !store ? null : await (r.newest === session
-    ? store.put(symbol, session, FIXED_KIND, { ...fixedOf(a, r.bars, venue, hol) }, r.at ?? now.toISOString(), BARS_SOURCE)
-    : store.get(symbol, session).then((rows) => rows.find((x) => x.kind === FIXED_KIND) ?? null)).then((row) => (row ? answerOfFact(row) : null), () => null);
+    ? store.put(account, symbol, session, FIXED_KIND, { ...fixedOf(a, r.bars, venue, hol) }, r.at ?? now.toISOString(), BARS_SOURCE)
+    : store.get(account, symbol, session).then((rows) => rows.find((x) => x.kind === FIXED_KIND) ?? null)).then((row) => (row ? answerOfFact(row) : null), () => null);
   return { answer: fixed ?? read, keep: r.keep ?? null };
 }
 /** When a working order can start to fill (P-2.3a): for each venue with a working order among these, the venue now and
@@ -257,7 +262,7 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         // `adtv` and `rate` (P-2.4a): the name's average daily volume over the 60 sessions before the session an order sent
         // now first works in, with its count, its dates and its source, and the bounds of an order's own rate; the page
         // works the pace out with the same file. A page of before reads neither.
-        const pace = deps.bars ? { adtv: (await volumeOf(deps, symbol, t.venue, now, f.holidays)).answer, rate: { min: RATE_MIN, max: RATE_MAX, def: RATE_DEFAULT } } : {};
+        const pace = deps.bars ? { adtv: (await volumeOf(deps, account, symbol, t.venue, now, f.holidays)).answer, rate: { min: RATE_MIN, max: RATE_MAX, def: RATE_DEFAULT } } : {};
         // `limits` and `blocks` (P-2.5 F3, PM A's A5): the book's two limits on an order's size, with its other working
         // orders in the name, for the page to work the same blocks from what is typed; and the blocks of the size asked
         // here, in A5's sentences. A page of before reads neither, and the server's 400 then says the block
@@ -310,11 +315,12 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         if (!isSize(sized.qty)) return no(400, NOT_A_SIZE);
         // no average daily volume, no order (P-2.4a; the plan's X-3 and P-A14: under 20 sessions; nor where it could not be
         // worked out): refused in words, and nothing is placed or stored
-        const vol = rate && rate.ok ? await volumeOf(deps, symbol, t.venue, now, f.holidays) : null, va = vol?.answer ?? null;
+        const vol = rate && rate.ok ? await volumeOf(deps, account, symbol, t.venue, now, f.holidays) : null, va = vol?.answer ?? null;
         if (va && va.state !== "ok") return no(400, noOrderWords(va)!);
         // the average it is accepted on, kept with it, marked provisional where the session's figure was not fixed yet
-        // (A1, point 5; P-2.5 F2: a new key, `provisional`)
-        const pace = va && va.state === "ok" && rate && rate.ok ? { rate: rate.rate, adtv: { shares: va.shares!, sessions: va.sessions, window: va.window, gaps: va.gaps, pending: va.pending, session: va.session, from: va.from, to: va.to, source: va.source, provisional: va.provisional !== false } } : {};
+        // (A1, point 5; P-2.5 F2: a new key, `provisional`), and, where it was fixed, the time of the account's own read
+        // that fixed it (A11: a new key, `readAt`)
+        const pace = va && va.state === "ok" && rate && rate.ok ? { rate: rate.rate, adtv: { shares: va.shares!, sessions: va.sessions, window: va.window, gaps: va.gaps, pending: va.pending, session: va.session, from: va.from, to: va.to, source: va.source, provisional: va.provisional !== false, ...(va.provisional === false && va.readAt ? { readAt: va.readAt } : {}) } } : {};
         // the FX rate is kept only where the size went through it (an amount in the book's currency of a name in another)
         const through = sized.askedBase != null && t.ccy !== book.base ? fx : null;
         const asked = { requestId, symbol, name: q!.name, venue: t.venue, ccy: t.ccy, lot: t.lot, side, by, value, qty: sized.qty, price: { price: print.price, at: print.at, source: print.source, tooOld: print.tooOld }, fx: through,

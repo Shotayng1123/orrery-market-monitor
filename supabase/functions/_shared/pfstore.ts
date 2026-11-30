@@ -76,16 +76,16 @@ export function sqlMinBars(rpc: Rpc): MinBarsDb {
 }
 
 /** The stored session figures (P-2.5 F1; supabase/migrations/20261130000003_pf_session_facts.sql): the database's two
- *  functions, which answer for the one name and session they are asked for and list no other; a put hands back the row
- *  that stands. Market data only: no account goes in or comes out. A failure is said in this file's own words: the
- *  database's message stays here. */
+ *  functions, which answer for the one account, name and session they are asked for and list no other; a put hands back
+ *  the account's row that stands. Each account's figures are its own (PM A's A9): the account goes in, as in every call
+ *  of the store, and none comes out. A failure is said in this file's own words: the database's message stays here. */
 export const FACTS_UNREACHED = "the session figures' store could not be reached";
 export function sqlFacts(rpc: Rpc): FactsDb {
   async function call<T>(fn: string, args: Record<string, unknown>): Promise<T> { const { data, error } = await rpc(fn, args); if (error) throw new Error(FACTS_UNREACHED); return data as T; }
   type Raw = { kind: FactKind; figures: Record<string, unknown>; at: string; source: string };
   const row = (r: Raw): FactRow => ({ kind: r.kind, figures: r.figures, at: new Date(r.at).toISOString(), source: r.source });
   return {
-    get: async (symbol, session) => ((await call<Raw[] | null>("pf_sessfact_get", { p_symbol: symbol, p_session: session })) ?? []).map(row),
-    put: async (symbol, session, kind, figures, readAt, source) => { const r = await call<Raw | null>("pf_sessfact_put", { p_symbol: symbol, p_session: session, p_kind: kind, p_figures: figures, p_read_at: readAt, p_source: source }); return r ? row(r) : null; },
+    get: async (account, symbol, session) => ((await call<Raw[] | null>("pf_sessfact_get", { p_account: account, p_symbol: symbol, p_session: session })) ?? []).map(row),
+    put: async (account, symbol, session, kind, figures, readAt, source) => { const r = await call<Raw | null>("pf_sessfact_put", { p_account: account, p_symbol: symbol, p_session: session, p_kind: kind, p_figures: figures, p_read_at: readAt, p_source: source }); return r ? row(r) : null; },
   };
 }
