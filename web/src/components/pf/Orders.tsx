@@ -84,8 +84,8 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
         <div id="pf-o-states">{ready.data!.events.map((e, i) => <div key={i}>{EVENT[e.kind] ?? e.kind} {stampBoth(e.at, o1.venue)} · by {e.by === "account" ? "you" : e.by}</div>)}</div>
         {waitsFor(o1, ready.data!.markets) && <div className="warn" id="pf-o-fill">{waitsFor(o1, ready.data!.markets)}</div>}
         <div id="pf-o-size">entered as "{entered(o1)}"{came} · rounded to {sharesWords(o1.qty)}{o1.lot > 1 ? ` (${grp(o1.lot)}-share lots)` : ""} · {s.leftShares != null ? `${sharesWords(s.leftShares)} not placed` : s.leftLocal != null ? `${money(o1.ccy, s.leftLocal)} not placed` : "not placed: –"}</div>
-        <div id="pf-o-price">sizing price {priceWords(o1.ccy, o1.price.price)} {o1.ccy} · {stampSgt(o1.price.at)} · {ageWords(ageAt)} old at acceptance · {o1.price.source}{o1.price.tooOld ? " · too old to size an amount on: sized by shares" : ""}</div>
         {s.rate != null && s.adtv && <div id="pf-o-rate">{keptLine({ rate: s.rate, adtv: s.adtv })}</div>}
+        <div id="pf-o-price">sizing price {priceWords(o1.ccy, o1.price.price)} {o1.ccy} · {stampSgt(o1.price.at)} · {ageWords(ageAt)} old at acceptance · {o1.price.source}{o1.price.tooOld ? " · too old to size an amount on: sized by shares" : ""}</div>
         {o1.fx && <div id="pf-o-fx">USD/JPY {o1.fx.rate.toFixed(3)} · {stampSgt(o1.fx.at)} · {o1.fx.source}</div>}
         <div className="m">{o1.name ?? o1.symbol} · {ORDERS_NOTE}</div>
         {o1.state === "working" && <div className="pf-o-acts">{cancelBtn(o1, "pf-o-cancel")}</div>}
