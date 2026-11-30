@@ -2,7 +2,8 @@
 // and the newest `as_of` among them, the date the list's publisher gave it (or the day it was read, where the publisher
 // gives none: constituents.ts). Sent by `api?action=index_stats` as the new field `members`; a page of before reads no
 // such field. No network here, and the database is passed in, so sim/logic.test.ts runs it on rows of its own.
-// Names that left a list are deleted by the constituents job (daily/index.ts), so the count is today's list.
+// The constituents job (daily/index.ts) deletes the names that left a list only after its read and write went through;
+// on a day either fails the rows from before stay, so the count is the rows held, which need not be today's list.
 export interface Members { n: number; asOf: string | null }
 // deno-lint-ignore no-explicit-any
 export type MembersDb = { from(table: string): any };

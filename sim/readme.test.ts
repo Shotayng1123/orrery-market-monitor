@@ -405,7 +405,7 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   // other throw (breadth_history's write, for one) reaches the daily frame, which logs the error's own message
   const calls = (s: string) => (s.match(/tallyFailure\(/g) ?? []).length, wraps = (s: string) => (s.match(/\b(?:spark|quotes|profiles)\([^;\n]*?\)\.catch\(\(e\) => \{ throw tallyFailure\("(?:spark|quotes|profiles)", t, e\); \}\)/g) ?? []).length;
   const onlyReads = calls(istats) === 2 && wraps(istats) === 2 && calls(daily) === 1 && wraps(daily) === 1 && /const msg = e instanceof Error \? e\.message : String\(e\);\s*await logRun\(`daily:\$\{job\}`, false, msg, t0\);/.test(daily);
-  const readSaid = para.includes('A run whose Yahoo read fails after Yahoo answered 429 in that run says so in fixed words in place of the error') && !para.includes("A run that fails after Yahoo answered 429");
+  const readSaid = para.includes('A run that fails on a Yahoo read after Yahoo answered 429 in that run says so in fixed words in place of the error') && !para.includes("A run that fails after Yahoo answered 429");
   ck(`README: fixed words only where a Yahoo read fails after a 429; a run that meets a 429 and then fails otherwise keeps its own error (words ${readSaid}, code ${onlyReads}: tallyFailure calls ${calls(istats)}+${calls(daily)}, on a read ${wraps(istats)}+${wraps(daily)})`, readSaid && onlyReads);
   // (2) a run that stands down while the relay writes prices returns before the job: no Yahoo request, no count
   const relayShared = src("supabase/functions/_shared/relay.ts");
@@ -417,7 +417,7 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   // (3) `n` is the rows held: the constituents job deletes the names that left only after its read and write went
   // through; a failed read or write leaves the rows from before (the catch notes "ERR" and deletes nothing)
   const keepsOld = /\.from\("constituents"\)\.upsert\(part, \{ onConflict: "idx,symbol" \}\); if \(error\) throw new Error\(error\.message\); \}[\s\S]{0,700}?if \(gone\.length\) await db\.from\("constituents"\)\.delete\(\)\.eq\("idx", name\)\.in\("symbol", gone\);[\s\S]{0,400}?\} catch \(e\) \{ parts\.push\(`\$\{name\} ERR/.test(daily);
-  const nSaid = !sup.includes("so `n` is today's list") && !members.includes("today's list")
+  const nSaid = !sup.includes("so `n` is today's list") && !members.includes("the count is today's list")
     && sup.includes("on a day the list's read or write fails, the rows from before stay (a write that stops part way leaves the rows it wrote beside them). So `n` counts the rows held, which need not be today's list, and `asOf` is the newest date among them");
   ck(`supabase/README.md: \`members.n\` is the rows held, not today's list on a day the list's read fails (words ${nSaid}, code ${keepsOld})`, nSaid && keepsOld);
   // (4) job_runs: the public key reads none of it (row-level security, no policy in any migration), but the live check
