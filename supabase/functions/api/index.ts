@@ -15,6 +15,7 @@ import { quotes } from "../_shared/yahoo.ts";
 import { pushState, pushSubscribe, pushTest, pushUnsubscribe } from "../_shared/push.ts";
 import { stockPage } from "../_shared/stock.ts";
 import { liveRows } from "../_shared/intraday.ts";
+import { membersOf } from "../_shared/members.ts";
 import { newestStats, watchRowFromQuote, watchRowFromTable, watchRowWithLim, type StatLike, type TableLike } from "../_shared/watchrow.ts";
 import { EARLY_CLOSES, HOLIDAY_SOURCES, localDate, type Holidays } from "../_shared/sessions.ts";
 import { feedState } from "../_shared/feedhealth.ts";
@@ -22,7 +23,7 @@ import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
 import { LISTED_ALERTS } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
-import { sqlBars, sqlStore } from "../_shared/pfstore.ts";
+import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
 import type { TicketQuote } from "../_shared/pf/size.ts";
 
@@ -59,7 +60,7 @@ Deno.serve(async (req) => {
     if (isPfAction(action)) {
       const open = paperOpen(PAPER_ON_SERVER, previewList(Deno.env.get("PF_PREVIEW_EMAILS")), account.email);
       const body = open && req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
-      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars }, action, account.email, req.method, q, body);
+      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars, sessions: paperSessions }, action, account.email, req.method, q, body);
       return json(req, r.body, r.status);
     }
     switch (action) {
@@ -191,6 +192,9 @@ const HOLIDAYS_FROM = "2026-01-01";
  *  function in the same way for every name, with the bars stored for a name an order was accepted in; stored once an
  *  order in the name is accepted (_shared/pfbars.ts). */
 const paperBars = barsReader(sqlBars((fn, args) => db.rpc(fn, args)));
+// a session's one average for each account, stored at the account's first read made in the session that holds its own
+// daily bar (P-2.5 F2; PM A's A9): the account's own row (supabase/migrations/20261130000003_pf_session_facts.sql)
+const paperSessions = sqlFacts((fn, args) => db.rpc(fn, args));
 /** The order ticket's prints (P-2.1): Yahoo Finance's quote, the one a stock's page shows, in one request per ticket
  *  read; the print's own time (regularMarketTime). Asked only by the ticket's read and, since P-2.2, by an order's
  *  acceptance, which sizes on the print it reads then; for an account the routes admit. */
@@ -320,8 +324,10 @@ async function indexStats(idx: string) {
   const COLS = "symbol,name,sector,industry,weight,d,close,prev,pct1d,pct1w,pct1m,pct3m,pct6m,pct12m,pct36m,dma50,dma200,hi52,lo52,mcap,volume,adv3m,turnover,adv_turnover,quote_at,mf_up,mf_down,mf_net,mf_d,mf_at";
   // the quote's own price is kept since migration 20261119000001, and the limit chip's columns since 20261124000001; a
   // database from before either has no such columns, and then the tab reads from what it has as it always did
-  const { rows: booked, set } = await selectCols<StatRow & LimitStat>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), [COLS + ",q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]);
-  if (!booked.length) return { idx, asOf: null, live: null, rows: [], breadth: null, sectors: [], movers: { top: [], bottom: [] }, shorts: null };
+  // `members` (IDX-1a-1): the list's own count and date from `constituents` (_shared/members.ts), read beside the
+  // statistics; a new field, which a page of before does not read
+  const [{ rows: booked, set }, members] = await Promise.all([selectCols<StatRow & LimitStat>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), [COLS + ",q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]), membersOf(db, idx)]);
+  if (!booked.length) return { idx, asOf: null, live: null, rows: [], breadth: null, sectors: [], movers: { top: [], bottom: [] }, shorts: null, members };
   const asOf = booked.map((r) => r.d).sort().pop() ?? null;
   // while the market is open: today's prices and today's moves (intraday.ts)
   const tz = LIST_TZ[idx] ?? "UTC";
@@ -375,7 +381,7 @@ async function indexStats(idx: string) {
     const byCode = new Map(((jp ?? []) as Array<{ code: string; total_ratio: number; holders: number; latest: string }>).map((x) => [x.code, x]));
     for (const r of rows as Array<StatRow & { shortRatio?: number | null; shortHolders?: number | null }>) { const x = byCode.get(r.symbol.replace(/\.T$/, "")); r.shortRatio = x ? x.total_ratio : null; r.shortHolders = x ? x.holders : null; }
   }
-  return { idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts, rows };
+  return { idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts, rows, members };
 }
 async function breadthHistory(idx: string, days: number) {
   const from = new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10);

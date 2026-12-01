@@ -5,7 +5,7 @@
 // Plus FINRA daily US short-volume ratios.
 import { chunk, db, selectAll } from "./db.ts";
 import { fetchText } from "./http.ts";
-import { quotes, spark, type QuoteRow } from "./yahoo.ts";
+import { newTally, quotes, spark, tallyFailure, tallyTail, type QuoteRow } from "./yahoo.ts";
 import type { IndexId } from "./constituents.ts";
 import { scanQuoteAlerts } from "./alerts.ts";
 import { selectCols } from "./paging.ts";
@@ -72,10 +72,14 @@ async function upsertStats(rows: Array<Record<string, unknown>>, lim: boolean): 
 }
 const sessionOf = (symbol: string) => (iso: string) => localDate(tzOf(symbol), Date.parse(iso) / 1000);
 
+// Each list job counts Yahoo's 429 answers in its own run (IDX-1a-1): the detail line ends ", Yahoo 429s N", and a run
+// that fails after a 429 says so in fixed words (yahoo.ts tallyFailure). `jobs/stats_deno.ts` prints these lines in
+// GitHub's public log: nothing here puts an error's own message into a detail or a log line.
 export async function computeIndexStats(idx: IndexId, log: (s: string) => void = () => {}): Promise<string> {
+  const t = newTally();
   const list = await selectAll<Constituent>(() => db.from("constituents").select("idx,symbol,name,name_en,sector,gics_industry,weight").eq("idx", idx).order("symbol"));
-  if (!list.length) return `${idx}: no constituents loaded`;
-  const series = await spark(list.map((c) => c.symbol), "5y", "1d");
+  if (!list.length) return `${idx}: no constituents loaded${tallyTail(t)}`;
+  const series = await spark(list.map((c) => c.symbol), "5y", "1d", t).catch((e) => { throw tallyFailure("spark", t, e); });
   const { rows: stored, lim } = await storedRows(idx), tokyo = lim && LIMIT_LISTS.includes(idx), tails = new Map<string, Array<{ d: string; v: number }>>();
   const rows: Array<Record<string, unknown>> = [];
   const breadth = new Map<string, { n: number; adv: number; dec: number; above50: number; above200: number; new_hi: number; new_lo: number }>();
@@ -110,7 +114,7 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
   // quotes: market cap, volume, average volume -> turnover and average turnover in local currency
   let quoted = 0;
   try {
-    const q = await quotes(rows.map((r) => r.symbol as string));
+    const q = await quotes(rows.map((r) => r.symbol as string), t);
     const at = new Date().toISOString();
     for (const r of rows) {
       const x = q[r.symbol as string]; if (!x) continue;
@@ -118,7 +122,7 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
       Object.assign(r, { mcap: x.marketCap, volume: x.volume, adv3m: x.adv3m, turnover: x.volume != null ? x.volume * px : null, adv_turnover: x.adv3m != null ? x.adv3m * px : null, quote_at: at, ...lastPrint(x), ...flowFromQuote(x, px), mf_at: at, earnings_at: x.earningsAt ? new Date(x.earningsAt * 1000).toISOString() : null, earnings_est: x.earningsEst });
       quoted++;
     }
-  } catch (e) { log(`quotes failed: ${e instanceof Error ? e.message : e}`); }
+  } catch { log(`quotes failed (Yahoo 429s ${t.n429})`); }
   // the limit chip (L-2): the session before each row's quote, shifted as the flow job shifts it, and, for a Tokyo list,
   // the run its booked close's own limit rests on, from the closes in hand, with the last session it covers (rules/
   // limitrow.ts runCols): a reader takes the run only for the booked close it was worked out for
@@ -139,7 +143,7 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
   const bh = [...breadth.entries()].filter(([, b]) => b.n >= rows.length * 0.6).map(([d, b]) => ({ idx, d, ...b }));
   for (const part of chunk(bh, 1000)) { const { error: be } = await db.from("breadth_history").upsert(part, { onConflict: "idx,d" }); if (be) throw new Error("breadth_history: " + be.message); }
   log(`${idx}: ${rows.length} names`);
-  return `${idx}: ${rows.length} names, ${quoted} quoted, ${bh.length} breadth days${missing ? `, ${missing} without data` : ""}${stale.length ? `, ${stale.length} removed` : ""}`;
+  return `${idx}: ${rows.length} names, ${quoted} quoted, ${bh.length} breadth days${missing ? `, ${missing} without data` : ""}${stale.length ? `, ${stale.length} removed` : ""}${tallyTail(t)}`;
 }
 
 /** The quote's own price, the previous close it is measured against and the time it printed: what EQUITIES shows
@@ -149,9 +153,10 @@ const lastPrint = (x: { price: number | null; prevClose: number | null; time: nu
 
 /** Intraday refresh of market cap, day volume and turnover for one index (no history), for flow by sector. */
 export async function refreshQuotes(idx: IndexId): Promise<string> {
+  const t = newTally();
   const { rows, lim } = await storedRows(idx);
-  if (!rows.length) return `${idx}: no statistics yet`;
-  const q = await quotes(rows.map((r) => r.symbol));
+  if (!rows.length) return `${idx}: no statistics yet${tallyTail(t)}`;
+  const q = await quotes(rows.map((r) => r.symbol), t).catch((e) => { throw tallyFailure("quotes", t, e); });
   const at = new Date().toISOString();
   // the limit chip (L-2): a Tokyo list's print beyond its computed limits gets one line in the log per name and day
   const hol = lim && LIMIT_LISTS.includes(idx) ? await tseHolidays().catch(() => null) : null;
@@ -173,8 +178,8 @@ export async function refreshQuotes(idx: IndexId): Promise<string> {
   // excessive moves among the companies of this list that the minute scan does not cover (alerts.ts)
   let alertNote = "";
   try { const n = await scanQuoteAlerts(idx, rows.filter((r) => q[r.symbol]).map((r) => ({ symbol: r.symbol, name: r.name, q: q[r.symbol] })), new Date()); alertNote = `, alerts ${n}`; }
-  catch (e) { alertNote = `, alerts failed: ${e instanceof Error ? e.message : e}`; }
-  return `${idx}: ${upd.length} of ${rows.length} quoted${alertNote}${beyond.length ? `, beyond the computed daily limits (the log has a line each): ${beyond.join(" ")}` : ""}`;
+  catch { alertNote = ", alerts failed"; }   // the error's own message is not written: stats_deno prints this line publicly
+  return `${idx}: ${upd.length} of ${rows.length} quoted${alertNote}${beyond.length ? `, beyond the computed daily limits (the log has a line each): ${beyond.join(" ")}` : ""}${tallyTail(t)}`;
 }
 
 /** Kept for the schedules and the Actions job: the net flow comes with the quotes now. */

@@ -598,8 +598,9 @@ tables, and the orders' two.
 - **Daily bars** (`20261130000001_pf_bars.sql`, P-2.4a, 30 Nov 2026). `pf_bars_daily` holds the daily bars of the
   names an order has been placed in, as the source gave them (open, high, low, close, volume, the source, when the row
   was stored): market data only, with no account, no portfolio and no order in it. Row level security is on and no
-  API role holds a privilege on it, the server's own included; a row is never changed or removed (a trigger of its
-  own). The only door is `pf_daybars_put` (adds a name's bars; a day that is held is left as it is) and
+  API role holds a privilege on it, the server's own included; a plain change, removal or TRUNCATE of a row is
+  refused to every role, the table's owner's included (a trigger of its own; the TRUNCATE from
+  `20261130000002_pf_bars_1m.sql` on); the table's owner who disables a trigger, or a superuser, can remove rows. The only door is `pf_daybars_put` (adds a name's bars; a day that is held is left as it is) and
   `pf_daybars_get` (one name's bars from a day on, and the last day held), which the server's role may call and
   nobody else; neither takes an account and no function lists the names held. `_shared/pfstore.ts` is the one file
   that names them; `_shared/pfbars.ts` reads Yahoo Finance's chart with the Monitor's own reader and stores what it
@@ -607,11 +608,15 @@ tables, and the orders' two.
   the source the same thing for a held name as for any other (ten years of daily bars). Nothing an answer carries
   says whether a name's bars are held, and a look does the same work outside for a held name as for any other, so
   the clock does not say it either; what is left: for a held name a look also writes a new day's row to the
-  database once, and a held name keeps the figures it was stored with where the source later restates them. Where
-  that read fails the name has no average, a held name's included. A server instance keeps its 20 newest reads, one
-  a name, a read that worked for 10 minutes and one that failed for 1 minute; the read of a 21st name drops the
-  oldest, and that name is asked again at its next look, whatever its read's age; each instance keeps its own, so no
-  bound holds across instances. Each request waits at most 8 seconds for a host's answer, and the ticket and SEND wait
+  database once. The average is worked from that read for every name, held or not, and the stored bars enter none
+  (PM A's A6); each account's one figure for a session is fixed and stored as that account's own row, for every name alike
+  (`pf_session_facts`, below). A ticket
+  that only looks at a name not held stores no bars. Where
+  that read fails the name has no average, a held name's included. A server instance keeps, for each account, its 20 newest reads, one a name, a read that worked for 10 minutes and one
+  that failed for 1 minute; another account's look at the name asks the source itself (PM A's A9), so two accounts that
+  look at one name within 10 minutes ask twice where before they asked once; the read of an account's 21st name drops
+  that account's oldest, and that name is asked again at its next look, whatever its read's age; each instance keeps
+  its own, so no bound holds across instances, nor on how many accounts' reads an instance keeps within 10 minutes. Each request waits at most 8 seconds for a host's answer, and the ticket and SEND wait
   for the read at most 4 seconds (`_shared/pf/route.ts` `BARS_WAIT_MS`): a read that takes longer goes on, is answered
   as one that could not be read, in the same words, and is the next look's on that instance. **The
   second wall follows the store**: where `monitor_account` owns the store's functions the two are handed to it and
@@ -651,6 +656,122 @@ tables, and the orders' two.
   shape (at most two, once), and stores a bar only once a later bar of the name is in the same read or the read was
   made after the session's end plus the name's declared delay. It keeps nothing between runs: what it read is in the
   table.
+- **Session figures** (`20261130000003_pf_session_facts.sql`, P-2.5 F1, 30 Nov 2026; rewritten in place before it was
+  applied anywhere, by PM A's A9). `pf_session_facts` holds one row an account, a name, a session and a kind: `adtv`,
+  the account's one average daily volume (60d) for the session, with its counts, its window and the five sessions
+  before it as the read gave them (PM A's A1, per account by A9: worked once, at the account's first read of the name
+  made in the session that holds the session's own daily bar, a read made for that account), and `k`, the fills'
+  per-bar factor (A2), which a later step writes; each with its figures, the source, when the server made the read and
+  when the row was stored. It stores the account's own figure for the session: each account's figure for a session is
+  its own row, the account's private data, and two accounts may hold two figures for one name and session. Every row
+  carries its account, with a foreign key to `accounts` (email) that removes it with its account. Row level security
+  is on and no API role holds a privilege on it, the server's own included. The only door is
+  `pf_sessfact_put(p_account, …)` (stores the account's figures for a name and session; where the account holds a row
+  for that name, session and kind it is left as it is; it hands back the account's row that stands) and
+  `pf_sessfact_get(p_account, …)` (the account's rows of one name for one session), which the server's role may call
+  and nobody else; each names the account in every statement, none lists the names held, and no answer reads another
+  account's row or its time. `_shared/pfstore.ts` is the one file that names them. A row is never changed and is
+  removed only with its account: the table's own guard (`pf_facts_guard`) refuses a plain UPDATE, and a DELETE but
+  of the rows of an account that has been deleted, to the API's roles, to a superuser and to the table's owner, and
+  the daily bars' guard (`pf_bars_guard`), used and not replaced, refuses a TRUNCATE; the walls do not stop the
+  table's owner, who can disable a trigger and then remove rows, as on any table. Nothing prunes it (an order's
+  audit trail); how long an account's rows are kept beyond that is not ruled. The second wall follows the store as
+  the orders' does, with the store's own policy (`pf_own`: a row only of the account the function set,
+  `monitor.account`). `pf_selftest` counts them without a change: **11 tables, 25 functions** after this file (the
+  guard runs as its caller and is not counted; 11 policies where the second wall is in force), and its look as a
+  made-up account reads this table too. The file replaces no function and alters no column or table of an earlier
+  file. `sim/sql/pf-session-facts.test.cjs` applies the files on PGlite three ways and runs A9's counterfactual on
+  the database (another account's look and order change nothing of an account's answers);
+  `sim/logic.test.ts` sections [BB] and [BE] check the file's text, the door, the walls' look and the same
+  counterfactual in the routes.
+- **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`, P-2.5 F3, 30 Nov 2026).
+  `pf_order_place_within(p_account, p_id, p_order, p_working)` places an order only while the book's working orders in
+  the order's name, summed signed (a buy or a cover adds shares, a sale or a short takes them away), come to
+  `p_working`, the figure the server checked PM A's A5 ceiling against; under `pf_order_place`'s own two locks (one
+  placing at a time per account, one write to a portfolio at a time). Where the sum differs it places nothing and hands
+  back `{"changed": true}`, and the server reads the orders and checks again; else, or where the ticket's request id has
+  placed an order already, it calls `pf_order_place`, unchanged. The server's role may call it and nobody else; it
+  follows the store's second wall as the orders' functions do. `pf_selftest` counts it without a change: **26
+  functions** after this file. The file replaces no function and alters no column or table of an earlier file, so the
+  server of before answers on it as it did; the server's store file falls back to `pf_order_place` where the function is
+  missing (a database without the file). `sim/sql/pf-order-within.test.cjs` applies the six files on PGlite three ways;
+  `sim/logic.test.ts` section [BD] checks the file's text.
+- **Fills** (`20261201000001_pf_fill_log.sql`, P-2.5 S1, written 30 Nov 2026). `pf_fill_log` holds one row per fill:
+  its portfolio, its order, the bar's minute and a sequence, the account; the shares; what the fill used of its bar
+  (open, high, low, close and volume as stored, when the read was made, the source); the rate it worked at and whether
+  the order kept one; k with its five dates and the volume counted; the session's average daily volume and its
+  session; when it was booked; and the plan's cost fields, empty, for the costs step to fill when it books. Nothing
+  writes the table yet, and nothing is to book a fill before the costs step is live (the orchestrator's decision 1 of
+  30 Nov 2026), so no fill carries a mark that costs were not built. A fill is unique by its portfolio, its order, its
+  bar's minute and its sequence, so a booking made twice adds nothing. An UPDATE, a DELETE or a TRUNCATE of the table
+  is refused by the store's own guard, to a superuser and to the table's owner too; a fill goes only with its
+  portfolio (`pf_delete`, or its account's deletion). The walls do not stop the table's owner, who can disable the
+  guard and then remove rows, as on any table. No key ties a fill to a bar: the prune of the one-minute bars removes
+  no fill, and a fill keeps what it used of its bar. The walls are the orders': row level security on, no API role
+  holds a privilege on the table, the server's own included, and the only door is `pf_fill_book` (books a
+  portfolio's fills, each whole lots of its order, on a bar after the order's acceptance minute and not after its
+  cancel, never more in all than the order's size; for each order it adds fills to, one event, "partly filled" or
+  "filled"; it is the engine's: it takes the engine's run and the book's id, finds the account from the book, and
+  books only for a run that holds a fresh claim, as the engine's door below says; until that file is applied it
+  books nothing), `pf_fill_list` (one order's fills and its events with their detail) and `pf_fill_sums` (each order's
+  shares filled with its first and last bar; by name the shares filled by side, their signed sum, and the open
+  orders' unfilled shares by side, the working apart from the held), which the server's role may call and nobody
+  else, each naming the account in every statement. `_shared/pfstore.ts` is the one file that names them, and nothing
+  calls them yet. `pf_selftest` counts them without a change: one table and three functions more than before the file,
+  with a policy on each table where the second wall is in force. With every file before it applied in order, the
+  session figures' and the ceiling's of 30 Nov among them, that is **12 tables, 29 functions** after this file (12
+  policies where the second wall is in force). `sim/sql/pf-fills.test.cjs` applies the five files on PGlite three ways.
+- **The fill engine's door** (`20261201000002_pf_engine.sql`, P-2.5 S2, written 30 Nov 2026). The plan has the fills
+  job run as the server's role across all portfolios (l.1371–1372). Every other function of the store answers for the
+  account it is handed; the engine reads every open book's working orders at once through a read policy of its own on
+  `pf_portfolios`, `pf_settings`, `pf_order_log`, `pf_order_events` and `pf_fill_log`, which lets a row through to the
+  role the policies bind only where the engine's setting (`monitor.engine`) is on, as the bars' tables do with theirs.
+  The engine's functions set it and put back what they found before they return, so `pf_selftest` run after one in the
+  same transaction still sees no row through the policies alone. No request through the API sets it (no function the
+  API may call sets it but the engine's six: the five below and `pf_fill_book`), but a session that runs its own SQL on the database can, as the
+  server's role on a direct connection: then every function of the store that runs as the policies' role reads every
+  account's rows through the engine's policy; `pf_selftest` counts them and says not ok, and the account's functions,
+  which name the account in every statement, still hand back only that account's rows. It writes no fill and no event
+  through that policy: booking (`pf_fill_book`) and holding find the book's account from its id and then name it.
+  A run of the engine is one the database woke (PM A's ruling A12, (a2)), because the server's key is held by GitHub
+  runners too: `monitor_pf_wake()`, which no API role may call (the server's own included; W2's schedule is to call it
+  from pg_cron), makes a token, keeps only its sha256 in `pf_engine_beat`, and posts to `daily?job=pf_fills` with the
+  cron secret, as `monitor_call` does, and the token in the header `x-pf-run`. The wake posts only to the address its
+  owner set by hand with `monitor_pf_wake_to(url)` (an `https://<host>/functions/v1` address, kept in
+  `monitor_pf_wake_address`), never to the schedules' `functions_url`, which the server's role may rewrite through
+  `monitor_install_cron`; no API role may call `monitor_pf_wake_to` or holds anything on that table, and without an
+  address the wake fails and posts nothing (run it from the SQL editor,
+  `select monitor_pf_wake_to('https://<ref>.supabase.co/functions/v1');`, before W2's schedule calls the wake).
+  `pf_engine_claim` takes the job only with a token whose hash is the last wake's, under four minutes old and not yet
+  spent, and spends it; `pf_fill_work`, `pf_order_hold`, `pf_engine_mark` and `pf_fill_book` answer only for a run
+  that holds a fresh claim. Without one (no token, another's, a stale or spent one, or one after the run's end) each
+  refuses in the same words, writes no row and hands back no book; `_shared/pfstore.ts` makes no call at all without a
+  token. pg_net keeps a request's headers in `net.http_request_queue` until it is sent, so the file first checks that
+  anon, authenticated and the server's role hold no SELECT on that table or any of its columns, and stops whole if one
+  does, or if pg_net's schema is there without that table. Whether the server's role can read that table on the hosted
+  database has not been measured here (no local pg_net); the file's own check stands for it at the deploy.
+  `pf_engine_beat` holds one row per job: when its last run ended and whether ok, the hash of the last wake's token
+  until a claim spends it, the hash of the claim of the run that holds the job, and per name the mark of the bars
+  worked; no account, no portfolio, no order and no token. The door is five functions, which the server's role may
+  call and nobody else:
+  `pf_fill_work` (every open book's working orders, and its cancelled ones with shares unfilled until 8 days after
+  the cancel, so that a bar from before the cancel that is stored late still fills (PM A's A13: the window read's
+  reach of 7 days and one more), as accepted, with their shares filled and held reason; each book by its id, never by
+  its account, with its capital and its rows of the settings PM A's A5 blocks read; and its fills since a moment in
+  the names it works; a closed or stopped book gives nothing), `pf_order_hold` (one "held" event an order, by the
+  engine, with its reason; an order held already gets no second one), `pf_engine_claim` (takes the job for the run
+  the last wake made and hands back the marks; a claim another run took or marked less than four minutes ago refuses
+  it), `pf_engine_mark` (moves the marks forward for the run that holds a fresh claim, never back; with ok given, ends
+  the run) and `pf_engine_last` (when the job last ended and whether ok, nothing else; it takes no token).
+  `_shared/pfstore.ts` is the one file that names them; of the five only `pf_engine_last` is ever to be reached from
+  an account's route (from the routes' next step), and nothing calls any of them yet. `pf_selftest` counts them
+  without a change: one table and five functions more than before the file (the wake is not among them: it counts
+  the functions named `pf_…`), and where the second wall is in force six policies more (one on the new table and the engine's on five of the books'
+  tables), with a policy on each table; deploy-server's last step says a policy on every table it counts ("a policy on
+  n of n tables"). With every file before it applied in order, that is **13 tables, 34 functions** after this file,
+  with a policy on each of the 13 tables and 18 policies in all where the second wall is in force, and the walls step
+  then says "all 34 functions run as the role the policies bind (a policy on 13 of 13 tables)".
+  `sim/sql/pf-engine.test.cjs` applies the six files on PGlite three ways.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 
@@ -851,6 +972,16 @@ What the Monitor does about it:
   plain quote's carry none: the page writes a stock with two decimals under 1,000 and none from 1,000, a yield with
   three, as before. A page older than this ignores the field.
 - EQUITIES while a market is open (19 Nov 2026): the flow job keeps each constituent's quote price, its previous close and the time it printed (`constituent_stats.q_price`, `q_prev`, `q_time`). `api?action=index_stats` reads a row at its quote when the quote is from a later session than the row's booked close (`_shared/intraday.ts`), for the whole list or not at all: at least half the names must have such a quote. The 1D figures (movers, breadth, sectors, heat map) are then today's moves so far, at most ten to twenty minutes old, and the answer carries `live: { asOf, n }`; changes over longer periods stay measured to the last close, and the page says so.
+- A list's count and date in `index_stats` (30 Nov 2026, IDX-1a-1): the answer carries a new field, `members: { n,
+  asOf }`, the number of rows `constituents` keeps for the list and the newest `as_of` among them (`_shared/members.ts`:
+  a count with no rows sent and one date), or null where the list has no rows or either read fails. The constituents
+  job writes a list's rows, then deletes the names that left it; on a day the list's read or write fails, the rows
+  from before stay (a write that stops part way leaves the rows it wrote beside them). So `n` counts the rows held,
+  which need not be today's list, and `asOf` is the newest date among them. A page of before reads no such field. The
+  list jobs' detail lines end with Yahoo's 429s in the run, bar a run that stands down while the relay writes prices,
+  which asks Yahoo nothing (README, "Yahoo's 429s in the list jobs' lines"), and a flow
+  run whose alert scan fails is noted ", alerts failed" without the error's own message, since `stats-topix` prints
+  that line in GitHub's public log.
 - Closing levels are held until the next session's first print: the quote is used only while its exchange-local date is newer than the last booked close.
 - WATCHLIST's index members while their market trades (24 Nov 2026; PM A's finding 1.3a): until then
   `api?action=watch_list` sent a member's row of `constituent_stats` at its booked close at every hour, while

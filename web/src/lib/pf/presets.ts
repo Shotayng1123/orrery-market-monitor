@@ -140,7 +140,7 @@ function costRows(): Field[] {
     bp("comm_jp", "Commission, Tokyo shares and ETFs", 5, 20),
     num("impact", "costs", "Impact coefficient", "assumption", PM_A, "the square-root law's coefficient: 0.5 matches what A's desk paid in liquid names", "0.25–1.0", { def: 0.5, lo: 0.25, hi: 1, dp: 2, refuse: "between 0.25 and 1.0", unit: "", show: "{v}" }, { ...A_MARK, group: "Costs" }),
     { key: "spread_tiers", section: "costs", label: "Quoted spread where no quote is stored", after: "assumption", who: noted(PM_A, "V-1: \"desk experience, not sourced\""), why: "the larger of one tick and the tier of the name's average daily value traded", range: "–", group: "Costs", ...A_MARK,
-      text: "by the name's average daily value traded: USD 200m and above 2 bp · 50–200m 4 bp · 10–50m 8 bp · 2–10m 20 bp · 0.5–2m 50 bp · below 100 bp; never under one tick" },
+      text: "by the name's average daily value traded: USD 200m and above 2 bp · 50–200m 4 bp · 10–50m 8 bp · 2–10m 20 bp · 0.5–2m 50 bp · below 0.5m 100 bp; never under one tick" },
     { key: "jp_resident", section: "costs", label: "Japan-resident (consumption tax on commission)", after: "assumption", who: PM_A, why: "none for a non-resident fund; 10% on commission if the portfolio is set as Japan-resident", range: "no · yes", group: "Costs", ...A_MARK,
       choices: { def: "no", options: [{ value: "no", label: "no" }, { value: "yes", label: "yes" }] } },
   ];

@@ -15,6 +15,7 @@ import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, 
 import type { Side, SizeOut } from "./pf/size.ts";
 import type { FillFrom, Venue } from "./pf/calendar.ts";
 import type { AdtvAnswer } from "./pf/adtv.ts";
+import type { SizeLimits } from "./pf/checks.ts";
 import { NOT_YET } from "./pf/words.ts";
 
 /** A refusal or a failure, with what the page needs to say it: 0 no connection, 401 signed out, 404 no such
@@ -106,6 +107,10 @@ export interface TicketAnswer {
   /** the name's average daily volume and the bounds of an order's own participation rate (P-2.4a): a server of before
    *  sends neither, and the ticket then says that the average is not on the server yet and offers no rate */
   adtv?: AdtvAnswer; rate?: { min: number; max: number; def: number };
+  /** the book's two limits on an order's size with its other working orders in the name (P-2.5 F3, PM A's A5), for the
+   *  ticket to work the blocks of what is typed (lib/pf/checks.ts); and the blocks of the size asked. A server of before
+   *  sends neither: the ticket then draws no block, and SEND is refused by the server where one holds */
+  limits?: SizeLimits & { working: number }; blocks?: string[];
 }
 export const pfTicket = (id: string, s: string): Promise<TicketAnswer> => call("pf_ticket", { id, s });
 /** Whether a failure is a server of before the ticket (no pf_ticket route), or of before orders (no pf_orders). */
