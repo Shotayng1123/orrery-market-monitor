@@ -177,14 +177,14 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,575 checks in 65 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,753 checks in 66 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
   booked close by that session's date otherwise, on a computer, a phone and in the Home Screen frame; the window, or the day of a figure that is not today's, under every phone change; σ never shown as Σ; headed tables; an older server's answer still read), one
   format (`one-format`: USD/JPY with the same decimals in nine places on both layouts, a yield's level in "%", no
   "11/19", "16-Nov-26", "2026-11-19" or "−0.0" on any screen or tooltip, the glossary's words alike on both layouts), the
-  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3` and `limit-chip-4`, since L-3: at a set clock where the stand-in 7203.T trades
+  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3`, `limit-chip-4` and `limit-chip-5`, since L-3: at a set clock where the stand-in 7203.T trades
   at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and in the
   phone layout on two phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base
   with its close's date, the source and the delay, its box a badge's within 0.1 px, the head and the chart no taller and
@@ -221,7 +221,14 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   it seen where it does not fit; in the phone layout and the Home Screen frame at 390 and 320 px the short form under
   the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head
   with the chip, the classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
-  the limit; NVDA and 1306.T never; the switch off as on the live site, and Help's paragraph with it on), the
+  the limit; NVDA and 1306.T never; EQUITIES' chip (`limit-chip-5`, since L-4): at the same computer sizes every MOVERS and
+  SCREENER row's box, every cell's and figure's place and every panel's box as with the switch off within 0.05 px,
+  MOVERS' chip at the end of NAME beside the whole name only, SCREENER's Last cell and filter
+  line, the filters' "1 of N" and "0 of N" and none on a US list, the sector drawer and the hover card, a 37-letter name
+  at the limit in MOVERS and the drawer at text AUTO, S and XL (shown only where it fits whole), the phone SCREENER's
+  Limit pick only where it adds no line to the picks with any choice, in the page's faces and with its letters forced wide; in the phone
+  layout and the Home Screen frame at 430, 390 and 320 px the short form 1 px under the price's figures, every line
+  as with the switch off, no tap of its own; the classic layout without it; the next print off the limit; the switch off as on the live site, and Help's paragraph with it on), the
   stock page (chart marks, performance, statements; its NEWS of headlines and alerts, the document behind each
   statements column, big moves in their sign's colours, a move opened on the phone's chart, a tap on a phone chart,
   5Y and 10Y, the two-column page and a server from before NEWS), an instrument's page (`instrument-pages`: a pair, two
@@ -546,8 +553,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 65 suites and 4,518 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP and L-3c together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 66 suites and 4,666 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c and L-4 together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -1500,8 +1507,7 @@ it took 7203.T's row a line taller at 1,280 x 720 with text L and XL), and it is
 the row's cell changes size and once the faces have come; where it does not fit, the row is the live site's and the
 stock page it opens has the chip. In the scrolling layout on a computer the full form stands after the symbol, on the
 symbol's line, where the cell has room for it beside the whole name: the name never gives way there. In the one-screen
-layout the name, the symbol and the full form stand on one line over the cell, the name giving way with an ellipsis as
-in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026), the whole name in the cell's tooltip and on its
+layout the name, the symbol and the full form stand on one line over the cell, the name giving way with an ellipsis and the symbol whole (the owner's answer of 24 Nov 2026), the whole name in the cell's tooltip and on its
 page. In the phone layout and the Home Screen frame the short form, ▲ LIMIT or ▼ LIMIT, stands under the price, beside
 the line's signed move and inside the line's own height (measured in at 390 and 320 px wide, in a browser's tab and in
 the frame). It takes no tap of its own: the line leaves it 21.3 px under the price, short of the 44 px a phone's tap
@@ -1513,6 +1519,24 @@ with text XL the row has no room for it (19.2 px left on the symbol's line for a
 with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name
 already takes two lines there, and the chip shows on the second). Where the scrolling layout's name could give way for
 the chip is the owner's to say (a card), as the one-screen layout's was.
+
+On **EQUITIES** (since L-4, 1 Dec 2026, behind the same switch) the chip is drawn from the rows of `index_stats`
+(`lim`, on the Nikkei 225's and TOPIX's), by the same `RowLimit`, laid over its row and shown only where it fits, with
+the stock page's card but "since". In MOVERS (Top 15 and Bottom 15) the name and the full form stand on one line over the NAME cell, only where the whole name has room beside the chip: the owner allowed the ellipsis on one-screen WATCHLIST only, so on EQUITIES the name does not give way unless the owner says so (a card; the PM's B-1 of L-4), and where it has no room the row is the live site's, the chip on the stock page it opens; so in a sector's list (the drawer), where 7203.T's whole name has no room beside it (as installed) at 1,440 x 900, at 1,280 x 720 with text XL and in the one-screen layout at 1,280 x 720. The fit is measured with the cell's paddings in the page's zoom (the page verifier's L4-P1: at text size S the measure came out 0.6 px short). In the local copy at 10:50 JST it
+shows on 7203.T's MOVERS row at every size checked: 1,440 x 900 and 1,280 x 720 at every text size, 1,179 x 540 and the
+one-screen layout; a name of 37 letters at the limit has it only where it fits whole (e2e/limit-chip.cjs [7f]). SCREENER draws it in the Last cell, just before the price, where the cell has room for it beside the
+price: in the local copy it has none at any size checked (5.1 to 23.5 px beside 7203.T's price, as installed, for a chip
+of 55 to 84), so SCREENER's rows show none there, and whether the name may give way for it there, and in MOVERS and the drawer, is the owner's to say (a card). SCREENER's filters **at limit up** and **at limit down** (a Tokyo list only) list the names at
+either limit ("1 of 225", "0 of 225" when none is), where the filter line keeps its height: at 1,440 x 900 with text XL (in either layout) and at 1,366 x 768 and 1,280 x 720 with text L and XL they would take it onto one more line, and are not shown there (1,440 x 900 XL leaves 130 px on the line for two chips of 120 and 138; whether the line may take one more line there is the owner's to say). In the phone layout SCREENER has the same filter as one more pick, **Limit** (Any, Up, Down), shown only where it adds no line to the picks whichever choice is made: beside Order on their second line, where that line has room for the pick as wide as with Down, its widest choice (since L-4's fix 3: on GitHub's runner, in the page's own faces, the pick with Any took the picks onto a third line at 320 px and every line below moved; test-2 of pull request #85). The page measures it after the layout, in the faces as loaded, and again when faces finish loading, when the picks change size and when another pick's choice changes; where the pick has no room it is not shown (no box and no space) and filters nothing, so the picks are as tall as with the switch off. In the local copy it shows at 430 and 390 px and not at 320, where Order's line leaves 120.06 px for a pick that needs 129.83 with Down, its margin included (as installed); with the picks' letters forced wide it goes at every width checked (e2e/limit-chip.cjs [7g] and [7g2]). A name's
+hover card has the full form after its print's time (the server's `asset` answer sends `lim` for the card's own quote
+since L-4; supabase/README.md "The limit chip's inputs"), always on the price's own line: where that line has no room
+for it the card widens by what it needs (in the local copy, as installed, by 16.4 to 22.2 px at every size checked) and
+is never taller for it. In the phone layout and the Home
+Screen frame the short form, ▲ LIMIT or ▼ LIMIT, hangs 1 px under the price's figures on the movers' and the
+screener's lines, inside the line's own 50 px, the price and its right edge where they are, with no tap of its own,
+as on WATCHLIST. On the movers' lines it shows at 430, 390 and 320 px wide, in a browser's tab and in the frame; on the
+screener's only where the words under the name (the symbol and the sector) end clear of it: in the local copy at 430
+and 390 px, not at 320. The classic phone layout draws none.
 
 KEY DATA's **Daily limits** line (since L-3b, 30 Nov 2026, behind the same switch) gives every Nikkei 225 or TOPIX
 stock the limits of the latest session, the one of the page's print, "2,487–3,487 JPY", with under its label the base

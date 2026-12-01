@@ -429,7 +429,7 @@ console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIS
   const sizes = JSON.stringify(shownAt) === JSON.stringify(["1440x900", "1280x720", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540"]);
   const forms = /form: "after" \| "line" \| "phone"/.test(chip) && /form="line"/.test(wl) && /form="after"/.test(wl) && /form="phone"/.test(wlp) && /useLimitChip\(\) && !usePhone\(\)/.test(wl);
   const ellipsis = /\.wl1>\.lnk\{[^}]*text-overflow:ellipsis/.test(css) && !/\.wl-at[^{]*\{[^}]*ellipsis/.test(css) && /table\.wlT td\.nm\.lim1>\.wl1\{/.test(css);
-  const words = para.includes(want) && para.includes("the name never gives way there") && para.includes("the name giving way with an ellipsis as in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026)") && para.includes("The classic phone layout draws none.") && para.includes("measured in at 390 and 320 px wide, in a browser's tab and in the frame");
+  const words = para.includes(want) && para.includes("the name never gives way there") && para.includes("the name giving way with an ellipsis and the symbol whole (the owner's answer of 24 Nov 2026)") && !para.includes("as in MOVERS") && para.includes("The classic phone layout draws none.") && para.includes("measured in at 390 and 320 px wide, in a browser's tab and in the frame");
   const helpOk = help.includes("On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis") && help.includes("The classic layout on a phone shows no chip.") && !/not yet in the one-screen one/.test(help);
   ck(`L-3c: the README's WATCHLIST paragraph names where the page check requires the chip (${shownAt.join("; ")}) and where it has no room, as measured, says the name gives way in the one-screen layout only and the classic phone layout draws none (${words}); the code has RowLimit's three forms (${forms}) and the ellipsis on the one-screen line alone (${ellipsis}); Help says the same (${helpOk})`,
     sizes && words && forms && ellipsis && helpOk, { shownAt, words, forms, ellipsis, helpOk, para: para.slice(0, 200) });
@@ -443,6 +443,48 @@ console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIS
     && flat.includes("the short form under the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head with the chip")
     && help.includes("as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card") && !/as ▲ LIMIT\./.test(help) && !/tap it on a phone\)/.test(help);
   ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
+}
+
+console.log("\n[BM] L-4 (1 Dec 2026): what the README and Help say of EQUITIES' LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // EQUITIES draws the chip of `index_stats`'s rows (slice L-4), each where it fits (components/LimitChip.tsx RowLimit):
+  // MOVERS and the sector drawer on a line over the name, only beside the whole name (the PM's B-1 of L-4: the owner
+  // allowed the ellipsis on one-screen WATCHLIST only), the measure taking the page's zoom for the cell's paddings (the
+  // page verifier's L4-P1); SCREENER's Last cell beside the price
+  // (no room at any size e2e/limit-chip.cjs [7] checks, as installed); the filters where the filter line keeps its height;
+  // the hover card from the server's `asset` answer; the phone's lines under the price's figures, and the phone's SCREENER
+  // its "Limit" pick (the PM's F1-1 of L-4), only where it adds no line to the picks with any choice (L-4 fix 3: GitHub's
+  // test-2 of PR #85, at 320 px in the page's own faces); the classic phone
+  // layout none. The README names where the page check requires MOVERS' chip (its `mvShownAt`), says the Last cell's
+  // room as measured and where the filters and the phone's pick are not shown; Help says where it stands.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8"), eqp = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8");
+  const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8"), pick = readText(new URL("../web/src/components/Pick.tsx", import.meta.url), "utf8");
+  const drawer = readText(new URL("../web/src/components/SectorDrawer.tsx", import.meta.url), "utf8"), card = readText(new URL("../web/src/components/CompanyCard.tsx", import.meta.url), "utf8"), api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8");
+  const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " "), sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const mvShownAt = (/const mvShownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **EQUITIES** (since L-4"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const sizes = mvShownAt.length === 15 && ["1440x900 XL", "1280x720 XL", "1179x540", "one-screen 1179x540"].every((x) => mvShownAt.includes(x));
+  const words = para.includes("shows on 7203.T's MOVERS row at every size checked: 1,440 x 900 and 1,280 x 720 at every text size, 1,179 x 540 and the one-screen layout")
+    && para.includes("only where the whole name has room beside the chip") && !para.includes("first seven letters") && para.includes("in the local copy it has none at any size checked (5.1 to 23.5 px beside 7203.T's price, as installed, for a chip of 55 to 84)")
+    && para.includes("at 1,440 x 900 with text XL (in either layout) and at 1,366 x 768 and 1,280 x 720 with text L and XL they would take it onto one more line, and are not shown there")
+    && para.includes("In the phone layout SCREENER has the same filter as one more pick, **Limit** (Any, Up, Down), shown only where it adds no line to the picks whichever choice is made")
+    && para.includes("where that line has room for the pick as wide as with Down, its widest choice") && para.includes("where the pick has no room it is not shown (no box and no space) and filters nothing")
+    && para.includes("In the local copy it shows at 430 and 390 px and not at 320") && para.includes("with the picks' letters forced wide it goes at every width checked") && !para.includes("onto a third line while it is chosen") && para.includes("The classic phone layout draws none.") && para.includes("hangs 1 px under the price's figures") && para.includes("in the local copy at 430 and 390 px, not at 320")
+    && para.includes("always on the price's own line: where that line has no room for it the card widens by what it needs") && para.includes("is never taller for it") && !para.includes("one line taller");
+  const code = /form: "after" \| "line" \| "phone" \| "num"/.test(chip) && /z = cell\.offsetWidth > 0 \? q\.width \/ cell\.offsetWidth : 1/.test(chip) && /left = q\.left \+ z \* \(/.test(chip) && /right = q\.right - z \* \(/.test(chip)
+    && /rg\.selectNodeContents\(nm\)/.test(chip) && !/Math\.min\(7,/.test(chip) && /id="mp-lim-pick"/.test(eqp) && /r\.lim\?\.side === side/.test(eqp) && /form="line" name=\{r\.name\}/.test(eq) && /form="num"/.test(eq) && /form="phone"/.test(eqp) && /form="line"/.test(drawer) && /return on && !phone;/.test(eq)
+    && /useFitsLine\(bar, jpLim\)/.test(eq) && /limOn && d\.lim && <> <LimitChip/.test(card) && /lim-nw/.test(card) && /const W = 300 \+ grow, H = 330;/.test(card) && /limitFactsFor\(symbol\)/.test(api) && /\.\.\.\(lim \? \{ lim \} : \{\}\) \};/.test(api);
+  // the phone's pick: measured as the computer's filters are, with its widest choice, hidden by the style sheet where it
+  // does not fit and then filtering nothing; the page check holds it in the page's faces and with the letters forced wide
+  const pickOk = /useFitsLine\(picks, jpLim, \{ wide: true, dep: /.test(eqp) && /side = jpLim && fits !== false \? limSide : ""/.test(eqp) && /options=\{LIM_PICKS\} widest /.test(eqp)
+    && /data-wide=\{widest \?/.test(pick) && /\.mp-picks\.lim-no>#mp-lim-pick\{display:none\}/.test(css) && /\.lim-wide \.val\[data-wide\]::after\{content:attr\(data-wide\)/.test(css)
+    && /addEventListener\?\.\("loadingdone", later\)/.test(chip) && /if \(wide\) el\.classList\.add\("lim-wide"\)/.test(chip)
+    && /\[7g2\] the picks' letters forced wide/.test(suite) && /\["the Home Screen frame, 320x568"/.test(suite) && /\["320x640", P320, false, false\]/.test(suite);
+  const helpOk = help.includes("On EQUITIES it stands at the end of the name in MOVERS and in a sector's list, where the whole name has room beside it") && !help.includes("in a sector's list, the name shortened") && help.includes("in the layout made for phones its pick Limit (Any, Up, Down) does the same, where the picks have room for it without one more line") && help.includes("in SCREENER's Last cell where the cell has room for it beside the price") && help.includes("in the layout made for phones it stands under the price of the movers' and the screener's lines as ▲ LIMIT or ▼ LIMIT, with no tap of its own");
+  const supOk = sup.includes("since L-4 `asset` (the hover card's answer) sends the same `lim` for its own quote") && sup.includes("since L-4, `index_stats`'s (EQUITIES' MOVERS, SCREENER, its filters and the sector drawer)") && !/and ignores `index_stats`'s/.test(sup);
+  ck(`L-4: the README's EQUITIES paragraph names where the page check requires MOVERS' chip (${mvShownAt.length} sizes: ${sizes}), the Last cell's room as measured and where the filters and the phone's Limit pick are not shown (${words}); the code draws MOVERS, the drawer, SCREENER, the phone's lines and the hover card by RowLimit's forms, none in the classic layout, and the server's asset route sends \`lim\` (${code}); the phone's Limit pick only where it fits with its widest choice, measured again when faces load, and the page check holds it with the letters forced wide (${pickOk}); Help (${helpOk}) and supabase/README.md (${supOk}) say the same`,
+    sizes && words && code && pickOk && helpOk && supOk, { mvShownAt, words, code, pickOk, helpOk, supOk, para: para.slice(0, 200) });
 }
 
 console.log("\n[BG] P-2.5 S1 (30 Nov 2026) and the engine hold (1 Dec 2026): what the READMEs say of where fills are kept, of who may book them, and of the engine's file held out, held to the migrations and to the SQL check that measures them");

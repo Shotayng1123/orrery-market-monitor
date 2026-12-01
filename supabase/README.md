@@ -759,7 +759,7 @@ The welcome email still says "the six tabs": it is to say seven in the pull requ
 The LIMIT UP / LIMIT DOWN chip (the owner's request of 24 Nov 2026; the rule is `_shared/rules/pricelimit.ts`). The server works out
 whether the print a Tokyo row shows is at its daily price limit, from that row of `constituent_stats`
 (`_shared/rules/limitrow.ts`, checked in `sim/logic.test.ts` section [AP]). The page draws it in a stock page's head
-since L-3 and on WATCHLIST since L-3c, on a computer and in the phone layout and not in the classic phone layout, and the stock page's `limits` as
+since L-3, on WATCHLIST since L-3c and on EQUITIES (its lists, the sector drawer and the hover card) since L-4, on a computer and in the phone layout and not in the classic phone layout, and the stock page's `limits` as
 KEY DATA's Daily limits line since L-3b on every layout, behind its switch, for an account in the preview list only
 (README.md, "The LIMIT UP / LIMIT DOWN chip").
 - **Kept by the jobs.** The flow and statistics jobs store the quote's day high and low (`q_high`, `q_low`) with its
@@ -779,10 +779,12 @@ KEY DATA's Daily limits line since L-3b on every layout, behind its switch, for 
   the print the row shows: its quote while it is at a print, else its booked close (`watchRowWithLim` in
   `_shared/watchrow.ts`). `stock` sends `limits`
   for a placed name (upper, lower, base, its session, width, and `why` where the limits cannot be known) and `lim` at
-  a limit, for the page's own quote on the row the lists read. A page from before L-3, and the page with its switch off,
+  a limit, for the page's own quote on the row the lists read; since L-4 `asset` (the hover card's answer) sends the
+  same `lim` for its own quote, by the same rule on the same row (a name not placed gets none). A page from before L-3, and the page with its switch off,
   ignores these fields; with it on, the page draws `stock`'s `lim` (the chip in the stock page's head, its card naming
   the session of its base from `limits`) and, since L-3c, `watch_list`'s (WATCHLIST's chip, its base's session the one
-  before the print's by the page's calendar), and ignores `index_stats`'s; in the classic phone layout it draws none.
+  before the print's by the page's calendar) and, since L-4, `index_stats`'s (EQUITIES' MOVERS, SCREENER, its filters
+  and the sector drawer) and `asset`'s (the hover card); in the classic phone layout it draws none.
 - **A print beyond its computed limits** (the Monitor's base or width is not JPX's that day) gets one line in the
   flow job's log per name and day, values only, and its symbol in the run's detail.
 - **A database without the columns** is read and written as before: each read asks for them and falls back to the
