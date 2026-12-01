@@ -717,9 +717,13 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   const para = (from: string, to: string) => { const i = sup.indexOf(from); return i < 0 ? "" : sup.slice(i, sup.indexOf(to, i + from.length)); };
   const factsP = para("- **Session figures** (`20261130000003_pf_session_facts.sql`", "- **The ceiling held at the moment of placing**"), withinP = para("- **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`", "- **Fills**");
   const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fills' booking held**"), heldP = para("- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`", "The welcome email still says");
-  // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four, in this order
+  // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four that make a table, a
+  // function or a policy, in this order (since L-5, 1 Dec 2026, a file after them may only add columns: the alerts' limit,
+  // 20261201000005_alerts_limit.sql, makes none, so these counts stand)
   const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
-  const order = JSON.stringify(names.slice(-4)) === JSON.stringify(["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"]);
+  const FOUR = ["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"], from4 = names.indexOf(FOUR[0]);
+  const makes = (f: string) => /\bcreate\s+(or\s+replace\s+)?(table|function|policy)\b/i.test(readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/--.*$/gm, ""));
+  const order = from4 >= 0 && JSON.stringify(names.slice(from4, from4 + 4)) === JSON.stringify(FOUR) && names.slice(from4 + 4).every((f) => !makes(f));
   // what each file's SQL check measures: the session figures' 11 tables and 25 functions (a policy on each); the ceiling's 26
   // functions, tables and policies as before; the fills' one table and three functions more (a policy on each table);
   // the held file changes none of the counts (pf_selftest's counts the same before it and after it, on each kind of database)
@@ -742,6 +746,22 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   const only = JSON.stringify(counts(s1p)) === JSON.stringify([`${s1.t} tables`, `${s1.f} functions`, `${s1.p} policies`]) && JSON.stringify(counts(heldP)) === JSON.stringify([`${s1.t} tables`, `${s1.p} policies`, `${s1.f} functions`]);
   ck(`the merged database's counts: ${T0} tables, ${F0} functions and ${P0} policies before the fills' file (the session figures' and the ceiling's paragraphs, measured by their SQL checks: ${m.facts}, ${m.within}); ${s1.t} tables, ${s1.f} functions, ${s1.p} policies after it (+1, +3, a policy on each table: ${m.fills}); the same after the held file (${m.held}); the files in that order (${order}); the walls step's line says "all n functions ... (a policy on n of m tables)" (${line}); the paragraphs say these and no other total (${s1Said}, ${heldSaid}, ${only})`,
     !!fx && !!wx && T0 === 11 && F0 === 26 && P0 === 11 && m.facts && m.within && m.fills && m.held && order && line && s1Said && heldSaid && only, { T0, F0, P0, m, order, line, s1Said, heldSaid, s1: counts(s1p), held: counts(heldP) });
+}
+
+console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say of a stock alert at a daily limit, held to the code and to the checks that measure it");
+{
+  // the switch as the code has it, the alert's words and the one more notification's tag as the code writes them, the
+  // columns as the migration makes them, and the checks the READMEs name as the ones that run
+  const flat = (u: string) => { try { return readText(new URL(u, import.meta.url), "utf8").replace(/\s+/g, " "); } catch { return ""; } };
+  const sup = flat("../supabase/README.md"), main = flat("../README.md"), al = flat("../supabase/functions/_shared/alertlimit.ts"), pr = flat("../supabase/functions/_shared/pushrules.ts");
+  const mig = flat("../supabase/migrations/20261201000005_alerts_limit.sql"), pkg = flat("../sim/sql/package.json"), logic = flat("../sim/logic.test.ts");
+  const para = sup.slice(sup.indexOf("## A stock alert at a daily limit"), sup.indexOf("## Changing the shared sign-in password"));
+  const offCode = /export const LIMIT_ALERTS = false;/.test(al), offSaid = para.includes("`LIMIT_ALERTS` in `_shared/alertlimit.ts` is false on the live site: every message and every notification is as before");
+  const words = /export const limitWords = \(l: AlertLim\): string => ` · LIMIT \$\{l\.lim === "up" \? "UP" : "DOWN"\} \$\{l\.lim_price\.toLocaleString\("en-US", \{ maximumFractionDigits: 1 \}\)\}`;/.test(al) && para.includes('"Rakuten Bank down 17% intraday · LIMIT DOWN 5,000"');
+  const tag = /\$\{a\.limOffer && a\.lim \? `-lim-\$\{a\.lim\}` : ""\}/.test(pr) && para.includes("`alert-<id>-lim-<side>`") && para.includes("`alerts.pushed_lim`: `down`, `up`, `down,up`");
+  const cols = ["lim", "lim_price", "pushed_lim"].every((c) => new RegExp(`add column if not exists ${c} `).test(mig) && para.includes(`\`alerts.${c}\``));
+  const checks = para.includes("section [BP]") && para.includes("`sim/sql/alerts-limit.test.cjs`") && pkg.includes("node alerts-limit.test.cjs") && logic.includes('console.log("\\n[BP] L-5 (1 Dec 2026)') && main.includes("a stock alert at a daily limit (section [BP], since L-5") && main.includes("(`alerts-limit.test.cjs`, L-5:");
+  ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

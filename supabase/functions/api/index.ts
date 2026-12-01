@@ -113,8 +113,14 @@ Deno.serve(async (req) => {
       case "alerts": {
         // newest first by the time shown on the page: when the alert was first raised (`upd` moves whenever a move is re-measured)
         // σ moves from 2.5σ, the line for everyone (sigma.ts; a device may choose 2σ for its own notifications)
-        const { data } = await db.from("alerts").select("id,at,upd,d,symbol,name,kind,pct,price,market,msg,url,sigma,note").or(LISTED_ALERTS).order("at", { ascending: false }).order("id", { ascending: false }).limit(Math.min(50, Number(q("n") ?? 20)));
-        return json(req, { rows: (data ?? []).map((a) => ({ id: a.id, at: a.at, upd: a.upd, d: a.d, symbol: a.symbol, name: a.name, kind: a.kind, pct: a.pct, price: a.price, market: a.market, msg: a.msg, url: a.url ?? null, sigma: a.sigma ?? null, note: a.note ?? null })) });
+        // since L-5 (1 Dec 2026) a stock alert whose session's extreme reached a daily limit carries `lim` (its side and
+        // price; _shared/alertlimit.ts), which a page from before ignores; a database from before the columns is read as before
+        const read = (cols: string) => db.from("alerts").select(cols).or(LISTED_ALERTS).order("at", { ascending: false }).order("id", { ascending: false }).limit(Math.min(50, Number(q("n") ?? 20)));
+        const COLS = "id,at,upd,d,symbol,name,kind,pct,price,market,msg,url,sigma,note";
+        let { data, error } = await read(`${COLS},lim,lim_price`);
+        if (error) ({ data } = await read(COLS));
+        // deno-lint-ignore no-explicit-any
+        return json(req, { rows: ((data ?? []) as any[]).map((a) => ({ id: a.id, at: a.at, upd: a.upd, d: a.d, symbol: a.symbol, name: a.name, kind: a.kind, pct: a.pct, price: a.price, market: a.market, msg: a.msg, url: a.url ?? null, sigma: a.sigma ?? null, note: a.note ?? null, ...((a.lim === "up" || a.lim === "down") && a.lim_price != null ? { lim: { side: a.lim, price: a.lim_price } } : {}) })) });
       }
       case "policy_history": {
         const { data, error } = await db.rpc("fn_policy_steps");

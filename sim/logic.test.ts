@@ -6885,6 +6885,221 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
         && (WF.match(/steps\.relay\.outputs\.[a-z]+/g) ?? []).join() === "steps.relay.outputs.again" && outs === 2 && /Deno\.writeTextFile\(out, `again=\$\{again\}\\nwrote=\$\{wrote\}\\n`, \{ append: true \}\)/.test(RELAY), { steps });
   }
 
+  console.log("\n[BP] L-5 (1 Dec 2026): a stock alert at Tokyo's daily price limit: Rakuten Bank's shape at its lower limit says LIMIT DOWN, one notification more at the first print at the limit and none when it leaves and comes back, no σ, index or US alert changed; the switch off as the live site (main 6baee9d) in every notification and every alert's words, measured in a stand-in world");
+  {
+    // Why (PM A's spec §4.1-4.2; C/limit-chip-plan.md L-5): a stock at its limit has passed its alert line already (a
+    // limit is never under 14% of its base), so no new kind: the stock alert says the limit, and the phone hears once more
+    // when the exit shuts. The server's switch LIMIT_ALERTS (alertlimit.ts) is false on the live site: off, every message
+    // and every notification is the one of before; the alert's lim and lim_price are kept either way (the page draws them
+    // behind its own switch only).
+    const AL = await import("../supabase/functions/_shared/alertlimit.ts").catch(() => null) as null | typeof import("../supabase/functions/_shared/alertlimit.ts");
+    const PR = await import("../supabase/functions/_shared/pushrules.ts") as typeof import("../supabase/functions/_shared/pushrules.ts") & { limReoffer?: (a: unknown) => boolean; pushedLimWith?: (p: string | null, l: string) => string };
+    // Rakuten Bank (5838.T), [H]'s shape: base 6,000 (the band under 7,000: ± 1,000), the day's low 5,000, its high 6,010
+    const hol = new Set(["2026-11-23"]), members = new Set(["5838.T", "7203.T", "4385.T"]), now = new Date("2026-11-18T02:00:00Z");
+    const row = (o: Partial<lr.LimitStat> = {}): lr.LimitStat => ({ symbol: "5838.T", d: "2026-11-17", close: 6000, prev: 5950, q_price: 5000, q_prev: 6000, q_time: "2026-11-18T01:40:00+00:00", volume: 4e6, q_high: 6010, q_low: 5000, prev_vol: 3e6, prev2_vol: 2.5e6, prev_qt: "2026-11-17T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16", ...o });
+    const mv = quoteMove(6000, 5000, 6010, 7)!, print = (o: Partial<lr.LimitPrint> = {}): lr.LimitPrint => ({ price: mv.price, at: "2026-11-18T01:40:00.000Z", high: 6010, low: 5000, quotePrev: 6000, ...o });
+    const ctx = { members, holidays: hol, now };
+    const lim = AL ? AL.alertLimOf(row(), "5838.T", print(), mv.pct, ctx) : null;
+    const said = AL ? AL.limMsg("Rakuten Bank down 17% intraday", lim, true) : "";
+    ck(`Rakuten Bank's shape at its lower limit carries LIMIT DOWN: its alert keeps the side and the limit (${JSON.stringify(lim)}) and, with the switch on, says "${said}"`, !!lim && lim.lim === "down" && lim.lim_price === 5000 && said === "Rakuten Bank down 17% intraday · LIMIT DOWN 5,000", { lim, said });
+    const off = AL ? AL.limMsg("Rakuten Bank down 17% intraday", lim, false) : null;
+    ck(`the switch is off on the live site (LIMIT_ALERTS ${AL?.LIMIT_ALERTS}), and off the message is the one of before ("${off}")`, AL?.LIMIT_ALERTS === false && off === "Rakuten Bank down 17% intraday");
+    const up = AL ? AL.alertLimOf(row({ symbol: "4385.T", close: 2000, prev: 1990, q_prev: 2000 }), "4385.T", { price: 2500, at: "2026-11-18T01:20:00.000Z", high: 2500, low: 2050, quotePrev: 2000 }, 25, ctx) : null;
+    const tenth = AL ? AL.limMsg("X up 17% intraday", AL.alertLimOf(row({ symbol: "7203.T", close: 587.3, prev: 580, q_prev: 587.3 }), "7203.T", { price: 687.3, at: "2026-11-18T01:20:00.000Z", high: 687.3, low: 590, quotePrev: 587.3 }, 17, ctx), true) : "";
+    ck(`the upper side: base 2,000 (± 500) at 2,500 says LIMIT UP 2,500 (${JSON.stringify(up)}); a base with tenths, 587.3 (± 100), "${tenth}"`, !!up && up.lim === "up" && up.lim_price === 2500 && tenth === "X up 17% intraday · LIMIT UP 687.3", { up, tenth });
+    // none where the rule gives none, each by its own reason, and none off the limit or on the other side
+    const none: Array<[string, unknown]> = AL ? [
+      ["a low one tick above the limit (5,001)", AL.alertLimOf(row(), "5838.T", print({ price: 5001, low: 5001 }), -16.6, ctx)],
+      ["a US name (NVDA)", AL.alertLimOf(row({ symbol: "NVDA" }), "NVDA", print(), mv.pct, { ...ctx, members: new Set([...members, "NVDA"]) })],
+      ["a .T name outside the Nikkei 225 and TOPIX lists (1306.T)", AL.alertLimOf(row({ symbol: "1306.T" }), "1306.T", print(), mv.pct, ctx)],
+      ["Yahoo's previous close not the booked one (a split adjusted)", AL.alertLimOf(row(), "5838.T", print({ quotePrev: 3000 }), mv.pct, ctx)],
+      ["the session before's last trade at 14:52 JST", AL.alertLimOf(row({ q_time: "2026-11-17T05:52:00+00:00", prev_qt: null }), "5838.T", print(), mv.pct, ctx)],
+      ["a trade beyond the limit (a low of 4,990)", AL.alertLimOf(row(), "5838.T", print({ low: 4990 }), mv.pct, ctx)],
+      ["two limit closes before (a run)", AL.alertLimOf(row({ prev: 5000, lim_run: 1 }), "5838.T", print(), mv.pct, ctx)],
+      ["the month's second-to-last session (Fri 27 Nov)", AL.alertLimOf(row({ d: "2026-11-26", lim_d: "2026-11-25", q_time: "2026-11-26T06:30:00+00:00", prev_qt: "2026-11-25T06:30:00+00:00" }), "5838.T", print({ at: "2026-11-27T01:40:00.000Z" }), mv.pct, { ...ctx, now: new Date("2026-11-27T02:00:00Z") })],
+      ["no booked row", AL.alertLimOf(null, "5838.T", print(), mv.pct, ctx)],
+      ["at the lower limit on a rise's alert (the sides differ)", AL.alertLimOf(row(), "5838.T", print(), 8, ctx)],
+    ] : [];
+    ck(`no limit where the rule gives none or the extreme is not at it: ${none.map(([w]) => w).join("; ")} (${none.filter(([, v]) => v !== null).length} of ${none.length} gave one)`, none.length === 10 && none.every(([, v]) => v === null), none.filter(([, v]) => v !== null));
+    const kept = AL ? [AL.keptLim(null, { lim: "down", lim_price: 5000 }, 5000), AL.keptLim(null, { lim: "down", lim_price: 5000 }, 4900), AL.keptLim(null, undefined, 5000), AL.keptLim({ lim: "up", lim_price: 2500 }, { lim: "down", lim_price: 5000 }, 2500)] : [];
+    ck(`an alert keeps its limit for the session where the rule cannot be read again and its extreme is still the limit's price; an extreme beyond it (a broadened limit) drops it (${JSON.stringify(kept)})`, kept.length === 4 && kept[0]?.lim === "down" && kept[0]?.lim_price === 5000 && kept[1] === null && kept[2] === null && kept[3]?.lim === "up", kept);
+    // the push's side: one more offer per side, marked; none for an alert first offered at its limit (it said it then)
+    const a = { id: 7, at: "2026-11-18T00:25:00Z", symbol: "5838.T", name: "Rakuten Bank", kind: "stock", pct: -16.7, msg: said };
+    const re = PR.limReoffer && PR.pushedLimWith ? [PR.limReoffer({ ...a, lim: "down", pushedLim: null }), PR.limReoffer({ ...a, lim: "down", pushedLim: "down" }), PR.limReoffer({ ...a, lim: "up", pushedLim: "down" }), PR.limReoffer({ ...a, lim: null, pushedLim: null }), PR.limReoffer({ ...a, kind: "sigma", lim: "down", pushedLim: null }), PR.pushedLimWith("down", "up"), PR.pushedLimWith("down", "down"), PR.pushedLimWith(null, "down")] : [];
+    const note = alertNote({ ...a, lim: "down", limOffer: true } as AlertLite), plain = alertNote({ ...a, lim: "down" } as AlertLite);
+    ck(`a stock alert at a limit is offered once more per side, never again on that side, and never a σ move or an alert at no limit (${JSON.stringify(re)}); the offer's tag is its own (${note.tag}), so a phone keeps the first notification, and the alert's first offer keeps its own (${plain.tag})`, JSON.stringify(re) === JSON.stringify([true, false, true, false, false, "down,up", "down", "down"]) && note.tag === "alert-7-lim-down" && plain.tag === "alert-7" && note.title === "\u{1F534} Rakuten Bank down 17% intraday · LIMIT DOWN 5,000", { re, note, plain });
+
+    // The stand-in world: the scans (alerts.ts scanStockAlerts, scanIndexAlerts, scanQuoteAlerts) and the push
+    // (push.ts pushNewAlerts) of this tree, run as they run on the server, in a process of their own (Node with tsx, a
+    // file loaded first that stands in for Deno, the clock, Yahoo's one-minute bars, supabase-js with tables kept between
+    // steps, and the push's sender, which records each notification; no socket). Two devices, every kind but σ moves on
+    // one and stocks, indices and σ moves from 3σ on the other. Tue 17 Nov 15:50 ET: Micron falls 9.8%. Wed 18 Nov,
+    // Tokyo: at 09:26 JST Rakuten Bank (watched) has fallen through 7% and the Nikkei 225 3.4%; at 10:41 Rakuten Bank is at
+    // its lower limit, 5,000, since 10:30, and Mercari (TOPIX, from its quote) is first seen at its upper limit, 2,500;
+    // at 11:10 Rakuten Bank is off the limit, and the holiday rows cannot be read; at 13:10 it is at the limit again.
+    // A USD/JPY σ move offered at 2.6σ has grown to 3.1σ. The same world on the server of main 6baee9d gave sha256
+    // 0b0bb94327c84aa8 of its notifications, the push's queries and the alerts' rows without the new columns (measured,
+    // C/L5/world, 1 Dec 2026): with the switch off this tree must give the same.
+    const MAIN_SHA = "0b0bb94327c84aa81f7dfb3a3e60f9a8ef5c8470dc6023ae19a7200f64104e18";
+    const AW_PRE = String.raw`// sim/logic.test.ts [BP]: the stand-in world of the stock alerts' scans and the push (alerts.ts, push.ts), loaded first
+const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
+const W = JSON.parse(fs.readFileSync(process.env.AW_WORLD, "utf8")), STUBS = process.env.AW_STUBS;
+// supabase-js is the stand-in database below, any other npm: package is empty, and push.ts's sender records the notes
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(STUBS + (spec.startsWith("npm:@supabase/supabase-js@") ? "/supabase.cjs" : "/empty.cjs")).href, format: "commonjs", shortCircuit: true }
+  : spec === "./webpush.ts" && /\/_shared\/push\.ts$/.test(ctx.parentURL || "") ? { url: url.pathToFileURL(STUBS + "/webpush.cjs").href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+const rec = [], said = [];
+let phase = "load", step = null;
+const refuse = (what) => function () { said.push(what); throw new Error("network denied in the stand-in world"); };
+net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls"); dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
+const RealDate = Date; let clock = RealDate.parse(W.steps[0].at);
+class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
+globalThis.Date = StandInDate;
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", VAPID_PUBLIC_KEY: "standin-public", VAPID_PRIVATE_KEY: "standin-private" })[k] } };
+// Yahoo: a step's one-minute bars for spark; nothing else is asked in a session
+globalThis.fetch = async (input) => {
+  const u = String(input); rec.push({ phase, fetch: u.replace(/crumb=[^&]*/, "crumb=…") });
+  if (u.includes("/v8/finance/spark")) { const syms = decodeURIComponent(new URL(u).searchParams.get("symbols")).split(","), out = {}; for (const s of syms) if (step.bars[s]) out[s] = step.bars[s]; return new Response(JSON.stringify(out), { status: 200 }); }
+  return new Response("{}", { status: 404 });
+};
+// the database: tables of rows, kept between steps; supabase-js's chain answered as PostgREST would for what it asks
+const T = JSON.parse(JSON.stringify(W.tables)); let nextId = 1 + Math.max(0, ...(T.alerts || []).map((r) => r.id));
+const val = (v) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? RealDate.parse(v) : v);
+const run = (table, ops) => {
+  const f = (step.fail || []).find((x) => x.table === table && phase.startsWith(x.phase));
+  if (f) return { data: null, error: { message: f.message } };
+  const [verb, a, b] = ops[0]; let rows = T[table] || (T[table] = []);
+  const keep = [], filters = [];
+  for (const [op, k, v, w] of ops.slice(1)) {
+    if (op === "eq") filters.push((r) => r[k] === v);
+    else if (op === "in") filters.push((r) => v.includes(r[k]));
+    else if (op === "is") filters.push((r) => (r[k] ?? null) === v);
+    else if (op === "not" && v === "is") filters.push((r) => (r[k] ?? null) !== w);
+    else if (op === "gte") filters.push((r) => r[k] != null && val(r[k]) >= val(v));
+    else if (op === "lte") filters.push((r) => r[k] != null && val(r[k]) <= val(v));
+    else keep.push([op, k, v]);
+  }
+  const hit = rows.filter((r) => filters.every((g) => g(r)));
+  if (verb === "select") {
+    const cols = String(a || "*").split(","), miss = cols.find((c) => c !== "*" && W.missing?.[table]?.includes(c));
+    if (miss) return { data: null, error: { code: "42703", message: "column " + table + "." + miss + " does not exist" } };
+    let out = hit.slice();
+    for (const [op, k, o] of keep) if (op === "order") out.sort((x, y) => (val(x[k]) < val(y[k]) ? -1 : val(x[k]) > val(y[k]) ? 1 : 0) * (o && o.ascending === false ? -1 : 1));
+    for (const [op, k, v] of keep) if (op === "range") out = out.slice(k, v + 1); else if (op === "limit") out = out.slice(0, k);
+    const pick = (r) => (cols[0] === "*" ? { ...r } : Object.fromEntries(cols.map((c) => [c, r[c] ?? null])));
+    return keep.some((x) => x[0] === "maybeSingle") ? { data: out[0] ? pick(out[0]) : null, error: null } : { data: out.map(pick), error: null };
+  }
+  const lacks = (r) => Object.keys(r).find((c) => W.missing?.[table]?.includes(c));
+  if ((verb === "upsert" || verb === "insert" || verb === "update") && [].concat(a).some(lacks)) return { data: null, error: { code: "PGRST204", message: "Could not find the '" + [].concat(a).map(lacks).find(Boolean) + "' column of '" + table + "' in the schema cache" } };
+  if (verb === "upsert") {
+    const keys = String((b && b.onConflict) || "id").split(",");
+    for (const r of a) { const o = rows.find((x) => keys.every((k) => x[k] === r[k])); if (o) Object.assign(o, r); else rows.push({ id: nextId++, ...(table === "alerts" ? { at: new RealDate(clock).toISOString(), upd: new RealDate(clock).toISOString() } : {}), ...r }); }
+    return { data: null, error: null };
+  }
+  if (verb === "update") { for (const r of hit) Object.assign(r, a); return { data: null, error: null }; }
+  if (verb === "insert") { for (const r of [].concat(a)) rows.push({ ...r }); return { data: null, error: null }; }
+  if (verb === "delete") { T[table] = rows.filter((r) => !hit.includes(r)); return { data: null, error: null }; }
+  return { data: null, error: null };
+};
+const query = (table, first) => {
+  const ops = [first];
+  const p = new Proxy({}, { get: (_, k) => {
+    if (k === "then") return (ok, no) => { rec.push({ phase, db: table, ops: JSON.parse(JSON.stringify(ops)) }); return Promise.resolve(run(table, ops)).then(ok, no); };
+    if (typeof k === "symbol") return undefined;
+    return (...x) => { ops.push([k, ...x]); return p; };
+  } });
+  return p;
+};
+globalThis.__awDb = { from: (table) => new Proxy({}, { get: (_, verb) => (typeof verb === "symbol" ? undefined : (...x) => query(table, [verb, ...x])) }) };
+const notes = [];
+globalThis.__awSend = (sub, note) => { notes.push({ phase, sub: sub.id, ...note }); return { status: 201, gone: false }; };
+globalThis.__awStep = (s, ph) => { step = s; clock = RealDate.parse(s.at); phase = ph; };
+globalThis.__awPhase = (ph) => { phase = ph; };
+process.on("exit", (code) => { fs.writeFileSync(process.env.AW_SEEN, JSON.stringify({ rec, said, notes, alerts: T.alerts, code })); });
+`;
+    const AW_PROGRAM = String.raw`// sim/logic.test.ts [BP]: the steps of the world, run on the scans and the push of the tree at AW_ROOT
+import { readFileSync } from "node:fs";
+const W = JSON.parse(readFileSync(process.env.AW_WORLD, "utf8")), root = process.env.AW_ROOT;
+const A = await import(root + "/supabase/functions/_shared/alerts.ts"), P = await import(root + "/supabase/functions/_shared/push.ts");
+for (const s of W.steps) {
+  if (s.scan) { globalThis.__awStep(s, "scan " + s.name); await A.scanStockAlerts(new Date(), {}, W.on); }
+  if (s.index) { globalThis.__awStep(s, "index " + s.name); await A.scanIndexAlerts(s.index, new Date()); }
+  if (s.quote) { globalThis.__awStep(s, "quote " + s.name); await A.scanQuoteAlerts("TOPIX", s.quote, new Date(), W.on); }
+  if (s.push) { globalThis.__awStep(s, "push " + s.name); await P.pushNewAlerts(new Date(), W.on); }
+}
+`;
+    const min = (iso: string, n: number) => new Date(Date.parse(iso) + n * 60e3).toISOString();
+    const T0 = Date.parse("2026-11-18T00:00:00Z");
+    // Rakuten Bank's one-minute closes from 09:00 JST: through 7% by 09:25, at 5,000 from 10:30 to 10:40, off it to the break, at it again from 13:10
+    const rk = (upto: string) => { const out: Array<{ t: number; v: number }> = []; for (let t = T0; t < Date.parse(upto); t += 60e3) { const m = (t - T0) / 60e3; if (m >= 150 && m < 210) continue; out.push({ t: t / 1000, v: m <= 25 ? Math.round(5950 - m * 15.2) : m < 90 ? Math.round(5570 - (m - 25) * 8.8) : m <= 100 ? 5000 : m < 150 ? 5080 : m < 250 ? 5040 : 5000 }); } return { timestamp: out.map((x) => x.t), close: out.map((x) => x.v), previousClose: 6000, chartPreviousClose: 6000, dataGranularity: 60 }; };
+    const flat = (upto: string, v: number, prev: number) => { const out: number[] = []; for (let t = T0; t < Date.parse(upto); t += 60e3) out.push(t / 1000); return { timestamp: out, close: out.map(() => v), previousClose: prev, chartPreviousClose: prev, dataGranularity: 60 }; };
+    const muFrom = Date.parse("2026-11-17T20:30:00Z") / 1000, mu = (() => { const out: number[] = []; for (let t = Date.parse("2026-11-17T14:30:00Z"); t < Date.parse("2026-11-17T20:50:00Z"); t += 60e3) out.push(t / 1000); return { timestamp: out, close: out.map((t) => (t < muFrom ? 870 : Math.round((870 - ((t - muFrom) / 60) * 3.95) * 100) / 100)), previousClose: 881.6, chartPreviousClose: 881.6, dataGranularity: 60 }; })();
+    const mq = (at: string) => ({ symbol: "4385.T", name: "Mercari", q: { symbol: "4385.T", price: 2500, marketCap: 1e12, volume: 1e6, prevClose: 2000, time: Date.parse(min(at, -20)) / 1000, high: 2500, low: 2050, open: 2050 } });
+    const N225 = (at: string) => [{ cls: "Equities", pct: { d1: -3.4 }, lastAt: min(at, -1), market: "TSE", symbol: "^N225", name: "Nikkei 225", last: 48000, live: true }];
+    const worldOf = (on: boolean, oldDb: boolean) => ({
+      on, missing: oldDb ? { alerts: ["lim", "lim_price", "pushed_lim"], constituent_stats: [...lr.LIMIT_COLS] } : {},
+      tables: {
+        constituents: [{ idx: "NK225", symbol: "7203.T", name: "TOYOTA MOTOR", name_en: "Toyota Motor" }, { idx: "SP500", symbol: "MU", name: "Micron Technology", name_en: null }, { idx: "TOPIX", symbol: "5838.T", name: "楽天銀行", name_en: "Rakuten Bank" }, { idx: "TOPIX", symbol: "4385.T", name: "メルカリ", name_en: "Mercari" }],
+        watchlists: [{ user_id: "u1", symbol: "5838.T", name: "Rakuten Bank" }, { user_id: "u2", symbol: "5838.T", name: "Rakuten Bank" }],
+        constituent_stats: [
+          { idx: "TOPIX", symbol: "5838.T", mcap: 9e11, d: "2026-11-17", close: 6000, prev: 5950, q_price: 6000, q_prev: 5950, q_time: "2026-11-17T06:30:00+00:00", volume: 3e6, q_high: 6020, q_low: 5900, prev_vol: 2.5e6, prev2_vol: 2e6, prev_qt: "2026-11-16T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16" },
+          { idx: "TOPIX", symbol: "4385.T", mcap: 1e12, d: "2026-11-17", close: 2000, prev: 1990, q_price: 2500, q_prev: 2000, q_time: "2026-11-18T01:20:00+00:00", volume: 1e6, q_high: 2500, q_low: 2050, prev_vol: 8e5, prev2_vol: 7e5, prev_qt: "2026-11-17T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16" },
+          { idx: "NK225", symbol: "7203.T", mcap: 4e13, d: "2026-11-17", close: 3000, prev: 2990, q_price: 3030, q_prev: 3000, q_time: "2026-11-18T00:20:00+00:00", volume: 1e7, prev_vol: 9e6, prev2_vol: 8e6, prev_qt: "2026-11-17T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16" },
+          { idx: "SP500", symbol: "MU", mcap: 9e11, d: "2026-11-16", close: 881.6, prev: 870 },
+        ],
+        sessions_cal: [{ market: "TSE", d: "2026-11-23" }, { market: "TSE", d: "2026-12-31" }],
+        quotes_latest: [{ symbol: "USDJPY=X", price: 155 }],
+        push_subs: [{ id: 1, user_id: "u1", endpoint: "https://fcm.googleapis.com/fcm/send/one", p256dh: "k1", auth: "a1", scope: "all", fails: 0, kinds: null, sigma_line: 2.5 }, { id: 2, user_id: "u2", endpoint: "https://web.push.apple.com/two", p256dh: "k2", auth: "a2", scope: "all", fails: 0, kinds: ["stock", "index", "sigma"], sigma_line: 3 }],
+        alerts: [{ id: 1, at: "2026-11-18T00:05:00Z", upd: "2026-11-18T00:20:00Z", d: "2026-11-18", symbol: "USDJPY=X", name: "USD/JPY", kind: "sigma", pct: 1.6, price: 158.4, market: "FX", msg: "USD/JPY +1.6% · 3.1σ · 158.400", url: null, sigma: 3.1, note: "σ of 63 daily changes to the last close · Yahoo Finance", pushed_at: "2026-11-18T00:06:00Z", pushed_sigma: 2.6 }],
+        job_runs: [],
+      },
+      steps: [
+        { name: "US 15:50 ET", at: "2026-11-17T20:50:00Z", scan: true, push: true, bars: { MU: mu } },
+        { name: "09:26 JST", at: "2026-11-18T00:26:00Z", scan: true, index: N225("2026-11-18T00:26:00Z"), push: true, bars: { "5838.T": rk("2026-11-18T00:26:00Z"), "7203.T": flat("2026-11-18T00:26:00Z", 3030, 3000) } },
+        { name: "10:41 JST", at: "2026-11-18T01:41:00Z", scan: true, quote: [mq("2026-11-18T01:41:00Z")], push: true, bars: { "5838.T": rk("2026-11-18T01:41:00Z"), "7203.T": flat("2026-11-18T01:41:00Z", 3030, 3000) } },
+        { name: "11:10 JST", at: "2026-11-18T02:10:00Z", scan: true, quote: [mq("2026-11-18T01:41:00Z")], push: true, fail: [{ phase: "scan", table: "sessions_cal", message: "the holiday rows could not be read" }], bars: { "5838.T": rk("2026-11-18T02:10:00Z"), "7203.T": flat("2026-11-18T02:10:00Z", 3030, 3000) } },
+        { name: "13:10 JST", at: "2026-11-18T04:10:00Z", scan: true, push: true, bars: { "5838.T": rk("2026-11-18T04:10:00Z"), "7203.T": flat("2026-11-18T04:10:00Z", 3030, 3000) } },
+      ],
+    });
+    type Note = { phase: string; sub: number; title: string; body: string; hash: string; tag: string };
+    type ARow = Record<string, unknown> & { id: number; symbol: string; msg: string };
+    type Seen = { status: number | null; err: string; rec: Array<{ phase: string }>; said: string[]; notes: Note[]; alerts: ARow[] };
+    const root = fileURLToPath(new URL("../", import.meta.url)), jobsDir = fileURLToPath(new URL("../jobs/", import.meta.url)), tmpW = mkdtempSync(joinPath(tmpdir(), "orrery-alerts-"));
+    const runWorld = (name: string, on: boolean, oldDb = false): Seen => {
+      const dir = joinPath(tmpW, name); mkdirSync(dir);
+      writeFileSync(joinPath(dir, "world.json"), JSON.stringify(worldOf(on, oldDb)));
+      const r = spawnSync(process.execPath, ["--require", joinPath(tmpW, "pre.cjs"), "--import", "tsx", joinPath(tmpW, "program.mjs")], { cwd: jobsDir, encoding: "utf8", timeout: 120e3, env: { ...process.env, AW_WORLD: joinPath(dir, "world.json"), AW_STUBS: tmpW, AW_SEEN: joinPath(dir, "seen.json"), AW_ROOT: root.replace(/\/$/, "") } });
+      try { return { status: r.status, err: (r.stderr || "").slice(0, 1200), ...(JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string) as { rec: Seen["rec"]; said: string[]; notes: Note[]; alerts: ARow[] }) }; }
+      catch { return { status: r.status, err: (r.stderr || "").slice(0, 1200), rec: [], said: [], notes: [], alerts: [] }; }
+    };
+    let offW: Seen, onW: Seen, oldW: Seen;
+    try {
+      writeFileSync(joinPath(tmpW, "pre.cjs"), AW_PRE); writeFileSync(joinPath(tmpW, "program.mjs"), AW_PROGRAM);
+      writeFileSync(joinPath(tmpW, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__awDb };\n"); writeFileSync(joinPath(tmpW, "empty.cjs"), "module.exports = {};\n");
+      writeFileSync(joinPath(tmpW, "webpush.cjs"), "module.exports = { sendPush: async (sub, note) => globalThis.__awSend(sub, note), pushEndpointOk: () => true };\n");
+      offW = runWorld("off", false); onW = runWorld("on", true); oldW = runWorld("old-db", true, true);
+    } finally { rmSync(tmpW, { recursive: true, force: true }); }
+    const strip = (rows: ARow[]) => rows.map((x) => { const o: Record<string, unknown> = { ...x }; delete o.lim; delete o.lim_price; delete o.pushed_lim; return o; });
+    const visible = (w: Seen) => JSON.stringify({ notes: w.notes, pushQ: w.rec.filter((x) => x.phase.startsWith("push")), rows: strip(w.alerts) });
+    const sha = (w: Seen) => createHash("sha256").update(visible(w)).digest("hex");
+    const ran = [offW, onW, oldW].every((w) => w.status === 0 && w.said.every((x) => x === "connect") && w.notes.length > 0);
+    ck(`the world ran three ways (switch off; on; on, on a database without the new columns), each to its end with no network (${[offW, onW, oldW].map((w) => `${w.status}: ${w.rec.length} requests and queries, ${w.notes.length} notifications`).join("; ")})`, ran, [offW, onW, oldW].map((w) => ({ status: w.status, err: w.err, said: w.said })));
+    ck(`switch off = the live site: the notifications, the push's queries and the alerts' rows (without the new columns) are those of the server of main 6baee9d in the same world, byte for byte (sha256 ${sha(offW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}; ${offW.notes.length} notifications, ${offW.rec.filter((x) => x.phase.startsWith("push")).length} push queries)`, sha(offW) === MAIN_SHA, { notes: offW.notes.map((n) => [n.phase, n.sub, n.title, n.tag]) });
+    const line = (w: Seen) => w.notes.map((n) => [n.phase.replace(/^push /, ""), n.sub, n.title, n.tag].join(" | "));
+    const extra = line(onW).filter((l) => !line(offW).includes(l)), lost = line(offW).filter((l) => !line(onW).includes(l));
+    const WANT_EXTRA = ["10:41 JST | 1 | \u{1F534} Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | alert-3-lim-down", "10:41 JST | 1 | \u{1F7E2} Mercari up 25% intraday · LIMIT UP 2,500 | alert-5", "10:41 JST | 2 | \u{1F534} Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | alert-3-lim-down", "10:41 JST | 2 | \u{1F7E2} Mercari up 25% intraday · LIMIT UP 2,500 | alert-5"];
+    const WANT_LOST = ["10:41 JST | 1 | \u{1F7E2} Mercari up 25% intraday | alert-5", "10:41 JST | 2 | \u{1F7E2} Mercari up 25% intraday | alert-5"];
+    const rakuten = (w: Seen) => w.notes.filter((n) => n.title.includes("Rakuten Bank")).map((n) => `${n.phase.replace(/^push /, "")} ${n.sub} ${n.tag}`);
+    ck(`switch on: exactly one notification more on each device, at the first print at the limit (10:41 JST, Rakuten Bank, tag alert-3-lim-down), none when it leaves the limit (11:10) and comes back (13:10); Mercari, first seen at its limit, is offered once, saying it (${extra.length} more, ${lost.length} reworded: ${[...extra.sort(), "|", ...lost.sort()].join("; ")}; Rakuten Bank: ${rakuten(onW).join(", ")})`,
+      JSON.stringify(extra.sort()) === JSON.stringify(WANT_EXTRA) && JSON.stringify(lost.sort()) === JSON.stringify(WANT_LOST) && JSON.stringify(rakuten(onW)) === JSON.stringify(["09:26 JST 1 alert-3", "09:26 JST 2 alert-3", "10:41 JST 1 alert-3-lim-down", "10:41 JST 2 alert-3-lim-down"]) && !onW.notes.some((n) => /11:10|13:10/.test(n.phase)), { extra, lost, rakuten: rakuten(onW) });
+    const rowOf = (w: Seen, s: string) => w.alerts.find((x) => x.symbol === s);
+    const same = ["USDJPY=X", "^N225", "MU"].filter((s) => JSON.stringify(rowOf(offW, s)) === JSON.stringify(rowOf(onW, s)) && JSON.stringify(rowOf(onW, s)) === JSON.stringify(strip([rowOf(oldW, s) as ARow])[0]) && !("lim" in (rowOf(onW, s) ?? {})));
+    const notesOf = (w: Seen, re: RegExp) => JSON.stringify(w.notes.filter((n) => re.test(n.title)));
+    ck(`no σ, index or US alert changes: the USD/JPY σ move, the Nikkei 225's alert and Micron's are the same rows on and off and on the database of before, with no limit (${same.join(", ")}), and their notifications the same (${["σ", "N225", "MU"].map((k, i) => `${k} ${notesOf(onW, [/USD\/JPY/, /Nikkei/, /Micron/][i]) === notesOf(offW, [/USD\/JPY/, /Nikkei/, /Micron/][i]) ? "same" : "differs"}`).join(", ")})`, same.length === 3 && [/USD\/JPY/, /Nikkei/, /Micron/].every((re) => notesOf(onW, re) === notesOf(offW, re) && notesOf(onW, re) !== "[]"), { same });
+    const rk3 = (w: Seen) => { const x = rowOf(w, "5838.T"); return x ? `${x.msg} | ${x.lim ?? "-"} ${x.lim_price ?? "-"} | ${x.pushed_lim ?? "-"}` : "none"; };
+    ck(`the alert keeps its limit through 11:10, when the holiday rows could not be read, and after: off "${rk3(offW)}", on "${rk3(onW)}"; Mercari's on "${(() => { const x = rowOf(onW, "4385.T"); return x ? `${x.msg} | ${x.lim} ${x.lim_price} | ${x.pushed_lim}` : "none"; })()}"`, rk3(offW) === "Rakuten Bank down 17% intraday | down 5000 | -" && rk3(onW) === "Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | down 5000 | down" && rowOf(onW, "4385.T")?.pushed_lim === "up" && rowOf(onW, "4385.T")?.lim === "up");
+    ck(`on a database without the new columns, with the switch on, the server writes and notifies as the server of before: its notifications and its alerts' words are main's (${oldW.notes.length} notifications; ${oldW.alerts.filter((x) => "lim" in x).length} rows with a limit)`, JSON.stringify(oldW.notes) === JSON.stringify(offW.notes) && JSON.stringify(strip(oldW.alerts)) === JSON.stringify(strip(offW.alerts)) && !oldW.alerts.some((x) => "lim" in x));
+  }
+
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
   // site when it fails, and since the check of fix part 4 it reads neither README, so no sentence of either can stop a
   // deploy (the check of fix part 3 found, by experiment, that a README change alone ran no check and would then stop the

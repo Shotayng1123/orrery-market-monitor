@@ -696,7 +696,14 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   the rule's input for each reason for no chip, `lim` on a row only at a limit (on
   WATCHLIST worked out on the row its figures come from, for the print it shows; its time one string for one instant
   on the lists and the stock page), the stock page's `limits`, the log's
-  line for a print beyond its limits, and a database without the new columns read and written as before), and the index
+  line for a print beyond its limits, and a database without the new columns read and written as before), and a stock
+  alert at a daily limit (section [BP], since L-5, 1 Dec 2026, `_shared/alertlimit.ts`: Rakuten Bank's shape at its
+  lower limit says LIMIT DOWN 5,000, the upper side and a base with tenths, no limit for each reason the rule gives none,
+  the limit kept for the session; and the scans and the push of `_shared/alerts.ts` and `_shared/push.ts` run in a
+  stand-in world, two devices over a US close and a Tokyo morning: with the server's switch off the notifications, the
+  push's queries and the alerts' words are main 6baee9d's in the same world, byte for byte; on, exactly one
+  notification more per device at the first print at the limit and none when the name leaves it and comes back, and no
+  σ, index or US alert changed; on a database without the new columns the server notifies as before), and the index
   candidates' terms probe (section [AR], since 24 Nov 2026: `ix_terms` run offline on a stand-in `fetch` in thirty
   worlds: every page as expected, each linking data addresses; every page passing, so that each candidate passes, and
   the same with `swagger.json`'s licence url given with a trailing slash, or with the English licence page naming the
@@ -900,7 +907,12 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and an unmarked date stay as they were, and a second run changes nothing); and the limit chip's inputs
   (`limit-inputs.test.cjs`: before the migration a read of its columns is refused and the old read serves; the seven
   columns come nullable with no default, no row changes, a second run changes nothing, a job's write is stored, and a
-  write that names neither `lim_run` nor `lim_d` leaves both as they were); and the paper portfolio's daily bars
+  write that names neither `lim_run` nor `lim_d` leaves both as they were); and a stock alert's limit
+  (`alerts-limit.test.cjs`, L-5: before the migration a read of its columns is refused; rule S, the server of main
+  6baee9d gets the same answers to its nine statements on the database with the migration as without it; the three
+  columns come nullable with no default, no row changes, a second run changes nothing, the new server's writes are
+  stored and an upsert by the server of before leaves them as they were; a limit is kept on a stock alert only, up or
+  down, with a price above 0); and the paper portfolio's daily bars
   (`pf-bars.test.cjs`, P-2.4a: the bars' migration applied after the store's and the orders', twice, one statement;
   its table holds market data only, with no column or key of an account, a portfolio or an order; no API role reads
   or writes it, the server's own included; its two functions answer for the one name asked and none lists the names

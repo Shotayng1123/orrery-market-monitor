@@ -11,6 +11,8 @@
 //   - every other company in the lists the Monitor follows (TOPIX, Nasdaq-100, KOSPI 200, Hang Seng, SSE 180) worth
 //     USD 5bn or more, the floor of the headline alerts: from the day range of the quotes the flow job already
 //     pulls every 10 to 20 minutes (scanQuoteAlerts). The alert's time is when the move was seen.
+// Since L-5 (1 Dec 2026) a Tokyo stock's alert keeps the daily limit its session's extreme reached (`lim`, `lim_price`:
+// alertlimit.ts), and with the server's switch on (LIMIT_ALERTS, false on the live site) its message says it.
 import { db, selectAll } from "./db.ts";
 import { localDate, marketById, recentlyClosed, type Holidays, type MarketId } from "./sessions.ts";
 import { AFTER_CLOSE_MIN, closeMove, quoteMove, scanDue, sessionMove, stockLine, stockMarket, STOCK_PCT } from "./moves.ts";
@@ -19,6 +21,9 @@ import { quotes, spark, type QuoteRow } from "./yahoo.ts";
 import type { TableRow } from "./table.ts";
 import { sigmaCandidate, sigmaWrites, type SigmaCand } from "./sigma.ts";
 import { publisher } from "./instrstats.ts";
+import { alertLimOf, keptLim, LIMIT_ALERTS, limMsg } from "./alertlimit.ts";
+import { LIMIT_COLS, LIMIT_LISTS, type LimitCtx, type LimitPrint, type LimitStat } from "./rules/limitrow.ts";
+import { tseHolidays } from "./assets.ts";
 
 export const INDEX_PCT = 3;
 const r1 = (x: number) => Math.round(x * 10) / 10;
@@ -66,17 +71,52 @@ export async function scanSigmaAlerts(rows: TableRow[], now: Date, read: Readonl
   return upsertAlerts(sigmaWrites(cand, old).map((c) => ({ ...c, upd: now.toISOString() })));
 }
 
-type Cand = Record<string, unknown> & { symbol: string; d: string; pct: number; msg: string };
+type Cand = Record<string, unknown> & { symbol: string; d: string; pct: number; price: number; msg: string };
+/** The facts the limit rule needs for Tokyo candidates (slice L-5), as the stock page reads them: each placed name's
+ *  Nikkei 225 or TOPIX row of constituent_stats (the newest booked close, then the newest quote) and the TSE's holiday
+ *  rows. null where they cannot be read (a database from before the chip's columns, holiday rows short of a month
+ *  ahead): no limit is then worked out. */
+async function limitFacts(symbols: string[], now: Date): Promise<{ stat: Map<string, LimitStat>; ctx: LimitCtx } | null> {
+  try {
+    const [rows, holidays] = await Promise.all([selectAll<LimitStat>(() => db.from("constituent_stats").select("symbol,d,close,prev,q_price,q_prev,q_time,volume," + LIMIT_COLS.join(",")).in("symbol", symbols).in("idx", [...LIMIT_LISTS]).order("idx").order("symbol")), tseHolidays(now)]);
+    if (!holidays) return null;
+    const stat = new Map<string, LimitStat>();
+    for (const r of rows.sort((a, b) => b.d.localeCompare(a.d) || (b.q_time ?? "").localeCompare(a.q_time ?? ""))) if (!stat.has(r.symbol)) stat.set(r.symbol, r);
+    return { stat, ctx: { members: new Set(stat.keys()), holidays, now } };
+  } catch { return null; }
+}
+/** What the scans hand changedOnly for the limit (slice L-5): each Tokyo candidate's extreme as a print, the moment, and
+ *  the switch of the message's words. */
+interface LimitScan { prints: Map<string, LimitPrint>; now: Date; on: boolean }
 /** Keeps the candidates whose figure or wording differs from the stored row, so `upd` says when a move last
- *  extended and a closed market's alert is not re-stamped by every scan. `fresh` are the ones with no row yet. */
-async function changedOnly(cand: Cand[]): Promise<{ fresh: Cand[]; moved: Cand[] }> {
+ *  extended and a closed market's alert is not re-stamped by every scan. `fresh` are the ones with no row yet.
+ *  A Tokyo candidate (one with a print in `lim`) gets the limit its extreme is at, or keeps the one it reached
+ *  (alertlimit.ts), with the words in its message where the switch is on; a change of it is a change too. Where the
+ *  database has no such columns, or no candidate is a Tokyo one, the rows are read and written as before. */
+async function changedOnly(cand: Cand[], lim?: LimitScan): Promise<{ fresh: Cand[]; moved: Cand[] }> {
   if (!cand.length) return { fresh: [], moved: [] };
-  const { data: have } = await db.from("alerts").select("symbol,d,pct,msg").eq("kind", "stock").in("symbol", cand.map((c) => c.symbol)).gte("d", cand.map((c) => c.d).sort()[0]);
-  const old = new Map(((have ?? []) as Array<{ symbol: string; d: string; pct: number; msg: string }>).map((x) => [`${x.symbol}|${x.d}`, x]));
+  const tokyo = lim ? cand.filter((c) => lim.prints.has(c.symbol)) : [];
+  const read = (cols: string) => db.from("alerts").select(cols).eq("kind", "stock").in("symbol", cand.map((c) => c.symbol)).gte("d", cand.map((c) => c.d).sort()[0]);
+  let cols = tokyo.length > 0, { data: have, error } = await read(cols ? "symbol,d,pct,msg,lim,lim_price" : "symbol,d,pct,msg");
+  if (cols && error) { cols = false; ({ data: have } = await read("symbol,d,pct,msg")); }
+  type Old = { symbol: string; d: string; pct: number; msg: string; lim?: string | null; lim_price?: number | null };
+  const old = new Map(((have ?? []) as unknown as Old[]).map((x) => [`${x.symbol}|${x.d}`, x]));
+  if (cols && lim) {
+    const facts = await limitFacts([...new Set(tokyo.map((c) => c.symbol))], lim.now);
+    for (const c of tokyo) {
+      const found = facts ? alertLimOf(facts.stat.get(c.symbol), c.symbol, lim.prints.get(c.symbol)!, c.pct, facts.ctx) : null, l = keptLim(found, old.get(`${c.symbol}|${c.d}`), c.price);
+      Object.assign(c, { lim: l?.lim ?? null, lim_price: l?.lim_price ?? null, msg: limMsg(c.msg, l, lim.on) });
+    }
+  }
   const fresh: Cand[] = [], moved: Cand[] = [];
-  for (const c of cand) { const o = old.get(`${c.symbol}|${c.d}`); if (!o) fresh.push(c); else if (Math.abs(o.pct - c.pct) >= 0.005 || o.msg !== c.msg) moved.push(c); }
+  for (const c of cand) {
+    const o = old.get(`${c.symbol}|${c.d}`);
+    if (!o) fresh.push(c);
+    else if (Math.abs(o.pct - c.pct) >= 0.005 || o.msg !== c.msg || ("lim" in c && ((o.lim ?? null) !== c.lim || (o.lim_price ?? null) !== c.lim_price))) moved.push(c);
+  }
   return { fresh, moved };
 }
+const isoOf = (t: number) => new Date(t * 1000).toISOString();
 
 /** The stocks on anyone's watchlist, with the exchange each trades on (moves.ts: stockMarket). */
 async function watchedStocks(): Promise<Array<{ symbol: string; name: string | null; market: MarketId }>> {
@@ -106,7 +146,7 @@ async function linesFor(symbols: string[]): Promise<(symbol: string) => number> 
 /** Stock alerts from one-minute bars: Nikkei 225 and S&P 500 members and every watched stock whose market is open
  *  or has just closed (moves.ts: scanDue), each measured over all of the session's bars against the previous
  *  close (moves.ts: sessionMove). */
-export async function scanStockAlerts(now: Date, holidays: Holidays): Promise<{ scanned: number; alerts: number }> {
+export async function scanStockAlerts(now: Date, holidays: Holidays, limits: boolean = LIMIT_ALERTS): Promise<{ scanned: number; alerts: number }> {
   const dueBy = new Map<string, boolean>();
   const due = (id: MarketId) => { if (!dueBy.has(id)) { const m = marketById(id); dueBy.set(id, !!m && scanDue(m, now, holidays)); } return dueBy.get(id)!; };
   const idxs: Array<"SP500" | "NK225"> = [];
@@ -128,11 +168,13 @@ export async function scanStockAlerts(now: Date, holidays: Holidays): Promise<{ 
   }
   if (!list.size) return { scanned: 0, alerts: 0 };
   const [s, lineOf] = await Promise.all([spark([...list.keys()], "1d", "1m"), linesFor([...list.keys()])]);
-  const cand: Cand[] = [];
+  const cand: Cand[] = [], prints = new Map<string, LimitPrint>();
   for (const c of list.values()) {
     const x = s[c.symbol]; if (!x) continue;
     const mv = sessionMove(x.timestamp, x.close, x.chartPreviousClose ?? x.previousClose, lineOf(c.symbol));
     if (!mv) continue;
+    // a Tokyo stock's extreme as a print, with the session's highest and lowest bar as its day's range (slice L-5)
+    if (/\.T$/.test(c.symbol)) { const v = x.close.filter((y): y is number => y != null && y > 0); prints.set(c.symbol, { price: mv.price, at: isoOf(mv.lastT), high: Math.max(...v), low: Math.min(...v), quotePrev: x.chartPreviousClose ?? x.previousClose }); }
     // The alert's time is the minute the stock first passed the threshold in this session, read from its own
     // one-minute bars. (The scan runs every five minutes for all names at once; stamping alerts with the scan
     // time gave every stock that crossed in the same window an identical time.)
@@ -154,11 +196,13 @@ export async function scanStockAlerts(now: Date, holidays: Holidays): Promise<{ 
       if (!mv) continue;
       const i = at.get(c.symbol);
       // already raised from its bars: the larger of the two figures stands
-      if (i != null) { if (Math.abs(mv.pct) > Math.abs(cand[i].pct)) Object.assign(cand[i], { pct: mv.pct, price: mv.price, msg: alertMsg(c.name, mv.pct, true) }); continue; }
+      const pr: LimitPrint = { price: mv.price, at: isoOf(x.time), high: x.high, low: x.low, quotePrev: x.prevClose };
+      if (i != null) { if (Math.abs(mv.pct) > Math.abs(cand[i].pct)) { Object.assign(cand[i], { pct: mv.pct, price: mv.price, msg: alertMsg(c.name, mv.pct, true) }); if (/\.T$/.test(c.symbol)) prints.set(c.symbol, pr); } continue; }
+      if (/\.T$/.test(c.symbol)) prints.set(c.symbol, pr);
       cand.push({ d: localDate(marketById(c.market)!.tz, x.time), at: new Date(x.time * 1000).toISOString(), symbol: c.symbol, name: c.name, kind: "stock", pct: mv.pct, price: mv.price, market: c.market, msg: alertMsg(c.name, mv.pct, false), upd: now.toISOString() });
     }
   }
-  const { fresh, moved } = await changedOnly(cand);
+  const { fresh, moved } = await changedOnly(cand, { prints, now, on: limits });
   return { scanned: list.size, alerts: await upsertAlerts([...fresh, ...moved]) };
 }
 
@@ -187,21 +231,22 @@ async function perUsd(ccy: string): Promise<number> {
 /** Stock alerts for the wide lists, from the quotes the flow job has just pulled for `idx`: a company worth
  *  USD 5bn or more whose low or high of the day lies beyond its line (5% for a large company, 7% otherwise)
  *  from the previous close. Returns the rows written. */
-export async function scanQuoteAlerts(idx: string, rows: Array<{ symbol: string; name: string; q: QuoteRow }>, now: Date): Promise<number> {
+export async function scanQuoteAlerts(idx: string, rows: Array<{ symbol: string; name: string; q: QuoteRow }>, now: Date, limits: boolean = LIMIT_ALERTS): Promise<number> {
   const market = WIDE_MARKET[idx], ccy = CCY[idx];
   if (!market || !ccy || !rows.length) return 0;
   const rate = await perUsd(ccy);
   const skip = await minuteCovered(), tz = marketById(market)!.tz, oldest = now.getTime() / 1000 - 36 * 3600;
-  const cand: Cand[] = [], seenAt = new Map<string, number>();
+  const cand: Cand[] = [], seenAt = new Map<string, number>(), prints = new Map<string, LimitPrint>();
   for (const r of rows) {
     const q = r.q;
     if (skip.has(r.symbol) || q.time == null || q.time < oldest || q.marketCap == null || q.marketCap / rate < MIN_MCAP_USD) continue;
     const mv = quoteMove(q.prevClose, q.low, q.high, stockLine(q.marketCap, ccy, rate));
     if (!mv) continue;
     seenAt.set(r.symbol, q.time);
+    if (market === "TSE" && /\.T$/.test(r.symbol)) prints.set(r.symbol, { price: mv.price, at: isoOf(q.time), high: q.high, low: q.low, quotePrev: q.prevClose });
     cand.push({ d: localDate(tz, q.time), symbol: r.symbol, name: r.name, kind: "stock", pct: mv.pct, price: mv.price, market, msg: alertMsg(r.name, mv.pct, true), upd: now.toISOString() });
   }
-  const { fresh, moved } = await changedOnly(cand);
+  const { fresh, moved } = await changedOnly(cand, { prints, now, on: limits });
   // A new alert is timed when it is seen. One raised from an earlier session's quote (the first pull of a
   // morning still carries yesterday's range, and a move made in a closing auction is seen only then) is timed at
   // that session's last print instead, so it does not stand in the list as a move of this morning. One that

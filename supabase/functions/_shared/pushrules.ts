@@ -1,8 +1,10 @@
 // What a push notification says and who gets it (Shota, 18 Nov 2026). No database here (sim/logic.test.ts).
 // Since 20 Nov 2026 (I-6, B-03 with B's correction) a device also chooses which kinds of alert reach it, and its σ line
 // for the new σ moves: 2, 2.5 (the default) or 3σ. A device that has not chosen keeps exactly what it received before.
-/** `sigma` and `note` for a σ alert; `pushedSigma` the |σ| at which it was last offered to devices (none yet: null). */
-export interface AlertLite { id: number; at: string; symbol: string; name: string; kind: string; pct: number | null; msg: string; sigma?: number | null; note?: string | null; pushedSigma?: number | null }
+/** `sigma` and `note` for a σ alert; `pushedSigma` the |σ| at which it was last offered to devices (none yet: null).
+ *  Since L-5 (1 Dec 2026), a stock alert's `lim`, the side of the daily limit its session's extreme reached, `pushedLim`
+ *  the sides already offered at a limit ("down", "up", "down,up"), and `limOffer` on the one more offer at a limit. */
+export interface AlertLite { id: number; at: string; symbol: string; name: string; kind: string; pct: number | null; msg: string; sigma?: number | null; note?: string | null; pushedSigma?: number | null; lim?: string | null; pushedLim?: string | null; limOffer?: boolean }
 /** A subscription's choice: every alert, or only alerts on the names of its account's watchlist. */
 export type PushScope = "all" | "mine";
 export const PUSH_SCOPES: PushScope[] = ["all", "mine"];
@@ -20,6 +22,15 @@ export function sigmaReaches(line: number, sigma: number | null | undefined, pus
   const s = Math.abs(sigma ?? 0), before = pushedSigma ?? 0;
   return s >= line - 1e-9 && before < line - 1e-9;
 }
+
+/** The sides a stock alert has been offered at a limit (`alerts.pushed_lim`: "down", "up", "down,up"). */
+export const limSides = (pushed: string | null | undefined): string[] => (pushed ?? "").split(",").filter((x) => x === "up" || x === "down");
+/** Whether a stock alert is offered once more (slice L-5; PM A's §4.2: one notification per name, session and side, at the
+ *  first print at the limit, none when it leaves the limit and comes back): its session's extreme is at a daily limit
+ *  (`lim`) on a side it has not been offered at. An alert first offered already at the limit was offered with it. */
+export const limReoffer = (a: Pick<AlertLite, "kind" | "lim" | "pushedLim">): boolean => a.kind === "stock" && (a.lim === "up" || a.lim === "down") && !limSides(a.pushedLim).includes(a.lim);
+/** `alerts.pushed_lim` once an alert has been offered at its limit `lim`. */
+export const pushedLimWith = (pushed: string | null | undefined, lim: string): string => [...new Set([...limSides(pushed), lim])].join(",");
 
 /** The kinds and the σ line a page sent, checked; `undefined` for what it did not send (a page from before 20 Nov 2026
  *  sends neither, and a device's stored choice is then kept). */
@@ -63,7 +74,7 @@ export const moveMark = (a: AlertLite): string => {
 export function alertNote(a: AlertLite): Note {
   const move = a.kind === "stock" || a.kind === "index" || a.kind === "sigma";
   // a σ move says its window and source under its line (B-03: "the alert shows the σ and the source of the price")
-  return { title: moveMark(a) + a.msg, body: `${LABEL[a.kind] ?? "Alert"} · ${a.kind === "sigma" && a.note ? `${a.note} · ` : ""}${stampSgt(a.at)}`, hash: hasPage(a.symbol) ? `#asset/${encodeURIComponent(a.symbol)}` : move ? "#market" : "#news", tag: `alert-${a.id}${a.kind === "sigma" && a.pushedSigma ? `-${Math.round(Math.abs(a.sigma ?? 0) * 10)}` : ""}` };
+  return { title: moveMark(a) + a.msg, body: `${LABEL[a.kind] ?? "Alert"} · ${a.kind === "sigma" && a.note ? `${a.note} · ` : ""}${stampSgt(a.at)}`, hash: hasPage(a.symbol) ? `#asset/${encodeURIComponent(a.symbol)}` : move ? "#market" : "#news", tag: `alert-${a.id}${a.kind === "sigma" && a.pushedSigma ? `-${Math.round(Math.abs(a.sigma ?? 0) * 10)}` : ""}${a.limOffer && a.lim ? `-lim-${a.lim}` : ""}` };
 }
 /** Whether an alert reaches a device: one of the kinds it receives, past its σ line for a σ move, and on its
  *  account's watchlist if it asked for those only. A scope alone is a device that has not chosen its kinds. */

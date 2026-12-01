@@ -133,6 +133,10 @@ line ("σ move · σ of 63 daily changes to 19 Nov 2026 · Yahoo Finance · 20 N
 returns the device's kinds and line, and `push_sub` takes them (a page from before sends neither, and the stored choice
 is kept).
 
+Since 1 Dec 2026 (L-5; migration `20261201000005_alerts_limit.sql`) a stock alert can be offered once more per side
+when its session's extreme reaches a daily limit, only with the server's switch `LIMIT_ALERTS` on; it is off on the live
+site ("A stock alert at a daily limit", below).
+
 ## Moves in σ, and a future's rolls (added 2026-11-20; migration `20261120000001_sigma_moves.sql`)
 
 - **The day in σ.** `fn_table_stats` also returns, for every active instrument, the sample standard deviation of its
@@ -790,6 +794,33 @@ KEY DATA's Daily limits line since L-3b on every layout, behind its switch, for 
 - **A database without the columns** is read and written as before: each read asks for them and falls back to the
   columns it has, a job writes none of them, and no row carries `lim` (`sim/sql/limit-inputs.test.cjs`, section [AP]).
   `deploy-server` applies the migration before it deploys the functions.
+
+## A stock alert at a daily limit (added 2026-12-01; migration `20261201000005_alerts_limit.sql`)
+
+Slice L-5 of the limit chip (PM A's spec §4: no new alert kind; the stock alert says the limit, and the phone hears once
+more when the exit shuts). A stock at its daily limit has passed its alert line already (a limit is never under 14% of
+its base), so the alerts the scans raise are the same; what they keep with a Tokyo stock's alert is new
+(`_shared/alertlimit.ts`, checked in `sim/logic.test.ts` section [BP] and `sim/sql/alerts-limit.test.cjs`).
+- **Kept by the scans.** Where a Tokyo stock's alert has its session's extreme (the one-minute bars' close, the quote's
+  day low or high, or the official close) at its session's daily limit on the move's side, by the rule of every screen on
+  the name's Nikkei 225 or TOPIX row of `constituent_stats` (`rowLimitState`), the alert keeps the side and the limit's
+  price (`alerts.lim`, `alerts.lim_price`): Rakuten Bank's limit-down day is kept as `down`, 5,000. A name the rule does
+  not place, a base in doubt, an ex-day, a run or a trade beyond the limits keeps none. The alert keeps it for the
+  session, as it keeps its figure: where the rule cannot be read again and the extreme is still that price it stands.
+- **The switch.** `LIMIT_ALERTS` in `_shared/alertlimit.ts` is false on the live site: every message and every
+  notification is as before (measured in [BP]'s stand-in world against main 6baee9d's server). On (slice L-S, after the
+  PMs, a five-lens review and the owner's yes), a stock alert at a limit says it, "Rakuten Bank down 17% intraday ·
+  LIMIT DOWN 5,000", and the push offers such an alert once more per side, at the first print at the limit, to the
+  devices whose choice covers the name and the kind, with a tag of its own (`alert-<id>-lim-<side>`), so a phone keeps
+  the first notification; it marks the side (`alerts.pushed_lim`: `down`, `up`, `down,up`), and an alert first offered
+  already at its limit is marked then and offered no more. Nothing is offered when the name leaves the limit and comes
+  back.
+- **Sent.** `alerts` sends a stock alert's `lim` (its side and price) where it has one; a page from before ignores it,
+  and the page draws it behind its own switch only (README.md, "The LIMIT UP / LIMIT DOWN chip").
+- **A database without the columns** is read and written as before: the scans read and write none of them, the route
+  falls back to the columns it has, and the push, its switch on, pushes as with it off. A server from before names none
+  of them and pushes the same on the new database (rule S, `alerts-limit.test.cjs`). `deploy-server` applies the
+  migration before it deploys the functions.
 
 ## Changing the shared sign-in password
 
