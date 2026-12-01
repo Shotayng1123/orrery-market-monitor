@@ -290,10 +290,13 @@ function limState(symbol: string, own: { price: number; prevClose: number | null
 }
 /** On the stand-in limit day the latest stand-in alert, Kioxia's, is a fall to its lower limit (slice L-5): 2,756 on a
  *  base of 3,456 (± 700), −20.3%, with `lim` as the server's `alerts` sends it (supabase/functions/_shared/alertlimit.ts);
- *  its message as the server writes it with its switch off, as on the live site. Elsewhere the stand-in is as it was. */
+ *  its message as the server writes it with its switch off, as on the live site. Elsewhere the stand-in is as it was.
+ *  A name put in for 285A.T (`om_mock_names`) is the alert's, in its message too, so that a check can stand a long name
+ *  at the limit (e2e/limit-chip-6.cjs [8e], the page verifier's L5c-P1). */
 function limAlert(a: Alert): Alert {
   if (!limDay() || a.id !== 9 || a.symbol !== "285A.T") return a;
-  return { ...a, pct: (2756 / 3456 - 1) * 100, price: 2756, msg: "KIOXIA HOLDINGS CORP. down 20% intraday", lim: { side: "down", price: 2756 } };
+  const name = mockNameSet(a.symbol);
+  return { ...a, ...(name ? { name } : {}), pct: (2756 / 3456 - 1) * 100, price: 2756, msg: `${name ?? "KIOXIA HOLDINGS CORP."} down 20% intraday`, lim: { side: "down", price: 2756 } };
 }
 /** The fields the server sends (limitrow.ts limOf and stockLimitFields). */
 const limOf = (st: ReturnType<typeof limitState>): Lim | undefined => (st.side && st.why === null && st.price !== null && st.base !== null && st.width !== null && st.at ? { side: st.side, price: st.price, base: st.base, width: st.width, at: new Date(st.at).toISOString(), closed: st.closed } : undefined);

@@ -2209,9 +2209,11 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
 .badge.lim.dn::before{border-top:.7em solid currentColor}
 /* a stock alert at a daily limit (slice L-5, components/Alerts.tsx), in the list of alerts only (the alert line has no
    chip on any layout: its rules are the live site's): on a computer at the end of the row's message, no taller than its
-   letters; in the phone layout's list the short form beside the row's figure, at the rows' own size */
+   letters; in the phone layout's list the short form beside the row's figure, at the rows' own size. Either is drawn
+   only where it adds no line to its row and moves no row (Alerts.tsx useListChips, L5c-P1): elsewhere no box at all */
 .aldrop td.al-msg .badge.lim{line-height:1;padding:0 3px}
 .aldrop.ph .nw-meta .badge.lim{flex:none;margin:0;font-size:10px;line-height:1.1;padding:0 4px;border-radius:3px}
+.aldrop .badge.lim[data-lim-fit="no"]{display:none}
 /* the phone layout's form takes a tap (it opens its card): a badge's box, and a reach of 44 px or more that runs up from it over
    the card's own top margin (23 px to the drop-downs above it on a phone's stock page: it stops 2 px short of them) and
    down only 6 px, short of the middle of the tags' second line, so that it lies over no figure */

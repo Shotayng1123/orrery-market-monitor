@@ -172,6 +172,61 @@ function useFit(box: RefObject<HTMLDivElement | null>, phone: boolean, lineKey: 
   useEffect(() => () => { st.current.off(); st.current = { el: null, run: () => undefined, off: () => undefined }; }, []);
 }
 
+/** The list's LIMIT UP / LIMIT DOWN chips (slice L-5), each drawn only where it adds no line to its row, as every other
+ *  limit chip (components/LimitChip.tsx useFitsLine and RowLimit): beside a long name the full form at the message's end
+ *  took a line of its own, its row one line taller and every row under it moved (the page verifier's L5c-P1). Measured
+ *  after the layout, in the faces as loaded, with every chip of the list out of the layout and then with each in turn:
+ *  one is kept only where every row of the list keeps its height and its place, the list and its table their boxes and
+ *  every column its width, and the chip stands inside its cell's width (on a phone, its line: nothing passes the row's
+ *  edge). Elsewhere it is not drawn (`data-lim-fit="no"`: no box, tokens.css) and the row is as with the switch off.
+ *  Measured again when faces finish loading (`loadingdone`, and once `fonts.ready`), when what the list draws changes
+ *  (`listKey`), and in the frame after the list, a row or, on a phone, a part of a chip's line changes size (a
+ *  ResizeObserver: the window, the text size, letters drawn wider or narrower); never on a timer, and nothing at all
+ *  while the list is closed or no row of it has a chip. */
+function useListChips(drop: RefObject<HTMLDivElement | null>, listKey: string): void {
+  useLayoutEffect(() => {
+    const d = drop.current;
+    if (!d || !listKey) return;
+    const rowsOf = () => [...d.querySelectorAll<HTMLElement>("table.secT tr, .nw-row")];
+    const measure = () => {
+      const chips = [...d.querySelectorAll<HTMLElement>(".badge.lim")];
+      if (!chips.length) return;
+      const rows = rowsOf(), tb = d.querySelector<HTMLTableElement>("table.secT"), cols = tb?.rows[0] ? [...tb.rows[0].cells] : [];
+      // the list's layout: its box and its table's, each column's width, each row's place under the first and its height
+      const sig = (): number[] => {
+        const b = d.getBoundingClientRect(), t = tb?.getBoundingClientRect(), top = rows[0]?.getBoundingClientRect().top ?? 0;
+        return [b.width, b.height, t?.width ?? 0, t?.height ?? 0, ...cols.map((c) => c.getBoundingClientRect().width), ...rows.flatMap((r) => { const q = r.getBoundingClientRect(); return [q.top - top, q.height]; })];
+      };
+      // inside its cell's content box, side to side (the message's cell; on a phone, the line of the time and the figure;
+      // a badge's box may stand a little over a tight row's top and bottom, as the row's letters do, without making it
+      // taller): the cell's box is on the screen and its paddings in the layout's px, the page's zoom between them (as RowLimit)
+      const inside = (c: HTMLElement): boolean => {
+        const cell = c.closest<HTMLElement>("td, .nw-meta");
+        if (!cell) return false;
+        const q = c.getBoundingClientRect(), r = cell.getBoundingClientRect(), cs = getComputedStyle(cell), z = cell.offsetWidth > 0 ? r.width / cell.offsetWidth : 1;
+        const left = r.left + z * (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)), right = r.right - z * (parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth));
+        return q.width > 0 && q.left >= left - 0.5 && q.right <= right + 0.5;
+      };
+      const same = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) <= 0.5);
+      for (const c of chips) c.dataset.limFit = "no";
+      const base = sig();
+      for (const c of chips) { delete c.dataset.limFit; c.dataset.limFit = inside(c) && same(sig(), base) ? "yes" : "no"; }
+    };
+    measure();
+    // a change of size is measured in the next frame, not inside the observer's own call: where a chip no longer fits the
+    // measure gives its row back its height, and inside that call the browser reports that as a loop ("ResizeObserver
+    // loop completed with undelivered notifications"). A phone's chip stands in a line that never wraps, so the line's
+    // parts are watched too (a computer's chip that no longer fits takes its row onto one more line, which is watched)
+    let live = true, frame = 0;
+    const soon = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (live) measure(); }); };
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(soon);
+    if (ro) { ro.observe(d); for (const r of rowsOf()) ro.observe(r); for (const e of d.querySelectorAll<HTMLElement>(".nw-meta > *")) if (e.parentElement?.querySelector(".badge.lim")) ro.observe(e); }
+    const later = () => { if (live) measure(); }, fonts = document.fonts;
+    fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);
+    return () => { live = false; if (frame) cancelAnimationFrame(frame); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
+  }, [drop, listKey]);
+}
+
 /** Alerts: the latest one as a single line next to the tabs, refreshed with every load; click for the last
  *  twenty. Excessive moves (a single stock beyond ±5% intraday if it is a large company, ±7% otherwise; an index beyond ±3%) and news alerts: buybacks
  *  and guidance revisions at companies worth USD 5bn or more, M&A with a stated size of USD 1bn or more.
@@ -225,7 +280,8 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
   // verifiers' L5-W1 and L5r-P1): on a computer at the end of the row's message, never beside its figure (measured:
   // there it widened the figures' column, and two rows of the list at 1,440 x 900 and one in the one-screen layout took
   // one more line each); in the phone layout as the short form beside the row's signed figure; never in the classic
-  // phone layout, which draws no chip anywhere (as WATCHLIST, L-3c)
+  // phone layout, which draws no chip anywhere (as WATCHLIST, L-3c). Either form is drawn only where it adds no line to
+  // its row and moves no row (useListChips above; L5c-P1: at the end of a long name's message it took a line of its own)
   const limOn = useLimitChip(), phoneScreen = usePhone(), deskLim = limOn && !phone && !phoneScreen;
   const limOf = (r: Alert) => (r.kind === "stock" && (r.lim?.side === "up" || r.lim?.side === "down") && r.lim.price > 0 ? r.lim : null);
   const chip = (r: Alert, short = false) => { const l = limOf(r); return l ? <span className={`badge lim ${l.side === "up" ? "up" : "dn"}`} data-lim={l.side} title={alertLimCard(l).join(" · ")}>{short ? "LIMIT" : LIM_WORD[l.side]}</span> : null; };
@@ -237,6 +293,11 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
   // what the line draws: the fit runs after a render only when this changes (above)
   const drawnKey = [phone ? 1 : 0, termMode() ? 1 : 0, latest?.id ?? "", lit ? 1 : 0, fresh ? 1 : 0, latest?.kind ?? "", latest?.msg ?? "", latest?.name ?? "", latest?.pct ?? "", latest?.sigma ?? "", latest?.market ?? "", when, word ?? "", orphan ? 1 : 0, a.error ? 1 : 0, a.data ? 1 : 0, rows.length].join("|");
   useFit(box, phone, drawnKey);
+  // what the open list draws, for its chips' measure: its layout and every row's words (a row's time reads "Mon 10:50"
+  // once its day is not today), and nothing while it is closed or none of its rows has a chip
+  const listKey = open && (phone ? limOn : deskLim) && rows.some((r) => limOf(r) && r.pct != null)
+    ? [phone ? 1 : 0, ...rows.map((r) => [r.id, r.kind, r.msg, r.pct ?? "", r.sigma ?? "", r.note ?? "", r.market ?? "", r.lim?.side ?? "", fmtWhen(r.at)].join("~"))].join("|") : "";
+  useListChips(drop, listKey);
   if (phone && a.data && !rows.length) return null;
   return (
     <div id="alerts" ref={box}>
@@ -268,7 +329,7 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
           A computer: the message wraps; the time, the kind and the figure never leave the box.
           The head says once that the times are in SGT. */}
       {open && (phone ? (
-        <div className="aldrop ph">
+        <div className="aldrop ph" ref={drop}>
           <div className="minih"><Sig>{`Last ${rows.length} alerts · times in SGT`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
           {rows.length ? rows.map((r) => {
             const sg = isSigma(r), v = sg ? r.sigma ?? null : isNews(r) ? null : r.pct;
