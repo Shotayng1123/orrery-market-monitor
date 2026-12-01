@@ -62,7 +62,9 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} }); const p = await ctx.newPage();
     await p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector("#eq-live"); await p.waitForTimeout(500);
     const d = await p.evaluate(() => [...document.querySelectorAll(".panel .aux")].map((e) => e.textContent).filter((t) => /INTRADAY/.test(t)));
-    ck("desktop: the panels that rest on the 1D figures say so, with the time of the quotes and the close the longer periods are measured to", d.length >= 2 && d.every((t) => /INTRADAY ?SP500 constituents · 1D at .* · longer periods at the close of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(t)), d);
+    // the list's name, not its id (D-I3, IDX-1a-2); the phone's sticky line above keeps "SP500 names" while the owner's
+    // Q1 is open (the designer's ruling of 1 Dec 2026)
+    ck("desktop: the panels that rest on the 1D figures say so, with the time of the quotes and the close the longer periods are measured to", d.length >= 2 && d.every((t) => /INTRADAY ?S&P 500 constituents · 1D at .* · longer periods at the close of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(t)), d);
     await ctx.close(); }
   { const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage();
     await p.goto(MOCK + "?phone=new#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-asof"); await p.waitForTimeout(600);

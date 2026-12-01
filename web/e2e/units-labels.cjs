@@ -5,7 +5,11 @@
 // 24 Nov 2026); the phone's EQUITIES figures carry labels. Also: the page still reads a server
 // older than these changes (it never shows a yield's change in per cent). And σ is never a capital Σ where a σ move is
 // the newest alert: the header's line and its list, as painted (innerText), on a computer, in the one-screen layout and
-// on a phone (the reviewer's F2, 20 Nov 2026).
+// on a phone (the reviewer's F2, 20 Nov 2026). And on the seven EQUITIES pages (IDX-1a-2, 1 Dec 2026): no list's id as a
+// word and no unsourced count in a head, a tooltip, a line or a card opened from them, on both layouts, with the market
+// closed and open (D-I2, D-I3, D-R5; the designer's ruling of 1 Dec 2026, which keeps the phone's sticky line "SP500
+// names" while the owner's Q1 is open: the one exception, named); each weight column says what it is, "Wt %" kept on
+// NASDAQ COMP while Q2 is open, and SCREENER's "Mkt cap" says why it has no unit (F-1, W-12).
 // Run from web/:  node e2e/run.cjs units-labels   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
@@ -245,5 +249,52 @@ async function tnxBoth(p) {
     const t = await p.locator(".helpbox").innerText();
     ck("it names σ vs 1M avg and the 52W range, says bp for yields, and never percentage points or a capital Σ", /σ vs 1M avg/.test(t) && /52W range/.test(t) && /0% is the low, 100% the high/.test(t) && /bp for yields/.test(t) && /window \(1D, 1W/.test(t) && !/percentage point/i.test(t) && !/Σ/.test(t), t.slice(0, 400));
     ck("no page errors", errs.length === 0, errs); await ctx.close(); }
+
+  // IDX-1a-2 (1 Dec 2026): names, not ids (D-I3, D-R5), and no count no source gives (D-I2), on every EQUITIES page. The
+  // lookbehind keeps the Yahoo symbol "^HSI", which HANG SENG's head and SHANGHAI COMP's drivers draw (the designer's
+  // ruling of 1 Dec 2026). The phone's sticky line (.mp-head .mp-asof) keeps live's "SP500 names" until the owner answers
+  // Q1: its own text is the one exception; the tooltips inside it are read all the same.
+  console.log("\n[EQUITIES, both layouts, market closed and open: names, not ids; no unsourced count; the weights named]");
+  { const ID = /(?<![\^\w])(SP500|NK225|NDX|KOSPI200|HSI|SSE180)\b/, COUNT = /~\d,\d{3}/;
+    const PAGES = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"], NOW = "2026-11-23T23:10:00Z", D = "17 Nov 2026";
+    const hits = (texts) => texts.filter((t) => ID.test(t) || COUNT.test(t)).map((t) => t.slice(0, 160));
+    for (const live of [false, true]) {
+      const desk = [], phone = [], weights = {};
+      { const { ctx, p, errs } = await page(b, { viewport: { width: 1440, height: 900 } }, { size: "AUTO", compact: false, v: 2 });
+        await ctx.addInitScript(([at, live]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_paper", "0"); if (live) localStorage.setItem("om_mock_live", "1"); } catch {} }, [NOW, live]);
+        for (const id of PAGES) {
+          await p.goto(MOCK + `#equities/${id}`, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='eq-screener'] table"); await p.waitForTimeout(300);
+          const r = await p.evaluate(() => { const g = document.querySelector("#grid") ?? document.body;
+            const heads = [...g.querySelectorAll(".phead")].map((e) => e.textContent), titles = [...g.querySelectorAll("[title]")].map((e) => e.getAttribute("title"));
+            const th = (pk, re) => [...document.querySelectorAll(`.panel[data-k='${pk}'] thead th`)].filter((e) => re.test(e.textContent)).map((e) => [e.textContent, e.title]);
+            return { texts: [...heads, ...titles], w: th("eq-sectors", /%/), cap: th("eq-screener", /^Mkt cap/), sectors: [...document.querySelectorAll(".panel[data-k='eq-sectors'] .phead .aux [title]")].map((e) => e.title).find((t) => /^GICS /.test(t)) ?? null, capPct: /Cap %/.test(document.body.textContent) }; });
+          desk.push(...hits(r.texts).map((t) => `${id}: ${t}`)); weights[id] = r;
+        }
+        ck(`a computer, market ${live ? "open" : "closed"}: no list's id as a word and no "~3,000"-like count in the seven pages' heads, lines and tooltips (${desk.length} found)`, desk.length === 0 && errs.length === 0, { desk: desk.slice(0, 12), errs });
+        await ctx.close(); }
+      { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await ctx.addInitScript(([at, live]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_paper", "0"); localStorage.setItem("om_a2hs_hide", "1"); if (live) localStorage.setItem("om_mock_live", "1"); } catch {} }, [NOW, live]);
+        const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); const kept = [];
+        for (const id of PAGES) {
+          await p.goto(MOCK + `?phone=new#equities/${id}`, { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(300);
+          const r = await p.evaluate(() => { const head = document.querySelector(".mp-head").cloneNode(true); const asof = head.querySelector(".mp-asof"); const keep = asof ? [...asof.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("") : ""; asof?.querySelectorAll(":scope > *:not([title])").forEach((x) => x.remove()); asof?.childNodes.forEach((n) => { if (n.nodeType === 3) n.nodeValue = ""; });
+            return { keep, texts: [head.textContent, ...[...document.querySelectorAll(".mp-sec > h2")].map((e) => e.textContent), ...[...document.querySelectorAll(".mp [title], .mp-head [title]")].map((e) => e.getAttribute("title"))] }; });
+          kept.push(`${id} "${r.keep.trim()}"`);
+          // the cards that open from the sections' source lines
+          const cards = [];
+          for (let i = 0; i < await p.locator(".mp-sec h2 .psrc").count(); i++) { const l = p.locator(".mp-sec h2 .psrc").nth(i); await l.scrollIntoViewIfNeeded(); await l.tap(); await p.waitForSelector(".sheet", { timeout: 4000 }).catch(() => {}); cards.push(await p.evaluate(() => document.querySelector(".sheet")?.textContent ?? "")); if (await p.locator(".sheet-head .x").count()) { await p.locator(".sheet-head .x").tap(); await p.waitForTimeout(250); } }
+          phone.push(...hits([...r.texts, ...cards]).map((t) => `${id}: ${t}`));
+        }
+        ck(`a phone, market ${live ? "open" : "closed"}: no list's id as a word and no unsourced count in the seven pages' heads, section heads, lines, tooltips and source cards (${phone.length} found); the sticky line keeps live's words while the owner's Q1 is open (${kept.join(", ")})`, phone.length === 0 && errs.length === 0, { phone: phone.slice(0, 12), errs });
+        await ctx.close(); }
+      if (!live) {
+        const ndx = weights.ixic, nk = weights.nk225, cap = PAGES.map((id) => weights[id].cap[0]?.[1]);
+        ck(`the weight columns say what they are: NASDAQ COMP's "${ndx.w.map((x) => x[0]).join(", ")}" ("${ndx.w[0]?.[1]}"), NIKKEI 225's "${nk.w[0]?.[0]}" ("${nk.w[0]?.[1]}"); no "Cap %" yet (the owner's Q2); SECTOR PERFORMANCE's tooltip by list; SCREENER's Mkt cap: "${cap[0]}"`,
+          ndx.w.some((x) => x[0] === "Wt %" && x[1] === `Each sector's share of the market caps in Nasdaq's list, read ${D}; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.`) && nk.w.some((x) => x[0] === "Wt %" && x[1] === `Nikkei's published weights, Nikkei 225 weights file of ${D}`)
+            && PAGES.every((id) => weights[id].w.filter((x) => /^Mkt cap %/i.test(x[0])).every((x) => /^Each sector's share of the members' market caps from Yahoo Finance's quotes of \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT$/.test(x[1])) && !weights[id].capPct)
+            && cap.every((t) => t === "Yahoo Finance's market cap. Its currency is not known here, so this column shows no unit.")
+            && weights.spx.sectors === "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance)." && weights.nk225.sectors === "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by Nikkei's published weights." && weights.ixic.sectors === `GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list, read ${D}.` && ["topix", "kospi", "hsi", "sse"].every((id) => weights[id].sectors === "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance)."),
+          Object.fromEntries(PAGES.map((id) => [id, { w: weights[id].w, cap: weights[id].cap, sectors: weights[id].sectors, capPct: weights[id].capPct }])));
+      }
+    } }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

@@ -21,6 +21,13 @@
 //   [8] TOPIX's PROXY badges, and Help's PROXY row, name what the prices are (Yahoo Finance's), not an official close
 //       nobody reads, nor "during the session"; Help's "opens 22:30 SGT" row names the header's chips for the scrolling
 //       layout only, where they are drawn (WD-1 and WD-3 of the final review of pull request #50)
+//   [11] SCREENER on all seven EQUITIES pages names who published the list's members and when (D-I1 of the designer's
+//       review of the index pages' work order, §2.4; IDX-1a-2, 1 Dec 2026): on a computer the whole line with its date
+//       and the unit of turnover and net flow, with the market closed and open, and every short form of the one-screen
+//       layout the publisher and the date; with a server from before IDX-1a-1 (no `members`), the line and no date; on
+//       a phone "members: ‹publisher›" with no date, whole in its heading at 390 and 320 px, and a card with the list and
+//       its date. "personal use" and the owner's paragraph on TOPIX, NIKKEI 225 and NASDAQ COMP only, in the line and its
+//       card (D-R3). A stock's line is as before: only the Tokyo lists' publishers credited (D-R18)
 //   [9] and [10] (EQUITIES' statistics heads, which must take no table row or chart height; a Tokyo stock's line with
 //       its memberships' credit) are the suite source-lines-fit since the check of fix part 4 (23 Nov 2026), widened to
 //       the three indices whose names are a STAND-IN and to names of any length: each suite stays under three minutes
@@ -199,6 +206,92 @@ const label = (w, h, size) => `${w}x${h}${size !== "AUTO" ? ` ${size}` : ""}`;
       const term = await t.p.evaluate(() => ({ term: document.body.classList.contains("term"), chips: [...document.querySelectorAll("#mktstat")].filter((e) => e.getClientRects().length).length }));
       await t.ctx.close();
       ck(`Help: PROXY "${proxy}"; "opens 22:30 SGT" says the chips give it in the scrolling layout (${chips} chip(s) with an opening drawn there) and not in the one-screen layout, which draws ${term.chips} (term ${term.term})`, /1306\.T ETF for TOPIX: its prices, intraday and daily, are Yahoo Finance's/.test(proxy ?? "") && !/during the session/.test(proxy ?? "") && /in the scrolling layout so do the exchange chips in the header/.test(opens ?? "") && !/the market chips in the header say it too/.test(opens ?? "") && chips > 0 && term.term && term.chips === 0 && t.errs.length === 0, { proxy, opens: opens?.slice(-260), chips, term });
+    }
+
+    console.log("\n[11] SCREENER names who published each list's members, and when; \"personal use\" only where the owner gave it (IDX-1a-2)");
+    {
+      // the mock holds each list six days before the page's clock (lib/mock.ts): MORNING 23 Nov 23:10 UTC, so 17 Nov 2026
+      const D = "17 Nov 2026", DM = "17 Nov";
+      const LISTS = [
+        ["topix", "JPY", true, "JPX", `members: JPX, list of TSE-listed issues (東証上場銘柄一覧) of ${D}`, `TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧) of ${D}.`],
+        ["nk225", "JPY", true, "Nikkei", `members and weights: Nikkei Inc., Nikkei 225 weights file of ${D}`, `The Nikkei 225's members and weights: Nikkei Inc., its weights file of ${D}.`],
+        ["spx", "USD", false, "Wikipedia", `members: Wikipedia's list, read ${D} (not the index publisher's)`, null],
+        ["ixic", "USD", true, "Nasdaq", `members: Nasdaq's Nasdaq 100 list, read ${D}`, null],
+        ["kospi", "KRW", false, "Korean Wikipedia", `members: Korean Wikipedia's list, read ${D} (not the index publisher's)`, null],
+        ["hsi", "HKD", false, "Wikipedia", `members: Wikipedia's list, read ${D} (not the index publisher's)`, null],
+        ["sse", "CNY", false, "China Securities Index", `members: China Securities Index's file of ${D}`, null],
+      ];
+      const PERSONAL = "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used. Nasdaq's list of the Nasdaq 100's members is read on the same basis, by the owner's decision of 24 Nov 2026, and credited on EQUITIES.";
+      const scr = (p) => p.evaluate(() => {
+        const a = document.querySelector(".panel[data-k='eq-screener'] > .phead > .aux"); if (!a) return null;
+        const vis = [...a.querySelectorAll(":scope > .src-long, :scope > .src-short, :scope > .src-compact, :scope > .src-min")].find((e) => getComputedStyle(e).display !== "none") ?? a;
+        const flat = (e) => { const c = e.cloneNode(true); c.querySelectorAll(".badge").forEach((x) => x.replaceWith(` ${x.textContent} `)); return c.textContent.replace(/\s+/g, " ").trim(); };
+        return { whole: flat(a.querySelector(":scope > .src-long") ?? a), shown: flat(vis), members: document.querySelector("#eq-members-src")?.textContent.replace(/\s+/g, " ").trim() ?? null, puse: a.querySelectorAll(".puse").length, words: /personal use/.test(a.textContent), form: a.classList.contains("wrap") ? "second line" : a.classList.contains("min") ? "min" : a.classList.contains("compact") ? "compact" : a.classList.contains("short") ? "short" : "whole" };
+      });
+      // a computer: the scrolling layout (the whole line) with the market closed and open, and the one-screen layout
+      for (const [mode, compact, live] of [["the scrolling layout, market closed", false, false], ["the scrolling layout, market open (INTRADAY)", false, true], ["the one-screen layout, market closed", true, false], ["the one-screen layout, market open (INTRADAY)", true, true]]) {
+        const { ctx, p, errs } = await open(b, { vw: 1440, vh: 900, compact });
+        if (live) await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} });
+        const bad = [], seen = [];
+        for (const [id, ccy, personal, pub, long] of LISTS) {
+          await go(p, `equities/${id}`, ".panel[data-k='eq-screener'] table"); await p.waitForTimeout(150);
+          const x = await scr(p); seen.push(`${id}: "${compact ? x?.shown : x?.members}"`);
+          if (!x) { bad.push(`${id}: no SCREENER line`); continue; }
+          if (!compact) {
+            if (x.members !== long + (personal ? " · personal use" : "")) bad.push(`${id}: "${x.members}"`);
+            if (!x.whole.endsWith(` · ${ccy} · ${long}${personal ? " · personal use" : ""}`)) bad.push(`${id}: the unit ${ccy} and the members line not at the line's end: "${x.whole}"`);
+          } else if (!x.shown.includes(x.form === "whole" ? long : `members: ${pub}, ${DM}`) || !x.shown.split(" · ").includes(ccy)) bad.push(`${id}: the ${x.form} form "${x.shown}" without the publisher, the date or ${ccy}`);
+          if (personal !== (x.puse > 0) || personal !== x.words) bad.push(`${id}: "personal use" ${x.puse} time(s), where the owner ${personal ? "gave" : "did not give"} it`);
+        }
+        ck(`1440x900, ${mode}: SCREENER on the seven pages names the members' publisher and date, and the unit of turnover and net flow; "personal use" on TOPIX, NIKKEI 225 and NASDAQ COMP only (${seen.join("; ")})`, bad.length === 0 && errs.length === 0, { bad, errs });
+        await ctx.close();
+      }
+      // a server from before IDX-1a-1: no `members` in its answer, so no date is claimed
+      {
+        const { ctx, p, errs } = await open(b, { vw: 1440, vh: 900, compact: false });
+        await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_members", "0"); } catch {} });
+        await go(p, "equities/spx", ".panel[data-k='eq-screener'] table"); const sp = await scr(p);
+        await go(p, "equities/topix", ".panel[data-k='eq-screener'] table"); const tp = await scr(p);
+        ck(`a server from before IDX-1a-1 (no members' date): S&P 500 "${sp?.members}", TOPIX "${tp?.members}": the publisher, no date`, sp?.members === "members: Wikipedia's list (not the index publisher's)" && tp?.members === "members: JPX, list of TSE-listed issues (東証上場銘柄一覧) · personal use" && errs.length === 0, { sp, tp, errs });
+        await ctx.close();
+      }
+      // a phone: "members: ‹publisher›" with no date, whole in its heading; its card the list and its date, and the owner's
+      // paragraph only where the line says "personal use" (D-R3, D-R19)
+      for (const [w, h] of [[390, 664], [320, 568]]) {
+        const ctx = await b.newContext({ ...devices["iPhone 13"], viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+        await ctx.addInitScript(([at]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); } catch {} }, [MORNING]);
+        const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+        const bad = [], seen = [];
+        for (const [id, , personal, pub, long, full] of LISTS) {
+          await p.goto(`${MOCK}#equities/${id}`, { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred", { timeout: 20000 }); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p, 300);
+          const sec = p.locator(".mp-sec", { has: p.locator('h2 > span:first-child:text-is("Screener")') }), line = sec.locator("h2 .psrc");
+          if (!(await line.count())) { bad.push(`${id}: no members line`); seen.push(`${id}: none`); continue; }
+          // whole: every letter inside its heading and the screen (the text's own boxes; the button's scrollWidth runs 4 px past
+          // its box on live's TOPIX line too, with nothing clipped: its overflow is visible)
+          const g = await line.evaluate((x) => { const h2 = x.closest("h2"), R = (e) => e.getBoundingClientRect(), r = R(x), hr = R(h2), rg = document.createRange(); rg.selectNodeContents(x); const t = rg.getBoundingClientRect(); return { text: x.textContent, inside: r.left >= hr.left - 0.5 && r.right <= hr.right + 0.5 && r.right <= innerWidth + 0.5, cut: t.left < hr.left - 0.5 || t.right > Math.min(hr.right, innerWidth) + 0.5 || (getComputedStyle(x).overflowX !== "visible" && x.scrollWidth > x.clientWidth + 0.5), h2H: Math.round(hr.height) }; });
+          seen.push(`${id}: "${g.text}" (${g.h2H} px)`);
+          if (g.text !== `members: ${pub}${personal ? " · personal use" : ""}`) bad.push(`${id}: "${g.text}"`);
+          if (!g.inside || g.cut) bad.push(`${id}: the line cut or outside its heading`, g);
+          await line.scrollIntoViewIfNeeded(); await line.tap(); await p.waitForSelector(".sheet", { timeout: 5000 }).catch(() => {});
+          const card = await p.evaluate(() => { const s = document.querySelector(".sheet"); return s ? { title: s.querySelector(".sheet-head .t")?.textContent, lines: [...s.querySelectorAll(".psrc-p")].map((x) => x.textContent), text: s.textContent } : null; });
+          if (!card || card.title !== "Source" || card.lines[0] !== (full ?? long) || JSON.stringify(card.lines.slice(1)) !== JSON.stringify(personal ? [PERSONAL] : []) || (!personal && /personal use|personal and non-commercial/.test(card.text))) bad.push(`${id}: the card ${JSON.stringify(card)}`);
+          if (card) { await p.locator(".sheet-head .x").tap(); await p.waitForTimeout(250); }
+        }
+        ck(`${w} px: SCREENER's line on the seven pages, "members: ‹publisher›" with no date, whole in its heading (${seen.join("; ")}); its card the list and its date, with the owner's paragraph on TOPIX, NIKKEI 225 and NASDAQ COMP only`, bad.length === 0 && errs.length === 0, { bad, errs });
+        await ctx.close();
+      }
+      // a stock's line: only the Tokyo lists' publishers are credited, as before (D-R18)
+      {
+        const { ctx, p, errs } = await open(b, { vw: 1440, vh: 900, compact: false });
+        const out = [];
+        for (const sym of ["NVDA", "005930.KS", "0700.HK", "600519.SS", "7203.T"]) {
+          await p.goto(`${MOCK}#asset/${encodeURIComponent(sym)}`, { waitUntil: "networkidle" }); await p.waitForSelector("#st-members", { timeout: 20000 }); await settle(p, 200);
+          out.push(await p.evaluate((sym) => ({ sym, members: document.querySelector("#st-members")?.textContent, by: document.querySelector("#st-members-by")?.textContent.replace(/\s+/g, " ").trim() ?? null, wiki: /Wikipedia|China Securities|Nasdaq's/.test(document.querySelector("#st-members")?.closest(".phead, .sthead, .panel")?.textContent ?? "") }), sym));
+        }
+        const want = { NVDA: null, "005930.KS": null, "0700.HK": null, "600519.SS": null, "7203.T": "(Nikkei, JPX · personal use)" };
+        ck(`a stock's line credits as before: ${out.map((x) => `${x.sym} "${x.members}${x.by ? ` ${x.by}` : ""}"`).join("; ")}`, out.length === 5 && out.every((x) => x.by === want[x.sym] && !x.wiki) && errs.length === 0, { out, errs });
+        await ctx.close();
+      }
     }
 
   } finally { await b.close(); }

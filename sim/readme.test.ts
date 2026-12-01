@@ -10,7 +10,7 @@
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
-import { PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
+import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 
 let pass = 0, fail = 0;
 const ck = (name: string, cond: boolean, detail?: unknown) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (detail !== undefined ? "  ->  " + JSON.stringify(detail) : "")); } };
@@ -92,6 +92,15 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const readme = readText(new URL("../README.md", import.meta.url), "utf8"), sreadme = readText(new URL("../supabase/README.md", import.meta.url), "utf8");
   const sources = readme.slice(readme.indexOf("## Data sources"), readme.indexOf("\n## ", readme.indexOf("## Data sources") + 5)).replace(/\s+/g, " ");
   ck(`"personal use" (the owner's decision P4): the paragraph is in README.md's "Data sources" word for word ("${PERSONAL_USE_TEXT.slice(0, 60)}…"), with what is read today beside it (web/src/lib/labels.ts)`, sources.includes(PERSONAL_USE_TEXT) && sources.includes(PERSONAL_USE_READ), { text: sources.includes(PERSONAL_USE_TEXT), read: sources.includes(PERSONAL_USE_READ) });
+  // IDX-1a-2 (1 Dec 2026): the Constituents row names every publisher SCREENER's members lines name (labels.ts), with
+  // "(personal use)" on Nasdaq's list as on the Tokyo files and never on Wikipedia's or China Securities Index's; the
+  // paragraph says SCREENER names them on every page
+  const row = /^\| Constituents \| (.+) \|$/m.exec(readme)?.[1] ?? "", parts = row.split(/;\s*/);
+  const ms = MEMBERS_SOURCE as Record<string, { short: string; personal?: boolean }>;
+  const pubs = [...new Set(Object.values(ms).map((m) => m.short.replace(/^members: /, "")))];
+  const missing = pubs.filter((x) => !row.includes(x)), part = (x: string) => parts.filter((t) => t.includes(x));
+  const wrongPu = Object.values(ms).flatMap((m) => { const pub = m.short.replace(/^members: /, ""), ps = part(pub === "Nikkei" ? "Nikkei Inc." : pub); return m.personal ? (ps.some((t) => /\(personal use\)/.test(t)) ? [] : [`${pub}: no (personal use)`]) : ps.filter((t) => /personal use/.test(t)).map((t) => `${pub}: ${t}`); });
+  ck(`IDX-1a-2: README.md's Constituents row names each members line's publisher (${pubs.join(", ")}; ${missing.length} missing), "(personal use)" where the line says it and nowhere else (${wrongPu.length} wrong), and "Data sources" says SCREENER names them on every EQUITIES page`, row !== "" && missing.length === 0 && wrongPu.length === 0 && /On every EQUITIES page, SCREENER's line names who\s+published the list's members/.test(readme), { row, missing, wrongPu });
   ck("README.md and supabase/README.md name the paper portfolio's two switches", /The paper portfolio's two switches/.test(readme) && /PAPER_ON_LIVE_SITE/.test(readme) && /PAPER_ON_SERVER/.test(readme) && /PAPER_ON_SERVER/.test(sreadme) && /PAPER_ON_LIVE_SITE/.test(sreadme));
   // the preview (slice 9, 23 Nov 2026): both READMEs say how the owner is added and removed, by the one repository
   // secret, and README.md names the page's three states where paper.ts does
