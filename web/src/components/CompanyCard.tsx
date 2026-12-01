@@ -1,6 +1,6 @@
 import { pageHash } from "../lib/indices";
 import { zoomNow } from "../lib/prefs";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useApi } from "../lib/useApi";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
@@ -79,19 +79,29 @@ export function StatementSummary({ st, ccy }: { st: Statements | null; ccy: stri
 }
 
 const cache = new Map<string, AssetLite>();
-function CardBody({ symbol }: { symbol: string }) {
+/** `onGrow`: how much wider (layout px) the card must be for the limit chip to stand on the price's own line. */
+function CardBody({ symbol, onGrow }: { symbol: string; onGrow?: (dx: number) => void }) {
   const limOn = useLimitChip();   // the limit chip (slice L-4; behind its switch, lib/limit.ts): after the price line's time
+  const pxLine = useRef<HTMLDivElement>(null);
   const have = cache.get(symbol) ?? null;
   const a = useApi<AssetLite>(have ? null : "asset", { symbol, lite: 1 }, 0);
   const d = have ?? a.data;
   useEffect(() => { if (a.data) cache.set(symbol, a.data); }, [a.data, symbol]);
+  // the chip stays on the price's line (never a line of its own, so the card is no taller for it: the card layer places it
+  // by a height it assumes, H): where the line has no room for it, the card widens by what it needs, before it is painted
+  useLayoutEffect(() => {
+    const el = pxLine.current, chip = el?.querySelector(".badge.lim");
+    if (!el || !chip || !onGrow) return;
+    const over = chip.getBoundingClientRect().right - el.getBoundingClientRect().right;
+    if (over > 0.5) onGrow(over / zoomNow() + 1);
+  });
   if (!d) return <div className="ccard-loading">{a.error ? <span className="dn">{a.error}</span> : `loading ${symbol} …`}</div>;
   return (
     <>
       <div className="ccard-h">
         <div><b>{d.name}</b><span className="mut"> {d.symbol}{d.exchange ? ` · ${d.exchange}` : ""}</span></div>
         {(d.sector || d.industry) && <div className="mut" style={{ fontSize: 10 }}>{[d.sector, d.industry].filter(Boolean).join(" · ")}</div>}
-        <div className="ccard-px"><b>{fmtNum(d.price, stockDecimals(d.price))}</b> <span className={signCls(d.pct, 2)}>{fmtPct(d.pct, 2)}</span>{d.asOf && <span className="mut"> · {fmtStamp(d.asOf)}</span>}{limOn && d.lim && <> <LimitChip lim={d.lim} baseDay={limBaseDay(d.lim)} /></>}</div>
+        <div ref={pxLine} className={`ccard-px${limOn && d.lim ? " lim-nw" : ""}`}><b>{fmtNum(d.price, stockDecimals(d.price))}</b> <span className={signCls(d.pct, 2)}>{fmtPct(d.pct, 2)}</span>{d.asOf && <span className="mut"> · {fmtStamp(d.asOf)}</span>}{limOn && d.lim && <> <LimitChip lim={d.lim} baseDay={limBaseDay(d.lim)} /></>}</div>
       </div>
       <div className="krow" style={{ padding: "2px 0 4px" }}>
         <span><span className="k">{MKT_CAP}</span><span className="v" style={{ fontSize: 13 }}>{money(d.mcap, d.currency)}</span></span>
@@ -110,22 +120,23 @@ function CardBody({ symbol }: { symbol: string }) {
 /** Mount once. Shows the card near the pointer; hides on leave, scroll or Escape. */
 export function CardLayer() {
   const [st, setSt] = useState<{ symbol: string; x: number; y: number } | null>(null);
+  const [grow, setGrow] = useState(0);   // the limit chip's room on the price's line (CardBody; 0 without the chip)
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const show = (e: Event) => setSt((e as CustomEvent<{ symbol: string; x: number; y: number }>).detail);
+    const show = (e: Event) => { setGrow(0); setSt((e as CustomEvent<{ symbol: string; x: number; y: number }>).detail); };
     const hide = () => setSt(null);
     const key = (e: KeyboardEvent) => { if (e.key === "Escape") setSt(null); };
     window.addEventListener("om:card", show); window.addEventListener("om:card:hide", hide); window.addEventListener("scroll", hide, true); window.addEventListener("keydown", key);
     return () => { window.removeEventListener("om:card", show); window.removeEventListener("om:card:hide", hide); window.removeEventListener("scroll", hide, true); window.removeEventListener("keydown", key); };
   }, []);
   if (!st) return null;
-  const W = 300, H = 330;
+  const W = 300 + grow, H = 330;
   // the pointer and the window are measured in visual pixels; the card is placed in the zoomed layout's pixels
   const z = zoomNow(), px = st.x / z, py = st.y / z, vw = window.innerWidth / z, vh = window.innerHeight / z;
   const left = Math.max(8, Math.min(px + 16, vw - W - 12)), top = py + 16 + H > vh ? Math.max(8, py - H - 10) : py + 16;
   return (
     <div ref={box} className="ccard" style={{ left, top, width: W }} onMouseEnter={() => { /* keep open while over the card */ }} onMouseLeave={hideCard} onClick={() => openAsset(st.symbol)}>
-      <CardBody symbol={st.symbol} />
+      <CardBody symbol={st.symbol} onGrow={(dx) => setGrow((g) => Math.min(120, g + dx))} />
     </div>
   );
 }

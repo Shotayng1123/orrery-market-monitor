@@ -361,6 +361,7 @@ tbody tr.live:hover td{background:rgba(245,161,66,.1)}
 .ccard-h b{font-size:12px}
 .ccard-px{margin-top:2px;font-variant-numeric:tabular-nums}
 .ccard-px b{font-size:14px}
+.ccard-px.lim-nw{white-space:nowrap}   /* the limit chip on the price's line: the card widens for it (CompanyCard.tsx) */
 .ccard-loading{color:var(--mut);padding:10px 0}
 .ccard table.secT{font-size:10.5px}
 .ccard table.secT td,.ccard table.secT th{padding:1px 4px}

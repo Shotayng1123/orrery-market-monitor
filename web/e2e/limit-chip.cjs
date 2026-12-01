@@ -745,7 +745,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck("the S&P 500: no page errors", errs.length === 0, errs); await ctx.close();
       }
 
-      console.log("\n[7c] the sector drawer and the hover card: 7203.T's chip at the end of its name in the drawer (the name giving way, never below its first seven letters), every drawer row as with the switch off; the hover card's chip after its print's time, with the stock page's card but \"since\"");
+      console.log("\n[7c] the sector drawer and the hover card: 7203.T's chip at the end of its name in the drawer (the name giving way, never below its first seven letters), every drawer row as with the switch off; the hover card's chip after its print's time, on the price's own line, the card no taller for it, with the stock page's card but \"since\"");
       for (const [what, opts, prefs] of [["1440x900", C1440, null], ["1280x720 XL", C1280, SZ("XL")], ["one-screen 1280x720", C1280, ONE]]) {
         const got = await Promise.all([true, false].map(async (sw) => {
           const { ctx, p, errs } = await open(b, opts, { prefs, on: sw, feed: !sw, hash: "#equities/nk225" });
@@ -764,7 +764,11 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
           // the hover card, from MOVERS' 7203.T and from another name of the list
           const hover = async (name) => { const row = p.locator("table.eqmv tbody tr", { hasText: name }).first(); const l = sw && name === "Toyota Motor Corp" ? row.locator(".wl1 .lnk") : row.locator("td.c-nm > .lnk"); await p.mouse.move(5, 5); await p.waitForTimeout(200);
             await l.hover({ timeout: 3000 }).catch(() => undefined); await p.waitForSelector(".ccard .ccard-px", { timeout: 6000 }).catch(() => undefined); await p.waitForTimeout(300);
-            return p.evaluate(() => { const c = document.querySelector(".ccard"), chip = c?.querySelector(".ccard-px .badge.lim"); return c ? { px: c.querySelector(".ccard-px")?.textContent ?? null, chip: chip ? { text: chip.textContent, title: chip.getAttribute("title") } : null } : null; }); };
+            // and its box: the chip on the price's own line (its middle within the price figures' line box), the card no
+            // taller than with the switch off and whole in the window (the card widens instead, by what the chip needs)
+            return p.evaluate(() => { const c = document.querySelector(".ccard"), px = c?.querySelector(".ccard-px"), chip = px?.querySelector(".badge.lim"), fig = px?.querySelector(":scope > b"); if (!c) return null;
+              const q = c.getBoundingClientRect(), f = fig?.getBoundingClientRect(), k = chip?.getBoundingClientRect(), mid = k ? (k.top + k.bottom) / 2 : null;
+              return { px: px?.textContent ?? null, h: Math.round(q.height * 100) / 100, w: Math.round(q.width * 100) / 100, pxH: px ? Math.round(px.getBoundingClientRect().height * 100) / 100 : null, inWin: q.left >= -0.5 && q.right <= innerWidth + 0.5, chip: chip ? { text: chip.textContent, title: chip.getAttribute("title"), onLine: !!f && mid >= f.top - 0.5 && mid <= f.bottom + 0.5, inCard: k.left >= q.left - 0.5 && k.right <= q.right + 0.5 } : null }; }); };
           const card = await hover("Toyota Motor Corp"), other = await hover(await p.evaluate(() => [...document.querySelectorAll("table.eqmv tbody tr")].map((r) => r.children[0].textContent).find((n) => n && !/Toyota Motor Corp/.test(n)) ?? ""));
           await ctx.close(); return { d, card, other, errs };
         }));
@@ -776,6 +780,8 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         const cm = on.card?.chip?.title ? CARD.filter((x) => !x.startsWith("since") && !on.card.chip.title.includes(x)) : ["no card"];
         ck(`${what}: the hover card of 7203.T: "${on.card?.px}", the chip "${on.card?.chip?.text}" after its print's time, its card the stock page's but "since" (${cm.length} missing); with the switch off "${off.card?.px}", no chip (${!off.card?.chip}); another name's card without one (${!on.other?.chip})`,
           on.card?.chip?.text === "LIMIT UP" && /^3,487 \+16\.74% · 24 Nov 09:30 SGT/.test(on.card.px ?? "") && cm.length === 0 && !!off.card && !off.card.chip && (off.card.px ?? "") === (on.card.px ?? "").replace(/ ?LIMIT UP$/, "") && !!on.other && !on.other.chip, { on: on.card, off: off.card, other: on.other, cm });
+        ck(`${what}: the hover card of 7203.T no taller for the chip: ${on.card?.h} px (${off.card?.h} with the switch off), its price line ${on.card?.pxH} px (${off.card?.pxH} off), the chip on the price's own line (${on.card?.chip?.onLine}) and inside the card (${on.card?.chip?.inCard}), the card ${on.card?.w} px wide (${off.card?.w} off) and whole in the window (${on.card?.inWin})`,
+          !!on.card?.chip?.onLine && on.card.chip.inCard && on.card.h <= off.card.h + 0.5 && on.card.pxH <= off.card.pxH + 0.5 && on.card.inWin && off.card.inWin && on.card.w >= off.card.w - 0.5, { on: on.card, off: off.card });
         ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
       }
 
