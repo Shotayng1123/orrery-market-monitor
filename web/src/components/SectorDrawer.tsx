@@ -15,8 +15,8 @@ const shade = (v: number | null | undefined, full = 6) => (v == null || v === 0 
 /** Overlay listing one sector's companies with the overview columns; hover a name for the card, click to open it.
  *  The short column says which short figure it is: reported positions in Tokyo, FINRA's short-volume share in the
  *  US (the designer's D-46: "SHORT" meant two things). `limOn`: the limit chip's switch as EQUITIES reads it (slice L-4;
- *  views/Equities.tsx useRowLimits): a name at its daily limit gets the chip at the end of its name, the name giving way
- *  with an ellipsis as in MOVERS, laid over the cell (components/LimitChip.tsx RowLimit), the whole name in its tooltip. */
+ *  views/Equities.tsx useRowLimits): a name at its daily limit gets the chip at the end of its name, as in MOVERS, laid
+ *  over the cell (components/LimitChip.tsx RowLimit), where the whole name stands beside it. */
 export function SectorDrawer({ title, sector, rows, ccy, jp, limOn = false, onClose }: { title: string; sector: string; rows: DrawerRow[]; ccy: string; jp: boolean; limOn?: boolean; onClose: () => void }) {
   const [sort, setSort] = useState<{ k: Key; dir: 1 | -1 }>({ k: "mcap", dir: -1 });
   useEffect(() => { const key = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", key); return () => window.removeEventListener("keydown", key); }, [onClose]);

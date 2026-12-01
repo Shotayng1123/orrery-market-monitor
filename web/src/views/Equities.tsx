@@ -182,8 +182,8 @@ function Movers({ rows, title, s, limOn }: { rows: StatRow[]; title: string; s: 
           <th className="c-ch" title={live ? `INTRADAY: today's move so far, from ${live}` : `Change from the previous close to the close of ${fmtDate(s.asOf)}`}>1D</th>
           <th className="c-ch" title={`Change over one week, to the close of ${fmtDate(s.asOf)}`}>1W</th>
         </tr></thead>
-        {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1): the name gives way with an ellipsis, the chip
-            whole, laid over the cell so that no row or column changes (components/LimitChip.tsx RowLimit, "line") */}
+        {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1), laid over the cell so that no row or column
+            changes, and only where the whole name stands beside it (components/LimitChip.tsx RowLimit, "line") */}
         <tbody>{rows.map((r) => { const lim = limOn ? r.lim ?? null : null; return <tr key={r.symbol}><td className={`l nm c-nm${lim ? " lim1" : ""}`} title={`${r.name} (${r.symbol})`}><Name r={r} />{lim && <RowLimit lim={lim} form="line" name={r.name} onName={{ enter: (e) => showCard(r.symbol, e), leave: hideCard, click: () => openAsset(r.symbol) }} />}</td><td className="l mut nm c-sec" title={r.sector ?? ""}>{r.sector ?? ""}</td><td className="num c-px">{fmtNum(r.close, stockDecimals(r.close))}</td><td className={`num c-ch ${signCls(r.pct1d, 1)}`}>{fmtPct(r.pct1d, 1)}</td><td className={`num c-ch ${signCls(r.pct1w, 1)}`}>{fmtPct(r.pct1w, 1)}</td></tr>; })}</tbody>
       </table>
     </div>

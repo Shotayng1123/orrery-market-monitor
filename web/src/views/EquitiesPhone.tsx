@@ -103,6 +103,7 @@ type SortKey = "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m" | "vs200" | "pos
 const SORTS: PickOption<SortKey>[] = [{ value: "pct1d", label: "1D %" }, { value: "pct1w", label: "1W %" }, { value: "pct1m", label: "1M %" }, { value: "pct3m", label: "3M %" }, { value: "pct12m", label: "12M %" }, { value: "vs200", label: VS_200D }, { value: "pos52", label: RANGE_52W }, { value: "mcap", label: MKT_CAP }, { value: "turnover", label: "Turnover" }, { value: "mf_net", label: "Net flow" }];
 /** What the figure on a screener line is: its window for a change, else the measure the list is sorted by. */
 const SORT_W: Record<SortKey, string> = { pct1d: "1D", pct1w: "1W", pct1m: "1M", pct3m: "3M", pct12m: "12M", vs200: "VS 200D", pos52: "52W RANGE", mcap: "MKT CAP", turnover: "TURNOVER", mf_net: "NET FLOW" };
+const LIM_PICKS: PickOption<"" | "up" | "down">[] = [{ value: "", label: "Any" }, { value: "up", label: "Up" }, { value: "down", label: "Down" }];
 function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   const [q, setQ] = useState("");
   const [sector, setSector] = useState("All");
@@ -112,14 +113,19 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   const [sort, setSort] = useState<SortKey>("pct1d");
   const [desc, setDesc] = useState(true);
   const [shown, setShown] = useState(PAGE);
+  // the filters "at limit up" and "at limit down" (slice L-4; A's spec §1.7, the owner's card 1 of 24 Nov 2026), on a
+  // Tokyo list with the chip's switch on: one more pick on the picks' second line, where Order leaves it room, so that no
+  // line is added: the rows whose print is at that limit, as the server marks them (`lim`)
+  const [limSide, setLimSide] = useState<"" | "up" | "down">("");
+  const jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX"), side = jpLim ? limSide : "";
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
   const val = (r: StatRow): number | null => (sort === "vs200" ? vs(r.close, r.dma200) : sort === "pos52" ? pos52(r) : (r[sort] ?? null));
   const rows = useMemo(() => {
     const qq = q.trim().toLowerCase();
-    return s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)))
+    return s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side))
       .sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x - y) * (desc ? -1 : 1); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.rows, q, sector, above200, nearHi, nearLo, sort, desc]);
+  }, [s.rows, q, sector, above200, nearHi, nearLo, side, sort, desc]);
   const tag = (r: StatRow) => { const v = val(r); return v == null ? "–" : sort === "mcap" || sort === "turnover" ? money(v) : sort === "mf_net" ? signed(v) : sort === "pos52" ? `${Math.round(v)}%` : fmtPct(v, 1); };
   const tone = (r: StatRow) => (sort === "mcap" || sort === "turnover" || sort === "pos52" ? null : val(r));
   const toneCls = (r: StatRow) => { const v = tone(r); return sort === "mf_net" ? signCls(v, 0) : signCls(v, 1); };
@@ -131,6 +137,7 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
         <Pick label="Sector" value={sector} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
         <Pick label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <Pick label="Order" value={desc ? "d" : "a"} options={[{ value: "d", label: "High to low" }, { value: "a", label: "Low to high" }]} onChange={(v) => setDesc(v === "d")} />
+        {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
       </div>
       <div className="mp-picks">{tog(above200, setAbove200, "Above 200D")}{tog(nearHi, setNearHi, "Near 52W high")}{tog(nearLo, setNearLo, "Near 52W low")}</div>
       <p className="mp-note first">{rows.length} of {s.rows.length} names</p>

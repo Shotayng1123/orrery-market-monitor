@@ -104,17 +104,19 @@ const j = (x) => JSON.stringify(x);
 // `feed`, with the switch off: the stand-in limit day's answers all the same, as the server sends them to an account
 // outside the preview list: `om_limit` reads "1" to the stand-in feed alone (lib/mock.ts, found by its place in the
 // call's stack) and what is stored, "0", to the page (lib/limit.ts)
-async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T", home = false, feed = false } = {}) {
+// `names`: names put in by symbol (`om_mock_names`, lib/mockStock.ts), which the stand-in limit day's row on EQUITIES'
+// lists takes too ([7f]: a long name at the limit)
+async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T", home = false, feed = false, names = null } = {}) {
   const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
-  await ctx.addInitScript(([at, on, prefs, home, feed]) => {
-    try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", home ? "preview" : "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); } catch {}
+  await ctx.addInitScript(([at, on, prefs, home, feed, names]) => {
+    try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", home ? "preview" : "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); if (names) localStorage.setItem("om_mock_names", JSON.stringify(names)); } catch {}
     if (feed) { const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === "om_limit" && /\/src\/lib\/mock\.ts/.test(new Error().stack || "") ? "1" : get.call(this, k); }; }
     if (home) {
       Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
       const mm = window.matchMedia.bind(window);
       window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; };
     }
-  }, [at, on, prefs, home, feed]);
+  }, [at, on, prefs, home, feed, names]);
   const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.goto(MOCK + hash, { waitUntil: "networkidle" });
   await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(700);
@@ -252,7 +254,7 @@ const WL4 = async () => {
 // EQUITIES' rows with the chip of slice L-4 (a computer's MOVERS and SCREENER, or the phone's lines): each row's words
 // (the chip's and the line laid over the name left out: the row's own), box, cells' boxes, where each figure's words end
 // (their right edge and top); the chip where drawn (shown or only drawn for the measure), its words, card, box, whether
-// it is inside its cell and its row; MOVERS' line over the name (the name cut, its width against its first seven letters',
+// it is inside its cell and its row; MOVERS' line over the name (the name cut, its width against its whole text's (`w7`),
 // one line); SCREENER's Last cell (its room beside the price) and the filter line (its height, the limit chips shown, the
 // count); on a phone the price figures' foot, the chip's gap under it and whether it is clear of the words under the
 // name. With them the switch as the page reads it, whether the answer gives 7203.T's row `lim`, the panels' boxes, the
@@ -273,7 +275,7 @@ const EQ5 = async () => {
   if (mvT.length) {
     const mv = mvT.map((r) => { const nm = r.querySelector("td.c-nm"), line = nm.querySelector(".wl1"), lnk = line?.querySelector(".lnk");
       let l = null;
-      if (line) { const t = lnk.firstChild, rg = document.createRange(); rg.setStart(t, 0); rg.setEnd(t, Math.min(7, t.textContent.length));
+      if (line) { const t = lnk.firstChild, rg = document.createRange(); rg.setStart(t, 0); rg.setEnd(t, t.textContent.length);
         const ys = [lnk, line.querySelector(".badge.lim")].map((e) => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; });
         l = { cut: lnk.scrollWidth > lnk.clientWidth + 0.5, nameW: lnk.getBoundingClientRect().width, w7: rg.getBoundingClientRect().width, oneLine: Math.max(...ys) - Math.min(...ys) <= 1.5 }; }
       return { name: own(nm).trim(), words: [...r.children].map(own), box: R(r), cells: [...r.children].map(R), figs: [...r.children].slice(2).map(at), chip: chipOf(r, nm), line: l, tip: nm.getAttribute("title") }; });
@@ -689,7 +691,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
     }
 
     if (PART === 5) {
-      console.log("\n[7] EQUITIES on a computer (slice L-4), the Nikkei 225 at 10:50 JST: MOVERS' Top 15 with 7203.T's chip at the end of NAME, the name giving way with an ellipsis, never below its first seven letters; SCREENER's Last cell where it has room beside the price, its filter chips \"at limit up\" and \"at limit down\" where the filter line keeps its height; with the switch on every row's box, every cell's and every figure's place and every panel's box as with it off on the same answers (within 0.05 px), every word the same but the chip's");
+      console.log("\n[7] EQUITIES on a computer (slice L-4), the Nikkei 225 at 10:50 JST: MOVERS' Top 15 with 7203.T's chip at the end of NAME, beside the whole name (the name gives way on EQUITIES only once the owner says so: the PM's B-1 of L-4); SCREENER's Last cell where it has room beside the price, its filter chips \"at limit up\" and \"at limit down\" where the filter line keeps its height; with the switch on every row's box, every cell's and every figure's place and every panel's box as with it off on the same answers (within 0.05 px), every word the same but the chip's");
       const SZ = (z) => ({ size: z, compact: false, v: 2 });
       const mvShownAt = new Set(["1440x900", "1440x900 S", "1440x900 M", "1440x900 L", "1440x900 XL", "1280x720", "1280x720 S", "1280x720 M", "1280x720 L", "1280x720 XL", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540", "one-screen 1280x720 XL (scrolling)"]);
       const room = [];
@@ -706,7 +708,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         const shown = on.mv.filter((r) => r.chip?.shown).map((r) => r.name);
         if (c?.shown) {
           const missing = CARD.filter((x) => !x.startsWith("since") && !(c.title ?? "").includes(x));
-          ck(`${what}: MOVERS: one chip, on 7203.T (${shown.join(", ")}): "${c.text}", whole in its cell and its row (${c.inCell}), ${r1(c.h)} px high in a row of ${r1(t.box[3])}, on one line with the name (${t.line?.oneLine}); the name ${t.line?.cut ? "cut" : "whole"} at ${r1(t.line?.nameW ?? 0)} px, never below its first seven letters' ${r1(t.line?.w7 ?? 0)}; its card the stock page's but "since" (${missing.length} missing${missing.length ? `: ${missing.join(" | ")}` : ""}); the whole name in the cell's tooltip ("${t.tip}")`,
+          ck(`${what}: MOVERS: one chip, on 7203.T (${shown.join(", ")}): "${c.text}", whole in its cell and its row (${c.inCell}), ${r1(c.h)} px high in a row of ${r1(t.box[3])}, on one line with the name (${t.line?.oneLine}); the name ${t.line?.cut ? "cut" : "whole"} at ${r1(t.line?.nameW ?? 0)} px of its whole ${r1(t.line?.w7 ?? 0)}; its card the stock page's but "since" (${missing.length} missing${missing.length ? `: ${missing.join(" | ")}` : ""}); the whole name in the cell's tooltip ("${t.tip}")`,
             shown.join() === "Toyota Motor Corp" && c.text === "LIMIT UP" && c.inCell && !!t.line && t.line.oneLine && t.line.nameW >= t.line.w7 - 0.5 && missing.length === 0 && !/ · since /.test(c.title) && t.tip === "Toyota Motor Corp (7203.T)", { c, t });
         }
         ck(`${what}: MOVERS' chip ${c?.shown ? "shown" : `not shown (${c ? `drawn for the measure, unseen: ${c.vis}` : "not drawn"})`}${mvShownAt.has(what) ? ", as it must be here" : ""}; where it is not shown nothing of it is seen or read`,
@@ -745,7 +747,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck("the S&P 500: no page errors", errs.length === 0, errs); await ctx.close();
       }
 
-      console.log("\n[7c] the sector drawer and the hover card: 7203.T's chip at the end of its name in the drawer (the name giving way, never below its first seven letters), every drawer row as with the switch off; the hover card's chip after its print's time, on the price's own line, the card no taller for it, with the stock page's card but \"since\"");
+      console.log("\n[7c] the sector drawer and the hover card: 7203.T's chip at the end of its name in the drawer, beside the whole name, every drawer row as with the switch off; the hover card's chip after its print's time, on the price's own line, the card no taller for it, with the stock page's card but \"since\"");
       for (const [what, opts, prefs] of [["1440x900", C1440, null], ["1280x720 XL", C1280, SZ("XL")], ["one-screen 1280x720", C1280, ONE]]) {
         const got = await Promise.all([true, false].map(async (sw) => {
           const { ctx, p, errs } = await open(b, opts, { prefs, on: sw, feed: !sw, hash: "#equities/nk225" });
@@ -756,7 +758,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
             const R = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map((v) => Math.round(v * 100) / 100); };
             const own = (e) => { const c = e.cloneNode(true); c.querySelectorAll(".badge.lim, .wl1").forEach((x) => x.remove()); return c.textContent; };
             return [...document.querySelectorAll(".drawer tbody tr")].map((r) => { const nm = r.children[0], c = r.querySelector(".badge.lim"), line = nm.querySelector(".wl1"), lnk = line?.querySelector(".lnk");
-              let w7 = null; if (lnk) { const rg = document.createRange(), t = lnk.firstChild; rg.setStart(t, 0); rg.setEnd(t, Math.min(7, t.textContent.length)); w7 = rg.getBoundingClientRect().width; }
+              let w7 = null; if (lnk) { const rg = document.createRange(), t = lnk.firstChild; rg.setStart(t, 0); rg.setEnd(t, t.textContent.length); w7 = rg.getBoundingClientRect().width; }
               const q = c?.getBoundingClientRect(), k = nm.getBoundingClientRect();
               return { name: own(nm), words: [...r.children].map(own), box: R(r), cells: [...r.children].map(R), figs: [], tip: nm.getAttribute("title"), chip: c ? { shown: c.parentElement?.dataset.limFit === "yes" && getComputedStyle(c).visibility === "visible", text: c.textContent, title: c.getAttribute("title"), inCell: q.left >= k.left - 0.5 && q.right <= k.right + 0.5 && q.top >= k.top - 0.5 && q.bottom <= k.bottom + 0.5 } : null, nameW: lnk ? lnk.getBoundingClientRect().width : null, w7 }; });
           });
@@ -774,9 +776,11 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         }));
         const [on, off] = got, t = on.d.find((r) => /^Toyota Motor Corp/.test(r.name)), moved = MOVED(on.d, off.d);
         ck(`${what}: the drawer: every row (${on.d.length}) as with the switch off on the same answers (${moved.length} moved or other words${moved.length ? `: ${moved.join(", ")}` : ""})`, on.d.length > 3 && on.d.length === off.d.length && moved.length === 0, { moved });
-        const missing = t?.chip?.title ? CARD.filter((x) => !x.startsWith("since") && !t.chip.title.includes(x)) : ["no card"];
-        ck(`${what}: the drawer: 7203.T's chip "${t?.chip?.text}" shown (${t?.chip?.shown}), whole in its cell (${t?.chip?.inCell}), the name at ${r1(t?.nameW ?? 0)} px, never below its first seven letters' ${r1(t?.w7 ?? 0)}; its card the stock page's but "since" (${missing.length} missing); the whole name in the cell's tooltip ("${t?.tip}"); no other chip (${on.d.filter((r) => r.chip).length - 1})`,
-          !!t?.chip?.shown && t.chip.text === "LIMIT UP" && t.chip.inCell && t.nameW >= t.w7 - 0.5 && missing.length === 0 && t.tip === "Toyota Motor Corp (7203.T)" && on.d.filter((r) => r.chip).length === 1 && off.d.every((r) => !r.chip), { t, missing });
+        const missing = !t?.chip?.shown ? [] : t.chip.title ? CARD.filter((x) => !x.startsWith("since") && !t.chip.title.includes(x)) : ["no card"];
+        // shown only beside the whole name (the PM's B-1 of L-4); where the whole name and the chip do not fit, the row is
+        // the live site's (the row check above; [7f] holds which of the two each size must be)
+        ck(`${what}: the drawer: 7203.T's chip "${t?.chip?.text}" ${t?.chip?.shown ? `shown, whole in its cell (${t?.chip?.inCell}), beside the whole name (${r1(t?.nameW ?? 0)} px of its ${r1(t?.w7 ?? 0)})` : `not shown: the whole name (${r1(t?.w7 ?? 0)} px) has no room beside it`}; its card the stock page's but "since" (${missing.length} missing); the whole name in the cell's tooltip ("${t?.tip}"); no other chip (${on.d.filter((r) => r.chip).length - 1})`,
+          !!t?.chip && t.chip.text === "LIMIT UP" && (t.chip.shown ? t.chip.inCell && t.nameW >= t.w7 - 0.5 : true) && missing.length === 0 && t.tip === "Toyota Motor Corp (7203.T)" && on.d.filter((r) => r.chip).length === 1 && off.d.every((r) => !r.chip), { t, missing });
         const cm = on.card?.chip?.title ? CARD.filter((x) => !x.startsWith("since") && !on.card.chip.title.includes(x)) : ["no card"];
         ck(`${what}: the hover card of 7203.T: "${on.card?.px}", the chip "${on.card?.chip?.text}" after its print's time, its card the stock page's but "since" (${cm.length} missing); with the switch off "${off.card?.px}", no chip (${!off.card?.chip}); another name's card without one (${!on.other?.chip})`,
           on.card?.chip?.text === "LIMIT UP" && /^3,487 \+16\.74% · 24 Nov 09:30 SGT/.test(on.card.px ?? "") && cm.length === 0 && !!off.card && !off.card.chip && (off.card.px ?? "") === (on.card.px ?? "").replace(/ ?LIMIT UP$/, "") && !!on.other && !on.other.chip, { on: on.card, off: off.card, other: on.other, cm });
@@ -820,6 +824,57 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
             !!s && !!sc && (sc.shown ? sc.text === "LIMIT" && sc.inCell && sc.clear && sc.gap >= 0.5 && sc.gap <= 1.5 : sc.vis === "hidden" && sc.aria === "true" && !sc.title), { sc });
         }
         ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
+      }
+
+      console.log("\n[7f] a long name at the limit (the PM's B-1 of L-4: 37 letters, the length of a real Nikkei 225 member's English name): in MOVERS and the sector drawer the chip only beside the whole name, never shortening a name the live site shows whole; where the whole name and the chip fit the cell (measured in the layout's px, outside a 1 px band) it is shown, at text size S too (the page verifier's L4-P1: the measure took the page's zoom for the paddings), and where they do not the row is the live site's, the whole name in view");
+      const LONG = "Sumitomo Mitsui Financial Group, Inc.", NAMES = { "7203.T": [LONG, "Consumer Discretionary", "Auto Manufacturers"] };
+      // a row's line over the name: the chip's fit as the page decided it; the name's whole width and its box; the room in
+      // the cell's content box in the layout's px against the whole name, the chip's margin and the chip; which name is seen
+      const LINES = () => [...document.querySelectorAll("td.lim1")].map((cell) => { const l = cell.querySelector(":scope > .wl1"), nm = l?.querySelector(".lnk"), chip = l?.querySelector(".badge.lim"), own = cell.querySelector(":scope > .lnk"); if (!l || !nm || !chip) return null;
+        const q = cell.getBoundingClientRect(), z = q.width / cell.offsetWidth, cs = getComputedStyle(cell), rg = document.createRange(); rg.selectNodeContents(nm);
+        const inner = (q.width / z) - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - parseFloat(cs.borderLeftWidth) - parseFloat(cs.borderRightWidth);
+        const need = rg.getBoundingClientRect().width / z + parseFloat(getComputedStyle(chip).marginLeft) + chip.getBoundingClientRect().width / z;
+        return { fit: l.dataset.limFit, z: Math.round(z * 1000) / 1000, slack: Math.round((inner - need) * 100) / 100, whole: rg.getBoundingClientRect().width <= nm.getBoundingClientRect().width + 0.5,
+          lineSeen: getComputedStyle(l).visibility === "visible" && getComputedStyle(chip).visibility === "visible", ownSeen: !!own && getComputedStyle(own).visibility === "visible", ownWhole: !!own && own.scrollWidth <= own.clientWidth + 1, text: nm.textContent }; }).filter(Boolean);
+      const longSeen = [];
+      for (const [what, opts, prefs] of [["1440x900", C1440, null], ["1440x900 S", C1440, SZ("S")], ["1440x900 XL", C1440, SZ("XL")], ["1280x720", C1280, null], ["1280x720 S", C1280, SZ("S")], ["1366x768 S", { viewport: { width: 1366, height: 768 } }, SZ("S")], ["one-screen 1280x720", C1280, ONE]]) {
+        const { ctx, p, errs } = await open(b, opts, { prefs, hash: "#equities/nk225", names: NAMES });
+        await p.waitForSelector("table.eqmv tbody tr", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+        const mv = await p.evaluate(LINES);
+        await p.evaluate(() => { const l = [...document.querySelectorAll('.panel[data-k="eq-sectors"] .lnk')].find((e) => e.textContent === "Technology"); l?.click(); });
+        await p.waitForSelector(".drawer tbody tr", { timeout: 5000 }).catch(() => undefined); await p.waitForTimeout(400);
+        const dr = await p.evaluate(LINES); await ctx.close();
+        for (const [where, xs] of [["MOVERS", mv], ["the drawer", dr]]) {
+          const x = xs.find((r) => r.text === LONG);
+          const right = !!x && (x.fit === "yes" ? x.whole && x.lineSeen && !x.ownSeen && x.slack >= -1 : x.fit === "no" && !x.lineSeen && x.ownSeen && x.slack <= 1) && (x.slack > 1 ? x.fit === "yes" : x.slack < -1 ? x.fit === "no" : true);
+          if (x?.fit === "yes") longSeen.push(`${what} ${where}`);
+          ck(`${what}: ${where}: the long name's chip ${x?.fit === "yes" ? "shown, beside the whole name" : x?.fit === "no" ? "not shown: the live site's row, its own whole name in view" : `undecided (${x?.fit})`} (the cell leaves ${x?.slack} layout px beyond the whole name and the chip; zoom ${x?.z})`, right && errs.length === 0, { x, errs });
+        }
+      }
+      console.log(`  (the long name's chip shown at: ${longSeen.join("; ") || "none"})`);
+
+      console.log("\n[7g] the phone layout's SCREENER: the filter \"Limit\" (Any, Up, Down; the PM's F1-1 of L-4, A's spec §1.7) on the picks' second line beside Order, the picks no taller (430, 390 and 320 px); Up lists the name at its upper limit (\"1 of N names\"), Down none (\"0 of N names\"), Any every name again; none with the switch off, and none on a US list");
+      for (const [what, opts] of [["430x800", { ...devices["iPhone 13"], viewport: { width: 430, height: 800 } }], ["390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }], ["320x640", P320]]) {
+        const got = await Promise.all([true, false].map(async (sw) => {
+          const { ctx, p, errs } = await open(b, opts, { on: sw, feed: !sw, hash: "#equities/nk225" });
+          await p.waitForSelector(".mp-note.first", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);
+          const read = () => p.evaluate(() => { const pk = document.getElementById("mp-lim-pick"), row = [...document.querySelectorAll(".mp-picks")].find((e) => e.querySelector('select[aria-label="Order"]')), q = pk?.getBoundingClientRect(), r = row?.getBoundingClientRect();
+            const note = [...document.querySelectorAll(".mp-note.first")].map((e) => e.textContent).find((t) => / names$/.test(t)) ?? null, card = document.querySelector(".mp-note.first + .mp-card");
+            return { pick: !!pk, val: pk?.querySelector(".val")?.textContent ?? null, rowH: r ? Math.round(r.height * 100) / 100 : null, inRow: !!q && !!r && q.right <= r.right + 0.5 && q.bottom <= r.bottom + 0.5, note, syms: card ? [...card.querySelectorAll(".mp-st")].map((e) => e.textContent.split(" · ")[0]) : [] }; });
+          const all = await read(); let up = null, dn = null, any = null;
+          if (all.pick) { await p.selectOption("#mp-lim-pick select", "up"); await p.waitForTimeout(300); up = await read(); await p.selectOption("#mp-lim-pick select", "down"); await p.waitForTimeout(300); dn = await read(); await p.selectOption("#mp-lim-pick select", ""); await p.waitForTimeout(300); any = await read(); }
+          await ctx.close(); return { all, up, dn, any, errs };
+        }));
+        const [on, off] = got, n = /^(\d+) of (\d+) names$/.exec(on.all.note ?? "")?.[2];
+        ck(`${what}: the pick "Limit" with the switch on (${on.all.pick}, "${on.all.val}") on the picks' second line, the picks ${on.all.rowH} px tall (${off.all.rowH} with it off, no pick: ${!off.all.pick}); Up: "${on.up?.note}" (${on.up?.syms.join(", ")}), the picks ${on.up?.rowH} px; Down: "${on.dn?.note}"; Any: "${on.any?.note}"`,
+          on.all.pick && on.all.val === "Any" && on.all.inRow && !off.all.pick && on.all.rowH === off.all.rowH && !!n && on.up?.note === `1 of ${n} names` && j(on.up.syms) === j(["7203.T"]) && on.up.rowH === off.all.rowH && on.dn?.note === `0 of ${n} names` && on.any?.note === `${n} of ${n} names` && on.any.rowH === off.all.rowH, { on, off: off.all });
+        ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
+      }
+      {
+        const { ctx, p, errs } = await open(b, { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, { hash: "#equities/spx" });
+        await p.waitForSelector(".mp-note.first", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);
+        const us = await p.evaluate(() => !!document.getElementById("mp-lim-pick")); await ctx.close();
+        ck(`the S&P 500 in the phone layout: no "Limit" pick (${us}); no page errors`, !us && errs.length === 0, { us, errs });
       }
 
       console.log("\n[7e] the next print off the limit removes it from EQUITIES (MOVERS, SCREENER, the filter, the phone's lines)");

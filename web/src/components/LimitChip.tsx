@@ -94,10 +94,11 @@ export function useFitsLine(ref: { current: HTMLElement | null }, on: boolean): 
  *  - `after` (a computer's scrolling layout): the full form after the symbol, on the symbol's line, where the cell has
  *    room for it beside the whole name; the name never gives way there (the owner's answer is the one-screen layout's).
  *  - `line` (the one-screen layout): the name, the symbol and the full form on one line over the cell, the name giving
- *    way with an ellipsis as in MOVERS and the symbol whole; the whole name in the cell's tooltip and on its page. The
+ *    way with an ellipsis (the owner's answer of 24 Nov 2026) and the symbol whole; the whole name in the cell's tooltip and on its page. The
  *    cell's own words stay under it, unseen, so that it keeps its size.
  *    EQUITIES' MOVERS and the sector drawer (slice L-4) draw the same line without a symbol (`symbol` not given): the name
- *    and the full form, the name giving way, never below its first seven letters' width (six and the ellipsis).
+ *    and the full form, shown only where the whole name stands beside the chip (the name gives way there only once the
+ *    owner says so: the PM's B-1 of L-4); elsewhere the row is live's.
  *  - `phone` (WATCHLIST's line in the phone layout and the Home Screen frame; since L-4 EQUITIES' movers and screener
  *    lines there, from a mark that hangs 1 px under the price's figures): the short form, ▲ LIMIT or ▼ LIMIT, under
  *    the price, beside the line's signed move, inside the line's own height, where the line under the name leaves it
@@ -113,15 +114,19 @@ export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: 
     if (!el || !cell) return;
     const measure = () => {
       const chip = el.querySelector(".badge.lim"); if (!chip) return;
-      const c = chip.getBoundingClientRect(), q = cell.getBoundingClientRect(), cs = getComputedStyle(cell);
-      const left = q.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), right = q.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
+      // the cell's box is on the screen and its paddings and borders in the layout's px: the page's zoom between them
+      // (the page verifier's L4-P1: at text size S, 0.849, the inner right edge came out 0.6 px short and a chip flush
+      // against it was refused)
+      const c = chip.getBoundingClientRect(), q = cell.getBoundingClientRect(), cs = getComputedStyle(cell), z = cell.offsetWidth > 0 ? q.width / cell.offsetWidth : 1;
+      const left = q.left + z * (parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth)), right = q.right - z * (parseFloat(cs.paddingRight) + parseFloat(cs.borderRightWidth));
       let ok = c.width > 0 && c.left >= left - 0.5 && c.right <= right + 0.5 && c.top >= q.top - 0.5 && c.bottom <= q.bottom + 0.5;
       if (form === "line" && symbol !== undefined) { const sym = el.querySelector(".mut"); ok = ok && !!sym && sym.getBoundingClientRect().right <= c.left + 0.5 && el.scrollWidth <= el.clientWidth + 0.5; }
       if (form === "line" && symbol === undefined) {
-        // no symbol beside it (MOVERS, the drawer): the name keeps at least its first seven letters' width (six and the ellipsis)
-        const nm = el.querySelector<HTMLElement>(".lnk"), t = nm?.firstChild, rg = document.createRange();
-        if (t && t.nodeType === 3) { rg.setStart(t, 0); rg.setEnd(t, Math.min(7, t.textContent?.length ?? 0)); }
-        ok = ok && !!nm && !!t && nm.getBoundingClientRect().width >= rg.getBoundingClientRect().width - 0.5 && el.scrollWidth <= el.clientWidth + 0.5;
+        // no symbol beside it (MOVERS, the drawer): only where the whole name stands beside the chip. The owner allowed the
+        // name to give way on one-screen WATCHLIST only (24 Nov 2026); on EQUITIES that waits for the owner's answer (the PM's
+        // B-1 of L-4), and until then a name that would need the ellipsis keeps live's row, with no chip
+        const nm = el.querySelector<HTMLElement>(".lnk"), rg = document.createRange(); if (nm) rg.selectNodeContents(nm);
+        ok = ok && !!nm && rg.getBoundingClientRect().width <= nm.getBoundingClientRect().width + 0.5 && el.scrollWidth <= el.clientWidth + 0.5;
       }
       if (form === "phone") {
         // under the price, clear of it, and clear of the words of the line under the name (its symbol and time)
@@ -130,7 +135,7 @@ export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: 
         const t = fig ? [...fig.childNodes].find((n) => n.nodeType === 3) : undefined, pr = document.createRange(); if (t) pr.selectNodeContents(t);
         const rg = document.createRange(); if (st) rg.selectNodeContents(st);
         const words = st ? [...rg.getClientRects()].filter((r) => r.width > 0.5) : [];
-        ok = ok && !!px && !!t && c.top >= pr.getBoundingClientRect().bottom - 0.5 && words.every((r) => r.right <= c.left - 4 || r.bottom <= c.top + 0.5 || r.top >= c.bottom - 0.5);
+        ok = ok && !!px && !!t && c.top >= pr.getBoundingClientRect().bottom - 0.5 && words.every((r) => r.right <= c.left - 4 * z || r.bottom <= c.top + 0.5 || r.top >= c.bottom - 0.5);
       }
       setFit(ok);
     };

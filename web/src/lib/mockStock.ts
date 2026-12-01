@@ -87,6 +87,9 @@ const LONG_NAMES: Record<string, [string, string, string]> = {
   "9433.T": ["KDDI Corporation", "Communication Services", "Telecom Services"],
   "9990.T": ["Nippon Stand-in Holdings, a Registered Name Far Longer Than Any Listed Company's, Written Out in Full for the Checks of the Line", "A Stand-in Sector Whose Name Runs Far Longer Than Any GICS Sector's", "A Stand-in Industry Whose Name Runs Far Longer Than Any Industry a Source Gives, for the Checks of the Line"],
 };
+/** The name `om_mock_names` puts in for a symbol, if any (lib/mock.ts: the stand-in limit day's row on EQUITIES' lists
+ *  takes it too, so that a check can stand a long name at the limit: e2e/limit-chip.cjs [7f]). */
+export const mockNameSet = (symbol: string): string | null => { try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_names") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; return Array.isArray(x) && typeof x[0] === "string" ? x[0] : null; } catch { return null; } };
 function namesOf(symbol: string): [string, string, string] | null {
   try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_names") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; if (Array.isArray(x) && x.length === 3 && x.every((v) => typeof v === "string")) return x as [string, string, string]; } catch { /* no storage here */ }
   return LONG_NAMES[symbol] ?? null;

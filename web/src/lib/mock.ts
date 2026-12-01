@@ -17,7 +17,7 @@
 //                                     keep fixed states, which at most hours contradict the lines beside them)
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
-import { mockStock } from "./mockStock";
+import { mockNameSet, mockStock } from "./mockStock";
 import { mockInstrument, rowFromBars } from "./mockInstr";
 import standin from "./standin.json";
 import { isYield } from "./fmt";
@@ -299,11 +299,11 @@ function withLimit(sym: string, st: StockPage): StockPage {
   return { ...st, ...day, asOf: x.at, ...(limits ? { limits } : {}), ...(lim ? { lim } : {}) };
 }
 /** The Nikkei 225's first stand-in row on 7203.T's stand-in day (slice L-4): 7203.T, Toyota Motor Corp, at its day's print,
- *  its 1D from the stand-in base, and `lim` while that print is at its limit, as the server sends a list's row
+ *  (or the name `om_mock_names` puts in), its 1D from the stand-in base, and `lim` while that print is at its limit, as the server sends a list's row
  *  (api/index.ts indexStats: limitrow.ts withLim). Without the stand-in day the row is as it was. */
 function limStat<T extends { symbol: string; name: string; close: number; prev: number; pct1d: number }>(x: T): T | (T & { lim: Lim }) {
   const s = limState(LIM_SYM, null), lim = s ? limOf(s.state) : undefined;
-  return s ? { ...x, symbol: LIM_SYM, name: "Toyota Motor Corp", close: s.price, prev: s.base, pct1d: (s.price / s.base - 1) * 100, ...(lim ? { lim } : {}) } : x;
+  return s ? { ...x, symbol: LIM_SYM, name: mockNameSet(LIM_SYM) ?? "Toyota Motor Corp", close: s.price, prev: s.base, pct1d: (s.price / s.base - 1) * 100, ...(lim ? { lim } : {}) } : x;
 }
 /** 7203.T's chart on its stand-in day: the bars of the session up to the print for 1D; any other period the stand-in
  *  line set on the day's base and ending at the print. */
