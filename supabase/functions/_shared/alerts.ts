@@ -144,7 +144,8 @@ export async function scanStockAlerts(now: Date, holidays: Holidays): Promise<{ 
   const late = [...list.values()].filter((c) => { const m = marketById(c.market)!; return recentlyClosed(m, now, m.delayMin + AFTER_CLOSE_MIN, holidays); });
   if (late.length) {
     let q: Record<string, QuoteRow> = {};
-    try { q = await quotes(late.map((c) => c.symbol)); } catch (e) { console.log("alerts: closing quotes:", e instanceof Error ? e.message : String(e)); }
+    // fixed words: this line reaches the relay's public log on GitHub, and a failed request's message carries the crumb
+    try { q = await quotes(late.map((c) => c.symbol)); } catch { console.log("alerts: closing quotes failed"); }
     const at = new Map(cand.map((c, i) => [c.symbol, i])), oldest = now.getTime() / 1000 - 3 * 3600;
     for (const c of late) {
       const x = q[c.symbol];

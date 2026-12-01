@@ -45,14 +45,14 @@ const named = (s: string | null | undefined): string => (s && s.length <= 48 && 
 // after a message. A symbol is printed only in its own place ("missing: …", "(…)", a list's name in "‹list›: …"). Once a
 // message has been read, the rest of the detail may print only the clauses that may follow one (fixed words, a list the
 // jobs name, counts of at most six digits: as wide as the code writes them, each count clause once), the relay's own view
-// ("; here …; on screen …; the server's own answers …", the end of its detail: jobs/relay_deno.ts l.85, l.109) only at
+// ("; here …; on screen …; the server's own answers …", the end of its detail: jobs/relay_deno.ts l.89, l.114) only at
 // the detail's last "; here ", with "(a symbol)" in place of
 // its symbol, and ")": never "missing:", "roll:", "beyond …:" or "misprints …" (LC-B2), whose symbols a message could write,
 // never " (here …", which the code writes after no message (LC-F1). After a head that is a message ("failed: …", "gave up
-// after …: …"), nothing: jobs/relay_deno.ts writes nothing after it (l.114, l.115). No detail prints nothing (LC-N1).
+// after …: …"), nothing: jobs/relay_deno.ts writes nothing after it (l.119, l.120). No detail prints nothing (LC-N1).
 // A head is the code's own only for the job and the outcome that write it (LC-F1b): a job's failure is mostly a raw
-// message (tick/index.ts l.66, daily/index.ts l.67, stats_deno.ts l.31, relay_deno.ts l.57), and a message can begin with
-// any head's words. So each head names its writers: the relay's (job "relay", relay_deno.ts l.118, l.130; "dry: …" never
+// message (tick/index.ts l.66, daily/index.ts l.67, stats_deno.ts l.31, relay_deno.ts l.61), and a message can begin with
+// any head's words. So each head names its writers: the relay's (job "relay", relay_deno.ts l.123, l.136; "dry: …" never
 // reaches job_runs), the minute job's ("tick", tick/index.ts l.40, l.51, l.61, all ok), the daily jobs' stand-down (the
 // relay's jobs under "daily:", daily/index.ts l.39), the list jobs' ("‹list›: …" when ok, "spark|quotes: Yahoo answered
 // 429 (n)" when failed: istats.ts, yahoo.ts tallyFailure; run as daily:stats|flow|mflow, relay:‹job›:‹list›,

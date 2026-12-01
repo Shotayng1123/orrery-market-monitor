@@ -17,6 +17,8 @@ import { cellBp } from "./Market";
 import { ClosedNow } from "../components/ClosedNow";
 import { closedWords, decode, lastOf, sourcesOf, useWatchMarkets, WINDOWS, WL_ALERTS_EMPTY, type Feed, type WatchRow } from "./Watchlist";
 import { NAV_WAIT } from "../lib/nav";
+import { RowLimit } from "../components/LimitChip";
+import { useLimitChip } from "../lib/limit";
 
 /** WATCHLIST for a phone (preview, lib/phone.ts; Shota, 17 Nov 2026): the user's own names as lines with one
  *  change (the period is picked at the top), then their results dates, alerts, headlines and research mentions.
@@ -38,6 +40,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   const box = useAddBox(w.has);
   const rows = list.data?.rows ?? [], src = sourcesOf(rows);
   const market = useWatchMarkets(tick);   // each name's market, for the line of those that are shut and a row's tooltip
+  const limOn = useLimitChip();   // the limit chip (slice L-3c; behind its switch, lib/limit.ts): under the price
   const alerts = feed.data?.alerts ?? [], news = feed.data?.news ?? [], research = feed.data?.research ?? [];
   // each name's next results under the day bar of its own market's day, no time of day (A-30)
   const ahead = byResultsDay(rows.filter((r) => resultsAhead(r.earningsAt)), (r) => r.earningsAt, (r) => r.symbol);
@@ -69,13 +72,14 @@ export function WatchlistPhone({ tick }: { tick: number }) {
         {rows.length > 0 && <ClosedNow id="wl-opens" rows={rows.map(market)} phone />}
         <div className="mp-card">
           {rows.length ? rows.map((r) => {
-            const a = asOfOf(r.asOf, r.asOfKind), c = change(r, k);
+            const a = asOfOf(r.asOf, r.asOfKind), c = change(r, k), lim = limOn ? r.lim ?? null : null;
             return (
-              <div className="mp-row tap starred" key={r.symbol} role="button" tabIndex={0} title={`${r.name} (${r.symbol}) · ${asOfTitle(a, r.source)}${closedWords(market(r))}`} onClick={() => openAsset(r.symbol)}>
+              <div className={`mp-row tap starred${lim ? " lim" : ""}`} key={r.symbol} role="button" tabIndex={0} title={`${r.name} (${r.symbol}) · ${asOfTitle(a, r.source)}${closedWords(market(r))}`} onClick={() => openAsset(r.symbol)}>
                 <Star symbol={r.symbol} name={r.name} />
                 <span className="mp-nm"><span className="n">{r.name}</span><span className="mp-st one">{r.symbol} · <span className="nb">{asOfLine(a)}</span></span></span>
                 <span className="mp-px">{lastOf(r)}</span>
                 <Move v={c.v} cls={c.cls} w={KEYS.find((x) => x.value === k)?.label}>{c.text}</Move>
+                {lim && <RowLimit lim={lim} form="phone" />}
               </div>
             );
           }) : <Empty title={w.ready && list.data ? "Your watchlist is empty" : "Loading your watchlist"}>{list.error ?? (w.ready && list.data ? "Press the star beside a name on its page, in the screener or in the results calendar, or type part of a name or of a symbol above and choose from the list." : "")}</Empty>}

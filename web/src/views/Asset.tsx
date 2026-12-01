@@ -14,9 +14,10 @@ import type { TableRow } from "../lib/types";
 import { pageLive } from "../lib/opens";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
+import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_CREDITED_ON_STOCK, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
-import { LimitChip, useStockLimit } from "../components/LimitChip";
+import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
+import { limitsLine } from "../lib/limit";
 import { usePhone } from "../lib/phone";
 import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveParts, moveRule, noDocWhy, periodDoc, siteOf, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
 import { fmtResultsDate, resultsTip, resultsWords } from "../lib/results";
@@ -39,15 +40,16 @@ export const chartRow = (d: StockPage): TableRow => { const market = stockMarket
  *  names them (WD-6 of the final review of pull request #50: the line credited Yahoo Finance alone). None for a
  *  membership from another list. */
 export function membersCredit(indices: string[]): string | undefined {
-  const named = indices.map((x) => MEMBERS_SOURCE[x]?.full).filter((x): x is string => !!x);
+  const named = indices.filter((x) => MEMBERS_CREDITED_ON_STOCK.includes(x)).map((x) => MEMBERS_SOURCE[x]?.full).filter((x): x is string => !!x);
   return named.length ? `${named.join(" ")} Used for ${PERSONAL_USE} (Help: Data sources · ${PERSONAL_USE}).` : undefined;
 }
 /** The same credit drawn after the memberships, by publisher, "NK225, TOPIX (Nikkei, JPX · personal use)": a tooltip is
  *  read on hover only, and on a touch screen not at all, where the line read as Yahoo Finance's (WD-6, the check of fix
  *  part 3). "personal use" opens Help's paragraph, as on every line that names those files. Nothing for a membership
- *  from another list (the S&P 500's and the Nasdaq-100's are not theirs). */
+ *  from another list (the S&P 500's and the Nasdaq-100's are not theirs): MEMBERS_SOURCE names every list's publisher
+ *  since IDX-1a-2, and only MEMBERS_CREDITED_ON_STOCK's are credited here, as before. */
 export function MembersBy({ indices, part = false }: { indices: string[]; part?: boolean /* a part of a line that breaks only between its parts (StockLine) */ }) {
-  const who = indices.map((x) => MEMBERS_SOURCE[x]?.short.replace(/^members: /, "")).filter((x): x is string => !!x);
+  const who = indices.filter((x) => MEMBERS_CREDITED_ON_STOCK.includes(x)).map((x) => MEMBERS_SOURCE[x]?.short.replace(/^members: /, "")).filter((x): x is string => !!x);
   return who.length ? <span id="st-members-by" className={part ? "sp" : undefined} data-credit={part ? "" : undefined} title={membersCredit(indices)}> ({who.join(", ")} · <PersonalUse />)</span> : null;
 }
 /** A stock's line on its chart's head: the star, the symbol, the exchange, the sector and the industry, the index
@@ -140,12 +142,13 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const [even, setEven] = useState(false);   // the two columns end together: NEWS says so once it has fitted (StockNews `fit`)
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));   // the figures every five minutes; the chart refreshes each minute
   // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts), on a computer.
-  // The classic phone layout, which draws this page on a phone's screen, shows none and asks for nothing of it: it is
-  // the live site's page there whatever the switch. Its head has no line for the chip that the chart or the first view
-  // does not pay for (check/L3/verify-ship.md S-2, verify-ship2.md S2-1 and S2-2; BRIEF rule 16, a second B): the chip
-  // returns there as a slice of its own
+  // The classic phone layout, which draws this page on a phone's screen, shows none and asks for nothing of it. Its head
+  // has no line for the chip that the chart or the first view does not pay for (check/L3/verify-ship.md S-2,
+  // verify-ship2.md S2-1 and S2-2; BRIEF rule 16, a second B): the chip returns there as a slice of its own. KEY DATA's
+  // Daily limits line (slice L-3b, the same switch) is drawn there as on a computer, with JPX's credit on it and a tap
+  // for the whole line, as a phone has no tooltip
   const phone = usePhone();
-  const lm = useStockLimit(!phone && a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
+  const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick, !phone);
   if (a.error === "unknown action") return <AssetViewLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   if (!symbol) return <Panel no="01" title="ASSET" span={12}><Empty title="No symbol">Use the search box at the top right.</Empty></Panel>;
@@ -170,6 +173,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const sections: Array<ScreenSection<StockScreen>> = [{ k: "key", label: "Key data", screen: "overview" }, { k: "perf", label: "Performance", screen: "overview" }, ...(feed ? [{ k: "news", label: "News", screen: "news" as const }] : []), ...(d.moves.eligible ? [{ k: "moves", label: "Big moves", screen: "news" as const }] : []), { k: "short", label: "Short interest", screen: "news" }, { k: "fin", label: "Financials", screen: "fin" }];
   const term = termMode(), scr: StockScreen = screensOf(sections).includes(screen) ? screen : "overview";
   const on = (k: string) => !term || (k === "chart" ? "overview" : sections.find((x) => x.k === k)?.screen) === scr;
+  const lx = lm.limits ? limitsLine(lm.limits, d.asOf) : null;   // KEY DATA's daily limits (slice L-3b): of the print's session, named where it is not today; the value, under the label the base or why not, the tooltip
   return (
     <>
       <div className="c12"><PeriodBar periods={ASSET_PERIODS} period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} extra={term ? <ScreenChips sections={sections} screen={scr} onScreen={setScreen} /> : undefined} /></div>
@@ -246,6 +250,9 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
               <KV k={NEXT_RESULTS} title={d.earningsAt ? resultsTip(d.symbol, d.earningsEst) : undefined}>{d.earningsAt ? <><span className="vl1" id="st-results">{fmtResultsDate(d.earningsAt, d.symbol)}</span><small className="vl2" id="st-results-src">{resultsWords(d.earningsEst, d.symbol)}</small></> : "–"}</KV>
               {prof && <KV k="Fiscal year end · standard" title={`From the 有価証券報告書 for ${prof.label} (EDINET DB)`}>{prof.month} · {prof.std}</KV>}
               {prof && <KV k="Annual report" title={prof.doc?.tip ?? prof.none}>{prof.doc ? <a href={prof.doc.href} target="_blank" rel="noreferrer" id="st-yuho">有報 {prof.label} ↗</a> : `有報 ${prof.label}`}</KV>}
+              {/* the daily limits last (slices L-3, L-3b): below every row of live, so that none leaves the first view for them (at
+                  text M at 1,280 x 720 and at the one-screen floor a row after "Day's range" pushed out rows live shows) */}
+              {lx && <KV k={<LimitsLabel x={lx} tap={phone}>{lx.label}</LimitsLabel>} title={lx.tip}><span id="st-limits">{lx.value.replace(" JPY", "\u00a0JPY")}</span></KV>}
             </tbody></table>
             </div>
           </Panel>}
