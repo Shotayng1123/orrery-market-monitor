@@ -23,20 +23,80 @@ export const ONLY_YOU_TIP = "Visible to your account only";
 // Every source line that names a JPX, Nikkei, JSF or fund issuer's file ends with these two words; Help's "Data
 // sources" and the README carry the paragraph, word for word (sim/readme.test.ts compares the README with it).
 export const PERSONAL_USE = "personal use";
-export const PERSONAL_USE_TEXT = "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used.";
+// Nasdaq's list of the Nasdaq 100's members on the same basis (the owner's decision of 24 Nov 2026; the designer's §2.1 of
+// the review of the index pages' work order): "credited on EQUITIES" until a US stock's line credits it too (IDX-1c).
+export const PERSONAL_USE_TEXT = "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used. Nasdaq's list of the Nasdaq 100's members is read on the same basis, by the owner's decision of 24 Nov 2026, and credited on EQUITIES.";
 /** The publishers whose files carry "personal use" where a line names them in passing (LV-4 of round 3b: JPX's
  *  holiday calendar): "JPX's calendar (personal use)". */
 export const PERSONAL_USE_PUBLISHERS: ReadonlySet<string> = new Set(["JPX", "Nikkei", "JSF"]);
 /** What is read today, said beside the paragraph so that it claims no file the Monitor does not read. */
-export const PERSONAL_USE_READ = "Read today: JPX's list of TSE-listed issues (TOPIX's members and their sectors), its short-selling ratio, short-position reports and margin balances, and Tokyo's holidays from its calendar; Nikkei's file of the Nikkei 225's members and weights. No JSF or fund issuer's file is read yet.";
+export const PERSONAL_USE_READ = "Read today: JPX's list of TSE-listed issues (TOPIX's members and their sectors), its short-selling ratio, short-position reports and margin balances, and Tokyo's holidays from its calendar; Nikkei's file of the Nikkei 225's members and weights; Nasdaq's list of the Nasdaq 100's members. No JSF or fund issuer's file is read yet.";
 /** What the owner's answer of 21 Nov 2026 rules out: named so that no screen is read as using them. */
 export const NOT_USED_TEXT = "Not used, by the owner's decision of 21 Nov 2026: JPX's TOPIX weight file, its lending-fee file (品貸料), its margin balances by name, Osaka's settlement and volume pages and its results-date workbook (決算発表予定日); Nomura's holdings files; Cboe's VIX-family files.";
-/** The file behind an index's member list where it is JPX's or Nikkei's: the line a computer shows, the line a phone
- *  shows, and the publisher and file in full for the phone's card. Other lists (Wikipedia's, Nasdaq's) are not theirs. */
-export const MEMBERS_SOURCE: Record<string, { line: string; short: string; full: string }> = {
-  TOPIX: { line: "members: JPX, list of TSE-listed issues (東証上場銘柄一覧)", short: "members: JPX", full: "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧)." },
-  NK225: { line: "members and weights: Nikkei Inc., Nikkei 225 weights file", short: "members: Nikkei", full: "The Nikkei 225's members and weights: Nikkei Inc., its weights file." },
+/** Who published each list's members, as SCREENER's source line names them on every EQUITIES page (D-I1 of the
+ *  designer's review of the index pages' work order, §2.4; IDX-1a-2, 1 Dec 2026). `line` is the computer's line before
+ *  its date, `tail` what follows the date (Wikipedia's lists are not the index publisher's), `dated` how the date reads:
+ *  "read ‹d›" where the list is dated by the day it is read, "of ‹d›" where the file carries its own date, none where
+ *  the line also names figures the date is not theirs (null: the Nikkei 225's "members and weights", whose weights the
+ *  page draws from the statistics job's copy, built at another read than the list's date names: B-1 of the check of
+ *  IDX-1a-2; the line keeps live's words, with no date, until the answer gives the weights' own date)
+ *  (supabase/functions/_shared/constituents.ts). `short` is the phone's line and the start of every short form,
+ *  "members: ‹publisher›". `personal`: the line ends "· personal use" (JPX and Nikkei, the owner's P4 of 20 Nov 2026;
+ *  Nasdaq's lists, 24 Nov 2026), never on Wikipedia's or China Securities Index's. `full`: the phone card's sentence where
+ *  it is not the line itself (the Tokyo lists', as before). */
+export interface MembersSource { line: string; tail: string; dated: "read" | "of" | null; short: string; personal: boolean; full?: string }
+const NOT_THE_PUBLISHERS = " (not the index publisher's)";
+export const MEMBERS_SOURCE: Record<string, MembersSource> = {
+  TOPIX: { line: "members: JPX, list of TSE-listed issues (東証上場銘柄一覧)", tail: "", dated: "of", short: "members: JPX", personal: true, full: "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧)." },
+  NK225: { line: "members and weights: Nikkei Inc., Nikkei 225 weights file", tail: "", dated: null, short: "members: Nikkei", personal: true, full: "The Nikkei 225's members and weights: Nikkei Inc., its weights file." },
+  SP500: { line: "members: Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Wikipedia", personal: false },
+  NDX: { line: "members: Nasdaq's Nasdaq 100 list", tail: "", dated: "read", short: "members: Nasdaq", personal: true },
+  KOSPI200: { line: "members: Korean Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Korean Wikipedia", personal: false },
+  HSI: { line: "members: Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Wikipedia", personal: false },
+  SSE180: { line: "members: China Securities Index's file", tail: "", dated: "of", short: "members: China Securities Index", personal: false },
 };
+/** The lists whose publishers a stock's line credits after its memberships (Asset.tsx, MembersBy; WD-6 of the final
+ *  review of pull request #50): the Tokyo lists' files. A US stock's Nasdaq 100 credit is IDX-1c's, after this. */
+export const MEMBERS_CREDITED_ON_STOCK: readonly string[] = ["NK225", "TOPIX"];
+/** A list's members line with its date ("24 Nov 2026", as `index_stats`' `members.asOf` gives it; a server from before
+ *  IDX-1a-1 gives none, and the line then claims no date): "members: Wikipedia's list, read 24 Nov 2026 (not the index
+ *  publisher's)". Without "· personal use", which the page draws as a control of its own. */
+export function membersLine(idx: string, d: string | null): string {
+  const m = MEMBERS_SOURCE[idx];
+  return m ? `${m.line}${d && m.dated ? (m.dated === "read" ? `, read ${d}` : ` of ${d}`) : ""}${m.tail}` : "";
+}
+/** Every short form's part: the publisher and the date as a cell writes it ("members: Wikipedia, 24 Nov"); the
+ *  publisher alone where the line claims no date (`dated` null). */
+export const membersShort = (idx: string, dm: string | null): string => (MEMBERS_SOURCE[idx] ? `${MEMBERS_SOURCE[idx].short}${dm && MEMBERS_SOURCE[idx].dated ? `, ${dm}` : ""}` : "");
+/** The phone card's first sentence: the publisher, the list and its date (the line itself, or the Tokyo lists' sentence
+ *  with its date; none where the line claims none). */
+export function membersCard(idx: string, d: string | null): string {
+  const m = MEMBERS_SOURCE[idx];
+  return !m ? "" : m.full ? (d && m.dated ? m.full.replace(/\.$/, ` of ${d}.`) : m.full) : membersLine(idx, d);
+}
+/** SECTOR PERFORMANCE's tooltip, by list (the designer's §2.2; F-1, D-R11): what the sectors are and what weights their
+ *  moves. No date: the weights drawn are the statistics job's copy (`constituent_stats.weight`), and the answer gives
+ *  no date for it; the list's date (`members.asOf`) names a later read on most hours of a weekday (B-1 of the check of
+ *  IDX-1a-2). They take a date again once the answer carries the one the copy was built from. */
+export function sectorsTip(idx: string): string {
+  if (idx === "SP500") return "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance).";
+  if (idx === "NDX") return "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list.";
+  if (idx === "NK225") return "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by Nikkei's published weights.";
+  return "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance).";
+}
+/** The tooltip of the weight column's head ("Wt %"), where a list has weights: Nikkei's own, or each sector's share of
+ *  the caps in Nasdaq's list (not the Nasdaq 100's own weights; the head keeps "Wt %" until the owner answers Q2). No
+ *  date, as `sectorsTip` (B-1 of the check of IDX-1a-2). */
+export function weightTip(idx: string): string | undefined {
+  if (idx === "NDX") return "Each sector's share of the market caps in Nasdaq's list; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.";
+  if (idx === "NK225") return "Nikkei's published weights, Nikkei 225 weights file";
+  return undefined;
+}
+/** "Mkt cap %"'s tooltip: `t` the time of the quotes the caps come from. */
+export const mcapShareTip = (t: string | null): string => `Each sector's share of the members' market caps from Yahoo Finance's quotes${t ? ` of ${t}` : ""}`;
+/** SCREENER's "Mkt cap" head (W-12, the designer's ruling of 1 Dec 2026): which currency Yahoo's cap is in has not been
+ *  established, so the column has no unit, and the unit SCREENER's line gives turnover and net flow is not its. */
+export const MKT_CAP_TIP = "Yahoo Finance's market cap. Its currency is not known here, so this column shows no unit.";
 /** SHORT INTEREST's JPX files in full, for the phone's card. */
 export const JPX_SHORT_FILES = "JPX: the short-selling ratio (空売り集計), the short-position reports (空売り残高報告) and the margin balances (信用取引現在高).";
 export const JPX_REPORTS_FILE = "JPX: the short-position reports (空売り残高報告) of holders of 0.5% and more.";

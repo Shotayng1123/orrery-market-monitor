@@ -12,10 +12,10 @@ import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { DRIVERS, JPX_SHORT_FILES, MEMBERS_SOURCE, MKT_CAP, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
+import { DRIVERS, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
-import { CCY, HeatMap, INDICES, JpShortPanel, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
+import { CCY, HeatMap, INDICES, JpShortPanel, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
 import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
@@ -173,6 +173,8 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const sk = SECTOR_KEY[period], sLabel = sk === "pct12m" ? "12M" : period;
   // while the market is open the 1D figures are today's moves so far (Shota, 19 Nov 2026: the S&P 500 was open and
   // the movers were still the day before's)
+  // the sticky head keeps the list's id ("SP500 names") while the owner's Q1 is open (the designer's ruling of 1 Dec
+  // 2026: names there make the head one line taller on some pages); every other head, line and tooltip names the list
   const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{s.idx} names · 1D at {fmtStamp(s.live.asOf)}</> : `${s.idx} names · closes of ${fmtDate(s.asOf)}`) : "";
   return (
     <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
@@ -219,7 +221,9 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
         </> : noStats}
       </Section>
       <Section title="Heat map" aux="colour = 1D %" card={false}>{s ? <div className="mp-card hmap"><HeatMap s={s} rows={merged} height={470} /></div> : noStats}</Section>
-      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={MEMBERS_SOURCE[ix.stats].full} /> : undefined} card={false}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Section>
+      {/* who published the members, on every list (D-I1): "members: ‹publisher›" with no date, the card with the list and
+          its date; "· personal use" and the owner's paragraph only where the owner gave them (D-R3, D-R19) */}
+      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={membersCard(ix.stats, membersDate(s).d)} personal={MEMBERS_SOURCE[ix.stats].personal} /> : undefined} card={false}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Section>
     </Screen>
   );
 }

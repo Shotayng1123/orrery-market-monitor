@@ -10,6 +10,8 @@
 //   om_mock_stale = "1", om_mock_live = "1"   a stopped price feed; EQUITIES while its market is open (below)
 //   om_mock_flow = JSON {quoteAt?, mfAt?, mfD?}   EQUITIES' flow stamps as given (a weekend's dated turnover time, a
 //                                     net flow from another pull); without it, the page's clock
+//   om_mock_members = "0"             EQUITIES' lists as a server from before IDX-1a-1 sends them: no `members` (no
+//                                     count, no date); without it, each list held six days before the page's clock
 //   om_mock_now = an ISO time         the page's clock starts there (lib/mockclock.ts) and the market rows follow the
 //                                     session table at that moment: a closed market, a midday break, a holiday
 //   om_mock_now = "now"               the machine's clock, with the market rows following the session table all the
@@ -624,11 +626,19 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const avg = (xs: typeof rows, k: "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m") => xs.reduce((a, x) => a + x[k], 0) / xs.length;
       const sum = (xs: typeof rows, k: "mcap" | "turnover" | "adv_turnover" | "mf_net" | "mf_up" | "mf_down") => xs.reduce((a, x) => a + x[k], 0);
       const totT = sum(rows, "turnover"), totM = sum(rows, "mcap");
+      // the Nasdaq 100's weight is each member's share of the caps in Nasdaq's list (constituents.ts), as the server keeps
+      // it: here a share of the mock's caps, so that NASDAQ COMP draws its weight column (the designer's D-R14)
+      if (idx === "NDX") for (const x of rows) x.weight = (x.mcap / totM) * 100;
+      const noMembers = (() => { try { return localStorage.getItem("om_mock_members") === "0"; } catch { return false; } })();
       // `om_mock_live` = "1" in the browser's storage: the list as the server sends it while its market is open
       const liveNow = (() => { try { return localStorage.getItem("om_mock_live") === "1"; } catch { return false; } })();
+      // one clock read for the turnover and the net flow, which the server writes from the same pull (mf_at = quote_at): two
+      // reads a millisecond apart made the net flow look like another pull's, and source-lines-min drew its date (1 Dec 2026)
+      const pulled = new Date().toISOString();
       const flowAt = ((): { quoteAt?: string; mfAt?: string; mfD?: string } => { try { const v: unknown = JSON.parse(localStorage.getItem("om_mock_flow") ?? "null"); return v && typeof v === "object" ? v : {}; } catch { return {}; } })();
-      return { idx, asOf: new Date(Date.now() - (liveNow ? 86400e3 : 0)).toISOString().slice(0, 10), live: liveNow ? { asOf: new Date(Date.now() - 7 * 60e3).toISOString(), n } : null, quoteAt: flowAt.quoteAt ?? new Date().toISOString(), mfAt: flowAt.mfAt ?? flowAt.quoteAt ?? new Date().toISOString(), mfD: flowAt.mfD ?? new Date().toISOString().slice(0, 10), rows, breadth: { n, adv: rows.filter((x) => x.pct1d > 0).length, dec: rows.filter((x) => x.pct1d < 0).length, above50: rows.filter((x) => x.close > x.dma50).length, above200: rows.filter((x) => x.close > x.dma200).length, newHi: 7, newLo: 12, over2: rows.filter((x) => x.pct1d >= 2).length, under2: rows.filter((x) => x.pct1d <= -2).length },
-        sectors: [...by.entries()].map(([sector, xs]) => ({ sector, n: xs.length, weight: idx === "NK225" ? xs.reduce((a, x) => a + (x.weight ?? 0), 0) : null, pct1d: avg(xs, "pct1d"), pct1w: avg(xs, "pct1w"), pct1m: avg(xs, "pct1m"), pct3m: avg(xs, "pct3m"), pct12m: avg(xs, "pct12m"), above200: xs.filter((x) => x.close > x.dma200).length, mcapShare: (sum(xs, "mcap") / totM) * 100, turnover: sum(xs, "turnover"), turnoverShare: (sum(xs, "turnover") / totT) * 100, flow: sum(xs, "turnover") / sum(xs, "adv_turnover"), mfNet: sum(xs, "mf_net"), mfUp: sum(xs, "mf_up"), mfDown: sum(xs, "mf_down") })).sort((a, b) => b.pct1d - a.pct1d),
+      return { idx, asOf: new Date(Date.now() - (liveNow ? 86400e3 : 0)).toISOString().slice(0, 10), live: liveNow ? { asOf: new Date(Date.now() - 7 * 60e3).toISOString(), n } : null, quoteAt: flowAt.quoteAt ?? pulled, mfAt: flowAt.mfAt ?? flowAt.quoteAt ?? pulled, mfD: flowAt.mfD ?? new Date().toISOString().slice(0, 10), rows, breadth: { n, adv: rows.filter((x) => x.pct1d > 0).length, dec: rows.filter((x) => x.pct1d < 0).length, above50: rows.filter((x) => x.close > x.dma50).length, above200: rows.filter((x) => x.close > x.dma200).length, newHi: 7, newLo: 12, over2: rows.filter((x) => x.pct1d >= 2).length, under2: rows.filter((x) => x.pct1d <= -2).length },
+        ...(noMembers ? {} : { members: { n, asOf: new Date(Date.now() - 6 * 86400e3).toISOString().slice(0, 10) } }),
+        sectors: [...by.entries()].map(([sector, xs]) => ({ sector, n: xs.length, weight: idx === "NK225" || idx === "NDX" ? xs.reduce((a, x) => a + (x.weight ?? 0), 0) : null, pct1d: avg(xs, "pct1d"), pct1w: avg(xs, "pct1w"), pct1m: avg(xs, "pct1m"), pct3m: avg(xs, "pct3m"), pct12m: avg(xs, "pct12m"), above200: xs.filter((x) => x.close > x.dma200).length, mcapShare: (sum(xs, "mcap") / totM) * 100, turnover: sum(xs, "turnover"), turnoverShare: (sum(xs, "turnover") / totT) * 100, flow: sum(xs, "turnover") / sum(xs, "adv_turnover"), mfNet: sum(xs, "mf_net"), mfUp: sum(xs, "mf_up"), mfDown: sum(xs, "mf_down") })).sort((a, b) => b.pct1d - a.pct1d),
         movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts: idx === "NK225" ? null : { d: new Date().toISOString().slice(0, 10), avgRatio: 0.47, history: Array.from({ length: 240 }, (_, i) => ({ d: new Date(Date.now() - (240 - i) * 86400e3).toISOString().slice(0, 10), v: 0.42 + r() * 0.1 })), top: [...rows].sort((a, b) => (b.shortRatio ?? 0) - (a.shortRatio ?? 0)).slice(0, 15).map((x) => ({ symbol: x.symbol, name: x.name, ratio: x.shortRatio ?? 0 })) } };
     }
     case "search": {   // a part of a symbol or of a name, whatever its case; nothing for nothing typed (as the server)

@@ -80,6 +80,10 @@ import type { BookFull as PfBook, PfStore, StartId as PfStart } from "../supabas
 import { StoreRefusal } from "../supabase/functions/_shared/pf/types.ts";
 import { opensAtTop as pfOpensAtTop, portfolioPage } from "../web/src/lib/pagetop.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE, PERSONAL_USE_READ, PERSONAL_USE_TEXT, PORTFOLIO as PORTFOLIO_WORD } from "../web/src/lib/labels.ts";
+// the members lines and the weights' words of IDX-1a-2 (1 Dec 2026), read through the module so that a missing one fails
+// its own check and not the whole file
+import * as eqWords from "../web/src/lib/labels.ts";
+import { INDICES as EQ_INDICES } from "../web/src/lib/indices.ts";
 import * as pl from "../supabase/functions/_shared/rules/pricelimit.ts";
 import * as lr from "../supabase/functions/_shared/rules/limitrow.ts";
 import { readFileSync, readdirSync, statSync as fileStat } from "node:fs";
@@ -2379,8 +2383,60 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       && opensAtTop({ view: "market", sub: "" }, { view: "asset", sub: "NVDA" }) && !opensAtTop({ view: "market", sub: "" }, { view: "news", sub: "" }));
     // the "personal use" paragraph as README.md's "Data sources" holds it, and the two switches as both READMEs name them,
     // are held by sim/readme.test.ts since the check of fix part 4 (23 Nov 2026): no sentence of a README stops a deploy
-    ck(`"personal use" (the owner's decision P4): the paragraph's words ("${PERSONAL_USE_TEXT.slice(0, 60)}…") and the publishers it credits, what is read today beside it, and the tab's word "${PORTFOLIO_WORD}"`, PERSONAL_USE === "personal use" && PERSONAL_USE_TEXT === "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used."
-      && /^Read today: /.test(PERSONAL_USE_READ) && Object.keys(MEMBERS_SOURCE).sort().join() === "NK225,TOPIX" && /^members: JPX, /.test(MEMBERS_SOURCE.TOPIX.line) && /Nikkei Inc\./.test(MEMBERS_SOURCE.NK225.line) && PORTFOLIO_WORD === "Portfolio");
+    // IDX-1a-2 (1 Dec 2026): the paragraph names Nasdaq's list of the Nasdaq 100's members, "credited on EQUITIES" until a
+    // US stock's line credits it too (the designer's §2.1 and D-R13 of the review of the index pages' work order)
+    ck(`"personal use" (the owner's decision P4, and Nasdaq's list by the owner's decision of 24 Nov 2026): the paragraph's words ("${PERSONAL_USE_TEXT.slice(0, 60)}…") and the publishers it credits, what is read today beside it, and the tab's word "${PORTFOLIO_WORD}"`, PERSONAL_USE === "personal use" && PERSONAL_USE_TEXT === "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used. Nasdaq's list of the Nasdaq 100's members is read on the same basis, by the owner's decision of 24 Nov 2026, and credited on EQUITIES."
+      && PERSONAL_USE_READ === "Read today: JPX's list of TSE-listed issues (TOPIX's members and their sectors), its short-selling ratio, short-position reports and margin balances, and Tokyo's holidays from its calendar; Nikkei's file of the Nikkei 225's members and weights; Nasdaq's list of the Nasdaq 100's members. No JSF or fund issuer's file is read yet." && PORTFOLIO_WORD === "Portfolio", { text: PERSONAL_USE_TEXT, read: PERSONAL_USE_READ });
+    // D-I1 (IDX-1a-2): every list names who published its members, with its date where the server gives one, in the
+    // designer's words (§2.4 of the review; "Nasdaq's Nasdaq 100 list" is C's, §6.2 b of the work order); "personal use"
+    // exactly where the owner gave it (JPX and Nikkei, 20 Nov; Nasdaq's lists, 24 Nov), never on Wikipedia's or China
+    // Securities Index's (D-R3); a stock's line credits the Tokyo lists' publishers alone, as before (D-R18)
+    {
+      const ms = MEMBERS_SOURCE as Record<string, { line: string; short: string; personal?: boolean; full?: string }>;
+      const line = eqWords.membersLine as ((i: string, d: string | null) => string) | undefined, short = eqWords.membersShort as ((i: string, d: string | null) => string) | undefined, card = eqWords.membersCard as ((i: string, d: string | null) => string) | undefined;
+      const WANT: Record<string, [string, string, string, string]> = {   // long dated, short dated, long undated, short undated
+        SP500: ["members: Wikipedia's list, read 24 Nov 2026 (not the index publisher's)", "members: Wikipedia, 24 Nov", "members: Wikipedia's list (not the index publisher's)", "members: Wikipedia"],
+        NDX: ["members: Nasdaq's Nasdaq 100 list, read 24 Nov 2026", "members: Nasdaq, 24 Nov", "members: Nasdaq's Nasdaq 100 list", "members: Nasdaq"],
+        KOSPI200: ["members: Korean Wikipedia's list, read 24 Nov 2026 (not the index publisher's)", "members: Korean Wikipedia, 24 Nov", "members: Korean Wikipedia's list (not the index publisher's)", "members: Korean Wikipedia"],
+        HSI: ["members: Wikipedia's list, read 24 Nov 2026 (not the index publisher's)", "members: Wikipedia, 24 Nov", "members: Wikipedia's list (not the index publisher's)", "members: Wikipedia"],
+        SSE180: ["members: China Securities Index's file of 24 Nov 2026", "members: China Securities Index, 24 Nov", "members: China Securities Index's file", "members: China Securities Index"],
+        TOPIX: ["members: JPX, list of TSE-listed issues (東証上場銘柄一覧) of 24 Nov 2026", "members: JPX, 24 Nov", "members: JPX, list of TSE-listed issues (東証上場銘柄一覧)", "members: JPX"],
+        // the Nikkei 225's line names its weights too, whose date the answer does not give: no date, as live (B-1 of the check)
+        NK225: ["members and weights: Nikkei Inc., Nikkei 225 weights file", "members: Nikkei", "members and weights: Nikkei Inc., Nikkei 225 weights file", "members: Nikkei"],
+      };
+      const got = Object.fromEntries(Object.keys(WANT).map((k) => [k, line && short ? [line(k, "24 Nov 2026"), short(k, "24 Nov"), line(k, null), short(k, null)] : null]));
+      const off = Object.keys(WANT).filter((k) => JSON.stringify(got[k]) !== JSON.stringify(WANT[k]));
+      const personal = Object.keys(ms).filter((k) => ms[k].personal === true).sort().join();
+      const cards = card ? Object.keys(WANT).map((k) => card(k, "24 Nov 2026")) : [];
+      ck(`D-I1: SCREENER's members line on all seven lists names its publisher and date, the Nikkei 225's no date (${Object.keys(WANT).length - off.length} of ${Object.keys(WANT).length} in the designer's words, dated and undated, long and short); "personal use" on ${personal || "none"} only; no line or card writes "personal use" itself; a phone's card holds the publisher, the list and its date ("${cards[0] ?? "–"}")`,
+        Object.keys(ms).sort().join() === "HSI,KOSPI200,NDX,NK225,SP500,SSE180,TOPIX" && off.length === 0 && personal === "NDX,NK225,TOPIX" && cards.length === 7 && cards.every((c, i) => (Object.keys(WANT)[i] === "NK225" ? !/24 Nov/.test(c) : /24 Nov 2026/.test(c)) && !/personal use/.test(c)) && Object.values(got).every((g) => !!g && g.every((x) => !/personal use/.test(x)))
+          && card?.("TOPIX", "24 Nov 2026") === "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧) of 24 Nov 2026." && card?.("NK225", null) === "The Nikkei 225's members and weights: Nikkei Inc., its weights file." && card?.("NK225", "24 Nov 2026") === "The Nikkei 225's members and weights: Nikkei Inc., its weights file." && card?.("SP500", "24 Nov 2026") === WANT.SP500[0],
+        { off: off.map((k) => [k, got[k]]), personal, cards });
+      const credited = (eqWords as Record<string, unknown>).MEMBERS_CREDITED_ON_STOCK as readonly string[] | undefined;
+      ck(`D-R18: a stock's line credits only the Tokyo lists' publishers, as before (${credited?.join(", ") ?? "no such list"}), whose card sentences are as before`, JSON.stringify(credited) === JSON.stringify(["NK225", "TOPIX"]) && ms.TOPIX.full === "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧)." && ms.NK225.full === "The Nikkei 225's members and weights: Nikkei Inc., its weights file." && ms.TOPIX.short === "members: JPX" && ms.NK225.short === "members: Nikkei", credited);
+      // D-I2, D-R11, F-1, W-12: the stand-in notes name no count the Monitor does not read; each weight is named for what
+      // it is (the designer's §2.2 and §2.3, and the ruling of 1 Dec 2026 on W-12 and on Q2's hold: "Wt %" stays)
+      const notes = Object.fromEntries(EQ_INDICES.filter((i) => i.statsNote).map((i) => [i.id, i.statsNote as string]));
+      const st = eqWords.sectorsTip as ((i: string) => string) | undefined, wt = eqWords.weightTip as ((i: string) => string | undefined) | undefined, mt = eqWords.mcapShareTip as ((t: string | null) => string) | undefined;
+      ck(`D-I2: the STAND-IN notes say "whose count is not read here" (${Object.keys(notes).join(", ")}), with no "~3,000"-like count and no list id`, JSON.stringify(notes) === JSON.stringify({ ixic: "The Nasdaq 100's members stand in for the Nasdaq Composite's, whose count is not read here.", kospi: "The KOSPI 200's members stand in for the KOSPI's, whose count is not read here.", sse: "The SSE 180's members stand in for the Shanghai Composite's, whose count is not read here." }) && Object.values(notes).every((t) => !/~\d,\d{3}/.test(t) && !/(?<![\^\w])(SP500|NK225|NDX|KOSPI200|HSI|SSE180)\b/.test(t)), notes);
+      ck("F-1, D-R11, W-12: SECTOR PERFORMANCE's tooltip by list, the weight heads' tooltips (NASDAQ COMP's \"Wt %\" is a share of the caps in Nasdaq's list; NIKKEI 225's Nikkei's own), \"Mkt cap %\"'s and SCREENER's \"Mkt cap\" in the designer's words",
+        !!st && !!wt && !!mt && st("SP500") === "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance)." && st("NDX") === "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list."
+          && st("NK225") === "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by Nikkei's published weights." && ["TOPIX", "KOSPI200", "HSI", "SSE180"].every((k) => st(k) === "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance).")
+          && wt("NDX") === "Each sector's share of the market caps in Nasdaq's list; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read." && wt("NK225") === "Nikkei's published weights, Nikkei 225 weights file" && wt("SP500") === undefined
+          && mt("24 Nov 10:12 SGT") === "Each sector's share of the members' market caps from Yahoo Finance's quotes of 24 Nov 10:12 SGT" && eqWords.MKT_CAP_TIP === "Yahoo Finance's market cap. Its currency is not known here, so this column shows no unit."
+          && [st, wt].every((f) => !["SP500", "NDX", "NK225", "TOPIX", "KOSPI200", "HSI", "SSE180"].some((k) => /Cap %|\(E\)|Official/.test(f(k) ?? ""))),
+        { sp: st?.("SP500"), ndx: wt?.("NDX"), cap: eqWords.MKT_CAP_TIP });
+      // B-1 of the slice's check: the weights drawn are the statistics job's copy (constituent_stats.weight), and the
+      // answer gives no date for it; the list's date (members.asOf) names a later read on most hours of a weekday. So the
+      // weights' tooltips take no date at all (one argument, the list), and the one members line that names weights too,
+      // the Nikkei 225's, claims none in any form; every other list keeps its date
+      const tips = [st, wt].flatMap((f) => (f ? ["SP500", "NDX", "NK225", "TOPIX", "KOSPI200", "HSI", "SSE180"].map((k) => f(k) ?? "") : []));
+      const dated = Object.keys(ms).filter((k) => (ms[k] as { dated?: unknown }).dated != null).sort().join();
+      ck(`B-1: the weights' tooltips take the list alone and claim no date (${tips.filter((t) => /\b(read|of) \d|\d{4}/.test(t)).length} dated of ${tips.length}); the Nikkei 225's members line, which names its weights, claims none in any form or card; the other lists' lines keep theirs (${dated})`,
+        st?.length === 1 && wt?.length === 1 && tips.length === 14 && tips.every((t) => !/\b(read|of) \d|\d{4}/.test(t)) && dated === "HSI,KOSPI200,NDX,SP500,SSE180,TOPIX"
+          && !!line && !!short && !!card && [line("NK225", "24 Nov 2026"), short("NK225", "24 Nov"), card("NK225", "24 Nov 2026")].every((x) => !/24 Nov/.test(x)) && ["SP500", "NDX", "KOSPI200", "HSI", "SSE180", "TOPIX"].every((k) => line(k, "24 Nov 2026").includes("24 Nov 2026") && short(k, "24 Nov").endsWith(", 24 Nov")),
+        { lengths: [st?.length, wt?.length], dated, tips: tips.filter((t) => /\d{4}/.test(t)) });
+    }
   }
 
   console.log("\n[AG] fixes after the checks of round 3b (21 Nov 2026): which closes the table's last session takes, a table read long after its answer, the week's first hours, a results date that is past");
