@@ -37,7 +37,7 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
     {
       const LEAST = [[1179, 540, "AUTO", ""], [1114, 540, "S", ""], [1310, 560, "M", ""], [1507, 644, "L", ""], [1769, 756, "XL", ""], [1179, 540, "AUTO", DEJAVU]];
       const SESSION = "2026-11-24T02:12:00Z", WEEKEND = "2026-11-28T04:00:00Z", FRIDAY = "2026-11-27T07:10:00Z";   // Tue 10:12, Sat 12:00, Fri 15:10 SGT
-      const CCYS = { kospi: "KRW", ixic: "USD", sse: "CNY" }, STATS = { kospi: "KOSPI 200", ixic: "Nasdaq 100", sse: "SSE 180" }, NAMES = { kospi: "KOSPI", ixic: "NASDAQ COMP", sse: "SHANGHAI COMP" }, LONGER = ["eq-sectors", "eq-movers", "eq-breadth", "eq-screener"];
+      const CCYS = { kospi: "KRW", ixic: "USD", sse: "CNY" }, STATS = { kospi: "KOSPI200", ixic: "NDX", sse: "SSE180" }, NAMES = { kospi: "KOSPI", ixic: "NASDAQ COMP", sse: "SHANGHAI COMP" }, LONGER = ["eq-sectors", "eq-movers", "eq-breadth", "eq-screener"];
       const heads = (p) => p.evaluate((longer) => {
         const z = Number(document.body.style.zoom) || 1, R = (e) => e.getBoundingClientRect(), out = {};
         for (const pn of document.querySelectorAll("#grid > .panel")) {
@@ -60,8 +60,7 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
         const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
         await ctx.addInitScript(([at, prefs, live, flow]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_prefs", JSON.stringify(prefs)); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); if (live) localStorage.setItem("om_mock_live", "1"); else localStorage.removeItem("om_mock_live"); if (flow) localStorage.setItem("om_mock_flow", JSON.stringify(flow)); else localStorage.removeItem("om_mock_flow"); } catch {} }, [open ? SESSION : WEEKEND, { size, compact: true, v: 2 }, open, open ? null : { quoteAt: FRIDAY, mfAt: FRIDAY, mfD: "2026-11-27" }]);
         const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-        // the first index by a page load, the others in place (the address's index changed), as a person moves; FLOW's
-        // line starts with the list's name (IDX-1a-2: names, not ids)
+        // the first index by a page load, the others in place (the address's index changed), as a person moves
         for (const [i, idx] of Object.keys(CCYS).entries()) {
           if (i === 0) { await p.goto(`${MOCK}#equities/${idx}`, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='eq-flow'] .pbody table", { timeout: 20000 }); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p); await face(p, css); }
           else { await p.evaluate((x) => { location.hash = `equities/${x}`; }, idx); await p.waitForFunction((st) => (document.querySelector(".panel[data-k='eq-flow'] > .phead .src-long")?.textContent ?? "").startsWith(`${st} `) && !!document.querySelector(".panel[data-k='eq-flow'] .pbody table"), STATS[idx], { timeout: 20000 }); }

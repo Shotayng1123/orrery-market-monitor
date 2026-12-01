@@ -16,7 +16,7 @@ import { useApi } from "../lib/useApi";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
-import { DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
+import { DRIVERS, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
 import { RANGE_52W } from "./Market";
@@ -155,8 +155,9 @@ function SectorFlow({ s, onSector }: { s: IndexStats; onSector: (sector: string)
 function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) => void }) {
   const hasW = s.sectors.some((x) => x.weight != null), hasM = s.sectors.some((x) => x.mcapShare != null);
   // each weight column says what it is (F-1, the designer's §2.2): Nikkei's published weights, or each sector's share of
-  // the caps in Nasdaq's list (its head keeps "Wt %" while the owner's Q2 is open), and Yahoo's caps
-  const wTip = weightTip(s.idx, membersDate(s).d), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null);
+  // the caps in Nasdaq's list (its head keeps "Wt %" while the owner's Q2 is open), and Yahoo's caps; the weights with no
+  // date, as live: the list's date is not theirs (B-1 of the check of IDX-1a-2)
+  const wTip = weightTip(s.idx), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null);
   return (
     <table className="secT">
       <thead><tr><th className="l">Sector</th><th>N</th>{hasW && <th title={wTip}>Wt %</th>}{hasM && <th title={mTip}>{MKT_CAP} %</th>}<th>1D</th><th>1W</th><th>1M</th><th>3M</th><th>12M</th><th title="Share of the sector's names above their 200-day average">&gt;200D</th></tr></thead>
@@ -343,9 +344,14 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
     </div>
   );
   const standIn = ix.statsNote ? <span className="badge proxy" title={ix.statsNote}>STAND-IN</span> : null;
+  // the whole line of the statistics' heads, and FLOW BY SECTOR's below, keep live's words, the list's id ("NDX
+  // constituents", "NDX · USD"), while the owner decides (L-B1 of the check of IDX-1a-2): a name there made the head one
+  // line taller in the scrolling layout on some pages, and a whole table row left the first view; in the one-screen
+  // layout a longer whole line can only fall to a shorter form sooner. Every tooltip and SCREENER's members line name
+  // the list
   const statsAux = s ? (s.live
-    ? <><span className="badge live lead" id="eq-live" title={`The market is open: the 1D figures (movers, breadth, sectors, heat map) are today's moves so far, from quotes pulled every ten to twenty minutes. Changes over longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span><span className="nb">{indexName(s.idx)} constituents</span> · <span className="nb">1D at {fmtStamp(s.live.asOf)}</span> · <span className="nb">longer periods at the close of {fmtDate(s.asOf)}</span>{standIn}</>
-    : <>{indexName(s.idx)} constituents · closes of {fmtDate(s.asOf)}{standIn}</>) : "";
+    ? <><span className="badge live lead" id="eq-live" title={`The market is open: the 1D figures (movers, breadth, sectors, heat map) are today's moves so far, from quotes pulled every ten to twenty minutes. Changes over longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span><span className="nb">{s.idx} constituents</span> · <span className="nb">1D at {fmtStamp(s.live.asOf)}</span> · <span className="nb">longer periods at the close of {fmtDate(s.asOf)}</span>{standIn}</>
+    : <>{s.idx} constituents · closes of {fmtDate(s.asOf)}{standIn}</>) : "";
   // the source lines' short forms for the one-screen layout (the designer's B.0.3): the state (INTRADAY, STAND-IN) and
   // every as-of of the figures stay; what the rows are and how they are weighted go
   const statsShort: ReactNode[] = s ? (s.live
@@ -398,8 +404,8 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={`${support.length} of 4`}>
         {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <Empty title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</Empty>}
       </Panel>
-      <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats, mDate.d)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} /> : noStats}</Panel>
-      <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{indexName(s.idx)} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
+      <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} /> : noStats}</Panel>
+      <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
         {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title="Each day counted over the index's members as of today: a company that has left the index is not in the line, and one that joined later counts from before it joined">Breadth over three years, daily · today's {s.breadth?.n ?? s.rows.length} members</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}

@@ -27,7 +27,9 @@
 //       layout the publisher and the date; with a server from before IDX-1a-1 (no `members`), the line and no date; on
 //       a phone "members: ‹publisher›" with no date, whole in its heading at 390 and 320 px, and a card with the list and
 //       its date. "personal use" and the owner's paragraph on TOPIX, NIKKEI 225 and NASDAQ COMP only, in the line and its
-//       card (D-R3). A stock's line is as before: only the Tokyo lists' publishers credited (D-R18)
+//       card (D-R3). A stock's line is as before: only the Tokyo lists' publishers credited (D-R18). The Nikkei 225's line,
+//       which names its weights too, claims no date in any form or card, as live: the weights drawn are the statistics
+//       job's copy, whose date the answer does not give (B-1 of the slice's check)
 //   [9] and [10] (EQUITIES' statistics heads, which must take no table row or chart height; a Tokyo stock's line with
 //       its memberships' credit) are the suite source-lines-fit since the check of fix part 4 (23 Nov 2026), widened to
 //       the three indices whose names are a STAND-IN and to names of any length: each suite stays under three minutes
@@ -213,13 +215,13 @@ const label = (w, h, size) => `${w}x${h}${size !== "AUTO" ? ` ${size}` : ""}`;
       // the mock holds each list six days before the page's clock (lib/mock.ts): MORNING 23 Nov 23:10 UTC, so 17 Nov 2026
       const D = "17 Nov 2026", DM = "17 Nov";
       const LISTS = [
-        ["topix", "JPY", true, "JPX", `members: JPX, list of TSE-listed issues (東証上場銘柄一覧) of ${D}`, `TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧) of ${D}.`],
-        ["nk225", "JPY", true, "Nikkei", `members and weights: Nikkei Inc., Nikkei 225 weights file of ${D}`, `The Nikkei 225's members and weights: Nikkei Inc., its weights file of ${D}.`],
-        ["spx", "USD", false, "Wikipedia", `members: Wikipedia's list, read ${D} (not the index publisher's)`, null],
-        ["ixic", "USD", true, "Nasdaq", `members: Nasdaq's Nasdaq 100 list, read ${D}`, null],
-        ["kospi", "KRW", false, "Korean Wikipedia", `members: Korean Wikipedia's list, read ${D} (not the index publisher's)`, null],
-        ["hsi", "HKD", false, "Wikipedia", `members: Wikipedia's list, read ${D} (not the index publisher's)`, null],
-        ["sse", "CNY", false, "China Securities Index", `members: China Securities Index's file of ${D}`, null],
+        ["topix", "JPY", true, "JPX", `members: JPX, list of TSE-listed issues (東証上場銘柄一覧) of ${D}`, `TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧) of ${D}.`, true],
+        ["nk225", "JPY", true, "Nikkei", "members and weights: Nikkei Inc., Nikkei 225 weights file", "The Nikkei 225's members and weights: Nikkei Inc., its weights file.", false],
+        ["spx", "USD", false, "Wikipedia", `members: Wikipedia's list, read ${D} (not the index publisher's)`, null, true],
+        ["ixic", "USD", true, "Nasdaq", `members: Nasdaq's Nasdaq 100 list, read ${D}`, null, true],
+        ["kospi", "KRW", false, "Korean Wikipedia", `members: Korean Wikipedia's list, read ${D} (not the index publisher's)`, null, true],
+        ["hsi", "HKD", false, "Wikipedia", `members: Wikipedia's list, read ${D} (not the index publisher's)`, null, true],
+        ["sse", "CNY", false, "China Securities Index", `members: China Securities Index's file of ${D}`, null, true],
       ];
       const PERSONAL = "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used. Nasdaq's list of the Nasdaq 100's members is read on the same basis, by the owner's decision of 24 Nov 2026, and credited on EQUITIES.";
       const scr = (p) => p.evaluate(() => {
@@ -233,17 +235,18 @@ const label = (w, h, size) => `${w}x${h}${size !== "AUTO" ? ` ${size}` : ""}`;
         const { ctx, p, errs } = await open(b, { vw: 1440, vh: 900, compact });
         if (live) await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} });
         const bad = [], seen = [];
-        for (const [id, ccy, personal, pub, long] of LISTS) {
+        for (const [id, ccy, personal, pub, long, , dated] of LISTS) {
           await go(p, `equities/${id}`, ".panel[data-k='eq-screener'] table"); await p.waitForTimeout(150);
           const x = await scr(p); seen.push(`${id}: "${compact ? x?.shown : x?.members}"`);
           if (!x) { bad.push(`${id}: no SCREENER line`); continue; }
           if (!compact) {
             if (x.members !== long + (personal ? " · personal use" : "")) bad.push(`${id}: "${x.members}"`);
             if (!x.whole.endsWith(` · ${ccy} · ${long}${personal ? " · personal use" : ""}`)) bad.push(`${id}: the unit ${ccy} and the members line not at the line's end: "${x.whole}"`);
-          } else if (!x.shown.includes(x.form === "whole" ? long : `members: ${pub}, ${DM}`) || !x.shown.split(" · ").includes(ccy)) bad.push(`${id}: the ${x.form} form "${x.shown}" without the publisher, the date or ${ccy}`);
+          } else if (!x.shown.includes(x.form === "whole" ? long : `members: ${pub}${dated ? `, ${DM}` : ""}`) || !x.shown.split(" · ").includes(ccy)) bad.push(`${id}: the ${x.form} form "${x.shown}" without the publisher, the date or ${ccy}`);
+          if (!dated && (x.whole.includes(DM) || x.shown.includes(DM))) bad.push(`${id}: the list's date on a line that names the weights too: "${x.shown}"`);
           if (personal !== (x.puse > 0) || personal !== x.words) bad.push(`${id}: "personal use" ${x.puse} time(s), where the owner ${personal ? "gave" : "did not give"} it`);
         }
-        ck(`1440x900, ${mode}: SCREENER on the seven pages names the members' publisher and date, and the unit of turnover and net flow; "personal use" on TOPIX, NIKKEI 225 and NASDAQ COMP only (${seen.join("; ")})`, bad.length === 0 && errs.length === 0, { bad, errs });
+        ck(`1440x900, ${mode}: SCREENER on the seven pages names the members' publisher and date (the Nikkei 225's, which names its weights too, no date), and the unit of turnover and net flow; "personal use" on TOPIX, NIKKEI 225 and NASDAQ COMP only (${seen.join("; ")})`, bad.length === 0 && errs.length === 0, { bad, errs });
         await ctx.close();
       }
       // a server from before IDX-1a-1: no `members` in its answer, so no date is claimed

@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,515 checks in 64 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and IDX-1a-2's 8 more in `source-lines` and 5 in `units-labels` for each list's members line and names for ids): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,517 checks in 64 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -506,9 +506,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   form, never cut, at six windows and in a wider face, also as the window is resized; "personal use" whole, opening
   Help at its paragraph (in FULL too), and on a phone a space on each side of its dot; JPX's calendar named with
   "(personal use)" on Tokyo's holiday; TOPIX's PROXY badges and Help's rows saying what is read; and (IDX-1a-2) on all
-  seven EQUITIES pages SCREENER's members line with its publisher, its date and the unit, on a computer (closed and
-  INTRADAY, the scrolling and the one-screen layouts, and with a server that sends no date) and on a phone at 390 and
-  320 px with its card, "personal use" only on TOPIX, NIKKEI 225 and NASDAQ COMP, and a stock's credit as before.
+  seven EQUITIES pages SCREENER's members line with its publisher, its date (the Nikkei 225's none) and the unit, on a
+  computer (closed and INTRADAY, the scrolling and the one-screen layouts, and with a server that sends no date) and on
+  a phone at 390 and 320 px with its card, "personal use" only on TOPIX, NIKKEI 225 and NASDAQ COMP, and a stock's
+  credit as before.
   `source-lines-fit` and `stock-line` (sections [9] and [10] of `source-lines` until the check of fix part 4, 23 Nov
   2026, split off and widened, each suite under three minutes): on EQUITIES in the one-screen layout, every head on
   one line, taking no whole table row and no chart height from the live site's (the market open and closed, TOPIX and
@@ -996,18 +997,24 @@ layouts.
 **Who published each list's members** (since 1 Dec 2026, IDX-1a-2). On every EQUITIES page, SCREENER's line names who
 published the list's members and the date `index_stats` gives for them (`members.asOf`): "read ‹date›" where the list
 is dated by the day it is read (Wikipedia's, Korean Wikipedia's and Nasdaq's lists), "of ‹date›" where the file
-carries its own (Nikkei's, JPX's and China Securities Index's); Wikipedia's lists add "(not the index publisher's)".
-Every short form keeps the publisher and the date ("members: Wikipedia, 24 Nov"); a server that sends no date gets a
-line with none. On a phone the line is "members: ‹publisher›" with no date, and its card holds the list and its date.
+carries its own (JPX's and China Securities Index's); Wikipedia's lists add "(not the index publisher's)". The Nikkei
+225's line, "members and weights: Nikkei Inc., Nikkei 225 weights file", gives no date, as before: the weights the
+page draws are the statistics job's copy, which can be of an earlier file than the list's date names, and the server
+sends no date for that copy. Every short form keeps the publisher and the date ("members: Wikipedia, 24 Nov"; the
+Nikkei 225's the publisher alone); a server that sends no date gets a line with none. On a phone the line is
+"members: ‹publisher›" with no date, and its card holds the list and its date (the Nikkei 225's none).
 "personal use" and the owner's paragraph are on TOPIX's, the Nikkei 225's and the Nasdaq 100's lines and cards only.
 SCREENER's line also gives the unit of its turnover and net flow columns, the list's currency, as FLOW BY SECTOR's
 does; its Mkt cap column has none, and its head's tooltip says so: which currency Yahoo Finance's market cap is in has
-not been established. Heads, lines and tooltips name a list ("Nasdaq 100 constituents", "SSE 180 · CNY"), never its
-id, except the phone's line under EQUITIES' title, which keeps "SP500 names" and the like while the owner decides
-whether that head may take a second line. The STAND-IN notes say the members of the narrower list stand in for the
-index's, "whose count is not read here". The weight column's tooltip says what the weights are: on the Nikkei 225
-Nikkei's published weights, on NASDAQ COMP each sector's share of the market caps in Nasdaq's list (not the Nasdaq
-100's own weights, which are not read; the head keeps "Wt %" until the owner decides on "Cap %"). A stock's line
+not been established. On EQUITIES, lines and tooltips name a list ("members: Nasdaq's Nasdaq 100 list", "The SSE 180's
+members stand in for the Shanghai Composite's"), never its id, except where a name would make a head taller than
+live's, which keeps the id while the owner decides: the whole lines of SECTOR PERFORMANCE, FLOW BY SECTOR, MOVERS,
+MARKET BREADTH, HEAT MAP and SCREENER ("NDX constituents · closes of 24 Nov 2026", "NDX · USD · turnover …"), and on a
+phone the line under EQUITIES' title ("SP500 names"). A stock's line names its lists by their ids, as before ("SP500,
+NDX"). The STAND-IN notes say the members of the narrower list stand in for the index's, "whose count is not read
+here". The weight column's tooltip says what the weights are, with no date (the list's date is not theirs): on the
+Nikkei 225 Nikkei's published weights, on NASDAQ COMP each sector's share of the market caps in Nasdaq's list (not the
+Nasdaq 100's own weights, which are not read; the head keeps "Wt %" until the owner decides on "Cap %"). A stock's line
 credits only the Tokyo lists' publishers, as before.
 
 **Yahoo's 429s in the list jobs' lines** (since 30 Nov 2026). Each run of a list job counts Yahoo's 429 answers ("too

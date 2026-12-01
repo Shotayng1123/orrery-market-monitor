@@ -101,6 +101,17 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const missing = pubs.filter((x) => !row.includes(x)), part = (x: string) => parts.filter((t) => t.includes(x));
   const wrongPu = Object.values(ms).flatMap((m) => { const pub = m.short.replace(/^members: /, ""), ps = part(pub === "Nikkei" ? "Nikkei Inc." : pub); return m.personal ? (ps.some((t) => /\(personal use\)/.test(t)) ? [] : [`${pub}: no (personal use)`]) : ps.filter((t) => /personal use/.test(t)).map((t) => `${pub}: ${t}`); });
   ck(`IDX-1a-2: README.md's Constituents row names each members line's publisher (${pubs.join(", ")}; ${missing.length} missing), "(personal use)" where the line says it and nowhere else (${wrongPu.length} wrong), and "Data sources" says SCREENER names them on every EQUITIES page`, row !== "" && missing.length === 0 && wrongPu.length === 0 && /On every EQUITIES page, SCREENER's line names who\s+published the list's members/.test(readme), { row, missing, wrongPu });
+  // B-2 of the slice's check: the README said "Heads, lines and tooltips name a list …, never its id" with only the
+  // phone's head excepted, while a stock's line draws "SP500, NDX". The sentence is EQUITIES' alone and names every part
+  // that keeps an id: the six whole lines of the statistics' heads and FLOW BY SECTOR's (L-B1), the phone's line under
+  // the title (the owner's Q1), and a stock's line; the Nikkei 225's members line gives no date (B-1)
+  {
+    const at = readme.indexOf("**Who published each list's members**"), para = at < 0 ? "" : readme.slice(at, readme.indexOf("\n\n", at)).replace(/\s+/g, " ");
+    const unscoped = readme.replace(/\s+/g, " ").split(/(?<=\.) /).filter((x) => /name a list\b/.test(x) && !/^On EQUITIES, /.test(x));
+    ck(`B-2: README.md says lists are named for their ids on EQUITIES only (${unscoped.length} sentence(s) saying it of every screen), and names what keeps an id: the statistics' and FLOW's whole lines ("NDX constituents", "NDX · USD"), the phone's "SP500 names", a stock's line ("SP500, NDX"); B-1: the Nikkei 225's members line gives no date`,
+      para !== "" && unscoped.length === 0 && /On EQUITIES, lines and tooltips name a list/.test(para) && /"NDX constituents · closes of/.test(para) && /"NDX · USD · turnover/.test(para) && /"SP500 names"/.test(para) && /A stock's line names its lists by their ids, as before \("SP500, NDX"\)/.test(para)
+        && /The Nikkei 225's line, "members and weights: Nikkei Inc\., Nikkei 225 weights file", gives no date/.test(para) && !/\(Nikkei's, JPX's and China Securities Index's\)/.test(para), { unscoped, para: para.slice(0, 200) });
+  }
   ck("README.md and supabase/README.md name the paper portfolio's two switches", /The paper portfolio's two switches/.test(readme) && /PAPER_ON_LIVE_SITE/.test(readme) && /PAPER_ON_SERVER/.test(readme) && /PAPER_ON_SERVER/.test(sreadme) && /PAPER_ON_LIVE_SITE/.test(sreadme));
   // the preview (slice 9, 23 Nov 2026): both READMEs say how the owner is added and removed, by the one repository
   // secret, and README.md names the page's three states where paper.ts does

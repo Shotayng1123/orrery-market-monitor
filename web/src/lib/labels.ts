@@ -36,16 +36,19 @@ export const NOT_USED_TEXT = "Not used, by the owner's decision of 21 Nov 2026: 
 /** Who published each list's members, as SCREENER's source line names them on every EQUITIES page (D-I1 of the
  *  designer's review of the index pages' work order, §2.4; IDX-1a-2, 1 Dec 2026). `line` is the computer's line before
  *  its date, `tail` what follows the date (Wikipedia's lists are not the index publisher's), `dated` how the date reads:
- *  "read ‹d›" where the list is dated by the day it is read, "of ‹d›" where the file carries its own date
+ *  "read ‹d›" where the list is dated by the day it is read, "of ‹d›" where the file carries its own date, none where
+ *  the line also names figures the date is not theirs (null: the Nikkei 225's "members and weights", whose weights the
+ *  page draws from the statistics job's copy, built at another read than the list's date names: B-1 of the check of
+ *  IDX-1a-2; the line keeps live's words, with no date, until the answer gives the weights' own date)
  *  (supabase/functions/_shared/constituents.ts). `short` is the phone's line and the start of every short form,
  *  "members: ‹publisher›". `personal`: the line ends "· personal use" (JPX and Nikkei, the owner's P4 of 20 Nov 2026;
  *  Nasdaq's lists, 24 Nov 2026), never on Wikipedia's or China Securities Index's. `full`: the phone card's sentence where
  *  it is not the line itself (the Tokyo lists', as before). */
-export interface MembersSource { line: string; tail: string; dated: "read" | "of"; short: string; personal: boolean; full?: string }
+export interface MembersSource { line: string; tail: string; dated: "read" | "of" | null; short: string; personal: boolean; full?: string }
 const NOT_THE_PUBLISHERS = " (not the index publisher's)";
 export const MEMBERS_SOURCE: Record<string, MembersSource> = {
   TOPIX: { line: "members: JPX, list of TSE-listed issues (東証上場銘柄一覧)", tail: "", dated: "of", short: "members: JPX", personal: true, full: "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧)." },
-  NK225: { line: "members and weights: Nikkei Inc., Nikkei 225 weights file", tail: "", dated: "of", short: "members: Nikkei", personal: true, full: "The Nikkei 225's members and weights: Nikkei Inc., its weights file." },
+  NK225: { line: "members and weights: Nikkei Inc., Nikkei 225 weights file", tail: "", dated: null, short: "members: Nikkei", personal: true, full: "The Nikkei 225's members and weights: Nikkei Inc., its weights file." },
   SP500: { line: "members: Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Wikipedia", personal: false },
   NDX: { line: "members: Nasdaq's Nasdaq 100 list", tail: "", dated: "read", short: "members: Nasdaq", personal: true },
   KOSPI200: { line: "members: Korean Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Korean Wikipedia", personal: false },
@@ -60,29 +63,33 @@ export const MEMBERS_CREDITED_ON_STOCK: readonly string[] = ["NK225", "TOPIX"];
  *  publisher's)". Without "· personal use", which the page draws as a control of its own. */
 export function membersLine(idx: string, d: string | null): string {
   const m = MEMBERS_SOURCE[idx];
-  return m ? `${m.line}${d ? (m.dated === "read" ? `, read ${d}` : ` of ${d}`) : ""}${m.tail}` : "";
+  return m ? `${m.line}${d && m.dated ? (m.dated === "read" ? `, read ${d}` : ` of ${d}`) : ""}${m.tail}` : "";
 }
-/** Every short form's part: the publisher and the date as a cell writes it ("members: Wikipedia, 24 Nov"). */
-export const membersShort = (idx: string, dm: string | null): string => (MEMBERS_SOURCE[idx] ? `${MEMBERS_SOURCE[idx].short}${dm ? `, ${dm}` : ""}` : "");
+/** Every short form's part: the publisher and the date as a cell writes it ("members: Wikipedia, 24 Nov"); the
+ *  publisher alone where the line claims no date (`dated` null). */
+export const membersShort = (idx: string, dm: string | null): string => (MEMBERS_SOURCE[idx] ? `${MEMBERS_SOURCE[idx].short}${dm && MEMBERS_SOURCE[idx].dated ? `, ${dm}` : ""}` : "");
 /** The phone card's first sentence: the publisher, the list and its date (the line itself, or the Tokyo lists' sentence
- *  with its date). */
+ *  with its date; none where the line claims none). */
 export function membersCard(idx: string, d: string | null): string {
   const m = MEMBERS_SOURCE[idx];
-  return !m ? "" : m.full ? (d ? m.full.replace(/\.$/, ` of ${d}.`) : m.full) : membersLine(idx, d);
+  return !m ? "" : m.full ? (d && m.dated ? m.full.replace(/\.$/, ` of ${d}.`) : m.full) : membersLine(idx, d);
 }
 /** SECTOR PERFORMANCE's tooltip, by list (the designer's §2.2; F-1, D-R11): what the sectors are and what weights their
- *  moves. `d` is the date of the list's read where the weights are Nasdaq's caps. */
-export function sectorsTip(idx: string, d: string | null): string {
+ *  moves. No date: the weights drawn are the statistics job's copy (`constituent_stats.weight`), and the answer gives
+ *  no date for it; the list's date (`members.asOf`) names a later read on most hours of a weekday (B-1 of the check of
+ *  IDX-1a-2). They take a date again once the answer carries the one the copy was built from. */
+export function sectorsTip(idx: string): string {
   if (idx === "SP500") return "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance).";
-  if (idx === "NDX") return `GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list${d ? `, read ${d}` : ""}.`;
+  if (idx === "NDX") return "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list.";
   if (idx === "NK225") return "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by Nikkei's published weights.";
   return "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance).";
 }
 /** The tooltip of the weight column's head ("Wt %"), where a list has weights: Nikkei's own, or each sector's share of
- *  the caps in Nasdaq's list (not the Nasdaq 100's own weights; the head keeps "Wt %" until the owner answers Q2). */
-export function weightTip(idx: string, d: string | null): string | undefined {
-  if (idx === "NDX") return `Each sector's share of the market caps in Nasdaq's list${d ? `, read ${d}` : ""}; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.`;
-  if (idx === "NK225") return `Nikkei's published weights, Nikkei 225 weights file${d ? ` of ${d}` : ""}`;
+ *  the caps in Nasdaq's list (not the Nasdaq 100's own weights; the head keeps "Wt %" until the owner answers Q2). No
+ *  date, as `sectorsTip` (B-1 of the check of IDX-1a-2). */
+export function weightTip(idx: string): string | undefined {
+  if (idx === "NDX") return "Each sector's share of the market caps in Nasdaq's list; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.";
+  if (idx === "NK225") return "Nikkei's published weights, Nikkei 225 weights file";
   return undefined;
 }
 /** "Mkt cap %"'s tooltip: `t` the time of the quotes the caps come from. */
