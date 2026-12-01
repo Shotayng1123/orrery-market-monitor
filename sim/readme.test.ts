@@ -8,7 +8,7 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
-import { readdirSync, readFileSync as readText } from "node:fs";
+import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 
@@ -350,11 +350,12 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
   // the constants of supabase/functions/_shared/pfbars.ts and pf/route.ts (as text: this file imports no server file)
   const code = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8"), route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8");
   const c = /^export const MEMO_NAMES = (\d+), MEMO_MS = (\d+) \* 60e3, FAILED_MS = 60e3, READ_LIMIT_MS = (\d+);$/m.exec(code), wait = /^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "";
-  const uses = /if \(memo\.size > MEMO_NAMES\)/.test(code) && /m\.failed \? FAILED_MS : MEMO_MS/.test(code) && /read\(symbol, RANGE, "1d", \{ limitMs: READ_LIMIT_MS \}\)/.test(code) && /deps\.barsWaitMs \?\? BARS_WAIT_MS/.test(route);
+  const uses = /if \(mine\.size > MEMO_NAMES\)/.test(code) && /const mine = memo\.get\(account\)/.test(code) && /\.failed \? FAILED_MS : MEMO_MS/.test(code) && /read\(symbol, RANGE, "1d", \{ limitMs: READ_LIMIT_MS \}\)/.test(code) && /deps\.barsWaitMs \?\? BARS_WAIT_MS/.test(route);
   const [names, mins, limit] = c ? [c[1], c[2], String(Number(c[3]) / 1000)] : ["?", "?", "?"], secs = wait ? String(Number(wait) / 1000) : "?";
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
   const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
-  const keeps = (t: string) => t.includes(`a server instance keeps its ${names} newest reads, one a name, a read that worked for ${mins} minutes and one that failed for 1 minute`.replace(/^a/, t === main ? "a" : "A")) && t.includes(`the read of a ${Number(names) + 1}st name drops the oldest, and that name is asked again at its next look, whatever its read's age`) && /so no bound holds across instances/.test(t);
+  // (P-2.5 gamma's second fix round, PM A's A9 and the designer's D11 flag: the keep is each account's own)
+  const keeps = (t: string) => t.includes(`a server instance keeps, for each account, its ${names} newest reads, one a name, a read that worked for ${mins} minutes and one that failed for 1 minute`.replace(/^a/, t === main ? "a" : "A")) && t.includes(`the read of an account's ${Number(names) + 1}st name drops that account's oldest, and that name is asked again at its next look, whatever its read's age`) && t.includes(`two accounts that look at one name within ${mins} minutes ask twice where before they asked once`) && /so no bound holds across instances, nor on how many accounts' reads an instance keeps within \d+ minutes/.test(t) && !/a server instance keeps its \d+ newest reads/i.test(t);
   const waits = (t: string) => t.includes(`Each request waits at most ${limit} seconds for a host's answer, and the ticket and SEND wait`) && t.includes(`for the read at most ${secs} seconds`);
   const gone = [main, sup].filter((t) => /at most once per name in ten minutes/.test(t)).length;
   ck(`P24-R1 and P24-V5: both READMEs say what the daily reader keeps, with the code's figures (${names} names, ${mins} minutes, 1 minute after a failure; a 21st name drops the oldest; no bound across instances), that each request waits at most ${limit} s a host and the ticket and SEND at most ${secs} s, and neither says the old bound (${gone})`,
@@ -372,6 +373,122 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
   const tested = /a plain UPDATE, DELETE or TRUNCATE of the table refused to a superuser and to the role that applied the files, the tables' owner, and a TRUNCATE of the daily bars' too; a bar inside 30 days refused even with the prune's own setting set by hand; and what the walls do not stop, measured too: the tables' owner who disables a trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows over 30 days old/.test(main);
   ck(`P-2.4b: the READMEs say who cannot remove a one-minute bar and who can, as the SQL check measures it (${measured}); none says the owner cannot (${JSON.stringify(falseSaid)})`,
     measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
+}
+
+console.log("\n[AZ] L-3b (30 Nov 2026): what the README says KEY DATA's Daily limits line does to NEWS on a computer, held to the page checks' measurements (the ledger's L3b-T1; the second re-check's R2-B1)");
+{
+  // The paragraph said "moves NEWS down 30 to 35 px" and named 1,920 x 1,080 with text XL, where the row moves NEWS 47.45
+  // px, and said NEWS's first headline at 1,440 x 900 with text M is whole on the live site, which holds as installed
+  // only. These are measurements of a browser, not figures of the code, so they are written here as the page checks
+  // took them (7203.T at 10:50 JST, the head with and without the line; 6758.T and 7182.T alike): the move, NEWS's
+  // head and first headline whole in the first view without the line and with it, and whole KEY DATA rows in view
+  // without and with it, as installed (i) and with GitHub's letter placement (g). Sources: the L-3b second re-check's
+  // news.cjs (re2/out/news-inst.txt, news-gh.txt) for the move, the head and the headline; whole rows from the first
+  // re-check's m1 (re/out/m1-installed.txt, m1-github.txt) and, at 1,440 x 900, the page check (verify-pages.md, R-3).
+  type W = [boolean, boolean];
+  const M: { view: string; moved: number; head: { i: W; g: W }; first: { i: W; g: W }; rows: { i: [number, number]; g: [number, number] } }[] = [
+    { view: "1,366 x 768 with text S", moved: 30.23, head: { i: [true, true], g: [true, true] }, first: { i: [true, false], g: [true, false] }, rows: { i: [27, 28], g: [27, 28] } },
+    { view: "1,280 x 720", moved: 31.99, head: { i: [true, false], g: [true, false] }, first: { i: [false, false], g: [false, false] }, rows: { i: [24, 25], g: [25, 26] } },
+    { view: "1,440 x 900", moved: 34.02, head: { i: [true, true], g: [true, true] }, first: { i: [true, true], g: [true, true] }, rows: { i: [22, 23], g: [22, 23] } },
+    { view: "1,440 x 900 with text M", moved: 35.44, head: { i: [true, true], g: [true, true] }, first: { i: [true, false], g: [false, false] }, rows: { i: [22, 23], g: [22, 23] } },
+    { view: "1,920 x 1,080 with text XL", moved: 47.45, head: { i: [true, false], g: [true, false] }, first: { i: [false, false], g: [false, false] }, rows: { i: [24, 25], g: [25, 26] } },
+  ];
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const at = flat.indexOf("In the scrolling layout on a computer the row moves NEWS down"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("That is the owner's card (R-3, L3b-T1)", at));
+  const range = /moves NEWS down (\d+) to (\d+) px at the (\w+) sizes measured \(([^)]*), the same in both letter placements\)/.exec(para);
+  const said = range ? range[4].split(", ").map((s) => /^(\d+\.\d\d) at (.+)$/.exec(s)).map((m) => (m ? [Number(m[1]), m[2]] as [number, string] : [NaN, ""] as [number, string])) : [];
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven"], lo = Math.min(...M.map((m) => m.moved)), hi = Math.max(...M.map((m) => m.moved));
+  const figures = !!range && Number(range[1]) === Math.floor(lo) && Number(range[2]) === Math.ceil(hi) && words.indexOf(range[3]) === M.length
+    && said.length === M.length && said.every(([px, view], k) => M[k].view === view && M[k].moved === px);
+  const leaves = (w: W) => w[0] && !w[1];
+  const head = M.filter((m) => leaves(m.head.i) && leaves(m.head.g)).map((m) => m.view), headElse = M.filter((m) => leaves(m.head.i) !== leaves(m.head.g));
+  const firstBoth = M.filter((m) => leaves(m.first.i) && leaves(m.first.g)).map((m) => m.view), firstInst = M.filter((m) => leaves(m.first.i) && !m.first.g[0]).map((m) => m.view);
+  const firstElse = M.filter((m) => leaves(m.first.g) && !leaves(m.first.i));
+  const named = [...head, ...firstBoth, ...firstInst], oneMore = M.filter((m) => named.includes(m.view)).every((m) => m.rows.i[1] === m.rows.i[0] + 1 && m.rows.g[1] === m.rows.g[0] + 1);
+  const views = head.length === 2 && firstBoth.length === 1 && firstInst.length === 1 && headElse.length === 0 && firstElse.length === 0
+    && para.includes(`: at ${head[0]} its panel head leaves the first view, and so does it at ${head[1]}; at ${firstBoth[0]} its first headline, whole on the live site, does, and so does it at ${firstInst[0]} as installed (with GitHub's letter placement that headline is not whole on the live site either); each of these views shows one more KEY DATA row whole.`);
+  ck(`L3b-T1: the README's paragraph says the row moves NEWS down ${range ? `${range[1]} to ${range[2]}` : "–"} px at the ${M.length} sizes measured, each with its figure (measured ${lo} to ${hi}), names the views where NEWS's head leaves the first view (${head.join("; ")}), where its first headline, whole on the live site, does (${firstBoth.join("; ")}; as installed only: ${firstInst.join("; ")}), and that each of them shows one more KEY DATA row whole (${oneMore})`,
+    figures && views && oneMore, { range: range?.slice(1, 4), said, head, firstBoth, firstInst, oneMore, para: para.slice(0, 160) });
+}
+
+console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIST's LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // The chip came back to WATCHLIST in slice L-3c after R-2 of L-3 (a row a line taller at 1,280 x 720, text L and XL).
+  // Where it shows depends on the room a row leaves it, a measurement of a browser: the README names the sizes where
+  // e2e/limit-chip.cjs [6] requires it to show (its `shownAt`), the sizes where it does not, and the room measured there
+  // as installed (the engineer's m3 of L-3c: 19.2 px left on the symbol's line for a chip of 84.1 at 1,280 x 720 with text
+  // XL; 14.5 for 73.1 with text L, where GitHub's letter placement puts the name on two lines and the chip shows). The
+  // code: RowLimit's three forms, the one-screen layout's line the only place where the name gives way, the classic phone
+  // layout without it; Help says the same, and no longer that the chip is nowhere on WATCHLIST.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), wl = readText(new URL("../web/src/views/Watchlist.tsx", import.meta.url), "utf8"), wlp = readText(new URL("../web/src/views/WatchlistPhone.tsx", import.meta.url), "utf8");
+  const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8"), help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const shownAt = (/const shownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **WATCHLIST** (since L-3c"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const want = "In the local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720 with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name already takes two lines there, and the chip shows on the second).";
+  const sizes = JSON.stringify(shownAt) === JSON.stringify(["1440x900", "1280x720", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540"]);
+  const forms = /form: "after" \| "line" \| "phone"/.test(chip) && /form="line"/.test(wl) && /form="after"/.test(wl) && /form="phone"/.test(wlp) && /useLimitChip\(\) && !usePhone\(\)/.test(wl);
+  const ellipsis = /\.wl1>\.lnk\{[^}]*text-overflow:ellipsis/.test(css) && !/\.wl-at[^{]*\{[^}]*ellipsis/.test(css) && /table\.wlT td\.nm\.lim1>\.wl1\{/.test(css);
+  const words = para.includes(want) && para.includes("the name never gives way there") && para.includes("the name giving way with an ellipsis as in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026)") && para.includes("The classic phone layout draws none.") && para.includes("measured in at 390 and 320 px wide, in a browser's tab and in the frame");
+  const helpOk = help.includes("On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis") && help.includes("The classic layout on a phone shows no chip.") && !/not yet in the one-screen one/.test(help);
+  ck(`L-3c: the README's WATCHLIST paragraph names where the page check requires the chip (${shownAt.join("; ")}) and where it has no room, as measured, says the name gives way in the one-screen layout only and the classic phone layout draws none (${words}); the code has RowLimit's three forms (${forms}) and the ellipsis on the one-screen line alone (${ellipsis}); Help says the same (${helpOk})`,
+    sizes && words && forms && ellipsis && helpOk, { shownAt, words, forms, ellipsis, helpOk, para: para.slice(0, 200) });
+  // The page verifier's L3c-B1 and its words finding: under the price the phone's line leaves the chip 21.3 px, short of
+  // the 44 a phone's tap needs, so the chip there takes no tap of its own (a tap on it opens the stock page, whose chip
+  // has the card); and its short form is ▲ LIMIT or ▼ LIMIT by its side, never ▲ LIMIT alone. The README, Help, the
+  // suite's description of itself, RowLimit and the style sheet say and do the same.
+  const rowAt = chip.indexOf("export function RowLimit"), row = rowAt < 0 ? "" : chip.slice(rowAt);
+  const noTap = row !== "" && !/\btap=/.test(row) && !/\.mp-lim>\.badge\.lim\.tap/.test(css);
+  const phoneWords = para.includes("the short form, ▲ LIMIT or ▼ LIMIT, stands under the price") && para.includes("It takes no tap of its own") && !/a tap on it opens its card/.test(para)
+    && flat.includes("the short form under the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head with the chip")
+    && help.includes("as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card") && !/as ▲ LIMIT\./.test(help) && !/tap it on a phone\)/.test(help);
+  ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
+}
+
+console.log("\n[BG] P-2.5 S1 (30 Nov 2026) and the engine hold (1 Dec 2026): what the READMEs say of where fills are kept, of who may book them, and of the engine's file held out, held to the migrations and to the SQL check that measures them");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  const mig = (f: string) => { try { return readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const runs = (sql: string) => sql.replace(/^\s*--.*$/gm, "");
+  const fillSql = mig("20261201000001_pf_fill_log.sql"), heldSql = runs(mig("20261201000002_pf_fill_book_held.sql")), fillTest = readText(new URL("./sql/pf-fills.test.cjs", import.meta.url), "utf8");
+  // what calls the store file's fills part: nothing yet (the routes read fills from R1)
+  const fnDir = new URL("../supabase/functions/", import.meta.url), callers: string[] = [];
+  const walk = (u: URL, rel: string) => { for (const f of readDir(u, { withFileTypes: true })) { const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) walk(at, `${rel}${f.name}/`); else if (/\.ts$/.test(f.name) && `${rel}${f.name}` !== "_shared/pfstore.ts" && /\bsqlFills\b/.test(readText(at, "utf8"))) callers.push(`${rel}${f.name}`); } };
+  walk(fnDir, "");
+  const fns = [...["pf_fill_list", "pf_fill_sums"].filter((f) => new RegExp(`create or replace function ${f}\\(p_account text`).test(fillSql)), ...(/create or replace function pf_fill_book\(p_run uuid, p_id uuid, p_fills jsonb\)/.test(fillSql) ? ["pf_fill_book"] : [])];
+  const counted = /before\.tables === 10 && before\.functions === 23/.test(fillTest) && /t\.tables === before\.tables \+ 1/.test(fillTest) && /t\.functions === before\.functions \+ 3/.test(fillTest) && /t\.policies === t\.tables/.test(fillTest);
+  const guard = /create trigger pf_fill_log_guard before update or delete on pf_fill_log for each row execute function pf_guard_append\(\)/.test(fillSql) && /create trigger pf_fill_log_whole before truncate on pf_fill_log for each statement execute function pf_guard_append\(\)/.test(fillSql)
+    && /alter table \$\{T\} disable trigger pf_fill_log_guard; delete from \$\{T\}/.test(fillTest) && /the tables' owner is refused an update, a delete and a TRUNCATE by the guard/.test(fillTest);
+  // the held file, and what the SQL check measures of it: the hole on the fills' file alone (one fill, one event), then the server's role refused
+  const held = /if owner <> me then execute format\('set local role %I', owner\); end if;\s+revoke execute on function pf_fill_book\(uuid, uuid, jsonb\) from service_role;\s+if owner <> me then execute format\('set local role %I', me\); end if;/.test(heldSql)
+    && /rolname in \('anon', 'authenticated', 'service_role'\) and has_function_privilege\(r\.oid, 'pf_fill_book\(uuid, uuid, jsonb\)', 'execute'\)\) then\s+raise exception/.test(heldSql);
+  const measured = /hole === "booked 1" && holeFills === 1 && holeEvents === 1/.test(fillTest) && /hole2 === "booked 1" && had === 1 && \/permission denied for function pf_fill_book\/\.test\(hole2after\) && svcExec === false/.test(fillTest)
+    && /\[\["pf_fill_book", false\], \["pf_fill_list", true\], \["pf_fill_sums", true\]\]/.test(fillTest) && /\/permission denied for function pf_fill_book\/\.test\(hj\)/.test(fillTest) && /const bookAs = /.test(fillTest)
+    && /\/permission denied for function pf_fill_book\/\.test\(bare \?\? ""\) && ni === true && given === true && taken === false/.test(fillTest);
+  const gone = !existsSync(new URL("../supabase/migrations/20261201000002_pf_engine.sql", import.meta.url)) && !existsSync(new URL("./sql/pf-engine.test.cjs", import.meta.url));
+  const said = [
+    "`pf_selftest` counts them without a change: one table and three functions more than before the file, with a policy on each table where the second wall is in force",
+    "An UPDATE, a DELETE or a TRUNCATE of the table is refused by the store's own guard, to a superuser and to the table's owner too", "The walls do not stop the table's owner, who can disable the guard and then remove rows, as on any table",
+    "so no fill carries a mark that costs were not built", "`_shared/pfstore.ts` is the one file that names the two reads, and nothing calls them yet; no file of the server, the jobs or the workflows names `pf_fill_book`",
+    "it is the engine's: it takes the engine's run and the book's id and books only where the table `pf_engine_beat` holds a fresh claim of that run; it finds the book's account from the book only where it can read the book: where the second wall is in force, only where the session has set that account itself, since the engine's read policy was to come with the engine's file; no role of the API may call it since the next file",
+    "the server's role may call these two and nobody else",
+    "stopped at the deploy of 1 Dec 2026 (deploy-server run 46543552484) on its own guard (\"pf_engine: an API role may read net.http_request_queue, where the run's token would wait; nothing of this file is applied\")",
+    "a session of the server's role that ran its own SQL, made a temporary `pf_engine_beat` holding its run's hash and set the book's account booked a fill and its \"partly filled\" event",
+    "The fills' file's head says that until the engine's file is applied `pf_fill_book` books nothing; that sentence of an applied file is wrong, and the file cannot be changed",
+    "It was never applied, so its version is free and this file takes it", "This file takes the server's role's EXECUTE on `pf_fill_book`, as the function's owner",
+    "so no role of the API may call it (that session is then refused", "and it stops whole if a role of the API can still call it",
+    "After this file the database has the fills' table and no role of the API can book a fill into it until the engine returns; the SQL check holds that", "Not checked: whether any way into the hosted project gives a session that runs its own SQL as the server's role",
+  ].filter((x) => !sup.includes(x));
+  const mainSaid = ["an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who disables the guard removes rows",
+    "on that file alone a session of the server's role that makes a temporary `pf_engine_beat` holding its run's hash and sets the book's account books a fill and its event",
+    "after `20261201000002_pf_fill_book_held.sql` (applied twice) the server's role may not call `pf_fill_book`, that session is refused and nothing is written, while `pf_fill_list` and `pf_fill_sums` stay its",
+    "and applies too for a role that may act as the functions' owner without holding its rights, where a bare revoke is refused",
+    "the file stopped at the deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of the API can book a fill",
+    "booked as the database's owner with the engine's claim stood in"].filter((x) => !main.includes(x));
+  const stale = [/until that file is applied it books nothing/, /The fill engine's door/, /pf-engine\.test\.cjs/, /monitor_pf_wake/, /x-pf-run/, /only a run of the engine books/, /as the engine's door below says/, /pf_fill_book_shut/, /booking shut/, /deploy of 30 Nov 2026/, /finds the account from the book,/].filter((r) => r.test(sup) || r.test(main)).map(String);
+  ck(`S1 and the engine hold: the READMEs' account of the fills' table is the migration's and its check's: its two reads take the account first and its booking the engine's run and the book's id (${fns.join(", ")}); the counts (one table and three functions more than before it) are the SQL check's; the guard refuses an UPDATE, a DELETE and a TRUNCATE and its owner can disable it, both measured; no column or line writes a mark "costs were not built"; nothing calls the store file's fills part (${callers.join(", ") || "none"}); the held file takes the server's role's EXECUTE on pf_fill_book as its owner and stops if a role of the API can still call it (${held}), and the hole before it and the refusal after it are measured (${measured}); the engine's file and its check are out of the repository (${gone}); not said: ${JSON.stringify([...said, ...mainSaid])}; older words left: ${JSON.stringify(stale)}`,
+    fns.length === 3 && counted && guard && !/costs were not built/.test(runs(fillSql)) && callers.length === 0 && held && measured && gone && said.length === 0 && mainSaid.length === 0 && stale.length === 0, { fns, counted, guard, callers, held, measured, gone, said, mainSaid, stale });
 }
 
 console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s in the list jobs' lines, of stats-topix's public log and of index_stats' `members` is what the code writes");
@@ -439,7 +556,7 @@ console.log("\n[BB] ledger I1-F1 (30 Nov 2026): what README.md says of feed-rela
   const para = main.slice(main.indexOf("**Yahoo's 429s in the list jobs' lines**"), main.indexOf("### When a closed market opens"));
   const said = para.includes('Nor does `feed-relay` (`jobs/relay_deno.ts`), the second path for prices: a minute that fails prints "failed", a constituent job that fails "‹job› ‹list› failed", the tick\'s note ", futures not read" or ", alerts failed", and a relay that gives up "gave up after eight failed minutes in a row", while `job_runs` keeps each message as before')
     && para.includes("a shift that cannot write its end, or a run its output, says so in fixed words and stops with exit code 1, as before") && para.includes('the alert scan\'s closing quotes print "alerts: closing quotes failed", on the server too')
-    && para.includes("`sim/logic.test.ts` [IX] and [BB] and `sim/readme.test.ts` hold these sentences");
+    && para.includes("`sim/logic.test.ts` [IX] and [BL] and `sim/readme.test.ts` hold these sentences");
   // the words, as the code prints them; the messages, as it writes them to job_runs (logRun)
   const prints = /step = `failed: \$\{msg\(e\)\}`; said = "failed";/.test(relay) && /notes\.push\(`\$\{what\} failed: \$\{msg\(e\)\}`\); said\.push\(`\$\{what\} failed`\);/.test(relay) && /what = `\$\{j\.job\}\$\{j\.idx \? " " \+ j\.idx : ""\}`/.test(relay)
     && /outcome = `gave up after eight failed minutes in a row: \$\{msg\(e\)\}`; outSaid = "gave up after eight failed minutes in a row";/.test(relay) && /console\.log\(`\$\{now\.toISOString\(\)\.slice\(11, 19\)\} \$\{said \?\? step\}`\);/.test(relay) && /console\.log\(outSaid \?\? outcome\);/.test(relay)
@@ -449,6 +566,120 @@ console.log("\n[BB] ledger I1-F1 (30 Nov 2026): what README.md says of feed-rela
   const closing = /catch \{ console\.log\("alerts: closing quotes failed"\); \}/.test(alerts) && !/console\.[a-z]+\([^;]*(?:\.message|String\(e\))/.test(alerts);
   const quiet = [...relay.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]).filter((p) => /\bmsg\(|\.message\b|String\(e\)|\$\{e\}/.test(p)).length === 0;
   ck(`README: feed-relay prints fixed words where an error has a message, keeps the message in job_runs, and stops with exit code 1 where it did (words ${said}, relay ${prints}, tick ${tickWords}, stops ${stops}, closing quotes ${closing}, no print of a message ${quiet})`, said && prints && tickWords && stops && closing && quiet, { para: para.slice(0, 80) });
+}
+
+console.log("\n[BC] P-2.5 F2 (30 Nov 2026): what the READMEs say of a session's one figure (PM A's A1 and A6), of who can remove a stored daily bar (the ledger's P24b-F1b) and of a slow read (P24b-N3)");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
+  // A1's and A6's done-when: the sentences of before are gone from both
+  const gone = ["not yet fixed once for a session", "is not fixed once yet", "a held name keeps the figures it was stored with", "a held name's days keep the figures", "A ticket that only looks at a name not held stores nothing", "after a split a stored name reads low by the ratio"];
+  const left = [main, sup].flatMap((t, i) => gone.filter((p) => t.includes(p)).map((p) => `${i ? "supabase/README.md" : "README.md"}: ${p}`));
+  ck(`neither README says what F2 makes false (${JSON.stringify(left)}); both say that a ticket that only looks at a name not held stores no bars, that the average is worked from the read for every name and the stored bars enter none, and README.md says how a session's one figure is fixed, kept and marked provisional before`,
+    left.length === 0 && /A ticket that only looks at a name not held stores no bars/.test(main) && /A ticket that only looks at a name not held stores no bars/.test(sup) && /the stored daily bars enter none/.test(main) && /the stored bars enter none/.test(sup)
+      && /an account's figure for a session is worked once, at that account's first read of the name made in that session that holds a daily bar dated that session/.test(main) && /never worked again for that account: every later line and order of the account in the session reads it, also where the source has since restated its figures/.test(main) && /marked in its record as provisional \(the line does not say "provisional" yet; a provisional figure carries no time\)/.test(main), left);
+  // P24b-F1b: the older sentences on the daily bars said a bar is never changed or removed; P-2.4b measured that the
+  // table's owner who disables a trigger removes rows (sim/sql/pf-bars-1m.test.cjs)
+  const never = ["a bar is stored once and is never changed or removed", "A stored bar is never changed or removed", "a row is never changed or removed (a trigger of its own)"].filter((p) => main.includes(p) || sup.includes(p));
+  ck(`P24b-F1b: no README says a stored daily bar is never changed or removed (${JSON.stringify(never)}); both say a plain change, removal or TRUNCATE is refused to every role, the owner's included, and that the table's owner who disables a trigger, or a superuser, can remove rows`,
+    never.length === 0 && /A plain change, removal or TRUNCATE of a stored bar is refused to every role, the table's owner's included; the table's owner who disables a trigger, or a superuser, can remove rows/.test(main)
+      && /a plain change, removal or TRUNCATE of a row is refused to every role, the table's owner's included \(a trigger of its own; the TRUNCATE from `20261130000002_pf_bars_1m\.sql` on\); the table's owner who disables a trigger, or a superuser, can remove rows/.test(sup), never);
+  // P24b-N3: the ticket answers a slow read when its 4 seconds are up, and SEND's refusal is a failed read's, not the ticket's line
+  const route = readText(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url), "utf8"), adtv = readText(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url), "utf8");
+  const secs = Number(/^export const BARS_WAIT_MS = (\d+);$/m.exec(route)?.[1] ?? "0") / 1000;
+  ck(`P24b-N3: README.md says the ticket answers a slow read when its ${secs} seconds are up (not "at once") and that SEND is refused as for a read that failed (not "in the same words": its words are noOrderWords', not the line's)`,
+    !/answers at once with its print/.test(main) && !/SEND is refused in the same words/.test(main) && main.includes(`the ticket answers when its ${secs} seconds are up with its print and its size`) && /SEND is refused as for a read that failed/.test(main) && /its daily bars could not be read/.test(adtv) && /the name's daily bars could not be read\)/.test(adtv));
+}
+
+console.log("\n[BD] P-2.5 F3 (30 Nov 2026): what README.md and Help say of the ceiling on an order's size (PM A's A5), as P-2.5 gamma's two checks measured it");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md"), help = flatOf("../web/src/components/Help.tsx"), checks = flatOf("../supabase/functions/_shared/pf/checks.ts");
+  // G1: a refused SEND stores the session's figure (volumeOf runs before the blocks; sim/logic.test.ts [BD] measures it)
+  ck(`README.md does not say a refused SEND "places and stores nothing (no order, no bar)"; it says it places nothing and stores no order and no bar, the session's figure being stored as by any look`,
+    !/places and stores nothing \(no order, no bar\)/.test(main) && /it places nothing and stores no order and no bar \(the session's figure is stored as by any look\)/.test(main));
+  // B-1: the long limits bind a buy that leaves the position long, the short limits a short that leaves it short (A5, points 1 and 4)
+  ck(`README.md says which limit binds by what the order leaves ("One name, long" where a buy leaves it long, "One name, short" where a short leaves it short), and that an order that brings the position nearer zero meets neither block`,
+    !/"One name, long" \(a buy\)/.test(main) && /may not be above "One name, long" where a buy leaves it long, or "One name, short" where a short leaves it short/.test(main) && /A buy that leaves the position short or at zero, or a short that leaves it long or at zero, brings it nearer zero and meets neither block/.test(main) && /long = i\.side === "buy"/.test(checks) && /if \(long \? after <= 0 : after >= 0\) return out;/.test(checks));
+  // G3: two SENDs at the same moment are checked one after the other (the database's own check)
+  const mig = existsSync(new URL("../supabase/migrations/20261130000004_pf_order_within.sql", import.meta.url));
+  ck(`README.md says two SENDs at the same moment are checked one after the other, by the database's own check (the file is there: ${mig}); supabase/README.md describes the file`,
+    mig && /Two SENDs at the same moment \(two tickets\) are checked one after the other: the database places an order only while the book's working orders in the name are those it was checked against \(migration `20261130000004_pf_order_within\.sql`\)/.test(main) && /\*\*The ceiling held at the moment of placing\*\* \(`20261130000004_pf_order_within\.sql`/.test(sup) && /\*\*26 functions\*\* after this file/.test(sup));
+  // G2: Help names the case in which the one-name check is not made (checks.ts: no value in the book's currency, no block)
+  ck(`Help's Order ticket row names the case in which the One name limit is not checked, as README.md's "Not known" does and as checks.ts does it`,
+    /Where the name's currency is not the book's and no USD\/JPY rate is held, the One name limit is not checked\./.test(help) && /where the name's currency is not the book's and no USD\/JPY rate is held, the one-name check is not made/.test(main) && /if \(one1 && value != null && i\.capital > 0\)/.test(checks));
+}
+
+console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): what the READMEs and Help say of each account's own figure (PM A's A9, A11; the designer's D11) and of the ceiling's words (D7, D8, D9)");
+{
+  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
+  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md"), help = flatOf("../web/src/components/Help.tsx"), checks = flatOf("../supabase/functions/_shared/pf/checks.ts");
+  const mig = flatOf("../supabase/migrations/20261130000003_pf_session_facts.sql"), ticket = flatOf("../web/src/components/pf/Ticket.tsx"), route = flatOf("../supabase/functions/_shared/pf/route.ts");
+  const size = flatOf("../supabase/functions/_shared/pf/size.ts");
+  // A9, point 3: "stores no bars" becomes "stores the account's own figure for the session"; no README says the figures are market data or one for every account
+  const old = ["the session's one figure is stored for every name alike", "a session's one figure is fixed and stored for every name alike", "Market data only, for every name alike, held or not (A6), with no account", "at the first look in the session whoever makes it", "neither takes an account and none lists the names held. `_shared/pfstore.ts` is the one file that names them. A row is written once"].filter((x) => main.includes(x) || sup.includes(x));
+  ck(`A9: both READMEs say a look stores the account's own figure for the session, each account's figure its own row that no answer of another account reads; none says what A9 made false (${JSON.stringify(old)}); the migration's table carries the account and its door names it`,
+    old.length === 0 && /it stores the account's own figure for the session/.test(main) && /It stores the account's own figure for the session/.test(sup) && /Each account's figure for a session is its own row; no answer reads another account's row or its time/.test(main) && /no answer reads another account's row or its time/.test(sup)
+      && /account text not null references accounts\(email\) on delete cascade/.test(mig) && /pf_sessfact_get\(p_account text, p_symbol text, p_session date\)/.test(mig), old);
+  // D11, point 7 (the part gamma draws) and A11: fixed for an account at its own first read; the time answered is that read's, never with a provisional figure
+  ck("D11 and A11: README.md says the figure is fixed for an account at that account's first read that holds the session's own daily bar and stays the same for that account for the whole session, that the answers carry the time of the account's read that fixed it, and that a provisional figure carries none",
+    /So it is fixed for an account at that account's first read that holds the session's own daily bar and stays the same for that account for the whole session\./.test(main) && /carry the time of the account's read that fixed it \(`readAt`; the page does not show it yet\)/.test(main) && /a provisional figure carries no time/.test(main) && /readAt: row\.at/.test(flatOf("../supabase/functions/_shared/pf/adtv.ts")));
+  // D7: rounded down, as many decimals as it takes (up to four), "more than" beyond
+  ck("D7: README.md says a block's figure after the order is rounded down, with as many decimals as it takes to read above the limit (up to four; beyond, \"more than\" the limit), so it never reads equal to its limit; checks.ts prints it so",
+    main.includes(`A block's figure after the order is rounded down, with as many decimals as it takes to read above the limit (up to four; beyond, "more than" the limit), so it never reads equal to its limit`) && /for \(let d = 1; d <= 4; d\+\+\)/.test(checks) && /more than \$\{one\(one1\.pct\)\}/.test(checks));
+  // D8: "Not a size", tested before the lot; (gamma round 2's B-2) a figure that is not a whole number above zero keeps
+  // the ticket's own words, so the README may not say every size outside the bound is "Not a size"
+  ck("D8: README.md says a whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is \"Not a size\", tested before the ceiling's checks and, typed, before it is rounded to a lot, and that a figure that is not a whole number above zero keeps the ticket's own words (size.ts's); it no longer says a size that is not a whole number up to the bound is refused as \"Not a size\"; no README says \"the engineer's bound\"; the route and the page test the typed figure first",
+    main.includes(`A whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is "Not a size", tested before the ceiling's checks and, typed, before it is rounded to a lot; a figure that is not a whole number above zero keeps the ticket's own words ("Shares are whole numbers: 1.5 is not one.", "Enter a figure above zero.").`)
+      && !main.includes("A size that is not a whole number of shares up to 9,007,199,254,740,991") && !/the engineer's bound/.test(main + sup + help)
+      && size.includes("text: `Shares are whole numbers: ${v} is not one.`") && size.includes('"Enter a figure above zero."')
+      && /if \(typedNotSize\(by, value\)\) return no\(400, NOT_A_SIZE\); const \{ f, q, t, print, fx \} = await priced/.test(route) && /const notSize = !!inst && value\.trim\(\) !== "" && typedNotSize\(way, num\);/.test(ticket));
+  // D9: every block that holds, the size's first, then the rate's; (gamma round 2's B-2) a name with no average says only
+  // that, and a figure that cannot be sized says why under the size, not in the block
+  ck("D9: README.md says the ticket's block names every rule the order breaks, the size's before the rate's, that a name with no average says only that and a figure that cannot be sized says why under the size, and the server's 400 the first it meets; Help's Order ticket row says the block says the rate too where it is outside 5 to 20",
+    main.includes(`The ticket's block names every rule the order breaks, the size's ("Not a size" or the ceiling's) before the rate's; a name with no average says only that, and a figure that cannot be sized says why under the size instead. The server's 400 names the first it meets.`)
+      && !main.includes("The ticket's block names every rule the order breaks, the size's before the rate's; the server's 400")
+      && help.includes("nothing overrides it. Where the rate is outside 5 to 20 as well, the block says that too.") && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticket)
+      && /vol\.state !== "ok" \? noOrderWords\(vol\)/.test(ticket) && /!sized\.ok \? <p className="pf-err" id="pf-t-why">/.test(ticket));
+  // D15 and D16 (D/p25-rulings3.md; gamma round 2's B-1): the block and Send are asked for in one view on the five frames
+  const frame = flatOf("../web/e2e/phone-frame.cjs");
+  ck("D16: README.md's Home Screen frame sentence says that with the ceiling's block above Send the block and Send are put whole in one view on all five screens, and phone-frame [7] asks it at the five frames",
+    main.includes("on a 320-px phone with START's longest sentence too, with the ceiling's block above Send, the block and Send put whole in one view on all five screens,")
+      && /const FIVE = \[\[430, 932\], \[393, 852\], \[390, 844\], \[375, 667\], \[320, 568\]\]/.test(frame) && /oneView\(/.test(frame));
+}
+
+console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), and the engine hold (1 Dec 2026): every count supabase/README.md gives of the paper book's store after the session figures', the ceiling's, the fills' and the held file is the merged database's, held to the SQL checks that measure each file, to the files' order and to the walls step's own line");
+{
+  const sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const sqlTest = (f: string) => { try { return readText(new URL(`./sql/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const para = (from: string, to: string) => { const i = sup.indexOf(from); return i < 0 ? "" : sup.slice(i, sup.indexOf(to, i + from.length)); };
+  const factsP = para("- **Session figures** (`20261130000003_pf_session_facts.sql`", "- **The ceiling held at the moment of placing**"), withinP = para("- **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`", "- **Fills**");
+  const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fills' booking held**"), heldP = para("- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`", "The welcome email still says");
+  // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four, in this order
+  const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
+  const order = JSON.stringify(names.slice(-4)) === JSON.stringify(["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"]);
+  // what each file's SQL check measures: the session figures' 11 tables and 25 functions (a policy on each); the ceiling's 26
+  // functions, tables and policies as before; the fills' one table and three functions more (a policy on each table);
+  // the held file changes none of the counts (pf_selftest's counts the same before it and after it, on each kind of database)
+  const facts = sqlTest("pf-session-facts.test.cjs"), within = sqlTest("pf-order-within.test.cjs"), fills = sqlTest("pf-fills.test.cjs");
+  const m = { facts: /t\.policies === t\.tables/.test(facts) && /t\.tables === 11 && t\.functions === 25/.test(facts),
+    within: /t\.functions === 26/.test(within) && /t\.tables === before\.tables && t\.policies === before\.policies/.test(within),
+    fills: /t\.tables === before\.tables \+ 1/.test(fills) && /t\.policies === t\.tables/.test(fills) && /t\.functions === before\.functions \+ 3/.test(fills),
+    held: /t\.tables === t1\.tables && t\.functions === t1\.functions && t\.policies === t1\.policies/.test(fills) && /counts\(preHeld\) === counts\(postHeld\)/.test(fills) && /counts\(preHeld2\) === counts\(postHeld2\)/.test(fills) };
+  // the README's own figures for the two files of 30 Nov, then the totals the merged database has after the fills' file
+  const fx = /`pf_selftest` counts them without a change: \*\*(\d+) tables, (\d+) functions\*\* after this file \(the guard runs as its caller and is not counted; (\d+) policies where the second wall is in force\)/.exec(factsP);
+  const wx = /`pf_selftest` counts it without a change: \*\*(\d+) functions\*\* after this file/.exec(withinP);
+  const T0 = Number(fx?.[1]), F0 = Number(wx?.[1]), P0 = Number(fx?.[3]);
+  const s1 = { t: T0 + 1, f: F0 + 3, p: P0 + 1 };
+  const walls = readText(new URL("../jobs/lib/pfwalls.ts", import.meta.url), "utf8");
+  const line = /`  the second wall is in force: all \$\{n\("functions"\)\} functions run as the role the policies bind \(a policy on \$\{n\("policies"\)\} of \$\{n\("tables"\)\} tables\), and through/.test(walls);
+  const s1Said = s1p.includes(`With every file before it applied in order, the session figures' and the ceiling's of 30 Nov among them, that is **${s1.t} tables, ${s1.f} functions** after this file (${s1.p} policies where the second wall is in force).`);
+  const heldSaid = heldP.includes("It makes, replaces and removes no function, table, column, row or policy, so `pf_selftest`'s counts after it are the fills' file's, and the walls step says \"a policy on n of n tables\" as before.")
+    && heldP.includes(`then this file twice: \`pf_selftest\` ok, **${s1.t} tables, ${s1.p} policies, ${s1.f} functions** before it and after it.`);
+  const counts = (t: string) => t.match(/\d+ tables|\d+ functions|\d+ policies|\d+ and \d+ on a database|of \d+ tables/g) ?? [];
+  const only = JSON.stringify(counts(s1p)) === JSON.stringify([`${s1.t} tables`, `${s1.f} functions`, `${s1.p} policies`]) && JSON.stringify(counts(heldP)) === JSON.stringify([`${s1.t} tables`, `${s1.p} policies`, `${s1.f} functions`]);
+  ck(`the merged database's counts: ${T0} tables, ${F0} functions and ${P0} policies before the fills' file (the session figures' and the ceiling's paragraphs, measured by their SQL checks: ${m.facts}, ${m.within}); ${s1.t} tables, ${s1.f} functions, ${s1.p} policies after it (+1, +3, a policy on each table: ${m.fills}); the same after the held file (${m.held}); the files in that order (${order}); the walls step's line says "all n functions ... (a policy on n of m tables)" (${line}); the paragraphs say these and no other total (${s1Said}, ${heldSaid}, ${only})`,
+    !!fx && !!wx && T0 === 11 && F0 === 26 && P0 === 11 && m.facts && m.within && m.fills && m.held && order && line && s1Said && heldSaid && only, { T0, F0, P0, m, order, line, s1Said, heldSaid, s1: counts(s1p), held: counts(heldP) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

@@ -31,7 +31,7 @@ import type { PolicyStep } from "../components/PolicyChart";
 import type { Hit } from "./candidates";
 import type { StockFeed, StockPage } from "./stock";
 import type { Lim, Limits } from "./limit";
-import { isSession, limitState, prevSession, tseDay } from "./rules/pricelimit";
+import { isSession, limitState, limitsOf as limitBand, prevSession, tseDay } from "./rules/pricelimit";
 
 const MASTER: Array<Pick<TableRow, "symbol" | "name" | "cls" | "group" | "market" | "currency" | "decimals" | "order"> & { base: number; vol: number; proxyFor?: string; marketTab?: boolean; chart?: boolean }> = [
   { symbol: "^N225", name: "Nikkei 225", cls: "Equities", group: "equity", market: "TSE", currency: "JPY", decimals: 2, order: 1, base: 57000, vol: 0.013 },
@@ -249,9 +249,10 @@ function hourlySeries(symbol: string, days: number, perHour = 1): Array<{ t: num
 // designer's worked example, limits 2,487–3,487), is at its upper limit 3,487 from 10:12 to 10:39 JST, off it from 10:40
 // (3,477 to 3,481), and at it again from 15:00 to the close; its page's price, day, chart and WATCHLIST's last and 1D are
 // that day's. 7182.T's session before ended with a trade at 14:52 JST, before the closing auction: its limits are not
-// known. NVDA and the ETF 1306.T are not placed.
-const LIM_SYM = "7203.T", LIM_BASE = 2987, LIM_UP = 3487;
-const LIM_PLACED: ReadonlySet<string> = new Set(["7203.T", "6758.T", "7182.T"]);
+// known. 8035.T traded outside the limits worked out (its session's high 10 yen above the upper one): its limits are
+// not known ('beyond', the re-check's R-a of L-3b). NVDA and the ETF 1306.T are not placed.
+const LIM_SYM = "7203.T", LIM_BASE = 2987, LIM_UP = 3487, LIM_BEYOND = "8035.T";
+const LIM_PLACED: ReadonlySet<string> = new Set(["7203.T", "6758.T", "7182.T", LIM_BEYOND]);
 const tseHolidays = (): ReadonlySet<string> => new Set(HOLIDAYS.TSE ?? []);
 // the chip's own key in this browser (lib/limit.ts devLimitOn), read here and not imported: sim/logic.test.ts reads this
 // file with jobs/ alone installed, and lib/limit.ts imports React through lib/paper.ts
@@ -280,7 +281,8 @@ function limState(symbol: string, own: { price: number; prevClose: number | null
   const toyota = symbol === LIM_SYM, bars = toyota ? limBars(at) : [];
   const price = toyota ? limPx(at) : own?.price ?? null, base = toyota ? LIM_BASE : own?.prevClose != null ? Math.round(own.prevClose) : null;
   if (price === null || base === null) return null;
-  const high = toyota ? Math.max(...bars.map((b) => b.v), price) : own?.high ?? price, low = toyota ? Math.min(...bars.map((b) => b.v), price) : own?.low ?? price;
+  const band = symbol === LIM_BEYOND ? limitBand(base) : null;
+  const high = toyota ? Math.max(...bars.map((b) => b.v), price) : band ? band.upper + 10 : own?.high ?? price, low = toyota ? Math.min(...bars.map((b) => b.v), price) : own?.low ?? price;
   const state = limitState({ symbol, members: LIM_PLACED, price, at: pr.lastAt, high, low, base, baseDay, quotePrev: base, prevVolume: 1.2e7, prevLastAt: baseDay ? `${baseDay}T${symbol === "7182.T" ? "05:52" : "06:30"}:00Z` : null, run: 0, holidays: hol, now: new Date() });
   return { price, at: pr.lastAt, high, low, base, state };
 }
@@ -293,7 +295,7 @@ function withLimit(sym: string, st: StockPage): StockPage {
   const x = limState(sym, { price: st.price ?? 0, prevClose: st.prevClose, high: st.high, low: st.low });
   if (!x) return st;
   const lim = limOf(x.state), limits = limitsOf(x.state);
-  const day = sym === LIM_SYM ? { price: x.price, prevClose: x.base, pct: (x.price / x.base - 1) * 100, open: 3070, high: x.high, low: x.low, perf: st.perf.map((r) => (r.h === "1D" ? { ...r, base: x.base, stock: (x.price / x.base - 1) * 100, rel: r.bench.map((b) => (b == null ? null : (x.price / x.base - 1) * 100 - b)) } : r)) } : {};
+  const day = sym === LIM_BEYOND ? { high: x.high } : sym === LIM_SYM ? { price: x.price, prevClose: x.base, pct: (x.price / x.base - 1) * 100, open: 3070, high: x.high, low: x.low, perf: st.perf.map((r) => (r.h === "1D" ? { ...r, base: x.base, stock: (x.price / x.base - 1) * 100, rel: r.bench.map((b) => (b == null ? null : (x.price / x.base - 1) * 100 - b)) } : r)) } : {};
   return { ...st, ...day, asOf: x.at, ...(limits ? { limits } : {}), ...(lim ? { lim } : {}) };
 }
 /** 7203.T's chart on its stand-in day: the bars of the session up to the print for 1D; any other period the stand-in

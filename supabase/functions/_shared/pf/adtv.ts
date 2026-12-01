@@ -3,7 +3,7 @@
 // the plan gives no rule, the case is said in words and no figure is made up.
 //
 // THE AVERAGE (the plan's §2.2 "ADTV for the cap", X-3: l.390, l.1566–1572). For each session (the plan: "fixed at its
-// start"; NOT KNOWN below says what of that is not enforced yet): the mean volume in shares of the 60 sessions of the
+// start"; ONE FIGURE A SESSION below says how): the mean volume in shares of the 60 sessions of the
 // name's exchange before that session, by the exchange's own calendar (`sessions_cal`, handed in as the holidays). A
 // session the exchange held with zero volume counts 0. A session missing from the feed is left out and counted in
 // `gaps`. With 20 to 59 sessions, the mean of those, with its count; under 20, no order (P-A14; the designer's PF-5
@@ -14,6 +14,19 @@
 // the newest bar's volume counts only once read again"). A read's newest daily bar is not taken; it is taken from a
 // later read that holds a newer bar after it. While a session of the window is still the feed's newest bar it is not
 // counted, and is named as such (`pending`), never as a gap.
+// ONE FIGURE A SESSION, FOR EACH ACCOUNT (P-2.5 F2, 30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, A6, and A9, which
+// makes it per account). An account's figure for a session is worked once, at the account's first read of the name made
+// in that session that holds a daily bar dated that session (then the session before has a newer bar after it, so all
+// 60 may count), a read made for that account (its ticket's look or its SEND; ../pfbars.ts keeps each account's reads
+// apart), for every name alike, held or not. It is stored as the account's own row, with its counts, its window and the
+// five sessions before it as that read gave them (`fixedOf`: k's daily volumes, A2), and the moment of that read
+// (`readAt`, A11), and never worked again for that account: every later look and order of the account in the session
+// reads it, also where the source has since restated its figures. Two accounts may hold two figures for one name and
+// session, each true of the read it came from; no answer reads another account's row or its time. Before that read
+// (before the open, a weekend, a holiday, the minutes after the open) the figure is the read's own, marked
+// `provisional`, with no time; an order accepted on it keeps it, marked. A name that does not trade in a session shows
+// no bar dated it, so its figure is never fixed. The average is worked from the read for every name (A6): the stored
+// daily bars enter none.
 // SPLITS (X-6, l.393, l.1753–1758): a bar is stored as fetched and never re-adjusted; a statistic reads the bars
 // through "the splits recorded … after each bar was stored": a bar from before a split's ex-date, stored before the
 // split was recorded, counts × the ratio, from the session of the ex-date on. After a split of one share into ten the
@@ -28,18 +41,18 @@
 //
 // NOT KNOWN, and said so where it shows:
 //   – whether a daily bar of a session that has ended may count while it is still the feed's newest bar. V-37 was read
-//     on futures and its row names P-2; the plan gives no test for "settled" for a stock's daily volume, so the newest
-//     bar waits for a later read (before an open and over a weekend the line reads "59 of 60 sessions").
-//     So one session can show two figures, "59 of 60" before its open and "60 sessions" in it: the plan's "fixed at
-//     its start" (X-3) is NOT enforced yet. The figure is worked out at each read and an order keeps the one it was
-//     accepted on. It waits for PM A's ruling on when an ended session's bar may count, before P-2.5 uses it for a cap.
-//   – the splits of a name whose bars are stored: the table of corporate actions (`ca_events`) comes with P-3, so none
-//     is recorded yet and the line says "splits not read yet": a stored name reads low by the ratio after a split until
-//     then. For P-3: the hour at which the source restates its bars on an ex-date (a bar stored earlier that day is
+//     on futures; the plan gives no test for "settled" for a stock's daily volume, and PM A's A1 (point 1) adds no clock
+//     test, so the newest bar waits for a later read (before an open and over a weekend the line reads "59 of 60
+//     sessions", provisional). The probe that would settle it is A1's (a part of pf_yahoo), not run.
+//   – the splits: the table of corporate actions (`ca_events`) comes with P-3, so none is recorded yet and the line
+//     says "splits not read yet". The average reads the source's own adjusted series for every name (A6), so a held name
+//     and another read alike; whether the source adjusts volumes across a split as it does closes is not known (A6's
+//     probe, not run). For P-3: the hour at which the source restates its bars on an ex-date (a bar stored earlier that day is
 //     taken as adjusted), and a split recorded before its ex-date (the plan's words "recorded after the bar was
 //     stored" would leave the bars stored between the two unmultiplied).
 //   – the step of the rate: the plan gives its bounds and its default, no step; any figure from 5 to 20 is taken.
 import { calendarGap, dm, dmy, sessionOpens, venueNow, VENUE_TZ, ymdIn, type Holidays, type Venue } from "./calendar.ts";
+import { K_SESSIONS } from "./minute.ts";
 
 /** The window (l.1567) and the fewest sessions an order needs (l.1570). */
 export const ADTV_SESSIONS = 60, ADTV_MIN = 20;
@@ -75,6 +88,20 @@ export function sessionsBefore(venue: Venue, day: string, n: number, hol: Holida
   for (let d = addDays(day, -1), k = 0; out.length < n && k < n * 3 + 30; d = addDays(d, -1), k++) if (trades(venue, d, hol)) out.unshift(d);
   if (out.length < n || calendarGap(day, hol) || (hol.since && out[0] < hol.since)) return null;
   return out;
+}
+
+/** An account's stored figures for one name and session (P-2.5 F1; supabase/migrations/20261130000003_pf_session_facts.sql),
+ *  of one kind: "adtv", the session's one average for the account (PM A's A1, point 2; A9), or "k", the fills' per-bar
+ *  factor (A2), with when the read they were worked from was made for the account and its source. */
+export type FactKind = "adtv" | "k";
+export interface FactRow { kind: FactKind; figures: Record<string, unknown>; at: string; source: string }
+/** The stored session figures: the database's two functions on the server (../pfstore.ts sqlFacts), a list in the
+ *  local copy (./memstore.ts memFacts). Each answers for the one account, name and session it is asked for (A9). */
+export interface FactsDb {
+  /** the account's rows of the name for the session, every kind, by kind */
+  get(account: string, symbol: string, session: string): Promise<FactRow[]>;
+  /** stores the figures where the account holds no row of that name, session and kind, and hands back its row that stands */
+  put(account: string, symbol: string, session: string, kind: FactKind, figures: Record<string, unknown>, readAt: string, source: string): Promise<FactRow | null>;
 }
 
 export interface Adtv {
@@ -133,8 +160,33 @@ export function sharesShort(n: number): string {
   if (n >= 1e5) return `${(n / 1e6).toFixed(n >= 1e7 ? 1 : 2)}m sh`;
   return `${group(n)} sh`;
 }
-/** What the server answers of a name's average: the figures, or why there are none. */
-export type AdtvAnswer = (Adtv & { source: string }) | { state: "unread"; source: string } | { state: "calendar"; source: string };
+/** What the server answers of a name's average: the figures, or why there are none. `provisional` (P-2.5 F2): true where
+ *  the figures are the read's own, the session's one figure not fixed yet (A1, point 4); false where they are the
+ *  account's fixed figure for the session; left out by a server of before. `readAt` (A11): where the figure is fixed, the
+ *  moment of the account's own read that fixed it, from the account's own row; never given with a provisional figure,
+ *  and left out by a server of before. */
+export type AdtvAnswer = (Adtv & { source: string; provisional?: boolean; readAt?: string }) | { state: "unread"; source: string } | { state: "calendar"; source: string };
+/** The kind of a stored session figure that is the session's one average (A1, point 2). */
+export const FIXED_KIND: FactKind = "adtv";
+/** What is stored of a session's one figure: the average's figures, and the five sessions before it as the read gave
+ *  them (their daily volumes, for k: A2, point 2). Kept as the account's own row (A9). */
+export interface FixedFigure { shares: number | null; sessions: number; window: number; zero: number; gaps: number; session: string; from: string; to: string; splits: number; five: Array<{ d: string; v: number | null }> }
+/** The figure to store for a session, from the read that holds the session's own daily bar: the average worked from
+ *  that read's bars, and the five sessions before the session as that read gave them (none given kept as none). */
+export function fixedOf(a: Adtv, bars: DayBar[], venue: Venue, hol: Holidays): FixedFigure {
+  const by = new Map<string, number | null>();
+  for (const b of bars) if (!by.has(b.d)) by.set(b.d, typeof b.v === "number" && Number.isFinite(b.v) ? b.v : null);
+  const five = (sessionsBefore(venue, a.session, K_SESSIONS, hol) ?? []).map((d) => ({ d, v: by.get(d) ?? null }));
+  return { shares: a.shares, sessions: a.sessions, window: a.window, zero: a.zero, gaps: a.gaps, session: a.session, from: a.from, to: a.to, splits: a.splits, five };
+}
+/** The answer from an account's stored session figure: its fixed figure (nothing pending: its read held the session's
+ *  own bar), with the time of the read that fixed it (A11). Null where the row is not one this file wrote. */
+export function answerOfFact(row: FactRow, source = BARS_SOURCE): AdtvAnswer | null {
+  const f = row.figures as Partial<FixedFigure>, num = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+  if (row.kind !== FIXED_KIND || !num(f.sessions) || !num(f.window) || typeof f.session !== "string" || typeof f.from !== "string" || typeof f.to !== "string") return null;
+  const ok = f.sessions >= ADTV_MIN && num(f.shares);
+  return { state: ok ? "ok" : "short", session: f.session, from: f.from, to: f.to, shares: ok ? f.shares! : null, sessions: f.sessions, window: f.window, zero: num(f.zero) ? f.zero : 0, gaps: num(f.gaps) ? f.gaps : 0, pending: null, splits: num(f.splits) ? f.splits : 0, source: row.source || source, provisional: false, readAt: row.at };
+}
 export const ADTV_UNREAD = `${ADTV_WORD}: – (the name's daily bars could not be read)`;
 export const ADTV_NO_CALENDAR = `${ADTV_WORD}: – (the holiday calendar is not held for its 60 sessions)`;
 export const ADTV_NOT_ON_SERVER = "The name's avg daily volume is not on the Monitor's server yet: it comes with the server's next update.";
@@ -147,7 +199,7 @@ export function noOrderWords(a: AdtvAnswer): string | null {
   return `An order needs the name's ${ADTV_WORD}: ${a.state === "unread" ? "its daily bars could not be read" : "the holiday calendar is not held for its 60 sessions"}`;
 }
 /** What an accepted order keeps of its pace: its rate, and the average it was accepted on. */
-export interface OrderPace { rate: number; adtv: { shares: number; sessions: number; window: number; gaps: number; pending: string | null; session: string; from: string; to: string; source: string } }
+export interface OrderPace { rate: number; adtv: { shares: number; sessions: number; window: number; gaps: number; pending: string | null; session: string; from: string; to: string; source: string; provisional?: boolean; readAt?: string } }
 /** An accepted order's own rate and the average it was accepted on, in the words of the ticket's accepted block and of
  *  the order's page: "at most 12.5% of avg daily volume (60d) a session (25.0m sh over 60 sessions, Yahoo Finance daily
  *  bars, unofficial)". */

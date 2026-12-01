@@ -5,6 +5,8 @@
 // portfolio's name, a note or a figure of any book: this repository's job logs are public.
 // A function the database has just made may take a few seconds to be found by the API, and one request may meet a
 // network error or a 5xx: the look is asked up to six times, `waitMs` apart, before it is called impossible.
+// pf_selftest's `policies` counts the tables that have a policy for the role the policies bind, not the policies (a
+// table may have more than one), so the line says "a policy on n of m tables".
 
 /** The client's one call this needs. */
 export type WallsDb = { rpc: (fn: string) => PromiseLike<{ data: unknown; error: { message: string } | null }> };
@@ -23,7 +25,7 @@ export async function pfWalls(sb: WallsDb, waitMs = 10000): Promise<{ ok: boolea
   return { ok: t.ok === true, lines: [
     `  pf_selftest ${t.ok === true ? "ok" : "FAILED"}: ${n("rls")} of ${n("tables")} tables with row level security; ${n("openGrants")} privileges on them held by anon or authenticated, ${n("serviceRoleGrants")} by the server's own role, ${n("sequenceGrants")} on a sequence; ${n("openFunctions")} of its functions callable by anon or authenticated; ${n("rowsSeen")} rows seen as a made-up account; ${n("statements")} version(s) of the statement`,
     typeof t.functions === "number" && t.definerOwner === t.functions
-      ? `  the second wall is in force: all ${n("functions")} functions run as the role the policies bind (${n("policies")} policies), and through the policies alone a made-up account sees ${n("rowsThroughPolicies")} rows`
+      ? `  the second wall is in force: all ${n("functions")} functions run as the role the policies bind (a policy on ${n("policies")} of ${n("tables")} tables), and through the policies alone a made-up account sees ${n("rowsThroughPolicies")} rows`
       : `  the second wall is NOT in force: ${n("definerOwner")} of ${n("functions")} functions are owned by the role the policies bind; each function still names the account in every statement`,
   ] };
 }

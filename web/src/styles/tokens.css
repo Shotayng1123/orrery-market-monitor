@@ -2220,3 +2220,46 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
    classic phone layout draws no chip (views/Asset.tsx), so no tile there is a .lead */
 .mtile.cp.large.lead{min-height:calc(260px + var(--lead-x,0px))}
 .mp-hero .mtile.cp.large.lead{min-height:calc(clamp(410px,58vh,540px) + var(--lead-x,0px))}
+/* KEY DATA's Daily limits line (slices L-3, L-3b): under its label, the base or in a few words why the limits are not
+   known. It takes the width the other labels give the label column and never widens it: no width of its own in the
+   table's layout (width 0, at least its cell's), so no label wraps and no value moves for it, on a computer (the page
+   verifier's B-1 of L-3) as on a phone (R-1: a long unbreakable line widened a phone's table past the screen) */
+.kvT td.l .ks{display:block;width:0;min-width:100%;margin-top:1px;font-size:10px;line-height:1.35;color:var(--mut)}
+table.mp-t.kv td small.ks{width:0;min-width:100%}
+.ks .pu{color:var(--cyan)}
+/* on a phone's screen the label's whole cell takes the tap that opens the line whole (R-4 of L-3); in the classic
+   layout's narrow KEY DATA, where the value stands under its label, the whole row does (44 px or more either way) */
+.klim{display:block;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#st-key td:has(>.klim){position:relative;height:calc(44px / var(--z,1))}   /* 44 px on the screen: the classic layout zooms the page (--z) */
+.klim::before{content:"";position:absolute;inset:0}
+@container (max-width:380px){
+  .kvwrap table.kvT tr:has(.klim){position:relative;min-height:calc(44px / var(--z,1))}
+  #st-key.kvT td:has(>.klim){position:static;height:auto}
+}
+.klim:focus{outline:none}
+.klim:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+/* WATCHLIST's chip (slice L-3c; components/LimitChip.tsx RowLimit): laid over its row, outside the table's and the line's
+   layout, so that no row is taller and no figure or column moves for it (the page verifier's R-2 of L-3); shown only
+   where it fits (data-lim-fit="yes"): unshown, it is still drawn, for the measure, and nothing of it is read or taken.
+   The scrolling layout: the full form after the symbol, on the symbol's line, from a mark of no width there */
+table.wlT td.nm .wl-at{position:relative}
+table.wlT td.nm .wl-at>.badge.lim{position:absolute;left:5px;top:50%;transform:translateY(-50%);margin:0}
+table.wlT td.nm .wl-at.no>.badge.lim,.mp-lim.no>.badge.lim{visibility:hidden}
+/* the one-screen layout: the name, the symbol and the full form on one line laid over the cell, the name giving way with
+   an ellipsis as in MOVERS (the owner's answer of 24 Nov 2026, 10:15 UTC); the cell's own words stay under it unseen,
+   so the cell keeps its size, and come back where the line does not fit. The chip one line of the row's type high, its
+   box inside the row's (a one-screen row is 12.25 px at 1,280 x 720) */
+table.wlT td.nm.lim1{position:relative}
+table.wlT td.nm.lim1>.lnk,table.wlT td.nm.lim1>.mut{visibility:hidden}
+table.wlT td.nm.lim1:has(>.wl1.no)>.lnk,table.wlT td.nm.lim1:has(>.wl1.no)>.mut{visibility:visible}
+table.wlT td.nm.lim1>.wl1{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);padding-left:inherit;padding-right:inherit;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+table.wlT td.nm.lim1>.wl1.no{visibility:hidden}
+.wl1>.lnk{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wl1>.mut{flex:none}
+.wl1>.mut::before{content:"\00a0"}
+.wl1>.badge.lim{flex:none;margin-left:4px;line-height:1;padding:0 3px}
+/* the phone layout and the Home Screen frame: the short form under the price (grid row 2, the price's column), beside
+   the line's signed move, inside the line's own height, where the line under the name leaves it room. No tap of its own
+   (the page verifier's L3c-B1: 21.3 px there, short of 44): a tap on it is the line's, and opens the stock page */
+.mp-row.starred>.mp-lim{grid-column:3;grid-row:2;justify-self:end;align-self:start;position:relative;width:0;height:0}   /* no size of its own: no track grows */
+.mp-lim>.badge.lim{position:absolute;right:0;top:0;margin:0;font-size:10px;line-height:1.1;padding:0 4px;border-radius:3px}

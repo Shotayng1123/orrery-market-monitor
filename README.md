@@ -177,14 +177,14 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,262 checks in 62 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and NAV-TOP's new suite `tab-top` (248)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,575 checks in 65 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
   booked close by that session's date otherwise, on a computer, a phone and in the Home Screen frame; the window, or the day of a figure that is not today's, under every phone change; σ never shown as Σ; headed tables; an older server's answer still read), one
   format (`one-format`: USD/JPY with the same decimals in nine places on both layouts, a yield's level in "%", no
   "11/19", "16-Nov-26", "2026-11-19" or "−0.0" on any screen or tooltip, the glossary's words alike on both layouts), the
-  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, since L-3: at a set clock where the stand-in 7203.T trades
+  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3` and `limit-chip-4`, since L-3: at a set clock where the stand-in 7203.T trades
   at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and in the
   phone layout on two phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base
   with its close's date, the source and the delay, its box a badge's within 0.1 px, the head and the chart no taller and
@@ -203,9 +203,25 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   what the chip pushed out of that layout's first view (the foot of the chart's panel at 320 x 568, a KEY DATA row at
   375 x 667 and 390 x 664) was below the fold with and without it. Then the card's base by
   date before Tokyo opens; the next print off the limit; NVDA, 1306.T and a name whose limits are not known never; a
-  close at the limit; with the switch on, KEY DATA and WATCHLIST as with it off, though the answers carry the day's
-  limits and a row's `lim`, at 1,440 x 900 and 1,280 x 720, scrolling (WATCHLIST at S, L and XL too) and one-screen, on
-  two phones and in the classic layout; the switch off as on the live site, and Help's paragraph with it on), the
+  close at the limit; KEY DATA's Daily limits line (since L-3b) with the page's own words for the limits of the print's
+  session, the chip card's figures, base and day; the session's day named and no "today" before Tokyo opens (Tue 24 Nov
+  08:50 JST: 20 Nov's limits, and not known for a name that traded outside them) and on a Saturday (not known for 27
+  Nov), on a computer, in the phone layout and the classic layout, and nothing widened by it there at 1,179 x 540,
+  1,280 x 720 and 320 px; no "today" or "the day" in any reason's words, in known limits' or in the chip's card closed
+  at its limit, for another session; on a computer at 1,440 x 900 and 1,280 x 720, scrolling and one-screen, at S, M
+  and XL and at 1,179 x 540, against the same page without it no other label on more lines, every value cell where it
+  is and as wide within 0.05 px, no row of live's taller and no row of KEY DATA out of the first view; on a phone's
+  screen (`limit-chip-3`: the phone layout at 320, 375, 390 and 430 px, the Home Screen frame at 390 x 844 and
+  320 x 568, the classic layout at 390 and 320 px) JPX's credit on the line, nothing of the table outside its card or
+  the screen for a five-digit base and a reason, every other value where it is, and a tap that opens the line and its
+  reason whole; NVDA and 1306.T without it; WATCHLIST's chip (`limit-chip-4`, since L-3c): on a computer at 1,440 x 900
+  and 1,280 x 720 at every text size, at 1,179 x 540 and in the one-screen layout, every row's box, every cell's and every
+  figure's place as with the switch off on the same answers within 0.05 px and every word the same, the chip after the
+  symbol and inside its cell where it shows, the one-screen line with the name cut and the symbol whole, nothing of
+  it seen where it does not fit; in the phone layout and the Home Screen frame at 390 and 320 px the short form under
+  the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head
+  with the chip, the classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
+  the limit; NVDA and 1306.T never; the switch off as on the live site, and Help's paragraph with it on), the
   stock page (chart marks, performance, statements; its NEWS of headlines and alerts, the document behind each
   statements column, big moves in their sign's colours, a move opened on the phone's chart, a tap on a phone chart,
   5Y and 10Y, the two-column page and a server from before NEWS), an instrument's page (`instrument-pages`: a pair, two
@@ -248,7 +264,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   than the room under the book's row of views (its top is not asked for at the frame's end: with the START row the
   ticket and what stands under it need 809 px of a 393 x 852 screen's 793-px frame on whole-px letters while Tokyo is
   shut overnight, 792 px as installed), has every control brought whole into
-  view above the bar, on a 320-px phone with START's longest sentence too, and closes by Overview and by Back, the
+  view above the bar, on a 320-px phone with START's longest sentence too, with the ceiling's block above Send, the
+  block and Send put whole in one view on all five screens, and closes by Overview and by Back, the
   page is in the frame before the server has
   said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
   screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
@@ -529,8 +546,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 62 suites and 4,262 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a and NAV-TOP together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 65 suites and 4,518 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP and L-3c together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -538,7 +555,12 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   frame, 120 to 129 s before that), `tour` 128 to 131 s since it taps above Help's box (107 s before that, and 85 to
   88 s as slice 11's new suite, before it opened the frame for both kinds of account), P-2.2's, `pf-orders`, 70 to
   73 s, P-2.3a's, `pf-sessions`, 136 to 138 s, and P-2.4a's, `pf-volume`, 57 to 65 s with its 7 more checks (three runs as installed beside other
-  work on the machine; 64 s on whole px); the whole run of P-2.1's 55 suites and 3,319 checks,
+  work on the machine; 64 s on whole px); L3-T's two halves of `limit-chip`, `limit-chip` and `limit-chip-2`, 154 to 174 s and 149 to
+  165 s (three runs as installed and one on whole px, the one-minute load 5.5 to 14.9; 299 to 302 s as one suite); since L-3b, with its KEY DATA checks on a computer measured against the page with the line hidden in the same
+  window, `limit-chip` 97 to 102 s, `limit-chip-2` 139 to 150 s and its third part, `limit-chip-3`, 70 to 78 s (three runs
+  as installed and one on whole px, the load 2.3 to 7.9); since L-3c, `limit-chip` 162 to 176 s, `limit-chip-2` 81 to 91 s
+  without WATCHLIST's checks, `limit-chip-3` 71 to 76 s and its fourth part, `limit-chip-4`, 93 to 97 s (three runs as
+  installed and one on whole px, the one-minute load 1.2 to 5.4 at a run's start); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
@@ -871,7 +893,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   (`pf-bars.test.cjs`, P-2.4a: the bars' migration applied after the store's and the orders', twice, one statement;
   its table holds market data only, with no column or key of an account, a portfolio or an order; no API role reads
   or writes it, the server's own included; its two functions answer for the one name asked and none lists the names
-  held; a bar is stored once and is never changed or removed; `pf_selftest` ok over 9 tables and 20 functions with
+  held; a bar is stored once, and a plain change or removal of it is refused (the owner who disables the trigger
+  can remove rows, as the one-minute bars' check measures); `pf_selftest` ok over 9 tables and 20 functions with
   bars held, and not ok with a function handed back, the policy dropped or a read granted; an order's rate bounded
   by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
   and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
@@ -886,7 +909,41 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
   over 30 days old;
   `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
-  database with the file and on one without it; the same as a role that may make roles and as one that may not).
+  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
+  the session figures (`pf-session-facts.test.cjs`, P-2.5 F1 with PM A's A9: the migration applied after the
+  one-minute bars', twice, one statement, adding to what was there and changing none of it; each row carries its
+  account, with a key that removes it with its account; no API role reaches a row in any of ten ways, the server's
+  own included; a second put of an account's session leaves its first figures and hands them back, and another
+  account keeps a figure of its own; as a made-up account and as another account, through the policy and through both
+  functions, no row of another account is handed back; a plain UPDATE, DELETE or TRUNCATE refused to a superuser and
+  to the table's owner, and what the walls do not stop, measured too: the owner who disables the trigger removes rows;
+  nothing prunes it; `pf_selftest` ok with figures held, one table and two functions more than before; A9's
+  counterfactual: another account's look and order, within ten minutes and with a source that restates, change none
+  of an account's answers; the routes' answers equal on a database with the file and on one without it; the same as a
+  role that may make roles and as one that may not);
+  the ceiling held at the moment of placing (`pf-order-within.test.cjs`, P-2.5 F3: the migration applied after the
+  session figures', twice, one statement, one function added and none changed; only the server's role may call it; an
+  order checked against a figure that is not the book's working orders in the name is not placed; two buys of 6% sent
+  together through the server's routes give one order and one refusal in A5's sentence, where placed without the
+  function both pass; `pf_selftest` ok; the same as a role that may make roles and as one that may not); and
+  its fills (`pf-fills.test.cjs`, P-2.5 S1 and the engine hold: the migration applied after the one-minute bars',
+  twice, one statement, adding to what was there and changing none of it; on that file alone a session of the
+  server's role that makes a temporary `pf_engine_beat` holding its run's hash and sets the book's account books a
+  fill and its event, and after `20261201000002_pf_fill_book_held.sql` (applied twice) the server's role may not call
+  `pf_fill_book`, that session is refused and nothing is written, while `pf_fill_list` and `pf_fill_sums` stay its;
+  the held file makes, replaces and removes nothing and leaves `pf_selftest`'s counts as they were, and applies too for
+  a role that may act as the functions' owner without holding its rights, where a bare revoke is refused;
+  booked as the database's owner with the engine's claim stood in, a fill booked once by its portfolio, order, bar
+  time and sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's
+  size, with the events "partly filled" and "filled", and a book that is not there refused; an UPDATE, DELETE or
+  TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who
+  disables the guard removes rows; another account reads none, and the keys refuse a fill for another account's
+  portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars'
+  prune removes no fill; `pf_selftest` ok with fills held, one table and three functions more than before; the routes'
+  answers equal on a database with the file and on one without it; the same as a role that may make roles and as one
+  that may not). The fill engine's own file and its check are held out of the repository: the file stopped at the
+  deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of
+  the API can book a fill.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -955,7 +1012,7 @@ futures not read" or ", alerts failed", and a relay that gives up "gave up after
 `job_runs` keeps each message as before; a shift that cannot write its end, or a run its output, says so in fixed
 words and stops with exit code 1, as before; and the alert scan's closing quotes print "alerts: closing quotes
 failed", on the server too. The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last
-failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and [BB] and
+failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and [BL] and
 `sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)
@@ -1422,7 +1479,7 @@ head to another line (in the local copy at 320 px wide at the limit, and from 32
 360 px), the line came out of the chart or, once the tile grew by it, put the foot of the chart's panel or a KEY DATA
 row below the first view. Its
 card, the tooltip (a tap in the phone layout), gives the print, its time in SGT and JST, since when the
-page's one-minute bars have stood there, the day's limits and their base with its close's date, and the delay. The page
+page's one-minute bars have stood there, its session's limits and their base with its close's date, and the delay. The page
 draws what the server sends for a stock's page (`lim`, with the day of its base's close from `limits`;
 supabase/README.md "The limit chip's inputs") and works out only the words (`web/src/lib/limit.ts`,
 `components/LimitChip.tsx`) and "since", from one-minute bars it asks for along with the page's figures while its print
@@ -1434,6 +1491,51 @@ local copy draws them with `om_limit` = "1" in the browser's storage (or a devel
 and from 15:00 to the close; `web/src/lib/mock.ts`). Where the chip puts the head's tags on one more line (in the phone
 layout), the chart's tile grows by that line, so that the chart keeps the height it has without the chip
 (`web/src/components/ChartPanel.tsx`, `lead`).
+
+On **WATCHLIST** (since L-3c, 30 Nov 2026, behind the same switch) the chip is drawn from the row's `lim`, with the
+stock page's card but "since" (the list keeps no one-minute bars) and its base by date from the page's calendar
+(`limBaseDay`), by `RowLimit` in `web/src/components/LimitChip.tsx`. It is laid over its row, outside the table's
+layout, so that no row is taller and no figure or column moves for it (the page verifier's R-2 of L-3: after the symbol
+it took 7203.T's row a line taller at 1,280 x 720 with text L and XL), and it is shown only where it fits, measured when
+the row's cell changes size and once the faces have come; where it does not fit, the row is the live site's and the
+stock page it opens has the chip. In the scrolling layout on a computer the full form stands after the symbol, on the
+symbol's line, where the cell has room for it beside the whole name: the name never gives way there. In the one-screen
+layout the name, the symbol and the full form stand on one line over the cell, the name giving way with an ellipsis as
+in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026), the whole name in the cell's tooltip and on its
+page. In the phone layout and the Home Screen frame the short form, ▲ LIMIT or ▼ LIMIT, stands under the price, beside
+the line's signed move and inside the line's own height (measured in at 390 and 320 px wide, in a browser's tab and in
+the frame). It takes no tap of its own: the line leaves it 21.3 px under the price, short of the 44 px a phone's tap
+needs, and more would take the price's tap or the next line's (the page verifier's L3c-B1), so a tap on it, as anywhere
+on the line, opens the stock page, whose chip opens its card. The classic phone layout draws none. In the
+local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text
+AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720
+with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so
+with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name
+already takes two lines there, and the chip shows on the second). Where the scrolling layout's name could give way for
+the chip is the owner's to say (a card), as the one-screen layout's was.
+
+KEY DATA's **Daily limits** line (since L-3b, 30 Nov 2026, behind the same switch) gives every Nikkei 225 or TOPIX
+stock the limits of the latest session, the one of the page's print, "2,487–3,487 JPY", with under its label the base
+as the close it is, its day and its width ("20 Nov close 2,987 ± 500"), or "not known today" with in a few words why
+(base in doubt, the month's ex-date, the limit may be broadened, …). Before that day's first trade in Tokyo, on a
+weekend and on a holiday the print is the last session's, and so are its limits: the label then names that session
+("Daily limits of 20 Nov", "not known" for it), and "today" is written only of today's session in Tokyo (the page
+verifier's L3b-B1: at Tue 24 Nov 08:50 JST the line gave Fri 20 Nov's limits as today's). Today's would rest on the
+last session's close; working them out ahead of the open is a change of the server's, not made. It is drawn from the stock page's `limits`, the same answer and the same words the chip's card
+uses (`limitsLine`, `limitsRange` and `limitsBase` in `web/src/lib/limit.ts`); a name the rule does not place (a US
+name, an ETF such as 1306.T) has none. It is KEY DATA's last row on every layout, so that no row leaves the first view
+for it, and the line under its label takes no width of its own in the table: no label wraps and no value moves for it
+on a computer, and on a phone a five-digit base no longer widens the table past the screen (the page verifier's B-1
+and R-1 of L-3). On a computer the row's tooltip has the session's day, the base's close, the whole reason and JPX's credit; on a phone's
+screen (the phone layout, the Home Screen frame, the classic layout), which has no tooltip, JPX's credit is on the
+line and a tap on it opens the line whole, with the session's day, the reason's whole sentence and the source (R-4).
+In the scrolling layout on a computer the row moves NEWS down 30 to 48 px at the five sizes measured (30.23 at
+1,366 x 768 with text S, 31.99 at 1,280 x 720, 34.02 at 1,440 x 900, 35.44 at 1,440 x 900 with text M, 47.45 at
+1,920 x 1,080 with text XL, the same in both letter placements): at 1,280 x 720 its panel head leaves the first view,
+and so does it at 1,920 x 1,080 with text XL; at 1,366 x 768 with text S its first headline, whole on the live site,
+does, and so does it at 1,440 x 900 with text M as installed (with GitHub's letter placement that headline is not whole
+on the live site either); each of these views shows one more KEY DATA row whole. That is the
+owner's card (R-3, L3b-T1), and until it is answered the line is not for computers to ship.
 
 ### An instrument's page (`#asset/USDJPY%3DX`, `#asset/JGB10Y`, `#asset/GC%3DF` …, since 2026-11-20)
 
@@ -1544,35 +1646,74 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   The source is Yahoo Finance's daily bars (unofficial), read by the server with the chart reader the stock page
   uses. A read's newest daily bar is never taken: a session that is still the feed's newest bar is "not counted
   yet" and counts from a later read that holds a newer bar after it, so before an open and over a weekend the line
-  reads "59 of 60 sessions". The figure is worked out at each read and is not yet fixed once for a session, as the
-  plan asks ("fixed at the session's start"): one session's line reads "59 of 60 sessions" before its open and "60
-  sessions" in it, an order keeps the average it was accepted on, and a name with exactly 20 sessions cannot be
-  ordered before an open (19 counted, one not yet). A row takes the order's own participation rate, 5 to 20% of that average a session,
+  reads "59 of 60 sessions". **One figure a session, for each account** (P-2.5 F2, PM A's A1, A6
+  and A9): an account's figure for a session is worked once, at that account's first read of the name made in that
+  session that holds a daily bar dated that session (its ticket's look or its SEND, for every name alike: a read made
+  for that account), stored as the account's own row with its counts, the five sessions before it as that read gave
+  them and the time of that read, and never worked again for that account: every later line and order of the account
+  in the session reads it, also where the source has since restated its figures. So it is fixed for an account at that
+  account's first read that holds the session's own daily bar and stays the same for that account for the whole
+  session. Each account's figure for a session is its own row; no answer reads another account's row or its time, so
+  two accounts may see two figures for one name and session, each true of the read it came from. The ticket's answer
+  and an order's kept figure carry the time of the account's read that fixed it (`readAt`; the page does not show it
+  yet). Before that read (before the open, over a weekend, on a holiday) the line reads "59 of 60 sessions",
+  worked from that read and not fixed yet; an order accepted then keeps that figure, marked in its record as
+  provisional (the line does not say "provisional" yet; a provisional figure carries no time), and a name with exactly 20 sessions cannot be ordered before
+  an open (19 counted, one not yet). The average is worked from the read for every name, held or not; the stored
+  daily bars enter none. A row takes the order's own participation rate, 5 to 20% of that average a session,
   20 to start; under it "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000
   shares a session": the most the order may fill in a session is its rate's share of the average in whole lots,
   always down, and the sessions are the order's size over that, rounded up. It is an estimate: each later session
   has its own average, and the caps per bar and per name, which come with fills, can only slow it. The
   rate is kept with the order, with the average it was accepted on; the table refuses a rate outside 5 to 20.
+  **The ceiling on an order's size** (P-2.5 F3, PM A's A5; `_shared/pf/checks.ts`). Two blocks, from the book's own
+  settings: the position in the name after a full fill of the order and of the book's other working orders there, at
+  the sizing price, in % of capital, may not be above "One name, long" where a buy leaves it long, or "One name, short"
+  where a short leaves it short; and its shares over 20% of the session's average may not be more sessions than "Days
+  to exit" for that side (compared unrounded). A buy that leaves the position short or at zero, or a short that leaves
+  it long or at zero, brings it nearer zero and meets neither block. A sale or a cover is bound by "no order crosses
+  zero" instead. The ticket draws the block's sentence above SEND, which cannot be pressed ("One name, long: limit
+  10.0% of capital (USD 10.0m); after this order 10.5% (USD 10.5m)."), and the server refuses the order with a 400 in
+  the same sentence. A block's figure after the order is rounded down, with as many decimals as it takes to read above
+  the limit (up to four; beyond, "more than" the limit), so it never reads equal to its limit ("after this order
+  10.04% (USD 10.04m)"). The ticket's block names every rule the order breaks, the size's ("Not a size" or the
+  ceiling's) before the rate's; a name with no average says only that, and a figure that cannot be sized says why under
+  the size instead. The server's 400 names the first it meets. Refusing an order, it places nothing and stores no order and no bar (the
+  session's figure is stored as by any look); nothing overrides a block. Two SENDs at the same moment (two tickets) are checked one after the other: the database
+  places an order only while the book's working orders in the name are those it was checked against (migration
+  `20261130000004_pf_order_within.sql`), and where they changed the server reads them and checks it again. A whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is "Not a size", tested before the ceiling's checks and, typed, before it is rounded to a lot; a figure that is not a whole number above zero keeps the ticket's own words ("Shares are whole numbers: 1.5 is not one.", "Enter a figure above zero."). Not known: where the name's currency is not the book's and no USD/JPY rate is
+  held, the one-name check is not made (the days to exit still is). Orders accepted before the ceiling and over it
+  stay as they are; nothing fills yet.
   **What is stored.** The daily bars of a name are stored once an order in it is accepted: the ten years the read
   brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
-  stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
-  too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
+  plain change, removal or TRUNCATE of a stored bar is refused to every role, the table's owner's included; the
+  table's owner who disables a trigger, or a superuser, can remove rows. Later reads add the days after the last one
+  held (a ticket's look at a held name too). A ticket that only looks at a name not held stores no bars; it stores the account's own figure for the session, in
+  `pf_session_facts` (the account's private data, behind the store's walls like every row of the paper book; never
+  pruned, it goes only with its account). The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
-  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
-  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
-  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  in it is accepted, a held name's included. **How often:** a server instance keeps, for each account, its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and that account's looks at a name whose read is
+  kept share it; another account's look at the name asks the source itself (PM A's A9: a read kept for the name alone
+  let another account's look be answered from it), so a look asks the source at most once, as before, and two accounts
+  that look at one name within 10 minutes ask twice where before they asked once; the read of an account's 21st name
+  drops that account's oldest, and that name is asked again at its next look, whatever its read's age. Each instance
+  keeps its own, so no bound holds across instances, nor on how many accounts' reads an instance keeps within 10
+  minutes. Each request waits at most 8 seconds for a host's
   answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
-  answers at once with its print and its size and the average as "– (the name's daily bars could not be read)", SEND
-  is refused in the same words, and the read, once in, is the next look's on that instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  answers when its 4 seconds are up with its print and its size and the average as "– (the name's daily bars could
+  not be read)", SEND is refused as for a read that failed, and the read, once in, is the next look's on that
+  instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
-  does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
-  and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
-  that has ended may count while it is still the feed's newest (the plan's rule was read on futures; no test for
-  "settled" is given for a stock's daily volume), which is why a session's figure is not fixed once yet; the splits
-  of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
-  after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
-  its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
+  does not say it either (what is left: for a held name a look also writes a new day's row to the database once;
+  and every look makes one call to the session figures' store, which writes the account's row for the session once,
+  at the account's first look that holds the session's own bar). **Not known, and said so:** whether a daily bar of a session that has ended
+  may count while it is still the feed's newest (the plan's rule was read on futures; no test for "settled" is given
+  for a stock's daily volume), which is why a session's figure is fixed in the session and not before its open;
+  splits (corporate actions are read from P-3 on: the line says "splits not read yet"; the average reads the
+  source's own adjusted series for every name, and whether the source adjusts volumes across a split as it does
+  closes is not checked; nor is the hour known at which the source restates its bars on an ex-date); the step of the
+  rate (any figure from 5 to 20 is taken).
   **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
   for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
   as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,
