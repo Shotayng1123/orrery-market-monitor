@@ -14,7 +14,7 @@ import type { TableRow } from "../lib/types";
 import { pageLive } from "../lib/opens";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
+import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_CREDITED_ON_STOCK, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
 import { limitsLine } from "../lib/limit";
@@ -40,15 +40,16 @@ export const chartRow = (d: StockPage): TableRow => { const market = stockMarket
  *  names them (WD-6 of the final review of pull request #50: the line credited Yahoo Finance alone). None for a
  *  membership from another list. */
 export function membersCredit(indices: string[]): string | undefined {
-  const named = indices.map((x) => MEMBERS_SOURCE[x]?.full).filter((x): x is string => !!x);
+  const named = indices.filter((x) => MEMBERS_CREDITED_ON_STOCK.includes(x)).map((x) => MEMBERS_SOURCE[x]?.full).filter((x): x is string => !!x);
   return named.length ? `${named.join(" ")} Used for ${PERSONAL_USE} (Help: Data sources · ${PERSONAL_USE}).` : undefined;
 }
 /** The same credit drawn after the memberships, by publisher, "NK225, TOPIX (Nikkei, JPX · personal use)": a tooltip is
  *  read on hover only, and on a touch screen not at all, where the line read as Yahoo Finance's (WD-6, the check of fix
  *  part 3). "personal use" opens Help's paragraph, as on every line that names those files. Nothing for a membership
- *  from another list (the S&P 500's and the Nasdaq-100's are not theirs). */
+ *  from another list (the S&P 500's and the Nasdaq-100's are not theirs): MEMBERS_SOURCE names every list's publisher
+ *  since IDX-1a-2, and only MEMBERS_CREDITED_ON_STOCK's are credited here, as before. */
 export function MembersBy({ indices, part = false }: { indices: string[]; part?: boolean /* a part of a line that breaks only between its parts (StockLine) */ }) {
-  const who = indices.map((x) => MEMBERS_SOURCE[x]?.short.replace(/^members: /, "")).filter((x): x is string => !!x);
+  const who = indices.filter((x) => MEMBERS_CREDITED_ON_STOCK.includes(x)).map((x) => MEMBERS_SOURCE[x]?.short.replace(/^members: /, "")).filter((x): x is string => !!x);
   return who.length ? <span id="st-members-by" className={part ? "sp" : undefined} data-credit={part ? "" : undefined} title={membersCredit(indices)}> ({who.join(", ")} · <PersonalUse />)</span> : null;
 }
 /** A stock's line on its chart's head: the star, the symbol, the exchange, the sector and the industry, the index
