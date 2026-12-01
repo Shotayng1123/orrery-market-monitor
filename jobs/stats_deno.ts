@@ -14,17 +14,21 @@ const mflow = mflowOnly || Deno.args.includes("--mflow");
 const idxs = (args.length ? args : ["TOPIX"]) as IndexId[];
 for (const idx of idxs) {
   const t0 = Date.now();
+  let job = `stats-actions:${idx}`;   // the run that fails is logged under its own name (until 30 Nov 2026 a money-flow failure was logged as stats-actions)
   try {
     if (!mflowOnly) {
       const detail = await computeIndexStats(idx, (s) => console.log("  " + s));
       console.log(`stats ${detail}`);
-      await logRun(`stats-actions:${idx}`, true, detail, t0);
+      await logRun(job, true, detail, t0);
     }
-    if (mflow) { const d2 = await computeMoneyFlow(idx, (s) => console.log("  " + s)); console.log(`mflow ${d2}`); await logRun(`mflow-actions:${idx}`, true, d2, t0); }
+    job = `mflow-actions:${idx}`;
+    if (mflow) { const d2 = await computeMoneyFlow(idx, (s) => console.log("  " + s)); console.log(`mflow ${d2}`); await logRun(job, true, d2, t0); }
   } catch (e) {
+    // GitHub's log of this job is public: it gets fixed words, never the error's own message (a failed request's message
+    // can carry the address, and with it Yahoo's crumb: LOG-1, IDX-1a-1). The message goes to job_runs, which is private.
     const msg = e instanceof Error ? e.message : String(e);
-    console.error(`${idx}: ${msg}`);
-    await logRun(`stats-actions:${idx}`, false, msg, t0);
+    console.error(`${idx}: failed`);
+    await logRun(job, false, msg, t0);
     Deno.exitCode = 1;
   }
 }

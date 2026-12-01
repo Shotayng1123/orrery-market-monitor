@@ -159,20 +159,22 @@ export async function readFutures(now: Date, holidays: Holidays): Promise<{ read
 
 /** The table snapshot from what is stored, then the alerts: indices and σ moves every minute from the table, single
  *  stocks every fifth minute (one spark batch per 20 names). First, which contract each future is on (readFutures), so
- *  a roll day's 1D is the change within the new contract. Returns the table's row count and a note for the job log. */
-export async function tableAndAlerts(now: Date, holidays: Holidays): Promise<{ rows: number; note: string }> {
-  let fut: { read: Set<string>; note: string } = { read: new Set(), note: "" };
+ *  a roll day's 1D is the change within the new contract. Returns the table's row count and a note for the job log,
+ *  and the same note in fixed words (`said`: no error's own message) for a public log (the relay's on GitHub). */
+export async function tableAndAlerts(now: Date, holidays: Holidays): Promise<{ rows: number; note: string; said: string }> {
+  let fut: { read: Set<string>; note: string } = { read: new Set(), note: "" }, futSaid: string | null = null;
   // the note is shown with the feed's health: no address and no crumb in it, whatever the error says
-  try { fut = await readFutures(now, holidays); } catch (e) { fut.note = `, futures not read: ${String(e instanceof Error ? e.message : e).replace(/https?:\/\/[^\s)]+/g, "(address)").replace(/crumb=[^&\s)]+/gi, "crumb=…")}`; }
+  try { fut = await readFutures(now, holidays); } catch (e) { fut.note = `, futures not read: ${String(e instanceof Error ? e.message : e).replace(/https?:\/\/[^\s)]+/g, "(address)").replace(/crumb=[^&\s)]+/gi, "crumb=…")}`; futSaid = ", futures not read"; }
   const table = await computeTable(now);
   const { error: se } = await db.from("snapshots").upsert({ key: "table", payload: table, at: table.asOf }, { onConflict: "key" });
   if (se) throw new Error(se.message);
-  let note = fut.note;
+  let note = fut.note, said = futSaid ?? fut.note;
   try {
     const ia = await scanIndexAlerts(table.rows, now);
     const ga = await scanSigmaAlerts(table.rows, now, fut.read);
     const sa = now.getUTCMinutes() % 5 === 0 ? await scanStockAlerts(now, holidays) : { scanned: 0, alerts: 0 };
-    note += `, alerts idx ${ia} / σ ${ga}${sa.scanned ? ` / stocks ${sa.alerts} of ${sa.scanned}` : ""}`;
-  } catch (e) { note += `, alerts failed: ${e instanceof Error ? e.message : e}`; }
-  return { rows: table.rows.length, note };
+    const counts = `, alerts idx ${ia} / σ ${ga}${sa.scanned ? ` / stocks ${sa.alerts} of ${sa.scanned}` : ""}`;
+    note += counts; said += counts;
+  } catch (e) { note += `, alerts failed: ${e instanceof Error ? e.message : e}`; said += ", alerts failed"; }
+  return { rows: table.rows.length, note, said };
 }

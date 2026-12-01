@@ -11,7 +11,7 @@ import { localDate, marketById, marketState, partsIn } from "../_shared/sessions
 import { FX_SOURCE_HOURLY, fxClosesFromHourly, isFxPair, spikeThreshold, suspectBars } from "../_shared/fx.ts";
 import { loadHolidays, saveTableSnapshot } from "../_shared/table.ts";
 import { history } from "../_shared/history.ts";
-import { chart, profiles, quotes, spark, type Profile, type QuoteRow } from "../_shared/yahoo.ts";
+import { chart, newTally, profiles, quotes, spark, tallyFailure, tallyTail, type Profile, type QuoteRow } from "../_shared/yahoo.ts";
 import { fetchHsi, fetchKospi200, fetchNikkei225, fetchSp500, fetchSse180, fetchTopix, type IndexId } from "../_shared/constituents.ts";
 import { fetchBoc, fetchBoe, fetchBundesbank, fetchEcb } from "../_shared/curves.ts";
 import { computeIndexStats, computeMoneyFlow, loadShortVolume, refreshQuotes } from "../_shared/istats.ts";
@@ -112,11 +112,12 @@ async function sectorsJob(limit: number, only: string | null): Promise<string> {
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as Array<{ idx: string; symbol: string; name: string; gics_sector: string | null; name_en: string | null }>;
-  if (!rows.length) return "all constituents have a sector and an English name";
+  const t = newTally();   // Yahoo's 429s in this run (IDX-1a-1)
+  if (!rows.length) return `all constituents have a sector and an English name${tallyTail(t)}`;
   const needSector = [...new Set(rows.filter((r) => r.gics_sector == null).map((r) => r.symbol))];
   const needName = [...new Set(rows.filter((r) => r.name_en == null).map((r) => r.symbol))];
   const empty = <T,>(): Record<string, T> => ({});
-  const [prof, qs]: [Record<string, Profile>, Record<string, QuoteRow>] = await Promise.all([needSector.length ? profiles(needSector) : Promise.resolve(empty<Profile>()), needName.length ? quotes(needName).catch(() => empty<QuoteRow>()) : Promise.resolve(empty<QuoteRow>())]);
+  const [prof, qs]: [Record<string, Profile>, Record<string, QuoteRow>] = await Promise.all([needSector.length ? profiles(needSector, undefined, t).catch((e) => { throw tallyFailure("profiles", t, e); }) : Promise.resolve(empty<Profile>()), needName.length ? quotes(needName, t).catch(() => empty<QuoteRow>()) : Promise.resolve(empty<QuoteRow>())]);
   let sectored = 0, named = 0, i = 0;
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (;;) {
@@ -135,7 +136,7 @@ async function sectorsJob(limit: number, only: string | null): Promise<string> {
     }
   }));
   const { data: n } = await db.rpc("fn_sync_sectors");
-  return `${rows.length} rows checked: ${sectored} sectors, ${named} names set; ${n ?? 0} statistics rows synced`;
+  return `${rows.length} rows checked: ${sectored} sectors, ${named} names set; ${n ?? 0} statistics rows synced${tallyTail(t)}`;
 }
 
 // ---------- 15-minute bars (1W charts) and the minute-bar backfill (1D charts after a weekend) ----------
