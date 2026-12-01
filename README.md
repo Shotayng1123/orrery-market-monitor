@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,518 checks in 65 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (105 as installed; 107 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,571 checks in 65 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (105 as installed; 107 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -264,7 +264,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   than the room under the book's row of views (its top is not asked for at the frame's end: with the START row the
   ticket and what stands under it need 809 px of a 393 x 852 screen's 793-px frame on whole-px letters while Tokyo is
   shut overnight, 792 px as installed), has every control brought whole into
-  view above the bar, on a 320-px phone with START's longest sentence too, and closes by Overview and by Back, the
+  view above the bar, on a 320-px phone with START's longest sentence too, with the ceiling's block above Send, the
+  block and Send put whole in one view on all five screens, and closes by Overview and by Back, the
   page is in the frame before the server has
   said whose it is and that answer moves nothing on the screen, an account that must replace its password gets that
   screen without the frame, the opening plays over the frame, the bar's place included, and the chart of a row of
@@ -892,7 +893,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   (`pf-bars.test.cjs`, P-2.4a: the bars' migration applied after the store's and the orders', twice, one statement;
   its table holds market data only, with no column or key of an account, a portfolio or an order; no API role reads
   or writes it, the server's own included; its two functions answer for the one name asked and none lists the names
-  held; a bar is stored once and is never changed or removed; `pf_selftest` ok over 9 tables and 20 functions with
+  held; a bar is stored once, and a plain change or removal of it is refused (the owner who disables the trigger
+  can remove rows, as the one-minute bars' check measures); `pf_selftest` ok over 9 tables and 20 functions with
   bars held, and not ok with a function handed back, the policy dropped or a read granted; an order's rate bounded
   by the table, 5 to 20; the orders' own functions with the source they had, so the server of before places, lists
   and cancels as it did; one scenario of 11 calls through the engine and the server's reader of bars against the
@@ -907,7 +909,41 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   trigger removes rows and truncates the daily bars, and a superuser who sets that setting by hand removes the rows
   over 30 days old;
   `pf_selftest` ok with bars held, one table and three functions more than before; the routes' answers equal on a
-  database with the file and on one without it; the same as a role that may make roles and as one that may not).
+  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
+  the session figures (`pf-session-facts.test.cjs`, P-2.5 F1 with PM A's A9: the migration applied after the
+  one-minute bars', twice, one statement, adding to what was there and changing none of it; each row carries its
+  account, with a key that removes it with its account; no API role reaches a row in any of ten ways, the server's
+  own included; a second put of an account's session leaves its first figures and hands them back, and another
+  account keeps a figure of its own; as a made-up account and as another account, through the policy and through both
+  functions, no row of another account is handed back; a plain UPDATE, DELETE or TRUNCATE refused to a superuser and
+  to the table's owner, and what the walls do not stop, measured too: the owner who disables the trigger removes rows;
+  nothing prunes it; `pf_selftest` ok with figures held, one table and two functions more than before; A9's
+  counterfactual: another account's look and order, within ten minutes and with a source that restates, change none
+  of an account's answers; the routes' answers equal on a database with the file and on one without it; the same as a
+  role that may make roles and as one that may not);
+  the ceiling held at the moment of placing (`pf-order-within.test.cjs`, P-2.5 F3: the migration applied after the
+  session figures', twice, one statement, one function added and none changed; only the server's role may call it; an
+  order checked against a figure that is not the book's working orders in the name is not placed; two buys of 6% sent
+  together through the server's routes give one order and one refusal in A5's sentence, where placed without the
+  function both pass; `pf_selftest` ok; the same as a role that may make roles and as one that may not); and
+  its fills (`pf-fills.test.cjs`, P-2.5 S1 and the engine hold: the migration applied after the one-minute bars',
+  twice, one statement, adding to what was there and changing none of it; on that file alone a session of the
+  server's role that makes a temporary `pf_engine_beat` holding its run's hash and sets the book's account books a
+  fill and its event, and after `20261201000002_pf_fill_book_held.sql` (applied twice) the server's role may not call
+  `pf_fill_book`, that session is refused and nothing is written, while `pf_fill_list` and `pf_fill_sums` stay its;
+  the held file makes, replaces and removes nothing and leaves `pf_selftest`'s counts as they were, and applies too for
+  a role that may act as the functions' owner without holding its rights, where a bare revoke is refused;
+  booked as the database's owner with the engine's claim stood in, a fill booked once by its portfolio, order, bar
+  time and sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's
+  size, with the events "partly filled" and "filled", and a book that is not there refused; an UPDATE, DELETE or
+  TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who
+  disables the guard removes rows; another account reads none, and the keys refuse a fill for another account's
+  portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars'
+  prune removes no fill; `pf_selftest` ok with fills held, one table and three functions more than before; the routes'
+  answers equal on a database with the file and on one without it; the same as a role that may make roles and as one
+  that may not). The fill engine's own file and its check are held out of the repository: the file stopped at the
+  deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of
+  the API can book a fill.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -960,6 +996,19 @@ phones, the source line opens a card with the publisher, the file and the same p
 words open Help, as on a computer). The words are in `web/src/lib/labels.ts`; the README's checks
 (`sim/readme.test.ts`) compare this paragraph with them, and `phone-portfolio` and `portfolio` check the lines on both
 layouts.
+
+**Yahoo's 429s in the list jobs' lines** (since 30 Nov 2026). Each run of a list job counts Yahoo's 429 answers ("too
+many requests") as they come, one for each answer, and its detail line in `job_runs` ends with the count, ", Yahoo 429s
+0": `daily:stats`, `daily:flow`, `daily:mflow` and `daily:sectors` on the server, `stats-actions:*` and
+`mflow-actions:*` on GitHub, and the relay's own runs of the same jobs. A run of `daily:stats`, `daily:flow` or
+`daily:mflow` that stands down while the relay writes prices asks Yahoo nothing, and its detail ("stood down: …")
+carries no count. A run that fails on a Yahoo read after Yahoo answered 429 in that run says so in fixed words in place
+of the error, "quotes: Yahoo answered 429 (1)"; any other failure keeps its own error, as before, even in a run that
+met a 429. `stats-topix` (`jobs/stats_deno.ts`) prints no error's own message in its public log: a list that fails prints
+"‹list›: failed", and the message goes to `job_runs`, which the public key cannot read (a failed request's message can
+carry the address, and with it Yahoo's crumb). The live check (`jobs/live_check.ts`) prints the first 160 characters of
+each job's last failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and
+`sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)
 
@@ -1592,35 +1641,74 @@ there is no NAV and no limit at work yet: the book's page says so in one line.
   The source is Yahoo Finance's daily bars (unofficial), read by the server with the chart reader the stock page
   uses. A read's newest daily bar is never taken: a session that is still the feed's newest bar is "not counted
   yet" and counts from a later read that holds a newer bar after it, so before an open and over a weekend the line
-  reads "59 of 60 sessions". The figure is worked out at each read and is not yet fixed once for a session, as the
-  plan asks ("fixed at the session's start"): one session's line reads "59 of 60 sessions" before its open and "60
-  sessions" in it, an order keeps the average it was accepted on, and a name with exactly 20 sessions cannot be
-  ordered before an open (19 counted, one not yet). A row takes the order's own participation rate, 5 to 20% of that average a session,
+  reads "59 of 60 sessions". **One figure a session, for each account** (P-2.5 F2, PM A's A1, A6
+  and A9): an account's figure for a session is worked once, at that account's first read of the name made in that
+  session that holds a daily bar dated that session (its ticket's look or its SEND, for every name alike: a read made
+  for that account), stored as the account's own row with its counts, the five sessions before it as that read gave
+  them and the time of that read, and never worked again for that account: every later line and order of the account
+  in the session reads it, also where the source has since restated its figures. So it is fixed for an account at that
+  account's first read that holds the session's own daily bar and stays the same for that account for the whole
+  session. Each account's figure for a session is its own row; no answer reads another account's row or its time, so
+  two accounts may see two figures for one name and session, each true of the read it came from. The ticket's answer
+  and an order's kept figure carry the time of the account's read that fixed it (`readAt`; the page does not show it
+  yet). Before that read (before the open, over a weekend, on a holiday) the line reads "59 of 60 sessions",
+  worked from that read and not fixed yet; an order accepted then keeps that figure, marked in its record as
+  provisional (the line does not say "provisional" yet; a provisional figure carries no time), and a name with exactly 20 sessions cannot be ordered before
+  an open (19 counted, one not yet). The average is worked from the read for every name, held or not; the stored
+  daily bars enter none. A row takes the order's own participation rate, 5 to 20% of that average a session,
   20 to start; under it "sessions to fill at 20% of avg daily volume (60d): at least 1 (E) · at most 5,000,000
   shares a session": the most the order may fill in a session is its rate's share of the average in whole lots,
   always down, and the sessions are the order's size over that, rounded up. It is an estimate: each later session
   has its own average, and the caps per bar and per name, which come with fills, can only slow it. The
   rate is kept with the order, with the average it was accepted on; the table refuses a rate outside 5 to 20.
+  **The ceiling on an order's size** (P-2.5 F3, PM A's A5; `_shared/pf/checks.ts`). Two blocks, from the book's own
+  settings: the position in the name after a full fill of the order and of the book's other working orders there, at
+  the sizing price, in % of capital, may not be above "One name, long" where a buy leaves it long, or "One name, short"
+  where a short leaves it short; and its shares over 20% of the session's average may not be more sessions than "Days
+  to exit" for that side (compared unrounded). A buy that leaves the position short or at zero, or a short that leaves
+  it long or at zero, brings it nearer zero and meets neither block. A sale or a cover is bound by "no order crosses
+  zero" instead. The ticket draws the block's sentence above SEND, which cannot be pressed ("One name, long: limit
+  10.0% of capital (USD 10.0m); after this order 10.5% (USD 10.5m)."), and the server refuses the order with a 400 in
+  the same sentence. A block's figure after the order is rounded down, with as many decimals as it takes to read above
+  the limit (up to four; beyond, "more than" the limit), so it never reads equal to its limit ("after this order
+  10.04% (USD 10.04m)"). The ticket's block names every rule the order breaks, the size's ("Not a size" or the
+  ceiling's) before the rate's; a name with no average says only that, and a figure that cannot be sized says why under
+  the size instead. The server's 400 names the first it meets. Refusing an order, it places nothing and stores no order and no bar (the
+  session's figure is stored as by any look); nothing overrides a block. Two SENDs at the same moment (two tickets) are checked one after the other: the database
+  places an order only while the book's working orders in the name are those it was checked against (migration
+  `20261130000004_pf_order_within.sql`), and where they changed the server reads them and checks it again. A whole number of shares above 9,007,199,254,740,991, the most the Monitor keeps exactly, is "Not a size", tested before the ceiling's checks and, typed, before it is rounded to a lot; a figure that is not a whole number above zero keeps the ticket's own words ("Shares are whole numbers: 1.5 is not one.", "Enter a figure above zero."). Not known: where the name's currency is not the book's and no USD/JPY rate is
+  held, the one-name check is not made (the days to exit still is). Orders accepted before the ceiling and over it
+  stay as they are; nothing fills yet.
   **What is stored.** The daily bars of a name are stored once an order in it is accepted: the ten years the read
   brought, as fetched, in the table `pf_bars_daily`, which holds market data only (no account, no portfolio). A
-  stored bar is never changed or removed; later reads add the days after the last one held (a ticket's look at a held name
-  too). A ticket that only looks at a name not held stores nothing. The server asks the source the same thing for
+  plain change, removal or TRUNCATE of a stored bar is refused to every role, the table's owner's included; the
+  table's owner who disables a trigger, or a superuser, can remove rows. Later reads add the days after the last one
+  held (a ticket's look at a held name too). A ticket that only looks at a name not held stores no bars; it stores the account's own figure for the session, in
+  `pf_session_facts` (the account's private data, behind the store's walls like every row of the paper book; never
+  pruned, it goes only with its account). The server asks the source the same thing for
   every name, held or not (ten years of daily bars). Where that read fails the name has no average and no order
-  in it is accepted, a held name's included. **How often:** a server instance keeps its 20 newest reads, one a name,
-  a read that worked for 10 minutes and one that failed for 1 minute, and looks at a name whose read is kept share it;
-  the read of a 21st name drops the oldest, and that name is asked again at its next look, whatever its read's age.
-  Each instance keeps its own, so no bound holds across instances. Each request waits at most 8 seconds for a host's
+  in it is accepted, a held name's included. **How often:** a server instance keeps, for each account, its 20 newest reads, one a name,
+  a read that worked for 10 minutes and one that failed for 1 minute, and that account's looks at a name whose read is
+  kept share it; another account's look at the name asks the source itself (PM A's A9: a read kept for the name alone
+  let another account's look be answered from it), so a look asks the source at most once, as before, and two accounts
+  that look at one name within 10 minutes ask twice where before they asked once; the read of an account's 21st name
+  drops that account's oldest, and that name is asked again at its next look, whatever its read's age. Each instance
+  keeps its own, so no bound holds across instances, nor on how many accounts' reads an instance keeps within 10
+  minutes. Each request waits at most 8 seconds for a host's
   answer, and the ticket and SEND wait for the read at most 4 seconds: a read that takes longer goes on, the ticket
-  answers at once with its print and its size and the average as "– (the name's daily bars could not be read)", SEND
-  is refused in the same words, and the read, once in, is the next look's on that instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
+  answers when its 4 seconds are up with its print and its size and the average as "– (the name's daily bars could
+  not be read)", SEND is refused as for a read that failed, and the read, once in, is the next look's on that
+  instance. No GitHub job reads a name's bars, since a job's log is public. Nothing an answer carries says whether
   a name's bars are held, and a look does the same work outside for a held name as for any other, so the clock
-  does not say it either (what is left: for a held name a look also writes a new day's row to the database once,
-  and a held name keeps the figures it was stored with where the source later restates them). **Not known, and said so:** whether a daily bar of a session
-  that has ended may count while it is still the feed's newest (the plan's rule was read on futures; no test for
-  "settled" is given for a stock's daily volume), which is why a session's figure is not fixed once yet; the splits
-  of a name whose bars are stored (corporate actions are read from P-3 on: the line says "splits not read yet", and
-  after a split a stored name reads low by the ratio until then; nor is the hour known at which the source restates
-  its bars on an ex-date); the step of the rate (any figure from 5 to 20 is taken).
+  does not say it either (what is left: for a held name a look also writes a new day's row to the database once;
+  and every look makes one call to the session figures' store, which writes the account's row for the session once,
+  at the account's first look that holds the session's own bar). **Not known, and said so:** whether a daily bar of a session that has ended
+  may count while it is still the feed's newest (the plan's rule was read on futures; no test for "settled" is given
+  for a stock's daily volume), which is why a session's figure is fixed in the session and not before its open;
+  splits (corporate actions are read from P-3 on: the line says "splits not read yet"; the average reads the
+  source's own adjusted series for every name, and whether the source adjusts volumes across a split as it does
+  closes is not checked; nor is the hour known at which the source restates its bars on an ex-date); the step of the
+  rate (any figure from 5 to 20 is taken).
   **One-minute bars: the table** (P-2.4b, 30 Nov 2026; the migration `20261130000002_pf_bars_1m.sql`). `pf_bars_1m` is
   for the one-minute bars the fills of a later step read: per name and minute the open, high, low, close and volume
   as fetched, the source, when the server made the read and when the row was stored. Market data only: no account,

@@ -10,6 +10,7 @@ import { CAP_LINE, OPEN_CAP } from "./presets.ts";
 import { targetWindow } from "./calendar.ts";
 import { NOTE_MAX, REASON_MAX, REASON_MIN } from "./form.ts";
 import { BOOK_NOT_OPEN, NO_ORDER, ORDERS_FULL, ORDERS_MAX } from "./words.ts";
+import type { FactKind, FactRow, FactsDb } from "./adtv.ts";
 import { CHANGES_FULL, CHANGES_MAX, FIXED_SETTING, FIXED_TARGETS, NAME_TAKEN, NEEDS_STATEMENT, NEVER_BACK, NO_NOTE, NO_SUCH, NOT_ITS_NAME, NOTE_LONG, NOTES_FULL, NOTES_MAX, OLD_VERSION, REASON_LONG, REASON_SHORT, refusalStatus, RENAMES_FULL, RENAMES_MAX, resetsFull, RESETS_MAX, TOGETHER, WINDOW_CLOSED } from "./words.ts";
 
 /** An order as this store keeps it: the row, its ticket's request id and its events. */
@@ -18,7 +19,7 @@ export type MemOrder = Omit<OrderRow, "state" | "cancelledAt"> & { requestId: st
 export interface MemBook extends BookFull { account: string; requestId: string; orders?: MemOrder[] }
 /** `seq`: kept for the state a browser already holds; rows are numbered inside their own book (SQ-1), as the database
  *  numbers them, so no number counts another account's rows. */
-export interface MemState { seq: number; consents: Record<string, { version: number; agreedAt: string }>; books: MemBook[] }
+export interface MemState { seq: number; consents: Record<string, { version: number; agreedAt: string }>; books: MemBook[]; facts?: Record<string, FactRow> }
 export const emptyState = (): MemState => ({ seq: 0, consents: {}, books: [] });
 export interface MemDeps { load: () => MemState; save: (s: MemState) => void; now: () => Date; newId: () => string }
 
@@ -40,7 +41,7 @@ export function memStore(deps: MemDeps): PfStore {
   const consentOf = (s: MemState, account: string): ConsentState => { const c = s.consents[account]; return { version: STATEMENT_VERSION, text: STATEMENT_TEXT, label: STATEMENT_LABEL, agreedAt: c && c.version === STATEMENT_VERSION ? c.agreedAt : null }; };
   const mine = (s: MemState, account: string, id: string): MemBook => { const b = s.books.find((x) => x.id === id && x.account === account); if (!b) throw refuse(NO_SUCH); return b; };
   const add = (_s: MemState, b: MemBook, r: Omit<SettingRow, "id" | "at">): void => { b.settings.push({ ...r, id: nextN(b.settings), at: iso() }); };
-  return {
+  const store: PfStore = {
     consent: (account) => Promise.resolve(consentOf(deps.load(), account)),
     consentAgree: (account, version) => {
       const s = deps.load();
@@ -157,6 +158,15 @@ export function memStore(deps: MemDeps): PfStore {
         return Promise.resolve(copy(ord(o)));
       } catch (e) { return Promise.reject(e); }
     },
+    // the ceiling held at the moment of placing, by the rules of supabase/migrations/20261130000004_pf_order_within.sql
+    orderPlaceWithin: (account, id, x: NewOrder, working) => {
+      try {
+        const s = deps.load(), b = mine(s, account, id);
+        const had = s.books.filter((k) => k.account === account).flatMap((k) => k.orders ?? []).some((o) => o.requestId === x.requestId);
+        const now = (b.orders ?? []).map(ord).filter((o) => o.symbol === x.symbol && o.state === "working").reduce((n, o) => n + (o.side === "buy" || o.side === "cover" ? o.qty : -o.qty), 0);
+        return had || now === working ? store.orderPlace(account, id, x) : Promise.resolve({ changed: true as const });
+      } catch (e) { return Promise.reject(e); }
+    },
     orders: (account, id) => { try { return Promise.resolve(copy([...(mine(deps.load(), account, id).orders ?? [])].sort((x, y) => y.id - x.id).map(ord))); } catch (e) { return Promise.reject(e); } },
     order: (account, id, n) => {
       try { const o = (mine(deps.load(), account, id).orders ?? []).find((x) => x.id === n); return Promise.resolve(o ? copy({ order: ord(o), events: o.events }) : null); } catch (e) { return Promise.reject(e); }
@@ -168,6 +178,30 @@ export function memStore(deps: MemDeps): PfStore {
         if (!o.events.some((e) => e.kind === "cancelled")) { o.events.push({ kind: "cancelled", by: "account", at: iso() }); deps.save(s); }   // a second press changes nothing
         return Promise.resolve(copy(ord(o)));
       } catch (e) { return Promise.reject(e); }
+    },
+  };
+  return store;
+}
+
+/** The stored session figures without a database (P-2.5 F2): kept with the list (`facts`, by account, name, session and
+ *  kind), by the rules of supabase/migrations/20261130000003_pf_session_facts.sql: each account's rows are its own (PM
+ *  A's A9); a put where the account holds a row for that name, session and kind leaves it and hands it back; a get
+ *  answers for one account, name and session, by kind, and never with another account's row; a row is never changed or
+ *  removed; what the table refuses is refused. sim/sql/pf.test.cjs compares the two. */
+export function memFacts(deps: { load: () => MemState; save: (s: MemState) => void }): FactsDb {
+  const SYMBOL = /^[A-Z0-9^][A-Z0-9.=^-]{0,19}$/, DAY = /^\d{4}-\d{2}-\d{2}$/;
+  const key = (account: string, symbol: string, session: string, kind: FactKind): string => JSON.stringify([account, symbol, session, kind]);
+  const parts = (k: string): unknown[] => { try { const x = JSON.parse(k); return Array.isArray(x) ? x : []; } catch { return []; } };
+  return {
+    get: (account, symbol, session) => {
+      const f = deps.load().facts ?? {};
+      return Promise.resolve(Object.keys(f).filter((k) => { const [a, s, d] = parts(k); return a === account && s === symbol && d === session; }).sort().map((k) => copy(f[k])));
+    },
+    put: (account, symbol, session, kind, figures, readAt, source) => {
+      if (typeof account !== "string" || account === "" || !SYMBOL.test(symbol) || !DAY.test(session) || (kind !== "adtv" && kind !== "k") || !figures || typeof figures !== "object" || Array.isArray(figures) || !(source.length >= 1 && source.length <= 200) || Number.isNaN(Date.parse(readAt))) return Promise.reject(new Error("refused by the table"));
+      const s = deps.load(), f = (s.facts ??= {}), k = key(account, symbol, session, kind);
+      if (!f[k]) { f[k] = { kind, figures: copy(figures), at: new Date(readAt).toISOString(), source }; deps.save(s); }
+      return Promise.resolve(copy(f[k]));
     },
   };
 }

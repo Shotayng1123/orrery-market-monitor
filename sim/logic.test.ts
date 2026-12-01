@@ -17,6 +17,7 @@ import { avgTurnover, barOnOrBefore, betaCorr, maxDrawdown, monthsBack, perfRows
 import { fyLabel, justReported, LAYOUT_FOREIGN, LAYOUT_JP, pickUnit, progress, qEndLabel, qLabel, quarterEnd, ratiosOf, resultsDateToWatch, singleQuarters, valuation, type FinPeriod, type FinRowId, type FinSet } from "../supabase/functions/_shared/fin.ts";
 import { docUrl, edinetCodeOf, edinetFin, edinetWaiting, filingLink, legacyStatements, yahooFin, yahooFinTypes } from "../supabase/functions/_shared/finsrc.ts";
 import { earningsOf, keyStatsOf } from "../supabase/functions/_shared/yahoo.ts";
+import * as yahooLib from "../supabase/functions/_shared/yahoo.ts";
 import { MOVE_RULE, SWING_PCT, SWING_PCT_2, bigMoves, isLargeCap, moveCtx, moveText, settledBars, siblingKind, turningPoints } from "../supabase/functions/_shared/bigmoves.ts";
 import { liveRows } from "../supabase/functions/_shared/intraday.ts";
 import { CAUSE_SYSTEM, causeQuestion, readCause, type MoveCtx } from "../supabase/functions/_shared/movecause.ts";
@@ -2237,7 +2238,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // ---- the page's copy of the engine, and what may never name a private table ----
     {
       const dir = new URL("../supabase/functions/_shared/pf/", import.meta.url), { files, copies, differs, extra } = pageCopy("pf", ["switch.ts"]);
-      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 15 && files.includes("adtv.ts") && files.includes("minute.ts") && files.includes("fills.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
+      ck(`the page's copy of the engine (web/src/lib/pf/, ${copies.length} files) is the server's files (supabase/functions/_shared/pf/) under one line that says so: the form on screen and the server refuse by the same rules. The server's switch is not copied`, files.length === 16 && files.includes("checks.ts") && files.includes("adtv.ts") && files.includes("minute.ts") && files.includes("fills.ts") && copies.join() === files.join() && differs.length === 0, { differs, extra });
       // What may never reach a job's log: a job's log is public (the plan's C-1). The database refuses every table of
       // the store to any role a job could hold, so a job that named one would only fail; what the service key a job
       // carries CAN do is call the store's functions, which answer for any account. Both are refused here: a table's
@@ -2288,6 +2289,45 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
           door.every((f) => STORE_FNS.includes(f)) && STORE_FNS.includes("pf_minbars_guard") && TABLES.includes("pf_bars_1m") && door.every((f) => storeTs.includes(`"${f}"`)) && /await sqlMinBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\.prune\(\)\.catch\(\(\) => \{ throw new Error\(PF_PRUNE_FAILED\); \}\);/.test(pruneFn)
           && line === "1m bars ${r1.count ?? 0}, 15m bars ${r6.count ?? 0}, hourly bars ${r5.count ?? 0}, attempts ${r2.count ?? 0}, runs ${r3.count ?? 0}, news ${r4.count ?? 0}" && !/paper|minute bars|pf_/i.test(line) && importers.length === 0, { fns: door.filter((f) => !STORE_FNS.includes(f)), line, importers });
       }
+      // P-2.5 S1 (30 Nov 2026): where fills are kept. Its functions and table are among the names read from the
+      // migrations, so the two checks above hold them (no job, no workflow, no function but the store's file and the routes'
+      // folder names one); the store's file names the two reads, and no file names pf_fill_book, which no role of the API
+      // may call since 20261201000002_pf_fill_book_held.sql; nothing calls the store file's fills part yet (the routes read
+      // fills from R1). The engine-hold slice (1 Dec 2026): the engine's file (20261201000002_pf_engine.sql) stopped at the
+      // deploy of 1 Dec 2026 on its own guard, was never applied, and is out of the repository with everything that
+      // depended on it, until it returns as a slice of its own (PM A's ruling A12, (a1)): no migration makes the engine's
+      // table or functions or the wake, the store's file has no engine part, and the held file follows the fills' file,
+      // takes the server's role's EXECUTE on pf_fill_book as the function's owner and stops whole if a role of the API can
+      // still call it.
+      {
+        const storeTs = readText(new URL("../supabase/functions/_shared/pfstore.ts", import.meta.url), "utf8"), typesTs = readText(new URL("../supabase/functions/_shared/pf/types.ts", import.meta.url), "utf8");
+        const fillFns = ["pf_fill_book", "pf_fill_list", "pf_fill_sums"], engineNames = ["pf_engine_beat", "pf_engine_claim", "pf_engine_last", "pf_engine_mark", "pf_fill_work", "pf_order_hold", "monitor_pf_wake", "monitor_pf_wake_to", "monitor_pf_wake_address"];
+        const names = listDir(migDir).filter((f) => f.endsWith(".sql")).sort(), HELD = "20261201000002_pf_fill_book_held.sql";
+        const engineMade = names.flatMap((f) => { const r = run(readText(new URL(f, migDir), "utf8"), f); return engineNames.filter((x) => new RegExp(`create\\s+(?:or\\s+replace\\s+)?(?:function|table\\s+(?:if\\s+not\\s+exists\\s+)?)\\s*(?:public\\.)?${x}\\b`, "i").test(r)).map((x) => `${f}: ${x}`); });
+        const held = names.includes(HELD) ? run(readText(new URL(HELD, migDir), "utf8"), HELD).trim() : "";
+        const heldOk = names[names.indexOf("20261201000001_pf_fill_log.sql") + 1] === HELD && /^do \$pf_fill_book_held\$\s/.test(held) && /\bend \$pf_fill_book_held\$;$/.test(held) && held.split("$pf_fill_book_held$").length === 3
+          && /revoke execute on function pf_fill_book\(uuid, uuid, jsonb\) from service_role;/.test(held) && /rolname in \('anon', 'authenticated', 'service_role'\) and has_function_privilege\(r\.oid, 'pf_fill_book\(uuid, uuid, jsonb\)', 'execute'\)\) then\s+raise exception/.test(held) && !/\bgrant\b|create\s|drop\s|alter\s/i.test(held);
+        const routeNames: string[] = [], callers: string[] = [], fnRoot = new URL("../supabase/functions/", import.meta.url);
+        for (const f of listDir(dir)) if (f.endsWith(".ts")) for (const x of fnsIn(readText(new URL(f, dir), "utf8"), f)) if (x === "pf_fill_book") routeNames.push(`${f}: ${x}`);
+        const walkFns = (u: URL) => { for (const f of listDir(u, { withFileTypes: true })) { if (f.name === "node_modules") continue; const at4 = new URL(f.name + (f.isDirectory() ? "/" : ""), u), rel = decodeURIComponent(at4.href.slice(fnRoot.href.length)); if (f.isDirectory()) walkFns(at4); else if (/\.ts$/.test(f.name) && rel !== "_shared/pfstore.ts" && /\bsqlFills\b/.test(run(readText(at4, "utf8"), f.name))) callers.push(rel); } };
+        walkFns(fnRoot);
+        const pfStoreIface = /export interface PfStore \{([\s\S]*?)\n\}/.exec(typesTs)?.[1] ?? "", storeRun = run(storeTs, "pfstore.ts");
+        const engineLeft = ["sqlEngine", "sqlEngineLast", "engineRun", "PF_RUN_HEADER", "ENGINE_NOT_RUN", "ENGINE_UNREACHED", "FillToBook", "WorkBook", "x-pf-run", ...engineNames].filter((x) => storeRun.includes(x) || typesTs.includes(x));
+        ck(`P-2.5 S1 and the engine hold: the fills' three functions (${fillFns.join(", ")}) and their table are among the names the two checks above read from the migrations; the server's store file names the two reads and not pf_fill_book, and no file of the routes' folder names it (${routeNames.length}); the routes' store has no fills or engine call; nothing calls the store file's fills part yet (${callers.join(", ") || "none"}); no migration makes the engine's table, functions or wake (${engineMade.join(", ") || "none"}; 20261201000002_pf_engine.sql ${names.includes("20261201000002_pf_engine.sql") ? "is there" : "is not there"}); the store's file and its types have no engine part (${engineLeft.join(", ") || "none"}); ${HELD} follows the fills' file, one statement that takes the server's role's EXECUTE on pf_fill_book and stops if a role of the API can still call it (${heldOk})`,
+          fillFns.every((f) => STORE_FNS.includes(f)) && ["pf_fill_list", "pf_fill_sums"].every((f) => storeTs.includes(`"${f}"`)) && !storeTs.includes("pf_fill_book") && TABLES.includes("pf_fill_log") && !TABLES.includes("pf_engine_beat") && routeNames.length === 0 && pfStoreIface.length > 0 && !/engine|pf_fill_|fillBook|claim/i.test(pfStoreIface)
+          && callers.length === 0 && engineMade.length === 0 && !names.includes("20261201000002_pf_engine.sql") && engineLeft.length === 0 && heldOk, { routeNames, callers, engineMade, engineLeft, heldOk });
+      }
+      // PM A's ruling A12 (30 Nov 2026): the server's key is held by GitHub runners too. No file under jobs/ or
+      // .github/workflows/ names the engine's wake or its header (they return with the engine's slice), and the workflows
+      // that name the server's key are the nine of 30 Nov 2026: one more fails the line.
+      {
+        const named: string[] = [], walkAll = (u: URL, rel: string) => { for (const f of listDir(u, { withFileTypes: true })) { if (f.name === "node_modules") continue; const at5 = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) walkAll(at5, `${rel}${f.name}/`); else if (/monitor_pf_wake|x-pf-run/i.test(readText(at5, "utf8"))) named.push(`${rel}${f.name}`); } };
+        walkAll(new URL("../jobs/", import.meta.url), "jobs/"); walkAll(new URL("../.github/workflows/", import.meta.url), ".github/workflows/");   // .github holds only its workflows, the paths logic-tests runs on
+        const wfDir = new URL("../.github/workflows/", import.meta.url), NINE = ["deploy-server.yml", "fed.yml", "feed-relay.yml", "history-catchup.yml", "live-check.yml", "morning-note.yml", "move-causes.yml", "stats-topix.yml", "weekly-strategy.yml"];
+        const keyed = listDir(wfDir).filter((f) => /\.ya?ml$/.test(f) && readText(new URL(f, wfDir), "utf8").includes("SUPABASE_SERVICE_ROLE_KEY")).sort();
+        ck(`A12: no file under jobs/ or .github/workflows/ names the wake or its header (monitor_pf_wake, x-pf-run: ${named.join(", ") || "none"}); the workflows that name SUPABASE_SERVICE_ROLE_KEY are the nine of 30 Nov 2026 and no more (${keyed.length}: ${keyed.map((f) => f.replace(/\.ya?ml$/, "")).join(", ")})`,
+          named.length === 0 && keyed.length <= 9 && keyed.every((f) => NINE.includes(f)), { named, keyed });
+      }
       // the guard itself, tried on planted lines: each must be caught, and what is allowed must pass
       const planted = [
         'for (const a of accounts) console.log(await sb.rpc("pf_get", { p_account: a.email, p_id: id }));',
@@ -2308,7 +2348,10 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       // nothing that would let a red verdict pass.
       {
         const answers = (xs: Array<{ data?: unknown; error?: string }>) => { let i = 0; return { rpc: () => Promise.resolve(((x) => ({ data: x.data ?? null, error: x.error ? { message: x.error } : null }))(xs[Math.min(i++, xs.length - 1)])) }; };
-        const OK = { ok: true, rls: 6, tables: 6, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 13, definerOwner: 13, policies: 6, rowsThroughPolicies: 0 };
+        // stand-in counts of the shape pf_selftest gives after the fills' file and the held file (every file of this branch
+        // applied: sim/sql/pf-fills.test.cjs); its "policies" counts the tables with a policy for the role, not the policies,
+        // so the line says "a policy on 12 of 12 tables" and never "12 policies"
+        const OK = { ok: true, rls: 12, tables: 12, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 29, definerOwner: 29, policies: 12, rowsThroughPolicies: 0 };
         const w = {
           ok: await pfWalls.pfWalls(answers([{ data: OK }]), 0),
           down: await pfWalls.pfWalls(answers([{ data: { ...OK, ok: false, openGrants: 2 } }]), 0),
@@ -2318,7 +2361,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         };
         const wf = readText(new URL("../.github/workflows/deploy-server.yml", import.meta.url), "utf8"), steps = wf.split(/\n(?=\s{6}- name: )/), names = steps.map((x) => /- name: (.*)/.exec(x)?.[1]?.trim() ?? "");
         const walls = steps.find((x) => /- name: The paper portfolio's walls/.test(x)) ?? "", iW = names.indexOf("The paper portfolio's walls");
-        ck(`DC-4: the walls' look says ok only when the database says so: a wall down, a look refused, and a look that never gets through (six tries) are each a failure, which ends the live check's run red; a function the API finds late, or one request that fails, is asked again (${Object.entries(w).map(([k, v]) => `${k} ${v.ok ? "ok" : "failure"}`).join(", ")}); and deploy-server's walls step is its last, after Functions, runs the part "pf" with no continue-on-error and no "|| true"`, w.ok.ok && !w.down.ok && !w.error.ok && w.late.ok && !w.never.ok && /second wall is in force/.test(w.ok.lines.join(" ")) && /could not be run/.test(w.never.lines[0]) && iW === names.length - 1 && iW > names.indexOf("Functions") && names.indexOf("Functions") > 0 && /LIVE_CHECK_ONLY: pf\b/.test(walls) && !/continue-on-error/.test(walls) && !/\|\|\s*true/.test(walls) && /exitCode = 1/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8").split('part("pf"')[1] ?? ""), { w: Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v.ok])), names: names.slice(-4) });
+        ck(`DC-4: the walls' look says ok only when the database says so: a wall down, a look refused, and a look that never gets through (six tries) are each a failure, which ends the live check's run red; a function the API finds late, or one request that fails, is asked again (${Object.entries(w).map(([k, v]) => `${k} ${v.ok ? "ok" : "failure"}`).join(", ")}); and deploy-server's walls step is its last, after Functions, runs the part "pf" with no continue-on-error and no "|| true"`, w.ok.ok && !w.down.ok && !w.error.ok && w.late.ok && !w.never.ok && /second wall is in force: all 29 functions run as the role the policies bind \(a policy on 12 of 12 tables\)/.test(w.ok.lines.join(" ")) && !/\d+ policies\)/.test(w.ok.lines.join(" ")) && /could not be run/.test(w.never.lines[0]) && iW === names.length - 1 && iW > names.indexOf("Functions") && names.indexOf("Functions") > 0 && /LIVE_CHECK_ONLY: pf\b/.test(walls) && !/continue-on-error/.test(walls) && !/\|\|\s*true/.test(walls) && /exitCode = 1/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8").split('part("pf"')[1] ?? ""), { w: Object.fromEntries(Object.entries(w).map(([k, v]) => [k, v.ok])), names: names.slice(-4) });
       }
       // No log line: a console call anywhere in the API's file, the routes' folder or the store's file would put a
       // request's body, an account or a book's answer into the function's log. None has one, so the rule is the whole
@@ -4233,8 +4276,8 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       const AFTER = { ok: true, rls: 8, tables: 8, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 18, definerOwner: 18, policies: 8, rowsThroughPolicies: 0 };
       const whole = await pfWalls.pfWalls(answers([{ data: AFTER }]), 0), between = await pfWalls.pfWalls(answers([{ data: { ...AFTER, ok: false, definerOwner: 13, policies: 6 } }]), 0), fallback = await pfWalls.pfWalls(answers([{ data: { ...AFTER, definerOwner: 0, policies: 0, rowsThroughPolicies: null } }]), 0);
       const follows = /if exists \(select 1 from pg_proc p join pg_namespace n on n\.oid = p\.pronamespace where n\.nspname = 'public' and p\.proname = 'pf_get' and pg_get_userbyid\(p\.proowner\) = 'monitor_account'\) then/.test(sql);
-      ck(`the walls' look that deploy-server runs last (jobs/live_check.ts, part "pf") after this migration: ok with the second wall in force over all 18 functions and 8 policies ("${whole.lines[1]?.trim().slice(0, 60)}…"); the new functions left with their maker beside the store's 13 is a failure, which turns the deploy red ("${between.lines[1]?.trim().slice(0, 50)}…"); the migration follows the store as it stands (the second wall where the store has it, with no handler that would leave it in between; neither a policy nor a hand-over where the store's fallback is in force)`,
-        whole.ok && /second wall is in force: all 18 functions/.test(whole.lines.join(" ")) && /8 policies/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 13 of 18/.test(between.lines.join(" ")) && fallback.ok && follows && !/exception when others/.test(sql)
+      ck(`the walls' look that deploy-server runs last (jobs/live_check.ts, part "pf") after this migration: ok with the second wall in force over all 18 functions and a policy on each of the 8 tables ("${whole.lines[1]?.trim().slice(0, 60)}…"); the new functions left with their maker beside the store's 13 is a failure, which turns the deploy red ("${between.lines[1]?.trim().slice(0, 50)}…"); the migration follows the store as it stands (the second wall where the store has it, with no handler that would leave it in between; neither a policy nor a hand-over where the store's fallback is in force)`,
+        whole.ok && /second wall is in force: all 18 functions/.test(whole.lines.join(" ")) && /\(a policy on 8 of 8 tables\)/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 13 of 18/.test(between.lines.join(" ")) && fallback.ok && follows && !/exception when others/.test(sql)
         && /alter function %s owner to monitor_account/.test(sql) && /create policy pf_own on %I for all to monitor_account using \(account = current_setting\(''monitor\.account'', true\)\) with check \(account = current_setting\(''monitor\.account'', true\)\)/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql), { whole, between, follows });
     }
 
@@ -4630,12 +4673,14 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       const AFTER = { ok: true, rls: 9, tables: 9, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 20, definerOwner: 20, policies: 9, rowsThroughPolicies: 0 };
       const whole = await pfWalls.pfWalls(answers([{ data: AFTER }]), 0), between = await pfWalls.pfWalls(answers([{ data: { ...AFTER, ok: false, definerOwner: 18, policies: 8 } }]), 0);
       ck(`the walls' look that deploy-server runs last, after this migration: ok over 9 tables and 20 functions with the second wall in force ("${whole.lines[1]?.trim().slice(0, 62)}…"); the two new functions left with their maker is a failure; the policy on the bars lets a row through only inside one of the two functions (monitor.bars), so the look through the policies alone sees none`,
-        whole.ok && /all 20 functions/.test(whole.lines.join(" ")) && /9 policies/.test(whole.lines.join(" ")) && /9 of 9 tables/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 18 of 20/.test(between.lines.join(" "))
+        whole.ok && /all 20 functions/.test(whole.lines.join(" ")) && /\(a policy on 9 of 9 tables\)/.test(whole.lines.join(" ")) && /9 of 9 tables/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 18 of 20/.test(between.lines.join(" "))
         && /create policy pf_bars on pf_bars_daily for all to monitor_account using \(current_setting\('monitor\.bars', true\) = 'on'\) with check \(current_setting\('monitor\.bars', true\) = 'on'\);/.test(sql) && [...sql.matchAll(/perform set_config\('monitor\.bars', 'on', true\);/g)].length === 2 && /alter function %s owner to monitor_account/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql) && !/exception when others/.test(sql));
       const apiTs = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), mockTs = readText(new URL("../web/src/lib/mockPf.ts", import.meta.url), "utf8"), barsTs = PB ? readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8") : "", ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8");
       const dailyTs = readText(new URL("../supabase/functions/daily/index.ts", import.meta.url), "utf8"), tickTs = readText(new URL("../supabase/functions/tick/index.ts", import.meta.url), "utf8");
-      ck("the server's API hands the routes its reader of bars (the chart reader the stock page uses, and the database's two functions), and the local copy's stand-in server its own; the reader's only way out is chart(), it names no account and logs nothing; no job on a schedule reads or stores a name's bars in this step (the daily and the minute functions do not name the reader), and no workflow or GitHub job does",
-        /bars: paperBars \}/.test(apiTs) && /const paperBars = barsReader\(sqlBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\);/.test(apiTs) && /bars: standInBars/.test(mockTs) && /import \{ chart, type ChartSeries \} from "\.\/yahoo\.ts";/.test(barsTs) && !/fetch\(|console\.|account|Deno\./.test(barsTs.replace(/^\s*\/\/.*$/gm, "")) && !/pfbars|paperBars|pf_daybars/.test(dailyTs + tickTs));
+      ck("the server's API hands the routes its reader of bars (the chart reader the stock page uses, and the database's two functions), and the local copy's stand-in server its own; the reader's only way out is chart(), it logs nothing, and an account is only the key of its own keep (since A9), never in a request or a store call; no job on a schedule reads or stores a name's bars in this step (the daily and the minute functions do not name the reader), and no workflow or GitHub job does",
+        /bars: paperBars, sessions: paperSessions \}/.test(apiTs) && /const paperSessions = sqlFacts\(\(fn, args\) => db\.rpc\(fn, args\)\);/.test(apiTs) && /const paperBars = barsReader\(sqlBars\(\(fn, args\) => db\.rpc\(fn, args\)\)\);/.test(apiTs) && /bars: standInBars/.test(mockTs) && /import \{ chart, type ChartSeries \} from "\.\/yahoo\.ts";/.test(barsTs) && !/fetch\(|console\.|Deno\./.test(barsTs.replace(/^\s*\/\/.*$/gm, ""))
+          // since P-2.5 (PM A's A9) the account is the key of the reader's own keep, and nothing else: no request and no call of the store names it
+          && [...barsTs.replace(/\/\/.*$/gm, "").matchAll(/\baccount\b/g)].length === 5 && /memo\.get\(account\)/.test(barsTs) && /memo\.set\(account, mine\)/.test(barsTs) && /order\.set\(m, \{ who: account, name: symbol \}\)/.test(barsTs) && !/(read|db\.(get|put))\([^)]*account/.test(barsTs) && !/pfbars|paperBars|pf_daybars/.test(dailyTs + tickTs));
       ck(`the ticket draws the average under the name, a row for the rate and the pace under it, each in the server's own words (lib/pf/adtv.ts); a server of before is named ("${A?.ADTV_NOT_ON_SERVER}"); the rate as typed is kept with the ticket's draft`,
         /id="pf-t-adtv"/.test(ticketTsx) && /id="pf-t-rate"/.test(ticketTsx) && /id="pf-t-pace"/.test(ticketTsx) && /id="pf-t-block"/.test(ticketTsx) && /adtvLine\(a\.adtv\) : ADTV_NOT_ON_SERVER/.test(ticketTsx) && /paceLine\(sized\.qty, inst\.lot, vol, r8\.rate\)/.test(ticketTsx) && /rid: string; rate\?: string \}/.test(ticketTsx) && !/fill(ed|s)? (at|on) /i.test(ticketTsx.replace(/^\s*\/\/.*$/gm, "")));
     }
@@ -6053,6 +6098,555 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       ck(`fills.ts imports nothing of fillFrom and reads no FillFrom or 'at' (${ids.filter((x) => x === "at").length} identifiers named at); the halves' spans come from calendar.ts's SEGMENTS; the file holds none of 541, 545, 546 and no "09:0"`,
         src.length > 0 && !/fillFrom|FillFrom/.test(src) && !ids.includes("at") && /^import \{[^}]*\bSEGMENTS\b[^}]*\} from "\.\/calendar\.ts";$/m.test(src) && ids.filter((x) => x === "SEGMENTS").length >= 3 && !/\b(541|545|546)\b/.test(src) && !src.includes("09:0"));
     }
+  }
+
+  console.log("\n[BB] P-2.5 F1, the session figures' table (30 Nov 2026; supabase/migrations/20261130000003_pf_session_facts.sql, rewritten in place by PM A's A9): each account's own rows, behind the store's walls like every pf_ row; written once and never changed, gone only with the account; its door names the account in every statement and is named only in the server's store file; and the walls' look that deploy-server runs last, after it");
+  {
+    const migDir = new URL("../supabase/migrations/", import.meta.url), names = listDir(migDir).filter((f) => f.endsWith(".sql")).sort(), FILE = "20261130000003_pf_session_facts.sql";
+    const sql = names.includes(FILE) ? readText(new URL(FILE, migDir), "utf8") : "", bare = sql.replace(/^\s*--.*$/gm, "").trim();
+    const fnsOf = (q: string) => [...q.replace(/^\s*--.*$/gm, "").matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?(pf_[a-z0-9_]+)\s*\(/gi)].map((m) => m[1].toLowerCase());
+    const earlier = names.filter((f) => f < FILE).map((f) => readText(new URL(f, migDir), "utf8")), theirs = new Set(earlier.flatMap(fnsOf)), mine = fnsOf(sql);
+    const cols = [...(/create table if not exists pf_session_facts \(([\s\S]*?)\n\);/.exec(sql)?.[1] ?? "").matchAll(/^\s{2}([a-z_]+)\s/gm)].map((m) => m[1]).filter((c) => c !== "primary");
+    ck(`the migration sorts right after the one-minute bars' (${names.filter((f) => f < FILE).slice(-1)[0]}), is one DO block, makes the one table, whose rows carry their account (${cols.join(", ")}; a key to accounts, gone with its account), its guard and the two functions of its door (${mine.join(", ")}), new names all; it alters no earlier table and drops nothing`,
+      names.includes(FILE) && names.filter((f) => f < FILE).slice(-1)[0] === "20261130000002_pf_bars_1m.sql" && names[names.indexOf("20261130000002_pf_bars_1m.sql") + 1] === FILE && /^do \$pf_session_facts\$\s/.test(bare) && /\bend \$pf_session_facts\$;$/.test(bare) && bare.split("$pf_session_facts$").length === 3
+      && JSON.stringify(cols) === JSON.stringify(["account", "symbol", "session", "kind", "figures", "source", "read_at", "stored_at"]) && JSON.stringify(mine) === JSON.stringify(["pf_facts_guard", "pf_sessfact_put", "pf_sessfact_get"]) && mine.every((f) => !theirs.has(f))
+      && /account\s+text not null references accounts\(email\) on delete cascade/.test(sql) && /primary key \(account, symbol, session, kind\)/.test(sql) && /check \(kind in \('adtv', 'k'\)\)/.test(sql) && !/alter table (?!pf_session_facts enable row level security)/.test(bare) && !/\bdrop (table|function|column)\b|alter column|add column|create or replace function pf_bars_guard/i.test(bare), { last: names.slice(-2), cols, mine });
+    // A9, point 3: every statement of the door names the account; the functions set it for their transaction
+    const fnBody = (name: string) => (new RegExp(`create or replace function ${name}\\(([^)]*)\\)[\\s\\S]*?end \\$\\$;`).exec(sql)?.[0] ?? "");
+    const putSql = fnBody("pf_sessfact_put"), getSql = fnBody("pf_sessfact_get");
+    const stmts = [...putSql.split("\n"), ...getSql.split("\n")].filter((l) => /\b(insert into|from) pf_session_facts\b/.test(l));
+    ck(`A9: the door's two functions take the account first and name it in every statement on the table (${stmts.length} statements); each sets it for its transaction, as every function of the store does`,
+      /^create or replace function pf_sessfact_put\(p_account text, p_symbol text, p_session date, p_kind text, p_figures jsonb, p_read_at timestamptz, p_source text\)/.test(putSql) && /^create or replace function pf_sessfact_get\(p_account text, p_symbol text, p_session date\)/.test(getSql)
+      && stmts.length === 3 && /values \(p_account, p_symbol/.test(putSql) && /on conflict \(account, symbol, session, kind\) do nothing;/.test(putSql) && /from pf_session_facts f where f\.account = p_account and f\.symbol = p_symbol and f\.session = p_session and f\.kind = p_kind\);/.test(putSql) && /from pf_session_facts f where f\.account = p_account and f\.symbol = p_symbol and f\.session = p_session\), '\[\]'::jsonb\);/.test(getSql)
+      && [...sql.matchAll(/perform set_config\('monitor\.account', p_account, true\);/g)].length === 2 && !/monitor\.sessfacts/.test(sql), stmts);
+    ck("written once, never changed, gone only with its account: the table's own guard (pf_facts_guard) refuses an UPDATE, and a DELETE but where the row's account is gone; the daily bars' guard, used and not replaced, refuses a TRUNCATE; a second put leaves the account's first row and hands it back; row level security on and nothing granted to any role of the API; EXECUTE on the two given to the server's role alone, and on the guard to none",
+      /create trigger pf_session_facts_guard before update or delete on pf_session_facts for each row execute function pf_facts_guard\(\);/.test(sql) && /create trigger pf_session_facts_whole before truncate on pf_session_facts for each statement execute function pf_bars_guard\(\);/.test(sql)
+      && /if tg_op = 'DELETE' and not exists \(select 1 from accounts where email = old\.account\) then return old; end if;/.test(sql) && /revoke all on function pf_facts_guard\(\) from public, anon, authenticated, service_role;/.test(sql)
+      && /alter table pf_session_facts enable row level security;/.test(sql) && /revoke all on pf_session_facts from public, anon, authenticated, service_role;/.test(sql) && /revoke all on function %s from public, anon, authenticated, service_role/.test(sql) && /grant execute on function %s to service_role/.test(sql));
+    // nothing prunes it: no function of any migration and no server file removes a row of it
+    const fnsDir = new URL("../supabase/functions/", import.meta.url), naming: string[] = [];
+    const walk = (u: URL) => { for (const f of listDir(u, { withFileTypes: true })) { const at2 = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) walk(at2); else if (/\.ts$/.test(f.name) && /pf_sessfact_/.test(readText(at2, "utf8"))) naming.push(at2.href.replace(/^.*\/supabase\/functions\//, "")); } };
+    walk(fnsDir);
+    const removers = [...earlier, sql].filter((q) => /delete\s+from\s+(public\.)?pf_session_facts|truncate\s+(table\s+)?(public\.)?pf_session_facts/i.test(q.replace(/^\s*--.*$/gm, ""))).length;
+    ck(`nothing prunes it (an order's audit trail): no migration removes a row of it (${removers}); of the server's files only its store file names the table's door (${naming.join(", ")}), and the nightly prune does not`, removers === 0 && JSON.stringify(naming) === JSON.stringify(["_shared/pfstore.ts"]), naming);
+    // the server's store file: the two functions, the account, a name and a session each; nothing of an account comes back; a failure in its own words
+    type Row = { kind: string; figures: Record<string, unknown>; at: string; source: string };
+    const ST2 = (await import(new URL("../supabase/functions/_shared/pfstore.ts", import.meta.url).href)) as { sqlFacts?: (rpc: (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>) => { get: (...a: string[]) => Promise<Row[]>; put: (...a: unknown[]) => Promise<Row | null> }; FACTS_UNREACHED?: string };
+    const calls: Array<{ fn: string; args: Record<string, unknown> }> = [], row = { kind: "adtv", figures: { shares: 25e6 }, at: "2026-11-25T00:40:12+00:00", source: "Yahoo Finance daily bars, unofficial" };
+    const sf = ST2.sqlFacts?.((fn, args) => { calls.push({ fn, args }); return Promise.resolve({ data: fn === "pf_sessfact_get" ? [row] : row, error: null }); });
+    const g = await sf?.get("x@example.com", "7203.T", "2026-11-25"), p = await sf?.put("x@example.com", "7203.T", "2026-11-25", "adtv", { shares: 25e6 }, "2026-11-25T00:40:12.000Z", row.source);
+    const failed = await ST2.sqlFacts?.(() => Promise.resolve({ data: null, error: { message: 'Could not find the function public.pf_sessfact_get(p_account, p_session, p_symbol) in the schema cache' } })).get("x@example.com", "7203.T", "2026-11-25").then(() => "answered", (e: unknown) => (e instanceof Error ? e.message : ""));
+    ck(`on the server the figures are reached through the database's two functions alone, each with the account, a name and a session (${calls.map((c) => `${c.fn}(${Object.keys(c.args).sort().join(", ")})`).join(", ")}; the account sent: ${calls.every((c) => c.args.p_account === "x@example.com")}); no account comes back (${Object.keys(g?.[0] ?? {}).join(", ")}); the read's time comes back as one form (${p?.at}); a failure is said in the file's own words ("${failed}")`,
+      JSON.stringify(calls.map((c) => [c.fn, Object.keys(c.args).sort().join(",")])) === JSON.stringify([["pf_sessfact_get", "p_account,p_session,p_symbol"], ["pf_sessfact_put", "p_account,p_figures,p_kind,p_read_at,p_session,p_source,p_symbol"]]) && calls.every((c) => c.args.p_account === "x@example.com")
+      && Object.keys(g?.[0] ?? {}).sort().join() === "at,figures,kind,source" && g?.[0]?.at === "2026-11-25T00:40:12.000Z" && p?.at === "2026-11-25T00:40:12.000Z" && failed === ST2.FACTS_UNREACHED && !/pf_|schema/.test(failed ?? ""), { calls, g, p, failed });
+    // the walls' look that deploy-server runs last (jobs/live_check.ts, part "pf"), after this file: the counts are those of before A9 (the guard runs as its caller and is not counted)
+    const answers = (xs: Array<{ data?: unknown; error?: string }>) => { let i = 0; return { rpc: () => Promise.resolve(((x) => ({ data: x.data ?? null, error: x.error ? { message: x.error } : null }))(xs[Math.min(i++, xs.length - 1)])) }; };
+    const AFTER = { ok: true, rls: 11, tables: 11, openGrants: 0, serviceRoleGrants: 0, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 25, definerOwner: 25, policies: 11, rowsThroughPolicies: 0 };
+    const whole = await pfWalls.pfWalls(answers([{ data: AFTER }]), 0), between = await pfWalls.pfWalls(answers([{ data: { ...AFTER, ok: false, definerOwner: 23, policies: 10 } }]), 0);
+    ck(`the walls' look that deploy-server runs last, after this migration: ok over 11 tables and 25 functions with the second wall in force ("${whole.lines[1]?.trim().slice(0, 62)}…"); the two new functions left with their maker is a failure, which turns the deploy red; the policy on the figures is the store's own (pf_own: a row only of the account the function set, monitor.account)`,
+      whole.ok && /all 25 functions/.test(whole.lines.join(" ")) && /\(a policy on 11 of 11 tables\)/.test(whole.lines.join(" ")) && /11 of 11 tables/.test(whole.lines.join(" ")) && !between.ok && /NOT in force: 23 of 25/.test(between.lines.join(" "))
+      && /create policy pf_own on pf_session_facts for all to monitor_account using \(account = current_setting\('monitor\.account', true\)\) with check \(account = current_setting\('monitor\.account', true\)\);/.test(sql) && /alter function %s owner to monitor_account/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql) && !/exception when others/.test(sql));
+  }
+
+  console.log("\n[BC] P-2.5 F2, one figure a session (30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, and A6): fixed at the first read made in the session that holds its own daily bar, stored and never worked again; provisional before, kept marked with an order; every look the same outside read whether a figure is stored or not; the read's bars for every name, the stored bars in no average; A7's now check");
+  {
+    type Bar = { d: string; v: number | null; at?: string | null };
+    type Row = { kind: string; figures: Record<string, unknown>; at: string; source: string };
+    type FactsDb = { get: (a: string, s: string, d: string) => Promise<Row[]>; put: (a: string, s: string, d: string, k: string, f: Record<string, unknown>, at: string, src: string) => Promise<Row | null> };
+    type Chart = { symbol: string; tz: string; timestamp: number[]; open: Array<number | null>; high: Array<number | null>; low: Array<number | null>; close: Array<number | null>; volume: Array<number | null>; prevClose: number | null; regularMarketPrice: number | null; regularMarketTime: number | null };
+    type Answer = { status: number; body: Record<string, any> };
+    const A = (await import(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url).href)) as Record<string, any>;
+    const PB = (await import(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url).href)) as Record<string, any>;
+    const R = (await import(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url).href)) as Record<string, any>;
+    const MS = (await import(new URL("../supabase/functions/_shared/pf/memstore.ts", import.meta.url).href)) as Record<string, any>;
+    const F = (await import(new URL("../supabase/functions/_shared/pf/form.ts", import.meta.url).href)) as Record<string, any>;
+    ck("the stand-in store keeps the session figures by the database's rules (memstore.ts memFacts), and the average says whether it is the session's fixed figure", typeof MS.memFacts === "function" && typeof A.FIXED_KIND === "string");
+    const rows = mockHolidays(Date.parse("2026-01-03T00:00:00Z")), early = { NYSE: srv.EARLY_CLOSES.NYSE ?? {} };
+    const hol: pfCal.Holidays = { ...rows, through: "2027-12-31", since: "2026-01-01", early } as pfCal.Holidays;
+    // a made-up source: every Tokyo session of ten years to the clock's day, the day of the read once its session has
+    // opened (its volume so far); `vol` gives each past session's volume, `scale` restates them all (a split's adjustment)
+    let clock = Date.parse("2026-11-24T23:00:00Z"), vol = (_d: string) => 1_000_000, scale = 1, slowMs = 0;
+    const asked: string[] = [];
+    const feed = (symbol: string, range: string, interval: string): Promise<Chart> => {
+      asked.push(`${symbol} ${range} ${interval}`);
+      const today = pfCal.ymdIn("Asia/Tokyo", new Date(clock)), ts: number[] = [], vs: Array<number | null> = [];
+      for (let t = Date.parse("2016-11-24T00:00:00Z"); t <= Date.parse(`${today}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens("TSE", d, hol) == null || (d === today && clock < Date.parse(`${d}T00:00:00Z`))) continue; ts.push(t / 1000); vs.push(d === today ? 4_000_000 : vol(d) * scale); }
+      const c: Chart = { symbol, tz: "Asia/Tokyo", timestamp: ts, open: ts.map(() => 100), high: ts.map(() => 101), low: ts.map(() => 99), close: ts.map(() => 100), volume: vs, prevClose: null, regularMarketPrice: 100, regularMarketTime: clock / 1000 };
+      return slowMs ? new Promise((res) => setTimeout(() => res(c), slowMs)) : Promise.resolve(c);
+    };
+    // the stored bars (as pf_bars_daily) and the stored figures (as pf_session_facts, the stand-in store's own)
+    const held = new Map<string, { d: string; v: number | null; at: string }>();
+    const barsDb = {
+      get: (s: string, from: string) => { const mine = [...held.entries()].filter(([k]) => k.startsWith(`${s}|`)).map(([, b]) => b).sort((x, y) => (x.d < y.d ? -1 : 1)); return Promise.resolve({ last: mine.length ? mine[mine.length - 1].d : null, rows: mine.filter((b) => b.d >= from) }); },
+      put: (s: string, _src: string, rs: Array<{ d: string; v: number | null }>) => { let n = 0; for (const b of rs) if (!held.has(`${s}|${b.d}`)) { held.set(`${s}|${b.d}`, { d: b.d, v: b.v, at: new Date(clock).toISOString() }); n++; } return Promise.resolve(n); },
+    };
+    let state = MS.emptyState?.() ?? { seq: 0, consents: {}, books: [] };
+    const facts: FactsDb | null = MS.memFacts ? MS.memFacts({ load: () => state, save: (s: unknown) => { state = s as typeof state; } }) : null;
+    const factCalls: string[] = [], counted: FactsDb | null = facts ? { get: (a, s, d) => { factCalls.push(`get ${s}`); return facts.get(a, s, d); }, put: (a, s, d, k, f, at, src) => { factCalls.push(`put ${s}`); return facts.put(a, s, d, k, f, at, src); } } : null;
+    const store = MS.memStore({ load: () => state, save: (s: unknown) => { state = s as typeof state; }, now: () => new Date(clock), newId: () => "00000000-0000-4000-8000-000000000001" });
+    const quotes = (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, { symbol: s, name: s, price: 100, at: new Date(clock - 21 * 60e3).toISOString(), currency: "JPY", exchange: "Tokyo", quoteType: "EQUITY", source: "Yahoo Finance, unofficial" }])));
+    const reader = () => PB.barsReader(barsDb, { read: feed, now: () => new Date(clock) });
+    let bars = reader();
+    const deps = () => ({ on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes, bars, ...(counted ? { sessions: counted } : {}), barsWaitMs: 1000 });
+    const route = (action: string, q: Record<string, string>, body?: Record<string, unknown>): Promise<Answer> => R.pfRoute(deps(), action, "x@example.com", body ? "POST" : "GET", (k: string) => q[k] ?? null, body ?? {});
+    await store.consentAgree("x@example.com", 1);
+    const id = (await store.create("x@example.com", F.buildCreate("ar-ls-jp", "Tokyo L/S", F.checkForm("ar-ls-jp", "Tokyo L/S", F.defaultRaw("ar-ls-jp", "USD"), []), { requestId: "request-0001", startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }).book, F.buildCreate("ar-ls-jp", "Tokyo L/S", F.checkForm("ar-ls-jp", "Tokyo L/S", F.defaultRaw("ar-ls-jp", "USD"), []), { requestId: "request-0001", startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }).settings)).id;
+    const look = async (s: string) => (await route("pf_ticket", { id, s })).body.adtv as Record<string, any> | undefined;
+    let n = 0; const send = async (s: string, value = 1000) => route("pf_order", {}, { id, requestId: `ticket-${String(++n).padStart(4, "0")}`, symbol: s, side: "buy", by: "shares", value, rate: 20 });
+
+    // A1, point 4/5: Wed 25 Nov 2026, 08:00 JST, before the open: the newest bar is Tue 24 Nov's; the figure is provisional
+    clock = Date.parse("2026-11-24T23:00:00Z");
+    const pre = await look("7203.T"), o0800 = await send("7203.T");
+    ck(`before the open (Wed 25 Nov, 08:00 JST) the figure is the one as built, from the read and provisional: ${pre?.sessions} of 60, ${pre?.pending} not counted yet, provisional ${pre?.provisional}; nothing is stored for the session (${(await facts?.get("x@example.com", "7203.T", "2026-11-25"))?.length}); an order accepted then keeps it, marked provisional (${o0800.body.order?.sized?.adtv?.provisional}, ${o0800.body.order?.sized?.adtv?.sessions} sessions)`,
+      pre?.state === "ok" && pre.sessions === 59 && pre.pending === "2026-11-24" && pre.provisional === true && (await facts?.get("x@example.com", "7203.T", "2026-11-25"))?.length === 0 && o0800.status === 200 && o0800.body.order.sized.adtv.provisional === true && o0800.body.order.sized.adtv.sessions === 59 && o0800.body.order.sized.adtv.session === "2026-11-25", { pre, o: o0800.body });
+    // A1, point 2: 09:40 JST, a read that holds a bar dated 25 Nov gives 60 sessions and fixes it
+    clock = Date.parse("2026-11-25T00:40:00Z"); bars = reader();
+    const fixed = await look("7203.T"), row = (await facts?.get("x@example.com", "7203.T", "2026-11-25"))?.[0];
+    ck(`at 09:40 JST a read that holds a bar dated 25 Nov gives 60 sessions to 24 Nov and fixes it: stored once (${row?.kind}, ${row?.figures?.shares} sh, ${row?.figures?.sessions} sessions, from the read of ${row?.at}), with the five sessions before it as the read gave them for k (${(row?.figures?.five as Bar[] | undefined)?.map((b) => b.d).join(", ")}); the answer is that figure, not provisional`,
+      fixed?.state === "ok" && fixed.sessions === 60 && fixed.pending === null && fixed.to === "2026-11-24" && fixed.provisional === false && fixed.shares === 1_000_000 && row?.kind === "adtv" && row.figures.shares === 1_000_000 && row.figures.sessions === 60 && row.figures.session === "2026-11-25" && row.at === "2026-11-25T00:40:00.000Z" && row.source === A.BARS_SOURCE
+      && JSON.stringify((row.figures.five as Bar[]).map((b) => [b.d, b.v])) === JSON.stringify([["2026-11-17", 1e6], ["2026-11-18", 1e6], ["2026-11-19", 1e6], ["2026-11-20", 1e6], ["2026-11-24", 1e6]]), { fixed, row });
+    // a later read in the session, the source's past volumes changed: the same figure to the share
+    clock = Date.parse("2026-11-25T05:00:00Z"); scale = 0.1; bars = reader();
+    const later = await look("7203.T"), o1000 = await send("7203.T"), o1400 = await (async () => { clock = Date.parse("2026-11-25T05:30:00Z"); bars = reader(); return send("7203.T"); })();
+    ck(`a later read in the session, the source having restated every past volume to a tenth, gives the same figure to the share (${later?.shares}); two orders accepted at 10:00 and 14:00 JST keep the same average (${o1000.body.order?.sized?.adtv?.shares}, ${o1400.body.order?.sized?.adtv?.shares}), not provisional; the one of 08:00 keeps its own, marked (${o0800.body.order?.sized?.adtv?.shares}, provisional)`,
+      later?.shares === 1_000_000 && later.sessions === 60 && later.provisional === false && o1000.status === 200 && o1400.status === 200 && o1000.body.order.sized.adtv.shares === 1_000_000 && o1400.body.order.sized.adtv.shares === 1_000_000 && o1000.body.order.sized.adtv.provisional === false && o1400.body.order.sized.adtv.provisional === false
+      && (await store.orders("x@example.com", id)).find((o: { id: number }) => o.id === 1)?.sized?.adtv?.provisional === true, { later, o1000: o1000.body.order?.sized, o1400: o1400.body.order?.sized });
+    // A6: the stored bars enter no average. 7203.T is held (its bars were stored at its first order, at 1.00m); the
+    // source has restated to 0.10m. In a new session both read 0.10m, and keep the fixed figure inside it
+    clock = Date.parse("2026-11-26T00:40:00Z"); bars = reader();
+    const heldNew = await look("7203.T"), otherNew = await look("6758.T");
+    clock = Date.parse("2026-11-26T05:00:00Z"); scale = 1; bars = reader();
+    const heldIn = await look("7203.T"), otherIn = await look("6758.T");
+    ck(`A6: with 7203.T's bars stored at 1.00m (${held.get("7203.T|2026-11-20")?.v}) and the source restated to 0.10m, in the next session the held name and one nobody ordered both read 0.10m (${heldNew?.shares}, ${otherNew?.shares}); inside the session, the source back at 1.00m, both keep their session's fixed figure (${heldIn?.shares}, ${otherIn?.shares})`,
+      held.get("7203.T|2026-11-20")?.v === 1_000_000 && heldNew?.shares === 100_000 && otherNew?.shares === 100_000 && heldNew.provisional === false && heldIn?.shares === 100_000 && otherIn?.shares === 100_000, { heldNew, otherNew, heldIn, otherIn });
+    // a 1:10 split in the made-up read (the source's own adjusted series): a held name and another read the same
+    clock = Date.parse("2026-11-27T00:40:00Z"); scale = 10; bars = reader();
+    const hSplit = await look("7203.T"), oSplit = await look("6758.T");
+    ck(`a 1:10 split in the read (every volume before it times ten, as the source's adjusted series gives it): the held name and the other read the same (${hSplit?.shares}, ${oSplit?.shares})`, hSplit?.shares === 10_000_000 && oSplit?.shares === 10_000_000 && JSON.stringify({ ...hSplit, provisional: 0 }) === JSON.stringify({ ...oSplit, provisional: 0 }), { hSplit, oSplit });
+    // V-1 as it stands, also with a source that restates: a look does the same work outside and in the store for a held
+    // name as for another; the answers and their timing equal
+    clock = Date.parse("2026-11-30T00:40:00Z"); scale = 0.5; bars = reader();
+    const a0 = asked.length, f0 = factCalls.length, t0 = performance.now(), hLook = await look("7203.T"), t1 = performance.now(), oLook = await look("6758.T"), t2 = performance.now();
+    const sameAsk = JSON.stringify(asked.slice(a0).map((x) => x.replace(/^\S+/, "s"))) === JSON.stringify(["s 10y 1d", "s 10y 1d"]), sameFacts = JSON.stringify(factCalls.slice(f0).map((x) => x.split(" ")[0])) === JSON.stringify(["put", "put"]);
+    ck(`V-1 with a source that restates: a look at the held name and one at another ask the source the same (${JSON.stringify(asked.slice(a0))}) and the figures' store the same (${JSON.stringify(factCalls.slice(f0))}), and answer the same but for the name (${hLook?.shares}, ${oLook?.shares}; ${Math.round(t1 - t0)} and ${Math.round(t2 - t1)} ms)`,
+      sameAsk && sameFacts && JSON.stringify({ ...hLook }) === JSON.stringify({ ...oLook }), { h: hLook, o: oLook, asked: asked.slice(a0), facts: factCalls.slice(f0) });
+    // where the source cannot be read the look fails for every name alike, a stored figure or not (V-1's fix stands, A6)
+    slowMs = 1500; bars = reader();
+    const hSlow = await look("7203.T"), nSlow = await look("6758.T");
+    slowMs = 0;
+    ck(`a read slower than the wait answers "unread" for a name whose figure is stored as for any other (${hSlow?.state}, ${nSlow?.state}): no answer is made of the store alone`, hSlow?.state === "unread" && nSlow?.state === "unread", { hSlow, nSlow });
+    // A1, point 7: a name that does not trade in the session shows no bar dated S: its figure is never fixed
+    const before7 = (await facts?.get("x@example.com", "9999.T", "2026-11-30"))?.length;
+    // the next session has a new figure
+    clock = Date.parse("2026-12-01T00:40:00Z"); scale = 1; bars = reader();
+    const next = await look("7203.T");
+    ck(`the next session has a new figure of its own (${next?.session}: ${next?.shares}, fixed: ${next?.provisional === false}); the one of 25 Nov stands as stored (${(await facts?.get("x@example.com", "7203.T", "2026-11-25"))?.[0]?.figures?.shares})`, next?.session === "2026-12-01" && next.shares === 1_000_000 && next.provisional === false && (await facts?.get("x@example.com", "7203.T", "2026-11-25"))?.[0]?.figures?.shares === 1_000_000 && before7 === 0, { next });
+    // a server with no figures' store, or one whose store cannot be reached: the read's figure, provisional, as before
+    const noStore = await R.pfRoute({ ...deps(), sessions: undefined }, "pf_ticket", "x@example.com", "GET", (k: string) => ({ id, s: "8306.T" } as Record<string, string>)[k] ?? null, {});
+    const failing = await R.pfRoute({ ...deps(), sessions: { get: () => Promise.reject(new Error("the session figures' store could not be reached")), put: () => Promise.reject(new Error("the session figures' store could not be reached")) } }, "pf_ticket", "x@example.com", "GET", (k: string) => ({ id, s: "8306.T" } as Record<string, string>)[k] ?? null, {});
+    ck(`a server whose figures' store is missing or cannot be reached (a database without the file) answers from the read as before, marked provisional, never with the database's words (${noStore.body.adtv?.sessions} sessions, provisional ${noStore.body.adtv?.provisional}; ${failing.status} ${failing.body.adtv?.provisional})`,
+      noStore.status === 200 && noStore.body.adtv?.state === "ok" && noStore.body.adtv.provisional === true && failing.status === 200 && failing.body.adtv?.state === "ok" && failing.body.adtv.provisional === true && !/could not be reached/.test(JSON.stringify(failing.body)), { no: noStore.body.adtv, failing: failing.body.adtv });
+    // the stand-in store against the rules of the database (sim/sql/pf.test.cjs compares the two)
+    if (facts) {
+      const p1 = await facts.put("x@example.com", "NVDA", "2026-11-25", "adtv", { shares: 1 }, "2026-11-25T15:00:00.000Z", "s").catch(() => null), p2 = await facts.put("x@example.com", "NVDA", "2026-11-25", "adtv", { shares: 2 }, "2026-11-25T16:00:00.000Z", "t").catch(() => null);
+      const bad = await facts.put("x@example.com", "nvda", "2026-11-25", "adtv", {}, "2026-11-25T16:00:00.000Z", "t").then(() => "stored", () => "refused"), noOne = await facts.put("", "NVDA", "2026-11-25", "adtv", {}, "2026-11-25T16:00:00.000Z", "t").then(() => "stored", () => "refused");
+      const yNone = await facts.get("y@example.com", "NVDA", "2026-11-25"), yOwn = await facts.put("y@example.com", "NVDA", "2026-11-25", "adtv", { shares: 3 }, "2026-11-25T16:00:00.000Z", "u").catch(() => null), xStill = await facts.get("x@example.com", "NVDA", "2026-11-25");
+      ck(`the stand-in store: a second put of the account leaves its first and hands it back (${p2?.figures?.shares}); a name that is no symbol, or no account, is refused (${bad}, ${noOne}); another account reads none of it (${yNone.length}) and keeps its own (${yOwn?.figures?.shares}), the first account's standing (${xStill[0]?.figures?.shares})`,
+        !!p1 && JSON.stringify(p1) === JSON.stringify(p2) && p1?.figures.shares === 1 && bad === "refused" && noOne === "refused" && yNone.length === 0 && yOwn?.figures.shares === 3 && xStill.length === 1 && xStill[0].figures.shares === 1);
+    }
+    // A7's "now" check: in session, a name that traded on each of its last 60 sessions with none missing: KEY DATA's
+    // avgTurnover takes the same 60 bars as the ticket's rule
+    const tk60 = A.sessionsBefore("TSE", "2026-11-25", 60, hol) as string[], vols = tk60.map((_, i) => 900_000 + i * 1000);
+    const kd = avgTurnover([...tk60.map((d, i) => ({ t: Date.parse(`${d}T00:00:00Z`) / 1000, c: 100, v: vols[i] })), { t: Date.parse("2026-11-25T00:00:00Z") / 1000, c: 100, v: 4_000_000 }], 60), tkt = A.adtvOf("TSE", "2026-11-25", tk60.map((d, i) => ({ d, v: vols[i] })), hol, { newest: "2026-11-25" });
+    ck(`A7, now: in session, a name with a trade on each of its last 60 sessions and none missing: KEY DATA's 60-day volume and the ticket's average take the same 60 bars and are equal (${kd.shares}, ${tkt?.shares})`, kd.shares != null && Math.abs(kd.shares - tkt?.shares) < 1e-6 && kd.days === 60 && tkt?.sessions === 60);
+    // the reader: the read's bars for every name; the stored ones enter no average (A6)
+    const pbSrc = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8");
+    ck("the bars reader hands the route the read's bars for every name, held or not, and the bars held enter none (A6); its head no longer says a held name keeps the figures it was stored with", !/\[\.\.\.held\.rows/.test(pbSrc) && !/keep the figures they were stored with/.test(pbSrc) && /stores no bars/.test(pbSrc));
+  }
+
+  console.log("\n[BD] P-2.5 F3, the ceiling on an order's size (30 Nov 2026; PM A's A5, the ledger's P22-F2a): one name in % of capital and days to exit at 20% of the average, after a full fill of this order and of the book's other working orders in the name, from the book's own settings, in A5's sentences; \"not a size\" first; pf_ticket's blocks, and pf_order's 400 that places and stores nothing");
+  {
+    type Lim = { oneLong: { label: string; pct: number } | null; oneShort: { label: string; pct: number } | null; exitLong: { label: string; sessions: number } | null; exitShort: { label: string; sessions: number } | null; of: string };
+    const C = (await import(new URL("../supabase/functions/_shared/pf/checks.ts", import.meta.url).href).catch(() => null)) as Record<string, any> | null;
+    const R = (await import(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url).href)) as Record<string, any>;
+    const MS = (await import(new URL("../supabase/functions/_shared/pf/memstore.ts", import.meta.url).href)) as Record<string, any>;
+    const F = (await import(new URL("../supabase/functions/_shared/pf/form.ts", import.meta.url).href)) as Record<string, any>;
+    ck("the pure checks (supabase/functions/_shared/pf/checks.ts) are there", !!C && typeof C.sizeBlocks === "function" && typeof C.sizeLimits === "function");
+    // the book's own settings, read from a book made by the form's own rules (presets.ts l.204–205, l.214–215, l.259–261)
+    let state = MS.emptyState(); const store = MS.memStore({ load: () => state, save: (s: unknown) => { state = s as typeof state; }, now: () => new Date("2026-11-24T01:00:00Z"), newId: () => `00000000-0000-4000-8000-00000000000${Object.keys(state.books ?? []).length + 1}` });
+    await store.consentAgree("x@example.com", 1);
+    const make = async (start: string, name: string) => { const c = F.checkForm(start, name, F.defaultRaw(start, "USD"), []), b = F.buildCreate(start, name, c, { requestId: `request-${name.replace(/\W/g, "")}-01`, startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }); return (await store.create("x@example.com", b.book, b.settings)).id as string; };
+    const jp = await make("ar-ls-jp", "Tokyo L/S"), macro = await make("ar-macro", "Macro");
+    const limJp = C?.sizeLimits(await store.get("x@example.com", jp), "2026-11-24") as Lim | undefined, limMacro = C?.sizeLimits(await store.get("x@example.com", macro), "2026-11-24") as Lim | undefined;
+    ck(`the limits are the book's own settings with their own labels: Tokyo L/S "${limJp?.oneLong?.label}" ${limJp?.oneLong?.pct}%, "${limJp?.oneShort?.label}" ${limJp?.oneShort?.pct}%, "${limJp?.exitLong?.label}" ${limJp?.exitLong?.sessions}, "${limJp?.exitShort?.label}" ${limJp?.exitShort?.sessions}; Global macro ${limMacro?.oneLong?.pct}% and ${limMacro?.oneShort?.pct}%, "${limMacro?.exitLong?.label}" ${limMacro?.exitLong?.sessions} for both sides`,
+      limJp?.oneLong?.label === "One name, long" && limJp.oneLong.pct === 10 && limJp.oneShort?.label === "One name, short" && limJp.oneShort.pct === 5 && limJp.exitLong?.label === "Days to exit a long at 20% of avg daily volume (60d)" && limJp.exitLong.sessions === 5 && limJp.exitShort?.label === "Days to exit a short" && limJp.exitShort.sessions === 3 && limJp.of === "capital"
+      && limMacro?.oneLong?.pct === 5 && limMacro.oneShort?.pct === 3 && limMacro.exitLong?.label === "Days to exit one position at 20% of avg daily volume (60d)" && limMacro.exitLong.sessions === 5 && limMacro.exitShort?.sessions === 5, { limJp, limMacro });
+    // A5's lines, by hand: a USD book of capital USD 100.0m, a US name at USD 100
+    const at = (o: Record<string, unknown>) => (C ? C.sizeBlocks({ side: "buy", qty: 0, working: 0, price: 100, ccy: "USD", base: "USD", usdjpy: null, capital: 100e6, adtv: 1e12, limits: limJp, ...o }) as string[] : ["no checks.ts"]);
+    const big = at({ qty: 1e15 }), fiftyX = at({ qty: 50_000_000 });
+    ck(`1e15 shares and 5,000% of capital are refused, with A5's sentence: "${fiftyX[0]}"; 1e15: "${big[0]}"`,
+      fiftyX.length === 1 && fiftyX[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 5,000.0% (USD 5,000.0m)." && big.length === 2 && big[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 100,000,000,000.0% (USD 100,000,000,000.0m)." && /^Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 5,000\.0 \(1,000,000,000,000,000 sh/.test(big[1]), { big, fiftyX });
+    const p105 = at({ qty: 105_000 }), p100 = at({ qty: 100_000 });
+    ck(`10.5% against a limit of 10% is refused ("${p105[0]}"); 10.0% is accepted (${p100.length} blocks)`, p105.length === 1 && p105[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 10.5% (USD 10.5m)." && p100.length === 0, { p105, p100 });
+    // days to exit: an average of 1.0m and a limit of 5: 1,000,000 shares are 5.0 sessions at 20% (accepted), 1,000,100 are 5.0005 (refused)
+    const d1 = at({ qty: 1_000_000, price: 1, adtv: 1_000_000 }), d2 = at({ qty: 1_000_100, price: 1, adtv: 1_000_000 }), d8 = at({ qty: 8_000_000, price: 1, adtv: 1_000_000 });
+    ck(`at an average of 1.0m and a limit of 5: 1,000,000 shares accepted (${d1.length}), 1,000,100 refused, compared unrounded, its figure rounded down at the fewest decimals that read above the limit (D7: "${d2[0]}"); A5's own example: "${d8[0]}"`,
+      d1.length === 0 && d2.length === 1 && d2[0] === "Days to exit a long at 20% of avg daily volume (60d): limit 5 sessions; after this order 5.0005 (1,000,100 sh against an average of 1.00m sh)." && d8[0] === "Days to exit a long at 20% of avg daily volume (60d): limit 5 sessions; after this order 40.0 (8,000,000 sh against an average of 1.00m sh).", { d1, d2, d8 });
+    const two = at({ qty: 60_000, working: 60_000 });
+    ck(`two working buys of 6% each in one name: the second refused, the first's shares counted ("${two[0]}")`, two.length === 1 && two[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 12.0% (USD 12.0m).", two);
+    // a short of 4% of capital (USD 70.0m at USD 4 a share: 700,000 shares = USD 2.8m) and 0.7 times the average of 1.0m
+    const sh = at({ side: "short", qty: 700_000, price: 4, capital: 70e6, adtv: 1_000_000 });
+    ck(`a short of 4% of capital and 0.7 time the average is refused on the exit rule alone (limit 3): "${sh[0]}"`, sh.length === 1 && sh[0] === "Days to exit a short: limit 3 sessions; after this order 3.5 (700,000 sh against an average of 1.00m sh).", sh);
+    const sell = at({ side: "sell", qty: 1e15 }), cover = at({ side: "cover", qty: 1e15 }), notSize = [at({ qty: 1e16 }), at({ qty: 1.5 }), at({ side: "sell", qty: 2 ** 53 })];
+    ck(`a sale or a cover is bound by "no order crosses zero", not here (${sell.length}, ${cover.length}); a size that is not a whole number of shares up to 9,007,199,254,740,991 is "not a size", first and alone ("${notSize[0][0]}")`,
+      sell.length === 0 && cover.length === 0 && notSize.every((x) => x.length === 1 && x[0] === C?.NOT_A_SIZE) && C?.SIZE_MAX === 9_007_199_254_740_991 && C?.NOT_A_SIZE === "Not a size: an order holds a whole number of shares up to 9,007,199,254,740,991, the most the Monitor keeps exactly.", { sell, cover, notSize });
+    const macroShort = C?.sizeBlocks({ side: "short", qty: 40_000, working: 0, price: 100, ccy: "USD", base: "USD", usdjpy: null, capital: 100e6, adtv: 1e12, limits: limMacro }) as string[], yen = at({ qty: 1_000_000, price: 3000, ccy: "JPY", usdjpy: 150 });
+    ck(`Global macro's own limit for a short and a Tokyo name in a dollar book valued at USD/JPY: "${macroShort?.[0]}"; "${yen[0]}"`, macroShort?.[0] === "One name, short: limit 3.0% of capital (USD 3.0m); after this order 4.0% (USD 4.0m)." && yen[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 20.0% (USD 20.0m).", { macroShort, yen });
+
+    // ---- the routes: pf_ticket's blocks and limits; pf_order's 400 that places nothing and stores no bar ----
+    const hol: pfCal.Holidays = { ...mockHolidays(Date.parse("2026-01-03T00:00:00Z")), through: "2027-12-31", since: "2026-01-01", early: { NYSE: srv.EARLY_CLOSES.NYSE ?? {} } } as pfCal.Holidays;
+    const clock = Date.parse("2026-11-24T15:00:00Z"), kept: string[] = [];   // Tue 24 Nov 10:00 ET: New York in session
+    const bars = (symbol: string, venue: "TSE" | "NYSE", want: { from: string; to: string }) => { const out: Array<{ d: string; v: number }> = []; for (let t = Date.parse(`${want.from}T00:00:00Z`); t <= Date.parse(`${want.to}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens(venue, d, hol) != null) out.push({ d, v: 1_000_000 }); } return Promise.resolve({ bars: out, newest: "2026-11-24", at: new Date(clock).toISOString(), keep: () => { kept.push(symbol); return Promise.resolve(); } }); };
+    const quotes = (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, { symbol: s, name: s, price: 100, at: new Date(clock - 60e3).toISOString(), currency: "USD", exchange: "NasdaqGS", quoteType: "EQUITY", source: "Yahoo Finance, unofficial" }])));
+    const deps = { on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes, bars };
+    const call = (action: string, q: Record<string, string>, body?: Record<string, unknown>): Promise<{ status: number; body: Record<string, any> }> => R.pfRoute(deps, action, "x@example.com", body ? "POST" : "GET", (k: string) => q[k] ?? null, body ?? {});
+    const tk = await call("pf_ticket", { id: jp, s: "NVDA", side: "buy", by: "shares", v: "1000000000" }), cap = tk.body.book?.capital as number;
+    ck(`pf_ticket answers the book's limits with its working orders in the name (${JSON.stringify(tk.body.limits?.oneLong)}, working ${tk.body.limits?.working}) and the blocks of the size asked ("${tk.body.blocks?.[0]}"); it places and stores nothing (${(await store.orders("x@example.com", jp)).length} orders, ${kept.length} bars kept)`,
+      tk.status === 200 && tk.body.limits?.oneLong?.pct === 10 && tk.body.limits.working === 0 && tk.body.blocks?.length === 2 && /^One name, long: limit 10\.0% of capital/.test(tk.body.blocks[0]) && /^Days to exit a long at 20% of avg daily volume \(60d\): limit 5 sessions; after this order 5,000\.0 \(1,000,000,000 sh against an average of 1\.00m sh\)\.$/.test(tk.body.blocks[1]) && (await store.orders("x@example.com", jp)).length === 0 && kept.length === 0, tk.body);
+    let n = 0; const send = (qty: number, side = "buy") => call("pf_order", {}, { id: jp, requestId: `ticket-f3-${String(++n).padStart(4, "0")}`, symbol: "NVDA", side, by: "shares", value: qty, rate: 20 });
+    const huge = await send(1e15), notS = await send(1e16), tenPc = Math.floor((0.06 * cap) / 100), first = await send(tenPc), second = await send(tenPc);
+    const rows = await store.orders("x@example.com", jp);
+    ck(`pf_order refuses each block with 400 in A5's sentences ("${huge.body.error?.slice(0, 70)}…"), "not a size" first ("${notS.body.error}"), and places nothing and stores no bar: two working buys of 6% of capital (${tenPc} shares at USD 100 of USD ${cap}): the first accepted (${first.status}), the second refused (${second.status}: "${second.body.error}"); ${rows.length} order in the book, bars kept for the accepted one only (${kept.join(", ")})`,
+      huge.status === 400 && huge.body.error === huge.body.blocks?.join(" ") && /^One name, long: limit 10\.0% of capital/.test(huge.body.error) && notS.status === 400 && notS.body.error === C?.NOT_A_SIZE && first.status === 200 && second.status === 400 && /^One name, long: limit 10\.0% of capital \(USD [\d.,]+m\); after this order 12\.0% \(USD [\d.,]+m\)\.$/.test(second.body.error ?? "") && rows.length === 1 && kept.length === 1, { huge: huge.body, notS: notS.body, first: first.status, second: second.body, rows: rows.length, kept });
+    const shortOk = await send(Math.floor((0.04 * cap) / 100), "short"), rows2 = await store.orders("x@example.com", jp);
+    ck(`a short beside the working buy is checked on the position after both (6% long less 4% short: 2% long, no block): accepted (${shortOk.status}); ${rows2.length} orders`, shortOk.status === 200 && rows2.length === 2, shortOk.body);
+    // P-2.5 gamma's fix round (the pages verifier's B-1): A5, points 1 and 4: the long limits bind a buy and the short
+    // limits a short, each where the order adds to a position. A buy against larger working shorts brings the position
+    // nearer zero and meets no block; a buy that takes it past zero is checked, long, on what is left after it
+    const nearer = at({ qty: 100, working: -3_000_000 }), nearer2 = at({ qty: 2_000_000, working: -3_000_000 }), shortNearer = at({ side: "short", qty: 100, working: 3_000_000 }), past = at({ qty: 5_000_000, working: -3_000_000 }), pastShort = at({ side: "short", qty: 3_060_000, working: 3_000_000, price: 100, capital: 1e6 });
+    ck(`a buy of 100 or 2,000,000 against a working short of 3,000,000 (${nearer.length}, ${nearer2.length} blocks) and a short of 100 against a working buy of 3,000,000 (${shortNearer.length}) bring the position nearer zero and meet no block; a buy of 5,000,000 against it leaves 2,000,000 long and is checked against "One name, long" ("${past[0]}"); a short past zero against "One name, short" ("${pastShort[0]}")`,
+      nearer.length === 0 && nearer2.length === 0 && shortNearer.length === 0 && past.length === 1 && past[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 200.0% (USD 200.0m)." && pastShort.length === 1 && pastShort[0] === "One name, short: limit 5.0% of capital (USD 0.1m); after this order 600.0% (USD 6.0m).", { nearer, nearer2, shortNearer, past, pastShort });
+    // the pages verifier's B-1 through the route: a working short larger than the buy, as live's server accepts today
+    const sendIn = (symbol: string, qty: number, side = "buy") => call("pf_order", {}, { id: jp, requestId: `ticket-f3-${String(++n).padStart(4, "0")}`, symbol, side, by: "shares", value: qty, rate: 20 });
+    await store.orderPlace("x@example.com", jp, { requestId: "ticket-f3-live-short", symbol: "AMD", name: "AMD", venue: "NYSE", ccy: "USD", lot: 1, side: "short", by: "shares", value: 3_000_000, qty: 3_000_000, price: { price: 100, at: new Date(clock - 60e3).toISOString(), source: "x", tooOld: false }, fx: null, sized: { capital: cap } });
+    const tkBack = await call("pf_ticket", { id: jp, s: "AMD", side: "buy", by: "shares", v: "100" }), sendBack = await sendIn("AMD", 100);
+    ck(`a book with a working short of 3,000,000 AMD (placed before the ceiling): the ticket of a buy of 100 shows no block (${JSON.stringify(tkBack.body.blocks)}) and SEND places it (${sendBack.status})`, tkBack.status === 200 && Array.isArray(tkBack.body.blocks) && tkBack.body.blocks.length === 0 && sendBack.status === 200, { tk: tkBack.body.blocks, send: sendBack.body });
+    // the server verifier's G3: two SENDs at the same moment (two tickets, two request ids) are checked one after the
+    // other: the second sees the first's shares, so one of two 6% buys is placed and the other refused in A5's sentence
+    const race = await Promise.all([sendIn("MSFT", tenPc), sendIn("MSFT", tenPc)]), msft = (await store.orders("x@example.com", jp)).filter((o: { symbol: string; state: string }) => o.symbol === "MSFT" && o.state === "working");
+    ck(`two 6% buys of MSFT sent at the same moment: answers ${race.map((r) => r.status).join(" and ")}, the refusal "${race.find((r) => r.status === 400)?.body.error}"; ${msft.length} working order in the name`,
+      JSON.stringify(race.map((r) => r.status).sort()) === "[200,400]" && /^One name, long: limit 10\.0% of capital \(USD [\d.,]+m\); after this order 12\.0% \(USD [\d.,]+m\)\.$/.test(race.find((r) => r.status === 400)?.body.error ?? "") && msft.length === 1, { race: race.map((r) => [r.status, r.body.error]), msft: msft.length });
+    // ...and the database holds it as the local copy does (supabase/migrations/20261130000004_pf_order_within.sql): one
+    // DO block after the session figures', one new function and nothing of before replaced; under pf_order_place's own
+    // two locks it sums the book's working orders in the name, signed, and places only where they are the figure checked
+    { const migDir = new URL("../supabase/migrations/", import.meta.url), names = listDir(migDir).filter((f) => f.endsWith(".sql")).sort(), W = "20261130000004_pf_order_within.sql";
+      const sql = names.includes(W) ? readText(new URL(W, migDir), "utf8") : "", bare = sql.replace(/^\s*--.*$/gm, "").trim();
+      const made = [...bare.matchAll(/create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z0-9_]+)\s*\(/gi)].map((m) => m[1]);
+      const ps = readText(new URL("../supabase/functions/_shared/pfstore.ts", import.meta.url), "utf8");
+      ck(`the database places an order only while the book's working orders in the name are the figure checked: ${W} sorts right after the session figures' file, is one DO block, makes one function (${made.join(", ")}) and replaces none, takes pf_order_place's two locks, sums the working orders signed, hands back {"changed": true} where they differ and else calls pf_order_place unchanged; EXECUTE for the server's role alone; the server's store calls it, and pf_order_place only where the function is missing`,
+        names[names.indexOf("20261130000003_pf_session_facts.sql") + 1] === W && /^do \$pf_order_within\$\s/.test(bare) && /\bend \$pf_order_within\$;$/.test(bare) && bare.split("$pf_order_within$").length === 3 && JSON.stringify(made) === JSON.stringify(["pf_order_place_within"])
+        && /perform pg_advisory_xact_lock\(7461003, hashtext\(p_account\)\);/.test(bare) && /from pf_portfolios where id = p_id and account = p_account for update;/.test(bare) && /sum\(case when o\.side in \('buy', 'cover'\) then o\.qty else -o\.qty end\)/.test(bare) && /pf_order_json\(o\)->>'state' = 'working'/.test(bare)
+        && /return jsonb_build_object\('changed', true\);/.test(bare) && /return pf_order_place\(p_account, p_id, p_order\);/.test(bare) && /revoke all on function %s from public, anon, authenticated/.test(bare) && /grant execute on function %s to service_role/.test(bare) && !/\b(drop|alter table|delete|update|truncate)\b/i.test(bare.replace(/alter function %s owner to monitor_account|for update;/g, ""))
+        && /"pf_order_place_within", \{ p_account: account, p_id: id, p_order: order, p_working: working \}/.test(ps) && /error\.code === "PGRST202" \|\| error\.code === "42883"/.test(ps), { made, after: names[names.indexOf("20261130000003_pf_session_facts.sql") + 1] });
+    }
+    // the server verifier's G1: a refused SEND places nothing and stores no order and no bar, but the session's figure
+    // is stored as by any look (volumeOf runs before the blocks, PM A's A1: the first read of the session that holds its
+    // own bar fixes it, whoever made it); the README says so
+    const facts = MS.memFacts({ load: () => state, save: (s: unknown) => { state = s as typeof state; } }), keptBefore = kept.length, rowsBefore = (await store.orders("x@example.com", jp)).length;
+    const refusedWithFacts = await R.pfRoute({ ...deps, sessions: facts }, "pf_order", "x@example.com", "POST", () => null, { id: jp, requestId: "ticket-f3-facts-01", symbol: "INTC", side: "buy", by: "shares", value: 1e9, rate: 20 });
+    const factRows = await facts.get("x@example.com", "INTC", "2026-11-24");
+    ck(`a refused SEND (${refusedWithFacts.status}) places no order (${(await store.orders("x@example.com", jp)).length - rowsBefore}) and stores no bar (${kept.length - keptBefore}), and the session's figure is stored as by any look (${factRows.length} row: ${factRows[0]?.kind} ${factRows[0]?.figures?.shares})`,
+      refusedWithFacts.status === 400 && (await store.orders("x@example.com", jp)).length === rowsBefore && kept.length === keptBefore && factRows.length === 1 && factRows[0].kind === "adtv" && factRows[0].figures.shares === 1_000_000, { r: refusedWithFacts.body, factRows });
+  }
+
+  console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): PM A's A9 (the session's figure fixed once a session PER ACCOUNT: another account's look or order changes nothing of an account's answers, also with a look within the reader's ten minutes and a source that restates: the designer's D11 flag) and A11 (the read's time answered only from the account's own row); the designer's D7 (the figure after the order rounded down) and D8 (\"Not a size\", the typed share count tested before the lot)");
+  {
+    type Chart = { symbol: string; tz: string; timestamp: number[]; open: Array<number | null>; high: Array<number | null>; low: Array<number | null>; close: Array<number | null>; volume: Array<number | null>; prevClose: number | null; regularMarketPrice: number | null; regularMarketTime: number | null };
+    type Answer = { status: number; body: Record<string, any> };
+    const PB = (await import(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url).href)) as Record<string, any>;
+    const R = (await import(new URL("../supabase/functions/_shared/pf/route.ts", import.meta.url).href)) as Record<string, any>;
+    const MS = (await import(new URL("../supabase/functions/_shared/pf/memstore.ts", import.meta.url).href)) as Record<string, any>;
+    const F = (await import(new URL("../supabase/functions/_shared/pf/form.ts", import.meta.url).href)) as Record<string, any>;
+    const C = (await import(new URL("../supabase/functions/_shared/pf/checks.ts", import.meta.url).href).catch(() => null)) as Record<string, any> | null;
+    const hol: pfCal.Holidays = { ...mockHolidays(Date.parse("2026-01-03T00:00:00Z")), through: "2027-12-31", since: "2026-01-01", early: { NYSE: srv.EARLY_CLOSES.NYSE ?? {} } } as pfCal.Holidays;
+    const X = "x@example.com", Y = "y@example.com";
+    // ONE MADE-UP WORLD, run twice: one server instance (one reader, one store), a source that restates every past daily
+    // volume to a tenth at 09:35 JST and back at 09:45 (A-r l.148–151). In one run X looks at 7203.T at 09:30 JST and
+    // orders it at 09:31; in the other X does neither. Y looks at 09:38 (inside the reader's ten minutes of X's look: the
+    // designer's D11 flag), orders at 09:39, looks again at 09:50 and orders again at 09:51.
+    const world = async (withX: boolean) => {
+      let clock = Date.parse("2026-11-25T00:00:00Z"), scale = 1;
+      const asked: Array<{ at: number; what: string }> = [];
+      const feed = (symbol: string, range: string, interval: string): Promise<Chart> => {
+        asked.push({ at: clock, what: `${symbol} ${range} ${interval}` });
+        const today = pfCal.ymdIn("Asia/Tokyo", new Date(clock)), ts: number[] = [], vs: Array<number | null> = [];
+        for (let t = Date.parse("2016-11-24T00:00:00Z"); t <= Date.parse(`${today}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens("TSE", d, hol) == null || (d === today && clock < Date.parse(`${d}T00:00:00Z`))) continue; ts.push(t / 1000); vs.push(d === today ? 4_000_000 : 1_002_900 * scale); }
+        return Promise.resolve({ symbol, tz: "Asia/Tokyo", timestamp: ts, open: ts.map(() => 100), high: ts.map(() => 101), low: ts.map(() => 99), close: ts.map(() => 100), volume: vs, prevClose: null, regularMarketPrice: 100, regularMarketTime: clock / 1000 });
+      };
+      const held = new Map<string, { d: string; v: number | null; at: string }>();
+      const barsDb = {
+        get: (s: string, from: string) => { const mine = [...held.entries()].filter(([k]) => k.startsWith(`${s}|`)).map(([, b]) => b).sort((x, y) => (x.d < y.d ? -1 : 1)); return Promise.resolve({ last: mine.length ? mine[mine.length - 1].d : null, rows: mine.filter((b) => b.d >= from) }); },
+        put: (s: string, _src: string, rs: Array<{ d: string; v: number | null }>) => { let n = 0; for (const b of rs) if (!held.has(`${s}|${b.d}`)) { held.set(`${s}|${b.d}`, { d: b.d, v: b.v, at: new Date(clock).toISOString() }); n++; } return Promise.resolve(n); },
+      };
+      let state = MS.emptyState(), ids = 0;
+      const store = MS.memStore({ load: () => state, save: (s: unknown) => { state = s as typeof state; }, now: () => new Date(clock), newId: () => `00000000-0000-4000-8000-00000000000${++ids}` });
+      const facts = MS.memFacts({ load: () => state, save: (s: unknown) => { state = s as typeof state; } });
+      const bars = PB.barsReader(barsDb, { read: feed, now: () => new Date(clock) });
+      const quotes = (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, { symbol: s, name: s, price: 100, at: new Date(clock - 21 * 60e3).toISOString(), currency: "JPY", exchange: "Tokyo", quoteType: "EQUITY", source: "Yahoo Finance, unofficial" }])));
+      const deps = { on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes, bars, sessions: facts, barsWaitMs: 1000 };
+      const route = (who: string, action: string, q: Record<string, string>, body?: Record<string, unknown>): Promise<Answer> => R.pfRoute(deps, action, who, body ? "POST" : "GET", (k: string) => q[k] ?? null, body ?? {});
+      const book: Record<string, string> = {};
+      for (const who of [X, Y]) { await store.consentAgree(who, 1); const c = F.checkForm("ar-ls-jp", "Tokyo L/S", F.defaultRaw("ar-ls-jp", "USD"), []), b = F.buildCreate("ar-ls-jp", "Tokyo L/S", c, { requestId: `request-${who[0]}-0001`, startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }); book[who] = (await store.create(who, b.book, b.settings)).id; }
+      let n = 0;
+      const look = (who: string) => route(who, "pf_ticket", { id: book[who], s: "7203.T", side: "buy", by: "shares", v: "1000" });
+      const send = (who: string) => route(who, "pf_order", {}, { id: book[who], requestId: `ticket-${who[0]}-${String(++n).padStart(4, "0")}`, symbol: "7203.T", side: "buy", by: "shares", value: 1000, rate: 20 });
+      const yAsked: string[] = [], y: Record<string, any> = {}, x: Record<string, any> = {};
+      const asY = async <T>(f: () => Promise<T>): Promise<T> => { const a0 = asked.length, r = await f(); yAsked.push(...asked.slice(a0).map((q) => `${new Date(q.at).toISOString().slice(11, 16)} ${q.what}`)); return r; };
+      if (withX) { clock = Date.parse("2026-11-25T00:30:00Z"); x.look = (await look(X)).body; clock = Date.parse("2026-11-25T00:31:00Z"); x.order = (await send(X)).body; }
+      clock = Date.parse("2026-11-25T00:35:00Z"); scale = 0.1;
+      clock = Date.parse("2026-11-25T00:38:00Z"); y.look = (await asY(() => look(Y))).body;
+      clock = Date.parse("2026-11-25T00:39:00Z"); y.order = (await asY(() => send(Y))).body;
+      clock = Date.parse("2026-11-25T00:45:00Z"); scale = 1;
+      clock = Date.parse("2026-11-25T00:50:00Z"); y.look2 = (await asY(() => look(Y))).body;
+      clock = Date.parse("2026-11-25T00:51:00Z"); y.order2 = (await asY(() => send(Y))).body;
+      y.orders = (await asY(() => route(Y, "pf_orders", { id: book[Y] }))).body;
+      y.one = (await asY(() => route(Y, "pf_order", { id: book[Y], order: "1" }))).body;
+      if (withX) { clock = Date.parse("2026-11-25T00:52:00Z"); x.look2 = (await look(X)).body; x.order2 = (await send(X)).body; }
+      return { y, x, yAsked, yRows: await facts.get(Y, "7203.T", "2026-11-25"), xRows: await facts.get(X, "7203.T", "2026-11-25") };
+    };
+    const withX = await world(true), without = await world(false);
+    // field by field: every key of every answer Y had, its stored row included
+    const flat = (v: unknown, p = ""): Record<string, string> => (v && typeof v === "object" ? Object.assign({}, ...Object.entries(v as Record<string, unknown>).map(([k, w]) => flat(w, p ? `${p}.${k}` : k))) : { [p]: JSON.stringify(v) });
+    const fa = flat({ y: withX.y, rows: withX.yRows, asked: withX.yAsked }), fb = flat({ y: without.y, rows: without.yRows, asked: without.yAsked });
+    const keys = [...new Set([...Object.keys(fa), ...Object.keys(fb)])], differ = keys.filter((k) => fa[k] !== fb[k]);
+    const ya = withX.y.look?.adtv ?? {}, yo = withX.y.order?.order?.sized?.adtv ?? {};
+    ck(`A9's counterfactual: Y's answers equal field by field with and without X's look at 09:30 JST and order at 09:31 (${keys.length} fields: the ticket's figure and its read time, the kept figure of each of Y's orders, the orders' list and page, Y's stored row with its five sessions, and the source asked for Y: ${JSON.stringify(withX.yAsked)}); ${differ.length} differ${differ.length ? `: ${differ.slice(0, 4).map((k) => `${k} ${fa[k]} | ${fb[k]}`).join("; ")}` : ""}`,
+      keys.length > 60 && differ.length === 0 && withX.y.look?.adtv?.state === "ok" && without.y.look?.adtv?.state === "ok", differ.slice(0, 12).map((k) => [k, fa[k], fb[k]]));
+    ck(`G-vs's slim case, run again with Y's look within ten minutes of X's: Y reads ${ya.shares} sh, the source's own figure after it restated (100,290), not X's (${withX.x.look?.adtv?.shares}); fixed for Y (provisional ${ya.provisional}), read for Y (the source asked for Y at 09:38: ${withX.yAsked[0] ?? "nothing"})`,
+      ya.shares === 100_290 && ya.provisional === false && withX.x.look?.adtv?.shares === 1_002_900 && withX.yAsked[0] === "00:38 7203.T 10y 1d", { ya, x: withX.x.look?.adtv });
+    ck(`A9 within one account (A1's done-when, per account): Y's two orders of the session keep one average (${yo.shares}, ${withX.y.order2?.order?.sized?.adtv?.shares}) and Y's look at 09:50, the source back at 1.0m, still reads Y's fixed figure (${withX.y.look2?.adtv?.shares}); X's two keep X's own (${withX.x.order?.order?.sized?.adtv?.shares}, ${withX.x.order2?.order?.sized?.adtv?.shares}): two accounts, two figures for one name and session, each of the read it came from; each account holds one row (${withX.yRows.length}, ${withX.xRows.length})`,
+      yo.shares === 100_290 && withX.y.order2?.order?.sized?.adtv?.shares === 100_290 && withX.y.look2?.adtv?.shares === 100_290 && withX.x.order?.order?.sized?.adtv?.shares === 1_002_900 && withX.x.order2?.order?.sized?.adtv?.shares === 1_002_900 && withX.yRows.length === 1 && withX.xRows.length === 1 && without.xRows.length === 0, { yo, x: withX.x.order?.order?.sized?.adtv });
+    ck(`A11: Y's read time is the time of Y's own first read in the session (${ya.readAt}), on the ticket and kept with Y's orders (${yo.readAt}, ${withX.y.order2?.order?.sized?.adtv?.readAt}), with and without X; X's is X's own (${withX.x.look?.adtv?.readAt})`,
+      ya.readAt === "2026-11-25T00:38:00.000Z" && yo.readAt === ya.readAt && withX.y.order2?.order?.sized?.adtv?.readAt === ya.readAt && withX.y.look2?.adtv?.readAt === ya.readAt && withX.yRows[0]?.at === ya.readAt && withX.x.look?.adtv?.readAt === "2026-11-25T00:30:00.000Z", { ya, yo });
+    // A11 and D11 point 2: a provisional figure carries no time, on the ticket or with an order
+    { let clock = Date.parse("2026-11-24T23:00:00Z"); const s2 = MS.emptyState(); let st = s2;
+      const store = MS.memStore({ load: () => st, save: (s: unknown) => { st = s as typeof st; }, now: () => new Date(clock), newId: () => "00000000-0000-4000-8000-000000000009" });
+      const feed = (symbol: string): Promise<Chart> => { const ts: number[] = []; for (let t = Date.parse("2016-11-24T00:00:00Z"); t <= Date.parse("2026-11-24T00:00:00Z"); t += 86400e3) if (pfCal.sessionOpens("TSE", new Date(t).toISOString().slice(0, 10), hol) != null) ts.push(t / 1000); return Promise.resolve({ symbol, tz: "Asia/Tokyo", timestamp: ts, open: ts.map(() => 1), high: ts.map(() => 1), low: ts.map(() => 1), close: ts.map(() => 1), volume: ts.map(() => 500_000), prevClose: null, regularMarketPrice: 1, regularMarketTime: clock / 1000 }); };
+      const deps = { on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes: (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, { symbol: s, name: s, price: 100, at: new Date(clock - 60e3).toISOString(), currency: "JPY", exchange: "Tokyo", quoteType: "EQUITY", source: "x" }]))), bars: PB.barsReader({ get: () => Promise.resolve({ last: null, rows: [] }), put: () => Promise.resolve(0) }, { read: feed, now: () => new Date(clock) }), sessions: MS.memFacts({ load: () => st, save: (s: unknown) => { st = s as typeof st; } }) };
+      await store.consentAgree(X, 1); const c = F.checkForm("ar-ls-jp", "T", F.defaultRaw("ar-ls-jp", "USD"), []), b = F.buildCreate("ar-ls-jp", "T", c, { requestId: "request-p-0001", startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }); const id = (await store.create(X, b.book, b.settings)).id;
+      const tk = await R.pfRoute(deps, "pf_ticket", X, "GET", (k: string) => ({ id, s: "6501.T" } as Record<string, string>)[k] ?? null, {}), od = await R.pfRoute(deps, "pf_order", X, "POST", () => null, { id, requestId: "ticket-p-0001", symbol: "6501.T", side: "buy", by: "shares", value: 100, rate: 20 });
+      ck(`A11 and D11 point 2: before the open (08:00 JST) the figure is provisional and carries no time, on the ticket (${tk.body.adtv?.provisional}, readAt ${tk.body.adtv?.readAt}) and kept with an order (${od.body.order?.sized?.adtv?.provisional}, readAt ${od.body.order?.sized?.adtv?.readAt})`,
+        tk.body.adtv?.provisional === true && !("readAt" in (tk.body.adtv ?? {})) && od.status === 200 && od.body.order?.sized?.adtv?.provisional === true && !("readAt" in (od.body.order?.sized?.adtv ?? {})), { tk: tk.body.adtv, od: od.body.order?.sized?.adtv }); }
+    // the reader's keep, per account (the designer's D11 flag): what a look asks the source, before and after
+    { let clock = Date.parse("2026-11-25T00:30:00Z"); const asked: string[] = [];
+      const feed = (symbol: string): Promise<Chart> => { asked.push(symbol); return Promise.resolve({ symbol, tz: "Asia/Tokyo", timestamp: [Date.parse("2026-11-24T00:00:00Z") / 1000, Date.parse("2026-11-25T00:00:00Z") / 1000], open: [1, 1], high: [1, 1], low: [1, 1], close: [1, 1], volume: [5, 6], prevClose: null, regularMarketPrice: 1, regularMarketTime: clock / 1000 }); };
+      const r = PB.barsReader({ get: () => Promise.resolve({ last: null, rows: [] }), put: () => Promise.resolve(0) }, { read: feed, now: () => new Date(clock) }), want = { from: "2026-08-01", to: "2026-11-24" };
+      await r("7203.T", "TSE", want, X); const xOnce = asked.length; await r("7203.T", "TSE", want, X); const xTwice = asked.length;
+      clock += 3 * 60e3; const yAt = (await r("7203.T", "TSE", want, Y)).at, yOnce = asked.length;
+      // X looks at 21 other names: Y's read is not X's to drop
+      for (let i = 0; i < 21; i++) await r(`${1000 + i}.T`, "TSE", want, X);
+      const a21 = asked.length; clock += 60e3; await r("7203.T", "TSE", want, Y); const yAgain = asked.length - a21;
+      clock += 10 * 60e3; await r("7203.T", "TSE", want, Y); const yLate = asked.length - a21 - yAgain;
+      ck(`the daily reader keeps each account's reads apart: X's look asks the source once (${xOnce}) and X's next within ten minutes nothing (${xTwice - xOnce}); Y's look three minutes after asks the source itself (${yOnce - xTwice} request, its read's time Y's own: ${yAt}); X's looks at 21 other names do not drop Y's read (Y's next look asks ${yAgain}), and past its ten minutes Y's look asks again (${yLate}). So a look asks at most once, as before, and two accounts that look at one name within ten minutes ask twice where before they asked once`,
+        xOnce === 1 && xTwice === 1 && yOnce === 2 && yAt === "2026-11-25T00:33:00.000Z" && yAgain === 0 && yLate === 1, { xOnce, xTwice, yOnce, yAt, yAgain, yLate }); }
+
+    // ---- D7: the figure after the order, rounded down at the fewest decimals that read above the limit ----
+    const lim = { oneLong: { label: "One name, long", pct: 10 }, oneShort: { label: "One name, short", pct: 5 }, exitLong: { label: "Days to exit a long at 20% of avg daily volume (60d)", sessions: 5 }, exitShort: { label: "Days to exit a short", sessions: 3 }, of: "capital" };
+    const at = (o: Record<string, unknown>) => (C ? C.sizeBlocks({ side: "buy", qty: 0, working: 0, price: 100, ccy: "USD", base: "USD", usdjpy: null, capital: 100e6, adtv: 1e12, limits: lim, ...o }) as string[] : ["no checks.ts"]);
+    const r1 = at({ qty: 100_400 }), r2 = at({ qty: 100_100, price: 1, adtv: 100_000 }), r3 = at({ qty: 100_000, price: 100.00005 }), r4 = at({ qty: 50_000_400 }), r0 = at({ qty: 100_000 });
+    ck(`D7's rows letter for letter: "${r1[0]}" · "${r2[0]}" · "${r3[0]}" · "${r4[0]}"; 10.0% exactly is accepted (${r0.length} blocks)`,
+      r1.length === 1 && r1[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 10.04% (USD 10.04m)." && r2.length === 1 && r2[0] === "Days to exit a long at 20% of avg daily volume (60d): limit 5 sessions; after this order 5.005 (100,100 sh against an average of 0.10m sh)."
+      && r3.length === 1 && r3[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order more than 10.0% (more than USD 10.0m)." && r4[0] === "One name, long: limit 10.0% of capital (USD 10.0m); after this order 5,000.0% (USD 5,000.0m)." && r0.length === 0, { r1, r2, r3, r4, r0 });
+    // 3,000 random books (G-vs l.70's draw): every block's figure after reads above its limit and never above the figure
+    let seed = 20261130; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    let blocks = 0, bad: string[] = [];
+    const nums = (t: string): number => Number(t.replace(/,/g, ""));
+    for (let i = 0; i < 3000; i++) {
+      const side = rnd() < 0.5 ? "buy" : "short", capital = [1e6, 3e7, 1e8, 1.5e10][Math.floor(rnd() * 4)], price = Math.round((1 + rnd() * 5000) * 100) / 100, adtv = Math.round(1e4 + rnd() * 5e7), working = Math.round((rnd() - 0.5) * 2e5);
+      const pct = side === "buy" ? lim.oneLong.pct : lim.oneShort.pct, exit = side === "buy" ? 5 : 3;
+      // a size near an edge: the one-name limit's shares or the exit limit's, times 1 to 1.001
+      const edge = rnd() < 0.5 ? (pct / 100) * capital / price : exit * 0.2 * adtv, qty = Math.max(1, Math.round(edge * (1 + rnd() * 0.001)) - (side === "buy" ? working : -working));
+      const out = at({ side, qty, working, price, capital, adtv, limits: lim }), after = Math.abs(working + (side === "buy" ? 1 : -1) * qty);
+      for (const b of out) {
+        blocks++;
+        const one = /^One name, (long|short): limit ([\d.,]+)% of capital \(USD ([\d.,]+)m\); after this order (more than )?([\d.,]+)% \((more than )?USD ([\d.,]+)m\)\.$/.exec(b), ex = /^Days to exit (?:a long at 20% of avg daily volume \(60d\)|a short): limit (\d+) sessions?; after this order (more than )?([\d.,]+) \(/.exec(b);
+        if (one) {
+          const vPct = (after * price / capital) * 100, vM = after * price / 1e6, lP = nums(one[2]), lM = (lP / 100) * capital / 1e6, pP = nums(one[5]), pM = nums(one[7]), decP = (one[5].split(".")[1] ?? "").length, decM = (one[7].split(".")[1] ?? "").length;
+          const okP = one[4] ? pP === lP : pP > lP && pP <= vPct * (1 + 1e-9) && decP >= 1 && decP <= 4 && (decP === 1 || Math.floor(vPct * 10 ** (decP - 1) * (1 + 1e-12)) / 10 ** (decP - 1) <= lP);
+          const okM = one[6] ? Math.abs(pM - Math.round(lM * 10) / 10) < 1e-9 : pM > lM && pM <= vM * (1 + 1e-9) && decM >= 1 && decM <= 4;
+          if (!okP || !okM) bad.push(b);
+        } else if (ex) {
+          const v = after / (0.2 * adtv), l = Number(ex[1]), p = nums(ex[3]), dec = (ex[3].split(".")[1] ?? "").length;
+          if (!(ex[2] ? p === l : p > l && p <= v * (1 + 1e-9) && dec >= 1 && dec <= 4 && (dec === 1 || Math.floor(v * 10 ** (dec - 1) * (1 + 1e-12)) / 10 ** (dec - 1) <= l))) bad.push(b);
+        } else bad.push(b);
+      }
+    }
+    ck(`D7 over 3,000 random books near an edge: ${blocks} blocks, none whose figure after reads equal to or below its limit, none above the unrounded figure, each at the fewest decimals (1 to 4) that read above it, or "more than" its limit (${bad.length} not)`, blocks > 1000 && bad.length === 0, bad.slice(0, 4));
+
+    // ---- D8: "Not a size", the typed share count tested before the lot ----
+    { let st = MS.emptyState(); const clock = Date.parse("2026-11-24T15:00:00Z");   // Tue 24 Nov, 10:00 ET
+      const store = MS.memStore({ load: () => st, save: (s: unknown) => { st = s as typeof st; }, now: () => new Date(clock), newId: () => "00000000-0000-4000-8000-00000000000a" });
+      const quotes = (syms: string[]) => Promise.resolve(Object.fromEntries(syms.map((s) => [s, s.endsWith(".T") ? { symbol: s, name: s, price: 100, at: new Date(clock - 6 * 3600e3).toISOString(), currency: "JPY", exchange: "Tokyo", quoteType: "EQUITY", source: "x" } : s === "USDJPY=X" ? { symbol: s, name: s, price: 158.4, at: new Date(clock - 60e3).toISOString(), currency: "JPY", exchange: "CCY", quoteType: "CURRENCY", source: "x" } : { symbol: s, name: s, price: 100, at: new Date(clock - 60e3).toISOString(), currency: "USD", exchange: "NasdaqGS", quoteType: "EQUITY", source: "x" }])));
+      const bars = (_s: string, venue: "TSE" | "NYSE", want: { from: string; to: string }) => { const out: Array<{ d: string; v: number }> = []; for (let t = Date.parse(`${want.from}T00:00:00Z`); t <= Date.parse(`${want.to}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10); if (pfCal.sessionOpens(venue, d, hol) != null) out.push({ d, v: 1_000_000 }); } return Promise.resolve({ bars: out, newest: null, at: new Date(clock).toISOString(), keep: () => Promise.resolve() }); };
+      const deps = { on: true, store, now: () => new Date(clock), facts: () => Promise.resolve({ rates: { USD: null, JPY: null }, usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" }, holidays: hol }), quotes, bars };
+      await store.consentAgree(X, 1); const c = F.checkForm("ar-ls-jp", "T", F.defaultRaw("ar-ls-jp", "USD"), []), b = F.buildCreate("ar-ls-jp", "T", c, { requestId: "request-d8-0001", startedOn: "2026-11-24", usdjpy: { rate: 158.4, d: "2026-11-20", source: "x" } }); const id = (await store.create(X, b.book, b.settings)).id;
+      let n = 0; const typed = ["9007199254740992", "9007199254740993", "1e16", "1e300"], out: string[] = [];
+      for (const s of ["7203.T", "NVDA"]) for (const v of typed) {
+        const tk = await R.pfRoute(deps, "pf_ticket", X, "GET", (k: string) => ({ id, s, side: "buy", by: "shares", v } as Record<string, string>)[k] ?? null, {});
+        const od = await R.pfRoute(deps, "pf_order", X, "POST", () => null, { id, requestId: `ticket-d8-${String(++n).padStart(4, "0")}`, symbol: s, side: "buy", by: "shares", value: v, rate: 20 });
+        out.push(`${s} ${v}: ticket ${JSON.stringify(tk.body.blocks)} sized ${tk.body.sized === null ? "none" : "drawn"}; SEND ${od.status} ${od.body.error}`);
+        if (!(tk.status === 200 && JSON.stringify(tk.body.blocks) === JSON.stringify([C?.NOT_A_SIZE]) && tk.body.sized === null && od.status === 400 && od.body.error === C?.NOT_A_SIZE && !("blocks" in od.body))) out.push("  ✗");
+      }
+      const placed = (await store.orders(X, id)).length;
+      const most = await R.pfRoute(deps, "pf_ticket", X, "GET", (k: string) => ({ id, s: "NVDA", side: "buy", by: "shares", v: "9007199254740991" } as Record<string, string>)[k] ?? null, {}), mostSend = await R.pfRoute(deps, "pf_order", X, "POST", () => null, { id, requestId: "ticket-d8-0101", symbol: "NVDA", side: "buy", by: "shares", value: 9007199254740991, rate: 20 });
+      const half = await R.pfRoute(deps, "pf_order", X, "POST", () => null, { id, requestId: "ticket-d8-0102", symbol: "NVDA", side: "buy", by: "shares", value: 1.5, rate: 20 }), zero = await R.pfRoute(deps, "pf_order", X, "POST", () => null, { id, requestId: "ticket-d8-0103", symbol: "NVDA", side: "buy", by: "shares", value: 0, rate: 20 });
+      const halfTk = await R.pfRoute(deps, "pf_ticket", X, "GET", (k: string) => ({ id, s: "7203.T", side: "buy", by: "shares", v: "1.5" } as Record<string, string>)[k] ?? null, {});
+      ck(`D8: typed 9,007,199,254,740,992, …993, 1e16 and 1e300 shares, in Tokyo and New York: the ticket's block is "Not a size" alone, in D8's words, with no size worked from it, and SEND is 400 in the same sentence alone, nothing placed (${placed}): ${out.filter((l) => !/✗/.test(l)).length} of 8 (${out.filter((l) => /✗/.test(l)).length ? out.join(" | ") : out[0]})`, out.length === 8 && placed === 0, out);
+      ck(`D8: 9,007,199,254,740,991 in New York is a size the engine holds, and reaches the ceiling ("${most.body.blocks?.[0]?.slice(0, 60)}…"; SEND ${mostSend.status}); 1.5 and 0 keep size.ts's own words ("${half.body.error}", "${zero.body.error}"; the ticket: "${halfTk.body.sized?.text}")`,
+        most.status === 200 && most.body.blocks?.length >= 1 && /^One name, long: limit 10\.0% of capital/.test(most.body.blocks[0]) && mostSend.status === 400 && /^One name, long/.test(mostSend.body.error ?? "") && half.status === 400 && half.body.error === "Shares are whole numbers: 1.5 is not one." && zero.status === 400 && zero.body.error === "Enter a figure above zero." && halfTk.body.sized?.ok === false && halfTk.body.sized?.text === "Shares are whole numbers: 1.5 is not one." && JSON.stringify(halfTk.body.blocks) === "[]", { most: most.body.blocks, mostSend: mostSend.body, half: half.body, zero: zero.body, halfTk: halfTk.body.sized }); }
+    // D9 (page): the ticket's block holds every sentence that holds, the size's then the rate's (web/e2e/pf-ticket.cjs draws it)
+    const ticketTsx = readText(new URL("../web/src/components/pf/Ticket.tsx", import.meta.url), "utf8");
+    ck("D8 and D9 on the page: the ticket tests the typed share count before the lot and then draws no size; its block joins the size's sentences and the rate's, in that order (web/e2e/pf-ticket.cjs measures both)",
+      /const notSize = !!inst && value\.trim\(\) !== "" && typedNotSize\(way, num\);/.test(ticketTsx) && /const sized = !notSize && inst/.test(ticketTsx) && /over = notSize \? \[NOT_A_SIZE\]/.test(ticketTsx) && /\[\.\.\.over, \.\.\.\(r8\.ok \? \[\] : \[r8\.text\]\)\]\.join\(" "\)/.test(ticketTsx));
+  }
+
+  console.log("\n[BF] K0 of P-2.6 (30 Nov 2026; the ledger's K-F1): the paper book's settings list states the spread's six bands as the plan's V-1 does (C/portfolio-plan.md l.1208), the last with its bound");
+  {
+    const want = "USD 200m and above 2 bp · 50–200m 4 bp · 10–50m 8 bp · 2–10m 20 bp · 0.5–2m 50 bp · below 0.5m 100 bp";
+    const copies = ["../supabase/functions/_shared/pf/presets.ts", "../web/src/lib/pf/presets.ts"].map((f) => readText(new URL(f, import.meta.url), "utf8"));
+    ck(`both copies of presets.ts give spread_tiers the plan's six bands ("${want}"), and neither drops the last band's bound ("· below 100 bp")`, copies.every((t) => t.includes(want) && !t.includes("· below 100 bp")), { found: copies.map((t) => /0\.5–2m 50 bp · below[^;"]*/.exec(t)?.[0] ?? "–") });
+  }
+
+  console.log("\n[IX] IDX-1a-1, Yahoo's 429s counted in each list job's own run, the public log of stats-topix in fixed words, and a list's count and date in index_stats (30 Nov 2026): the reads count a 429 where it is answered and are otherwise the same, byte for byte; each job passes one tally to every read and ends its detail with it; a failure after a 429 is said in fixed words; stats_deno prints no error's message; `members` is the rows of constituents for the list");
+  {
+    // the reads, on a stand-in fetch (no request leaves the machine): a namespace import, so that on a tree without the
+    // tally each check below fails by itself instead of the whole file
+    const Y = yahooLib as unknown as Record<string, unknown>;
+    const newT = Y.newTally as (() => { n429: number }) | undefined, tail = Y.tallyTail as ((t: { n429: number }) => string) | undefined, failed = Y.tallyFailure as ((w: string, t: { n429: number }, e: unknown) => Error) | undefined;
+    type Ask = { url: string; method: string; headers: Record<string, string> | null; redirect: string | null };
+    type Answer = { status: number; body?: string; cookie?: string };
+    const realFetch = globalThis.fetch;
+    const world = async <T>(answer: (url: string, n: number) => Answer, fn: (asked: Ask[]) => Promise<T>): Promise<{ v: T | null; err: unknown; asked: Ask[] }> => {
+      const asked: Ask[] = [];
+      globalThis.fetch = (async (input: unknown, init?: RequestInit) => {
+        const url = String(input); asked.push({ url, method: String(init?.method ?? "GET"), headers: (init?.headers as Record<string, string> | undefined) ?? null, redirect: (init?.redirect as string | undefined) ?? null });
+        const a = answer(url, asked.filter((x) => x.url === url).length);
+        return new Response(a.status === 204 ? null : a.body ?? "", { status: a.status, headers: a.cookie ? { "set-cookie": a.cookie } : {} });
+      }) as typeof fetch;
+      try { return { v: await fn(asked), err: null, asked }; } catch (e) { return { v: null, err: e, asked }; } finally { globalThis.fetch = realFetch; }
+    };
+    const SPARK = JSON.stringify({ "7203.T": { timestamp: [1764460800, 1764547200], close: [3400, 3456], previousClose: 3390, chartPreviousClose: 3390, dataGranularity: 86400 } });
+    const CHART = JSON.stringify({ chart: { result: [{ meta: { exchangeTimezoneName: "Asia/Tokyo", regularMarketPrice: 3456 }, timestamp: [1764460800], indicators: { quote: [{ close: [3456] }] } }], error: null } });
+    const QUOTE = JSON.stringify({ quoteResponse: { result: [{ symbol: "7203.T", regularMarketPrice: 3456, marketCap: 5.6e13 }] } });
+    const PROFILE = JSON.stringify({ quoteSummary: { result: [{ assetProfile: { sector: "Consumer Cyclical", industry: "Auto Manufacturers" } }] } });
+    const site = (over: (url: string, n: number) => Answer | null) => (url: string, n: number): Answer => over(url, n) ?? (url === "https://fc.yahoo.com" ? { status: 404, cookie: "A3=x; Path=/" } : url.includes("/v1/test/getcrumb") ? { status: 200, body: "CRUMB" } : url.includes("/v7/finance/quote") ? { status: 200, body: QUOTE } : url.includes("/v10/finance/quoteSummary") ? { status: 200, body: PROFILE } : url.includes("/v8/finance/spark") ? { status: 200, body: SPARK } : { status: 200, body: CHART });
+    const q1Then2 = (path: string) => (url: string) => url.startsWith("https://query1.finance.yahoo.com" + path) ? { status: 429 } : null;
+    // the crumb is kept 25 minutes by the module (yahoo.ts crumb()): its own 429 is tried first, while none is kept
+    const tc = newT ? newT() : { n429: 0 };
+    const crumb429 = await world(site((u) => u.includes("/v1/test/getcrumb") ? { status: 429 } : null), () => yahooLib.quotes(["7203.T"], tc as never));
+    const noteCrumb = failed ? failed("quotes", tc, crumb429.err).message : "";
+    ck(`a 429 on the crumb counts one, and quotes() fails as before; the job's failure note is "${noteCrumb}"`, !!newT && tc.n429 === 1 && crumb429.err instanceof Error && noteCrumb === "quotes: Yahoo answered 429 (1)", { tc, err: String(crumb429.err) });
+    const ts = newT ? newT() : { n429: 0 };
+    const sp = await world(site(q1Then2("/v8/finance/spark")), () => yahooLib.spark(["7203.T"], "5y", "1d", ts as never));
+    const spBare = await world(site(q1Then2("/v8/finance/spark")), () => yahooLib.spark(["7203.T"], "5y", "1d"));
+    ck(`a spark that answers 429 on query1 and 200 on query2: one 429 counted, the detail ends "${tail ? tail(ts) : "(no tallyTail)"}", and the series is the one read without a tally (${Object.keys(sp.v ?? {}).join(",")})`,
+      !!tail && ts.n429 === 1 && tail(ts) === ", Yahoo 429s 1" && JSON.stringify(sp.v) === JSON.stringify(spBare.v) && sp.v?.["7203.T"]?.close.length === 2 && sp.asked.length === 2, { ts, asked: sp.asked.map((a) => a.url) });
+    const tq = newT ? newT() : { n429: 0 };
+    const q429 = await world(site((u) => u.includes("/v7/finance/quote") ? { status: 429 } : null), () => yahooLib.quotes(["7203.T"], tq as never));
+    const noteQ = failed ? failed("quotes", tq, q429.err).message : "";
+    ck(`refreshQuotes' case (A-7): quotes() answered 429 throws as it did ("${q429.err instanceof Error ? q429.err.message : q429.err}") and counts one; the failure note in job_runs is "${noteQ}"`,
+      tq.n429 === 1 && q429.err instanceof Error && q429.err.message === "yahoo quote: HTTP 429" && noteQ === "quotes: Yahoo answered 429 (1)", { tq });
+    const t0 = newT ? newT() : { n429: 0 }, other = new Error("yahoo quote: HTTP 500"), kept = failed ? failed("quotes", t0, other) : null;
+    ck("a failure with no 429 in the run keeps its own error, as before (the note is not made up)", kept === other && t0.n429 === 0);
+    const tch = newT ? newT() : { n429: 0 };
+    const ch = await world(site(q1Then2("/v8/finance/chart/")), () => yahooLib.chart("7203.T", "1d", "1m", {}, tch as never));
+    const tp = newT ? newT() : { n429: 0 };
+    const pr = await world(site((u) => u.includes("/v10/finance/quoteSummary/6758.T") ? { status: 429 } : null), () => yahooLib.profiles(["7203.T", "6758.T"], undefined, tp as never));
+    ck(`chart() 429 then 200 counts one and reads the series (${ch.v?.close.join(",") ?? "none"}); profiles() with one name answered 429 counts one and leaves that name out, as before (${Object.keys(pr.v ?? {}).join(",")})`,
+      tch.n429 === 1 && ch.v?.close[0] === 3456 && tp.n429 === 1 && JSON.stringify(Object.keys(pr.v ?? {})) === JSON.stringify(["7203.T"]), { tch, tp });
+    const t2 = newT ? newT() : { n429: 0 };
+    const both = await world(site((u) => u.includes("/v8/finance/spark") ? { status: 429 } : null), () => yahooLib.spark(["7203.T"], "5y", "1d", t2 as never));
+    ck(`both hosts answer 429: two counted (one per answer; with YAHOO_RETRIES, as on GitHub, each round's answers too), and the run's note is "${failed ? failed("spark", t2, both.err).message : ""}"`, t2.n429 === 2 && both.err instanceof Error && !!failed && failed("spark", t2, both.err).message === "spark: Yahoo answered 429 (2)", { t2 });
+    // the relay's and the tick's reads (spark and chart: _shared/tick.ts, which jobs/relay_deno.ts runs) and the list
+    // jobs' (crumb and quotes) ask what they asked at 047d063 (= live 1a9651b), with a tally or without: these are the
+    // addresses, methods, headers and redirect modes recorded there on the same stand-in fetch
+    const WANT = [
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/spark?symbols=%5EN225%2CUSDJPY%3DX%2C7203.T&range=1d&interval=1m\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/spark?symbols=7203.T%2C6758.T&range=5y&interval=1d\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/chart/%5EN225?range=1d&interval=1m\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://query1.finance.yahoo.com/v8/finance/chart/7203.T?period1=1764460800&period2=1764547200&interval=1m\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\"},\"redirect\":null}",
+      "{\"url\":\"https://fc.yahoo.com\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"*/*\"},\"redirect\":\"manual\"}",
+      "{\"url\":\"https://query2.finance.yahoo.com/v1/test/getcrumb\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"*/*\",\"cookie\":\"A3=x\"},\"redirect\":null}",
+      "{\"url\":\"https://query2.finance.yahoo.com/v7/finance/quote?symbols=7203.T%2CNVDA&fields=symbol,marketCap,regularMarketPrice,regularMarketVolume,averageDailyVolume3Month,averageDailyVolume10Day,currency,shortName,longName,fullExchangeName,quoteType,regularMarketPreviousClose,regularMarketTime,regularMarketDayHigh,regularMarketDayLow,regularMarketOpen,earningsTimestamp,earningsTimestampStart,isEarningsDateEstimate&crumb=CRUMB\",\"method\":\"GET\",\"headers\":{\"user-agent\":\"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36\",\"accept\":\"application/json\",\"cookie\":\"A3=x\"},\"redirect\":null}",
+    ];
+    const ok200 = site(() => null);
+    const asks = async (withTally: boolean): Promise<string[]> => {
+      const t = newT ? newT() : undefined, tt = (withTally ? t : undefined) as never;
+      const r = await world(ok200, async () => {
+        await yahooLib.spark(["^N225", "USDJPY=X", "7203.T"], "1d", "1m", tt); await yahooLib.spark(["7203.T", "6758.T"], "5y", "1d", tt);
+        await yahooLib.chart("^N225", "1d", "1m", {}, tt); await yahooLib.chart("7203.T", "1d", "1m", { window: { period1: 1764460800, period2: 1764547200 }, limitMs: 5000 }, tt);
+        await yahooLib.quotes(["7203.T", "NVDA"], tt);
+      });
+      return r.asked.filter((a) => !/fc\.yahoo\.com|getcrumb/.test(a.url) || WANT.some((w) => w.includes(a.url))).map((a) => JSON.stringify(a));
+    };
+    const bare = await asks(false), tallied = await asks(true), cached = WANT.filter((w) => !/fc\.yahoo\.com|getcrumb/.test(w));
+    ck(`the reads' requests are byte-equal to 047d063's, with a tally and without (${bare.length} and ${tallied.length} requests; the crumb is kept from the reads above, so its two requests are compared where a run asks them: ${crumb429.asked.length} asked in the first world)`,
+      JSON.stringify(bare) === JSON.stringify(cached) && JSON.stringify(tallied) === JSON.stringify(cached) && JSON.stringify(crumb429.asked.slice(0, 2).map((a) => JSON.stringify(a))) === JSON.stringify(WANT.filter((w) => /fc\.yahoo\.com|getcrumb/.test(w))), { bare, cached });
+    // each job makes one tally, passes it to every read and ends each detail line with it (the jobs need the database,
+    // which this file does not reach: their wiring is read from the code)
+    const istats = readText(new URL("../supabase/functions/_shared/istats.ts", import.meta.url), "utf8"), daily = readText(new URL("../supabase/functions/daily/index.ts", import.meta.url), "utf8");
+    const body = (src: string, head: string): string => { const i = src.indexOf(head); if (i < 0) return ""; const j = src.indexOf("\n}\n", i); return src.slice(i, j < 0 ? undefined : j); };
+    const jobs: Array<[string, string, RegExp[]]> = [
+      ["computeIndexStats (daily:stats, stats-actions:*, relay:stats:*)", body(istats, "export async function computeIndexStats("), [/spark\(list\.map\(\(c\) => c\.symbol\), "5y", "1d", t\)\.catch\(\(e\) => \{ throw tallyFailure\("spark", t, e\); \}\)/, /quotes\(rows\.map\(\(r\) => r\.symbol as string\), t\)/]],
+      ["refreshQuotes (daily:flow, daily:mflow, mflow-actions:*, relay:flow:*)", body(istats, "export async function refreshQuotes("), [/quotes\(rows\.map\(\(r\) => r\.symbol\), t\)\.catch\(\(e\) => \{ throw tallyFailure\("quotes", t, e\); \}\)/]],
+      ["sectorsJob (daily:sectors)", body(daily, "async function sectorsJob("), [/profiles\(needSector, undefined, t\)\.catch\(\(e\) => \{ throw tallyFailure\("profiles", t, e\); \}\)/, /quotes\(needName, t\)/]],
+    ];
+    const wiring = jobs.map(([name, src, calls]) => {
+      const reads = [...src.matchAll(/\b(spark|quotes|profiles|chart|futuresQuotes|keyStats)\(/g)].length, returns = [...src.matchAll(/\n\s*(?:if \([^\n]*\) )?return [^\n]*;/g)].map((m) => m[0]);
+      return { name, tally: (src.match(/const t = newTally\(\);/g) ?? []).length === 1, calls: calls.every((r) => r.test(src)), reads, readsTallied: calls.length, returns: returns.length, tailed: returns.filter((r) => /\$\{tallyTail\(t\)\}`;$/.test(r.trim())).length };
+    });
+    ck(`each list job makes one tally, passes it to each of its Yahoo reads and ends every detail it returns with ", Yahoo 429s N" (computeMoneyFlow, which daily:mflow and mflow-actions:* run, is refreshQuotes): ${wiring.map((w) => `${w.name}: ${w.readsTallied} of ${w.reads} reads, ${w.tailed} of ${w.returns} returns`).join("; ")}`,
+      wiring.every((w) => w.tally && w.calls && w.reads === w.readsTallied && w.returns > 0 && w.tailed === w.returns) && /export async function computeMoneyFlow\(idx: IndexId, _log: \(s: string\) => void = \(\) => \{\}\): Promise<string> \{ return refreshQuotes\(idx\); \}/.test(istats), wiring);
+    // LOG-1: GitHub's log of stats-topix is public. The job prints a detail or fixed words; the details and the log
+    // callback's lines hold no error's message (istats l.121 printed `quotes failed: ${e.message}`, whose address carries
+    // the crumb; refreshQuotes' detail carried the alert scan's message)
+    const deno = readText(new URL("../jobs/stats_deno.ts", import.meta.url), "utf8"), wf = readText(new URL("../.github/workflows/stats-topix.yml", import.meta.url), "utf8");
+    const prints = [...deno.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]);
+    const leaky = prints.filter((p) => /\bmsg\b|\.message\b|String\(e\)|\$\{e\}/.test(p));
+    const logLines = [...istats.matchAll(/\blog\(([^;]*?)\);/g)].map((m) => m[1]).filter((p) => /message|\$\{e\b|String\(e\)/.test(p));
+    const detailMsgs = [body(istats, "export async function computeIndexStats("), body(istats, "export async function refreshQuotes(")].flatMap((src) => [...src.matchAll(/(?:alertNote|return)[^\n]*\.message[^\n]*/g)].map((m) => m[0]));
+    const steps = [...wf.matchAll(/\n {8}run: ([^\n]*)/g)].map((m) => m[1]);
+    ck(`stats_deno prints no error's message (${prints.length} prints, ${leaky.length} with one; a failure prints "<list>: failed" and is logged in job_runs under the run that failed, stats-actions or mflow-actions), istats' log lines and the two jobs' details hold none (${logLines.length}, ${detailMsgs.length}), and stats-topix's step runs stats_deno and prints nothing else`,
+      prints.length > 0 && leaky.length === 0 && /console\.error\(`\$\{idx\}: failed`\);/.test(deno) && /logRun\(job, false, msg, t0\)/.test(deno) && /let job = `stats-actions:\$\{idx\}`;[\s\S]*job = `mflow-actions:\$\{idx\}`;\n    if \(mflow\)/.test(deno) && logLines.length === 0 && detailMsgs.length === 0
+        && steps.filter((s) => /stats_deno\.ts/.test(s)).length === 1 && steps.every((s) => /^deno run -A --node-modules-dir=none jobs\/stats_deno\.ts /.test(s) || /^\|$/.test(s)), { leaky, logLines, detailMsgs, steps });
+    // `members` in index_stats: the rows of constituents for the list and their newest as_of, on a stand-in database
+    // (the server's supabase-js chain: select with a head count, eq, order, limit)
+    type Row = { idx: string; symbol: string; as_of: string };
+    const fixture: Row[] = [
+      { idx: "NDX", symbol: "AAPL", as_of: "2026-11-27" }, { idx: "NDX", symbol: "MSFT", as_of: "2026-11-28" }, { idx: "NDX", symbol: "NVDA", as_of: "2026-11-28" },
+      { idx: "SP500", symbol: "AAPL", as_of: "2026-11-26" }, { idx: "SP500", symbol: "MSFT", as_of: "2026-11-26" }, { idx: "TOPIX", symbol: "7203.T", as_of: "2026-11-30" },
+    ];
+    const fakeDb = (rows: Row[], fail: "count" | "date" | null = null) => ({ from: (table: string) => {
+      let head = false, counted = false, f: Row[] = table === "constituents" ? [...rows] : [], n: number | null = null;
+      const q = {
+        select: (_c: string, o?: { count?: string; head?: boolean }) => { head = !!o?.head; counted = o?.count === "exact"; return q; },
+        eq: (k: keyof Row, v: string) => { f = f.filter((r) => r[k] === v); return q; },
+        order: (k: keyof Row, o?: { ascending?: boolean }) => { f.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (o?.ascending === false ? -1 : 1)); return q; },
+        limit: (k: number) => { n = k; return q; },
+        then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve((fail === "count" && counted) || (fail === "date" && !counted) ? { data: null, count: null, error: { message: "relation \"constituents\" does not exist" } } : { data: head ? null : f.slice(0, n ?? f.length), count: counted ? f.length : null, error: null }).then(res, rej),
+      };
+      return q;
+    } });
+    let M: { membersOf: (db: unknown, idx: string) => Promise<{ n: number; asOf: string | null } | null> } | null = null, mErr = "";
+    try { M = await import("../supabase/functions/_shared/members.ts") as never; } catch (e) { mErr = e instanceof Error ? e.message.split("\n")[0] : String(e); }
+    const ndx = M ? await M.membersOf(fakeDb(fixture), "NDX") : null, topix = M ? await M.membersOf(fakeDb(fixture), "TOPIX") : null, none = M ? await M.membersOf(fakeDb(fixture), "KOSPI200") : undefined;
+    const errC = M ? await M.membersOf(fakeDb(fixture, "count"), "NDX") : undefined, errD = M ? await M.membersOf(fakeDb(fixture, "date"), "NDX") : undefined;
+    ck(`index_stats' members for NDX is the fixture's ${fixture.filter((r) => r.idx === "NDX").length} rows of constituents for NDX and their newest as_of (${JSON.stringify(ndx)}; TOPIX ${JSON.stringify(topix)}); a list with no rows, or a read the database refuses, gives null, never a count it did not read${mErr ? ` (${mErr})` : ""}`,
+      !!M && JSON.stringify(ndx) === JSON.stringify({ n: 3, asOf: "2026-11-28" }) && JSON.stringify(topix) === JSON.stringify({ n: 1, asOf: "2026-11-30" }) && none === null && errC === null && errD === null, { ndx, topix, none, errC, errD });
+    const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), route = body(api, "async function indexStats(");
+    ck("the route sends `members` beside every field of before, in both of its answers (with statistics, and with none yet): a new field, none renamed or removed",
+      /^import \{ membersOf \} from "\.\.\/_shared\/members\.ts";$/m.test(api) && /membersOf\(db, idx\)/.test(route) && /shorts: null, members \};/.test(route) && /shorts, rows, members \};/.test(route)
+        && /return \{ idx, asOf: null, live: null, rows: \[\], breadth: null, sectors: \[\], movers: \{ top: \[\], bottom: \[\] \}, shorts: null, members \};/.test(route) && /return \{ idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: \{ top: sorted\.slice\(0, 15\), bottom: sorted\.slice\(-15\)\.reverse\(\) \}, shorts, rows, members \};/.test(route));
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
