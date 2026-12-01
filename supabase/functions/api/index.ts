@@ -7,8 +7,8 @@ import { accountFor, adminSet, adminUsers, authInfo, changePassword, login, mail
 import { corsHeaders, json, timingSafeEqual } from "../_shared/http.ts";
 import { computeTable } from "../_shared/table.ts";
 import { CURVE_LABELS } from "../_shared/curves.ts";
-import { historyDays, homeIndex, quoteFor, RANGES, relativeLine, statementsFor, tseHolidays, yahooSeries } from "../_shared/assets.ts";
-import { closePrint, LIMIT_COLS, LIMIT_LISTS, quotePrint, rowLimitState, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
+import { historyDays, homeIndex, limitFactsFor, quoteFor, RANGES, relativeLine, statementsFor, tseHolidays, yahooSeries } from "../_shared/assets.ts";
+import { closePrint, LIMIT_COLS, LIMIT_LISTS, limOf, pagePrint, quotePrint, rowLimitState, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
 import { fetchText } from "../_shared/http.ts";
 import { CCY, loadUniverse } from "../_shared/newsalerts.ts";
 import { quotes } from "../_shared/yahoo.ts";
@@ -434,11 +434,17 @@ async function asset(symbol: string, range: string, lite: boolean) {
   const { data: con } = await db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).limit(5);
   const member = (con ?? []).find((c) => c.sector) ?? (con ?? [])[0] ?? null;
   const idxSeries = (await series(home.symbol, "12M")).points;
-  const [rel, statements, ser] = await Promise.all([
+  const [rel, statements, ser, lf] = await Promise.all([
     relativeLine(symbol, idxSeries).catch(() => []),
     q.quoteType === "EQUITY" ? statementsFor(symbol, q.currency) : Promise.resolve(null),
     lite ? Promise.resolve(null) : series(symbol, range),
+    /\.T$/.test(symbol) ? limitFactsFor(symbol) : Promise.resolve(null),
   ]);
+  // the limit chip (slice L-4): the hover card's own quote at its daily limit, by the stock page's rule on the row the
+  // lists read (_shared/stock.ts); a name not placed, or a database from before the chip's columns, gets no `lim`, and
+  // a page of before reads none
+  const placed = new Set((con ?? []).some((c: { idx: string }) => LIMIT_LISTS.includes(c.idx)) ? [symbol] : []);
+  const lim = lf ? limOf(rowLimitState(lf.stat, symbol, pagePrint(q), { members: placed, holidays: lf.holidays, now: new Date() })) : null;
   // short data: FINRA short-volume share (US) or JPX positions (Japan)
   let short: Record<string, unknown> | null = null;
   if (/^[A-Z.-]+$/.test(symbol)) {
@@ -455,7 +461,7 @@ async function asset(symbol: string, range: string, lite: boolean) {
     }
   }
   const pct = q.price != null && q.prevClose ? (q.price / q.prevClose - 1) * 100 : null;
-  return { symbol, name: q.name ?? symbol, exchange: q.exchange, currency: q.currency, quoteType: q.quoteType, sector: member?.sector ?? null, industry: member?.gics_industry ?? null, sectorSource: member?.gics_source ?? null, indices: (con ?? []).map((c) => c.idx), price: q.price, prevClose: q.prevClose, pct, mcap: q.marketCap, volume: q.volume, adv3m: q.adv3m, adv10d: q.adv10d, asOf: q.time ? new Date(q.time * 1000).toISOString() : null, home, rel, statements, short, series: ser };
+  return { symbol, name: q.name ?? symbol, exchange: q.exchange, currency: q.currency, quoteType: q.quoteType, sector: member?.sector ?? null, industry: member?.gics_industry ?? null, sectorSource: member?.gics_source ?? null, indices: (con ?? []).map((c) => c.idx), price: q.price, prevClose: q.prevClose, pct, mcap: q.marketCap, volume: q.volume, adv3m: q.adv3m, adv10d: q.adv10d, asOf: q.time ? new Date(q.time * 1000).toISOString() : null, home, rel, statements, short, series: ser, ...(lim ? { lim } : {}) };
 }
 
 // ---------- search: table instruments, constituents, then Yahoo ----------

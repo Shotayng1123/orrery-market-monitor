@@ -6,6 +6,8 @@ import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
 import { MKT_CAP } from "../lib/labels";
 import { fyName } from "../lib/stock";
+import { LimitChip } from "./LimitChip";
+import { limBaseDay, useLimitChip, type Lim } from "../lib/limit";
 
 // Company overview card shown on hover (heat map tiles, names in tables). One card layer lives in the app;
 // anything can ask for it with showCard(symbol, event) / hideCard(). The card loads the asset summary once
@@ -17,6 +19,9 @@ export interface AssetLite {
   home: { symbol: string; name: string }; rel: Array<{ t: number; v: number }>;
   statements: Statements | null;
   short: { kind: "finra"; d: string; ratio: number } | { kind: "jpx"; d: string; ratio: number; holders: Array<{ holder: string; ratio: number; d: string }> } | null;
+  /** A placed Tokyo name while the card's own print (`price` at `asOf`) is at its daily limit (the server's asset route,
+   *  since slice L-4: the stock page's rule on the same quote, _shared/rules/limitrow.ts): the chip, behind its switch. */
+  lim?: Lim;
 }
 export interface StatementRow { period: string; label: string; revenue: number | null; op: number | null; ni: number | null; eps: number | null; assets?: number | null; equity?: number | null; cfo?: number | null; cfi?: number | null; cff?: number | null; fcf?: number | null }
 export interface Statements { source: "edinetdb" | "yahoo" | null; currency: string | null; unit: string; annual: StatementRow[]; quarterly: StatementRow[]; forecast: { fiscalYearEnd: string | null; disclosed: string | null; revenue: number | null; op: number | null; ni: number | null; eps: number | null; dps: number | null } | null; note: string | null; asOf: string | null }
@@ -75,6 +80,7 @@ export function StatementSummary({ st, ccy }: { st: Statements | null; ccy: stri
 
 const cache = new Map<string, AssetLite>();
 function CardBody({ symbol }: { symbol: string }) {
+  const limOn = useLimitChip();   // the limit chip (slice L-4; behind its switch, lib/limit.ts): after the price line's time
   const have = cache.get(symbol) ?? null;
   const a = useApi<AssetLite>(have ? null : "asset", { symbol, lite: 1 }, 0);
   const d = have ?? a.data;
@@ -85,7 +91,7 @@ function CardBody({ symbol }: { symbol: string }) {
       <div className="ccard-h">
         <div><b>{d.name}</b><span className="mut"> {d.symbol}{d.exchange ? ` · ${d.exchange}` : ""}</span></div>
         {(d.sector || d.industry) && <div className="mut" style={{ fontSize: 10 }}>{[d.sector, d.industry].filter(Boolean).join(" · ")}</div>}
-        <div className="ccard-px"><b>{fmtNum(d.price, stockDecimals(d.price))}</b> <span className={signCls(d.pct, 2)}>{fmtPct(d.pct, 2)}</span>{d.asOf && <span className="mut"> · {fmtStamp(d.asOf)}</span>}</div>
+        <div className="ccard-px"><b>{fmtNum(d.price, stockDecimals(d.price))}</b> <span className={signCls(d.pct, 2)}>{fmtPct(d.pct, 2)}</span>{d.asOf && <span className="mut"> · {fmtStamp(d.asOf)}</span>}{limOn && d.lim && <> <LimitChip lim={d.lim} baseDay={limBaseDay(d.lim)} /></>}</div>
       </div>
       <div className="krow" style={{ padding: "2px 0 4px" }}>
         <span><span className="k">{MKT_CAP}</span><span className="v" style={{ fontSize: 13 }}>{money(d.mcap, d.currency)}</span></span>

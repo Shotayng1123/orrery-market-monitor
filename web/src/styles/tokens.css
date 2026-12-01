@@ -2263,3 +2263,23 @@ table.wlT td.nm.lim1>.wl1.no{visibility:hidden}
    (the page verifier's L3c-B1: 21.3 px there, short of 44): a tap on it is the line's, and opens the stock page */
 .mp-row.starred>.mp-lim{grid-column:3;grid-row:2;justify-self:end;align-self:start;position:relative;width:0;height:0}   /* no size of its own: no track grows */
 .mp-lim>.badge.lim{position:absolute;right:0;top:0;margin:0;font-size:10px;line-height:1.1;padding:0 4px;border-radius:3px}
+/* EQUITIES (slice L-4), on the same rule: laid over its row, shown only where it fits. MOVERS and the sector drawer: the
+   name and the full form on one line over the NAME cell, the name giving way with an ellipsis (the designer's §3.1), as
+   on WATCHLIST's one-screen line but without a symbol; the cell's own name stays under it unseen */
+table.mvT td.nm.lim1,.drawer table.secT td.lim1{position:relative}
+table.mvT td.nm.lim1>.lnk,.drawer table.secT td.lim1>.lnk{visibility:hidden}
+table.mvT td.nm.lim1:has(>.wl1.no)>.lnk,.drawer table.secT td.lim1:has(>.wl1.no)>.lnk{visibility:visible}
+table.mvT td.nm.lim1>.wl1,.drawer table.secT td.lim1>.wl1{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);padding-left:inherit;padding-right:inherit;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+table.mvT td.nm.lim1>.wl1.no,.drawer table.secT td.lim1>.wl1.no{visibility:hidden}
+/* SCREENER's filter chips "at limit up" and "at limit down": out of the layout where they would take its line onto one
+   more (components/LimitChip.tsx useFitsLine) */
+.searchrow.lim-no>.lim-f{display:none}
+/* SCREENER's Last cell: just before the price, from a mark of no width there */
+.lim-at{position:relative}
+.lim-at>.badge.lim{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0}
+.lim-at.no>.badge.lim{visibility:hidden}
+/* the phone layout's movers and screener lines: the short form 1 px under the price's figures (the box of their letters,
+   `.mp-pxv`, an inline box inside the price), from a mark of no size, so the price, its right edge and every track stay
+   where they are */
+.mp-pxv{position:relative}
+.mp-pxv>.mp-lim{position:absolute;right:0;top:calc(100% + 1px);width:0;height:0}

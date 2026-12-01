@@ -58,6 +58,32 @@ export function LimitsLabel({ x, tap, children }: { x: ReturnType<typeof limitsL
   );
 }
 
+/** Whether an element's extra parts (`.lim-f`, inside it) fit without making it taller (slice L-4: SCREENER's filter chips
+ *  "at limit up" and "at limit down" beside "above 200D"): measured with them out of the layout and in it, when the
+ *  element changes size (a ResizeObserver: the text size, the window) and once the faces have come, never on a timer.
+ *  null until measured or while `on` is false. Where they would take the line onto one more, they are not shown. */
+export function useFitsLine(ref: { current: HTMLElement | null }, on: boolean): boolean | null {
+  const [fit, setFit] = useState<boolean | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!on || !el) { setFit(null); return; }
+    const measure = () => {
+      const was = el.classList.contains("lim-no");
+      el.classList.add("lim-no"); const without = el.getBoundingClientRect().height;
+      el.classList.remove("lim-no"); const withThem = el.getBoundingClientRect().height;
+      const ok = withThem <= without + 0.5;
+      if (!ok || was) el.classList.toggle("lim-no", !ok);
+      setFit(ok);
+    };
+    measure();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    ro?.observe(el);
+    let live = true; void document.fonts?.ready.then(() => { if (live) measure(); });
+    return () => { live = false; ro?.disconnect(); };
+  }, [ref, on]);
+  return fit;
+}
+
 /** WATCHLIST's chip (slice L-3c of C/limit-chip-plan.md; the owner's answer of 24 Nov 2026, 10:15 UTC), drawn from a
  *  row's `lim` with its card as the stock page's (its base by date: lib/limit.ts limBaseDay; no "since", the list
  *  keeping no one-minute bars). It never moves a figure or makes a row taller (the page verifier's R-2 of L-3: after the
@@ -70,12 +96,17 @@ export function LimitsLabel({ x, tap, children }: { x: ReturnType<typeof limitsL
  *  - `line` (the one-screen layout): the name, the symbol and the full form on one line over the cell, the name giving
  *    way with an ellipsis as in MOVERS and the symbol whole; the whole name in the cell's tooltip and on its page. The
  *    cell's own words stay under it, unseen, so that it keeps its size.
- *  - `phone` (WATCHLIST's line in the phone layout and the Home Screen frame): the short form, ▲ LIMIT or ▼ LIMIT, under
+ *    EQUITIES' MOVERS and the sector drawer (slice L-4) draw the same line without a symbol (`symbol` not given): the name
+ *    and the full form, the name giving way, never below its first seven letters' width (six and the ellipsis).
+ *  - `phone` (WATCHLIST's line in the phone layout and the Home Screen frame; since L-4 EQUITIES' movers and screener
+ *    lines there, from a mark that hangs 1 px under the price's figures): the short form, ▲ LIMIT or ▼ LIMIT, under
  *    the price, beside the line's signed move, inside the line's own height, where the line under the name leaves it
  *    room. It takes no tap of its own (the page verifier's L3c-B1): under the price the line leaves it 21.3 px, short of
  *    the 44 px a phone's tap needs, and more would take the price's tap or the next line's; so a tap on it, as anywhere
- *    on the line, opens the stock page, whose chip opens its card (A's spec §3.2: "or the opened row"). */
-export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: "after" | "line" | "phone"; name?: ReactNode; symbol?: string; onName?: { enter: (e: MouseEvent) => void; leave: () => void; click: () => void } }) {
+ *    on the line, opens the stock page, whose chip opens its card (A's spec §3.2: "or the opened row").
+ *  - `num` (EQUITIES' SCREENER, slice L-4): the full form in the Last cell, just before the price, from a mark of no
+ *    width, where the cell has room for it beside the price. */
+export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: "after" | "line" | "phone" | "num"; name?: ReactNode; symbol?: string; onName?: { enter: (e: MouseEvent) => void; leave: () => void; click: () => void } }) {
   const box = useRef<HTMLSpanElement>(null), [fit, setFit] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     const el = box.current, cell = el?.closest(form === "phone" ? ".mp-row" : "td") as HTMLElement | null;
@@ -85,13 +116,21 @@ export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: 
       const c = chip.getBoundingClientRect(), q = cell.getBoundingClientRect(), cs = getComputedStyle(cell);
       const left = q.left + parseFloat(cs.paddingLeft) + parseFloat(cs.borderLeftWidth), right = q.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
       let ok = c.width > 0 && c.left >= left - 0.5 && c.right <= right + 0.5 && c.top >= q.top - 0.5 && c.bottom <= q.bottom + 0.5;
-      if (form === "line") { const sym = el.querySelector(".mut"); ok = ok && !!sym && sym.getBoundingClientRect().right <= c.left + 0.5 && el.scrollWidth <= el.clientWidth + 0.5; }
+      if (form === "line" && symbol !== undefined) { const sym = el.querySelector(".mut"); ok = ok && !!sym && sym.getBoundingClientRect().right <= c.left + 0.5 && el.scrollWidth <= el.clientWidth + 0.5; }
+      if (form === "line" && symbol === undefined) {
+        // no symbol beside it (MOVERS, the drawer): the name keeps at least its first seven letters' width (six and the ellipsis)
+        const nm = el.querySelector<HTMLElement>(".lnk"), t = nm?.firstChild, rg = document.createRange();
+        if (t && t.nodeType === 3) { rg.setStart(t, 0); rg.setEnd(t, Math.min(7, t.textContent?.length ?? 0)); }
+        ok = ok && !!nm && !!t && nm.getBoundingClientRect().width >= rg.getBoundingClientRect().width - 0.5 && el.scrollWidth <= el.clientWidth + 0.5;
+      }
       if (form === "phone") {
         // under the price, clear of it, and clear of the words of the line under the name (its symbol and time)
-        const px = cell.querySelector(".mp-px"), st = cell.querySelector(".mp-st");
+        // (the price's figures: the text of `.mp-px`, or of its `.mp-pxv` where EQUITIES' lines hang the chip from them)
+        const px = cell.querySelector(".mp-px"), st = cell.querySelector(".mp-st"), fig = px?.querySelector(".mp-pxv") ?? px;
+        const t = fig ? [...fig.childNodes].find((n) => n.nodeType === 3) : undefined, pr = document.createRange(); if (t) pr.selectNodeContents(t);
         const rg = document.createRange(); if (st) rg.selectNodeContents(st);
         const words = st ? [...rg.getClientRects()].filter((r) => r.width > 0.5) : [];
-        ok = ok && !!px && c.top >= px.getBoundingClientRect().bottom - 0.5 && words.every((r) => r.right <= c.left - 4 || r.bottom <= c.top + 0.5 || r.top >= c.bottom - 0.5);
+        ok = ok && !!px && !!t && c.top >= pr.getBoundingClientRect().bottom - 0.5 && words.every((r) => r.right <= c.left - 4 || r.bottom <= c.top + 0.5 || r.top >= c.bottom - 0.5);
       }
       setFit(ok);
     };
@@ -100,13 +139,13 @@ export function RowLimit({ lim, form, name, symbol, onName }: { lim: Lim; form: 
     ro?.observe(cell);
     let live = true; void document.fonts?.ready.then(() => { if (live) measure(); });
     return () => { live = false; ro?.disconnect(); };
-  }, [form, lim.side, lim.price, lim.at, lim.closed]);
+  }, [form, symbol, lim.side, lim.price, lim.at, lim.closed]);
   const chip = <LimitChip lim={lim} baseDay={limBaseDay(lim)} short={form === "phone"} hidden={fit === false} />;
   const state = fit === null ? "" : fit ? "yes" : "no";
   if (form === "line") return (
     <span ref={box} className={`wl1${fit === false ? " no" : ""}`} data-lim-fit={state}>
-      <span className="lnk" onMouseEnter={onName?.enter} onMouseLeave={onName?.leave} onClick={onName?.click}>{name}</span><span className="mut">{symbol}</span>{chip}
+      <span className="lnk" onMouseEnter={onName?.enter} onMouseLeave={onName?.leave} onClick={onName?.click}>{name}</span>{symbol !== undefined && <span className="mut">{symbol}</span>}{chip}
     </span>
   );
-  return <span ref={box} className={form === "phone" ? `mp-lim${fit === false ? " no" : ""}` : `wl-at${fit === false ? " no" : ""}`} data-lim-fit={state}>{chip}</span>;
+  return <span ref={box} className={`${form === "phone" ? "mp-lim" : form === "num" ? "lim-at" : "wl-at"}${fit === false ? " no" : ""}`} data-lim-fit={state}>{chip}</span>;
 }

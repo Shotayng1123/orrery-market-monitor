@@ -17,6 +17,8 @@ import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
 import { CCY, HeatMap, INDICES, JpShortPanel, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
+import { RowLimit } from "../components/LimitChip";
+import { useLimitChip } from "../lib/limit";
 
 /** EQUITIES for a phone (preview, lib/phone.ts; Shota, 17 Nov 2026). The same index statistics as the desktop tab,
  *  laid out as cards down one column: the index with its chart, the related markets beside it, breadth, the day's
@@ -82,12 +84,16 @@ function Flow({ s }: { s: IndexStats }) {
   );
 }
 
-function NameRow({ r, value, tag, w, star = false, cls }: { r: StatRow; value: number | null; tag: string; w: string; star?: boolean; cls?: string }) {
+/** A name's line. `limOn`: the limit chip's switch (slice L-4; lib/limit.ts): a name whose print is at its daily limit gets
+ *  the short form, ▲ LIMIT or ▼ LIMIT, 1 px under the price's figures, inside the line's own height, where the line leaves it room
+ *  (components/LimitChip.tsx RowLimit, "phone"), with no tap of its own: a tap on it opens the stock page, as on the line. */
+function NameRow({ r, value, tag, w, star = false, cls, limOn = false }: { r: StatRow; value: number | null; tag: string; w: string; star?: boolean; cls?: string; limOn?: boolean }) {
+  const lim = limOn ? r.lim ?? null : null;
   return (
     <div className={`mp-row tap${star ? " starred" : ""}`} role="button" tabIndex={0} title={`${r.name} (${r.symbol})`} onClick={() => openAsset(r.symbol)}>
       {star && <Star symbol={r.symbol} name={r.name} />}
       <span className="mp-nm"><span className="n">{shortName(r.name)}</span><span className="mp-st one">{r.symbol} · {r.sector ?? "–"}</span></span>
-      <span className="mp-px">{fmtNum(r.close, stockDecimals(r.close))}</span>
+      <span className="mp-px">{lim ? <span className="mp-pxv">{fmtNum(r.close, stockDecimals(r.close))}<RowLimit lim={lim} form="phone" /></span> : fmtNum(r.close, stockDecimals(r.close))}</span>
       <Move v={value} cls={cls} w={w}>{tag}</Move>
     </div>
   );
@@ -97,7 +103,7 @@ type SortKey = "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m" | "vs200" | "pos
 const SORTS: PickOption<SortKey>[] = [{ value: "pct1d", label: "1D %" }, { value: "pct1w", label: "1W %" }, { value: "pct1m", label: "1M %" }, { value: "pct3m", label: "3M %" }, { value: "pct12m", label: "12M %" }, { value: "vs200", label: VS_200D }, { value: "pos52", label: RANGE_52W }, { value: "mcap", label: MKT_CAP }, { value: "turnover", label: "Turnover" }, { value: "mf_net", label: "Net flow" }];
 /** What the figure on a screener line is: its window for a change, else the measure the list is sorted by. */
 const SORT_W: Record<SortKey, string> = { pct1d: "1D", pct1w: "1W", pct1m: "1M", pct3m: "3M", pct12m: "12M", vs200: "VS 200D", pos52: "52W RANGE", mcap: "MKT CAP", turnover: "TURNOVER", mf_net: "NET FLOW" };
-function Screener({ s }: { s: IndexStats }) {
+function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   const [q, setQ] = useState("");
   const [sector, setSector] = useState("All");
   const [above200, setAbove200] = useState(false);
@@ -129,7 +135,7 @@ function Screener({ s }: { s: IndexStats }) {
       <div className="mp-picks">{tog(above200, setAbove200, "Above 200D")}{tog(nearHi, setNearHi, "Near 52W high")}{tog(nearLo, setNearLo, "Near 52W low")}</div>
       <p className="mp-note first">{rows.length} of {s.rows.length} names</p>
       <div className="mp-card">
-        {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star />) : <Empty title="No names match">Loosen the filters.</Empty>}
+        {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star limOn={limOn} />) : <Empty title="No names match">Loosen the filters.</Empty>}
       </div>
       {rows.length > shown && <button type="button" className="mp-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more of {rows.length}</button>}
     </>
@@ -152,6 +158,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 10), bottom: xs.slice(-10).reverse() }; }, [merged]);
+  const limOn = useLimitChip();   // the limit chip (slice L-4; behind its switch, lib/limit.ts): under the price
   const noStats = <div className="mp-card"><Empty title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</Empty></div>;
   const sk = SECTOR_KEY[period], sLabel = sk === "pct12m" ? "12M" : period;
   // while the market is open the 1D figures are today's moves so far (Shota, 19 Nov 2026: the S&P 500 was open and
@@ -197,12 +204,12 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
       </Section>
       <Section title="Movers · 1D" card={false}>
         {s ? <>
-          <div className="mp-card"><div className="mp-cap">Top 10</div>{movers.top.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" />)}</div>
-          <div className="mp-card gap"><div className="mp-cap">Bottom 10</div>{movers.bottom.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" />)}</div>
+          <div className="mp-card"><div className="mp-cap">Top 10</div>{movers.top.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" limOn={limOn} />)}</div>
+          <div className="mp-card gap"><div className="mp-cap">Bottom 10</div>{movers.bottom.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" limOn={limOn} />)}</div>
         </> : noStats}
       </Section>
       <Section title="Heat map" aux="colour = 1D %" card={false}>{s ? <div className="mp-card hmap"><HeatMap s={s} rows={merged} height={470} /></div> : noStats}</Section>
-      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={MEMBERS_SOURCE[ix.stats].full} /> : undefined} card={false}>{s ? <Screener s={s} /> : noStats}</Section>
+      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={MEMBERS_SOURCE[ix.stats].full} /> : undefined} card={false}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Section>
     </Screen>
   );
 }
