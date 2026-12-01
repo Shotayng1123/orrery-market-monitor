@@ -375,6 +375,42 @@ console.log("\n[AY] P-2.4b (30 Nov 2026): what the READMEs say of how often the 
     measured && falseSaid.length === 0 && plain(main) && plain(sup) && tested, { measured, falseSaid, main: plain(main), sup: plain(sup), tested });
 }
 
+console.log("\n[AZ] L-3b (30 Nov 2026): what the README says KEY DATA's Daily limits line does to NEWS on a computer, held to the page checks' measurements (the ledger's L3b-T1; the second re-check's R2-B1)");
+{
+  // The paragraph said "moves NEWS down 30 to 35 px" and named 1,920 x 1,080 with text XL, where the row moves NEWS 47.45
+  // px, and said NEWS's first headline at 1,440 x 900 with text M is whole on the live site, which holds as installed
+  // only. These are measurements of a browser, not figures of the code, so they are written here as the page checks
+  // took them (7203.T at 10:50 JST, the head with and without the line; 6758.T and 7182.T alike): the move, NEWS's
+  // head and first headline whole in the first view without the line and with it, and whole KEY DATA rows in view
+  // without and with it, as installed (i) and with GitHub's letter placement (g). Sources: the L-3b second re-check's
+  // news.cjs (re2/out/news-inst.txt, news-gh.txt) for the move, the head and the headline; whole rows from the first
+  // re-check's m1 (re/out/m1-installed.txt, m1-github.txt) and, at 1,440 x 900, the page check (verify-pages.md, R-3).
+  type W = [boolean, boolean];
+  const M: { view: string; moved: number; head: { i: W; g: W }; first: { i: W; g: W }; rows: { i: [number, number]; g: [number, number] } }[] = [
+    { view: "1,366 x 768 with text S", moved: 30.23, head: { i: [true, true], g: [true, true] }, first: { i: [true, false], g: [true, false] }, rows: { i: [27, 28], g: [27, 28] } },
+    { view: "1,280 x 720", moved: 31.99, head: { i: [true, false], g: [true, false] }, first: { i: [false, false], g: [false, false] }, rows: { i: [24, 25], g: [25, 26] } },
+    { view: "1,440 x 900", moved: 34.02, head: { i: [true, true], g: [true, true] }, first: { i: [true, true], g: [true, true] }, rows: { i: [22, 23], g: [22, 23] } },
+    { view: "1,440 x 900 with text M", moved: 35.44, head: { i: [true, true], g: [true, true] }, first: { i: [true, false], g: [false, false] }, rows: { i: [22, 23], g: [22, 23] } },
+    { view: "1,920 x 1,080 with text XL", moved: 47.45, head: { i: [true, false], g: [true, false] }, first: { i: [false, false], g: [false, false] }, rows: { i: [24, 25], g: [25, 26] } },
+  ];
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const at = flat.indexOf("In the scrolling layout on a computer the row moves NEWS down"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("That is the owner's card (R-3, L3b-T1)", at));
+  const range = /moves NEWS down (\d+) to (\d+) px at the (\w+) sizes measured \(([^)]*), the same in both letter placements\)/.exec(para);
+  const said = range ? range[4].split(", ").map((s) => /^(\d+\.\d\d) at (.+)$/.exec(s)).map((m) => (m ? [Number(m[1]), m[2]] as [number, string] : [NaN, ""] as [number, string])) : [];
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven"], lo = Math.min(...M.map((m) => m.moved)), hi = Math.max(...M.map((m) => m.moved));
+  const figures = !!range && Number(range[1]) === Math.floor(lo) && Number(range[2]) === Math.ceil(hi) && words.indexOf(range[3]) === M.length
+    && said.length === M.length && said.every(([px, view], k) => M[k].view === view && M[k].moved === px);
+  const leaves = (w: W) => w[0] && !w[1];
+  const head = M.filter((m) => leaves(m.head.i) && leaves(m.head.g)).map((m) => m.view), headElse = M.filter((m) => leaves(m.head.i) !== leaves(m.head.g));
+  const firstBoth = M.filter((m) => leaves(m.first.i) && leaves(m.first.g)).map((m) => m.view), firstInst = M.filter((m) => leaves(m.first.i) && !m.first.g[0]).map((m) => m.view);
+  const firstElse = M.filter((m) => leaves(m.first.g) && !leaves(m.first.i));
+  const named = [...head, ...firstBoth, ...firstInst], oneMore = M.filter((m) => named.includes(m.view)).every((m) => m.rows.i[1] === m.rows.i[0] + 1 && m.rows.g[1] === m.rows.g[0] + 1);
+  const views = head.length === 2 && firstBoth.length === 1 && firstInst.length === 1 && headElse.length === 0 && firstElse.length === 0
+    && para.includes(`: at ${head[0]} its panel head leaves the first view, and so does it at ${head[1]}; at ${firstBoth[0]} its first headline, whole on the live site, does, and so does it at ${firstInst[0]} as installed (with GitHub's letter placement that headline is not whole on the live site either); each of these views shows one more KEY DATA row whole.`);
+  ck(`L3b-T1: the README's paragraph says the row moves NEWS down ${range ? `${range[1]} to ${range[2]}` : "–"} px at the ${M.length} sizes measured, each with its figure (measured ${lo} to ${hi}), names the views where NEWS's head leaves the first view (${head.join("; ")}), where its first headline, whole on the live site, does (${firstBoth.join("; ")}; as installed only: ${firstInst.join("; ")}), and that each of them shows one more KEY DATA row whole (${oneMore})`,
+    figures && views && oneMore, { range: range?.slice(1, 4), said, head, firstBoth, firstInst, oneMore, para: para.slice(0, 160) });
+}
+
 console.log("\n[BG] P-2.5, S1 and S2 (30 Nov 2026): what the READMEs say of where fills are kept and of the engine's door, held to the migrations and to the SQL checks that measure them");
 {
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
