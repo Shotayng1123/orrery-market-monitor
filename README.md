@@ -1045,8 +1045,14 @@ prices: a minute that fails prints "failed", a constituent job that fails "‹jo
 futures not read" or ", alerts failed", and a relay that gives up "gave up after eight failed minutes in a row", while
 `job_runs` keeps each message as before; a shift that cannot write its end, or a run its output, says so in fixed
 words and stops with exit code 1, as before; and the alert scan's closing quotes print "alerts: closing quotes
-failed", on the server too. The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last
-failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and [BL] and
+failed", on the server too. The live check (`jobs/live_check.ts`) prints no such message in its public log on GitHub
+either (since 30 Nov 2026): of each job's last failure in the past 24 hours, the relay's lines, the server's last
+stand-down and the minute job's Sunday lines it prints the time, ok or FAILED, the counts and the fixed words the jobs'
+own code writes ("quotes: Yahoo answered 429 (1)" among them), and "(message in job_runs)" where a message stood; of a
+failing source, "(message in source_status)"; of GitHub's answers, the status; of an error in its own reads, at most a
+code or the error's kind, and of the server's own code that it runs (part `stock`), how many of its reads failed, each
+with "message not printed: this log is public". The walls' look (part `pf`) prints the database's message when the look
+cannot be made, as before. `sim/logic.test.ts` [IX], [BL] and [BO] and
 `sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)

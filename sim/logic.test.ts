@@ -6885,6 +6885,343 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
         && (WF.match(/steps\.relay\.outputs\.[a-z]+/g) ?? []).join() === "steps.relay.outputs.again" && outs === 2 && /Deno\.writeTextFile\(out, `again=\$\{again\}\\nwrote=\$\{wrote\}\\n`, \{ append: true \}\)/.test(RELAY), { steps });
   }
 
+  console.log("\n[BO] LIVECHECK-LOG (RL-F1, I1-F2a; 30 Nov 2026): the live check, run as the program on GitHub runs it, prints no message of a job, a source, GitHub or the database in its public log, and still prints every count, time and ok/FAILED it printed before");
+  {
+    // jobs/live_check.ts runs on GitHub (live-check.yml, and deploy-server's last steps) and its log is public. job_runs,
+    // source_status and GitHub's answers keep errors' own messages on purpose (an address with Yahoo's crumb, a key, a
+    // database message, a body's start). Here it is run as the program (node with tsx, every part by name, "sundays" and
+    // "token" too) against a stand-in database whose rows carry such messages, each marked by a sentinel ZqNAMEXs: a file
+    // loaded first answers PostgREST's requests from the rows below, answers every other address with a failure that
+    // carries a sentinel (so nothing goes out), refuses every socket, fixes the clock at 30 Nov 2026 21:00 UTC and lets
+    // the token part's waits pass at once.
+    const T = Date.parse("2026-11-30T21:00:00Z"), ago = (min: number) => new Date(T - min * 60e3).toISOString();
+    const S = {
+      addr: "error sending request for url (https://query2.finance.yahoo.com/v7/finance/quote?symbols=AAPL,MSFT&crumb=ZqCRUMBXs): connection closed before message completed",
+      key: "ZqKEYXs Invalid API key: sk-live-ZqKEY2Xs (apikey eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.ZqJWTXs)",
+      body: `ZqBODYXs ${"x".repeat(140)} ZqBODY2Xs ${"y".repeat(200)} ZqBODY3Xs`,
+      lines: "ZqLINEXs first line\nsecond line ZqLINE2Xs\r\nthird line",
+      json: '{"message":"ZqJSONXs","code":"PGRST301","hint":null,"details":"ZqJSON2Xs"}',
+      html: "<html><head><title>502 Bad Gateway ZqHTMLXs</title></head><body><h1>ZqHTML2Xs</h1></body></html>",
+      mail: "could not send to ZqMAILXs.owner@example.org: mailbox full",
+      db: 'duplicate key value violates unique constraint "quotes_pkey" ZqDBXs DETAIL: Key (symbol)=(ZqDB2Xs) already exists.',
+    };
+    const LEAK = /Zq[A-Za-z0-9]*Xs|ZQSYM|987654321|778899|667788|9F86D081884C|crumb=|@example\.org|sk-live|eyJhbGci|<html|<title|\{"message"|quotes_pkey|already exists|mailbox full|connection closed|Bad Gateway/;
+    const J = (job: string, at: string, ok: boolean, detail: string | null, ms: number | null = 1000) => ({ job, at, ok, detail, ms });
+    const VIEW_A = "here 14/14 answered, 1 min behind; on screen 14 min behind (USDJPY=X); the server's own answers 0/14 answered, no market open long enough to expect a price (an old report)";
+    const job_runs = [
+      J("tick", ago(1), true, `standing down: prices are coming through GitHub (run 12345678901, since 2026-11-30T20:40:00.000Z); own answers: 0/14 answered, 25 min behind, push failed: ${S.mail}, missing: ZQSYMKEY9, own reading not saved: ${S.json}`, 900),
+      J("tick", ago(2), true, "12/14 quotes, 840 1m bars, table 85 rows, spark fallback for 2, missing: ^N225 7203.T, futures 6/6 read, alerts idx 0 / σ 1 / stocks 2 of 700, push: 3 alerts, 2 sent, 1 failed", 1500),
+      J("tick", ago(3), false, S.addr, 2500),
+      J("daily:flow", ago(120), false, S.db, 4000),
+      J("daily:flow", ago(180), true, "stood down: prices are coming through GitHub (run 12345678901); this job runs there", 300),
+      J("daily:stats", ago(300), false, "quotes: Yahoo answered 429 (3)", 6000),
+      J("daily:stats", ago(600), false, S.lines, 6100),
+      J("daily:history", ago(1500), false, S.html, null),
+      J("relay", ago(2), true, `TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, 2 older than the stored print left alone, futures not read: ${S.html}, alerts failed: ${S.key}, jobs: stats SP500 done; flow NK225 failed: ${S.json}; ${VIEW_A}`, 41000),
+      J("relay", ago(3), false, `failed: ${S.body}`, 30000),
+      J("relay", ago(4), true, "holding, nothing written: this machine's answers are not usable (here 3/14 answered, 22 min behind; on screen 20 min behind (^GSPC); the server's own answers no report)", 2000),
+      J("relay", ago(5), false, `gave up after eight failed minutes in a row: ${S.mail}`, 480000),
+      J("relay", ago(6), true, "end of this shift (330 minutes) with the server's answers still stopped: the next shift is asked for", 19800000),
+      J("relay", ago(7), true, "not needed: the prices on screen are current (here 14/14 answered, 1 min behind; on screen 2 min behind (BTC-USD); the server's own answers 14/14 answered, 1 min behind)", 3000),
+      J("relay", ago(8), false, `failed: ${S.lines}`, 3000),
+      J("relay:stats:SP500", ago(2), true, "SP500: 503 of 503 quoted, alerts 2, beyond the computed daily limits (the log has a line each): 7203.T 6758.T, Yahoo 429s 0", 20000),
+      J("relay:flow:NK225", ago(2), false, S.json, 9000),
+      J("relay:history", ago(30), true, "1204 closes for 96 instruments (12 currency pairs at the 17:00 New York close), missing: JGB10Y; table 85 rows", 15000),
+      J("relay:stats:TOPIX", ago(40), false, "spark: Yahoo answered 429 (2)", 12000),
+      // a message that holds the clauses' own words (LC-B2): the words after it must not open the slots for numbers, lists
+      // and symbols again (a list's name, a count wider than the code writes, a symbol in "missing:")
+      J("daily:sectors", ago(200), false, `failed: ${S.addr}; stats ZQSYMIDX9 done`, 5000),
+      J("daily:mflow", ago(210), false, `${S.db}, alerts 987654321013`, 5000),
+      J("daily:news", ago(220), false, `alerts failed: ${S.key}; here 987654321014/1 answered`, 5000),
+      J("daily:rates", ago(230), false, `failed: ${S.mail}; stats SP500 done, missing: ZQSYMSECRET1 9F86D081884C`, 5000),
+      // LC-F1: a message that writes the relay's own view after it (a symbol of 12 characters in "on screen … (…)", after
+      // "failed: " or "gave up …: ", where relay_deno.ts writes none, through "; here " and " (here "), or a view of its own
+      // at the end of a detail whose head writes none (the minute job's); and one that chains a count clause
+      J("daily:fx", ago(240), false, `failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW1AB)`, 5000),
+      J("daily:boe", ago(250), false, `gave up after eight failed minutes in a row: ${S.mail} (here 1/1 answered; on screen 3 min behind (ZQSYMVIEW2AB)`, 5000),
+      J("daily:fred", ago(260), false, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW3AB); the server's own answers 1/1 answered`, 5000),
+      J("daily:ecb", ago(270), false, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}, alerts 123456, alerts 778899, alerts 667788; table 901234 rows`, 5000),
+      // LC-N1: no detail at all prints nothing, as live printed nothing
+      J("daily:boj", ago(280), false, null, 5000),
+      J("daily:jgb", ago(290), false, "", 5000),
+      // LC-F1b: a head's own words are the code's own only for the job that writes them (the relay's for "relay", the
+      // minute job's for "tick", "‹list›: …" for the list jobs, the history's for the history jobs): any other job's detail
+      // (here daily:*, which writes none of them and a raw message on failure) is a message from its first character. So
+      // the rows above under daily:* print "(message in job_runs)" alone; their forms are read under the jobs that write
+      // those heads in the second world below. And the forms of the re-check (G_*): a head followed by symbols or by counts
+      // wider than six digits
+      J("daily:gsyms", ago(310), false, "12/14 quotes, 840 1m bars, table 85 rows, missing: ZQSYMHEAD51 ZQSYMHEAD52 ZQSYMHEAD53", 5000),
+      J("daily:gdigits", ago(320), false, "TOOK OVER. 987654321012345/1 quotes, 1 1m bars, table 123456789012 rows", 5000),
+      J("daily:groll", ago(330), false, "1/1 quotes, 1 1m bars, table 1 rows, roll: ZQSYMA61 ZQSYMB62→ZQSYMC63; misprints dropped: ZQSYMD64 2026-01-01=987654321", 5000),
+      J("daily:gview", ago(340), false, "dry: would write 1 quotes (here 1/1 answered; on screen 3 min behind (ZQSYMVIEW65)", 5000),
+      J("daily:gidx", ago(350), false, "SP500: 987654321012 names, 1 quoted, 1 breadth days, missing: ZQSYMIDX66", 5000),
+      // Sunday 29 Nov, the window of the part "sundays" (20:50 to 00:40 UTC)
+      J("tick", "2026-11-29T20:55:00.000Z", true, "21/21 quotes, 0 1m bars, table 85 rows, alerts idx 0 / σ 0", 700),
+      J("tick", "2026-11-29T20:56:00.000Z", false, S.lines, 700),
+      J("tick", "2026-11-29T23:30:00.000Z", true, `0/16 quotes, 0 1m bars, table 85 rows, missing: ES=F NQ=F, alerts failed: ${S.key}`, 800),
+    ];
+    const PF = { ok: true, rls: 13, tables: 13, openGrants: 0, serviceRoleGrants: 4, sequenceGrants: 0, openFunctions: 0, rowsSeen: 0, statements: 1, functions: 18, definerOwner: 18, policies: 8, rowsThroughPolicies: 0 };
+    const world = {
+      now: T,
+      tables: {
+        job_runs,
+        source_status: [
+          { name: "yahoo", last_ok: ago(10), last_error: S.addr, last_error_at: ago(3) },
+          { name: "ecb", last_ok: ago(60), last_error: S.body, last_error_at: ago(600) },
+          { name: "boj", last_ok: null, last_error: S.html, last_error_at: ago(10 * 1440) },
+          { name: "edinetdb", last_ok: ago(3000), last_error: S.lines, last_error_at: ago(30) },
+          // the news feeds' names hold a space (supabase/functions/daily/index.ts FEEDS, "rss:${source}"): printed as live prints them
+          { name: "rss:WSJ Markets", last_ok: ago(1500), last_error: S.addr, last_error_at: ago(20) },
+          { name: "rss:Nikkei Asia", last_ok: null, last_error: S.key, last_error_at: ago(9 * 1440) },
+        ],
+        snapshots: [
+          { key: "feed_own", payload: { at: ago(1), expected: true, lateMin: 25, symbol: "USDJPY=X", newest: ago(26), got: 0, due: 14 }, at: ago(1) },
+          { key: "relay", payload: { at: ago(1), run: "12345678901", since: "2026-11-30T20:40:00.000Z", note: null }, at: ago(1) },
+        ],
+        watchlists: [{ symbol: "ZZZZ.T" }],
+        // the four instruments of the part "stock" (deploy-server runs it after each deploy), so that the server's own
+        // code (supabase/functions/_shared/pagefeed.ts) runs, and its failed reads say their messages on the console (LC-B1)
+        instruments: [["USDJPY=X", "fx", "JPY"], ["^TNX", "rates", "USD"], ["JGB10Y", "rates", "JPY"], ["CL=F", "commodity", "USD"]].map(([symbol, cls, currency]) =>
+          ({ symbol, name: symbol, cls, grp: "x", market: "x", currency, decimals: 2, provider: "yahoo", provider_symbol: symbol, proxy_for: null })),
+      },
+      counts: { users: 3, push_subs: 2, notes: 40, reports: 7 },
+      errors: {
+        alerts: { code: "42P01", message: `relation "public.alerts" does not exist ${S.html}`, details: S.json, hint: null },
+        accounts: { code: "42501", message: `permission denied for table accounts ${S.mail}`, details: null, hint: null },
+        prices_daily: { code: "57014", message: `canceling statement due to statement timeout ZqSOFTXs ${S.addr}`, details: S.json, hint: null },
+        fut_rolls: { code: "42P01", message: `relation "fut_rolls" does not exist ZqFUTXs ${S.db}`, details: null, hint: null },
+      },
+      rpc: {
+        monitor_dispatch_status: { data: [
+          { at: ago(0), workflow: "live-check.yml", status: 500, answer: S.html },
+          { at: ago(5), workflow: "feed-relay.yml", status: 204, answer: "" },
+          { at: ago(20), workflow: "feed-relay.yml", status: 401, answer: S.json },
+          { at: ago(180), workflow: "morning-note.yml", status: null, answer: null },
+        ] },
+        monitor_dispatch: { data: 77 },
+        pf_selftest: { data: PF },
+      },
+      denied: `${S.addr} ${S.key}`,
+    };
+    const PRE = String.raw`
+const { readFileSync, appendFileSync } = require("node:fs");
+const W = JSON.parse(readFileSync(process.env.STAND_IN_WORLD, "utf8")), note = (l) => appendFileSync(process.env.STAND_IN_SEEN, l.replace(/\n/g, " ") + "\n");
+const net = require("node:net"), connect = net.Socket.prototype.connect;   // a local pipe (tsx's own, to its parent) is no network
+net.Socket.prototype.connect = function (...a) { const o = Array.isArray(a[0]) ? a[0][0] : a[0]; if (o && typeof o === "object" && typeof o.path === "string") return connect.apply(this, a); note("socket"); throw new Error("the network is denied in this run"); };
+Date.now = () => W.now;
+const later = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => later(f, 0, ...a);
+const reply = (body, status, extra) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...(extra || {}) } });
+const esc = (s) => s.replace(/[.*+?^$(){}|[\]\\]/g, (c) => "\\" + c);
+const likeRe = (p) => new RegExp("^" + p.split(/[%*]/).map(esc).join(".*") + "$", "s");
+const test = (row, col, cond) => {
+  const i = cond.indexOf("."), op = cond.slice(0, i), v = cond.slice(i + 1), x = row[col] == null ? null : String(row[col]);
+  if (op === "eq") return x === v;
+  if (op === "like") return x != null && likeRe(v).test(x);
+  if (op === "in") return v.replace(/^\(|\)$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).includes(x);
+  if (op === "gte") return x != null && x >= v; if (op === "gt") return x != null && x > v;
+  if (op === "lte") return x != null && x <= v; if (op === "lt") return x != null && x < v;
+  return true;
+};
+globalThis.fetch = async (input, init) => {
+  const url = new URL(String(input instanceof Request ? input.url : input)), method = (init && init.method) || (input instanceof Request ? input.method : "GET");
+  if (url.hostname !== "stand-in.invalid") { note("denied " + url.origin); throw new TypeError(W.denied); }
+  note(method + " " + url.pathname);
+  const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(url.pathname);
+  if (rpc) { const a = W.rpc[rpc[1]]; return a && a.error ? reply(a.error, 400) : reply(a ? a.data : null, 200); }
+  const table = url.pathname.replace(/^\/rest\/v1\//, "");
+  if (W.errors[table]) return reply(W.errors[table], 400);
+  if (method === "HEAD") { const n = W.counts[table] || 0; return new Response(null, { status: 200, headers: { "content-range": (n ? "0-" + (n - 1) : "*") + "/" + n } }); }
+  let rows = (W.tables[table] || []).slice();
+  for (const [k, v] of url.searchParams) {
+    if (["select", "order", "limit", "offset"].includes(k)) continue;
+    if (k === "or") { const alts = v.replace(/^\(|\)$/g, "").split(","); rows = rows.filter((r) => alts.some((a) => { const j = a.indexOf("."); return test(r, a.slice(0, j), a.slice(j + 1)); })); continue; }
+    rows = rows.filter((r) => test(r, k, v));
+  }
+  const order = url.searchParams.get("order");
+  if (order) for (const o of order.split(",").reverse()) { const [c, d] = o.split("."); rows.sort((a, b) => (String(a[c]) < String(b[c]) ? -1 : String(a[c]) > String(b[c]) ? 1 : 0) * (d === "desc" ? -1 : 1)); }
+  const off = Number(url.searchParams.get("offset") || 0), lim = url.searchParams.get("limit");
+  rows = rows.slice(off, lim == null ? undefined : off + Number(lim));
+  return reply(rows, 200);
+};
+`;
+    const liveFile = fileURLToPath(new URL("../jobs/live_check.ts", import.meta.url)), jobsDirL = dirname(liveFile);
+    type Run = { status: number | null; out: string; err: string; seen: string[] };
+    const runLive = (w: typeof world, only: string): Run => {
+      const tmpL = mkdtempSync(joinPath(tmpdir(), "orrery-live-check-"));
+      try {
+        const pre = joinPath(tmpL, "pre.cjs"), worldFile = joinPath(tmpL, "world.json"), seenFile = joinPath(tmpL, "seen");
+        writeFileSync(pre, PRE); writeFileSync(worldFile, JSON.stringify(w)); writeFileSync(seenFile, "");
+        const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", STAND_IN_WORLD: worldFile, STAND_IN_SEEN: seenFile, LIVE_CHECK_ONLY: only };
+        const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", liveFile], { cwd: jobsDirL, env, encoding: "utf8", timeout: 120e3 });
+        return { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+      } finally { rmSync(tmpL, { recursive: true, force: true }); }
+    };
+    const run = runLive(world, "jobs,relay,sources,market,source,equities,alerts,reasons,edinet,stock,marks,counts,pf,sundays,token");
+    if (process.env.LIVE_CHECK_DUMP) writeFileSync(process.env.LIVE_CHECK_DUMP, `${run.out}\n----- stderr\n${run.err}\n----- seen\n${run.seen.join("\n")}\n`);
+    const said = `${run.out}\n${run.err}`.split(/\r?\n/), leaks = said.filter((l) => LEAK.test(l));
+    const heads = ["== jobs that ran", "== relay:", "== sources whose", "== the market table", "== the price source", "== EQUITIES", "== alerts of", "== reasons for", "== EDINET DB", "== an instrument's page", "== results dates'", "== the minute job on the last Sunday", "== counts", "== the paper portfolio's store", "== the GitHub token"];
+    const outside = run.seen.filter((l) => l.startsWith("denied ")).map((l) => l.slice(7)), sockets = run.seen.filter((l) => l === "socket").length;
+    ck(`the program ran to its end against the stand-in, every part (${heads.filter((h) => run.out.includes(h)).length} of ${heads.length} heads), exit ${run.status}; ${run.seen.filter((l) => /^(GET|HEAD|POST) /.test(l)).length} requests to the stand-in database, ${outside.length} to other addresses (each answered here with a failure: ${[...new Set(outside)].join(", ") || "none"}), ${sockets} sockets opened`,
+      run.status === 0 && heads.every((h) => run.out.includes(h)) && sockets === 0 && run.seen.every((l) => /^(GET|HEAD|POST) \/rest\/v1\//.test(l) || /^denied https:\/\/(?:query[12]\.finance|fc)\.yahoo\.com$/.test(l)), { status: run.status, missing: heads.filter((h) => !run.out.includes(h)), err: run.err.slice(0, 400), seen: run.seen.filter((l) => !/^(GET|HEAD|POST) /.test(l)).slice(0, 10) });
+    ck(`no message reaches its output: no sentinel, address with a crumb, key, e-mail, JSON, HTML or database message on stdout or stderr (${leaks.length} lines carry one${leaks.length ? `, from ${leaks.length} lines such as "${leaks[0].trim().slice(0, 90)}"` : ""})`, leaks.length === 0 && said.length > 40, leaks.slice(0, 12).map((l) => l.trim().slice(0, 140)));
+    // what it printed before and prints still: every count, time, ok/FAILED and fixed word of the jobs' own code that the
+    // check of 14dc270 printed from these rows (read off that run), whatever stood beside them
+    const KEPT = [
+      "live check at 2026-11-30 21:00 UTC",
+      "  daily:flow: last 2.0 h ago (FAILED, 4000 ms); 2 runs in 24 h, 1 failed; last failure 2026-11-30 19:00 UTC: ", "  daily:history: last 25.0 h ago (FAILED); 0 runs in 24 h, 0 failed",
+      "  daily:stats: last 5.0 h ago (FAILED, 6000 ms); 2 runs in 24 h, 2 failed; last failure 2026-11-30 16:00 UTC: quotes: Yahoo answered 429 (3)",
+      "  relay: last 2 min ago (ok, 41000 ms); 7 runs in 24 h, 3 failed; last failure 2026-11-30 20:57 UTC: failed", "  relay:flow:NK225: last 2 min ago (FAILED, 9000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 20:58 UTC: ",
+      "  relay:history: last 30 min ago (ok, 15000 ms); 1 runs in 24 h, 0 failed", "  relay:stats:SP500: last 2 min ago (ok, 20000 ms); 1 runs in 24 h, 0 failed",
+      "  relay:stats:TOPIX: last 40 min ago (FAILED, 12000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 20:20 UTC: spark: Yahoo answered 429 (2)", "  tick: last 1 min ago (ok, 900 ms); 4 runs in 24 h, 1 failed; last failure 2026-11-30 20:57 UTC: ",
+      "  the server's own answers, read 1 min ago: 0 of 14 instruments answered; the freshest open market is 25 min behind (USDJPY=X, last print 2026-11-30 20:34 UTC); the relay is asked for at 10",
+      "  the relay: WRITING NOW (run 12345678901, since 2026-11-30 20:40 UTC; last beat 1 min ago)", "  relay lines on record (the newest 400 at most): 7 of the relay itself, 4 of the jobs it ran",
+      "    2026-11-30 20:58 UTC ok: TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, 2 older than the stored print left alone, futures not read", "    2026-11-30 20:57 UTC FAILED: failed",
+      "    2026-11-30 20:56 UTC ok: holding, nothing written: this machine's answers are not usable (here 3/14 answered, 22 min behind; on screen 20 min behind (^GSPC); the server's own answers no report)",
+      "    2026-11-30 20:55 UTC FAILED: gave up after eight failed minutes in a row", "    2026-11-30 20:54 UTC ok: end of this shift (330 minutes) with the server's answers still stopped: the next shift is asked for",
+      "    2026-11-30 20:53 UTC ok: not needed: the prices on screen are current (here 14/14 answered, 1 min behind; on screen 2 min behind (BTC-USD); the server's own answers 14/14 answered, 1 min behind)",
+      "    2026-11-30 20:58 UTC relay:stats:SP500 ok: SP500: 503 of 503 quoted, alerts 2, beyond the computed daily limits (the log has a line each): 7203.T 6758.T, Yahoo 429s 0", "    2026-11-30 20:58 UTC relay:flow:NK225 FAILED: ",
+      "    2026-11-30 20:30 UTC relay:history ok: 1204 closes for 96 instruments (12 currency pairs at the 17:00 New York close), missing: JGB10Y; table 85 rows", "    2026-11-30 20:20 UTC relay:stats:TOPIX FAILED: spark: Yahoo answered 429 (2)",
+      "  the server last stood down 1 min ago: tick: standing down: prices are coming through GitHub (run 12345678901, since 2026-11-30T20:40:00.000Z); own answers: 0/14 answered, 25 min behind, push failed",
+      "  USDJPY=X: 0 minute bars in 36 h; pauses of 5 min or more: none", "    2026-11-30 21:00 UTC live-check.yml: 500", "    2026-11-30 20:55 UTC feed-relay.yml: 204\n", "    2026-11-30 20:40 UTC feed-relay.yml: 401", "    2026-11-30 18:00 UTC morning-note.yml: –",
+      "  6 sources on record, 3 failing now", "  yahoo: failed 3 min ago, last ok 10 min ago", "  edinetdb: failed 30 min ago, last ok 2 days ago", "  rss:WSJ Markets: failed 20 min ago, last ok 25.0 h ago",
+      "  no longer asked (their last attempt, a failure, is more than a week old): boj, rss:Nikkei Asia\n",
+      ...["USDJPY=X", "^GSPC", "AAPL"].flatMap((x) => [`  ${x} at query1: `, `  ${x} at query2: `]), "  ^BVSP     no answer | minute: no answer", "  could not be read",
+      "  7203.T (a stock's NEWS only; its statements are not asked for here): headlines 0, alerts 0, feed rows 0, error", "  asked now: the source did not answer",
+      "  Sunday 2026-11-29: 3 runs of the minute job", "    20:55 21/21 quotes, 0 1m bars, alerts idx 0 / σ 0", "    20:56 FAILED ", "    23:30 0/16 quotes, 0 1m bars, missing: ES=F NQ=F, alerts failed",
+      "  rows in accounts: could not be read", "  rows in users: 3",
+      ...["USDJPY=X", "^TNX", "JGB10Y", "CL=F"].map((x) => `  ${x}: instrument present; units `), "    futures: NO record of contracts in the answer",
+      "  daily:sectors: last 3.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:40 UTC: ", "  daily:mflow: last 3.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:30 UTC: ",
+      "  daily:news: last 3.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:20 UTC: ", "  daily:rates: last 3.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:10 UTC: ", "  devices subscribed to notifications: 2", "  morning notes: 40", "  reports: 7", "  welcome email: could not be read", "  GitHub answered 500 after 0 s: ",
+    ];
+    const lost = KEPT.filter((k) => !run.out.includes(k));
+    ck(`it still prints every count, time, ok/FAILED and fixed word of the jobs' own code it printed before from these rows (${KEPT.length - lost.length} of ${KEPT.length})`, lost.length === 0, lost);
+    // and says, in fixed words, where a message stood; and prints what the cut of before left off (the relay's view)
+    const SAYS = [
+      "  tick: last 1 min ago (ok, 900 ms); 4 runs in 24 h, 1 failed; last failure 2026-11-30 20:57 UTC: (message in job_runs)",
+      "  daily:flow: last 2.0 h ago (FAILED, 4000 ms); 2 runs in 24 h, 1 failed; last failure 2026-11-30 19:00 UTC: (message in job_runs)",
+      `    2026-11-30 20:58 UTC ok: TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, 2 older than the stored print left alone, futures not read (message in job_runs), alerts failed (message in job_runs), jobs: stats SP500 done; flow NK225 failed (message in job_runs); ${VIEW_A.replace("(USDJPY=X)", "(a symbol)")}`,
+      "    2026-11-30 20:57 UTC FAILED: failed (message in job_runs)", "    2026-11-30 20:55 UTC FAILED: gave up after eight failed minutes in a row (message in job_runs)", "    2026-11-30 20:58 UTC relay:flow:NK225 FAILED: (message in job_runs)",
+      "  the server last stood down 1 min ago: tick: standing down: prices are coming through GitHub (run 12345678901, since 2026-11-30T20:40:00.000Z); own answers: 0/14 answered, 25 min behind, push failed (message in job_runs), own reading not saved (message in job_runs)",
+      "    2026-11-30 21:00 UTC live-check.yml: 500 (GitHub's answer is kept in the database; not printed: this log is public)", "  yahoo: failed 3 min ago, last ok 10 min ago (message in source_status)",
+      "  USDJPY=X at query1: no answer (TypeError; message not printed: this log is public)", "  could not be read (code 42P01; message not printed: this log is public)",
+      "    20:56 FAILED (message in job_runs)", "    23:30 0/16 quotes, 0 1m bars, missing: ES=F NQ=F, alerts failed (message in job_runs)", "  rows in accounts: could not be read (code 42501; message not printed: this log is public)",
+      "  GitHub answered 500 after 0 s: GitHub's answer is kept in the database; not printed: this log is public",
+      // the server's own code's failed reads (part "stock"): counted, not echoed
+      "    1 of the server code's reads failed (message not printed: this log is public)", "    2 of the server code's reads failed (message not printed: this log is public)",
+      // LC-F1b: a detail of a job that writes none of the heads (daily:*) is a message from its first character, whatever
+      // head's words it begins with (the forms after a head are read in the second world below, under the jobs that write them)
+      "  daily:sectors: last 3.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:40 UTC: (message in job_runs)",
+      "  daily:mflow: last 3.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:30 UTC: (message in job_runs)",
+      "  daily:news: last 3.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:20 UTC: (message in job_runs)",
+      "  daily:rates: last 3.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:10 UTC: (message in job_runs)",
+      "  daily:fx: last 4.0 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 17:00 UTC: (message in job_runs)",
+      "  daily:boe: last 4.2 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:50 UTC: (message in job_runs)",
+      "  daily:fred: last 4.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:40 UTC: (message in job_runs)",
+      "  daily:ecb: last 4.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:30 UTC: (message in job_runs)",
+      "  daily:gsyms: last 5.2 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 15:50 UTC: (message in job_runs)",
+      "  daily:gdigits: last 5.3 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 15:40 UTC: (message in job_runs)",
+      "  daily:groll: last 5.5 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 15:30 UTC: (message in job_runs)",
+      "  daily:gview: last 5.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 15:20 UTC: (message in job_runs)",
+      "  daily:gidx: last 5.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 15:10 UTC: (message in job_runs)",
+      // LC-N1: no detail, nothing after the colon, as live
+      "  daily:boj: last 4.7 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:20 UTC: ",
+      "  daily:jgb: last 4.8 h ago (FAILED, 5000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 16:10 UTC: ",
+    ];
+    const lines = run.out.split("\n"), unsaid = SAYS.filter((l) => !lines.includes(l));
+    ck(`where a message stood it says so in fixed words ("(message in job_runs)", "(message in source_status)", a code or a kind with "message not printed"), and a relay line is no longer cut at 300 characters, so its view of the three readings is printed (${SAYS.length - unsaid.length} of ${SAYS.length} lines exactly)`, unsaid.length === 0, unsaid);
+    // LC-F1b, the second world: the forms of the rows above under daily:*, now under the jobs that write their heads, so
+    // the reading after a head still holds (no symbol after a message, no view after "failed: " or "gave up …: ", the
+    // view's "; here …" only at the detail's last, each count clause once); and a head of the right job with the wrong
+    // outcome is a message too (the minute job writes no head on a failure, tick/index.ts l.66; a list job's failure is
+    // a raw message or "‹what›: Yahoo answered 429 (n)" and nothing after it, stats_deno.ts l.31, relay_deno.ts l.61); and "dry: …", which
+    // relay_deno.ts never writes to job_runs (l.123, l.136), is a message under any job
+    const J2 = [
+      J("relay", ago(1), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW3AB); the server's own answers 1/1 answered`, 1000),
+      J("relay", ago(2), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}, alerts 123456, alerts 778899, alerts 667788; table 901234 rows`, 1000),
+      J("relay", ago(3), false, `failed: ${S.addr}; stats ZQSYMIDX9 done, missing: ZQSYMSECRET1 9F86D081884C`, 1000),
+      J("relay", ago(4), false, `failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW1AB)`, 1000),
+      J("relay", ago(5), false, `gave up after eight failed minutes in a row: ${S.mail} (here 1/1 answered; on screen 3 min behind (ZQSYMVIEW2AB)`, 1000),
+      J("relay", ago(6), true, "dry: would write 1 quotes (here 1/1 answered; on screen 3 min behind (ZQSYMVIEW65)", 1000),
+      J("relay:stats:SP500", ago(1), false, "SP500: 987654321012 names, 1 quoted, 1 breadth days, missing: ZQSYMIDX66", 1000),
+      J("relay:history", ago(2), false, "1 closes for 1 instruments (1 currency pairs at the 17:00 New York close), missing: ZQSYMHIST1", 1000),
+      J("relay:flow:NK225", ago(3), false, "quotes: Yahoo answered 429 (3), missing: ZQSYMQ429", 1000),
+      J("relay:stats:TOPIX", ago(4), true, "TOPIX: 1650 names, 1600 quoted, 1200 breadth days, 3 without data", 1000),
+      J("relay:history", ago(5), true, "96 closes for 96 instruments (12 currency pairs at the 17:00 New York close); table 85 rows", 1000),
+      J("daily:flow", ago(1), true, "stood down: prices are coming through GitHub (run 12345678901); this job runs there", 300),
+      J("daily:sectors", ago(10), false, "profiles: Yahoo answered 429 (2)", 1000),
+      J("tick", "2026-11-29T21:00:00.000Z", false, "12/14 quotes, 840 1m bars, table 85 rows, missing: ZQSYMHEAD51 ZQSYMHEAD52", 700),
+      J("tick", "2026-11-29T21:01:00.000Z", false, "TOOK OVER. 987654321015/1 quotes, 1 1m bars, table 1 rows", 700),
+      J("tick", "2026-11-29T21:02:00.000Z", true, "stood down: prices are coming through GitHub (run 987654321016); this job runs there", 700),
+      J("tick", "2026-11-29T21:03:00.000Z", true, "SP500: 987654321012 names, 1 quoted, 1 breadth days, missing: ZQSYMIDX66", 700),
+      J("tick", "2026-11-29T21:04:00.000Z", true, "idle: no market open, own answers stopped (0/0 answered): relay asked", 700),
+    ];
+    const run2 = runLive({ ...world, tables: { ...world.tables, job_runs: J2 } }, "jobs,relay,sundays");
+    const said3 = `${run2.out}\n${run2.err}`.split(/\r?\n/), leaks3 = said3.filter((l) => LEAK.test(l)), lines3 = run2.out.split("\n");
+    const SAYS2 = [
+      "  relay: last 1 min ago (ok, 1000 ms); 6 runs in 24 h, 3 failed; last failure 2026-11-30 20:57 UTC: failed (message in job_runs)",
+      "  relay:stats:SP500: last 1 min ago (FAILED, 1000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 20:59 UTC: (message in job_runs)",
+      "  relay:history: last 2 min ago (FAILED, 1000 ms); 2 runs in 24 h, 1 failed; last failure 2026-11-30 20:58 UTC: (message in job_runs)",
+      "  tick: last 23.9 h ago (ok, 700 ms); 4 runs in 24 h, 1 failed; last failure 2026-11-29 21:01 UTC: (message in job_runs)",
+      "  relay:flow:NK225: last 3 min ago (FAILED, 1000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 20:57 UTC: (message in job_runs)",
+      "  daily:sectors: last 10 min ago (FAILED, 1000 ms); 1 runs in 24 h, 1 failed; last failure 2026-11-30 20:50 UTC: profiles: Yahoo answered 429 (2)",
+      "    2026-11-30 20:59 UTC ok: 12/14 quotes, 840 1m bars, table 85 rows, push failed (message in job_runs); here 1/1 answered; on screen 3 min behind (a symbol); the server's own answers 1/1 answered",
+      "    2026-11-30 20:58 UTC ok: 12/14 quotes, 840 1m bars, table 85 rows, push failed (message in job_runs), alerts 123456 (message in job_runs); table 901234 rows",
+      "    2026-11-30 20:57 UTC FAILED: failed (message in job_runs)", "    2026-11-30 20:56 UTC FAILED: failed (message in job_runs)",
+      "    2026-11-30 20:55 UTC FAILED: gave up after eight failed minutes in a row (message in job_runs)", "    2026-11-30 20:54 UTC ok: (message in job_runs)",
+      "    2026-11-30 20:59 UTC relay:stats:SP500 FAILED: (message in job_runs)", "    2026-11-30 20:58 UTC relay:history FAILED: (message in job_runs)",
+      "    2026-11-30 20:57 UTC relay:flow:NK225 FAILED: (message in job_runs)",
+      "    2026-11-30 20:56 UTC relay:stats:TOPIX ok: TOPIX: 1650 names, 1600 quoted, 1200 breadth days, 3 without data",
+      "    2026-11-30 20:55 UTC relay:history ok: 96 closes for 96 instruments (12 currency pairs at the 17:00 New York close); table 85 rows",
+      "  the server last stood down 1 min ago: daily:flow: stood down: prices are coming through GitHub (run 12345678901); this job runs there",
+      "  Sunday 2026-11-29: 5 runs of the minute job", "    21:00 FAILED (message in job_runs)", "    21:01 FAILED (message in job_runs)", "    21:02 (message in job_runs)", "    21:03 (message in job_runs)",
+      "    21:04 idle: no market open, own answers stopped (0/0 answered): relay asked",
+    ];
+    const unsaid2 = SAYS2.filter((l) => !lines3.includes(l));
+    ck(`LC-F1b: a head prints only for the job and the outcome that write it; the rows of the first world's daily:* forms, run under those jobs, still print their heads, counts once and "(a symbol)" (exit ${run2.status}, ${run2.seen.filter((l) => l === "socket").length} sockets; ${leaks3.length} lines carry a sentinel; ${SAYS2.length - unsaid2.length} of ${SAYS2.length} lines exactly)`,
+      run2.status === 0 && !run2.seen.includes("socket") && leaks3.length === 0 && unsaid2.length === 0, { leaks: leaks3.slice(0, 12).map((l) => l.trim().slice(0, 160)), unsaid: unsaid2, err: run2.err.slice(0, 300) });
+    const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
+    ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
+    // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
+    // database's code (PostgREST's or Postgres's own, P0001 for monitor_set_github_token's "that does not look like a
+    // token"), never the answer's text: an error's message, details or hint, or a gateway's page. Its own script is run
+    // here by bash as GitHub runs a step (-e with no shell named, as here; -eo pipefail with "shell: bash"), with curl answered by a stand-in that writes the answer and prints the status (no request is made).
+    const wfD = readText(new URL("../.github/workflows/deploy-server.yml", import.meta.url), "utf8"), stepD = wfD.split(/\n(?=\s{6}- name: )/).find((x) => /- name: Morning Note token\n/.test(x)) ?? "";
+    const runD = (/\n\s{8}run: \|\n([\s\S]*)$/.exec(stepD)?.[1] ?? "").split("\n").map((l) => l.replace(/^ {10}/, "")).join("\n"), tmpD = mkdtempSync(joinPath(tmpdir(), "orrery-token-step-"));
+    const tokenStep = (status: number | string, answer: string): string => {
+      const ans = joinPath(tmpD, "answer"), given = joinPath(tmpD, "given");
+      writeFileSync(given, answer);
+      const stub = `curl() { local o=""; while [ $# -gt 0 ]; do if [ "$1" = "-o" ]; then o="$2"; shift; fi; shift; done; cat "$STAND_IN_GIVEN" > "$o"; printf '%s' "$STAND_IN_STATUS"; }\n`;
+      const outs = [["-e"], ["--noprofile", "--norc", "-eo", "pipefail"]].map((flags) => { const r = spawnSync("bash", [...flags, "-c", stub + runD.split("/tmp/answer").join(ans)], { encoding: "utf8", timeout: 20e3, env: { PATH: process.env.PATH ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", NOTE_DISPATCH_TOKEN: "a-stand-in-token-of-forty-characters-xx", STAND_IN_GIVEN: given, STAND_IN_STATUS: String(status) } }); return `${r.stdout ?? ""}${r.stderr ?? ""}${r.status === 0 ? "" : `exit ${r.status}`}`; });
+      return outs[0] === outs[1] ? outs[0] : outs.join("\n----- -eo pipefail: ");
+    };
+    let said2: string[] = [];
+    try {
+      said2 = [
+        tokenStep(400, '{"code":"P0001","details":null,"hint":null,"message":"that does not look like a token ZqTOKXs"}'),
+        tokenStep(404, '{"code":"PGRST202","details":"Searched for the function public.monitor_set_github_token with parameter ZqDETXs","hint":"Perhaps you meant ZqHINTXs","message":"Could not find the function ZqFNXs"}'),
+        tokenStep(409, `{"code":"23505","details":"Key (name)=(ZqKEYNXs) already exists.","hint":null,"message":"${S.db.replace(/"/g, "'")}"}`),
+        tokenStep(400, '{"code":"ZqCODEXs and more","message":"ZqMSGXs"}'),
+        tokenStep(502, S.html), tokenStep(500, ""), tokenStep(200, '"stored"'),
+        // R1 of the second re-check: a code that holds line breaks (each of its lines has the form of a code), a code that
+        // ends in one, two answers in one body, and the other shapes it tried: an array, a number, 12 characters, no answer
+        tokenStep(400, '{"code":"QZSEC\\nRETAB\\nCDEFG\\nPGRST123","message":"ZqNLXs"}'), tokenStep(400, '{"code":"P0001\\n"}'),
+        tokenStep(400, '{"code":"P0001"}{"code":"QZTWO"}'), tokenStep(400, '[{"code":"P0001","message":"ZqARRXs"}]'), tokenStep(400, '{"code":12345}'),
+        tokenStep(400, '{"code":"QZ1234567890"}'), tokenStep("000", ""),
+      ];
+    } finally { rmSync(tmpD, { recursive: true, force: true }); }
+    const wantD = ["::warning title=Morning Note token::could not be stored (HTTP 400, code P0001; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 404, code PGRST202; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 409, code 23505; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 400; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 502; the database's answer is not printed: this log is public)",
+      "::warning title=Morning Note token::could not be stored (HTTP 500; the database's answer is not printed: this log is public)",
+      "the database holds the token that starts the Morning Note",
+      ...Array(6).fill("::warning title=Morning Note token::could not be stored (HTTP 400; the database's answer is not printed: this log is public)"),
+      "::warning title=Morning Note token::could not be stored (HTTP 000; the database's answer is not printed: this log is public)"];
+    const leakD = said2.filter((o) => LEAK.test(o) || /stand-in-token|already exists|Perhaps|look like|QZ|RETAB|CDEFG|PGRST123/.test(o)), offD = wantD.filter((w, i) => said2[i]?.trim() !== w);
+    ck(`LC-F2b: deploy-server's "Morning Note token" prints a refusal's HTTP status and the database's code, never its answer (${said2.length} stand-in answers: ${leakD.length} printed a message, ${offD.length} not as expected)`, runD.includes("monitor_set_github_token") && said2.length === wantD.length && leakD.length === 0 && offD.length === 0, { leaked: leakD.map((o) => o.slice(0, 160)), off: said2.map((o) => o.trim().slice(0, 200)) });
+  }
+
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
   // site when it fails, and since the check of fix part 4 it reads neither README, so no sentence of either can stop a
   // deploy (the check of fix part 3 found, by experiment, that a README change alone ran no check and would then stop the
