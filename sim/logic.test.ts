@@ -2414,6 +2414,11 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         { off: off.map((k) => [k, got[k]]), personal, cards });
       const credited = (eqWords as Record<string, unknown>).MEMBERS_CREDITED_ON_STOCK as readonly string[] | undefined;
       ck(`D-R18: a stock's line credits only the Tokyo lists' publishers, as before (${credited?.join(", ") ?? "no such list"}), whose card sentences are as before`, JSON.stringify(credited) === JSON.stringify(["NK225", "TOPIX"]) && ms.TOPIX.full === "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧)." && ms.NK225.full === "The Nikkei 225's members and weights: Nikkei Inc., its weights file." && ms.TOPIX.short === "members: JPX" && ms.NK225.short === "members: Nikkei", credited);
+      // W7-B2 of IDX-1c's check (1 Dec 2026): the results calendar's tooltip credits, after the memberships it names, each
+      // list read for personal use by its publisher (Nikkei's, JPX's and Nasdaq's), and no other list
+      const tipBy = (eqWords as Record<string, unknown>).membersByTip as ((i: readonly string[]) => string) | undefined;
+      const byTips = tipBy ? Object.fromEntries([["NK225"], ["TOPIX"], ["NK225", "TOPIX"], ["SP500", "NDX"], ["NDX"], ["SP500"], ["KOSPI200"], ["HSI"], ["SSE180"], []].map((x) => [x.join(",") || "none", tipBy(x)])) : null;
+      ck(`W7-B2: a results calendar row's tooltip credits the lists read for personal use after its memberships (${byTips ? Object.entries(byTips).map(([k, v]) => `${k}:"${v}"`).join(" ") : "no such function"})`, !!byTips && byTips.NK225 === " (Nikkei · personal use)" && byTips.TOPIX === " (JPX · personal use)" && byTips["NK225,TOPIX"] === " (Nikkei, JPX · personal use)" && byTips["SP500,NDX"] === " (Nasdaq · personal use)" && byTips.NDX === " (Nasdaq · personal use)" && byTips.SP500 === "" && byTips.KOSPI200 === "" && byTips.HSI === "" && byTips.SSE180 === "" && byTips.none === "", byTips);
       // D-I2, D-R11, F-1, W-12: the stand-in notes name no count the Monitor does not read; each weight is named for what
       // it is (the designer's §2.2 and §2.3, and the ruling of 1 Dec 2026 on W-12 and on Q2's hold: "Wt %" stays)
       const notes = Object.fromEntries(EQ_INDICES.filter((i) => i.statsNote).map((i) => [i.id, i.statsNote as string]));

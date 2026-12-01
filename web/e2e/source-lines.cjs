@@ -27,7 +27,9 @@
 //       layout the publisher and the date; with a server from before IDX-1a-1 (no `members`), the line and no date; on
 //       a phone "members: ‹publisher›" with no date, whole in its heading at 390 and 320 px, and a card with the list and
 //       its date. "personal use" and the owner's paragraph on TOPIX, NIKKEI 225 and NASDAQ COMP only, in the line and its
-//       card (D-R3). A stock's line is as before: only the Tokyo lists' publishers credited (D-R18). The Nikkei 225's line,
+//       card (D-R3). A stock's line is as before: only the Tokyo lists' publishers credited (D-R18; Nasdaq's list waits on
+//       the owner's card, IDX-1c), never Wikipedia's lists or China Securities Index's: a Nasdaq 100 member, a US stock in
+//       the S&P 500 alone, and a Seoul, Hong Kong or Shanghai stock in its own list. The Nikkei 225's line,
 //       which names its weights too, claims no date in any form or card, as live: the weights drawn are the statistics
 //       job's copy, whose date the answer does not give (B-1 of the slice's check)
 //   [9] and [10] (EQUITIES' statistics heads, which must take no table row or chart height; a Tokyo stock's line with
@@ -283,16 +285,19 @@ const label = (w, h, size) => `${w}x${h}${size !== "AUTO" ? ` ${size}` : ""}`;
         ck(`${w} px: SCREENER's line on the seven pages, "members: ‹publisher›" with no date, whole in its heading (${seen.join("; ")}); its card the list and its date, with the owner's paragraph on TOPIX, NIKKEI 225 and NASDAQ COMP only`, bad.length === 0 && errs.length === 0, { bad, errs });
         await ctx.close();
       }
-      // a stock's line: only the Tokyo lists' publishers are credited, as before (D-R18)
+      // a stock's line: only the Tokyo lists' publishers credited, as before (D-R18; Nasdaq's list waits on the owner's card,
+      // IDX-1c). The mock draws every symbol outside Tokyo in the S&P 500 and the Nasdaq 100: the Seoul, Hong Kong and
+      // Shanghai stocks and JPM are put in their own lists with `om_mock_indices` (lib/mockStock.ts)
       {
         const { ctx, p, errs } = await open(b, { vw: 1440, vh: 900, compact: false });
+        await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_indices", JSON.stringify({ "005930.KS": ["KOSPI200"], "0700.HK": ["HSI"], "600519.SS": ["SSE180"], JPM: ["SP500"] })); } catch {} });
         const out = [];
-        for (const sym of ["NVDA", "005930.KS", "0700.HK", "600519.SS", "7203.T"]) {
+        for (const sym of ["NVDA", "JPM", "005930.KS", "0700.HK", "600519.SS", "7203.T"]) {
           await p.goto(`${MOCK}#asset/${encodeURIComponent(sym)}`, { waitUntil: "networkidle" }); await p.waitForSelector("#st-members", { timeout: 20000 }); await settle(p, 200);
           out.push(await p.evaluate((sym) => ({ sym, members: document.querySelector("#st-members")?.textContent, by: document.querySelector("#st-members-by")?.textContent.replace(/\s+/g, " ").trim() ?? null, wiki: /Wikipedia|China Securities|Nasdaq's/.test(document.querySelector("#st-members")?.closest(".phead, .sthead, .panel")?.textContent ?? "") }), sym));
         }
-        const want = { NVDA: null, "005930.KS": null, "0700.HK": null, "600519.SS": null, "7203.T": "(Nikkei, JPX · personal use)" };
-        ck(`a stock's line credits as before: ${out.map((x) => `${x.sym} "${x.members}${x.by ? ` ${x.by}` : ""}"`).join("; ")}`, out.length === 5 && out.every((x) => x.by === want[x.sym] && !x.wiki) && errs.length === 0, { out, errs });
+        const want = { NVDA: ["SP500, NDX", null], JPM: ["SP500", null], "005930.KS": ["KOSPI200", null], "0700.HK": ["HSI", null], "600519.SS": ["SSE180", null], "7203.T": ["NK225, TOPIX", "(Nikkei, JPX · personal use)"] };
+        ck(`a stock's line credits only the Tokyo lists' publishers, as before: ${out.map((x) => `${x.sym} "${x.members}${x.by ? ` ${x.by}` : ""}"`).join("; ")}`, out.length === 6 && out.every((x) => x.members === want[x.sym][0] && x.by === want[x.sym][1] && !x.wiki) && errs.length === 0, { out, errs });
         await ctx.close();
       }
     }

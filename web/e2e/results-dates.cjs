@@ -12,7 +12,9 @@
 //     it, as RESULTS AHEAD leaves the name out; one under a day old is still drawn by both;
 //   - NEWS › Results calendar: every company under the bar of its own market's day, its mark where the time was, a
 //     mark the source does not give as a dash, and no time of day anywhere; from a server before 20 Nov 2026, which sent a
-//     missing mark as false, no "conf." at all (the reviewer's F4).
+//     missing mark as false, no "conf." at all (the reviewer's F4); each row's tooltip with the company's memberships, the
+//     lists read for personal use credited after them, "· NK225 (Nikkei · personal use)", "· SP500, NDX (Nasdaq ·
+//     personal use)" (W7-B2 of IDX-1c's check).
 // The expected days are worked out here with the browser's own calendar for each market, not with the page's code.
 // Run from web/:  node e2e/run.cjs results-dates   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -128,7 +130,7 @@ const mockAnswer = (p, action, params) => p.evaluate(async ([a, q]) => { const {
       const v = await p.evaluate((ph) => { const out = []; let bar = null;
         for (const el of document.querySelectorAll(ph ? ".mp-scroll .ev-day, .mp-scroll .ev-row" : "table.ernT tr.cls, table.ernT tr.ecrow")) {
           if (el.matches(ph ? ".ev-day" : "tr.cls")) { bar = el.textContent; continue; }
-          out.push(ph ? { bar, sym: el.querySelector(".ev-t small").textContent, mark: el.querySelector(".ev-t").firstChild.textContent, text: el.textContent } : { bar, sym: el.querySelector("td.ev .mut").textContent, mark: el.cells[0].textContent, text: el.textContent });
+          out.push(ph ? { bar, sym: el.querySelector(".ev-t small").textContent, mark: el.querySelector(".ev-t").firstChild.textContent, text: el.textContent, tip: el.getAttribute("title") } : { bar, sym: el.querySelector("td.ev .mut").textContent, mark: el.cells[0].textContent, text: el.textContent, tip: el.querySelector("td.ev").getAttribute("title") });
         }
         return { rows: out, head: ph ? null : [...document.querySelectorAll("table.ernT thead th")].map((t) => t.textContent), note: document.querySelector("#ern-note")?.textContent ?? "" }; }, phone);
       // the mark each row must carry: a Tokyo company's est.; a US one's as Yahoo marks it, where the server passes it as given
@@ -142,6 +144,18 @@ const mockAnswer = (p, action, params) => p.evaluate(async ([a, q]) => { const {
       if (extra.estimateAsGiven) ck(`a US company Yahoo marks confirmed reads conf. (${usFalse.length} of them)`, usFalse.length > 3 && usFalse.every((m) => m === "conf."), usFalse);
       else ck(`from a server before: a false mark is not a confirmation, so no row reads conf. (the ${usFalse.length} US companies Yahoo's false reached read "${[...new Set(usFalse)].join(", ")}")`, usFalse.length > 3 && usFalse.every((m) => m === "–") && !v.rows.some((x) => x.mark === "conf."), usFalse);
       ck(`the US companies (stamped 21:00 UTC, 16:00 in New York) sit under New York's day, not Singapore's: ${usApart.length} of ${us.length}`, us.length > 10 && usApart.length === us.length, { us: us.slice(0, 3) });
+      // W7-B2 of IDX-1c's check (1 Dec 2026): a row's tooltip names the company's memberships, and the lists whose files
+      // are read for personal use credit their publishers after them, as a stock's line credits the Tokyo lists (the owner's
+      // decisions of 20 Nov, Nikkei's and JPX's files, and of 24 Nov 2026, Nasdaq's list): "… · NK225 (Nikkei · personal
+      // use)", "… · SP500, NDX (Nasdaq · personal use)"; Wikipedia's lists none (README, "Data sources": "Each is credited
+      // where it is used"). Until then the tooltip named NK225, TOPIX and NDX with no credit
+      if (extra.estimateAsGiven) {
+        const BY = { NK225: "Nikkei", TOPIX: "JPX", NDX: "Nasdaq" };
+        const tipOf = (r) => { const who = [...new Set(r.indices.filter((i) => BY[i]).map((i) => BY[i]))]; return `${r.name} (${r.symbol}) · ${r.indices.join(", ")}${who.length ? ` (${who.join(", ")} · personal use)` : ""}`; };
+        const tipBad = v.rows.filter((x) => { const r = rows.find((y) => y.symbol === x.sym); return !r || x.tip !== tipOf(r); }).map((x) => [x.sym, x.tip]);
+        const kinds = ["NK225", "TOPIX", "SP500, NDX", "SP500", "HSI"].map((k) => [k, v.rows.find((x) => (rows.find((y) => y.symbol === x.sym)?.indices.join(", ")) === k)?.tip ?? null]);
+        ck(`each row's tooltip names its memberships, the personal-use lists' publishers credited after them (${kinds.map(([k, t]) => `${k}: "${t?.replace(/^.*\) · /, "")}"`).join("; ")}); ${tipBad.length} of ${v.rows.length} otherwise`, tipBad.length === 0 && kinds.every(([, t]) => t !== null), { tipBad: tipBad.slice(0, 6), kinds });
+      }
       ck(`the bars run in order, each day once (${[...new Set(v.rows.map((x) => x.bar))].slice(0, 4).join(", ")} …)`, new Set(v.rows.map((x) => x.bar)).size === [...v.rows.map((x) => x.bar)].filter((x, i, a) => i === 0 || a[i - 1] !== x).length, v.rows.map((x) => x.bar));
       ck(`the line under the picks: "${v.note.slice(0, 160)}…"${phone ? "" : `; the first column is "${v.head?.[0]}"`}`, /Yahoo Finance · each company's day in its own market · no time of day: the source states no release time · conf\. or est\. as Yahoo marks the date; a Tokyo company's est\. until JPX's own calendar is read/.test(v.note) && (phone || v.head?.[0] === "Date"), { note: v.note, head: v.head });
       ck("no page errors", errs.length === 0, errs);
