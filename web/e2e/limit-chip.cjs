@@ -742,9 +742,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       {
         const { ctx, p, errs } = await open(b, C1440, { hash: "#equities/spx" });
         await p.waitForSelector('.panel[data-k="eq-screener"] tbody tr', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);
-        const us = await p.evaluate(() => ({ up: !!document.getElementById("sc-lim-up"), dn: !!document.getElementById("sc-lim-dn"), chips: [...document.querySelectorAll(".badge.lim")].filter((c) => !c.closest("#alerts")).length, rows: document.querySelectorAll('.panel[data-k="eq-screener"] tbody tr').length }));
-        // the header's alert line is not the list's: since L-5 a stock alert at a limit carries the chip there (Kioxia's, on
-        // the stand-in limit day: e2e/limit-chip-6.cjs)
+        const us = await p.evaluate(() => ({ up: !!document.getElementById("sc-lim-up"), dn: !!document.getElementById("sc-lim-dn"), chips: document.querySelectorAll(".badge.lim").length, rows: document.querySelectorAll('.panel[data-k="eq-screener"] tbody tr').length }));
         ck(`the S&P 500 with the switch on: no limit filter chips (${us.up}, ${us.dn}) and no chip (${us.chips}) over ${us.rows} rows`, !us.up && !us.dn && us.chips === 0 && us.rows > 0, us);
         ck("the S&P 500: no page errors", errs.length === 0, errs); await ctx.close();
       }

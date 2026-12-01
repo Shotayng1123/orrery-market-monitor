@@ -2207,18 +2207,10 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
 .badge.lim::before{content:"";display:inline-block;width:0;height:0;border-left:.42em solid transparent;border-right:.42em solid transparent;margin-right:.4em;vertical-align:0}
 .badge.lim.up::before{border-bottom:.7em solid currentColor}
 .badge.lim.dn::before{border-top:.7em solid currentColor}
-/* a stock alert at a daily limit (slice L-5, components/Alerts.tsx): on a computer's alert line after the figure, a part
-   that never gives way, spaced by the line's own gap, at a line-height that makes the line no taller; in the scrolling
-   layout the line takes the chip's width beyond its 420 px (--limw, set by the line's fit), and where even so the name
-   would be narrower than live's or a part of the header would move, the fit hides the chip (a-nolim) and the line is
-   live's (the page verifier's L5-W1); in the one-screen layout the name gives way first, to its promise; in its list at
-   the end of the row's message, no taller than its letters; in the phone layout's list the short form beside the row's
-   figure, at the rows' own size */
-#alerts .alrt .one .badge.lim{flex:none;margin-left:0;line-height:1.2;align-self:center}
-#alerts.a-nolim .alrt .one .badge.lim{display:none}
-@media (min-width:721px){body:not(.term):not(.pv2) #alerts:not(.a-nolim) .alrt{max-width:calc(420px + var(--limw, 0px))}}
+/* a stock alert at a daily limit (slice L-5, components/Alerts.tsx), in the list of alerts only (the alert line has no
+   chip on any layout: its rules are the live site's): on a computer at the end of the row's message, no taller than its
+   letters; in the phone layout's list the short form beside the row's figure, at the rows' own size */
 .aldrop td.al-msg .badge.lim{line-height:1;padding:0 3px}
-body.term #topbar #alerts .alrt .one .core .badge.lim{flex:none}
 .aldrop.ph .nw-meta .badge.lim{flex:none;margin:0;font-size:10px;line-height:1.1;padding:0 4px;border-radius:3px}
 /* the phone layout's form takes a tap (it opens its card): a badge's box, and a reach of 44 px or more that runs up from it over
    the card's own top margin (23 px to the drop-downs above it on a phone's stock page: it stops 2 px short of them) and

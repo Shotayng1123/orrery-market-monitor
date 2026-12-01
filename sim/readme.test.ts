@@ -762,22 +762,28 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   const tag = /\$\{a\.limOffer && a\.lim \? `-lim-\$\{a\.lim\}` : ""\}/.test(pr) && para.includes("`alert-<id>-lim-<side>`") && para.includes("`alerts.pushed_lim`: `down`, `up`, `down,up`");
   const cols = ["lim", "lim_price", "pushed_lim"].every((c) => new RegExp(`add column if not exists ${c} `).test(mig) && para.includes(`\`alerts.${c}\``));
   const checks = para.includes("section [BP]") && para.includes("`sim/sql/alerts-limit.test.cjs`") && pkg.includes("node alerts-limit.test.cjs") && logic.includes('console.log("\\n[BP] L-5 (1 Dec 2026)') && main.includes("a stock alert at a daily limit (section [BP], since L-5") && main.includes("(`alerts-limit.test.cjs`, L-5:");
-  // the page's part: where the chip stands (the list's at the end of the message, none on a phone's line nor in the
-  // classic layout), as Alerts.tsx draws it and e2e/limit-chip-6.cjs measures it, in README.md and Help; the stand-in's
-  // figures as lib/mock.ts gives them; the suite's checks as many as the README says
-  const ui = flat("../web/src/components/Alerts.tsx"), help = flat("../web/src/components/Help.tsx"), mock = flat("../web/src/lib/mock.ts"), suite = flat("../web/e2e/limit-chip-6.cjs");
+  // the page's part: where the chip stands (in the list of alerts at the end of the message on a computer, after the
+  // figure on a phone, none in the classic layout), as Alerts.tsx draws it and e2e/limit-chip-6.cjs measures it, in
+  // README.md and Help; never on the alert line, which is live's on every layout (the flow's rule 16: a second B on the
+  // line's chip, L5-W1 and L5r-P1, sent the line back to live's behaviour), with nothing left in the component or the
+  // style sheet that served the line's chip; the stand-in's figures as lib/mock.ts gives them; the suite's checks as many
+  // as the README says
+  const ui = flat("../web/src/components/Alerts.tsx"), help = flat("../web/src/components/Help.tsx"), mock = flat("../web/src/lib/mock.ts"), suite = flat("../web/e2e/limit-chip-6.cjs"), css = flat("../web/src/styles/tokens.css");
   const ap = main.slice(main.indexOf("On the **alerts** (since L-5, 1 Dec 2026, behind the same switch)"), main.indexOf("KEY DATA's **Daily limits** line (since L-3b"));
   const placed = /\{isSigma\(r\) && r\.note && <small className="alnote">\{r\.note\}<\/small>\}\{deskLim && r\.pct != null && chip\(r\)\}<\/td>/.test(ui) && /deskLim = limOn && !phone && !phoneScreen/.test(ui) && /\{limOn && v != null && chip\(r, true\)\}<\/span>/.test(ui)
-    && ap.includes("In the list of alerts it stands at the end of the alert's message, never beside its figure") && ap.includes("the alert line has no chip") && ap.includes("The classic phone layout draws none.")
-    && help.includes("on a computer on the alert line after the figure, where the line has room for it beside the whole name (where it has none, the line is as without it), and in the list of alerts at the end of the alert's message; in the layout made for phones in that list only, as ▼ LIMIT or ▲ LIMIT after the figure") && suite.includes("lc[0].inMsg && lc[0].lastChild") && suite.includes("!on.line.chip")
-    // the line's chip only where the name keeps live's width and nothing of the header moves (L5-W1), as the fit does it
-    // and the suite measures it
-    && /function fitLimDesk\(/.test(ui) && /if \(same\) \{ holder\.classList\.remove\("a-nolim"\)/.test(ui) && suite.includes("sameName(on.line.nmw, off.line.nmw) && sameName(on.seen.nmw, off.seen.nmw)")
-    && ap.includes("where the line, taking the chip's width, has room for it beside the whole name the live site shows and moves no other part of the header");
+    && ap.includes("carries the chip in the list of alerts that the alert line opens") && ap.includes("On a computer the chip stands in the list at the end of the alert's message, never beside its figure") && ap.includes("The classic phone layout draws none.")
+    && help.includes("carries the chip too, in the list of alerts the alert line opens and never on the line itself: on a computer at the end of the alert's message, and in the layout made for phones as ▼ LIMIT or ▲ LIMIT after the figure.") && suite.includes("lc[0].inMsg && lc[0].lastChild");
+  // the line: no chip drawn in it, and no part of the machinery that changed it for the chip (the scrolling layout's
+  // fitLimDesk, --limw and a-nolim, the chip as a part of the one-screen fit, the resize watcher, the list placed after
+  // the fit), in Alerts.tsx and tokens.css; README.md and Help say so; the suite holds the line, new and seen, to live's
+  const lineLive = !/chip\(latest\)/.test(ui) && !/fitLimDesk|fitLim|--limw|a-nolim|"\.badge\.lim"|\.one \.badge\.lim|\bresized\b/.test(ui) && !/a-nolim|--limw|#alerts \.alrt \.one \.badge\.lim|#alerts \.alrt \.one \.core \.badge\.lim/.test(css)
+    && (ui.match(/\bchip\(r/g) ?? []).length === 2 && !/fitLimDesk|a-nolim|--limw/.test(main) && !/fitLimDesk|a-nolim|--limw/.test(help)
+    && ap.includes("The alert line itself has no chip on any layout and is the live site's") && !help.includes("on the alert line after the figure")
+    && suite.includes("sameLine(on.line, off.line)") && suite.includes("sameLine(on.seen, off.seen)") && suite.includes("on.line.html === off.line.html && on.seen.html === off.seen.html") && suite.includes("sameHeader(on.line, off.line) && sameHeader(on.seen, off.seen)");
   const standin = /pct: \(2756 \/ 3456 - 1\) \* 100, price: 2756, msg: "KIOXIA HOLDINGS CORP\. down 20% intraday", lim: \{ side: "down", price: 2756 \}/.test(mock) && ap.includes("(2,756 on a base of 3,456, −20.3%;");
   const n = (suite.match(/\bck\(/g) ?? []).length, perScreen = 14, said = /L-5's new suite `limit-chip-6` \((\d+) as installed\)/.exec(main)?.[1];
-  const count = n === 6 + 1 + 2 + 1 + 1 + 1 && Number(said) === perScreen * 6 + 1 + 3 * 2 + 2 + 1 + 1;
-  ck(`README.md and Help say where the alert's chip stands as Alerts.tsx draws it and limit-chip-6 measures it (${placed}), the stand-in's figures as lib/mock.ts gives them (${standin}), and limit-chip-6's checks as many as the README says (${said}: ${perScreen} computer screens of 6 checks and the card, 3 phone screens of 2, 2 classic of 1, the switch off and a resize; ${n} checks written: ${count})`, placed && standin && count, { placed, standin, n, said });
+  const count = n === 7 + 2 + 1 + 1 && Number(said) === perScreen * 6 + 1 + 3 * 2 + 2 + 1;
+  ck(`README.md and Help say where the alert's chip stands, in the list of alerts, as Alerts.tsx draws it and limit-chip-6 measures it (${placed}), and that the alert line has none and is the live site's, with nothing left that served the line's chip (${lineLive}); the stand-in's figures as lib/mock.ts gives them (${standin}), and limit-chip-6's checks as many as the README says (${said}: ${perScreen} computer screens of 6 checks and the card, 3 phone screens of 2, 2 classic of 1 and the switch off; ${n} checks written: ${count})`, placed && lineLive && standin && count, { placed, lineLive, standin, n, said });
   // Help's paragraph (the page verifier's L5-W2): what it says of a stock's own chip (it stands where the last trade is at
   // a limit; its card gives the trade's time in both zones, the limits and their base) is said of that chip only, before
   // the alert's; the alert's chip has its own clause, true of its card as lib/limit.ts alertLimCard writes it (the limit,
