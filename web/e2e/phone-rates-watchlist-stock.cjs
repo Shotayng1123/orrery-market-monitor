@@ -149,11 +149,11 @@ const measure = async (p, taps) => { await p.evaluate(() => { document.querySele
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(MOCK + "?phone=new#rates", { waitUntil: "networkidle" }); await p.waitForSelector("#grid .panel"); await p.waitForTimeout(600);
     ck("desktop with the preview switched on: still the desktop RATES & FX", (await p.locator(".mp").count()) === 0 && (await p.locator("#pnav").count()) === 0 && (await p.locator('.panel[data-k="fx"]').count()) === 1 && errs.length === 0, errs); await ctx.close(); }
-  // IDX-1c (1 Dec 2026): the computer's page and the classic phone layout credit Nasdaq's list after a Nasdaq 100
-  // member's memberships (e2e/stock-line.cjs [11]). The stock page made for phones names no index membership, so it
-  // draws no credit and is as live, in a browser's tab and in the Home Screen app's frame (navigator.standalone and
-  // display-mode standalone, as e2e/phone-frame.cjs opens it)
-  console.log("\n[a Nasdaq 100 member's stock page on a phone: no membership line, no credit, as live; the classic layout credits Nasdaq's list]");
+  // IDX-1c (1 Dec 2026): a Nasdaq 100 member's stock page on a phone is as live. The stock page made for phones names no
+  // index membership, so it draws no credit, in a browser's tab and in the Home Screen app's frame (navigator.standalone
+  // and display-mode standalone, as e2e/phone-frame.cjs opens it); the classic layout names NVDA's memberships with no
+  // credit of Nasdaq's list, which waits on the owner's card (rule 17: where the line wraps it makes the head a line taller)
+  console.log("\n[a Nasdaq 100 member's stock page on a phone, as live: no membership line on the new page; the classic layout's memberships with no Nasdaq credit]");
   for (const [w, h] of [[430, 932], [390, 844], [320, 568]]) {
     const seen = [];
     for (const home of [false, true]) {
@@ -169,8 +169,8 @@ const measure = async (p, taps) => { await p.evaluate(() => { document.querySele
   }
   { const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(MOCK + "?phone=old#asset/NVDA", { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux", { state: "attached" }); await p.waitForTimeout(700);
-    const r = await p.evaluate(() => ({ by: document.querySelector("#st-members-by")?.textContent.replace(/\s+/g, " ").trim() ?? null, members: document.querySelector("#st-members")?.textContent ?? null }));
-    ck(`classic phone: NVDA's line credits Nasdaq's list after its memberships, "${r.members} ${r.by}"`, r.members === "SP500, NDX" && r.by === "(Nasdaq · personal use)" && errs.length === 0, { r, errs }); await ctx.close(); }
+    const r = await p.evaluate(() => ({ by: document.querySelector("#st-members-by")?.textContent.replace(/\s+/g, " ").trim() ?? null, members: document.querySelector("#st-members")?.textContent ?? null, puse: document.querySelectorAll(".panel[data-k='st-chart'] .phead .puse").length }));
+    ck(`classic phone: NVDA's line names its memberships "${r.members}" with no credit (${JSON.stringify(r.by)}) and no "personal use", as live`, r.members === "SP500, NDX" && r.by === null && r.puse === 0 && errs.length === 0, { r, errs }); await ctx.close(); }
 
   console.log("\n[desktop WATCHLIST: adding by part of a name or of a ticker]");
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));

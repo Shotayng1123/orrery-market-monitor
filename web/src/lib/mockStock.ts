@@ -93,7 +93,7 @@ export const mockNameSet = (symbol: string): string | null => { try { const o: u
 /** The index memberships `om_mock_indices` in this browser's storage (JSON: symbol → list ids, "SP500", "NDX", …) puts in for
  *  a symbol, so that a check can draw a stock outside the mock's own lists (every symbol not in Tokyo is drawn in the S&P
  *  500 and the Nasdaq 100 here): a US stock outside the Nasdaq 100, a Seoul, Hong Kong or Shanghai stock in its own list
- *  (web/e2e/stock-line.cjs [11], source-lines.cjs [11]). Every other symbol keeps the mock's. */
+ *  (web/e2e/stock-page.cjs, source-lines.cjs [11]). Every other symbol keeps the mock's. */
 function indicesOf(symbol: string): string[] | null {
   try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_indices") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; if (Array.isArray(x) && x.every((v) => typeof v === "string")) return x as string[]; } catch { /* no storage here */ }
   return null;

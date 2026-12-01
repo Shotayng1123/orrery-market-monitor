@@ -11,22 +11,10 @@
 //       left out before the sector and the sector before the exchange; the whole line its tooltip, and a title cut only
 //       where it is wider than its head's whole line, with the whole name as its own; in the scrolling layout and the
 //       classic phone layout (where the computer's page is drawn on a touch screen) the credit adds at most one line
-//       to the head; a US stock outside the Nasdaq 100 carries no credit; "personal use" opens Help at its paragraph; in the classic
+//       to the head; a US stock's line carries no credit; "personal use" opens Help at its paragraph; in the classic
 //       phone layout, names of 37 to 51 characters at 320 and 390 px: the line on a row of its own under a title that
 //       leaves it less room than its longest part, every part that is never left out whole inside the window and the
 //       panel (N5-1 of the check of fix part 5: it ran off the screen)
-//   [11] a Nasdaq 100 member's line credits Nasdaq's list, "(Nasdaq · personal use)" (IDX-1c, 1 Dec 2026: the owner's
-//       decision of 24 Nov 2026; the designer's §2.1 and D-R13 of the review of the index pages' work order), the
-//       local copy's NVDA and real-world names, industries and sectors as the constituents' lists give them, at 1440x900,
-//       1366x768 and 1280x720 at every text size and the least window of each, with the one-screen setting (where the
-//       window is too small for that layout at a size, the scrolling one is drawn), and in the classic phone layout at
-//       430, 390 and 320 px, in both letter placements and in a wide face: the credit and "personal use" whole in the
-//       head, nothing of the line cut or off its head, the symbol, the memberships and Yahoo Finance never left out;
-//       each line against the same line without the credit (live's): in the one-screen layout the head and the chart
-//       not one px taller or shorter, and NVDA's parts all on view where live's are; in a layout that wraps the line the
-//       credit costs the head at most one line, as a Tokyo stock's does, the chart no shorter; a stock outside the
-//       Nasdaq 100 (JPMorgan's, in the S&P 500 alone) drawn as live draws it, with no credit. The room the credit leaves
-//       and where it costs a part or a line are printed with each window
 // It must pass as installed and GitHub's way (letters on whole px).
 // Run from web/:  node e2e/run.cjs stock-line   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -146,22 +134,21 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
       }
 
       // the local copy's own two stocks, in both computer layouts: the credit drawn, "personal use" opening Help; a US
-      // stock's line credits Nasdaq's list where it is in the Nasdaq 100 (IDX-1c), and carries none outside it (JPM, put
-      // in the S&P 500 alone with `om_mock_indices`); in the scrolling layout the credit adds at most one line to its head
+      // stock's line without one; in the scrolling layout the credit adds at most one line to its head
       for (const [w, h, size, compact] of [[1440, 900, "AUTO", true], [1179, 800, "AUTO", true], [1440, 900, "AUTO", false], [1280, 720, "AUTO", false], [1024, 768, "AUTO", false]]) {
         const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-        await opening(ctx, { size, compact, v: 2 }, { om_mock_indices: JSON.stringify({ JPM: ["SP500"] }) });
+        await opening(ctx, { size, compact, v: 2 });
         const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
         const read = async (sym) => { await p.goto(`${MOCK}#asset/${sym}`, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux", { timeout: 20000 }); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p, 300); return line(p); };
-        const us = await read("NVDA"), out = await read("JPM"), jp = await read("7203.T");
+        const us = await read("NVDA"), jp = await read("7203.T");
         const tip = await p.evaluate(() => document.querySelector("#st-members-by")?.getAttribute("title") ?? "");
         const without = await p.addStyleTag({ content: BEFORE }); await frames(p); await p.waitForTimeout(150);
         const bare = await line(p); await without.evaluate((e) => e.remove()); await frames(p); await p.waitForTimeout(150);
         if (await p.locator("#st-members-by .puse").count()) { await p.locator("#st-members-by .puse").click(); await p.waitForTimeout(350); }
         const helpAt = await p.evaluate(() => !!document.querySelector("#help-personal-use.at"));
         const added = jp && bare ? Math.round((jp.headH - bare.headH) * 10) / 10 : null;
-        ck(`${label(w, h, size)} ${compact ? "one-screen" : "scrolling"}: 7203.T reads "${jp?.whole}", the credit "${jp?.by}" drawn whole in its head, "personal use" opening Help at its paragraph (${helpAt}); the credit adds ${added} px to the head (a line is ${jp ? Math.round(jp.line * 10) / 10 : "?"}); NVDA (S&P 500, Nasdaq 100) credits Nasdaq's list, "${us?.by}", whole ("${us?.whole}"); JPM (S&P 500 alone: Wikipedia's list) carries none ("${out?.whole}")`,
-          !!jp && jp.by === "(Nikkei, JPX · personal use)" && jp.byWhole && jp.puWhole === true && !jp.cut && helpAt && /Nikkei Inc\., its weights file/.test(tip) && /list of TSE-listed issues/.test(tip) && added !== null && added <= jp.line + 1 && !!us && us.by === "(Nasdaq · personal use)" && us.byWhole && us.puWhole === true && !us.cut && !!out && out.by === null && !out.cut && / · SP500 · Yahoo Finance$/.test(out.whole) && errs.length === 0, { jp, us, out, helpAt, added, errs });
+        ck(`${label(w, h, size)} ${compact ? "one-screen" : "scrolling"}: 7203.T reads "${jp?.whole}", the credit "${jp?.by}" drawn whole in its head, "personal use" opening Help at its paragraph (${helpAt}); the credit adds ${added} px to the head (a line is ${jp ? Math.round(jp.line * 10) / 10 : "?"}); NVDA (S&P 500, Nasdaq-100: not Nikkei's or JPX's lists) carries none ("${us?.whole}")`,
+          !!jp && jp.by === "(Nikkei, JPX · personal use)" && jp.byWhole && jp.puWhole === true && !jp.cut && helpAt && /Nikkei Inc\., its weights file/.test(tip) && /list of TSE-listed issues/.test(tip) && added !== null && added <= jp.line + 1 && !!us && us.by === null && !us.cut && errs.length === 0, { jp, us, helpAt, added, errs });
         await ctx.close();
       }
 
@@ -247,102 +234,6 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
         }
         ck(`the classic phone layout at ${w} px${css ? " in DejaVu Sans" : ""}: ${LONGER.length} Tokyo stocks of 37 to 51 characters (${got.join("; ")}): the symbol, "NK225, TOPIX", "(Nikkei, JPX · personal use)", "personal use" and "Yahoo Finance" each whole inside the window, the panel and the head; no part split over two lines; a title wider than its row ends with an ellipsis inside the panel, its tooltip whole (${got.filter((x) => / title cut/.test(x)).length} cut); no sideways scroll`, bad.length === 0 && errs.length === 0, { bad, got, errs });
         await ctx.close();
-      }
-
-      // [11] IDX-1c (1 Dec 2026): a Nasdaq 100 member's line credits Nasdaq's list, "(Nasdaq · personal use)" (the owner's
-      // decision of 24 Nov 2026: Nasdaq's list "as personal use"; the designer's §2.1 and D-R13). Until then a US stock's
-      // line named its NDX membership with no credit. The page is for everyone (no switch): a stock outside the Nasdaq 100
-      // is drawn as live draws it. Each line is read as drawn, then with the credit taken out and the line fitted again,
-      // which is live's line (MembersBy drew nothing for NDX there): in the one-screen layout, where the head's height and
-      // the chart's are fixed, the credit may take no height from either; in a layout that wraps the line it costs at most
-      // one line, as a Tokyo stock's does (README, "Data sources"). Real-world names, sectors and industries as the
-      // constituents' lists give them (the longest GICS sub-industry, PACCAR's, among them), put in with `om_mock_names`
-      // and `om_mock_indices` (lib/mockStock.ts); CCEP is in the Nasdaq 100 alone.
-      console.log("\n[11] a Nasdaq 100 member's line credits Nasdaq's list, \"(Nasdaq · personal use)\": whole, never cut, no height taken in the one-screen layout; a stock outside the Nasdaq 100 as live (IDX-1c)");
-      {
-        const US = [
-          ["NVDA", null, null, null, null],
-          ["CTSH", "Cognizant Technology Solutions Corporation", "Information Technology", "IT Consulting & Other Services", ["SP500", "NDX"]],
-          ["PCAR", "PACCAR Inc", "Industrials", "Construction Machinery & Heavy Transportation Equipment", ["SP500", "NDX"]],
-          ["AMAT", "Applied Materials, Inc.", "Information Technology", "Semiconductor Materials & Equipment", ["SP500", "NDX"]],
-          ["CCEP", "Coca-Cola Europacific Partners PLC", "Consumer Staples", "Beverages - Non-Alcoholic", ["NDX"]],
-          ["JPM", "JPMorgan Chase & Co.", "Financials", "Diversified Banks", ["SP500"]],
-        ];
-        const extra = { om_mock_names: JSON.stringify(Object.fromEntries(US.filter((x) => x[1]).map(([s, n, se, i]) => [s, [n, se, i]]))), om_mock_indices: JSON.stringify(Object.fromEntries(US.filter((x) => x[4]).map(([s, , , , i]) => [s, i]))) };
-        const HIDE = "#st-members-by{display:none!important}";
-        const refit = async (p) => { await p.evaluate(() => window.dispatchEvent(new Event("resize"))); await frames(p); await p.waitForTimeout(60); await frames(p); };
-        // the room the line leaves on its head's line (the whole line, drawn on one line, against the head's room), the
-        // chart's height, and the parts on view
-        const more = (p) => p.evaluate(() => {
-          const a = document.querySelector(".panel[data-k='st-chart'] > .phead > .aux"), long = a?.querySelector(":scope > .src-long"); if (!a || !long) return null;
-          const cs = getComputedStyle(a), z = Number(document.body.style.zoom) || 1, ws = [a.style.whiteSpace, long.style.whiteSpace]; a.style.whiteSpace = "nowrap"; long.style.whiteSpace = "nowrap";
-          const rg = document.createRange(); rg.selectNodeContents(long); const need = rg.getBoundingClientRect().width; [a.style.whiteSpace, long.style.whiteSpace] = ws;
-          const cv = document.querySelector(".panel[data-k='st-chart'] canvas");
-          return { spare: Math.round(a.getBoundingClientRect().width - (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) * z - need), chartH: cv ? Math.round(cv.getBoundingClientRect().height * 10) / 10 : null, panelH: Math.round(document.querySelector(".panel[data-k='st-chart']").getBoundingClientRect().height * 10) / 10 };
-        });
-        const check = (r, l, sym, members, term) => {
-          const w = [], ndx = members.includes("NDX"), keep = r.parts.filter((x) => x.drop === null), gone = r.parts.filter((x) => !x.on).map((x) => Number(x.drop));
-          if (r.cut) w.push("cut");
-          if (r.sideways > 0) w.push(`sideways ${r.sideways}`);
-          for (const x of keep) if (!x.whole) w.push(`"${x.text}" not whole in its head`);
-          if (!keep.some((x) => x.text === sym) || !keep.some((x) => x.text === members.join(", ")) || !keep.some((x) => x.text === "Yahoo Finance")) w.push("a part that is never left out missing");
-          for (const n of gone) if (r.parts.some((x) => x.drop !== null && Number(x.drop) < n && x.on)) w.push(`part ${n} left out before a lower one`);
-          const unstar = (x) => x.replace(/^[☆★]\s*/, "");
-          if (unstar(r.tip) !== unstar(r.whole)) w.push(`tooltip is not the whole line: "${r.tip}"`);
-          if (ndx) {
-            if (r.by !== "(Nasdaq · personal use)" || !r.byWhole || r.puWhole !== true) w.push(`credit ${JSON.stringify(r.by)} whole ${r.byWhole}, personal use ${r.puWhole}`);
-            if (term && (Math.abs(r.headH - l.headH) > 0.5 || r.chartH !== l.chartH)) w.push(`the head ${l.headH} -> ${r.headH} px, the chart ${l.chartH} -> ${r.chartH} px in the one-screen layout`);
-            if (!term && (r.headH - l.headH > r.line + 1 || (r.chartH ?? 0) < (l.chartH ?? 0) - 0.5)) w.push(`the head ${l.headH} -> ${r.headH} px (more than a line), the chart ${l.chartH} -> ${r.chartH} px`);
-            if (sym === "NVDA" && term && r.parts.some((x, i) => !x.on && l.parts[i]?.on)) w.push(`NVDA's ${r.parts.filter((x, i) => !x.on && l.parts[i]?.on).map((x) => `"${x.text}"`).join(", ")} left out, on view on live's line`);
-          } else if (r.by !== null || r.whole !== l.whole || r.form !== l.form || Math.abs(r.headH - l.headH) > 0.5 || r.chartH !== l.chartH) w.push(`not live's line: "${r.whole}" ${r.form} ${r.headH} px against "${l.whole}" ${l.form} ${l.headH} px`);
-          return w;
-        };
-        const sweep = async (p, term0) => {
-          const bad = [], notes = [];
-          for (const [sym, , , , ix] of US) {
-            const members = ix ?? ["SP500", "NDX"];
-            await p.evaluate((s) => { location.hash = `asset/${s}`; }, sym);
-            await p.waitForFunction((s) => (document.querySelector(".panel[data-k='st-chart'] .phead .aux")?.textContent ?? "").includes(` ${s}`), sym, { timeout: 10000 }).catch(() => {});
-            await frames(p); await p.waitForTimeout(80); await frames(p);
-            const r = await line(p), rm = await more(p);
-            const st = await p.addStyleTag({ content: HIDE }); await refit(p);
-            const l = await line(p), lm = await more(p); await st.evaluate((e) => e.remove()); await refit(p);
-            if (!r || !l || !rm || !lm) { bad.push({ sym, why: ["no line"] }); continue; }
-            const term = term0 ?? r.term, why = check({ ...r, chartH: rm.chartH }, { ...l, chartH: lm.chartH }, sym, members, term);
-            const lost = r.parts.filter((x, i) => !x.on && l.parts[i]?.on).map((x) => x.text);
-            // the one-screen layout: the room left on the head's line, or the form the line took; a layout that wraps the
-            // line: whether the credit cost the head a line; either way, the parts left out where live's line shows them
-            const grew = Math.round((r.headH - l.headH) * 10) / 10;
-            notes.push(`${sym} ${!members.includes("NDX") ? "as live" : `${term ? (rm.spare >= 0 ? `${rm.spare} px to spare` : `${r.form}${r.second ? "+second line" : ""}`) : grew > 0.5 ? `a line more (+${grew} px)` : "no line more"}${lost.length ? ` (left out: ${lost.join(", ")})` : ""}`}`);
-            if (why.length) bad.push({ sym, why });
-          }
-          return { bad, notes };
-        };
-        const WIN = [];
-        for (const [w, h] of [[1440, 900], [1366, 768], [1280, 720]]) for (const size of ["AUTO", "S", "M", "L", "XL"]) WIN.push([w, h, size, ""]);
-        WIN.push([1179, 540, "AUTO", ""], [1114, 540, "S", ""], [1310, 560, "M", ""], [1507, 644, "L", ""], [1769, 756, "XL", ""], [1179, 540, "AUTO", DEJAVU], [1440, 900, "L", DEJAVU]);
-        for (const [w, h, size, css] of WIN) {
-          const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-          await opening(ctx, { size, compact: true, v: 2 }, extra);
-          const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-          await p.goto(`${MOCK}#asset/NVDA`, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux", { timeout: 20000 });
-          await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p); await face(p, css);
-          const term = await p.evaluate(() => document.body.classList.contains("term"));
-          const { bad, notes } = await sweep(p, null);
-          ck(`${label(w, h, size)}${css ? " in DejaVu Sans" : ""}, ${term ? "the one-screen layout" : "the scrolling layout (the window is under the one-screen layout's least at this size)"}: ${notes.join("; ")}; the credit and "personal use" whole, nothing cut, ${term ? "the head and the chart as live's" : "at most a line more in the head, the chart as live's"}; JPM's line as live's`, bad.length === 0 && errs.length === 0, { bad, errs });
-          await ctx.close();
-        }
-        // the classic phone layout: the computer's page on a phone's screen (a layout that wraps the line)
-        for (const [w, h, css] of [[430, 932, ""], [390, 844, ""], [320, 568, ""], [320, 568, DEJAVU]]) {
-          const ctx = await b.newContext({ ...devices["iPhone 13"], viewport: { width: w, height: h }, deviceScaleFactor: 1 });
-          await opening(ctx, null, { ...extra, om_phone_v2: "0" });
-          const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-          await p.goto(`${MOCK}#asset/NVDA`, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux", { state: "attached", timeout: 20000 });
-          await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p, 300); await face(p, css);
-          const { bad, notes } = await sweep(p, false);
-          ck(`the classic phone layout at ${w} px${css ? " in DejaVu Sans" : ""}: ${notes.join("; ")}; the credit and "personal use" whole inside the window and the head, nothing cut, no sideways scroll, at most a line more in the head; JPM's line as live's`, bad.length === 0 && errs.length === 0, { bad, errs });
-          await ctx.close();
-        }
       }
     }
   } finally { await b.close(); }

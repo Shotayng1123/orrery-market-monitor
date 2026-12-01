@@ -45,10 +45,10 @@ export function membersCredit(indices: string[]): string | undefined {
 }
 /** The same credit drawn after the memberships, by publisher, "NK225, TOPIX (Nikkei, JPX · personal use)": a tooltip is
  *  read on hover only, and on a touch screen not at all, where the line read as Yahoo Finance's (WD-6, the check of fix
- *  part 3). "personal use" opens Help's paragraph, as on every line that names those files. Since IDX-1c (1 Dec 2026) a
- *  Nasdaq 100 member's line credits Nasdaq's list too, "SP500, NDX (Nasdaq · personal use)" (the owner's decision of 24
- *  Nov 2026). Nothing for a membership from another list (Wikipedia's, China Securities Index's): MEMBERS_SOURCE names
- *  every list's publisher since IDX-1a-2, and only MEMBERS_CREDITED_ON_STOCK's are credited here. */
+ *  part 3). "personal use" opens Help's paragraph, as on every line that names those files. Nothing for a membership
+ *  from another list (the S&P 500's and the Nasdaq-100's are not theirs): MEMBERS_SOURCE names every list's publisher
+ *  since IDX-1a-2, and only MEMBERS_CREDITED_ON_STOCK's are credited here, as before (Nasdaq's list waits on the owner's
+ *  card, IDX-1c). */
 export function MembersBy({ indices, part = false }: { indices: string[]; part?: boolean /* a part of a line that breaks only between its parts (StockLine) */ }) {
   const who = indices.filter((x) => MEMBERS_CREDITED_ON_STOCK.includes(x)).map((x) => MEMBERS_SOURCE[x]?.short.replace(/^members: /, "")).filter((x): x is string => !!x);
   return who.length ? <span id="st-members-by" className={part ? "sp" : undefined} data-credit={part ? "" : undefined} title={membersCredit(indices)}> ({who.join(", ")} · <PersonalUse />)</span> : null;
