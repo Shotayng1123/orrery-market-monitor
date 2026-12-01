@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Empty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
@@ -17,7 +17,7 @@ import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
 import { CCY, HeatMap, INDICES, JpShortPanel, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
-import { RowLimit } from "../components/LimitChip";
+import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
 
 /** EQUITIES for a phone (preview, lib/phone.ts; Shota, 17 Nov 2026). The same index statistics as the desktop tab,
@@ -114,10 +114,13 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   const [desc, setDesc] = useState(true);
   const [shown, setShown] = useState(PAGE);
   // the filters "at limit up" and "at limit down" (slice L-4; A's spec §1.7, the owner's card 1 of 24 Nov 2026), on a
-  // Tokyo list with the chip's switch on: one more pick on the picks' second line, where Order leaves it room, so that no
-  // line is added: the rows whose print is at that limit, as the server marks them (`lim`)
+  // Tokyo list with the chip's switch on: one more pick, "Limit", the rows whose print is at that limit, as the server
+  // marks them (`lim`). Shown only where it adds no line to the picks, whichever choice is made: beside Order, where
+  // that line has room for it as wide as with Down (L-4 fix 3: at 320 px GitHub's faces took it onto a third line with
+  // Any chosen). Where it has none it is not shown, and filters nothing (useFitsLine)
   const [limSide, setLimSide] = useState<"" | "up" | "down">("");
-  const jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX"), side = jpLim ? limSide : "";
+  const picks = useRef<HTMLDivElement>(null), jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX");
+  const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sector}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
   const val = (r: StatRow): number | null => (sort === "vs200" ? vs(r.close, r.dma200) : sort === "pos52" ? pos52(r) : (r[sort] ?? null));
   const rows = useMemo(() => {
@@ -133,11 +136,11 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   return (
     <>
       <input className="mp-find" type="text" placeholder="Symbol or name" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} />
-      <div className="mp-picks">
+      <div className="mp-picks" ref={picks}>
         <Pick label="Sector" value={sector} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
         <Pick label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <Pick label="Order" value={desc ? "d" : "a"} options={[{ value: "d", label: "High to low" }, { value: "a", label: "Low to high" }]} onChange={(v) => setDesc(v === "d")} />
-        {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
+        {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} widest onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
       </div>
       <div className="mp-picks">{tog(above200, setAbove200, "Above 200D")}{tog(nearHi, setNearHi, "Near 52W high")}{tog(nearLo, setNearLo, "Near 52W low")}</div>
       <p className="mp-note first">{rows.length} of {s.rows.length} names</p>

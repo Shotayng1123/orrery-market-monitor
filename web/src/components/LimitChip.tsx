@@ -58,11 +58,17 @@ export function LimitsLabel({ x, tap, children }: { x: ReturnType<typeof limitsL
   );
 }
 
-/** Whether an element's extra parts (`.lim-f`, inside it) fit without making it taller (slice L-4: SCREENER's filter chips
- *  "at limit up" and "at limit down" beside "above 200D"): measured with them out of the layout and in it, when the
- *  element changes size (a ResizeObserver: the text size, the window) and once the faces have come, never on a timer.
- *  null until measured or while `on` is false. Where they would take the line onto one more, they are not shown. */
-export function useFitsLine(ref: { current: HTMLElement | null }, on: boolean): boolean | null {
+/** Whether an element's extra parts fit without making it taller: SCREENER's filter chips "at limit up" and "at limit
+ *  down" beside "above 200D" on a computer (slice L-4, `.lim-f` inside the line), and the phone SCREENER's pick "Limit"
+ *  among its picks (L-4 fix 3; GitHub's test-2 of pull request #85: at 320 px, in the page's own faces, the pick took the
+ *  picks onto a third line and every line below moved). Measured with them out of the layout (`lim-no` on the element)
+ *  and in it, after the layout, in the faces as loaded; `wide`: in it with each value as wide as its widest choice
+ *  (`lim-wide` on the element while it is measured; components/Pick.tsx `widest`), so that no choice can take it onto
+ *  another line. Measured again when the element changes size (a ResizeObserver: the text size, the window), when faces
+ *  finish loading (`loadingdone`, and once `fonts.ready`) and when `dep` changes (what widens a part without changing the
+ *  element's size: another pick's choice), never on a timer. null until measured or while `on` is false. Where they
+ *  would take it onto one more line, they are not shown (no box and no space) and the caller has them filter nothing. */
+export function useFitsLine(ref: { current: HTMLElement | null }, on: boolean, { wide = false, dep = "" }: { wide?: boolean; dep?: string } = {}): boolean | null {
   const [fit, setFit] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     const el = ref.current;
@@ -70,7 +76,8 @@ export function useFitsLine(ref: { current: HTMLElement | null }, on: boolean): 
     const measure = () => {
       const was = el.classList.contains("lim-no");
       el.classList.add("lim-no"); const without = el.getBoundingClientRect().height;
-      el.classList.remove("lim-no"); const withThem = el.getBoundingClientRect().height;
+      el.classList.remove("lim-no"); if (wide) el.classList.add("lim-wide");
+      const withThem = el.getBoundingClientRect().height; el.classList.remove("lim-wide");
       const ok = withThem <= without + 0.5;
       if (!ok || was) el.classList.toggle("lim-no", !ok);
       setFit(ok);
@@ -78,9 +85,10 @@ export function useFitsLine(ref: { current: HTMLElement | null }, on: boolean): 
     measure();
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
     ro?.observe(el);
-    let live = true; void document.fonts?.ready.then(() => { if (live) measure(); });
-    return () => { live = false; ro?.disconnect(); };
-  }, [ref, on]);
+    let live = true; const later = () => { if (live) measure(); }, fonts = document.fonts;
+    fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);
+    return () => { live = false; ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
+  }, [ref, on, wide, dep]);
   return fit;
 }
 

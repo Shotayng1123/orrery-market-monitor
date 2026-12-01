@@ -6,7 +6,10 @@
 // same answers within 0.05 px ([7]); the filters ("1 of N", "0 of N"; none on a US list, [7b]); the sector drawer and the
 // hover card ([7c]); in the phone layout and the Home Screen frame at 430, 390 and 320 px the short form 1 px under the
 // price's figures, inside the line's own height, the price's right edge where it is, no tap of its own, and the classic
-// layout as with the switch off ([7d]); the next print off the limit ([7e]). The checks are e2e/limit-chip.cjs's, split
+// layout as with the switch off ([7d]); the phone SCREENER's pick "Limit" only where it adds no line to the picks with
+// any of its choices, measured in the page's own faces against the room on Order's line, at 430, 390 and 320 px, in the
+// Home Screen frame at 320x568 and narrowed from 390 to 320 px ([7g]; L-4 fix 3, GitHub's test-2 of PR #85), and gone,
+// the picks no taller and nothing filtered, with the picks' letters forced wide ([7g2]); the next print off the limit ([7e]). The checks are e2e/limit-chip.cjs's, split
 // so that each run stays well inside the runner's six minutes.
 // Run from web/:  node e2e/run.cjs limit-chip-5
 process.env.LIMIT_CHIP_PART = "5";

@@ -853,23 +853,58 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       }
       console.log(`  (the long name's chip shown at: ${longSeen.join("; ") || "none"})`);
 
-      console.log("\n[7g] the phone layout's SCREENER: the filter \"Limit\" (Any, Up, Down; the PM's F1-1 of L-4, A's spec §1.7) on the picks' second line beside Order, the picks no taller (430, 390 and 320 px); Up lists the name at its upper limit (\"1 of N names\"), Down none (\"0 of N names\"), Any every name again; none with the switch off, and none on a US list");
-      for (const [what, opts] of [["430x800", { ...devices["iPhone 13"], viewport: { width: 430, height: 800 } }], ["390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }], ["320x640", P320]]) {
+      console.log("\n[7g] the phone layout's SCREENER: the filter \"Limit\" (Any, Up, Down; the PM's F1-1 of L-4, A's spec §1.7) only where it adds no line to the picks, whichever of its choices is chosen (430x800, 390x664 and 320x640, the Home Screen frame at 320x568; GitHub's test-2 of PR #85: at 320 px, in the page's own faces, it took the picks onto a third line with Any chosen, and every line below moved). Where it shows: inside the picks' box, the picks as tall as with the switch off with Any, Up and Down chosen; Up lists the name at its upper limit (\"1 of N names\"), Down none (\"0 of N names\"), Any every name again. Where it does not: no box and nothing of it read, the picks as tall as with the switch off, every name listed. Which of the two is measured here as well, in the faces as loaded: the room Order's line leaves beyond Order against the pick with its widest choice (a copy of it out of the layout; more than 1 px either way decides). Opened at 390 px, narrowed to 320 px and widened again, the same rule at each. None with the switch off, and none on a US list");
+      // the phone's picks: whether the pick "Limit" is shown (a box in the layout), the picks' height, the list's count and
+      // names; the room on Order's line beyond Order (the picks' inner right edge, less Order's right margin edge and the
+      // gap) against the pick with its widest choice and its margins (a copy of it out of the layout, each choice's word
+      // in turn): the slack, in px, the room left over
+      const PICKS = () => {
+        const row = [...document.querySelectorAll(".mp-picks")].find((e) => e.querySelector('select[aria-label="Order"]')), pk = document.getElementById("mp-lim-pick"), order = row?.querySelector('select[aria-label="Order"]')?.closest(".pick");
+        const r2 = (v) => (v == null ? null : Math.round(v * 100) / 100), r = row?.getBoundingClientRect(), q = pk?.getBoundingClientRect();
+        const shown = !!pk && getComputedStyle(pk).display !== "none" && q.width > 0;
+        let wide = null, room = null, need = null;
+        if (pk && row && order) {
+          const c = pk.cloneNode(true); c.removeAttribute("id"); c.style.cssText = "display:inline-flex;position:absolute;visibility:hidden;left:0;top:0"; row.appendChild(c);
+          wide = 0; for (const t of ["Any", "Up", "Down"]) { c.querySelector(".val").textContent = t; wide = Math.max(wide, c.getBoundingClientRect().width); } c.remove();
+          const rs = getComputedStyle(row), os = getComputedStyle(order), ps = getComputedStyle(pk);
+          room = r.right - parseFloat(rs.paddingRight) - parseFloat(rs.borderRightWidth) - (order.getBoundingClientRect().right + parseFloat(os.marginRight)) - (parseFloat(rs.columnGap) || 0);
+          need = wide + parseFloat(ps.marginLeft) + parseFloat(ps.marginRight);
+        }
+        const note = [...document.querySelectorAll(".mp-note.first")].map((e) => e.textContent).find((t) => / names$/.test(t)) ?? null, card = document.querySelector(".mp-note.first + .mp-card");
+        return { pick: !!pk, shown, val: pk?.querySelector(".val")?.textContent ?? null, rowH: r ? r2(r.height) : null, inRow: shown && !!r && q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && q.bottom <= r.bottom + 0.5,
+          wide: r2(wide), room: r2(room), slack: room == null ? null : r2(room - need), note, syms: card ? [...card.querySelectorAll(".mp-st")].map((e) => e.textContent.split(" · ")[0]) : [] };
+      };
+      // the rule for one read with the switch on against the same read with it off: shown only where the widest choice has
+      // room (more than 1 px short: never shown; more than 1 px over: shown), and either way the picks as tall as with it off
+      const RULE = (x, o, n) => !!x && !!o && x.pick && x.slack != null && !o.pick && x.rowH === o.rowH && (x.shown ? x.inRow && x.slack >= -1 : x.slack <= 1 && x.note === `${n} of ${n} names`);
+      const SAY = (x) => (x ? `${x.shown ? `shown ("${x.val}")` : "not shown"}, the picks ${x.rowH} px, the room ${x.room} px for a pick of ${x.wide} px with Down (slack ${x.slack}), "${x.note}"` : "–");
+      // [7g2]: the picks' letters forced wide, the rule injected once the page is drawn (as a face that comes late would)
+      const WIDE = ".mp-picks .pick,.mp-picks .pick *{letter-spacing:.6em!important}";
+      const shownAt = [], slacks = [];
+      for (const [what, opts, home, turn] of [["430x800", { ...devices["iPhone 13"], viewport: { width: 430, height: 800 } }, false, false], ["390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, true], ["320x640", P320, false, false], ["the Home Screen frame, 320x568", { ...devices["iPhone 13"], viewport: { width: 320, height: 568 } }, true, false]]) {
         const got = await Promise.all([true, false].map(async (sw) => {
-          const { ctx, p, errs } = await open(b, opts, { on: sw, feed: !sw, hash: "#equities/nk225" });
+          const { ctx, p, errs } = await open(b, opts, { on: sw, feed: !sw, home, hash: "#equities/nk225" });
           await p.waitForSelector(".mp-note.first", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);
-          const read = () => p.evaluate(() => { const pk = document.getElementById("mp-lim-pick"), row = [...document.querySelectorAll(".mp-picks")].find((e) => e.querySelector('select[aria-label="Order"]')), q = pk?.getBoundingClientRect(), r = row?.getBoundingClientRect();
-            const note = [...document.querySelectorAll(".mp-note.first")].map((e) => e.textContent).find((t) => / names$/.test(t)) ?? null, card = document.querySelector(".mp-note.first + .mp-card");
-            return { pick: !!pk, val: pk?.querySelector(".val")?.textContent ?? null, rowH: r ? Math.round(r.height * 100) / 100 : null, inRow: !!q && !!r && q.right <= r.right + 0.5 && q.bottom <= r.bottom + 0.5, note, syms: card ? [...card.querySelectorAll(".mp-st")].map((e) => e.textContent.split(" · ")[0]) : [] }; });
-          const all = await read(); let up = null, dn = null, any = null;
-          if (all.pick) { await p.selectOption("#mp-lim-pick select", "up"); await p.waitForTimeout(300); up = await read(); await p.selectOption("#mp-lim-pick select", "down"); await p.waitForTimeout(300); dn = await read(); await p.selectOption("#mp-lim-pick select", ""); await p.waitForTimeout(300); any = await read(); }
-          await ctx.close(); return { all, up, dn, any, errs };
+          const read = () => p.evaluate(PICKS);
+          const all = await read(); let up = null, dn = null, any = null, narrow = null, back = null, chose = null;
+          if (all.shown) { await p.selectOption("#mp-lim-pick select", "up"); await p.waitForTimeout(300); up = await read(); await p.selectOption("#mp-lim-pick select", "down"); await p.waitForTimeout(300); dn = await read(); await p.selectOption("#mp-lim-pick select", ""); await p.waitForTimeout(300); any = await read(); }
+          if (turn) { await p.setViewportSize({ width: 320, height: 640 }); await p.waitForTimeout(500); narrow = await read(); await p.setViewportSize(opts.viewport); await p.waitForTimeout(500); back = await read(); }
+          if (sw && (back ?? all).shown) { await p.selectOption("#mp-lim-pick select", "down"); await p.waitForTimeout(300); chose = await read(); }
+          await p.addStyleTag({ content: WIDE }); await p.waitForTimeout(600); const wide = await read();
+          await ctx.close(); return { all, up, dn, any, narrow, back, chose, wide, errs };
         }));
-        const [on, off] = got, n = /^(\d+) of (\d+) names$/.exec(on.all.note ?? "")?.[2];
-        ck(`${what}: the pick "Limit" with the switch on (${on.all.pick}, "${on.all.val}") on the picks' second line, the picks ${on.all.rowH} px tall (${off.all.rowH} with it off, no pick: ${!off.all.pick}); Up: "${on.up?.note}" (${on.up?.syms.join(", ")}), the picks ${on.up?.rowH} px; Down: "${on.dn?.note}"; Any: "${on.any?.note}"`,
-          on.all.pick && on.all.val === "Any" && on.all.inRow && !off.all.pick && on.all.rowH === off.all.rowH && !!n && on.up?.note === `1 of ${n} names` && j(on.up.syms) === j(["7203.T"]) && on.up.rowH === off.all.rowH && on.dn?.note === `0 of ${n} names` && on.any?.note === `${n} of ${n} names` && on.any.rowH === off.all.rowH, { on, off: off.all });
+        const [on, off] = got, n = /^(\d+) of (\d+) names$/.exec(off.all.note ?? "")?.[2];
+        if (on.all.shown) shownAt.push(what); slacks.push(`${what} ${on.all.slack}`);
+        ck(`${what}: the pick "Limit" with the switch on ${SAY(on.all)}; with it off the picks ${off.all.rowH} px, no pick (${!off.all.pick})`, !!n && RULE(on.all, off.all, n) && (!on.all.shown || on.all.val === "Any"), { on: on.all, off: off.all });
+        if (on.all.shown) ck(`${what}: Up: "${on.up?.note}" (${on.up?.syms.join(", ")}), the picks ${on.up?.rowH} px; Down: "${on.dn?.note}", the picks ${on.dn?.rowH} px; Any: "${on.any?.note}", the picks ${on.any?.rowH} px (${off.all.rowH} with the switch off)`,
+          on.up?.note === `1 of ${n} names` && j(on.up.syms) === j(["7203.T"]) && on.up.shown && on.up.rowH === off.all.rowH && on.dn?.note === `0 of ${n} names` && on.dn.shown && on.dn.inRow && on.dn.rowH === off.all.rowH && on.any?.note === `${n} of ${n} names` && on.any.shown && on.any.rowH === off.all.rowH, { up: on.up, dn: on.dn, any: on.any, off: off.all });
+        if (on.narrow) ck(`${what}: narrowed to 320x640: ${SAY(on.narrow)} (${off.narrow?.rowH} with the switch off); widened again: ${SAY(on.back)} (${off.back?.rowH} off), as when opened (${on.all.shown ? "shown" : "not shown"})`,
+          RULE(on.narrow, off.narrow, n) && RULE(on.back, off.back, n) && on.back.shown === on.all.shown, { narrow: on.narrow, back: on.back, off: [off.narrow, off.back] });
+        ck(`${what}: [7g2] the picks' letters forced wide once the page is drawn${on.chose ? ` (Down chosen first: "${on.chose.note}")` : ""}: the pick ${SAY(on.wide)}; with the switch off the picks ${off.wide.rowH} px in the same letters: it is not shown, no taller, and filters nothing`,
+          !!on.wide && !on.wide.shown && on.wide.pick && on.wide.slack != null && on.wide.slack < -1 && on.wide.rowH === off.wide.rowH && on.wide.note === `${n} of ${n} names` && (!on.chose || on.chose.note === `0 of ${n} names`), { wide: on.wide, chose: on.chose, off: off.wide });
         ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
       }
+      console.log(`  (the pick "Limit" shown at: ${shownAt.join("; ") || "none"}; the slack with Down, px: ${slacks.join("; ")})`);
       {
         const { ctx, p, errs } = await open(b, { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, { hash: "#equities/spx" });
         await p.waitForSelector(".mp-note.first", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);

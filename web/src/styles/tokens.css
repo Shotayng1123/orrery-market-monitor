@@ -2276,6 +2276,11 @@ table.mvT td.nm.lim1>.wl1.no,.drawer table.secT td.lim1>.wl1.no{visibility:hidde
 /* SCREENER's filter chips "at limit up" and "at limit down": out of the layout where they would take its line onto one
    more (components/LimitChip.tsx useFitsLine) */
 .searchrow.lim-no>.lim-f{display:none}
+/* the phone SCREENER's pick "Limit" (L-4 fix 3): out of the layout where it would take the picks onto one more line
+   with any of its choices; measured as wide as with its widest (`lim-wide` while it is measured: every choice's words,
+   `data-wide`, in a line of no height under the value's own, unseen) */
+.mp-picks.lim-no>#mp-lim-pick{display:none}
+.lim-wide .val[data-wide]::after{content:attr(data-wide);display:block;height:0;overflow:hidden;visibility:hidden;white-space:pre}
 /* SCREENER's Last cell: just before the price, from a mark of no width there */
 .lim-at{position:relative}
 .lim-at>.badge.lim{position:absolute;right:4px;top:50%;transform:translateY(-50%);margin:0}
