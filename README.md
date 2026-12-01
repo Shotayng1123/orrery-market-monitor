@@ -913,39 +913,30 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   nothing prunes it; `pf_selftest` ok with figures held, one table and two functions more than before; A9's
   counterfactual: another account's look and order, within ten minutes and with a source that restates, change none
   of an account's answers; the routes' answers equal on a database with the file and on one without it; the same as a
-  role that may make roles and as one that may not); and
+  role that may make roles and as one that may not);
   the ceiling held at the moment of placing (`pf-order-within.test.cjs`, P-2.5 F3: the migration applied after the
   session figures', twice, one statement, one function added and none changed; only the server's role may call it; an
   order checked against a figure that is not the book's working orders in the name is not placed; two buys of 6% sent
   together through the server's routes give one order and one refusal in A5's sentence, where placed without the
-  function both pass; `pf_selftest` ok; the same as a role that may make roles and as one that may not);
-  its fills (`pf-fills.test.cjs`, P-2.5 S1: the migration applied after the one-minute bars', twice, one statement,
-  adding to what was there and changing none of it; a fill booked once by its portfolio, order, bar time and
-  sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's size, with
-  the events "partly filled" and "filled"; an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's
-  owner, and what the walls do not stop measured too: the owner who disables the guard removes rows; only a run of
-  the engine books, by the book's id, and a book that is not there is refused; another account reads none, and the
-  keys refuse a fill for another account's portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars' prune removes no fill;
-  `pf_selftest` ok with fills held, one table and three functions more than before; the routes' answers equal on a
-  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
-  the fill engine's door (`pf-engine.test.cjs`, P-2.5 S2: the migration applied after the fills', twice, one
-  statement, adding a table, five functions, the wake, the wake's address and its setter, and the engine's policies
-  and changing nothing of before; the role the policies bind sees no row of any account with no setting, and
-  `pf_selftest` run after the engine's functions in one transaction sees none through the policies alone; the engine's
-  setting set by hand as the server's role opens every account's rows to `pf_selftest`, which then says not ok, while
-  an account's function still hands back only its own; a run is one the database woke: no API role may call the wake,
-  the wake posts its token only to the address its owner set, never to a URL the server's role rewrote through the
-  schedules' installer, and as the server's role each engine function with no token, one no wake made, an earlier
-  wake's, a stale one, a spent one, a run's whose claim the next run took, or one after the run's end refuses in the
-  same words, writes no row and hands back no book; the file stops whole, leaving nothing of it, where anon,
-  authenticated, the server's role or PUBLIC may read pg_net's queue; the work handed back holds two accounts' open
-  books, each by its id with no account and no "@" in it, and no
-  closed one's, and a cancelled order with shares unfilled until 8 days after its cancel; a second hold of an order
-  adds nothing; a claim held by one run refuses a second inside four minutes, and one
-  not marked for longer is taken; `pf_engine_last` hands back when and whether ok and nothing else; anon and
-  authenticated reach none of it, the server's own role no row but through the functions; `pf_selftest` ok, one table
-  and five functions more than before; the routes' answers equal on a database with the file and on one without it;
-  the same as a role that may make roles and as one that may not).
+  function both pass; `pf_selftest` ok; the same as a role that may make roles and as one that may not); and
+  its fills (`pf-fills.test.cjs`, P-2.5 S1 and the engine hold: the migration applied after the one-minute bars',
+  twice, one statement, adding to what was there and changing none of it; on that file alone a session of the
+  server's role that makes a temporary `pf_engine_beat` holding its run's hash and sets the book's account books a
+  fill and its event, and after `20261201000002_pf_fill_book_held.sql` (applied twice) the server's role may not call
+  `pf_fill_book`, that session is refused and nothing is written, while `pf_fill_list` and `pf_fill_sums` stay its;
+  the held file makes, replaces and removes nothing and leaves `pf_selftest`'s counts as they were, and applies too for
+  a role that may act as the functions' owner without holding its rights, where a bare revoke is refused;
+  booked as the database's owner with the engine's claim stood in, a fill booked once by its portfolio, order, bar
+  time and sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's
+  size, with the events "partly filled" and "filled", and a book that is not there refused; an UPDATE, DELETE or
+  TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who
+  disables the guard removes rows; another account reads none, and the keys refuse a fill for another account's
+  portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars'
+  prune removes no fill; `pf_selftest` ok with fills held, one table and three functions more than before; the routes'
+  answers equal on a database with the file and on one without it; the same as a role that may make roles and as one
+  that may not). The fill engine's own file and its check are held out of the repository: the file stopped at the
+  deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of
+  the API can book a fill.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
