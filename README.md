@@ -702,7 +702,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   lower limit says LIMIT DOWN 5,000, the upper side and a base with tenths, no limit for each reason the rule gives none,
   the limit kept for the session; and the scans and the push of `_shared/alerts.ts` and `_shared/push.ts` run in a
   stand-in world, two devices over a US close and a Tokyo morning: with the server's switch off the notifications, the
-  push's queries and the alerts' rows, `upd` included, are main's in the same world, byte for byte (main 6baee9d's
+  push's queries and the alerts' rows (without the new columns), `upd` included, are main's in the same world, byte for byte (main 6baee9d's
   server; for the two worlds of L5m-E1, main df30888's, the same server files): also with the server deployed in the
   Tokyo session (main's server to 10:41 JST, this one from 13:10) and with the holiday rows unreadable at the first
   print at the limit, since a limit found while the figure and the words stand is stored alone; on, exactly one
