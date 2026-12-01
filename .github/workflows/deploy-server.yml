@@ -136,18 +136,6 @@ jobs:
         working-directory: sim/sql
         run: env -i PATH="$PATH" HOME="$HOME" bash -c 'npm ci --ignore-scripts && npm test'
 
-      # Who may read pg_net's queue, in check mode only (C/engine-a1.md §3.0; PM A's R-2 and R-6, 1 Dec 2026). pg_net
-      # keeps each request, its headers with it (the cron secret every minute, the Morning Note's GitHub token), in
-      # net.http_request_queue until it is sent, and the deploy of 1 Dec found that one of anon, authenticated and
-      # service_role may read it, not which. Read only, through this job's own database login, by psql: at the pooler
-      # the link names with sslmode verify-full, then require, then at the database's own address the same two ways.
-      # It prints fixed words, booleans, counts and role and schema names, never a value, and it fails nothing (a
-      # warning at most). Removed, or kept as a check-mode step, as PM A rules on its result.
-      - name: Who may read pg_net's queue (a read-only probe)
-        if: steps.keys.outputs.ready == 'true' && env.MODE == 'check'
-        continue-on-error: true
-        run: bash jobs/tools/queue_probe.sh
-
       # --yes: version 3 of the CLI makes a change to a hosted project (database, secrets, functions) only when it is
       # said in so many words; nobody is here to be asked. The first deploy (18 Nov 2026) applied the database
       # changes and then stopped at the next step, which had no --yes.
