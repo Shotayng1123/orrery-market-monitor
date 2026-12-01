@@ -711,67 +711,46 @@ tables, and the orders' two.
   holds a privilege on the table, the server's own included, and the only door is `pf_fill_book` (books a
   portfolio's fills, each whole lots of its order, on a bar after the order's acceptance minute and not after its
   cancel, never more in all than the order's size; for each order it adds fills to, one event, "partly filled" or
-  "filled"; it is the engine's: it takes the engine's run and the book's id, finds the account from the book, and
-  books only for a run that holds a fresh claim, as the engine's door below says; until that file is applied it
-  books nothing), `pf_fill_list` (one order's fills and its events with their detail) and `pf_fill_sums` (each order's
-  shares filled with its first and last bar; by name the shares filled by side, their signed sum, and the open
-  orders' unfilled shares by side, the working apart from the held), which the server's role may call and nobody
-  else, each naming the account in every statement. `_shared/pfstore.ts` is the one file that names them, and nothing
-  calls them yet. `pf_selftest` counts them without a change: one table and three functions more than before the file,
-  with a policy on each table where the second wall is in force. With every file before it applied in order, the
-  session figures' and the ceiling's of 30 Nov among them, that is **12 tables, 29 functions** after this file (12
-  policies where the second wall is in force). `sim/sql/pf-fills.test.cjs` applies the five files on PGlite three ways.
-- **The fill engine's door** (`20261201000002_pf_engine.sql`, P-2.5 S2, written 30 Nov 2026). The plan has the fills
-  job run as the server's role across all portfolios (l.1371–1372). Every other function of the store answers for the
-  account it is handed; the engine reads every open book's working orders at once through a read policy of its own on
-  `pf_portfolios`, `pf_settings`, `pf_order_log`, `pf_order_events` and `pf_fill_log`, which lets a row through to the
-  role the policies bind only where the engine's setting (`monitor.engine`) is on, as the bars' tables do with theirs.
-  The engine's functions set it and put back what they found before they return, so `pf_selftest` run after one in the
-  same transaction still sees no row through the policies alone. No request through the API sets it (no function the
-  API may call sets it but the engine's six: the five below and `pf_fill_book`), but a session that runs its own SQL on the database can, as the
-  server's role on a direct connection: then every function of the store that runs as the policies' role reads every
-  account's rows through the engine's policy; `pf_selftest` counts them and says not ok, and the account's functions,
-  which name the account in every statement, still hand back only that account's rows. It writes no fill and no event
-  through that policy: booking (`pf_fill_book`) and holding find the book's account from its id and then name it.
-  A run of the engine is one the database woke (PM A's ruling A12, (a2)), because the server's key is held by GitHub
-  runners too: `monitor_pf_wake()`, which no API role may call (the server's own included; W2's schedule is to call it
-  from pg_cron), makes a token, keeps only its sha256 in `pf_engine_beat`, and posts to `daily?job=pf_fills` with the
-  cron secret, as `monitor_call` does, and the token in the header `x-pf-run`. The wake posts only to the address its
-  owner set by hand with `monitor_pf_wake_to(url)` (an `https://<host>/functions/v1` address, kept in
-  `monitor_pf_wake_address`), never to the schedules' `functions_url`, which the server's role may rewrite through
-  `monitor_install_cron`; no API role may call `monitor_pf_wake_to` or holds anything on that table, and without an
-  address the wake fails and posts nothing (run it from the SQL editor,
-  `select monitor_pf_wake_to('https://<ref>.supabase.co/functions/v1');`, before W2's schedule calls the wake).
-  `pf_engine_claim` takes the job only with a token whose hash is the last wake's, under four minutes old and not yet
-  spent, and spends it; `pf_fill_work`, `pf_order_hold`, `pf_engine_mark` and `pf_fill_book` answer only for a run
-  that holds a fresh claim. Without one (no token, another's, a stale or spent one, or one after the run's end) each
-  refuses in the same words, writes no row and hands back no book; `_shared/pfstore.ts` makes no call at all without a
-  token. pg_net keeps a request's headers in `net.http_request_queue` until it is sent, so the file first checks that
-  anon, authenticated and the server's role hold no SELECT on that table or any of its columns, and stops whole if one
-  does, or if pg_net's schema is there without that table. Whether the server's role can read that table on the hosted
-  database has not been measured here (no local pg_net); the file's own check stands for it at the deploy.
-  `pf_engine_beat` holds one row per job: when its last run ended and whether ok, the hash of the last wake's token
-  until a claim spends it, the hash of the claim of the run that holds the job, and per name the mark of the bars
-  worked; no account, no portfolio, no order and no token. The door is five functions, which the server's role may
-  call and nobody else:
-  `pf_fill_work` (every open book's working orders, and its cancelled ones with shares unfilled until 8 days after
-  the cancel, so that a bar from before the cancel that is stored late still fills (PM A's A13: the window read's
-  reach of 7 days and one more), as accepted, with their shares filled and held reason; each book by its id, never by
-  its account, with its capital and its rows of the settings PM A's A5 blocks read; and its fills since a moment in
-  the names it works; a closed or stopped book gives nothing), `pf_order_hold` (one "held" event an order, by the
-  engine, with its reason; an order held already gets no second one), `pf_engine_claim` (takes the job for the run
-  the last wake made and hands back the marks; a claim another run took or marked less than four minutes ago refuses
-  it), `pf_engine_mark` (moves the marks forward for the run that holds a fresh claim, never back; with ok given, ends
-  the run) and `pf_engine_last` (when the job last ended and whether ok, nothing else; it takes no token).
-  `_shared/pfstore.ts` is the one file that names them; of the five only `pf_engine_last` is ever to be reached from
-  an account's route (from the routes' next step), and nothing calls any of them yet. `pf_selftest` counts them
-  without a change: one table and five functions more than before the file (the wake is not among them: it counts
-  the functions named `pf_…`), and where the second wall is in force six policies more (one on the new table and the engine's on five of the books'
-  tables), with a policy on each table; deploy-server's last step says a policy on every table it counts ("a policy on
-  n of n tables"). With every file before it applied in order, that is **13 tables, 34 functions** after this file,
-  with a policy on each of the 13 tables and 18 policies in all where the second wall is in force, and the walls step
-  then says "all 34 functions run as the role the policies bind (a policy on 13 of 13 tables)".
-  `sim/sql/pf-engine.test.cjs` applies the six files on PGlite three ways.
+  "filled"; it is the engine's: it takes the engine's run and the book's id and books only where the table
+  `pf_engine_beat` holds a fresh claim of that run; it finds the book's account from the book only where it can read
+  the book: where the second wall is in force, only where the session has set that account itself, since the engine's
+  read policy was to come with the engine's file; no role of the API may call it since the next file),
+  `pf_fill_list` (one order's fills and its events with their detail) and `pf_fill_sums` (each order's shares filled
+  with its first and last bar; by name the shares filled by side, their signed sum, and the open orders' unfilled
+  shares by side, the working apart from the held); the server's role may call these two and nobody else, and each of
+  the three names the account in every statement once it has it. `_shared/pfstore.ts` is the one file that names the
+  two reads, and nothing calls them yet; no file of the server, the jobs or the workflows names `pf_fill_book`.
+  `pf_selftest` counts them without a change: one table and three functions more than before the file, with a policy
+  on each table where the second wall is in force. With every file before it applied in order, the session figures'
+  and the ceiling's of 30 Nov among them, that is **12 tables, 29 functions** after this file (12 policies where the
+  second wall is in force). `sim/sql/pf-fills.test.cjs` applies the five files and the next one on PGlite three ways.
+- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`, the engine-hold slice, written 1 Dec 2026).
+  The fill engine's own file (`20261201000002_pf_engine.sql`, P-2.5 S2), which was to make `pf_engine_beat`, the
+  database's wake of a run and the engine's five functions, stopped at the deploy of 1 Dec 2026 (deploy-server run
+  46543552484) on its own guard ("pf_engine: an API role may read net.http_request_queue, where the run's token would
+  wait; nothing of this file is applied"), after the fills' file had been applied. It was never applied, so its version
+  is free and this file takes it; the engine's file is out of the repository, with its SQL check and the server's
+  store file's engine part, so that deploys apply again, and the engine returns as a slice of its own, in a file after
+  this one, built as PM A's ruling A12 (a1) says where the queue can be read. Until then `pf_engine_beat` names no
+  table of the database, and `pf_fill_book`, whose search path is `public, pg_temp`, read it from the caller's
+  temporary tables: a session of the server's role that ran its own SQL, made a temporary `pf_engine_beat` holding its
+  run's hash and set the book's account booked a fill and its "partly filled" event (measured on a local Postgres 16
+  set up as the hosted database's kind, and by `sim/sql/pf-fills.test.cjs`). The fills' file's head says that until
+  the engine's file is applied `pf_fill_book` books nothing; that sentence of an applied file is wrong, and the file
+  cannot be changed. This file takes the server's role's EXECUTE on `pf_fill_book`, as the function's owner (where the
+  second wall is in force, `monitor_account`, so that an applier that may act as that role without holding its rights
+  is not refused), so no role of the API may call it (that session is then refused, "permission denied for function
+  pf_fill_book", and nothing is written), and it stops whole if a role of the API can still call it. Nothing calls
+  `pf_fill_book`; `pf_fill_list` and `pf_fill_sums` stay the server's role's. It makes, replaces and removes no
+  function, table, column, row or policy, so `pf_selftest`'s counts after it are the fills' file's, and the walls step
+  says "a policy on n of n tables" as before. After this file the database has the fills' table and no role of the
+  API can book a fill into it until the engine returns; the SQL check holds that. Measured on that local Postgres 16
+  with every file up to the fills' file applied as the hosted database's kind of role (deployer: may make roles, no
+  superuser), then this file twice: `pf_selftest` ok, **12 tables, 12 policies, 29 functions** before it and after it.
+  Not checked: whether any way into the hosted project gives a session that runs its own SQL as the server's role.
+  `sim/sql/pf-fills.test.cjs` applies it after the fills' file, twice, as the hosted database's kind of role, as the
+  store's fallback and as a role that may act as `monitor_account` without holding its rights, and checks the
+  booking's rules as the database's owner, who is no role of the API, with the engine's claim stood in the same way.
 
 The welcome email still says "the six tabs": it is to say seven in the pull request that turns the switches.
 
