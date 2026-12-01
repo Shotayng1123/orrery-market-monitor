@@ -17,6 +17,8 @@
 //   om_mock_now = "now"               the machine's clock, with the market rows following the session table all the
 //                                     same: what the live Monitor would show at this hour (without the key the rows
 //                                     keep fixed states, which at most hours contradict the lines beside them)
+//   om_mock_ndx = "1"                 MARKETS' table also has the Nasdaq 100's row (^NDX), as the live table does: its link
+//                                     opens #asset/%5ENDX, or #equities/ndx where that page is shown (lib/indices.ts)
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
 import { mockNameSet, mockStock } from "./mockStock";
@@ -49,6 +51,12 @@ const MASTER: Array<Pick<TableRow, "symbol" | "name" | "cls" | "group" | "market
   // The S&P 500's future: in the table as on the live Monitor, where it is a driver on the S&P 500's EQUITIES page and
   // its own page follows CME's hours. Kept off the stand-in MARKETS (no row there, no tile), which the checks count.
   { symbol: "ES=F", name: "S&P 500 E-mini", cls: "Futures", group: "equity", market: "CME", currency: "USD", decimals: 2, order: 19, base: 7391.5, vol: 0.01, marketTab: false, chart: false },
+  // NASDAQ 100's EQUITIES page (IDX-1a-3) draws the index and its drivers from the table: ^NDX and ^VXN, as the live table
+  // carries them (…000018_market_universe.sql). Kept off the stand-in MARKETS as ES=F is, but for ^NDX's row with
+  // `om_mock_ndx` (below), so that the rows the other checks count stay. ^NDX's walk keeps the step of the symbol's
+  // page before it had a row (the fallback's, MASTER[0]'s 0.013), so its realised volatility is the same
+  { symbol: "^NDX", name: "Nasdaq 100", cls: "Equities", group: "equity", market: "NYSE", currency: "USD", decimals: 2, order: 42, base: 25412, vol: 0.013, marketTab: false, chart: false },
+  { symbol: "^VXN", name: "VXN (Nasdaq 100 volatility)", cls: "Volatility", group: "equity", market: "NYSE", currency: "USD", decimals: 2, order: 58, base: 27.4, vol: 0.06, marketTab: false, chart: false },
   { symbol: "USDJPY=X", name: "USD/JPY", cls: "Currency", group: "fx", market: "FX", currency: "JPY", decimals: 3, order: 21, base: 158.4, vol: 0.005 },
   { symbol: "EURUSD=X", name: "EUR/USD", cls: "Currency", group: "fx", market: "FX", currency: "USD", decimals: 4, order: 22, base: 1.1143, vol: 0.004 },
   { symbol: "DX-Y.NYB", name: "US Dollar Index (DXY)", cls: "Currency", group: "fx", market: "NYSE", currency: "USD", decimals: 3, order: 29, base: 102.28, vol: 0.004 },
@@ -318,8 +326,9 @@ function limSeries(symbol: string, range: string, pts: Array<{ t: number; v: num
   return pts.map((p, i) => ({ ...p, v: i === pts.length - 1 ? x.price : p.v * k }));
 }
 
+const ndxOnMarkets = (): boolean => { try { return localStorage.getItem("om_mock_ndx") === "1"; } catch { return false; } };
 export function mockTable(): { rows: TableRow[]; asOf: string } {
-  const atClock = clockSet(), now = Date.now();
+  const atClock = clockSet(), now = Date.now(), ndxRow = ndxOnMarkets();
   const rows: TableRow[] = MASTER.map((m) => {
     const s = dailySeries(m.symbol, 800), L = s.length - 1;
     const last = m.base;
@@ -358,7 +367,7 @@ export function mockTable(): { rows: TableRow[]; asOf: string } {
     // as the server's table (table.ts): a print's own time; an official yield, which has no quote, stamped with the
     // date it was published for at midnight UTC ("<date>T00:00:00Z": a date, no time of day; the reviewer's R2B-01)
     const lastAt = pr ? pr.lastAt : source === "yahoo" ? new Date().toISOString() : `${iso(L)}T00:00:00Z`;
-    return { ...m, proxyFor: m.proxyFor, last, lastAt, source, live: pr ? pr.live : source === "yahoo" && (m.market === "FX" || m.market === "CME"), closes, closeDates, pct,
+    return { ...m, ...(ndxRow && m.symbol === "^NDX" ? { marketTab: true } : {}), proxyFor: m.proxyFor, last, lastAt, source, live: pr ? pr.live : source === "yahoo" && (m.market === "FX" || m.market === "CME"), closes, closeDates, pct,
       z1m: sd > 0 ? (last - mu) / sd : null, pos52: hi > lo ? ((last - lo) / (hi - lo)) * 100 : null, vs200: rate ? last - m200 : (last / m200 - 1) * 100,
       z1d, sd1d: sdz, zFrom, zTo, zN: 63, ls,
       contract: fut?.contract ?? null, roll: roll ? { d: roll.d, from: roll.from, to: roll.to, step: roll.step } : null };

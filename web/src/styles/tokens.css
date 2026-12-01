@@ -2290,3 +2290,15 @@ table.mvT td.nm.lim1>.wl1.no,.drawer table.secT td.lim1>.wl1.no{visibility:hidde
    where they are */
 .mp-pxv{position:relative}
 .mp-pxv>.mp-lim{position:absolute;right:0;top:calc(100% + 1px);width:0;height:0}
+
+/* IDX-1a-3 (components/IndexLink.tsx): KEY DATA · EVENTS · NEWS after the symbol in an EQUITIES page's index head, and
+   "‹N› of ‹M› ‹list› priced" on the strip and in the phone SCREENER's count line, each left out (`ix-no`, live's form:
+   the symbol alone, no count) where it would cost its line height or cut a word. The link is a box of its own so that
+   a change of its width is seen; on a phone its tap area is 44 px tall and moves nothing */
+.ix-kd{display:contents}
+.ix-kd>.ix-a{display:inline-block}
+.ix-kd:not(.ix-no)>.ix-plain,.ix-kd.ix-no>.ix-a,.ix-cnt.ix-no{display:none}
+.mp-sec h2 .ix-a{position:relative}
+.mp-sec h2 .ix-a::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;margin-top:-22px}
+#grid>.c12:not(.panel)>.ix-cnt{color:var(--mut);font-size:10.5px;white-space:nowrap;margin:0 0 6px}
+body.term #grid>.c12:not(.panel)>.ix-cnt{font-size:9.5px;margin:0}
