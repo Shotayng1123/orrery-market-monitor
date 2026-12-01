@@ -4,8 +4,9 @@
 // while that print is at its daily limit, the stock page `limits` for a placed name every day. The page draws the stock
 // page's `lim`, as the chip in its head, with its base's session from `limits`, and works out nothing of its own but the
 // words, and "since" from the page's own one-minute bars. KEY DATA's line of the day's limits and WATCHLIST's chip went
-// back to the live site's form after a second B each (BRIEF rule 16; check/L3/reverify.md R-1 and R-2) and return as
-// slices of their own (L-3b, L-3c); so did the chip in the classic phone layout (check/L3/verify-ship2.md S2-1 and S2-2):
+// back to the live site's form after a second B each (BRIEF rule 16; check/L3/reverify.md R-1 and R-2) and returned as
+// slices of their own (L-3b; L-3c: WATCHLIST's rows draw their `lim`, components/LimitChip.tsx RowLimit, the base's
+// session from the page's calendar, limBaseDay); so did the chip in the classic phone layout (check/L3/verify-ship2.md S2-1 and S2-2):
 // the stock page draws it on a computer and in the phone layout, the Home Screen frame included. KEY DATA's line is back
 // since L-3b (30 Nov 2026), behind the same switch, on every layout (limitsLine, components/LimitChip.tsx LimitsLabel),
 // with the limits of the print's session, its day named where it is not today in Tokyo (limitsSession).
@@ -19,9 +20,10 @@
 // it on for everyone, once the PMs have accepted it, a five-lens review has read what it shows and the owner has said
 // yes (slice L-S): LIMIT_CHIP_FOR_EVERYONE = true.
 import { usePreviewAccount } from "./paper";
-import { EQUAL_YEN, LIMIT_SOURCE, tseDay, type LimitWhy } from "./rules/pricelimit";
+import { EQUAL_YEN, LIMIT_SOURCE, prevSession, tseDay, type LimitWhy } from "./rules/pricelimit";
 import { fmtNum, stockDecimals } from "./fmt";
 import { PERSONAL_USE_TEXT } from "./labels";
+import { haveHolidays, holidaysNow } from "./sessions";
 import { fmtDayMon, fmtStamp, fmtWhen } from "./time";
 
 export const LIMIT_CHIP_FOR_EVERYONE = false;
@@ -71,6 +73,15 @@ export function limSince(points: ReadonlyArray<{ t: number; v: number }> | null 
   let k = bars.length - 1;
   while (k > 0 && Math.abs(bars[k - 1].v - lim.price) < EQUAL_YEN) k--;
   return bothZones(new Date(bars[k].t * 1000).toISOString());
+}
+/** The session whose close a list row's `lim` rests on (WATCHLIST, slice L-3c), for its card's base: a row's `lim` carries
+ *  no day of its own, as the stock page's `limits` does, and the rule gives a chip on no base but the close of the TSE's
+ *  session before the print's (pricelimit.ts: no-base otherwise), so that is the day: by the holidays the page holds (the
+ *  server's rows of sessions_cal, through the health answer); null until they have come, and the card then names it as
+ *  the session before the print's day (PM A's F1-1 of L-3). */
+export function limBaseDay(lim: Lim): string | null {
+  const hol = holidaysNow().TSE;
+  return haveHolidays() && hol ? prevSession(tseDay(lim.at), hol) || null : null;
 }
 /** The chip's card, part by part (C/limit-chip-plan.md §1, in the designer's order): what it is, in Japanese too; the
  *  print and its time in both zones; "since" where the stock page's bars give it; the day's limits from their base and its

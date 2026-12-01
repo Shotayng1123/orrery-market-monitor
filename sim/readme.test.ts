@@ -411,6 +411,40 @@ console.log("\n[AZ] L-3b (30 Nov 2026): what the README says KEY DATA's Daily li
     figures && views && oneMore, { range: range?.slice(1, 4), said, head, firstBoth, firstInst, oneMore, para: para.slice(0, 160) });
 }
 
+console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIST's LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // The chip came back to WATCHLIST in slice L-3c after R-2 of L-3 (a row a line taller at 1,280 x 720, text L and XL).
+  // Where it shows depends on the room a row leaves it, a measurement of a browser: the README names the sizes where
+  // e2e/limit-chip.cjs [6] requires it to show (its `shownAt`), the sizes where it does not, and the room measured there
+  // as installed (the engineer's m3 of L-3c: 19.2 px left on the symbol's line for a chip of 84.1 at 1,280 x 720 with text
+  // XL; 14.5 for 73.1 with text L, where GitHub's letter placement puts the name on two lines and the chip shows). The
+  // code: RowLimit's three forms, the one-screen layout's line the only place where the name gives way, the classic phone
+  // layout without it; Help says the same, and no longer that the chip is nowhere on WATCHLIST.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), wl = readText(new URL("../web/src/views/Watchlist.tsx", import.meta.url), "utf8"), wlp = readText(new URL("../web/src/views/WatchlistPhone.tsx", import.meta.url), "utf8");
+  const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8"), help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const shownAt = (/const shownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **WATCHLIST** (since L-3c"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const want = "In the local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720 with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name already takes two lines there, and the chip shows on the second).";
+  const sizes = JSON.stringify(shownAt) === JSON.stringify(["1440x900", "1280x720", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540"]);
+  const forms = /form: "after" \| "line" \| "phone"/.test(chip) && /form="line"/.test(wl) && /form="after"/.test(wl) && /form="phone"/.test(wlp) && /useLimitChip\(\) && !usePhone\(\)/.test(wl);
+  const ellipsis = /\.wl1>\.lnk\{[^}]*text-overflow:ellipsis/.test(css) && !/\.wl-at[^{]*\{[^}]*ellipsis/.test(css) && /table\.wlT td\.nm\.lim1>\.wl1\{/.test(css);
+  const words = para.includes(want) && para.includes("the name never gives way there") && para.includes("the name giving way with an ellipsis as in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026)") && para.includes("The classic phone layout draws none.") && para.includes("measured in at 390 and 320 px wide, in a browser's tab and in the frame");
+  const helpOk = help.includes("On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis") && help.includes("The classic layout on a phone shows no chip.") && !/not yet in the one-screen one/.test(help);
+  ck(`L-3c: the README's WATCHLIST paragraph names where the page check requires the chip (${shownAt.join("; ")}) and where it has no room, as measured, says the name gives way in the one-screen layout only and the classic phone layout draws none (${words}); the code has RowLimit's three forms (${forms}) and the ellipsis on the one-screen line alone (${ellipsis}); Help says the same (${helpOk})`,
+    sizes && words && forms && ellipsis && helpOk, { shownAt, words, forms, ellipsis, helpOk, para: para.slice(0, 200) });
+  // The page verifier's L3c-B1 and its words finding: under the price the phone's line leaves the chip 21.3 px, short of
+  // the 44 a phone's tap needs, so the chip there takes no tap of its own (a tap on it opens the stock page, whose chip
+  // has the card); and its short form is ▲ LIMIT or ▼ LIMIT by its side, never ▲ LIMIT alone. The README, Help, the
+  // suite's description of itself, RowLimit and the style sheet say and do the same.
+  const rowAt = chip.indexOf("export function RowLimit"), row = rowAt < 0 ? "" : chip.slice(rowAt);
+  const noTap = row !== "" && !/\btap=/.test(row) && !/\.mp-lim>\.badge\.lim\.tap/.test(css);
+  const phoneWords = para.includes("the short form, ▲ LIMIT or ▼ LIMIT, stands under the price") && para.includes("It takes no tap of its own") && !/a tap on it opens its card/.test(para)
+    && flat.includes("the short form under the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head with the chip")
+    && help.includes("as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card") && !/as ▲ LIMIT\./.test(help) && !/tap it on a phone\)/.test(help);
+  ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
+}
+
 console.log("\n[BG] P-2.5 S1 (30 Nov 2026) and the engine hold (1 Dec 2026): what the READMEs say of where fills are kept, of who may book them, and of the engine's file held out, held to the migrations and to the SQL check that measures them");
 {
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
