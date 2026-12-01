@@ -177,14 +177,14 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,502 checks in 64 suites on 30 Nov 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248)): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,575 checks in 65 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
   booked close by that session's date otherwise, on a computer, a phone and in the Home Screen frame; the window, or the day of a figure that is not today's, under every phone change; σ never shown as Σ; headed tables; an older server's answer still read), one
   format (`one-format`: USD/JPY with the same decimals in nine places on both layouts, a yield's level in "%", no
   "11/19", "16-Nov-26", "2026-11-19" or "−0.0" on any screen or tooltip, the glossary's words alike on both layouts), the
-  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2` and `limit-chip-3`, since L-3: at a set clock where the stand-in 7203.T trades
+  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3` and `limit-chip-4`, since L-3: at a set clock where the stand-in 7203.T trades
   at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and in the
   phone layout on two phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base
   with its close's date, the source and the delay, its box a badge's within 0.1 px, the head and the chart no taller and
@@ -214,9 +214,14 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   screen (`limit-chip-3`: the phone layout at 320, 375, 390 and 430 px, the Home Screen frame at 390 x 844 and
   320 x 568, the classic layout at 390 and 320 px) JPX's credit on the line, nothing of the table outside its card or
   the screen for a five-digit base and a reason, every other value where it is, and a tap that opens the line and its
-  reason whole; NVDA and 1306.T without it; with the switch on, WATCHLIST as with it off, though a row carries `lim`,
-  at 1,440 x 900 and 1,280 x 720, scrolling (at S, L and XL too) and one-screen, on two phones and in the classic
-  layout; the switch off as on the live site, and Help's paragraph with it on), the
+  reason whole; NVDA and 1306.T without it; WATCHLIST's chip (`limit-chip-4`, since L-3c): on a computer at 1,440 x 900
+  and 1,280 x 720 at every text size, at 1,179 x 540 and in the one-screen layout, every row's box, every cell's and every
+  figure's place as with the switch off on the same answers within 0.05 px and every word the same, the chip after the
+  symbol and inside its cell where it shows, the one-screen line with the name cut and the symbol whole, nothing of
+  it seen where it does not fit; in the phone layout and the Home Screen frame at 390 and 320 px the short form under
+  the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head
+  with the chip, the classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
+  the limit; NVDA and 1306.T never; the switch off as on the live site, and Help's paragraph with it on), the
   stock page (chart marks, performance, statements; its NEWS of headlines and alerts, the document behind each
   statements column, big moves in their sign's colours, a move opened on the phone's chart, a tap on a phone chart,
   5Y and 10Y, the two-column page and a server from before NEWS), an instrument's page (`instrument-pages`: a pair, two
@@ -541,8 +546,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 64 suites and 4,449 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, and NAV-TOP together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 65 suites and 4,518 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP and L-3c together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -553,7 +558,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   work on the machine; 64 s on whole px); L3-T's two halves of `limit-chip`, `limit-chip` and `limit-chip-2`, 154 to 174 s and 149 to
   165 s (three runs as installed and one on whole px, the one-minute load 5.5 to 14.9; 299 to 302 s as one suite); since L-3b, with its KEY DATA checks on a computer measured against the page with the line hidden in the same
   window, `limit-chip` 97 to 102 s, `limit-chip-2` 139 to 150 s and its third part, `limit-chip-3`, 70 to 78 s (three runs
-  as installed and one on whole px, the load 2.3 to 7.9); the whole run of P-2.1's 55 suites and 3,319 checks,
+  as installed and one on whole px, the load 2.3 to 7.9); since L-3c, `limit-chip` 162 to 176 s, `limit-chip-2` 81 to 91 s
+  without WATCHLIST's checks, `limit-chip-3` 71 to 76 s and its fourth part, `limit-chip-4`, 93 to 97 s (three runs as
+  installed and one on whole px, the one-minute load 1.2 to 5.4 at a run's start); the whole run of P-2.1's 55 suites and 3,319 checks,
   `pf-ticket` then 23, took 2,421 s with the browser's own letter placement and other work on the machine, before three
   suites' lines were brought to the ticket's door, `pf-ticket` 30 s; slice 9's 53 suites and 3,290 checks took 2,061 s as installed,
   its new suite, `pf-preview`, 40 to 50 s; slice 8's 53 suites and 3,277 checks 1,987 s, its new suite, `letter-placement`, 5 to
@@ -913,39 +920,30 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   nothing prunes it; `pf_selftest` ok with figures held, one table and two functions more than before; A9's
   counterfactual: another account's look and order, within ten minutes and with a source that restates, change none
   of an account's answers; the routes' answers equal on a database with the file and on one without it; the same as a
-  role that may make roles and as one that may not); and
+  role that may make roles and as one that may not);
   the ceiling held at the moment of placing (`pf-order-within.test.cjs`, P-2.5 F3: the migration applied after the
   session figures', twice, one statement, one function added and none changed; only the server's role may call it; an
   order checked against a figure that is not the book's working orders in the name is not placed; two buys of 6% sent
   together through the server's routes give one order and one refusal in A5's sentence, where placed without the
-  function both pass; `pf_selftest` ok; the same as a role that may make roles and as one that may not);
-  its fills (`pf-fills.test.cjs`, P-2.5 S1: the migration applied after the one-minute bars', twice, one statement,
-  adding to what was there and changing none of it; a fill booked once by its portfolio, order, bar time and
-  sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's size, with
-  the events "partly filled" and "filled"; an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's
-  owner, and what the walls do not stop measured too: the owner who disables the guard removes rows; only a run of
-  the engine books, by the book's id, and a book that is not there is refused; another account reads none, and the
-  keys refuse a fill for another account's portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars' prune removes no fill;
-  `pf_selftest` ok with fills held, one table and three functions more than before; the routes' answers equal on a
-  database with the file and on one without it; the same as a role that may make roles and as one that may not); and
-  the fill engine's door (`pf-engine.test.cjs`, P-2.5 S2: the migration applied after the fills', twice, one
-  statement, adding a table, five functions, the wake, the wake's address and its setter, and the engine's policies
-  and changing nothing of before; the role the policies bind sees no row of any account with no setting, and
-  `pf_selftest` run after the engine's functions in one transaction sees none through the policies alone; the engine's
-  setting set by hand as the server's role opens every account's rows to `pf_selftest`, which then says not ok, while
-  an account's function still hands back only its own; a run is one the database woke: no API role may call the wake,
-  the wake posts its token only to the address its owner set, never to a URL the server's role rewrote through the
-  schedules' installer, and as the server's role each engine function with no token, one no wake made, an earlier
-  wake's, a stale one, a spent one, a run's whose claim the next run took, or one after the run's end refuses in the
-  same words, writes no row and hands back no book; the file stops whole, leaving nothing of it, where anon,
-  authenticated, the server's role or PUBLIC may read pg_net's queue; the work handed back holds two accounts' open
-  books, each by its id with no account and no "@" in it, and no
-  closed one's, and a cancelled order with shares unfilled until 8 days after its cancel; a second hold of an order
-  adds nothing; a claim held by one run refuses a second inside four minutes, and one
-  not marked for longer is taken; `pf_engine_last` hands back when and whether ok and nothing else; anon and
-  authenticated reach none of it, the server's own role no row but through the functions; `pf_selftest` ok, one table
-  and five functions more than before; the routes' answers equal on a database with the file and on one without it;
-  the same as a role that may make roles and as one that may not).
+  function both pass; `pf_selftest` ok; the same as a role that may make roles and as one that may not); and
+  its fills (`pf-fills.test.cjs`, P-2.5 S1 and the engine hold: the migration applied after the one-minute bars',
+  twice, one statement, adding to what was there and changing none of it; on that file alone a session of the
+  server's role that makes a temporary `pf_engine_beat` holding its run's hash and sets the book's account books a
+  fill and its event, and after `20261201000002_pf_fill_book_held.sql` (applied twice) the server's role may not call
+  `pf_fill_book`, that session is refused and nothing is written, while `pf_fill_list` and `pf_fill_sums` stay its;
+  the held file makes, replaces and removes nothing and leaves `pf_selftest`'s counts as they were, and applies too for
+  a role that may act as the functions' owner without holding its rights, where a bare revoke is refused;
+  booked as the database's owner with the engine's claim stood in, a fill booked once by its portfolio, order, bar
+  time and sequence, whole lots after its order's acceptance minute and not after its cancel, never over the order's
+  size, with the events "partly filled" and "filled", and a book that is not there refused; an UPDATE, DELETE or
+  TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who
+  disables the guard removes rows; another account reads none, and the keys refuse a fill for another account's
+  portfolio; the sum by name equal to the fills; `pf_delete` and an account's deletion take them; the one-minute bars'
+  prune removes no fill; `pf_selftest` ok with fills held, one table and three functions more than before; the routes'
+  answers equal on a database with the file and on one without it; the same as a role that may make roles and as one
+  that may not). The fill engine's own file and its check are held out of the repository: the file stopped at the
+  deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of
+  the API can book a fill.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1488,6 +1486,28 @@ local copy draws them with `om_limit` = "1" in the browser's storage (or a devel
 and from 15:00 to the close; `web/src/lib/mock.ts`). Where the chip puts the head's tags on one more line (in the phone
 layout), the chart's tile grows by that line, so that the chart keeps the height it has without the chip
 (`web/src/components/ChartPanel.tsx`, `lead`).
+
+On **WATCHLIST** (since L-3c, 30 Nov 2026, behind the same switch) the chip is drawn from the row's `lim`, with the
+stock page's card but "since" (the list keeps no one-minute bars) and its base by date from the page's calendar
+(`limBaseDay`), by `RowLimit` in `web/src/components/LimitChip.tsx`. It is laid over its row, outside the table's
+layout, so that no row is taller and no figure or column moves for it (the page verifier's R-2 of L-3: after the symbol
+it took 7203.T's row a line taller at 1,280 x 720 with text L and XL), and it is shown only where it fits, measured when
+the row's cell changes size and once the faces have come; where it does not fit, the row is the live site's and the
+stock page it opens has the chip. In the scrolling layout on a computer the full form stands after the symbol, on the
+symbol's line, where the cell has room for it beside the whole name: the name never gives way there. In the one-screen
+layout the name, the symbol and the full form stand on one line over the cell, the name giving way with an ellipsis as
+in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026), the whole name in the cell's tooltip and on its
+page. In the phone layout and the Home Screen frame the short form, ▲ LIMIT or ▼ LIMIT, stands under the price, beside
+the line's signed move and inside the line's own height (measured in at 390 and 320 px wide, in a browser's tab and in
+the frame). It takes no tap of its own: the line leaves it 21.3 px under the price, short of the 44 px a phone's tap
+needs, and more would take the price's tap or the next line's (the page verifier's L3c-B1), so a tap on it, as anywhere
+on the line, opens the stock page, whose chip opens its card. The classic phone layout draws none. In the
+local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text
+AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720
+with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so
+with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name
+already takes two lines there, and the chip shows on the second). Where the scrolling layout's name could give way for
+the chip is the owner's to say (a card), as the one-screen layout's was.
 
 KEY DATA's **Daily limits** line (since L-3b, 30 Nov 2026, behind the same switch) gives every Nikkei 225 or TOPIX
 stock the limits of the latest session, the one of the page's print, "2,487–3,487 JPY", with under its label the base

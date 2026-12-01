@@ -4,8 +4,8 @@
 // (`om_mock_now`), where the stand-in 7203.T trades at its upper limit 3,487 (base 2,987 ± 500) from 10:12 to 10:39 JST,
 // off it from 10:40 and at it again from 15:00 to the close (lib/mock.ts). Lengths are CSS px of the page's own layout.
 // KEY DATA's "Daily limits" line and WATCHLIST's chip went back to the live site's form after a second B each (BRIEF
-// rule 16; check/L3/reverify.md, R-1 and R-2) and return as slices of their own: until then the switch changes neither,
-// though the answers carry what they would draw ([1b], [2]). So did the chip in the classic phone layout
+// rule 16; check/L3/reverify.md, R-1 and R-2) and returned as slices of their own (L-3b: [1b], [1c], [1d]; L-3c: [6]).
+// So did the chip in the classic phone layout
 // (check/L3/verify-ship.md S-2, verify-ship2.md S2-1 and S2-2): there the switch changes nothing of the stock page ([3b]).
 //   [1] the stock page on a computer, scrolling and one-screen at 1440x900 and scrolling at 1280x720, at Tue 24 Nov
 //       10:50 JST (the print of 10:30): the chip first among the head's tags, its card with every part of the plan's §1
@@ -35,10 +35,6 @@
 //       the table outside its card or the screen, and every other row's value cell where it is and as wide as with the
 //       line hidden (R-1: at 320 px a five-digit base widened the table past the screen and cut every value); a tap on
 //       the line opens it whole, the reason's whole sentence and the source with it (R-4), its reach 44 px or more
-//   [2] WATCHLIST with the switch on as with it off, though 7203.T's row carries `lim`: no chip; every row as tall and
-//       every figure on its line, every other row's words and boxes the same; scrolling at 1440x900 (AUTO, S, XL) and
-//       1280x720 (AUTO, L, XL, where the chip took 7203.T's row a line more: R-2), one-screen at both, on two phones and
-//       in the classic layout at both widths
 //   [2b] the stock page's card before Tokyo opens (Tue 08:50 JST): Friday's close at the limit, on the base of
 //       Thursday's close, by date
 //   [3] the stock page on a phone (iPhone 13, 320 px): the chip first among the tags, the head at most 19 px taller,
@@ -68,20 +64,33 @@
 //       1306.T never show one, nor KEY DATA's Daily limits line (not placed); a session closed at its limit reads
 //       "closed at LIMIT UP · 24 Nov"; 7182.T, whose limits are not known (its session before ended before the closing
 //       auction), none; KEY DATA's line on each of these pages
+//   [6] WATCHLIST (slice L-3c, e2e/limit-chip-4.cjs; the owner's answer of 24 Nov 2026, 10:15 UTC): on a computer at
+//       1440x900 and 1280x720 at AUTO, S, M, L and XL, at 1179x540 and in the one-screen layout (1440x900, 1280x720,
+//       1179x540; at XL it is the scrolling layout), every row's box, every cell's and every figure's place as with the
+//       switch off on the same answers within 0.05 px and every word the same (R-2 of L-3: the chip after the symbol took
+//       7203.T's row a line taller at 1280x720, L and XL); 7203.T's chip after its symbol, inside its cell, in the
+//       scrolling layout where the row has room for it beside the whole name, the name never shortened there; on the
+//       name's line in the one-screen layout, the name cut with an ellipsis and the symbol whole; where it does not fit,
+//       nothing of it seen or read; its card the stock page's but "since", the base by date, the whole name in the cell's
+//       tooltip. In the phone layout and the Home Screen frame at 390 and 320 px the short form under the price inside
+//       the line's own height, clear of the words under the name, every line as with the switch off, no tap of its own
+//       (L3c-B1: the line leaves it 21 px, short of 44): a tap on it, as on the price, opens the stock page, whose head
+//       has the chip and its card; the classic layout as with the switch off.
+//       [6c] the card by date before Tokyo opens; [6d] the next print off the limit removes it; NVDA and 1306.T never
 //   [5] the switch off (as on the live site for everyone outside the preview list): no chip, no Help paragraph, and no
 //       stand-in day in the local copy's figures; on, Help's paragraph with ストップ高 and ストップ安, the chip in the stock
 //       page's head on a computer and in the layout made for phones, that the classic layout on a phone shows none, and
 //       KEY DATA's Daily limits line in one sentence
 // It must pass as installed and GitHub's way (letters on whole px).
 // LIMIT_CHIP_PART: this file run alone checks [1], [1b], [2b], [3], [4] and [5] (the stock page's head and KEY DATA on
-// a computer, the head in the phone layout, the card, the next print, the switch); e2e/limit-chip-2.cjs runs [2], [3b]
-// and [3c] (WATCHLIST, the classic phone layout, the chart's height wherever the chip shows on a phone's screen), and
-// e2e/limit-chip-3.cjs [1c] (KEY DATA's line on a phone's screen, slice L-3b). One suite of the first two's checks took
+// a computer, the head in the phone layout, the card, the next print, the switch); e2e/limit-chip-2.cjs runs [3b] and
+// [3c] (the classic phone layout, the chart's height wherever the chip shows on a phone's screen), e2e/limit-chip-3.cjs
+// [1c] (KEY DATA's line on a phone's screen, slice L-3b) and e2e/limit-chip-4.cjs [6] (WATCHLIST, slice L-3c). One suite of the first two's checks took
 // 299 to 302 s on the engineer's machine and 248 to 264 s on GitHub's runners of the runner's six minutes (the ledger's
 // L3-T, 30 Nov 2026): split so that each stays well inside them, as e2e/header-sizes.cjs is.
-// Run from web/:  node e2e/run.cjs limit-chip limit-chip-2 limit-chip-3   (the runner starts the server this needs)
+// Run from web/:  node e2e/run.cjs limit-chip limit-chip-2 limit-chip-3 limit-chip-4   (the runner starts the server this needs)
 const { chromium, devices } = require("playwright");
-const PART = process.env.LIMIT_CHIP_PART === "2" ? 2 : process.env.LIMIT_CHIP_PART === "3" ? 3 : 1;
+const PART = ({ 2: 2, 3: 3, 4: 4 })[process.env.LIMIT_CHIP_PART] ?? 1;
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
 const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST: the print of 10:30 JST is at the limit since 10:12
@@ -211,20 +220,38 @@ const B1 = (on, off) => {
 const LINE = { "7203.T": ["2,487–3,487 JPY", "20 Nov close 2,987 ± 500"], "6758.T": ["47,217–67,217 JPY", "20 Nov close 57,217 ± 10,000"], "7182.T": ["not known today", "base in doubt"] };
 const SYMS = ["7203.T", "6758.T", "7182.T"];
 const CREDIT = " · JPX · personal use";
-// WATCHLIST's rows (the table of a computer and of the classic layout, or the phone's lines): each row's symbol, its
-// last, its words, its box, its cells', where each figure's words stand and its name; the chips on the page; and the
-// local copy's answer for 7203.T's row
-const WL = async () => {
-  const R = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map((v) => Math.round(v * 10) / 10); };
-  const at = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const q = rg.getBoundingClientRect(); return [Math.round(q.left * 10) / 10, Math.round(q.top * 10) / 10]; };
-  const M = await import("/orrery-market-monitor/src/lib/mock.ts"), sent = M.mockAction("watch_list", {}).rows.find((x) => x.symbol === "7203.T")?.lim ?? null;
-  const chips = document.querySelectorAll(".badge.lim").length, tr = [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')];
-  if (tr.length) return { chips, sent, form: "table", rows: tr.map((r) => { const nm = r.querySelector("td.nm"), lnk = nm?.querySelector(".lnk"); return { sym: nm?.querySelector(".mut")?.textContent ?? null, last: r.children[3]?.textContent ?? null, words: [...r.children].map((td) => td.textContent), box: R(r), cells: [...r.children].map(R), figs: [...r.children].slice(3).map(at), name: lnk ? { text: lnk.textContent, box: R(lnk), cut: lnk.scrollWidth > lnk.clientWidth + 0.5 } : null }; }) };
-  return { chips, sent, form: "phone", rows: [...document.querySelectorAll(".mp-row.starred")].map((r) => { const st = r.querySelector(".mp-st"), nm = r.querySelector(".mp-nm"), px = r.querySelector(".mp-px"); return { sym: st ? st.textContent.split(" · ")[0] : null, last: px?.textContent ?? null, words: [...r.children].map((c) => c.textContent), box: R(r), cells: [...r.children].map(R), figs: [px, r.lastElementChild].filter(Boolean).map(at), name: nm ? { text: nm.textContent, box: R(nm), cut: st ? st.scrollWidth > st.clientWidth + 1 : null } : null }; }) };
+// WATCHLIST's rows with the chip of slice L-3c (a computer's table, the classic layout's, or the phone's lines): each
+// row's symbol, last, words (the chip's and the one-screen line's left out: the row's own), box, cells' boxes, where each
+// figure's words stand; the chip where drawn: shown or only drawn for the measure (data-lim-fit), its words, card, box,
+// whether it is inside its cell and its row; the symbol's right edge, the name's whole text, whether it is cut, the
+// cell's tooltip; in the one-screen layout the line laid over the cell (its name, cut, the symbol whole, one line); on a
+// phone the price's foot and whether the chip is clear of the words under the name. With them the switch as the page
+// reads it, whether the answer gives 7203.T's row `lim`, the chips on the page and its width
+const WL4 = async () => {
+  const R = (e) => { const q = e.getBoundingClientRect(); return [q.left, q.top, q.width, q.height].map((v) => Math.round(v * 100) / 100); };
+  const at = (e) => { const rg = document.createRange(); rg.selectNodeContents(e); const q = rg.getBoundingClientRect(); return [Math.round(q.left * 100) / 100, Math.round(q.top * 100) / 100]; };
+  const own = (e) => { const c = e.cloneNode(true); c.querySelectorAll(".badge.lim, .wl1, .wl-at, .mp-lim").forEach((x) => x.remove()); return c.textContent; };
+  const L = await import("/orrery-market-monitor/src/lib/limit.ts"), M = await import("/orrery-market-monitor/src/lib/mock.ts");
+  const sent = M.mockAction("watch_list", {}).rows.find((x) => x.symbol === "7203.T")?.lim?.side ?? null;
+  const chipOf = (r, cell) => { const c = r.querySelector(".badge.lim"); if (!c) return null; const q = c.getBoundingClientRect(), k = cell.getBoundingClientRect(), b = r.getBoundingClientRect(), fit = c.parentElement?.dataset.limFit;
+    return { shown: fit === "yes" && getComputedStyle(c).visibility === "visible", fit, vis: getComputedStyle(c).visibility, aria: c.getAttribute("aria-hidden"), text: c.textContent, title: c.getAttribute("title"), x: q.left, y: q.top, w: q.width, h: q.height,
+      inCell: q.left >= k.left - 0.5 && q.right <= k.right + 0.5 && q.top >= Math.max(k.top, b.top) - 0.5 && q.bottom <= Math.min(k.bottom, b.bottom) + 0.5 }; };
+  const tr = [...document.querySelectorAll('.panel[data-k="wl"] tbody tr')];
+  const base = { sw: L.devLimitOn(), sent, chips: [...document.querySelectorAll(".badge.lim")].filter((c) => c.parentElement?.dataset.limFit === "yes").length, docW: document.documentElement.scrollWidth };
+  if (tr.length) return { ...base, form: "table", rows: tr.map((r) => {
+    const nm = r.querySelector("td.nm"), lnk = nm.querySelector(":scope > .lnk"), sym = nm.querySelector(":scope > .mut"), line = nm.querySelector(".wl1");
+    const l = line ? { name: line.querySelector(".lnk").textContent, cut: line.querySelector(".lnk").scrollWidth > line.querySelector(".lnk").clientWidth, sym: line.querySelector(".mut").textContent, symWhole: line.querySelector(".mut").getBoundingClientRect().right <= nm.getBoundingClientRect().right + 0.5 && line.querySelector(".mut").scrollWidth <= line.querySelector(".mut").clientWidth + 0.5,
+      oneLine: (() => { const ys = [line.querySelector(".lnk"), line.querySelector(".mut"), line.querySelector(".badge.lim")].map((e) => { const q = e.getBoundingClientRect(); return q.top + q.height / 2; }); return Math.max(...ys) - Math.min(...ys) <= 1.5; })() } : null;
+    const symE = line ? line.querySelector(".mut") : sym;
+    return { sym: sym.textContent, last: r.children[3]?.textContent ?? null, words: [...r.children].map(own), box: R(r), cells: [...r.children].map(R), figs: [...r.children].slice(2).map(at), chip: chipOf(r, nm), symR: symE.getBoundingClientRect().right, full: lnk.textContent, nameCut: lnk.scrollWidth > lnk.clientWidth + 0.5, tip: nm.getAttribute("title"), line: l }; }) };
+  return { ...base, form: "phone", rows: [...document.querySelectorAll(".mp-row.starred")].map((r) => {
+    const st = r.querySelector(".mp-st"), px = r.querySelector(".mp-px"), kids = [...r.children].filter((c) => !c.classList.contains("mp-lim")), chip = chipOf(r, r);
+    if (chip) { const rg = document.createRange(); rg.selectNodeContents(st); chip.clear = [...rg.getClientRects()].filter((q) => q.width > 0.5).every((q) => q.right <= chip.x - 4 || q.bottom <= chip.y + 0.5 || q.top >= chip.y + chip.h - 0.5); }
+    return { sym: st ? st.textContent.split(" · ")[0] : null, last: px?.textContent ?? null, words: kids.map(own), box: R(r), cells: kids.map(R), figs: [px, r.querySelector(".mp-chg")].filter(Boolean).map(at), chip, pxB: px ? px.getBoundingClientRect().bottom : null }; }) };
 };
 const CARD = ["LIMIT UP (ストップ高)", "last 3,487 JPY at 09:30 SGT (10:30 JST) is its session's upper limit", "since 09:12 SGT (10:12 JST)", "daily limits 2,487–3,487: base 2,987 (close of 20 Nov) ± 500", "JPX daily price limits, read 21 Nov 2026 · personal use", "Yahoo Finance, about 20 min late: it may have left the limit since", "a bid at the limit with no trade is not shown"];
 const PHONE = { ...devices["iPhone 13"] }, P320 = { ...devices["iPhone SE"], viewport: { width: 320, height: 640 } };
-const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { width: 1280, height: 720 } }, ONE = { size: "AUTO", compact: true, v: 2 };
+const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { width: 1280, height: 720 } }, C1179 = { viewport: { width: 1179, height: 540 } }, ONE = { size: "AUTO", compact: true, v: 2 };
 
 (async () => {
   const b = await chromium.launch();
@@ -382,25 +409,6 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }
-    if (PART === 2) {
-      console.log("\n[2] WATCHLIST with the switch on as with it off, though 7203.T's row carries `lim`: no chip, every row as tall and every figure on its line");
-      for (const [what, opts, prefs, q] of [["1440x900", C1440, null, ""], ["1440x900 S", C1440, { size: "S", compact: false, v: 2 }, ""], ["1440x900 XL", C1440, { size: "XL", compact: false, v: 2 }, ""], ["1280x720", C1280, null, ""], ["1280x720 L", C1280, { size: "L", compact: false, v: 2 }, ""], ["1280x720 XL", C1280, { size: "XL", compact: false, v: 2 }, ""], ["one-screen 1440x900", C1440, ONE, ""], ["one-screen 1280x720", C1280, ONE, ""], ["iPhone 13", PHONE, null, ""], ["320x640", P320, null, ""], ["classic layout, iPhone 13", PHONE, null, "?phone=old"], ["classic layout, 320x640", P320, null, "?phone=old"]]) {
-        const got = {};
-        for (const sw of [true, false]) {
-          const { ctx, p, errs } = await open(b, opts, { prefs, on: sw, hash: `${q}#watch` });
-          await p.waitForSelector('.panel[data-k="wl"] tbody tr, .mp-row.starred', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);
-          got[sw] = await p.evaluate(WL).catch((e) => ({ error: String(e), rows: [] }));
-          ck(`${what}, switch ${sw ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
-        }
-        // 7203.T's last and 1D are the stand-in day's with the switch on (lib/mock.ts) and its own without: of its row the
-        // box, the name and each figure's line are compared; of every other row everything
-        const on = got[true], off = got[false], t = on.rows.find((r) => r.sym === "7203.T");
-        const diff = on.rows.filter((r, i) => { const o = off.rows[i]; if (!o || r.sym !== o.sym) return true; if (r.sym !== "7203.T") return j(r) !== j(o); return j(r.box) !== j(o.box) || j(r.name) !== j(o.name) || r.figs.length !== o.figs.length || r.figs.some((f, k) => Math.abs(f[1] - o.figs[k][1]) > 0.05); }).map((r) => r.sym);
-        ck(`${what} (${on.form}): no chip with the switch on (${on.chips}), though 7203.T's row carries \`lim\` (${on.sent?.side ?? "none"}; its last ${t?.last}); every row as tall and every figure on its line as with the switch off, every other row's words and boxes the same (${diff.length} differ${diff.length ? `: ${diff.join(", ")}` : ""}; 7203.T's row ${t?.box?.[3]} px)`,
-          on.chips === 0 && on.sent?.side === "up" && t?.last === "3,487" && on.rows.length === off.rows.length && on.rows.length >= 6 && diff.length === 0, { diff, err: on.error ?? off.error, on: on.rows.map((r) => [r.sym, r.box, r.figs]), off: off.rows.map((r) => [r.sym, r.box, r.figs]) });
-      }
-    }
-
     if (PART === 1) {
       console.log("\n[2b] the stock page's card before Tokyo opens: Friday's close at the limit, its base Thursday's close, by date");
       {
@@ -533,8 +541,107 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
         const help = await p.evaluate(() => { const dt = [...document.querySelectorAll(".helpbox dt")].find((x) => x.textContent === "LIMIT UP · LIMIT DOWN"); return dt ? dt.nextElementSibling.textContent : null; });
         if (!on) ck(`off: no chip, no Help paragraph (${page.chips + wl.chips} chips, Help ${!!help}); the stand-in figures are the local copy's own (7203.T's page ${page.px}, its WATCHLIST row ${wl.last})`, page.chips + wl.chips === 0 && !help && wl.last === "3,121" && page.px !== "3,487", { page, wl, help });
-        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, of the latest session and naming its day when that is not today, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name"].every((x) => help.includes(x)) && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && /KEY DATA's Daily limits line gives the limits of the latest Tokyo session[^.]*before that day's first trade, on a weekend or a holiday they are the last session's, and the line names its day[^.]*\./.test(help) && !/the day's limits|limits for the day/.test(help) && !/WATCHLIST/i.test(help), help);
+        else ck(`on: Help's paragraph after LIVE · CLOSED says what the chip is and that it is in a stock page's head, on a computer and in the layout made for phones, and that the classic layout on a phone shows none; its source, its delay, that it shows trades only, the days it does not show and that it is Tokyo's only; KEY DATA's Daily limits line in one sentence, of the latest session and naming its day when that is not today, and nothing of WATCHLIST (${help?.length} characters)`, !!help && ["ストップ高", "ストップ安", "in its page's head", "on a computer and, on a phone, in the layout made for phones", "The classic layout on a phone shows no chip", "JPX", "personal use", "20 minutes", "a bid at the limit with no trade shows none", "second-to-last session", "broadened", "does not hold", "not known to the Monitor", "no chip on a US name", "On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis to make room (the whole name in the row's tooltip and on its page); in the layout made for phones it stands under the price as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card. No row is taller for it and no figure moves: where a row has no room for it, it is not shown there, and the stock page has it.", "Its card (hover over it, or on a phone tap it in its page's head)", "WATCHLIST keeps no such bars"].every((x) => help.includes(x)) && !help.includes("tap it on a phone)") && (help.match(/[^.]*KEY DATA's Daily limits line[^.]*\./g) ?? []).length === 1 && /KEY DATA's Daily limits line gives the limits of the latest Tokyo session[^.]*before that day's first trade, on a weekend or a holiday they are the last session's, and the line names its day[^.]*\./.test(help) && !/the day's limits|limits for the day/.test(help) && (help.match(/WATCHLIST/g) ?? []).length === 2, help);
         ck(`${on ? "on" : "off"}: no page errors`, errs.length === 0, errs); await ctx.close();
+      }
+    }
+
+    if (PART === 4) {
+      console.log("\n[6] WATCHLIST on a computer (slice L-3c): 7203.T's chip after its symbol in the scrolling layout where the row has room for it beside the whole name, on the name's line in the one-screen layout with the name giving way; with the switch on every row's box, every cell's and every figure's place as with it off on the same answers (within 0.05 px), every word the same but the chip's, its card the stock page's");
+      const wantCard = CARD.filter((x) => !x.startsWith("since"));
+      const shownAt = new Set(["1440x900", "1280x720", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540"]);
+      const SZ = (z) => ({ size: z, compact: false, v: 2 });
+      for (const [what, opts, prefs] of [["1440x900", C1440, null], ["1440x900 S", C1440, SZ("S")], ["1440x900 M", C1440, SZ("M")], ["1440x900 L", C1440, SZ("L")], ["1440x900 XL", C1440, SZ("XL")], ["1280x720", C1280, null], ["1280x720 S", C1280, SZ("S")], ["1280x720 M", C1280, SZ("M")], ["1280x720 L", C1280, SZ("L")], ["1280x720 XL", C1280, SZ("XL")], ["1179x540", C1179, null], ["one-screen 1440x900", C1440, ONE], ["one-screen 1280x720", C1280, ONE], ["one-screen 1179x540", C1179, ONE], ["one-screen 1280x720 XL (scrolling)", C1280, { size: "XL", compact: true, v: 2 }]]) {
+        const got = await Promise.all([true, false].map(async (sw) => {
+          const { ctx, p, errs } = await open(b, opts, { prefs, on: sw, feed: !sw, hash: "#watch" });
+          await p.waitForSelector('.panel[data-k="wl"] tbody tr', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+          const m = await p.evaluate(WL4).catch((e) => ({ error: String(e), rows: [] })); await ctx.close(); return { ...m, errs };
+        }));
+        const [on, off] = got, t = on.rows.find((r) => r.sym === "7203.T"), c = t?.chip;
+        const moved = on.rows.filter((r, i) => { const o = off.rows[i]; return !o || r.sym !== o.sym || j(r.box) !== j(o.box) || r.cells.some((q, k) => q.some((v, n) => Math.abs(v - o.cells[k][n]) > 0.05)) || r.figs.some((f, k) => Math.abs(f[0] - o.figs[k][0]) > 0.05 || Math.abs(f[1] - o.figs[k][1]) > 0.05) || j(r.words) !== j(o.words); }).map((r) => r.sym);
+        ck(`${what}: with the switch on (the page reads it: ${on.sw}; 7203.T's row carries \`lim\`: ${on.sent}) every row as with it off on the same answers (${off.sw === false ? "read off" : "read on!"}): ${on.rows.length} rows, ${moved.length} with a box, a cell or a figure moved by more than 0.05 px or other words (${moved.join(", ") || "none"}); 7203.T's row ${t?.box?.[3]} px, the page ${on.docW} px wide (${off.docW} off)`,
+          on.sw === true && off.sw === false && on.sent === "up" && on.rows.length >= 6 && on.rows.length === off.rows.length && moved.length === 0 && on.docW <= off.docW && off.chips === 0, { moved, on: on.rows.map((r) => [r.sym, r.box, r.figs]), off: off.rows.map((r) => [r.sym, r.box, r.figs]), err: on.error ?? off.error });
+        const shown = on.rows.filter((r) => r.chip?.shown).map((r) => r.sym), one = what.startsWith("one-screen") && !what.includes("XL");
+        if (c?.shown) {
+          const missing = wantCard.filter((x) => !(c.title ?? "").includes(x));
+          ck(`${what}: one chip, on 7203.T (${shown.join(", ")}): "${c.text}", whole in its cell and its row (${c.inCell}), after the symbol (${r1(c.x)} >= ${r1(t.symR)}), ${r1(c.h)} px high in a row of ${r1(t.box[3])}; its card the stock page's but "since", the base by date (${missing.length} missing${missing.length ? `: ${missing.join(" | ")}` : ""}); the whole name "${t.full}" in the cell's tooltip ("${t.tip}")`,
+            shown.join() === "7203.T" && c.text === "LIMIT UP" && c.inCell && c.x >= t.symR - 0.5 && missing.length === 0 && !/ · since /.test(c.title) && t.tip === "Toyota Motor Corp (7203.T)", { c, t });
+          if (one) ck(`${what}: the one-screen line: the name gives way ("${t.line?.name}", cut ${t.line?.cut}), the symbol whole ("${t.line?.sym}", ${t.line?.symWhole}), on one line with the chip (${t.line?.oneLine})`, !!t.line && t.line.cut && t.line.sym === "7203.T" && t.line.symWhole && t.line.oneLine, t.line);
+          else ck(`${what}: the scrolling layout: the name whole, never shortened for the chip ("${t.full}", cut ${t.nameCut})`, !t.nameCut && !t.line, { t });
+        }
+        ck(`${what}: the chip ${c?.shown ? "shown" : `not shown (${c ? `drawn for the measure, unseen: ${c.vis}, beyond its cell: ${!c.inCell}` : "not drawn"})`}${shownAt.has(what) ? ", as it must be here" : ""}; where it is not shown nothing of it is seen or read (the row as on the live site)`,
+          shownAt.has(what) ? !!c?.shown : !c || c.shown || (c.vis === "hidden" && c.aria === "true" && !c.title), { c });
+        ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
+      }
+
+      console.log("\n[6b] WATCHLIST in the phone layout and the Home Screen frame: the short form under the price, inside the line's own height, every line as with the switch off on the same answers, no tap of its own: a tap on it, as on the price, opens the stock page; the classic layout as with the switch off");
+      for (const [what, opts, home, q] of [["the phone layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, ""], ["the phone layout, 320x640", P320, false, ""], ["the Home Screen frame, 390x844", { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } }, true, ""], ["the Home Screen frame, 320x568", { ...devices["iPhone 13"], viewport: { width: 320, height: 568 } }, true, ""], ["the classic layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, "?phone=old"], ["the classic layout, 320x640", P320, false, "?phone=old"]]) {
+        const classic = q !== "";
+        const got = await Promise.all([true, false].map(async (sw) => {
+          const { ctx, p, errs } = await open(b, opts, { on: sw, feed: !sw, home, hash: `${q}#watch` });
+          await p.waitForSelector('.mp-row.starred, .panel[data-k="wl"] tbody tr', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+          const m = await p.evaluate(WL4).catch((e) => ({ error: String(e), rows: [] }));
+          let card = null, price = null, own = null;
+          if (sw && !classic && m.rows.find((r) => r.sym === "7203.T")?.chip?.shown) {
+            // the chip takes no tap of its own (L3c-B1: under the price the line leaves it 21 px, short of the 44 a tap
+            // needs): no tap's class, role, focus or reach; the line it stands on takes the tap, as tall as a tap needs
+            own = await p.evaluate(() => { const c = document.querySelector(".mp-row.starred.lim .badge.lim"), r = c?.closest(".mp-row"); if (!c || !r) return null; const a = getComputedStyle(c, "::after");
+              return { tap: c.classList.contains("tap"), role: c.getAttribute("role"), tab: c.getAttribute("tabindex"), reach: a.content !== "none" && a.position === "absolute", rowH: r.getBoundingClientRect().height, rowTap: r.getAttribute("role") === "button" }; });
+            // a tap on the chip opens the stock page, as a tap anywhere on the line does, and its head has the chip and its card
+            await p.evaluate(() => document.querySelector(".mp-row.starred.lim")?.scrollIntoView({ block: "center" }));
+            await p.locator(".mp-row.starred.lim .badge.lim").tap({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(600);
+            await p.waitForSelector(".mp-hero .badge.lim", { timeout: 5000 }).catch(() => undefined);
+            card = await p.evaluate(() => ({ hash: location.hash, sheet: !!document.getElementById("lim-card"), head: document.querySelector(".mp-hero .badge.lim")?.textContent ?? null }));
+            await p.evaluate(() => { location.hash = "#watch"; }); await p.waitForSelector(".mp-row.starred.lim .mp-px", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+            await p.evaluate(() => document.querySelector(".mp-row.starred.lim")?.scrollIntoView({ block: "center" }));
+            await p.locator(".mp-row.starred.lim .mp-px").tap({ timeout: 3000 }).catch(() => undefined); await p.waitForTimeout(600);
+            price = await p.evaluate(() => location.hash);
+          }
+          await ctx.close(); return { ...m, card, price, own, errs };
+        }));
+        const [on, off] = got, t = on.rows.find((r) => r.sym === "7203.T"), c = t?.chip;
+        const moved = on.rows.filter((r, i) => { const o = off.rows[i]; return !o || r.sym !== o.sym || j(r.box) !== j(o.box) || r.cells.some((x, k) => x.some((v, n) => Math.abs(v - o.cells[k][n]) > 0.05)) || r.figs.some((f, k) => Math.abs(f[0] - o.figs[k][0]) > 0.05 || Math.abs(f[1] - o.figs[k][1]) > 0.05) || j(r.words) !== j(o.words); }).map((r) => r.sym);
+        ck(`${what}: every line as with the switch off on the same answers (${moved.length} moved or other words${moved.length ? `: ${moved.join(", ")}` : ""}), the page ${on.docW} px wide (${off.docW} off)`, on.sw === true && off.sw === false && on.sent === "up" && on.rows.length >= 6 && on.rows.length === off.rows.length && moved.length === 0 && on.docW <= off.docW, { moved, err: on.error ?? off.error });
+        if (classic) ck(`${what}: no chip (${on.chips}), as the classic layout's stock page has none`, on.chips === 0 && !c, { c });
+        else {
+          const missing = c?.title ? CARD.filter((x) => !x.startsWith("since") && !c.title.includes(x)) : ["no card"];
+          ck(`${what}: the short form "${c?.text}" under the price (${c ? `${r1(c.y)} >= ${r1(t.pxB)}` : "–"}), inside the line's own height (${c ? `${r1(c.y + c.h)} <= ${r1(t.box[1] + t.box[3])}` : "–"}) and its card (${c?.inCell}), clear of the words under the name (${c?.clear}), the line ${t?.box?.[3]} px as without it`, !!c?.shown && c.text === "LIMIT" && c.y >= t.pxB - 0.5 && c.y + c.h <= t.box[1] + t.box[3] + 0.5 && c.inCell && c.clear, { c, t });
+          ck(`${what}: the chip takes no tap of its own (tap ${on.own?.tap}, role ${on.own?.role}, focus ${on.own?.tab}, reach ${on.own?.reach}): its line takes it, ${r1(on.own?.rowH ?? 0)} px tall (44 or more); its card (its tooltip) the stock page's but "since" (${missing.length} missing), ストップ高 in it`, !!on.own && !on.own.tap && on.own.role === null && on.own.tab === null && !on.own.reach && on.own.rowTap && on.own.rowH >= 43.5 && missing.length === 0 && c.title.includes("ストップ高"), { own: on.own, missing });
+          ck(`${what}: a tap on the chip opens the stock page (${on.card?.hash}), no card on WATCHLIST (${on.card?.sheet}), the page's head with its chip ("${on.card?.head}"); a tap on the price opens the stock page (${on.price})`, on.card?.hash === "#asset/7203.T" && on.card.sheet === false && on.card.head === "LIMIT UP" && on.price === "#asset/7203.T", { card: on.card, price: on.price });
+        }
+        ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
+      }
+
+      console.log("\n[6c] WATCHLIST's card before Tokyo opens (Tue 08:50 JST): Friday's close at the limit, on the base of Thursday's close, by date");
+      for (const [what, opts, prefs] of [["scrolling 1440x900", C1440, null], ["one-screen 1440x900", C1440, ONE]]) {
+        const { ctx, p, errs } = await open(b, opts, { at: "2026-11-23T23:50:00Z", prefs, hash: "#watch" });
+        await p.waitForSelector('.panel[data-k="wl"] tbody tr', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+        const c = (await p.evaluate(WL4)).rows.find((r) => r.sym === "7203.T")?.chip;
+        ck(`${what}: "${c?.title?.slice(0, 120)}…"`, !!c?.shown && c.title.startsWith("closed at LIMIT UP (ストップ高) · 20 Nov · last 3,487 JPY at 20 Nov 14:30 SGT (15:30 JST)") && c.title.includes("base 2,987 (close of 19 Nov) ± 500"), c);
+        ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+      }
+
+      console.log("\n[6d] the next print off the limit removes it from WATCHLIST; NVDA and the ETF 1306.T never show one");
+      for (const [what, opts, prefs] of [["scrolling 1440x900", C1440, null], ["one-screen 1280x720", C1280, ONE], ["the phone layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, null]]) {
+        const { ctx, p, errs } = await open(b, opts, { at: "2026-11-24T01:59:57Z", prefs, hash: "#watch" });
+        await p.waitForSelector('.panel[data-k="wl"] tbody tr, .mp-row.starred', { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(500);
+        const before = (await p.evaluate(WL4)).rows.find((r) => r.sym === "7203.T");
+        await p.waitForFunction(() => Date.now() >= Date.parse("2026-11-24T02:00:01Z"), null, { timeout: 15000 });
+        await p.evaluate(() => { location.hash = "#market"; }); await p.waitForTimeout(400); await p.evaluate(() => { location.hash = "#watch"; });
+        await p.waitForFunction(() => { const r = [...document.querySelectorAll('.panel[data-k="wl"] tbody tr, .mp-row.starred')].find((x) => /7203\.T/.test(x.textContent)); return !!r && !/3,487/.test(r.textContent); }, null, { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(400);
+        const after = (await p.evaluate(WL4)).rows.find((r) => r.sym === "7203.T");
+        ck(`${what}: at the print of 10:39 JST 7203.T is at its limit (${before?.last}, chip ${!!before?.chip?.shown}); at the next, 10:40 JST, read when the page is opened again, it is off it and the chip goes (${after?.last}, chip ${!!after?.chip})`, !!before?.chip?.shown && before.last === "3,487" && !after?.chip && !!after?.last && after.last !== "3,487", { before, after });
+        ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
+      }
+      for (const [what, opts] of [["a computer", C1440], ["the phone layout", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }]]) {
+        const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
+        await ctx.addInitScript((at) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); localStorage.setItem("om_limit", "1"); localStorage.setItem("om_mock_watch", JSON.stringify(["7203.T", "NVDA", "1306.T", "6758.T"].map((symbol) => ({ symbol, name: null })))); } catch {} }, AT);
+        const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
+        await p.goto(MOCK + "#watch", { waitUntil: "networkidle" }); await p.waitForTimeout(700);
+        const m = await p.evaluate(WL4);
+        const syms = m.rows.map((r) => r.sym), chips = m.rows.filter((r) => r.chip).map((r) => r.sym);
+        ck(`${what}: NVDA and 1306.T in the list (${syms.join(", ")}) and neither has a chip (chips on: ${chips.join(", ") || "none"})`, syms.includes("NVDA") && syms.includes("1306.T") && chips.join() === "7203.T", { syms, chips });
+        ck(`${what}: no page errors`, errs.length === 0, errs); await ctx.close();
       }
     }
   } finally { await b.close(); }

@@ -5,8 +5,8 @@
 // portfolio's name, a note or a figure of any book: this repository's job logs are public.
 // A function the database has just made may take a few seconds to be found by the API, and one request may meet a
 // network error or a 5xx: the look is asked up to six times, `waitMs` apart, before it is called impossible.
-// pf_selftest's `policies` counts the tables that have a policy for the role the policies bind, not the policies: from
-// P-2.5's engine (20261201000002_pf_engine.sql) five tables have two, so the line says "a policy on n of m tables".
+// pf_selftest's `policies` counts the tables that have a policy for the role the policies bind, not the policies (a
+// table may have more than one), so the line says "a policy on n of m tables".
 
 /** The client's one call this needs. */
 export type WallsDb = { rpc: (fn: string) => PromiseLike<{ data: unknown; error: { message: string } | null }> };

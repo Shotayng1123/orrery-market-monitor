@@ -411,97 +411,84 @@ console.log("\n[AZ] L-3b (30 Nov 2026): what the README says KEY DATA's Daily li
     figures && views && oneMore, { range: range?.slice(1, 4), said, head, firstBoth, firstInst, oneMore, para: para.slice(0, 160) });
 }
 
-console.log("\n[BG] P-2.5, S1 and S2 (30 Nov 2026): what the READMEs say of where fills are kept and of the engine's door, held to the migrations and to the SQL checks that measure them");
+console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIST's LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // The chip came back to WATCHLIST in slice L-3c after R-2 of L-3 (a row a line taller at 1,280 x 720, text L and XL).
+  // Where it shows depends on the room a row leaves it, a measurement of a browser: the README names the sizes where
+  // e2e/limit-chip.cjs [6] requires it to show (its `shownAt`), the sizes where it does not, and the room measured there
+  // as installed (the engineer's m3 of L-3c: 19.2 px left on the symbol's line for a chip of 84.1 at 1,280 x 720 with text
+  // XL; 14.5 for 73.1 with text L, where GitHub's letter placement puts the name on two lines and the chip shows). The
+  // code: RowLimit's three forms, the one-screen layout's line the only place where the name gives way, the classic phone
+  // layout without it; Help says the same, and no longer that the chip is nowhere on WATCHLIST.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), wl = readText(new URL("../web/src/views/Watchlist.tsx", import.meta.url), "utf8"), wlp = readText(new URL("../web/src/views/WatchlistPhone.tsx", import.meta.url), "utf8");
+  const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8"), help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const shownAt = (/const shownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **WATCHLIST** (since L-3c"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const want = "In the local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720 with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name already takes two lines there, and the chip shows on the second).";
+  const sizes = JSON.stringify(shownAt) === JSON.stringify(["1440x900", "1280x720", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540"]);
+  const forms = /form: "after" \| "line" \| "phone"/.test(chip) && /form="line"/.test(wl) && /form="after"/.test(wl) && /form="phone"/.test(wlp) && /useLimitChip\(\) && !usePhone\(\)/.test(wl);
+  const ellipsis = /\.wl1>\.lnk\{[^}]*text-overflow:ellipsis/.test(css) && !/\.wl-at[^{]*\{[^}]*ellipsis/.test(css) && /table\.wlT td\.nm\.lim1>\.wl1\{/.test(css);
+  const words = para.includes(want) && para.includes("the name never gives way there") && para.includes("the name giving way with an ellipsis as in MOVERS and the symbol whole (the owner's answer of 24 Nov 2026)") && para.includes("The classic phone layout draws none.") && para.includes("measured in at 390 and 320 px wide, in a browser's tab and in the frame");
+  const helpOk = help.includes("On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis") && help.includes("The classic layout on a phone shows no chip.") && !/not yet in the one-screen one/.test(help);
+  ck(`L-3c: the README's WATCHLIST paragraph names where the page check requires the chip (${shownAt.join("; ")}) and where it has no room, as measured, says the name gives way in the one-screen layout only and the classic phone layout draws none (${words}); the code has RowLimit's three forms (${forms}) and the ellipsis on the one-screen line alone (${ellipsis}); Help says the same (${helpOk})`,
+    sizes && words && forms && ellipsis && helpOk, { shownAt, words, forms, ellipsis, helpOk, para: para.slice(0, 200) });
+  // The page verifier's L3c-B1 and its words finding: under the price the phone's line leaves the chip 21.3 px, short of
+  // the 44 a phone's tap needs, so the chip there takes no tap of its own (a tap on it opens the stock page, whose chip
+  // has the card); and its short form is ▲ LIMIT or ▼ LIMIT by its side, never ▲ LIMIT alone. The README, Help, the
+  // suite's description of itself, RowLimit and the style sheet say and do the same.
+  const rowAt = chip.indexOf("export function RowLimit"), row = rowAt < 0 ? "" : chip.slice(rowAt);
+  const noTap = row !== "" && !/\btap=/.test(row) && !/\.mp-lim>\.badge\.lim\.tap/.test(css);
+  const phoneWords = para.includes("the short form, ▲ LIMIT or ▼ LIMIT, stands under the price") && para.includes("It takes no tap of its own") && !/a tap on it opens its card/.test(para)
+    && flat.includes("the short form under the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head with the chip")
+    && help.includes("as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card") && !/as ▲ LIMIT\./.test(help) && !/tap it on a phone\)/.test(help);
+  ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
+}
+
+console.log("\n[BG] P-2.5 S1 (30 Nov 2026) and the engine hold (1 Dec 2026): what the READMEs say of where fills are kept, of who may book them, and of the engine's file held out, held to the migrations and to the SQL check that measures them");
 {
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
   const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
   const mig = (f: string) => { try { return readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
   const runs = (sql: string) => sql.replace(/^\s*--.*$/gm, "");
-  const fillSql = mig("20261201000001_pf_fill_log.sql"), fillTest = readText(new URL("./sql/pf-fills.test.cjs", import.meta.url), "utf8");
-  // what calls the store file's new parts: nothing yet (the routes read fills from R1, the fills job books from W1)
+  const fillSql = mig("20261201000001_pf_fill_log.sql"), heldSql = runs(mig("20261201000002_pf_fill_book_held.sql")), fillTest = readText(new URL("./sql/pf-fills.test.cjs", import.meta.url), "utf8");
+  // what calls the store file's fills part: nothing yet (the routes read fills from R1)
   const fnDir = new URL("../supabase/functions/", import.meta.url), callers: string[] = [];
-  const walk = (u: URL, rel: string) => { for (const f of readDir(u, { withFileTypes: true })) { const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) walk(at, `${rel}${f.name}/`); else if (/\.ts$/.test(f.name) && `${rel}${f.name}` !== "_shared/pfstore.ts" && /\bsql(Fills|Engine)\b/.test(readText(at, "utf8"))) callers.push(`${rel}${f.name}`); } };
+  const walk = (u: URL, rel: string) => { for (const f of readDir(u, { withFileTypes: true })) { const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) walk(at, `${rel}${f.name}/`); else if (/\.ts$/.test(f.name) && `${rel}${f.name}` !== "_shared/pfstore.ts" && /\bsqlFills\b/.test(readText(at, "utf8"))) callers.push(`${rel}${f.name}`); } };
   walk(fnDir, "");
   const fns = [...["pf_fill_list", "pf_fill_sums"].filter((f) => new RegExp(`create or replace function ${f}\\(p_account text`).test(fillSql)), ...(/create or replace function pf_fill_book\(p_run uuid, p_id uuid, p_fills jsonb\)/.test(fillSql) ? ["pf_fill_book"] : [])];
   const counted = /before\.tables === 10 && before\.functions === 23/.test(fillTest) && /t\.tables === before\.tables \+ 1/.test(fillTest) && /t\.functions === before\.functions \+ 3/.test(fillTest) && /t\.policies === t\.tables/.test(fillTest);
   const guard = /create trigger pf_fill_log_guard before update or delete on pf_fill_log for each row execute function pf_guard_append\(\)/.test(fillSql) && /create trigger pf_fill_log_whole before truncate on pf_fill_log for each statement execute function pf_guard_append\(\)/.test(fillSql)
     && /alter table \$\{T\} disable trigger pf_fill_log_guard; delete from \$\{T\}/.test(fillTest) && /the tables' owner is refused an update, a delete and a TRUNCATE by the guard/.test(fillTest);
-  const said = sup.includes("`pf_selftest` counts them without a change: one table and three functions more than before the file, with a policy on each table where the second wall is in force")
-    && sup.includes("An UPDATE, a DELETE or a TRUNCATE of the table is refused by the store's own guard, to a superuser and to the table's owner too") && sup.includes("The walls do not stop the table's owner, who can disable the guard and then remove rows, as on any table")
-    && sup.includes("so no fill carries a mark that costs were not built") && sup.includes("`_shared/pfstore.ts` is the one file that names them, and nothing calls them yet")
-    && sup.includes("it is the engine's: it takes the engine's run and the book's id, finds the account from the book, and books only for a run that holds a fresh claim, as the engine's door below says; until that file is applied it books nothing")
-    && main.includes("an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who disables the guard removes rows");
-  ck(`S1: the READMEs' account of the fills' table is the migration's and its check's: its two reads take the account first and its booking the engine's run and the book's id (${fns.join(", ")}); the counts (one table and three functions more than before it) are the SQL check's; the guard refuses an UPDATE, a DELETE and a TRUNCATE and its owner can disable it, both measured; no column or line writes a mark "costs were not built"; nothing but the store's file names its calls (${callers.join(", ") || "none"})`,
-    fns.length === 3 && counted && guard && said && !/costs were not built/.test(runs(fillSql)) && callers.length === 0, { fns, counted, guard, said, callers });
-  // S2: the engine's door
-  const engSql = runs(mig("20261201000002_pf_engine.sql")), engTest = readText(new URL("./sql/pf-engine.test.cjs", import.meta.url), "utf8"), walls = readText(new URL("../jobs/lib/pfwalls.ts", import.meta.url), "utf8");
-  const five = ["pf_fill_work", "pf_order_hold", "pf_engine_claim", "pf_engine_mark", "pf_engine_last"].filter((f) => new RegExp(`create or replace function ${f}\\(`).test(engSql));
-  const readOnly = ["pf_portfolios", "pf_settings", "pf_order_log", "pf_order_events", "pf_fill_log"].every((t) => engSql.includes(`'${t}'`)) && /create policy pf_engine on %I for select to monitor_account using \(current_setting\(''monitor\.engine'', true\) = ''on''\)/.test(engSql)
-    && !/insert into pf_(fill_log|order_log)|update pf_|delete from pf_/.test(engSql.replace(/insert into pf_order_events[^;]*;/g, "").replace(/update pf_engine_beat[\s\S]*?where job = (p_job|'pf_fills');/g, ""));
-  const fourMin = /b\.claimed_at > clock_timestamp\(\) - interval '4 minutes'/.test(engSql) && /claimed_at = case when p_ok is null then clock_timestamp\(\) end/.test(engSql) && /a claim not marked for over four minutes is taken by the next run/.test(engTest);
-  const lastOnly = /select jsonb_build_object\('at', b\.at, 'ok', b\.ok\) into r from pf_engine_beat b where b\.job = p_job;/.test(engSql) && /where b\.status = 'open'/.test(engSql);
-  const engCounted = /before\.tables === 11 && before\.functions === 26/.test(engTest) && /t\.tables === before\.tables \+ 1/.test(engTest) && /t\.functions === before\.functions \+ 5/.test(engTest) && /polCount === t\.tables \+ 5/.test(engTest);
-  const wallsLine = /\(a policy on \$\{n\("policies"\)\} of \$\{n\("tables"\)\} tables\)/.test(walls);
-  const engSaid = sup.includes("one table and five functions more than before the file (the wake is not among them: it counts the functions named `pf_…`), and where the second wall is in force six policies more (one on the new table and the engine's on five of the books' tables), with a policy on each table; deploy-server's last step says a policy on every table it counts (\"a policy on n of n tables\")")
-    && sup.includes("a claim another run took or marked less than four minutes ago refuses it") && sup.includes("(when the job last ended and whether ok, nothing else; it takes no token)") && sup.includes("a closed or stopped book gives nothing")
-    && sup.includes("It writes no fill and no event through that policy") && main.includes("a claim held by one run refuses a second inside four minutes, and one not marked for longer is taken");
-  ck(`S2: the READMEs' account of the engine's door is the migration's and its check's: its five functions (${five.join(", ")}); its policy on the books' five tables lets a read through and the file writes no row of them but the held event; a claim refuses another run four minutes from when it was taken or last marked; pf_engine_last reads when and whether ok; only open books are worked; the counts (one table, five functions and six policies more than before it) are the SQL check's, and deploy-server's walls line says "a policy on n of m tables" (${wallsLine})`,
-    five.length === 5 && readOnly && fourMin && lastOnly && engCounted && wallsLine && engSaid, { five, readOnly, fourMin, lastOnly, engCounted, wallsLine, engSaid });
-  // P-2.5 epsilon's fix (two checks of 30 Nov 2026). (1) The session figures' file (20261130000003, another batch) merges
-  // first, so a total of tables, functions or policies "after" S1 or S2 that its check measures without that file is one
-  // production never has: S1's and S2's paragraphs and their migrations' heads state only what each file adds, which is
-  // true whatever came before. (2) The engine's read policy reads a setting a session that runs its own SQL can set by
-  // hand: the README and the head say so, as pf-engine.test.cjs measures it, and none says a read gets through "only
-  // inside a transaction in which one of the engine's functions has said so".
-  const para = (from: string, to: string) => { const i = sup.indexOf(from); return i < 0 ? "" : sup.slice(i, sup.indexOf(to, i + from.length)); };
-  const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fill engine's door**"), s2p = para("- **The fill engine's door** (`20261201000002_pf_engine.sql`", "- **Kept by the jobs.**");
-  const head = (sql: string) => sql.split(/^do \$/m)[0].replace(/^--\s?/gm, "").replace(/\s+/g, " ");
-  const heads = [head(mig("20261201000001_pf_fill_log.sql")), head(mig("20261201000002_pf_engine.sql"))];
-  // (merged with gamma, d50d2f2) the migration heads still state no total; S1's and S2's paragraphs now state the totals
-  // of the merged database, every file applied in order, and section [BI] holds each of them
-  const totals = heads.flatMap((t) => t.match(/\d+ tables|\d+ functions|\d+ policies|\d+ and \d+ on a database|of \d+ tables/g) ?? []);
-  const handSaid = "No request through the API sets it (no function the API may call sets it but the engine's six: the five below and `pf_fill_book`), but a session that runs its own SQL on the database can, as the server's role on a direct connection: then every function of the store that runs as the policies' role reads every account's rows through the engine's policy; `pf_selftest` counts them and says not ok, and the account's functions, which name the account in every statement, still hand back only that account's rows";
-  const handHead = "No request through the API sets it (no function the API may call sets it but the engine's six: the five below and pf_fill_book), but a session that runs its own SQL on the database can, as the server's role on a direct connection: then every function of the store that runs as the policies' role reads every account's rows through the engine's policy; pf_selftest counts them and says not ok, and the account's functions, which name the account in every statement, still hand back only that account's rows";
-  const overstated = [s2p, heads[1], main].filter((t) => /only inside a transaction in which one of the engine's functions has said so/.test(t)).length;
-  const setters = (engSql.match(/set_config\('monitor\.engine', 'on', true\)/g) ?? []).length, fillSetters = (runs(fillSql).match(/set_config\('monitor\.engine', 'on', true\)/g) ?? []).length;
-  const anySetter = fillSetters !== 1 || !/create or replace function pf_fill_book\(p_run uuid[\s\S]*?set_config\('monitor\.engine', 'on', true\)[\s\S]*?end \$\$;\s*\n\s*(--[^\n]*\n\s*)*create or replace function pf_fill_list/.test(runs(fillSql));
-  const measuredHand = /what the wall does not stop, measured: the engine's setting set by hand as the server's role/.test(engTest) && /hs\.ok === false && hs\.rowsThroughPolicies === allRows/.test(engTest);
-  const mainHand = main.includes("the engine's setting set by hand as the server's role opens every account's rows to `pf_selftest`, which then says not ok, while an account's function still hands back only its own");
-  ck(`epsilon's fix: S1's and S2's migration heads state what each file adds and no total a database without the session figures' file would give (${JSON.stringify(totals)}; the paragraphs' totals are [BI]'s); the engine's policy is said to let a read through where its setting is on, which a session running its own SQL can set by hand, as pf-engine.test.cjs measures (${measuredHand}); none says "only inside a transaction in which one of the engine's functions has said so" (${overstated}); the setting is set by the engine's six alone in the files (${setters} places in the engine's file, ${fillSetters} in the fills' file, in pf_fill_book)`,
-    !!s1p && !!s2p && totals.length === 0 && sup.replace(/\s+/g, " ").includes(handSaid) && heads[1].includes(handHead) && overstated === 0 && measuredHand && mainHand && setters >= 5 && !anySetter, { s1p: !!s1p, s2p: !!s2p, totals, overstated, measuredHand, mainHand, setters, anySetter });
-}
-
-console.log("\n[BH] P-2.5 epsilon, PM A's rulings A12 and A13 (30 Nov 2026): what the READMEs say of a run of the engine, of the work naming books by id, and of how long a cancelled order is worked, held to the migrations and to the SQL checks that measure them");
-{
-  const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
-  const main = flatOf("../README.md"), sup = flatOf("../supabase/README.md");
-  const mig = (f: string) => { try { return readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/^\s*--.*$/gm, ""); } catch { return ""; } };
-  const eng = mig("20261201000002_pf_engine.sql"), fill = mig("20261201000001_pf_fill_log.sql"), engTest = readText(new URL("./sql/pf-engine.test.cjs", import.meta.url), "utf8");
-  // A12, (a2): the wake makes a token, keeps its hash, posts it; no API role may call it; the four take the run and the claim's freshness; the hosted check
-  const wake = /create or replace function monitor_pf_wake\(\) returns bigint/.test(eng) && /v_run uuid := gen_random_uuid\(\)/.test(eng) && /woken = sha256\(convert_to\(v_run::text, 'UTF8'\)\)/.test(eng) && /'x-pf-run', v_run::text/.test(eng)
-    && /revoke all on function monitor_pf_wake\(\) from public, anon, authenticated, service_role;/.test(eng) && !/monitor_pf_wake/.test(eng.split("grant create on schema public to monitor_account;")[1] ?? "x monitor_pf_wake");   // the wake is never handed to the role the policies bind
-  const fresh = "b.claim = sha256(convert_to(p_run::text, 'UTF8')) and b.claimed_at > clock_timestamp() - interval '4 minutes'";
-  const takeRun = ["pf_fill_work(p_run uuid, p_since timestamptz)", "pf_order_hold(p_run uuid, p_id uuid", "pf_engine_mark(p_job text, p_run uuid"].every((x) => eng.includes(`create or replace function ${x}`)) && fill.includes("create or replace function pf_fill_book(p_run uuid, p_id uuid, p_fills jsonb)")
-    && eng.split(fresh).length - 1 === 2 && fill.split(fresh).length - 1 === 1 && /b\.woken is distinct from sha256\(convert_to\(p_run::text, 'UTF8'\)\) or b\.woken_at <= clock_timestamp\(\) - interval '4 minutes'/.test(eng) && /claim = b\.woken, claimed_at = clock_timestamp\(\), woken = null, woken_at = null/.test(eng)
-    && /create or replace function pf_engine_last\(p_job text\)/.test(eng);
-  // epsilon round 2, the door: the wake posts only to the address its owner set by hand, never to the schedules' functions_url (which the server's role may rewrite through monitor_install_cron)
-  const wakeFn = eng.slice(eng.indexOf("create or replace function monitor_pf_wake()"), eng.indexOf("end $$;", eng.indexOf("create or replace function monitor_pf_wake()")));
-  const address = !!wakeFn && !/functions_url/.test(wakeFn) && /from monitor_pf_wake_address/.test(wakeFn) && /create or replace function monitor_pf_wake_to\(p_url text\)/.test(eng)
-    && /revoke all on function monitor_pf_wake_to\(text\) from public, anon, authenticated, service_role;/.test(eng) && /revoke all on monitor_pf_wake_address from public, anon, authenticated, service_role;/.test(eng)
-    && /toAttacker\.length === 0/.test(engTest) && /monitor_install_cron\('a-value-a-runner-picks', 'https:\/\/attacker\.invalid\/functions\/v1'\)/.test(engTest);
-  const hosted = /has_any_column_privilege\(r, 'net\.http_request_queue'::regclass, 'select'\)/.test(eng) && /array\['anon', 'authenticated', 'service_role'\]/.test(eng) && eng.indexOf("has_any_column_privilege") < eng.indexOf("create table if not exists pf_engine_beat");
-  const byId = !/'account', b\.account/.test(eng) && /cancelled > clock_timestamp\(\) - interval '8 days'/.test(eng) && !/not exists \(select 1 from pf_bars_1m/.test(eng);
-  const measured = /cases\.length === 35/.test(engTest) && /sqlSaid\.every\(\(m\) => NOT_RUN\.test/.test(engTest) && /wrote\.length === 0/.test(engTest) && /no key "account" and no "@" in the work/.test(engTest) && /A13: a cancelled order with shares unfilled stays in the work until 8 days after its cancel/.test(engTest) && /stopped\.every\(\(g\) => g\.said && \/\^pf_engine: \/\.test\(g\.said\) && !g\.applied\)/.test(engTest);
-  const said = ["A run of the engine is one the database woke (PM A's ruling A12, (a2)), because the server's key is held by GitHub runners too: `monitor_pf_wake()`, which no API role may call (the server's own included; W2's schedule is to call it from pg_cron), makes a token, keeps only its sha256 in `pf_engine_beat`, and posts to `daily?job=pf_fills` with the cron secret, as `monitor_call` does, and the token in the header `x-pf-run`",
-    "`pf_fill_work`, `pf_order_hold`, `pf_engine_mark` and `pf_fill_book` answer only for a run that holds a fresh claim", "each refuses in the same words, writes no row and hands back no book; `_shared/pfstore.ts` makes no call at all without a token",
-    "the file first checks that anon, authenticated and the server's role hold no SELECT on that table or any of its columns, and stops whole if one does, or if pg_net's schema is there without that table",
-    "Whether the server's role can read that table on the hosted database has not been measured here (no local pg_net); the file's own check stands for it at the deploy",
-    "its cancelled ones with shares unfilled until 8 days after the cancel", "each book by its id, never by its account",
-    "The wake posts only to the address its owner set by hand with `monitor_pf_wake_to(url)`", "never to the schedules' `functions_url`, which the server's role may rewrite through `monitor_install_cron`", "without an address the wake fails and posts nothing"].filter((x) => !sup.includes(x));
-  const mainSaid = ["a run is one the database woke: no API role may call the wake", "refuses in the same words, writes no row and hands back no book", "where anon, authenticated, the server's role or PUBLIC may read pg_net's queue", "each by its id with no account and no \"@\" in it", "a cancelled order with shares unfilled until 8 days after its cancel", "the wake posts its token only to the address its owner set, never to a URL the server's role rewrote through the schedules' installer"].filter((x) => !main.includes(x));
-  const stale = [/whose cancel minute the stored one-minute bars have not passed/, /each book's account/, /reads and books none/].filter((r) => r.test(sup) || r.test(main)).map(String);
-  ck(`A12 and A13: the READMEs say what the migrations do and the SQL check measures: the wake makes a token, keeps its hash and posts it, and no API role may call it (${wake}); the work, a hold, a mark and a booking answer only under a fresh claim, which only the last wake's unspent token takes (${takeRun}); the wake posts only to the address its owner set, never to functions_url (${address}); the file stops whole where anon, authenticated or the server's role may read pg_net's queue (${hosted}); books by id, and a cancelled order worked until 8 days after its cancel (${byId}); measured (${measured}); not said: ${JSON.stringify([...said, ...mainSaid])}; older words left: ${JSON.stringify(stale)}`,
-    wake && takeRun && address && hosted && byId && measured && said.length === 0 && mainSaid.length === 0 && stale.length === 0, { wake, takeRun, address, hosted, byId, measured, said, mainSaid, stale });
+  // the held file, and what the SQL check measures of it: the hole on the fills' file alone (one fill, one event), then the server's role refused
+  const held = /if owner <> me then execute format\('set local role %I', owner\); end if;\s+revoke execute on function pf_fill_book\(uuid, uuid, jsonb\) from service_role;\s+if owner <> me then execute format\('set local role %I', me\); end if;/.test(heldSql)
+    && /rolname in \('anon', 'authenticated', 'service_role'\) and has_function_privilege\(r\.oid, 'pf_fill_book\(uuid, uuid, jsonb\)', 'execute'\)\) then\s+raise exception/.test(heldSql);
+  const measured = /hole === "booked 1" && holeFills === 1 && holeEvents === 1/.test(fillTest) && /hole2 === "booked 1" && had === 1 && \/permission denied for function pf_fill_book\/\.test\(hole2after\) && svcExec === false/.test(fillTest)
+    && /\[\["pf_fill_book", false\], \["pf_fill_list", true\], \["pf_fill_sums", true\]\]/.test(fillTest) && /\/permission denied for function pf_fill_book\/\.test\(hj\)/.test(fillTest) && /const bookAs = /.test(fillTest)
+    && /\/permission denied for function pf_fill_book\/\.test\(bare \?\? ""\) && ni === true && given === true && taken === false/.test(fillTest);
+  const gone = !existsSync(new URL("../supabase/migrations/20261201000002_pf_engine.sql", import.meta.url)) && !existsSync(new URL("./sql/pf-engine.test.cjs", import.meta.url));
+  const said = [
+    "`pf_selftest` counts them without a change: one table and three functions more than before the file, with a policy on each table where the second wall is in force",
+    "An UPDATE, a DELETE or a TRUNCATE of the table is refused by the store's own guard, to a superuser and to the table's owner too", "The walls do not stop the table's owner, who can disable the guard and then remove rows, as on any table",
+    "so no fill carries a mark that costs were not built", "`_shared/pfstore.ts` is the one file that names the two reads, and nothing calls them yet; no file of the server, the jobs or the workflows names `pf_fill_book`",
+    "it is the engine's: it takes the engine's run and the book's id and books only where the table `pf_engine_beat` holds a fresh claim of that run; it finds the book's account from the book only where it can read the book: where the second wall is in force, only where the session has set that account itself, since the engine's read policy was to come with the engine's file; no role of the API may call it since the next file",
+    "the server's role may call these two and nobody else",
+    "stopped at the deploy of 1 Dec 2026 (deploy-server run 46543552484) on its own guard (\"pf_engine: an API role may read net.http_request_queue, where the run's token would wait; nothing of this file is applied\")",
+    "a session of the server's role that ran its own SQL, made a temporary `pf_engine_beat` holding its run's hash and set the book's account booked a fill and its \"partly filled\" event",
+    "The fills' file's head says that until the engine's file is applied `pf_fill_book` books nothing; that sentence of an applied file is wrong, and the file cannot be changed",
+    "It was never applied, so its version is free and this file takes it", "This file takes the server's role's EXECUTE on `pf_fill_book`, as the function's owner",
+    "so no role of the API may call it (that session is then refused", "and it stops whole if a role of the API can still call it",
+    "After this file the database has the fills' table and no role of the API can book a fill into it until the engine returns; the SQL check holds that", "Not checked: whether any way into the hosted project gives a session that runs its own SQL as the server's role",
+  ].filter((x) => !sup.includes(x));
+  const mainSaid = ["an UPDATE, DELETE or TRUNCATE refused to a superuser and to the table's owner, and what the walls do not stop measured too: the owner who disables the guard removes rows",
+    "on that file alone a session of the server's role that makes a temporary `pf_engine_beat` holding its run's hash and sets the book's account books a fill and its event",
+    "after `20261201000002_pf_fill_book_held.sql` (applied twice) the server's role may not call `pf_fill_book`, that session is refused and nothing is written, while `pf_fill_list` and `pf_fill_sums` stay its",
+    "and applies too for a role that may act as the functions' owner without holding its rights, where a bare revoke is refused",
+    "the file stopped at the deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of the API can book a fill",
+    "booked as the database's owner with the engine's claim stood in"].filter((x) => !main.includes(x));
+  const stale = [/until that file is applied it books nothing/, /The fill engine's door/, /pf-engine\.test\.cjs/, /monitor_pf_wake/, /x-pf-run/, /only a run of the engine books/, /as the engine's door below says/, /pf_fill_book_shut/, /booking shut/, /deploy of 30 Nov 2026/, /finds the account from the book,/].filter((r) => r.test(sup) || r.test(main)).map(String);
+  ck(`S1 and the engine hold: the READMEs' account of the fills' table is the migration's and its check's: its two reads take the account first and its booking the engine's run and the book's id (${fns.join(", ")}); the counts (one table and three functions more than before it) are the SQL check's; the guard refuses an UPDATE, a DELETE and a TRUNCATE and its owner can disable it, both measured; no column or line writes a mark "costs were not built"; nothing calls the store file's fills part (${callers.join(", ") || "none"}); the held file takes the server's role's EXECUTE on pf_fill_book as its owner and stops if a role of the API can still call it (${held}), and the hole before it and the refusal after it are measured (${measured}); the engine's file and its check are out of the repository (${gone}); not said: ${JSON.stringify([...said, ...mainSaid])}; older words left: ${JSON.stringify(stale)}`,
+    fns.length === 3 && counted && guard && !/costs were not built/.test(runs(fillSql)) && callers.length === 0 && held && measured && gone && said.length === 0 && mainSaid.length === 0 && stale.length === 0, { fns, counted, guard, callers, held, measured, gone, said, mainSaid, stale });
 }
 
 console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s in the list jobs' lines, of stats-topix's public log and of index_stats' `members` is what the code writes");
@@ -641,38 +628,38 @@ console.log("\n[BE] P-2.5 gamma's second fix round (30 Nov 2026): what the READM
       && /const FIVE = \[\[430, 932\], \[393, 852\], \[390, 844\], \[375, 667\], \[320, 568\]\]/.test(frame) && /oneView\(/.test(frame));
 }
 
-console.log("\n[BI] P-2.5 gamma and epsilon merged (30 Nov 2026): every count supabase/README.md gives of the paper book's store after the session figures', the ceiling's, the fills' and the engine's files is the merged database's, held to the SQL checks that measure each file, to the files' order and to the walls step's own line");
+console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), and the engine hold (1 Dec 2026): every count supabase/README.md gives of the paper book's store after the session figures', the ceiling's, the fills' and the held file is the merged database's, held to the SQL checks that measure each file, to the files' order and to the walls step's own line");
 {
   const sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
   const sqlTest = (f: string) => { try { return readText(new URL(`./sql/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
   const para = (from: string, to: string) => { const i = sup.indexOf(from); return i < 0 ? "" : sup.slice(i, sup.indexOf(to, i + from.length)); };
   const factsP = para("- **Session figures** (`20261130000003_pf_session_facts.sql`", "- **The ceiling held at the moment of placing**"), withinP = para("- **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`", "- **Fills**");
-  const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fill engine's door**"), s2p = para("- **The fill engine's door** (`20261201000002_pf_engine.sql`", "- **Kept by the jobs.**");
+  const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fills' booking held**"), heldP = para("- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`", "The welcome email still says");
   // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four, in this order
   const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
-  const order = JSON.stringify(names.slice(-4)) === JSON.stringify(["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_engine.sql"]);
+  const order = JSON.stringify(names.slice(-4)) === JSON.stringify(["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"]);
   // what each file's SQL check measures: the session figures' 11 tables and 25 functions (a policy on each); the ceiling's 26
-  // functions, tables and policies as before; the fills' one table and three functions more (a policy on each table); the
-  // engine's one table and five functions more, a policy on each table, and five policies more than tables in pg_policies
-  const facts = sqlTest("pf-session-facts.test.cjs"), within = sqlTest("pf-order-within.test.cjs"), fills = sqlTest("pf-fills.test.cjs"), eng = sqlTest("pf-engine.test.cjs");
+  // functions, tables and policies as before; the fills' one table and three functions more (a policy on each table);
+  // the held file changes none of the counts (pf_selftest's counts the same before it and after it, on each kind of database)
+  const facts = sqlTest("pf-session-facts.test.cjs"), within = sqlTest("pf-order-within.test.cjs"), fills = sqlTest("pf-fills.test.cjs");
   const m = { facts: /t\.policies === t\.tables/.test(facts) && /t\.tables === 11 && t\.functions === 25/.test(facts),
     within: /t\.functions === 26/.test(within) && /t\.tables === before\.tables && t\.policies === before\.policies/.test(within),
     fills: /t\.tables === before\.tables \+ 1/.test(fills) && /t\.policies === t\.tables/.test(fills) && /t\.functions === before\.functions \+ 3/.test(fills),
-    eng: /t\.tables === before\.tables \+ 1/.test(eng) && /t\.policies === t\.tables/.test(eng) && /t\.functions === before\.functions \+ 5/.test(eng) && /polCount === t\.tables \+ 5/.test(eng) };
-  // the README's own figures for the two files of 30 Nov, then the totals the merged database has after each of 1 Dec
+    held: /t\.tables === t1\.tables && t\.functions === t1\.functions && t\.policies === t1\.policies/.test(fills) && /counts\(preHeld\) === counts\(postHeld\)/.test(fills) && /counts\(preHeld2\) === counts\(postHeld2\)/.test(fills) };
+  // the README's own figures for the two files of 30 Nov, then the totals the merged database has after the fills' file
   const fx = /`pf_selftest` counts them without a change: \*\*(\d+) tables, (\d+) functions\*\* after this file \(the guard runs as its caller and is not counted; (\d+) policies where the second wall is in force\)/.exec(factsP);
   const wx = /`pf_selftest` counts it without a change: \*\*(\d+) functions\*\* after this file/.exec(withinP);
   const T0 = Number(fx?.[1]), F0 = Number(wx?.[1]), P0 = Number(fx?.[3]);
-  const s1 = { t: T0 + 1, f: F0 + 3, p: P0 + 1 }, s2 = { t: s1.t + 1, f: s1.f + 5, all: s1.p + 1 + 5 };
+  const s1 = { t: T0 + 1, f: F0 + 3, p: P0 + 1 };
   const walls = readText(new URL("../jobs/lib/pfwalls.ts", import.meta.url), "utf8");
   const line = /`  the second wall is in force: all \$\{n\("functions"\)\} functions run as the role the policies bind \(a policy on \$\{n\("policies"\)\} of \$\{n\("tables"\)\} tables\), and through/.test(walls);
   const s1Said = s1p.includes(`With every file before it applied in order, the session figures' and the ceiling's of 30 Nov among them, that is **${s1.t} tables, ${s1.f} functions** after this file (${s1.p} policies where the second wall is in force).`);
-  const s2Said = s2p.includes(`With every file before it applied in order, that is **${s2.t} tables, ${s2.f} functions** after this file, with a policy on each of the ${s2.t} tables and ${s2.all} policies in all where the second wall is in force, and the walls step then says "all ${s2.f} functions run as the role the policies bind (a policy on ${s2.t} of ${s2.t} tables)".`);
+  const heldSaid = heldP.includes("It makes, replaces and removes no function, table, column, row or policy, so `pf_selftest`'s counts after it are the fills' file's, and the walls step says \"a policy on n of n tables\" as before.")
+    && heldP.includes(`then this file twice: \`pf_selftest\` ok, **${s1.t} tables, ${s1.p} policies, ${s1.f} functions** before it and after it.`);
   const counts = (t: string) => t.match(/\d+ tables|\d+ functions|\d+ policies|\d+ and \d+ on a database|of \d+ tables/g) ?? [];
-  const only = JSON.stringify(counts(s1p)) === JSON.stringify([`${s1.t} tables`, `${s1.f} functions`, `${s1.p} policies`])
-    && JSON.stringify(counts(s2p)) === JSON.stringify([`${s2.t} tables`, `${s2.f} functions`, `${s2.t} tables`, `${s2.all} policies`, `${s2.f} functions`, `of ${s2.t} tables`]);
-  ck(`the merged database's counts: ${T0} tables, ${F0} functions and ${P0} policies before the fills' file (the session figures' and the ceiling's paragraphs, measured by their SQL checks: ${m.facts}, ${m.within}); ${s1.t} tables, ${s1.f} functions, ${s1.p} policies after it (+1, +3, a policy on each table: ${m.fills}); ${s2.t} tables, ${s2.f} functions, a policy on each table and ${s2.all} policies in all after the engine's (+1, +5, five policies more than tables: ${m.eng}); the files in that order (${order}); the walls step's line says "all n functions ... (a policy on n of m tables)" (${line}); the paragraphs say these and no other total (${s1Said}, ${s2Said}, ${only})`,
-    !!fx && !!wx && T0 === 11 && F0 === 26 && P0 === 11 && m.facts && m.within && m.fills && m.eng && order && line && s1Said && s2Said && only, { T0, F0, P0, m, order, line, s1Said, s2Said, s1: counts(s1p), s2: counts(s2p) });
+  const only = JSON.stringify(counts(s1p)) === JSON.stringify([`${s1.t} tables`, `${s1.f} functions`, `${s1.p} policies`]) && JSON.stringify(counts(heldP)) === JSON.stringify([`${s1.t} tables`, `${s1.p} policies`, `${s1.f} functions`]);
+  ck(`the merged database's counts: ${T0} tables, ${F0} functions and ${P0} policies before the fills' file (the session figures' and the ceiling's paragraphs, measured by their SQL checks: ${m.facts}, ${m.within}); ${s1.t} tables, ${s1.f} functions, ${s1.p} policies after it (+1, +3, a policy on each table: ${m.fills}); the same after the held file (${m.held}); the files in that order (${order}); the walls step's line says "all n functions ... (a policy on n of m tables)" (${line}); the paragraphs say these and no other total (${s1Said}, ${heldSaid}, ${only})`,
+    !!fx && !!wx && T0 === 11 && F0 === 26 && P0 === 11 && m.facts && m.within && m.fills && m.held && order && line && s1Said && heldSaid && only, { T0, F0, P0, m, order, line, s1Said, heldSaid, s1: counts(s1p), held: counts(heldP) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
