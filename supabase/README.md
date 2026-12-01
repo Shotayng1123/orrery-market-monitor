@@ -94,7 +94,11 @@ The guard: a deploy applies every migration the database has no record of. That 
 complete, so the deploy stops unless everything waiting is newer than everything applied. If it stops, run the
 workflow by hand with **check** (Actions › deploy-server › Run workflow), which changes nothing and prints the
 migrations in the repository beside those the database has recorded, what would be applied, the functions as
-deployed and the names of their secrets.
+deployed and the names of their secrets. Since 1 Dec 2026 check mode also runs a read-only probe of who may read
+pg_net's queue of outgoing requests (`jobs/tools/queue_probe.sh`, with psql through the deploy's own database login):
+which of anon, authenticated and service_role may read the queue, the answers' table, Vault and the schedules, and
+from which grant, who owns them, who the login is, and which schemas the API exposes. It prints fixed words,
+booleans, counts and role and schema names only, never a value, and fails nothing (a warning at most).
 
 ## Push notifications (added 2026-11-18)
 
