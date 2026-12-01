@@ -149,6 +149,29 @@ const measure = async (p, taps) => { await p.evaluate(() => { document.querySele
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(MOCK + "?phone=new#rates", { waitUntil: "networkidle" }); await p.waitForSelector("#grid .panel"); await p.waitForTimeout(600);
     ck("desktop with the preview switched on: still the desktop RATES & FX", (await p.locator(".mp").count()) === 0 && (await p.locator("#pnav").count()) === 0 && (await p.locator('.panel[data-k="fx"]').count()) === 1 && errs.length === 0, errs); await ctx.close(); }
+  // IDX-1c (1 Dec 2026): the computer's page and the classic phone layout credit Nasdaq's list after a Nasdaq 100
+  // member's memberships (e2e/stock-line.cjs [11]). The stock page made for phones names no index membership, so it
+  // draws no credit and is as live, in a browser's tab and in the Home Screen app's frame (navigator.standalone and
+  // display-mode standalone, as e2e/phone-frame.cjs opens it)
+  console.log("\n[a Nasdaq 100 member's stock page on a phone: no membership line, no credit, as live; the classic layout credits Nasdaq's list]");
+  for (const [w, h] of [[430, 932], [390, 844], [320, 568]]) {
+    const seen = [];
+    for (const home of [false, true]) {
+      const ctx = await b.newContext({ ...devices["iPhone 13"], viewport: { width: w, height: h } });
+      await ctx.addInitScript((home) => { try { localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); } catch {} if (!home) return; Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true }); const mm = window.matchMedia.bind(window); window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; }, home);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto(MOCK + "#asset/NVDA", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-doc.asset h1"); await p.waitForTimeout(700);
+      const r = await p.evaluate(() => ({ frame: document.documentElement.classList.contains("pframe"), members: document.querySelectorAll("#st-members, #st-members-by").length, credit: /Nasdaq · personal use/.test(document.body.textContent ?? ""), puse: document.querySelectorAll(".mp-doc.asset .puse, .mp-doc.asset .pu").length, overflowX: document.documentElement.scrollWidth - innerWidth }));
+      seen.push({ home, ...r, errs: errs.length });
+      await ctx.close();
+    }
+    ck(`${w} px, in a tab and in the frame (${seen.map((x) => `${x.home ? "frame" : "tab"}: frame ${x.frame}, membership line ${x.members}, credit ${x.credit}`).join("; ")}): NVDA's page made for phones draws no membership line and no credit, no "personal use", no sideways scroll`, seen.length === 2 && !seen[0].frame && seen[1].frame && seen.every((x) => x.members === 0 && !x.credit && x.puse === 0 && x.overflowX <= 0 && x.errs === 0), seen);
+  }
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    await p.goto(MOCK + "?phone=old#asset/NVDA", { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux", { state: "attached" }); await p.waitForTimeout(700);
+    const r = await p.evaluate(() => ({ by: document.querySelector("#st-members-by")?.textContent.replace(/\s+/g, " ").trim() ?? null, members: document.querySelector("#st-members")?.textContent ?? null }));
+    ck(`classic phone: NVDA's line credits Nasdaq's list after its memberships, "${r.members} ${r.by}"`, r.members === "SP500, NDX" && r.by === "(Nasdaq · personal use)" && errs.length === 0, { r, errs }); await ctx.close(); }
+
   console.log("\n[desktop WATCHLIST: adding by part of a name or of a ticker]");
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     state.syms = ["7203.T", "NVDA"]; await routes(p); await watchRoutes(p);

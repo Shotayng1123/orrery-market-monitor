@@ -155,6 +155,24 @@ const IS = "revenue,cogs,gross,sga,op,nonOpInc,nonOpExp,ordinary,extraInc,extraL
     ck("the source's limits are said under the table; no errors on the page", /four years and five quarters/.test(note) && errs.length === 0, { note, errs });
     await p.screenshot({ path: "stock-desktop-sparse.png", fullPage: true }); await ctx.close(); }
 
+  // IDX-1c (1 Dec 2026): a US stock in the Nasdaq 100 credits Nasdaq's list of its members on its line, as a Tokyo stock
+  // credits Nikkei's and JPX's files (the owner's decision of 24 Nov 2026); "personal use" opens Help's paragraph, which
+  // says the list is credited where it is used. A stock outside the Nasdaq 100 (JPM, in the S&P 500 alone: put in with
+  // `om_mock_indices`, lib/mockStock.ts) is drawn as before, with no credit
+  console.log("\n[desktop: a Nasdaq 100 member's line credits Nasdaq's list; one outside it as before]");
+  { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_indices", JSON.stringify({ JPM: ["SP500"] })); } catch {} });
+    const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    const head = async (sym) => { await p.goto(MOCK + "#asset/" + sym, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux"); await p.waitForTimeout(500); await hideBar(p);
+      return p.evaluate(() => { const a = document.querySelector(".panel[data-k='st-chart'] .phead .aux"), by = document.querySelector("#st-members-by"), hr = a.closest(".phead").getBoundingClientRect(), r = by?.getBoundingClientRect();
+        return { line: (a.querySelector(".src-long") ?? a).textContent.replace(/\s+/g, " ").replace(/^[☆★]\s*/, "").trim(), members: document.querySelector("#st-members")?.textContent ?? null, by: by ? by.textContent.replace(/\s+/g, " ").trim() : null, inHead: !!r && r.left >= hr.left - 0.5 && r.right <= hr.right + 0.5 && r.top >= hr.top - 0.5 && r.bottom <= hr.bottom + 0.5, puse: a.querySelectorAll(".puse").length }; }); };
+    const aapl = await head("AAPL");
+    await p.locator("#st-members-by .puse").click().catch(() => {}); await p.waitForSelector("#help-personal-use", { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(300);
+    const help = await p.evaluate(() => { const row = document.querySelector("#help-personal-use"); return row ? { at: row.classList.contains("at"), v: row.querySelector("dd")?.textContent ?? "" } : null; });
+    const jpm = await head("JPM");
+    ck(`AAPL (S&P 500 and Nasdaq 100) reads "${aapl.line}": its memberships "${aapl.members}" credited "${aapl.by}", whole in its head; its "personal use" opens Help at the paragraph, which names Nasdaq's list "credited where it is used"`, aapl.members === "SP500, NDX" && aapl.by === "(Nasdaq · personal use)" && aapl.inHead && aapl.puse === 1 && / · SP500, NDX \(Nasdaq · personal use\) · Yahoo Finance$/.test(aapl.line) && !!help && help.at && /Nasdaq's list of the Nasdaq 100's members is read on the same basis, by the owner's decision of 24 Nov 2026, and credited where it is used\./.test(help.v) && !/credited on EQUITIES/.test(help.v), { aapl, help });
+    ck(`JPM (S&P 500 alone: Wikipedia's list) reads "${jpm.line}": no credit and no "personal use", as before; no errors on the page`, jpm.members === "SP500" && jpm.by === null && jpm.puse === 0 && / · SP500 · Yahoo Finance$/.test(jpm.line) && errs.length === 0, { jpm, errs });
+    await ctx.close(); }
+
   console.log("\n[both levels of peaks and bottoms (NVDA in the mock): large and small circles, red peaks and green bottoms]");
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     const moves = async (sym) => { await p.goto(MOCK + "#asset/" + sym, { waitUntil: "networkidle" }); await p.waitForSelector("#st-moves tbody tr"); await p.waitForSelector(".bigwrap canvas"); await p.waitForTimeout(900); await hideBar(p);
