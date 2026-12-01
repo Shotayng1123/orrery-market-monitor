@@ -1,4 +1,4 @@
-import { zoomNow } from "../lib/prefs";
+import { termMode, zoomNow } from "../lib/prefs";
 import { useAddBox } from "../lib/candidates";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Empty, Panel, SrcParts } from "../components/Panel";
@@ -18,6 +18,9 @@ import { marketSession, panelRowOf, symbolMarket, type PanelRow } from "../lib/o
 import { ClosedNow } from "../components/ClosedNow";
 import { NAV_WAIT } from "../lib/nav";
 import type { TableRow } from "../lib/types";
+import { RowLimit } from "../components/LimitChip";
+import { useLimitChip, type Lim } from "../lib/limit";
+import { usePhone } from "../lib/phone";
 
 /** A row of the watch_list route. Since 19 Nov 2026 a market instrument's row also carries the change of its level
  *  over each window (`chg1d` …, points for a yield: the page prints them in bp, as MARKETS does) and a yield's
@@ -33,6 +36,9 @@ export interface WatchRow {
   /** The instrument's own decimals (the instruments table), for a market instrument; since 20 Nov 2026. A stock and an
    *  older server's rows have none: the page's rule for them (lib/fmt.ts). */
   decimals?: number | null;
+  /** A Tokyo member's row while the print it shows is at its daily limit (since 24 Nov 2026, slice L-2): the chip, drawn
+   *  since L-3c behind its switch (lib/limit.ts; components/LimitChip.tsx RowLimit). */
+  lim?: Lim;
 }
 /** The windows of a watchlist row: its per-cent field for a price, its level field for a yield, its label. */
 export const WINDOWS = [["pct1d", "chg1d", "1D"], ["pct1w", "chg1w", "1W"], ["pct1m", "chg1m", "1M"], ["pct3m", "chg3m", "3M"], ["pct12m", "chg12m", "12M"]] as const;
@@ -113,6 +119,10 @@ export function WatchlistView({ tick }: { tick: number }) {
   const how = "Press the star beside a name on its own page, in the screener or in the results calendar, or type part of a name or of a symbol above (toyota, nvid, 7203, ^N225) and choose from the list.";
   const sources = sourcesOf(rows);
   const market = useWatchMarkets(tick);
+  // the limit chip (slice L-3c; behind its switch, lib/limit.ts): after the symbol in the scrolling layout, on the name's
+  // line in the one-screen layout (the name gives way: the owner's answer of 24 Nov 2026), never in the classic phone
+  // layout, which draws this page on a phone's screen and no chip anywhere (the stock page there has none either)
+  const limOn = useLimitChip() && !usePhone(), term = termMode();
   return (
     <>
       {/* until the names and their markets have come, Back holds the page where it stood (lib/nav.ts; B-33) */}
@@ -149,11 +159,12 @@ export function WatchlistView({ tick }: { tick: number }) {
           <table className="secT wlT">
             <thead><tr><th /><th className="l">Name</th><th className="l">Sector / kind</th><th>Last</th><th className="l asof" title="What the row's figures are as of, in SGT: the date of a close or of an official yield's publication, the time of today's last print">As of</th><th>1D</th><th>1W</th><th>1M</th><th>3M</th><th>12M</th><th title="% for prices, bp for yields">{VS_50D}</th><th title="% for prices, bp for yields">{VS_200D}</th><th title={RANGE_52W_TIP}>{RANGE_52W}</th><th>{MKT_CAP}</th><th className="l" title={`The company's next results date as ${RESULTS_SOURCE} gives it: the day in the company's own market (Tokyo, New York …), without a time of day, as the source does not state the release time. After the date its mark: ${MARKS_NOTE}; a dash where no mark is held: ${NO_MARK_HELD} (an index member's is read again by its list's next weekday quote run)`}>{NEXT_RESULTS}</th></tr></thead>
             <tbody>{rows.map((r) => {
-              const a = asOfOf(r.asOf, r.asOfKind);
+              const a = asOfOf(r.asOf, r.asOfKind), lim = limOn ? r.lim ?? null : null;
               return (
                 <tr key={r.symbol}>
                   <td className="l"><Star symbol={r.symbol} name={r.name} /></td>
-                  <td className="l nm" title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span></td>
+                  <td className={`l nm${lim ? (term ? " lim1" : " lim") : ""}`} title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span>
+                    {lim && (term ? <RowLimit lim={lim} form="line" name={r.name} symbol={r.symbol} onName={{ enter: (e) => showCard(r.symbol, e), leave: hideCard, click: () => openAsset(r.symbol) }} /> : <RowLimit lim={lim} form="after" />)}</td>
                   <td className="l mut">{r.sector ?? classLabel(r.kind)}</td>
                   <td className="num"><b>{lastOf(r)}</b></td>
                   <td className="l mut asof" title={`${asOfTitle(a, r.source)}${closedWords(market(r))}`}>{asOfCell(a)}</td>

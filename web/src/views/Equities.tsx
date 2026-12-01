@@ -1,6 +1,6 @@
 import { INDICES } from "../lib/indices";
 import { zoomNow } from "../lib/prefs";
-import { useLayoutEffect, useMemo, useState, type ReactNode } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Empty, Panel, SrcParts } from "../components/Panel";
 import { ChartPanel, type ChartPeriod } from "../components/ChartPanel";
 import { PeriodBar } from "../components/PeriodBar";
@@ -21,6 +21,9 @@ import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
 import { RANGE_52W } from "./Market";
 import { sectorShort } from "../lib/sectors";
+import { RowLimit, useFitsLine } from "../components/LimitChip";
+import { useLimitChip, type Lim } from "../lib/limit";
+import { usePhone } from "../lib/phone";
 
 export { INDICES, type IndexId } from "../lib/indices";
 
@@ -29,7 +32,13 @@ export interface StatRow {
   pct1d: number | null; pct1w: number | null; pct1m: number | null; pct3m: number | null; pct6m?: number | null; pct12m: number | null; pct36m?: number | null;
   industry?: string | null; dma50: number | null; dma200: number | null; hi52: number | null; lo52: number | null; shortRatio?: number | null; shortHolders?: number | null;
   mcap?: number | null; volume?: number | null; adv3m?: number | null; turnover?: number | null; adv_turnover?: number | null; mf_up?: number | null; mf_down?: number | null; mf_net?: number | null; mf_d?: string | null;
+  /** A Tokyo list's row while the print it shows is at its daily limit (since 24 Nov 2026, slice L-2): the chip, drawn
+   *  since L-4 behind its switch (lib/limit.ts; components/LimitChip.tsx RowLimit). */
+  lim?: Lim;
 }
+/** Whether EQUITIES draws the limit chip of a row (slice L-4; behind its switch, lib/limit.ts): on a computer, never in
+ *  the classic phone layout, which draws this page on a phone's screen and no chip anywhere (as WATCHLIST, L-3c). */
+export const useRowLimits = (): boolean => { const on = useLimitChip(), phone = usePhone(); return on && !phone; };
 export interface SectorRow { sector: string; n: number; weight: number | null; mcapShare?: number | null; pct1d: number | null; pct1w: number | null; pct1m: number | null; pct3m: number | null; pct12m: number | null; above200: number; turnover?: number | null; turnoverShare?: number | null; flow?: number | null; mfUp?: number | null; mfDown?: number | null; mfNet?: number | null }
 export interface IndexStats {
   idx: string; asOf: string | null; quoteAt?: string | null; mfAt?: string | null; mfD?: string | null; rows: StatRow[];
@@ -170,7 +179,7 @@ function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) =>
 
 /** One list of MOVERS, headed NAME · SECTOR · LAST · 1D · 1W (the designer's D-04, 19 Nov 2026: the fifth column was
  *  the 1W change and nothing said so). The sector goes first when the list is narrow (tokens.css, `.mvwrap`). */
-function Movers({ rows, title, s }: { rows: StatRow[]; title: string; s: IndexStats }) {
+function Movers({ rows, title, s, limOn }: { rows: StatRow[]; title: string; s: IndexStats; limOn: boolean }) {
   const live = s.live ? `today's quotes of ${fmtStamp(s.live.asOf)}` : null;
   return (
     <div className="mvwrap">
@@ -182,7 +191,9 @@ function Movers({ rows, title, s }: { rows: StatRow[]; title: string; s: IndexSt
           <th className="c-ch" title={live ? `INTRADAY: today's move so far, from ${live}` : `Change from the previous close to the close of ${fmtDate(s.asOf)}`}>1D</th>
           <th className="c-ch" title={`Change over one week, to the close of ${fmtDate(s.asOf)}`}>1W</th>
         </tr></thead>
-        <tbody>{rows.map((r) => <tr key={r.symbol}><td className="l nm c-nm" title={`${r.name} (${r.symbol})`}><Name r={r} /></td><td className="l mut nm c-sec" title={r.sector ?? ""}>{r.sector ?? ""}</td><td className="num c-px">{fmtNum(r.close, stockDecimals(r.close))}</td><td className={`num c-ch ${signCls(r.pct1d, 1)}`}>{fmtPct(r.pct1d, 1)}</td><td className={`num c-ch ${signCls(r.pct1w, 1)}`}>{fmtPct(r.pct1w, 1)}</td></tr>)}</tbody>
+        {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1), laid over the cell so that no row or column
+            changes, and only where the whole name stands beside it (components/LimitChip.tsx RowLimit, "line") */}
+        <tbody>{rows.map((r) => { const lim = limOn ? r.lim ?? null : null; return <tr key={r.symbol}><td className={`l nm c-nm${lim ? " lim1" : ""}`} title={`${r.name} (${r.symbol})`}><Name r={r} />{lim && <RowLimit lim={lim} form="line" name={r.name} onName={{ enter: (e) => showCard(r.symbol, e), leave: hideCard, click: () => openAsset(r.symbol) }} />}</td><td className="l mut nm c-sec" title={r.sector ?? ""}>{r.sector ?? ""}</td><td className="num c-px">{fmtNum(r.close, stockDecimals(r.close))}</td><td className={`num c-ch ${signCls(r.pct1d, 1)}`}>{fmtPct(r.pct1d, 1)}</td><td className={`num c-ch ${signCls(r.pct1w, 1)}`}>{fmtPct(r.pct1w, 1)}</td></tr>; })}</tbody>
       </table>
     </div>
   );
@@ -249,12 +260,17 @@ export function JpShortPanel({ idx }: { idx: string }) {
 }
 
 type SortKey = "symbol" | "name" | "sector" | "close" | "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m" | "vs50" | "vs200" | "pos52" | "shortRatio" | "mcap" | "turnover" | "volRel" | "mf_net";
-function Screener({ s }: { s: IndexStats }) {
+function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   const [q, setQ] = useState("");
   const [sector, setSector] = useState("All");
   const [above200, setAbove200] = useState(false);
   const [nearHi, setNearHi] = useState(false);
   const [nearLo, setNearLo] = useState(false);
+  // the filter chips "at limit up" and "at limit down" (slice L-4; A's spec §0.2), on a Tokyo list with the chip's
+  // switch on: the rows whose print is at that limit, as the server marks them (`lim`). Where they would take the filter
+  // line onto one more line (a large text size), they are not shown, and filter nothing (useFitsLine)
+  const [limSide, setLimSide] = useState<"up" | "down" | null>(null);
+  const bar = useRef<HTMLDivElement>(null), jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX"), fits = useFitsLine(bar, jpLim), side = jpLim && fits !== false ? limSide : null;
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: "pct1d", dir: -1 });
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
   const hasShort = s.rows.some((r) => r.shortRatio != null), hasM = s.rows.some((r) => r.mcap != null), hasT = s.rows.some((r) => r.turnover != null), hasF = s.rows.some((r) => r.mf_net != null);
@@ -263,17 +279,19 @@ function Screener({ s }: { s: IndexStats }) {
   const val = (r: StatRow, k: SortKey): number | string | null => k === "vs50" ? vs(r.close, r.dma50) : k === "vs200" ? vs(r.close, r.dma200) : k === "pos52" ? pos52(r) : k === "shortRatio" ? (r.shortRatio == null ? null : r.shortRatio * 100) : k === "volRel" ? volRel(r) : k === "mcap" || k === "turnover" || k === "mf_net" ? (r[k] ?? null) : (r[k] as number | string | null);
   const rows = useMemo(() => {
     const qq = q.trim().toLowerCase();
-    const f = s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)));
+    const f = s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side));
     return f.sort((a, b) => { const x = val(a, sort.k), y = val(b, sort.k); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (typeof x === "string" ? x.localeCompare(String(y)) : (x as number) - (y as number)) * sort.dir; });
-  }, [s.rows, q, sector, above200, nearHi, nearLo, sort]);
+  }, [s.rows, q, sector, above200, nearHi, nearLo, side, sort]);
   const th = (k: SortKey, label: string, left = false, title?: string) => <th className={`sortable${left ? " l" : ""}`} title={title} onClick={() => setSort((p) => ({ k, dir: p.k === k ? (p.dir === 1 ? -1 : 1) : -1 }))}>{label}{sort.k === k ? (sort.dir === 1 ? " ▲" : " ▼") : ""}</th>;
   const cell = (v: number | null, full = 6, d = 1) => <td className={`num ${signCls(v, d)}`} style={{ background: shade(v, full) }}>{fmtPct(v, d)}</td>;
   return (
     <>
-      <div className="searchrow">
+      <div className="searchrow" ref={bar}>
         <input type="text" placeholder="symbol or name" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} />
         <select value={sector} onChange={(e) => setSector(e.target.value)} style={{ width: 220 }}>{sectors.map((x) => <option key={x}>{x}</option>)}</select>
         <span className={`chip-sm${above200 ? " on" : ""}`} onClick={() => setAbove200(!above200)}>above 200D</span>
+        {jpLim && <span className={`chip-sm lim-f${side === "up" ? " on" : ""}`} id="sc-lim-up" title="The names whose last trade is at their daily upper limit (ストップ高), as the LIMIT UP chip marks them" onClick={() => setLimSide(side === "up" ? null : "up")}>at limit up</span>}
+        {jpLim && <span className={`chip-sm lim-f${side === "down" ? " on" : ""}`} id="sc-lim-dn" title="The names whose last trade is at their daily lower limit (ストップ安), as the LIMIT DOWN chip marks them" onClick={() => setLimSide(side === "down" ? null : "down")}>at limit down</span>}
         <span className={`chip-sm${nearHi ? " on" : ""}`} onClick={() => setNearHi(!nearHi)}>within 3% of 52W high</span>
         <span className={`chip-sm${nearLo ? " on" : ""}`} onClick={() => setNearLo(!nearLo)}>within 3% of 52W low</span>
         <span className="cnt">{rows.length} of {s.rows.length}</span>
@@ -281,7 +299,7 @@ function Screener({ s }: { s: IndexStats }) {
       <div style={{ maxHeight: 520, overflow: "auto" }}>
         <table className="secT">
           <thead><tr>{th("symbol", "Symbol", true)}{th("name", "Name", true)}{th("sector", "Sector", true)}{th("close", "Last")}{th("pct1d", "1D")}{th("pct1w", "1W")}{th("pct1m", "1M")}{th("pct3m", "3M")}{th("pct12m", "12M")}{th("vs50", VS_50D)}{th("vs200", VS_200D)}{th("pos52", RANGE_52W)}{hasM && th("mcap", MKT_CAP, false, MKT_CAP_TIP)}{hasT && th("turnover", "Turnover")}{hasT && th("volRel", "Vol / 3M avg")}{hasF && th("mf_net", "Net flow 1D")}{hasShort && th("shortRatio", jp ? "Short pos %" : "Short vol %")}</tr></thead>
-          <tbody>{rows.map((r) => <tr key={r.symbol}><td className="l"><Star symbol={r.symbol} name={r.name} /> <b className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.symbol}</b></td><td className="l nm"><Name r={r} /></td><td className="l mut" title={r.industry ?? ""}>{r.sector ?? ""}{r.industry ? <span className="mut"> · {r.industry}</span> : null}</td><td className="num">{fmtNum(r.close, stockDecimals(r.close))}</td>{cell(r.pct1d, 4)}{cell(r.pct1w, 8)}{cell(r.pct1m, 12)}{cell(r.pct3m, 20)}{cell(r.pct12m, 50)}{cell(vs(r.close, r.dma50), 10)}{cell(vs(r.close, r.dma200), 20)}<td className="num mut">{pos52(r) == null ? "–" : `${Math.round(pos52(r)!)}%`}</td>{hasM && <td className="num mut">{money(r.mcap)}</td>}{hasT && <td className="num mut">{money(r.turnover)}</td>}{hasT && <td className="num" style={{ background: flowShade(volRel(r) == null ? null : (volRel(r)! - 100) / 50, 3) }}>{volRel(r) == null ? "–" : `${Math.round(volRel(r)!)}%`}</td>}{hasF && <td className={`num ${signCls(r.mf_net, 0)}`}>{signed(r.mf_net)}</td>}{hasShort && <td className="num mut">{r.shortRatio == null ? "–" : `${(r.shortRatio * 100).toFixed(jp ? 2 : 0)}%`}</td>}</tr>)}</tbody>
+          <tbody>{rows.map((r) => <tr key={r.symbol}><td className="l"><Star symbol={r.symbol} name={r.name} /> <b className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.symbol}</b></td><td className="l nm"><Name r={r} /></td><td className="l mut" title={r.industry ?? ""}>{r.sector ?? ""}{r.industry ? <span className="mut"> · {r.industry}</span> : null}</td><td className="num">{limOn && r.lim && <RowLimit lim={r.lim} form="num" />}{fmtNum(r.close, stockDecimals(r.close))}</td>{cell(r.pct1d, 4)}{cell(r.pct1w, 8)}{cell(r.pct1m, 12)}{cell(r.pct3m, 20)}{cell(r.pct12m, 50)}{cell(vs(r.close, r.dma50), 10)}{cell(vs(r.close, r.dma200), 20)}<td className="num mut">{pos52(r) == null ? "–" : `${Math.round(pos52(r)!)}%`}</td>{hasM && <td className="num mut">{money(r.mcap)}</td>}{hasT && <td className="num mut">{money(r.turnover)}</td>}{hasT && <td className="num" style={{ background: flowShade(volRel(r) == null ? null : (volRel(r)! - 100) / 50, 3) }}>{volRel(r) == null ? "–" : `${Math.round(volRel(r)!)}%`}</td>}{hasF && <td className={`num ${signCls(r.mf_net, 0)}`}>{signed(r.mf_net)}</td>}{hasShort && <td className="num mut">{r.shortRatio == null ? "–" : `${(r.shortRatio * 100).toFixed(jp ? 2 : 0)}%`}</td>}</tr>)}</tbody>
         </table>
       </div>
     </>
@@ -392,6 +410,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 15), bottom: xs.slice(-15).reverse() }; }, [merged]);
   const drawerRows = s && drawer ? merged.filter((r) => (r.sector ?? "Other") === drawer) : [];
+  const limOn = useRowLimits();
   // The panels in the designer's order (plan review §4.3, 19 Nov 2026): the index and its drivers; the two sector
   // tables side by side; movers; breadth with its three-year chart; short interest at natural height; the heat
   // map; the screener. The one-screen layout places them by `k` (tokens.css), never by number.
@@ -406,7 +425,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       </Panel>
       <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
-      <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} /></div> : noStats}</Panel>
+      <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
         {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title="Each day counted over the index's members as of today: a company that has left the index is not in the line, and one that joined later counts from before it joined">Breadth over three years, daily · today's {s.breadth?.n ?? s.rows.length} members</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}
       </Panel>
@@ -427,8 +446,8 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
         ) : <Empty title={us ? "No short-volume data" : "No short data for this market"}>{us ? "The FINRA job runs after the US close." : "Public per-name short data is not available for this exchange."}</Empty>}
       </Panel>
       <Panel no="08" title="HEAT MAP" span={12} k="eq-heat" auxShort={s ? <SrcParts parts={[...statsShort, "colour 1D %"]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, "colour 1D %"]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(false), "colour 1D %"]} /> : undefined} aux={s ? <>{statsAux} · GICS sectors · colour = 1D % · size = {hasMcap ? MKT_CAP.toLowerCase() : s.rows.some((r) => r.weight != null) ? (ix.stats === "NDX" ? "cap share in Nasdaq's list" : "index weight") : "equal"}</> : ""}>{s ? <HeatMap s={s} rows={merged} /> : noStats}</Panel>
-      <Panel no="09" title="SCREENER" span={12} k="eq-screener" auxShort={s ? <SrcParts parts={[...statsShort, ...scrTail(mDate.dm)]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, ...scrTail(mDate.dm)]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(true), ...scrTail(mDate.dm)]} /> : undefined} aux={s ? <>{statsAux}{scrUnit ? ` · ${scrUnit}` : ""}{mSrc && <> · <span id="eq-members-src">{membersLine(ix.stats, mDate.d)}{mSrc.personal && <> · <PersonalUse /></>}</span></>}</> : ""}>{s ? <Screener s={s} /> : noStats}</Panel>
-      {drawer && s && <SectorDrawer title={ix.label} sector={drawer} rows={drawerRows} ccy={ccy} jp={jp} onClose={() => setDrawer(null)} />}
+      <Panel no="09" title="SCREENER" span={12} k="eq-screener" auxShort={s ? <SrcParts parts={[...statsShort, ...scrTail(mDate.dm)]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, ...scrTail(mDate.dm)]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(true), ...scrTail(mDate.dm)]} /> : undefined} aux={s ? <>{statsAux}{scrUnit ? ` · ${scrUnit}` : ""}{mSrc && <> · <span id="eq-members-src">{membersLine(ix.stats, mDate.d)}{mSrc.personal && <> · <PersonalUse /></>}</span></>}</> : ""}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Panel>
+      {drawer && s && <SectorDrawer title={ix.label} sector={drawer} rows={drawerRows} ccy={ccy} jp={jp} limOn={limOn} onClose={() => setDrawer(null)} />}
     </>
   );
 }

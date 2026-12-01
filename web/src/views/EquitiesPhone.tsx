@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Empty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
@@ -17,6 +17,8 @@ import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
 import { CCY, HeatMap, INDICES, JpShortPanel, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
+import { RowLimit, useFitsLine } from "../components/LimitChip";
+import { useLimitChip } from "../lib/limit";
 
 /** EQUITIES for a phone (preview, lib/phone.ts; Shota, 17 Nov 2026). The same index statistics as the desktop tab,
  *  laid out as cards down one column: the index with its chart, the related markets beside it, breadth, the day's
@@ -82,12 +84,16 @@ function Flow({ s }: { s: IndexStats }) {
   );
 }
 
-function NameRow({ r, value, tag, w, star = false, cls }: { r: StatRow; value: number | null; tag: string; w: string; star?: boolean; cls?: string }) {
+/** A name's line. `limOn`: the limit chip's switch (slice L-4; lib/limit.ts): a name whose print is at its daily limit gets
+ *  the short form, ▲ LIMIT or ▼ LIMIT, 1 px under the price's figures, inside the line's own height, where the line leaves it room
+ *  (components/LimitChip.tsx RowLimit, "phone"), with no tap of its own: a tap on it opens the stock page, as on the line. */
+function NameRow({ r, value, tag, w, star = false, cls, limOn = false }: { r: StatRow; value: number | null; tag: string; w: string; star?: boolean; cls?: string; limOn?: boolean }) {
+  const lim = limOn ? r.lim ?? null : null;
   return (
     <div className={`mp-row tap${star ? " starred" : ""}`} role="button" tabIndex={0} title={`${r.name} (${r.symbol})`} onClick={() => openAsset(r.symbol)}>
       {star && <Star symbol={r.symbol} name={r.name} />}
       <span className="mp-nm"><span className="n">{shortName(r.name)}</span><span className="mp-st one">{r.symbol} · {r.sector ?? "–"}</span></span>
-      <span className="mp-px">{fmtNum(r.close, stockDecimals(r.close))}</span>
+      <span className="mp-px">{lim ? <span className="mp-pxv">{fmtNum(r.close, stockDecimals(r.close))}<RowLimit lim={lim} form="phone" /></span> : fmtNum(r.close, stockDecimals(r.close))}</span>
       <Move v={value} cls={cls} w={w}>{tag}</Move>
     </div>
   );
@@ -97,7 +103,8 @@ type SortKey = "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m" | "vs200" | "pos
 const SORTS: PickOption<SortKey>[] = [{ value: "pct1d", label: "1D %" }, { value: "pct1w", label: "1W %" }, { value: "pct1m", label: "1M %" }, { value: "pct3m", label: "3M %" }, { value: "pct12m", label: "12M %" }, { value: "vs200", label: VS_200D }, { value: "pos52", label: RANGE_52W }, { value: "mcap", label: MKT_CAP }, { value: "turnover", label: "Turnover" }, { value: "mf_net", label: "Net flow" }];
 /** What the figure on a screener line is: its window for a change, else the measure the list is sorted by. */
 const SORT_W: Record<SortKey, string> = { pct1d: "1D", pct1w: "1W", pct1m: "1M", pct3m: "3M", pct12m: "12M", vs200: "VS 200D", pos52: "52W RANGE", mcap: "MKT CAP", turnover: "TURNOVER", mf_net: "NET FLOW" };
-function Screener({ s }: { s: IndexStats }) {
+const LIM_PICKS: PickOption<"" | "up" | "down">[] = [{ value: "", label: "Any" }, { value: "up", label: "Up" }, { value: "down", label: "Down" }];
+function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   const [q, setQ] = useState("");
   const [sector, setSector] = useState("All");
   const [above200, setAbove200] = useState(false);
@@ -106,14 +113,22 @@ function Screener({ s }: { s: IndexStats }) {
   const [sort, setSort] = useState<SortKey>("pct1d");
   const [desc, setDesc] = useState(true);
   const [shown, setShown] = useState(PAGE);
+  // the filters "at limit up" and "at limit down" (slice L-4; A's spec §1.7, the owner's card 1 of 24 Nov 2026), on a
+  // Tokyo list with the chip's switch on: one more pick, "Limit", the rows whose print is at that limit, as the server
+  // marks them (`lim`). Shown only where it adds no line to the picks, whichever choice is made: beside Order, where
+  // that line has room for it as wide as with Down (L-4 fix 3: at 320 px GitHub's faces took it onto a third line with
+  // Any chosen). Where it has none it is not shown, and filters nothing (useFitsLine)
+  const [limSide, setLimSide] = useState<"" | "up" | "down">("");
+  const picks = useRef<HTMLDivElement>(null), jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX");
+  const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sector}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
   const val = (r: StatRow): number | null => (sort === "vs200" ? vs(r.close, r.dma200) : sort === "pos52" ? pos52(r) : (r[sort] ?? null));
   const rows = useMemo(() => {
     const qq = q.trim().toLowerCase();
-    return s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)))
+    return s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side))
       .sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x - y) * (desc ? -1 : 1); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.rows, q, sector, above200, nearHi, nearLo, sort, desc]);
+  }, [s.rows, q, sector, above200, nearHi, nearLo, side, sort, desc]);
   const tag = (r: StatRow) => { const v = val(r); return v == null ? "–" : sort === "mcap" || sort === "turnover" ? money(v) : sort === "mf_net" ? signed(v) : sort === "pos52" ? `${Math.round(v)}%` : fmtPct(v, 1); };
   const tone = (r: StatRow) => (sort === "mcap" || sort === "turnover" || sort === "pos52" ? null : val(r));
   const toneCls = (r: StatRow) => { const v = tone(r); return sort === "mf_net" ? signCls(v, 0) : signCls(v, 1); };
@@ -121,15 +136,16 @@ function Screener({ s }: { s: IndexStats }) {
   return (
     <>
       <input className="mp-find" type="text" placeholder="Symbol or name" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} />
-      <div className="mp-picks">
+      <div className="mp-picks" ref={picks}>
         <Pick label="Sector" value={sector} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
         <Pick label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <Pick label="Order" value={desc ? "d" : "a"} options={[{ value: "d", label: "High to low" }, { value: "a", label: "Low to high" }]} onChange={(v) => setDesc(v === "d")} />
+        {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} widest onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
       </div>
       <div className="mp-picks">{tog(above200, setAbove200, "Above 200D")}{tog(nearHi, setNearHi, "Near 52W high")}{tog(nearLo, setNearLo, "Near 52W low")}</div>
       <p className="mp-note first">{rows.length} of {s.rows.length} names</p>
       <div className="mp-card">
-        {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star />) : <Empty title="No names match">Loosen the filters.</Empty>}
+        {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star limOn={limOn} />) : <Empty title="No names match">Loosen the filters.</Empty>}
       </div>
       {rows.length > shown && <button type="button" className="mp-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more of {rows.length}</button>}
     </>
@@ -152,6 +168,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 10), bottom: xs.slice(-10).reverse() }; }, [merged]);
+  const limOn = useLimitChip();   // the limit chip (slice L-4; behind its switch, lib/limit.ts): under the price
   const noStats = <div className="mp-card"><Empty title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</Empty></div>;
   const sk = SECTOR_KEY[period], sLabel = sk === "pct12m" ? "12M" : period;
   // while the market is open the 1D figures are today's moves so far (Shota, 19 Nov 2026: the S&P 500 was open and
@@ -199,14 +216,14 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
       </Section>
       <Section title="Movers · 1D" card={false}>
         {s ? <>
-          <div className="mp-card"><div className="mp-cap">Top 10</div>{movers.top.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" />)}</div>
-          <div className="mp-card gap"><div className="mp-cap">Bottom 10</div>{movers.bottom.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" />)}</div>
+          <div className="mp-card"><div className="mp-cap">Top 10</div>{movers.top.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" limOn={limOn} />)}</div>
+          <div className="mp-card gap"><div className="mp-cap">Bottom 10</div>{movers.bottom.map((r) => <NameRow key={r.symbol} r={r} value={r.pct1d} cls={signCls(r.pct1d, 1)} tag={fmtPct(r.pct1d, 1)} w="1D" limOn={limOn} />)}</div>
         </> : noStats}
       </Section>
       <Section title="Heat map" aux="colour = 1D %" card={false}>{s ? <div className="mp-card hmap"><HeatMap s={s} rows={merged} height={470} /></div> : noStats}</Section>
       {/* who published the members, on every list (D-I1): "members: ‹publisher›" with no date, the card with the list and
           its date; "· personal use" and the owner's paragraph only where the owner gave them (D-R3, D-R19) */}
-      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={membersCard(ix.stats, membersDate(s).d)} personal={MEMBERS_SOURCE[ix.stats].personal} /> : undefined} card={false}>{s ? <Screener s={s} /> : noStats}</Section>
+      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={membersCard(ix.stats, membersDate(s).d)} personal={MEMBERS_SOURCE[ix.stats].personal} /> : undefined} card={false}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Section>
     </Screen>
   );
 }

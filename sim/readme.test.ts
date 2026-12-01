@@ -431,6 +431,82 @@ console.log("\n[AZ] L-3b (30 Nov 2026): what the README says KEY DATA's Daily li
     figures && views && oneMore, { range: range?.slice(1, 4), said, head, firstBoth, firstInst, oneMore, para: para.slice(0, 160) });
 }
 
+console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIST's LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // The chip came back to WATCHLIST in slice L-3c after R-2 of L-3 (a row a line taller at 1,280 x 720, text L and XL).
+  // Where it shows depends on the room a row leaves it, a measurement of a browser: the README names the sizes where
+  // e2e/limit-chip.cjs [6] requires it to show (its `shownAt`), the sizes where it does not, and the room measured there
+  // as installed (the engineer's m3 of L-3c: 19.2 px left on the symbol's line for a chip of 84.1 at 1,280 x 720 with text
+  // XL; 14.5 for 73.1 with text L, where GitHub's letter placement puts the name on two lines and the chip shows). The
+  // code: RowLimit's three forms, the one-screen layout's line the only place where the name gives way, the classic phone
+  // layout without it; Help says the same, and no longer that the chip is nowhere on WATCHLIST.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), wl = readText(new URL("../web/src/views/Watchlist.tsx", import.meta.url), "utf8"), wlp = readText(new URL("../web/src/views/WatchlistPhone.tsx", import.meta.url), "utf8");
+  const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8"), help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const shownAt = (/const shownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **WATCHLIST** (since L-3c"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const want = "In the local copy at 10:50 JST the chip shows on 7203.T's row at 1,440 x 900 at every text size, at 1,280 x 720 with text AUTO, S and M, at 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540; at 1,280 x 720 with text XL the row has no room for it (19.2 px left on the symbol's line for a chip of 84.1, as installed), and so with text L where the name stands on one line (14.5 px for 73.1, as installed; with GitHub's letter placement the name already takes two lines there, and the chip shows on the second).";
+  const sizes = JSON.stringify(shownAt) === JSON.stringify(["1440x900", "1280x720", "1179x540", "one-screen 1440x900", "one-screen 1280x720", "one-screen 1179x540"]);
+  const forms = /form: "after" \| "line" \| "phone"/.test(chip) && /form="line"/.test(wl) && /form="after"/.test(wl) && /form="phone"/.test(wlp) && /useLimitChip\(\) && !usePhone\(\)/.test(wl);
+  const ellipsis = /\.wl1>\.lnk\{[^}]*text-overflow:ellipsis/.test(css) && !/\.wl-at[^{]*\{[^}]*ellipsis/.test(css) && /table\.wlT td\.nm\.lim1>\.wl1\{/.test(css);
+  const words = para.includes(want) && para.includes("the name never gives way there") && para.includes("the name giving way with an ellipsis and the symbol whole (the owner's answer of 24 Nov 2026)") && !para.includes("as in MOVERS") && para.includes("The classic phone layout draws none.") && para.includes("measured in at 390 and 320 px wide, in a browser's tab and in the frame");
+  const helpOk = help.includes("On WATCHLIST it stands after the name's symbol on a computer, in the scrolling layout where the row has room for it beside the whole name, and in the one-screen layout on the name's line, the name shortened with an ellipsis") && help.includes("The classic layout on a phone shows no chip.") && !/not yet in the one-screen one/.test(help);
+  ck(`L-3c: the README's WATCHLIST paragraph names where the page check requires the chip (${shownAt.join("; ")}) and where it has no room, as measured, says the name gives way in the one-screen layout only and the classic phone layout draws none (${words}); the code has RowLimit's three forms (${forms}) and the ellipsis on the one-screen line alone (${ellipsis}); Help says the same (${helpOk})`,
+    sizes && words && forms && ellipsis && helpOk, { shownAt, words, forms, ellipsis, helpOk, para: para.slice(0, 200) });
+  // The page verifier's L3c-B1 and its words finding: under the price the phone's line leaves the chip 21.3 px, short of
+  // the 44 a phone's tap needs, so the chip there takes no tap of its own (a tap on it opens the stock page, whose chip
+  // has the card); and its short form is ▲ LIMIT or ▼ LIMIT by its side, never ▲ LIMIT alone. The README, Help, the
+  // suite's description of itself, RowLimit and the style sheet say and do the same.
+  const rowAt = chip.indexOf("export function RowLimit"), row = rowAt < 0 ? "" : chip.slice(rowAt);
+  const noTap = row !== "" && !/\btap=/.test(row) && !/\.mp-lim>\.badge\.lim\.tap/.test(css);
+  const phoneWords = para.includes("the short form, ▲ LIMIT or ▼ LIMIT, stands under the price") && para.includes("It takes no tap of its own") && !/a tap on it opens its card/.test(para)
+    && flat.includes("the short form under the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head with the chip")
+    && help.includes("as ▲ LIMIT or ▼ LIMIT, with no tap of its own: a tap on it, as anywhere on the row, opens the stock page, whose chip has the card") && !/as ▲ LIMIT\./.test(help) && !/tap it on a phone\)/.test(help);
+  ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
+}
+
+console.log("\n[BM] L-4 (1 Dec 2026): what the README and Help say of EQUITIES' LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // EQUITIES draws the chip of `index_stats`'s rows (slice L-4), each where it fits (components/LimitChip.tsx RowLimit):
+  // MOVERS and the sector drawer on a line over the name, only beside the whole name (the PM's B-1 of L-4: the owner
+  // allowed the ellipsis on one-screen WATCHLIST only), the measure taking the page's zoom for the cell's paddings (the
+  // page verifier's L4-P1); SCREENER's Last cell beside the price
+  // (no room at any size e2e/limit-chip.cjs [7] checks, as installed); the filters where the filter line keeps its height;
+  // the hover card from the server's `asset` answer; the phone's lines under the price's figures, and the phone's SCREENER
+  // its "Limit" pick (the PM's F1-1 of L-4), only where it adds no line to the picks with any choice (L-4 fix 3: GitHub's
+  // test-2 of PR #85, at 320 px in the page's own faces); the classic phone
+  // layout none. The README names where the page check requires MOVERS' chip (its `mvShownAt`), says the Last cell's
+  // room as measured and where the filters and the phone's pick are not shown; Help says where it stands.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8"), eqp = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8");
+  const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8"), pick = readText(new URL("../web/src/components/Pick.tsx", import.meta.url), "utf8");
+  const drawer = readText(new URL("../web/src/components/SectorDrawer.tsx", import.meta.url), "utf8"), card = readText(new URL("../web/src/components/CompanyCard.tsx", import.meta.url), "utf8"), api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8");
+  const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " "), sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const mvShownAt = (/const mvShownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **EQUITIES** (since L-4"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const sizes = mvShownAt.length === 15 && ["1440x900 XL", "1280x720 XL", "1179x540", "one-screen 1179x540"].every((x) => mvShownAt.includes(x));
+  const words = para.includes("shows on 7203.T's MOVERS row at every size checked: 1,440 x 900 and 1,280 x 720 at every text size, 1,179 x 540 and the one-screen layout")
+    && para.includes("only where the whole name has room beside the chip") && !para.includes("first seven letters") && para.includes("in the local copy it has none at any size checked (5.1 to 23.5 px beside 7203.T's price, as installed, for a chip of 55 to 84)")
+    && para.includes("at 1,440 x 900 with text XL (in either layout) and at 1,366 x 768 and 1,280 x 720 with text L and XL they would take it onto one more line, and are not shown there")
+    && para.includes("In the phone layout SCREENER has the same filter as one more pick, **Limit** (Any, Up, Down), shown only where it adds no line to the picks whichever choice is made")
+    && para.includes("where that line has room for the pick as wide as with Down, its widest choice") && para.includes("where the pick has no room it is not shown (no box and no space) and filters nothing")
+    && para.includes("In the local copy it shows at 430 and 390 px and not at 320") && para.includes("with the picks' letters forced wide it goes at every width checked") && !para.includes("onto a third line while it is chosen") && para.includes("The classic phone layout draws none.") && para.includes("hangs 1 px under the price's figures") && para.includes("in the local copy at 430 and 390 px, not at 320")
+    && para.includes("always on the price's own line: where that line has no room for it the card widens by what it needs") && para.includes("is never taller for it") && !para.includes("one line taller");
+  const code = /form: "after" \| "line" \| "phone" \| "num"/.test(chip) && /z = cell\.offsetWidth > 0 \? q\.width \/ cell\.offsetWidth : 1/.test(chip) && /left = q\.left \+ z \* \(/.test(chip) && /right = q\.right - z \* \(/.test(chip)
+    && /rg\.selectNodeContents\(nm\)/.test(chip) && !/Math\.min\(7,/.test(chip) && /id="mp-lim-pick"/.test(eqp) && /r\.lim\?\.side === side/.test(eqp) && /form="line" name=\{r\.name\}/.test(eq) && /form="num"/.test(eq) && /form="phone"/.test(eqp) && /form="line"/.test(drawer) && /return on && !phone;/.test(eq)
+    && /useFitsLine\(bar, jpLim\)/.test(eq) && /limOn && d\.lim && <> <LimitChip/.test(card) && /lim-nw/.test(card) && /const W = 300 \+ grow, H = 330;/.test(card) && /limitFactsFor\(symbol\)/.test(api) && /\.\.\.\(lim \? \{ lim \} : \{\}\) \};/.test(api);
+  // the phone's pick: measured as the computer's filters are, with its widest choice, hidden by the style sheet where it
+  // does not fit and then filtering nothing; the page check holds it in the page's faces and with the letters forced wide
+  const pickOk = /useFitsLine\(picks, jpLim, \{ wide: true, dep: /.test(eqp) && /side = jpLim && fits !== false \? limSide : ""/.test(eqp) && /options=\{LIM_PICKS\} widest /.test(eqp)
+    && /data-wide=\{widest \?/.test(pick) && /\.mp-picks\.lim-no>#mp-lim-pick\{display:none\}/.test(css) && /\.lim-wide \.val\[data-wide\]::after\{content:attr\(data-wide\)/.test(css)
+    && /addEventListener\?\.\("loadingdone", later\)/.test(chip) && /if \(wide\) el\.classList\.add\("lim-wide"\)/.test(chip)
+    && /\[7g2\] the picks' letters forced wide/.test(suite) && /\["the Home Screen frame, 320x568"/.test(suite) && /\["320x640", P320, false, false\]/.test(suite);
+  const helpOk = help.includes("On EQUITIES it stands at the end of the name in MOVERS and in a sector's list, where the whole name has room beside it") && !help.includes("in a sector's list, the name shortened") && help.includes("in the layout made for phones its pick Limit (Any, Up, Down) does the same, where the picks have room for it without one more line") && help.includes("in SCREENER's Last cell where the cell has room for it beside the price") && help.includes("in the layout made for phones it stands under the price of the movers' and the screener's lines as ▲ LIMIT or ▼ LIMIT, with no tap of its own");
+  const supOk = sup.includes("since L-4 `asset` (the hover card's answer) sends the same `lim` for its own quote") && sup.includes("since L-4, `index_stats`'s (EQUITIES' MOVERS, SCREENER, its filters and the sector drawer)") && !/and ignores `index_stats`'s/.test(sup);
+  ck(`L-4: the README's EQUITIES paragraph names where the page check requires MOVERS' chip (${mvShownAt.length} sizes: ${sizes}), the Last cell's room as measured and where the filters and the phone's Limit pick are not shown (${words}); the code draws MOVERS, the drawer, SCREENER, the phone's lines and the hover card by RowLimit's forms, none in the classic layout, and the server's asset route sends \`lim\` (${code}); the phone's Limit pick only where it fits with its widest choice, measured again when faces load, and the page check holds it with the letters forced wide (${pickOk}); Help (${helpOk}) and supabase/README.md (${supOk}) say the same`,
+    sizes && words && code && pickOk && helpOk && supOk, { mvShownAt, words, code, pickOk, helpOk, supOk, para: para.slice(0, 200) });
+}
+
 console.log("\n[BG] P-2.5 S1 (30 Nov 2026) and the engine hold (1 Dec 2026): what the READMEs say of where fills are kept, of who may book them, and of the engine's file held out, held to the migrations and to the SQL check that measures them");
 {
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");
@@ -532,6 +608,26 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   const pubSaid = !para.includes("which is not public")
     && para.includes("The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last failure in the past 24 hours in its public log on GitHub, as before");
   ck(`README: job_runs is closed to the public key, and the live check prints 160 characters of a job's last failure publicly (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
+}
+
+console.log("\n[BB] ledger I1-F1 (30 Nov 2026): what README.md says of feed-relay's public log is what jobs/relay_deno.ts prints and writes");
+{
+  const main = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const relay = src("jobs/relay_deno.ts"), tick = src("supabase/functions/_shared/tick.ts"), alerts = src("supabase/functions/_shared/alerts.ts");
+  const para = main.slice(main.indexOf("**Yahoo's 429s in the list jobs' lines**"), main.indexOf("### When a closed market opens"));
+  const said = para.includes('Nor does `feed-relay` (`jobs/relay_deno.ts`), the second path for prices: a minute that fails prints "failed", a constituent job that fails "‹job› ‹list› failed", the tick\'s note ", futures not read" or ", alerts failed", and a relay that gives up "gave up after eight failed minutes in a row", while `job_runs` keeps each message as before')
+    && para.includes("a shift that cannot write its end, or a run its output, says so in fixed words and stops with exit code 1, as before") && para.includes('the alert scan\'s closing quotes print "alerts: closing quotes failed", on the server too')
+    && para.includes("`sim/logic.test.ts` [IX] and [BL] and `sim/readme.test.ts` hold these sentences");
+  // the words, as the code prints them; the messages, as it writes them to job_runs (logRun)
+  const prints = /step = `failed: \$\{msg\(e\)\}`; said = "failed";/.test(relay) && /notes\.push\(`\$\{what\} failed: \$\{msg\(e\)\}`\); said\.push\(`\$\{what\} failed`\);/.test(relay) && /what = `\$\{j\.job\}\$\{j\.idx \? " " \+ j\.idx : ""\}`/.test(relay)
+    && /outcome = `gave up after eight failed minutes in a row: \$\{msg\(e\)\}`; outSaid = "gave up after eight failed minutes in a row";/.test(relay) && /console\.log\(`\$\{now\.toISOString\(\)\.slice\(11, 19\)\} \$\{said \?\? step\}`\);/.test(relay) && /console\.log\(outSaid \?\? outcome\);/.test(relay)
+    && /await logRun\(name, false, msg\(e\), t\);/.test(relay) && /await logRun\("relay", ok, step, t0\);/.test(relay) && /await logRun\("relay", !gaveUp, outcome, started\);/.test(relay) && /step = `\$\{head\}\$\{note\}\$\{jobs\.note\}; \$\{view\}`; said = `\$\{head\}\$\{tickSaid\}\$\{jobs\.said\}; \$\{view\}`;/.test(relay);
+  const tickWords = /futSaid = ", futures not read";/.test(tick) && /said \+= ", alerts failed";/.test(tick) && /note \+= `, alerts failed: \$\{e instanceof Error \? e\.message : e\}`;/.test(tick);
+  const stops = (relay.match(/Deno\.exit\(1\);/g) ?? []).length === 2 && /catch \{ console\.error\(`end of this shift \(\$\{SHIFT_MIN\} minutes\): the relay's end could not be written, so it stops here \(exit code 1\)`\); Deno\.exit\(1\); \}/.test(relay) && /catch \{ console\.error\("GITHUB_OUTPUT could not be written \(exit code 1\)"\); Deno\.exit\(1\); \}/.test(relay);
+  const closing = /catch \{ console\.log\("alerts: closing quotes failed"\); \}/.test(alerts) && !/console\.[a-z]+\([^;]*(?:\.message|String\(e\))/.test(alerts);
+  const quiet = [...relay.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]).filter((p) => /\bmsg\(|\.message\b|String\(e\)|\$\{e\}/.test(p)).length === 0;
+  ck(`README: feed-relay prints fixed words where an error has a message, keeps the message in job_runs, and stops with exit code 1 where it did (words ${said}, relay ${prints}, tick ${tickWords}, stops ${stops}, closing quotes ${closing}, no print of a message ${quiet})`, said && prints && tickWords && stops && closing && quiet, { para: para.slice(0, 80) });
 }
 
 console.log("\n[BC] P-2.5 F2 (30 Nov 2026): what the READMEs say of a session's one figure (PM A's A1 and A6), of who can remove a stored daily bar (the ledger's P24b-F1b) and of a slow read (P24b-N3)");

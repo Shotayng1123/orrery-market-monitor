@@ -19,7 +19,7 @@
 //                                     keep fixed states, which at most hours contradict the lines beside them)
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
-import { mockStock } from "./mockStock";
+import { mockNameSet, mockStock } from "./mockStock";
 import { mockInstrument, rowFromBars } from "./mockInstr";
 import standin from "./standin.json";
 import { isYield } from "./fmt";
@@ -299,6 +299,13 @@ function withLimit(sym: string, st: StockPage): StockPage {
   const lim = limOf(x.state), limits = limitsOf(x.state);
   const day = sym === LIM_BEYOND ? { high: x.high } : sym === LIM_SYM ? { price: x.price, prevClose: x.base, pct: (x.price / x.base - 1) * 100, open: 3070, high: x.high, low: x.low, perf: st.perf.map((r) => (r.h === "1D" ? { ...r, base: x.base, stock: (x.price / x.base - 1) * 100, rel: r.bench.map((b) => (b == null ? null : (x.price / x.base - 1) * 100 - b)) } : r)) } : {};
   return { ...st, ...day, asOf: x.at, ...(limits ? { limits } : {}), ...(lim ? { lim } : {}) };
+}
+/** The Nikkei 225's first stand-in row on 7203.T's stand-in day (slice L-4): 7203.T, Toyota Motor Corp, at its day's print,
+ *  (or the name `om_mock_names` puts in), its 1D from the stand-in base, and `lim` while that print is at its limit, as the server sends a list's row
+ *  (api/index.ts indexStats: limitrow.ts withLim). Without the stand-in day the row is as it was. */
+function limStat<T extends { symbol: string; name: string; close: number; prev: number; pct1d: number }>(x: T): T | (T & { lim: Lim }) {
+  const s = limState(LIM_SYM, null), lim = s ? limOf(s.state) : undefined;
+  return s ? { ...x, symbol: LIM_SYM, name: mockNameSet(LIM_SYM) ?? "Toyota Motor Corp", close: s.price, prev: s.base, pct1d: (s.price / s.base - 1) * 100, ...(lim ? { lim } : {}) } : x;
 }
 /** 7203.T's chart on its stand-in day: the bars of the session up to the print for 1D; any other period the stand-in
  *  line set on the day's base and ending at the print. */
@@ -613,7 +620,7 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const idx = String(params?.idx ?? "SP500"); const r = rng(seedOf(idx));
       const sectors = idx === "NK225" ? ["Technology", "Financials", "Consumer Goods", "Materials", "Capital Goods/Others", "Transportation and Utilities", "Information and Communications"] : ["Information Technology", "Financials", "Health Care", "Industrials", "Consumer Discretionary", "Communication Services", "Consumer Staples", "Energy", "Utilities", "Real Estate", "Materials"];
       const n = idx === "NK225" ? 225 : idx === "NDX" ? 100 : 503;
-      const rows = Array.from({ length: n }, (_, i) => { const close = 20 + r() * 400; const p1 = (r() - 0.5) * 9; const mcap = (idx === "NK225" ? 2e11 : 1.5e10) * Math.exp(r() * 5); const adv3m = (mcap / close) * (0.002 + r() * 0.008); const volume = adv3m * (0.4 + r() * 1.4); return { symbol: idx === "NK225" ? `${1300 + i * 37}.T` : `T${i}`, name: ["Toyota Motor", "Sony Group", "Keyence", "Mitsubishi UFJ", "Tokyo Electron", "Hitachi", "Nintendo", "Recruit", "Fast Retailing", "SoftBank Group"][i % 10] + (i >= 10 ? ` ${nameTag(Math.floor(i / 10))}` : ""), sector: sectors[i % sectors.length], industry: ["Auto Manufacturers", "Consumer Electronics", "Scientific Instruments", "Banks", "Semiconductor Equipment"][i % 5], weight: idx === "NK225" ? r() * 3 : null, d: new Date().toISOString().slice(0, 10), close, prev: close / (1 + p1 / 100), pct1d: p1, pct1w: (r() - 0.5) * 14, pct1m: (r() - 0.5) * 24, pct3m: (r() - 0.5) * 40, pct12m: (r() - 0.3) * 80, dma50: close * (0.9 + r() * 0.2), dma200: close * (0.85 + r() * 0.3), hi52: close * (1 + r() * 0.3), lo52: close * (0.6 + r() * 0.35), mcap, volume, adv3m, turnover: volume * close, adv_turnover: adv3m * close, pct6m: (r() - 0.5) * 50, pct36m: (r() - 0.3) * 120, mf_up: volume * close * (0.3 + r() * 0.4), mf_down: 0, mf_net: 0, mf_d: new Date().toISOString().slice(0, 10), shortRatio: idx === "NK225" ? 0.002 + r() * 0.05 : 0.3 + r() * 0.4 }; }).map((x) => ({ ...x, mf_down: x.turnover - x.mf_up, mf_net: 2 * x.mf_up - x.turnover }));
+      const rows = Array.from({ length: n }, (_, i) => { const close = 20 + r() * 400; const p1 = (r() - 0.5) * 9; const mcap = (idx === "NK225" ? 2e11 : 1.5e10) * Math.exp(r() * 5); const adv3m = (mcap / close) * (0.002 + r() * 0.008); const volume = adv3m * (0.4 + r() * 1.4); return { symbol: idx === "NK225" ? `${1300 + i * 37}.T` : `T${i}`, name: ["Toyota Motor", "Sony Group", "Keyence", "Mitsubishi UFJ", "Tokyo Electron", "Hitachi", "Nintendo", "Recruit", "Fast Retailing", "SoftBank Group"][i % 10] + (i >= 10 ? ` ${nameTag(Math.floor(i / 10))}` : ""), sector: sectors[i % sectors.length], industry: ["Auto Manufacturers", "Consumer Electronics", "Scientific Instruments", "Banks", "Semiconductor Equipment"][i % 5], weight: idx === "NK225" ? r() * 3 : null, d: new Date().toISOString().slice(0, 10), close, prev: close / (1 + p1 / 100), pct1d: p1, pct1w: (r() - 0.5) * 14, pct1m: (r() - 0.5) * 24, pct3m: (r() - 0.5) * 40, pct12m: (r() - 0.3) * 80, dma50: close * (0.9 + r() * 0.2), dma200: close * (0.85 + r() * 0.3), hi52: close * (1 + r() * 0.3), lo52: close * (0.6 + r() * 0.35), mcap, volume, adv3m, turnover: volume * close, adv_turnover: adv3m * close, pct6m: (r() - 0.5) * 50, pct36m: (r() - 0.3) * 120, mf_up: volume * close * (0.3 + r() * 0.4), mf_down: 0, mf_net: 0, mf_d: new Date().toISOString().slice(0, 10), shortRatio: idx === "NK225" ? 0.002 + r() * 0.05 : 0.3 + r() * 0.4 }; }).map((x) => ({ ...x, mf_down: x.turnover - x.mf_up, mf_net: 2 * x.mf_up - x.turnover })).map((x, i) => (idx === "NK225" && i === 0 ? limStat(x) : x));
       const sorted = [...rows].sort((a, b) => b.pct1d - a.pct1d);
       const by = new Map<string, typeof rows>(); for (const x of rows) by.set(x.sector, [...(by.get(x.sector) ?? []), x]);
       const avg = (xs: typeof rows, k: "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m") => xs.reduce((a, x) => a + x[k], 0) / xs.length;
@@ -653,9 +660,14 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const fy = (k: number) => `${2022 + k}-03-31`;
       const annual = [0, 1, 2, 3, 4].map((k) => ({ period: fy(k), label: `FY ${fy(k).slice(0, 7)}`, revenue: (jp ? 3e13 : 3e11) * (1 + k * 0.08), op: (jp ? 3e12 : 6e10) * (1 + k * 0.1), ni: (jp ? 2.5e12 : 5e10) * (1 + k * 0.1), eps: (jp ? 180 : 4) * (1 + k * 0.1), assets: (jp ? 9e13 : 4e11), equity: (jp ? 3e13 : 7e10), cfo: (jp ? 4e12 : 1e11), cfi: -(jp ? 2e12 : 2e10), cff: -(jp ? 1e12 : 9e10), fcf: (jp ? 2e12 : 8e10) }));
       const quarterly = [1, 2, 3].map((q) => ({ period: `2027-03-31 Q${q}`, label: `2027-03 Q${q} (YTD)`, revenue: (jp ? 1.3e13 : 1e11) * q, op: (jp ? 1e12 : 2e10) * q, ni: (jp ? 9e11 : 1.5e10) * q, eps: (jp ? 70 : 1.4) * q }));
-      return { symbol, name: jp ? "Mock Motor Corp" : "Mock Inc.", exchange: jp ? "Tokyo" : "NasdaqGS", currency: jp ? "JPY" : "USD", quoteType: "EQUITY", sector: jp ? "Consumer Discretionary" : "Information Technology", industry: jp ? "Auto Manufacturers" : "Consumer Electronics", price, prevClose: price / (1 + pct / 100), pct, mcap: price * (jp ? 1.4e10 : 1.5e10), volume: 2.4e7, adv3m: 2e7, adv10d: 2.2e7, asOf: new Date().toISOString(), home: jp ? { symbol: "^N225", name: "Nikkei 225" } : { symbol: "^GSPC", name: "S&P 500" }, rel,
+      // the limit chip's stand-in day (slice L-4): 7203.T's card at its day's print, and `lim` while that print is at its
+      // limit, as the server's asset route sends it (api/index.ts asset)
+      const lx = symbol === LIM_SYM ? limState(symbol, null) : null, lim = lx ? limOf(lx.state) : undefined;
+      const day = lx ? { price: lx.price, prevClose: lx.base, pct: (lx.price / lx.base - 1) * 100, asOf: lx.at, ...(lim ? { lim } : {}) } : {};
+      const card = { symbol, name: jp ? "Mock Motor Corp" : "Mock Inc.", exchange: jp ? "Tokyo" : "NasdaqGS", currency: jp ? "JPY" : "USD", quoteType: "EQUITY", sector: jp ? "Consumer Discretionary" : "Information Technology", industry: jp ? "Auto Manufacturers" : "Consumer Electronics", price, prevClose: price / (1 + pct / 100), pct, mcap: price * (jp ? 1.4e10 : 1.5e10), volume: 2.4e7, adv3m: 2e7, adv10d: 2.2e7, asOf: new Date().toISOString(), home: jp ? { symbol: "^N225", name: "Nikkei 225" } : { symbol: "^GSPC", name: "S&P 500" }, rel,
         statements: { source: jp ? "edinetdb" : "yahoo", currency: jp ? "JPY" : "USD", unit: "1", annual, quarterly, forecast: jp ? { fiscalYearEnd: "2027-03-31", disclosed: "2026-11-05", revenue: 5.35e13, op: 3.9e12, ni: 3.57e12, eps: 299.95, dps: 100 } : null, note: "mock", asOf: new Date().toISOString().slice(0, 10) },
         short: jp ? { kind: "jpx", d: new Date().toISOString().slice(0, 10), ratio: 0.0123, holders: [{ holder: "Mock Capital LLP", ratio: 0.0071, d: new Date().toISOString().slice(0, 10) }, { holder: "Mock Asset Management", ratio: 0.0052, d: new Date().toISOString().slice(0, 10) }] } : { kind: "finra", d: new Date().toISOString().slice(0, 10), ratio: 0.47 }, series: null };
+      return { ...card, ...day };
     }
     case "jp_shorts": {
       const r = rng(7); const day = (i: number) => new Date(Date.now() - i * 86400e3).toISOString().slice(0, 10);
