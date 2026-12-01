@@ -1,7 +1,7 @@
 // A stock alert at Tokyo's daily price limit (slice L-5 of C/limit-chip-plan.md; PM A's spec §4.1-4.2: no new alert kind,
 // the stock alert says the limit, and one more notification per side). The scans (alerts.ts) keep, with a Tokyo stock's
 // alert, the side and the price of the limit its session's extreme reached (`alerts.lim`, `alerts.lim_price`, migration
-// 20261201000005), by the rule every screen runs on the name's row of constituent_stats (rules/limitrow.ts). The push
+// 20261201000003), by the rule every screen runs on the name's row of constituent_stats (rules/limitrow.ts). The push
 // (push.ts) offers such an alert once more per side (`alerts.pushed_lim`; pushrules.ts limReoffer). Pure: the rows, the
 // moment and the holidays are handed in. Checked in sim/logic.test.ts ([BP]).
 import { EQUAL_YEN } from "./rules/pricelimit.ts";

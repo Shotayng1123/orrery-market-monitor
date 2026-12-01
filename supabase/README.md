@@ -133,7 +133,7 @@ line ("σ move · σ of 63 daily changes to 19 Nov 2026 · Yahoo Finance · 20 N
 returns the device's kinds and line, and `push_sub` takes them (a page from before sends neither, and the stored choice
 is kept).
 
-Since 1 Dec 2026 (L-5; migration `20261201000005_alerts_limit.sql`) a stock alert can be offered once more per side
+Since 1 Dec 2026 (L-5; migration `20261201000003_alerts_limit.sql`) a stock alert can be offered once more per side
 when its session's extreme reaches a daily limit, only with the server's switch `LIMIT_ALERTS` on; it is off on the live
 site ("A stock alert at a daily limit", below).
 
@@ -795,7 +795,7 @@ KEY DATA's Daily limits line since L-3b on every layout, behind its switch, for 
   columns it has, a job writes none of them, and no row carries `lim` (`sim/sql/limit-inputs.test.cjs`, section [AP]).
   `deploy-server` applies the migration before it deploys the functions.
 
-## A stock alert at a daily limit (added 2026-12-01; migration `20261201000005_alerts_limit.sql`)
+## A stock alert at a daily limit (added 2026-12-01; migration `20261201000003_alerts_limit.sql`)
 
 Slice L-5 of the limit chip (PM A's spec §4: no new alert kind; the stock alert says the limit, and the phone hears once
 more when the exit shuts). A stock at its daily limit has passed its alert line already (a limit is never under 14% of its base for any base under 71.4 million yen), so the alerts the scans raise are the same; what they keep with a Tokyo stock's alert is new

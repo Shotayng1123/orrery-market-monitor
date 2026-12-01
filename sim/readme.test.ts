@@ -731,7 +731,7 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fills' booking held**"), heldP = para("- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`", "The welcome email still says");
   // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four that make a table, a
   // function or a policy, in this order (since L-5, 1 Dec 2026, a file after them may only add columns: the alerts' limit,
-  // 20261201000005_alerts_limit.sql, makes none, so these counts stand)
+  // 20261201000003_alerts_limit.sql, makes none, so these counts stand)
   const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
   const FOUR = ["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"], from4 = names.indexOf(FOUR[0]);
   const makes = (f: string) => /\bcreate\s+(or\s+replace\s+)?(table|function|policy)\b/i.test(readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/--.*$/gm, ""));
@@ -766,7 +766,7 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   // columns as the migration makes them, and the checks the READMEs name as the ones that run
   const flat = (u: string) => { try { return readText(new URL(u, import.meta.url), "utf8").replace(/\s+/g, " "); } catch { return ""; } };
   const sup = flat("../supabase/README.md"), main = flat("../README.md"), al = flat("../supabase/functions/_shared/alertlimit.ts"), pr = flat("../supabase/functions/_shared/pushrules.ts");
-  const mig = flat("../supabase/migrations/20261201000005_alerts_limit.sql"), pkg = flat("../sim/sql/package.json"), logic = flat("../sim/logic.test.ts");
+  const mig = flat("../supabase/migrations/20261201000003_alerts_limit.sql"), pkg = flat("../sim/sql/package.json"), logic = flat("../sim/logic.test.ts");
   const para = sup.slice(sup.indexOf("## A stock alert at a daily limit"), sup.indexOf("## Changing the shared sign-in password"));
   const offCode = /export const LIMIT_ALERTS = false;/.test(al), offSaid = para.includes("`LIMIT_ALERTS` in `_shared/alertlimit.ts` is false on the live site: every message and every notification is as before");
   const words = /export const limitWords = \(l: AlertLim\): string => ` · LIMIT \$\{l\.lim === "up" \? "UP" : "DOWN"\} \$\{l\.lim_price\.toLocaleString\("en-US", \{ maximumFractionDigits: 1 \}\)\}`;/.test(al) && para.includes('"Rakuten Bank down 17% intraday · LIMIT DOWN 5,000"');

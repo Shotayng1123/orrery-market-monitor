@@ -1,4 +1,4 @@
-// A stock alert at Tokyo's daily price limit (migration 20261201000005; slice L-5 of C/limit-chip-plan.md), on PGlite
+// A stock alert at Tokyo's daily price limit (migration 20261201000003; slice L-5 of C/limit-chip-plan.md), on PGlite
 // with the alerts table as its own migrations make it. Rule S (flow/flow.md §2.4): the server of before (main 6baee9d)
 // answers and pushes the same on the new database: its statements (the stock scans' upsert, the push's three reads and
 // its marks, the alerts route and WATCHLIST's feed), run on a database without the migration and on one with it, give
@@ -11,7 +11,7 @@ const { PGlite } = require("@electric-sql/pglite");
 const fs = require("fs"), path = require("path");
 let pass = 0, fail = 0;
 const ck = (name, cond, detail) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (detail !== undefined ? "  ->  " + JSON.stringify(detail) : "")); } };
-const MIG = path.join(__dirname, "..", "..", "supabase", "migrations"), FILE = "20261201000005_alerts_limit.sql";
+const MIG = path.join(__dirname, "..", "..", "supabase", "migrations"), FILE = "20261201000003_alerts_limit.sql";
 const mig = (f) => fs.readFileSync(path.join(MIG, f), "utf8");
 // the table as its migrations make it (the σ migration also makes the tables of its own, on the two it reads)
 async function base() {
