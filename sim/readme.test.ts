@@ -444,5 +444,31 @@ console.log("\n[BA] L-3c (30 Nov 2026): what the README and Help say of WATCHLIS
   ck(`L-3c (L3c-B1 and the words finding): WATCHLIST's phone chip takes no tap of its own in the code and the style sheet (${noTap}); the README, its list of the checks and Help say so, and name both forms, ▲ LIMIT or ▼ LIMIT (${phoneWords})`, noTap && phoneWords, { noTap, phoneWords });
 }
 
+console.log("\n[BB] L-4 (1 Dec 2026): what the README and Help say of EQUITIES' LIMIT UP / LIMIT DOWN chip, held to the code and to the page check's sizes");
+{
+  // EQUITIES draws the chip of `index_stats`'s rows (slice L-4), each where it fits (components/LimitChip.tsx RowLimit):
+  // MOVERS and the sector drawer on a line over the name, the name giving way; SCREENER's Last cell beside the price
+  // (no room at any size e2e/limit-chip.cjs [7] checks, as installed); the filters where the filter line keeps its height;
+  // the hover card from the server's `asset` answer; the phone's lines under the price's figures; the classic phone
+  // layout none. The README names where the page check requires MOVERS' chip (its `mvShownAt`), says the Last cell's
+  // room as measured and where the filters are not shown; Help says where it stands.
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), suite = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8");
+  const chip = readText(new URL("../web/src/components/LimitChip.tsx", import.meta.url), "utf8"), eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8"), eqp = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8");
+  const drawer = readText(new URL("../web/src/components/SectorDrawer.tsx", import.meta.url), "utf8"), card = readText(new URL("../web/src/components/CompanyCard.tsx", import.meta.url), "utf8"), api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8");
+  const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8").replace(/\s+/g, " "), sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const mvShownAt = (/const mvShownAt = new Set\(\[([^\]]*)\]\)/.exec(suite)?.[1] ?? "").split(",").map((x) => x.trim().replace(/^"|"$/g, "")).filter(Boolean);
+  const at = flat.indexOf("On **EQUITIES** (since L-4"), para = at < 0 ? "" : flat.slice(at, flat.indexOf("KEY DATA's **Daily limits** line", at));
+  const sizes = mvShownAt.length === 15 && ["1440x900 XL", "1280x720 XL", "1179x540", "one-screen 1179x540"].every((x) => mvShownAt.includes(x));
+  const words = para.includes("shows on 7203.T's MOVERS row at every size checked: 1,440 x 900 and 1,280 x 720 at every text size, 1,179 x 540 and the one-screen layout")
+    && para.includes("the name giving way with an ellipsis (the designer's §3.1), never below the width of its first seven letters") && para.includes("in the local copy it has none at any size checked (5.1 to 23.5 px beside 7203.T's price, as installed, for a chip of 55 to 84)")
+    && para.includes("at 1,440 x 900 with text XL and at 1,280 x 720 with text L and XL they would take it onto one more line, and are not shown there") && para.includes("The classic phone layout draws none.") && para.includes("hangs 1 px under the price's figures") && para.includes("in the local copy at 430 and 390 px, not at 320");
+  const code = /form: "after" \| "line" \| "phone" \| "num"/.test(chip) && /form="line" name=\{r\.name\}/.test(eq) && /form="num"/.test(eq) && /form="phone"/.test(eqp) && /form="line"/.test(drawer) && /return on && !phone;/.test(eq)
+    && /useFitsLine\(bar, jpLim\)/.test(eq) && /limOn && d\.lim && <> <LimitChip/.test(card) && /limitFactsFor\(symbol\)/.test(api) && /\.\.\.\(lim \? \{ lim \} : \{\}\) \};/.test(api);
+  const helpOk = help.includes("On EQUITIES it stands at the end of the name in MOVERS and in a sector's list, the name shortened with an ellipsis where it needs the room") && help.includes("in SCREENER's Last cell where the cell has room for it beside the price") && help.includes("in the layout made for phones it stands under the price of the movers' and the screener's lines as ▲ LIMIT or ▼ LIMIT, with no tap of its own");
+  const supOk = sup.includes("since L-4 `asset` (the hover card's answer) sends the same `lim` for its own quote") && sup.includes("since L-4, `index_stats`'s (EQUITIES' MOVERS, SCREENER, its filters and the sector drawer)") && !/and ignores `index_stats`'s/.test(sup);
+  ck(`L-4: the README's EQUITIES paragraph names where the page check requires MOVERS' chip (${mvShownAt.length} sizes: ${sizes}), the Last cell's room as measured and where the filters are not shown (${words}); the code draws MOVERS, the drawer, SCREENER, the phone's lines and the hover card by RowLimit's forms, none in the classic layout, and the server's asset route sends \`lim\` (${code}); Help (${helpOk}) and supabase/README.md (${supOk}) say the same`,
+    sizes && words && code && helpOk && supOk, { mvShownAt, words, code, helpOk, supOk, para: para.slice(0, 200) });
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
