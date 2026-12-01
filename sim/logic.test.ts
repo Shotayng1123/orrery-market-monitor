@@ -86,7 +86,7 @@ import { readFileSync, readdirSync, statSync as fileStat } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { createDecipheriv, createECDH, generateKeyPairSync, hkdfSync } from "node:crypto";
+import { createDecipheriv, createECDH, createHash, generateKeyPairSync, hkdfSync } from "node:crypto";
 import { builtinModules, createRequire } from "node:module";
 import { dirname, join as joinPath, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -6647,6 +6647,186 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck("the route sends `members` beside every field of before, in both of its answers (with statistics, and with none yet): a new field, none renamed or removed",
       /^import \{ membersOf \} from "\.\.\/_shared\/members\.ts";$/m.test(api) && /membersOf\(db, idx\)/.test(route) && /shorts: null, members \};/.test(route) && /shorts, rows, members \};/.test(route)
         && /return \{ idx, asOf: null, live: null, rows: \[\], breadth: null, sectors: \[\], movers: \{ top: \[\], bottom: \[\] \}, shorts: null, members \};/.test(route) && /return \{ idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: \{ top: sorted\.slice\(0, 15\), bottom: sorted\.slice\(-15\)\.reverse\(\) \}, shorts, rows, members \};/.test(route));
+  }
+
+  console.log("\n[BL] feed-relay's public log in fixed words (ledger I1-F1, 30 Nov 2026): jobs/relay_deno.ts run as the program on a stand-in Deno, clock, fetch and database whose errors carry sentinels, with no network; nothing of an error's own message reaches its output, job_runs keeps each message as live writes it, and every request and every write is byte for byte the same as before");
+  {
+    // Why: GitHub's log of feed-relay is public. The relay printed each error's own message there: a minute that failed
+    // ("failed: <message>"), a constituent job ("<job> <list> failed: <message>"), the tick's note (", futures not read:
+    // <message>", ", alerts failed: <message>"), the end after eight failed minutes, an end that could not be written
+    // (Deno's uncaught error), and alerts.ts's closing quotes; a failed request's message carries the address, and with it
+    // Yahoo's crumb, and a database's message can carry anything. The relay is the price feed's second path, so nothing
+    // else may change: the same requests, the same writes (job_runs keeps the messages, closed to the public key), the
+    // same beats, timing and exit. Each world runs jobs/relay_deno.ts as the program, in a process of its own (Node with
+    // tsx, a file loaded first that stands in for Deno, the clock, fetch and supabase-js, and refuses every socket but
+    // tsx's own local pipe), and records each request and each query in the order sent. The worlds' errors carry
+    // sentinels (Zq…Xs): a key, JSON, newlines, a body of 3,000 characters, an address with crumb=.
+    const WORLD_PRE = String.raw`// sim/logic.test.ts [BL]: the stand-in world of jobs/relay_deno.ts, loaded before it
+const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
+const W = JSON.parse(fs.readFileSync(process.env.RELAY_WORLD, "utf8"));
+// the server's packages by Deno's npm: addresses: supabase-js is the stand-in database below; any other (xlsx) is empty
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(process.env.RELAY_STUBS + (spec.startsWith("npm:@supabase/supabase-js@") ? "/supabase.cjs" : "/empty.cjs")).href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+const rec = [], said = [];
+const seen = (x) => { rec.push(JSON.parse(JSON.stringify(x))); };
+// no network: every socket and name look-up is noted and refused (tsx asks for its own local pipe, and goes on without it)
+const refuse = (what) => function (...a) { const o = a[0], to = typeof o === "string" && !/^\d+$/.test(o) ? "local " + o : o && typeof o === "object" && o.path ? "local " + o.path : what + " " + JSON.stringify(a.filter((x) => typeof x !== "function")); said.push(to); throw new Error("network denied in the stand-in world"); };
+net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls");
+dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
+// the clock: it moves only when the code waits
+const RealDate = Date; let clock = RealDate.parse(W.start);
+class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
+globalThis.Date = StandInDate;
+const realImmediate = setImmediate;
+globalThis.setTimeout = (fn, ms, ...a) => { const h = { off: false }; clock += Math.max(0, Number(ms) || 0); realImmediate(() => { if (!h.off) fn(...a); }); return h; };
+globalThis.clearTimeout = (h) => { if (h && typeof h === "object") h.off = true; };
+globalThis.setInterval = (fn, ms) => { seen({ timer: "interval", ms }); return { off: true }; };
+globalThis.clearInterval = () => {};
+let seed = 7; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const hhmm = () => new RealDate(clock).toISOString().slice(11, 16);
+// Deno: the variables the workflow sets, and the output file
+const env = { ...W.env, GITHUB_OUTPUT: process.env.RELAY_OUTPUT };
+globalThis.Deno = { env: { get: (k) => env[k] }, writeTextFile: async (p, s, o) => { if (o && o.append) fs.appendFileSync(p, s); else fs.writeFileSync(p, s); }, exit: (c) => process.exit(c) };
+Object.defineProperty(globalThis.Deno, "exitCode", { get: () => process.exitCode ?? 0, set: (c) => { process.exitCode = c; } });
+// Yahoo: spark answers each symbol with two bars up to a minute ago (up to its market's close where it has closed); the
+// crumb is a sentinel; a request the world names at that minute throws an error whose message carries its own address
+globalThis.fetch = async (input, init) => {
+  const u = String(input), h = init && init.headers ? init.headers : null;
+  seen({ fetch: u, method: (init && init.method) || "GET", headers: h, redirect: (init && init.redirect) || null });
+  for (const x of W.fetchFail) if (x.at.includes(hhmm()) && u.includes(x.has)) throw new TypeError(x.message.replace("{url}", u));
+  if (u === "https://fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=ZqCOOKIEXs; Path=/" } });
+  if (u.includes("/v1/test/getcrumb")) return new Response("ZqCRUMBXs", { status: 200 });
+  if (u.includes("/v8/finance/spark")) {
+    const syms = decodeURIComponent(new URL(u).searchParams.get("symbols")).split(","), out = {};
+    for (const s of syms) { const last = Math.floor(Math.min(clock - 60000, W.lastBar[s] ? RealDate.parse(W.lastBar[s]) : Infinity) / 60000) * 60; out[s] = { timestamp: [last - 60, last], close: [100, 101], previousClose: 99, chartPreviousClose: 99, dataGranularity: 60 }; }
+    return new Response(JSON.stringify(out), { status: 200 });
+  }
+  return new Response(JSON.stringify({ quoteResponse: { result: [] } }), { status: 200 });
+};
+// the database: supabase-js's chain, each query noted as it is sent (when it is awaited) and answered from the world's
+// rows; a write succeeds; a query the world names at that minute answers with its error
+const likeOk = (s, pat) => { const p = String(pat).split("%"); let i = 0; return p.every((x, n) => { const j = n === 0 ? (s.startsWith(x) ? 0 : -1) : n === p.length - 1 ? (s.endsWith(x) && s.length - x.length >= i ? s.length - x.length : -1) : s.indexOf(x, i); if (j < 0) return false; i = j + x.length; return true; }); };
+const answer = (table, ops) => {
+  const verb = ops[0][0], f = W.dbFail.find((x) => x.at.includes(hhmm()) && x.table === table && x.verb === verb && JSON.stringify(ops).includes(x.has || ""));
+  if (f) return { data: null, error: { message: f.message }, count: null };
+  if (verb === "rpc") return { data: [], error: null, count: null };
+  if (verb !== "select") return { data: null, error: null, count: null };
+  let rows = (W.rows[table] || []).slice();
+  for (const [op, k, v] of ops.slice(1)) {
+    if (op === "eq") rows = rows.filter((r) => r[k] === v);
+    else if (op === "in") rows = rows.filter((r) => v.includes(r[k]));
+    else if (op === "like") rows = rows.filter((r) => likeOk(String(r[k]), v));
+  }
+  const o = ops[0][2] || {}, single = ops.some((x) => x[0] === "maybeSingle" || x[0] === "single");
+  return { data: o.head ? null : single ? rows[0] ?? null : rows, error: null, count: o.count ? rows.length : null };
+};
+const query = (table, first) => {
+  const ops = [first];
+  const p = new Proxy({}, { get: (_, k) => {
+    if (k === "then") return (ok, no) => { seen({ db: table, ops }); return Promise.resolve(answer(table, ops)).then(ok, no); };
+    if (typeof k === "symbol") return undefined;
+    return (...a) => { ops.push([k, ...a]); return p; };
+  } });
+  return p;
+};
+globalThis.__relayDb = { rpc: (fn, args) => query("rpc:" + fn, ["rpc", args]), from: (table) => new Proxy({}, { get: (_, verb) => typeof verb === "symbol" ? undefined : (...a) => query(table, [verb, ...a]) }) };
+process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.stringify({ rec, said, code })); });
+`;
+    const KEY = "ZqKEYXs sb_secret_ZqKEY2Xs", JSONMSG = 'upstream said {"code":"ZqJSONXs","hint":"apikey=ZqKEYXs"}\nsecond line ZqNLXs\r\nthird', LONG = `<html><body>ZqBODYXs ${"x".repeat(3000)} ZqTAILXs</body></html>`;
+    const SENTINEL = /Zq[A-Z0-9]+Xs|sb_secret|apikey|crumb=|<html|"code"/;
+    const env = { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin-key", GITHUB_RUN_ID: "4242", YAHOO_RETRIES: "2" };
+    const inst = (symbol: string, market: string) => ({ symbol, market, provider: "yahoo", active: true, name: symbol, kind: "index", currency: "JPY" });
+    type Fail = { at: string[]; table?: string; verb?: string; has?: string; message: string };
+    type World = { start: string; env: Record<string, string>; rows: Record<string, unknown[]>; lastBar: Record<string, string>; dbFail: Fail[]; fetchFail: Fail[]; badOutput?: boolean };
+    const WORLDS: Record<string, World> = {
+      // a shift of eight minutes after Tokyo's close with Hong Kong open: takes over; the futures' read and the alert scan
+      // fail; Yahoo's quote request (crumb=) fails at the closing alerts and in two constituent jobs; one minute's store fails
+      W: { start: "2026-11-30T06:33:50Z", env: { ...env, RELAY_MAX_MIN: "8" },
+        rows: { instruments: [inst("^HSI", "HKEX"), inst("^N225", "TSE"), inst("7203.T", "TSE")], quotes_latest: ["^HSI", "^N225", "7203.T"].map((symbol) => ({ symbol, market_time: "2026-11-30T06:00:00Z" })),
+          constituents: [{ idx: "NK225", symbol: "7203.T", name: "TOYOTA", name_en: "Toyota Motor" }], constituent_stats: [{ idx: "NK225", symbol: "7203.T", name: "Toyota Motor", d: "2026-11-27", close: 3400 }] },
+        lastBar: { "^N225": "2026-11-30T06:30:00Z", "7203.T": "2026-11-30T06:30:00Z" },
+        dbFail: [{ at: ["06:33"], table: "instruments", verb: "select", has: "like", message: `permission denied ${KEY} ${JSONMSG}` }, { at: ["06:37"], table: "bars_intraday", verb: "upsert", message: LONG }, { at: ["06:40"], table: "constituents", verb: "select", has: "name_en", message: JSONMSG }],
+        fetchFail: [{ at: ["06:35", "06:40"], has: "/v7/finance/quote", message: "error sending request for url ({url}): client error (Connect): ZqCONNXs" }] },
+      // the database refuses the instruments eight minutes in a row, each time in other words: the relay gives up
+      G: { start: "2026-11-30T01:19:50Z", env: { ...env, RELAY_MAX_MIN: "30" }, rows: { instruments: [inst("^N225", "TSE")] }, lastBar: {}, fetchFail: [],
+        dbFail: [{ at: ["01:19"], message: KEY }, { at: ["01:20"], message: JSONMSG }, { at: ["01:21"], message: LONG }, { at: ["01:22"], message: "error sending request for url (https://query2.finance.yahoo.com/v7/finance/quote?symbols=7203.T&crumb=ZqCRUMBXs)" },
+          { at: ["01:23", "01:24", "01:25", "01:26"], message: `permission denied ${KEY} ${JSONMSG}` }].map((x) => ({ ...x, table: "instruments", verb: "select", has: '"provider"' })) },
+      // a one-minute shift: takes over, writes three minutes, and its end (the beat with at null) is refused
+      E: { start: "2026-11-30T01:19:50Z", env: { ...env, RELAY_MAX_MIN: "1" },
+        rows: { instruments: [inst("^N225", "TSE"), inst("7203.T", "TSE")], quotes_latest: ["^N225", "7203.T"].map((symbol) => ({ symbol, market_time: "2026-11-30T00:50:00Z" })) }, lastBar: {}, fetchFail: [],
+        dbFail: [{ at: ["01:21"], table: "snapshots", verb: "upsert", has: '"at":null', message: `permission denied ${KEY} ${JSONMSG}` }] },
+      // the prices on screen are current: not needed; GITHUB_OUTPUT cannot be written (its folder is missing)
+      O: { start: "2026-11-30T01:19:50Z", env: { ...env }, rows: { instruments: [inst("^N225", "TSE")], quotes_latest: [{ symbol: "^N225", market_time: "2026-11-30T01:18:00Z" }] }, lastBar: {}, dbFail: [], fetchFail: [], badOutput: true },
+    };
+    // what the relay at fbcf0f3 (live's relay_deno.ts, as at 1a9651b) sent in each world: its requests and queries in
+    // order (sha256 of the record), its exit and its GITHUB_OUTPUT. At 1a9651b itself the records are the same but for
+    // one row of E: IDX-1a-1 (fbcf0f3) ends a list job's detail with ", Yahoo 429s 0".
+    const WANT: Record<string, { sha: string; n: number; code: number; output: string | null }> = {
+      W: { sha: "27b74fadeb72f194be498e9e6227c025b231c632249687539d37eda85d4187c5", n: 245, code: 0, output: "again=true\nwrote=9\n" },
+      G: { sha: "56ea98d92e1a87f564bdff8bd58d38205db58dc6142bb8f0bf20ab289dfe6ba5", n: 32, code: 1, output: "again=false\nwrote=0\n" },
+      E: { sha: "85502da0a3b7c2c9dddba20f123bf687818876695c9c259b40cf7df5d49a1ff2", n: 77, code: 1, output: null },
+      O: { sha: "312f9a9d11b8a4857c731a25c1f3b409c1f2873bb13ea11850656a8f079b7e3c", n: 8, code: 1, output: null },
+    };
+    // what the relay prints in each world: numbers and fixed words, line for line
+    const hk = (m: number) => `here 3/3 answered, 0 min behind; on screen ${m} min behind (^HSI); the server's own answers no report`, nk = (m: number) => `here 2/2 answered, 0 min behind; on screen ${m} min behind (^N225); the server's own answers no report`;
+    const SAYS: Record<string, { out: string[]; err: string[] }> = {
+      W: { out: ["relay run 4242", `06:33:50 TOOK OVER. 3/3 quotes, 6 1m bars, table 3 rows, futures not read, alerts idx 0 / σ 0; ${hk(19)}`, `06:34:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0; ${hk(19)}`,
+        "alerts: closing quotes failed", `06:35:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0 / stocks 0 of 1, jobs: mflow NK225 failed; ${hk(20)}`, `06:36:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0; ${hk(21)}`,
+        "06:37:25 failed", `06:38:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0; ${hk(23)}`, `06:39:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0; ${hk(24)}`,
+        `06:40:25 3/3 quotes, 6 1m bars, table 3 rows, alerts failed, jobs: flow NK225 failed; ${hk(25)}`, `06:41:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0; ${hk(26)}`, `06:42:25 3/3 quotes, 6 1m bars, table 3 rows, alerts idx 0 / σ 0; ${hk(27)}`,
+        "end of this shift (8 minutes) with the server's answers still stopped: the next shift is asked for"], err: [] },
+      G: { out: ["relay run 4242", ...["01:19:50", "01:20:25", "01:21:25", "01:22:25", "01:23:25", "01:24:25", "01:25:25"].map((t) => `${t} failed`), "gave up after eight failed minutes in a row"], err: [] },
+      E: { out: ["relay run 4242", `01:19:50 TOOK OVER. 2/2 quotes, 4 1m bars, table 2 rows, alerts idx 0 / σ 0; ${nk(10)}`, `01:20:25 2/2 quotes, 4 1m bars, table 2 rows, alerts idx 0 / σ 0, jobs: flow NK225 done; ${nk(10)}`, `01:21:25 2/2 quotes, 4 1m bars, table 2 rows, alerts idx 0 / σ 0; ${nk(11)}`],
+        err: ["end of this shift (1 minutes): the relay's end could not be written, so it stops here (exit code 1)"] },
+      O: { out: ["relay run 4242", "not needed: the prices on screen are current (here 1/1 answered, 0 min behind; on screen 0 min behind (^N225); the server's own answers no report)"], err: ["GITHUB_OUTPUT could not be written (exit code 1)"] },
+    };
+    const relayFile = fileURLToPath(new URL("../jobs/relay_deno.ts", import.meta.url)), jobsDir = dirname(relayFile), tmpR = mkdtempSync(joinPath(tmpdir(), "orrery-relay-"));
+    type Rec = { db?: string; ops?: unknown[][]; fetch?: string; timer?: string };
+    const runs: Record<string, { status: number | null; out: string; err: string; rec: Rec[]; said: string[]; output: string | null; sha: string }> = {};
+    try {
+      writeFileSync(joinPath(tmpR, "pre.cjs"), WORLD_PRE); writeFileSync(joinPath(tmpR, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__relayDb };\n"); writeFileSync(joinPath(tmpR, "empty.cjs"), "module.exports = {};\n");
+      for (const [name, w] of Object.entries(WORLDS)) {
+        const dir = joinPath(tmpR, name); mkdirSync(dir);
+        writeFileSync(joinPath(dir, "world.json"), JSON.stringify(w));
+        const outFile = w.badOutput ? joinPath(dir, "no-such-folder-ZqPATHXs", "output") : joinPath(dir, "output");
+        const r = spawnSync(process.execPath, ["--require", joinPath(tmpR, "pre.cjs"), "--import", "tsx", relayFile], { cwd: jobsDir, encoding: "utf8", timeout: 120e3,
+          env: { ...process.env, RELAY_WORLD: joinPath(dir, "world.json"), RELAY_STUBS: tmpR, RELAY_SEEN: joinPath(dir, "seen.json"), RELAY_OUTPUT: outFile } });
+        let seenRun: { rec: Rec[]; said: string[] } = { rec: [], said: ["no record"] };
+        try { seenRun = JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string); } catch { /* the run did not reach its end */ }
+        let output: string | null = null;
+        try { output = readFileSync(outFile, "utf8") as string; } catch { /* not written */ }
+        runs[name] = { status: r.status, out: r.stdout || "", err: r.stderr || "", rec: seenRun.rec, said: seenRun.said, output, sha: createHash("sha256").update(JSON.stringify(seenRun.rec)).digest("hex") };
+      }
+    } finally { rmSync(tmpR, { recursive: true, force: true }); }
+    const lines = (s: string): string[] => (s === "" ? [] : s.replace(/\n$/, "").split("\n"));
+    const short = (s: string) => s.replace(/x{40,}/g, (m) => `x…(${m.length})`).slice(0, 400);
+    for (const name of Object.keys(WORLDS)) {
+      const r = runs[name], want = WANT[name], net = r.said.filter((s) => !/^local \S+\.pipe$/.test(s));
+      ck(`${name}: the relay ran in the stand-in world with no network (${r.rec.filter((x) => x.fetch).length} requests to the stand-in fetch, ${r.rec.filter((x) => x.db).length} queries to the stand-in database, ${net.length} sockets or look-ups beyond tsx's local pipe)`, r.rec.length > 0 && net.length === 0, { net, err: short(r.err) });
+      const leaks = [...lines(r.out), ...lines(r.err)].filter((l) => SENTINEL.test(l));
+      ck(`${name}: nothing of an error's own message reaches its output (${lines(r.out).length} lines on stdout, ${lines(r.err).length} on stderr, ${leaks.length} with a sentinel)`, leaks.length === 0, leaks.map(short));
+      ck(`${name}: it prints these lines, numbers and fixed words (${SAYS[name].out.length} on stdout, ${SAYS[name].err.length} on stderr)`, JSON.stringify(lines(r.out)) === JSON.stringify(SAYS[name].out) && JSON.stringify(lines(r.err)) === JSON.stringify(SAYS[name].err), { out: lines(r.out).map(short), err: lines(r.err).map(short) });
+      ck(`${name}: every request and every query, in order, byte for byte as the relay at fbcf0f3 sent them (${r.rec.length} of ${want.n}, sha256 ${r.sha.slice(0, 16)}), with the same exit (${r.status}) and GITHUB_OUTPUT (${JSON.stringify(r.output)})`, r.sha === want.sha && r.rec.length === want.n && r.status === want.code && r.output === want.output, { sha: r.sha, n: r.rec.length, status: r.status, output: r.output });
+    }
+    // job_runs keeps each message as live writes it (the record above holds every row; these are the rows that carry one)
+    const runsOf = (name: string) => (runs[name]?.rec ?? []).filter((x) => x.db === "job_runs").map((x) => (x.ops?.[0]?.[1] ?? {}) as { job: string; ok: boolean; detail: string });
+    const w = runsOf("W"), g = runsOf("G"), crumbMsg = (u: string) => `error sending request for url (${u}): client error (Connect): ZqCONNXs`;
+    const QUOTE_URL = "https://query2.finance.yahoo.com/v7/finance/quote?symbols=7203.T&fields=symbol,marketCap,regularMarketPrice,regularMarketVolume,averageDailyVolume3Month,averageDailyVolume10Day,currency,shortName,longName,fullExchangeName,quoteType,regularMarketPreviousClose,regularMarketTime,regularMarketDayHigh,regularMarketDayLow,regularMarketOpen,earningsTimestamp,earningsTimestampStart,isEarningsDateEstimate&crumb=ZqCRUMBXs";
+    const kept = [
+      w.some((x) => x.job === "relay" && x.ok && x.detail.startsWith(`TOOK OVER. 3/3 quotes, 6 1m bars, table 3 rows, futures not read: permission denied ${KEY} ${JSONMSG}, alerts idx 0 / σ 0; here`)),
+      w.some((x) => x.job === "relay:mflow:NK225" && !x.ok && x.detail === crumbMsg(QUOTE_URL)) && w.some((x) => x.job === "relay:flow:NK225" && !x.ok && x.detail === crumbMsg(QUOTE_URL)),
+      w.some((x) => x.job === "relay" && x.ok && x.detail.includes(`, alerts idx 0 / σ 0 / stocks 0 of 1, jobs: mflow NK225 failed: ${crumbMsg(QUOTE_URL)}; here`)),
+      w.some((x) => x.job === "relay" && x.ok && x.detail.includes(`table 3 rows, alerts failed: ${JSONMSG}, jobs: flow NK225 failed: ${crumbMsg(QUOTE_URL)}; here`)),
+      w.some((x) => x.job === "relay" && !x.ok && x.detail === `failed: bars_intraday: ${LONG}`.slice(0, 2000)),
+      g.filter((x) => x.job === "relay" && !x.ok && x.detail.startsWith("failed: ")).length === 7 && g.some((x) => x.job === "relay" && !x.ok && x.detail === `gave up after eight failed minutes in a row: permission denied ${KEY} ${JSONMSG}`),
+    ];
+    ck(`job_runs keeps each message as live writes it: the minute's "failed: <message>", the jobs' "<job> <list> failed: <message>" and their own rows, the tick's ", futures not read: <message>" and ", alerts failed: <message>", and "gave up after eight failed minutes in a row: <message>" (the eighth minute's own row is not written: the relay stops at once, as before) (${kept.filter(Boolean).length} of ${kept.length})`, kept.every(Boolean), kept);
+    // the workflow prints nothing of a message: one step runs the relay and prints nothing else; the next shift's step
+    // reads only `again`, which the relay writes with `wrote` and nothing else
+    const RELAY = readText(new URL("../jobs/relay_deno.ts", import.meta.url), "utf8"), WF = readText(new URL("../.github/workflows/feed-relay.yml", import.meta.url), "utf8");
+    const steps = [...WF.matchAll(/\n {8}run: ([^\n]*)/g)].map((m) => m[1]), outs = (RELAY.match(/\bwriteTextFile\(/g) ?? []).length + (RELAY.match(/Deno\.env\.get\("GITHUB_OUTPUT"\)/g) ?? []).length;
+    ck(`feed-relay.yml echoes nothing of a message: its two steps run the relay and ask for the next shift (${steps.length} steps), no echo, no step summary, and the only output read is \`again\`, which the relay writes with \`wrote\` alone`,
+      JSON.stringify(steps) === JSON.stringify(["deno run -A --node-modules-dir=none jobs/relay_deno.ts", 'gh workflow run feed-relay.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f force_min=2']) && !/\becho\b|GITHUB_STEP_SUMMARY|::(?:notice|warning|error|debug)/.test(WF)
+        && (WF.match(/steps\.relay\.outputs\.[a-z]+/g) ?? []).join() === "steps.relay.outputs.again" && outs === 2 && /Deno\.writeTextFile\(out, `again=\$\{again\}\\nwrote=\$\{wrote\}\\n`, \{ append: true \}\)/.test(RELAY), { steps });
   }
 
   console.log("\n[BK] who may read pg_net's queue: the read-only probe deploy-server runs in check mode alone (1 Dec 2026; C/engine-a1.md §3.0, PM A's R-2 and R-6): jobs/tools/queue_probe.sh puts no secret on a command line, sends every program's output to its own files, writes nothing for GitHub and exits 0; jobs/tools/queue_probe.sql writes nothing and reads in read-only transactions alone; each rule held both ways, on the files and on planted changes");

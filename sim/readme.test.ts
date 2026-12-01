@@ -548,6 +548,26 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   ck(`README: job_runs is closed to the public key, and the live check prints 160 characters of a job's last failure publicly (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
 }
 
+console.log("\n[BB] ledger I1-F1 (30 Nov 2026): what README.md says of feed-relay's public log is what jobs/relay_deno.ts prints and writes");
+{
+  const main = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const relay = src("jobs/relay_deno.ts"), tick = src("supabase/functions/_shared/tick.ts"), alerts = src("supabase/functions/_shared/alerts.ts");
+  const para = main.slice(main.indexOf("**Yahoo's 429s in the list jobs' lines**"), main.indexOf("### When a closed market opens"));
+  const said = para.includes('Nor does `feed-relay` (`jobs/relay_deno.ts`), the second path for prices: a minute that fails prints "failed", a constituent job that fails "‹job› ‹list› failed", the tick\'s note ", futures not read" or ", alerts failed", and a relay that gives up "gave up after eight failed minutes in a row", while `job_runs` keeps each message as before')
+    && para.includes("a shift that cannot write its end, or a run its output, says so in fixed words and stops with exit code 1, as before") && para.includes('the alert scan\'s closing quotes print "alerts: closing quotes failed", on the server too')
+    && para.includes("`sim/logic.test.ts` [IX] and [BL] and `sim/readme.test.ts` hold these sentences");
+  // the words, as the code prints them; the messages, as it writes them to job_runs (logRun)
+  const prints = /step = `failed: \$\{msg\(e\)\}`; said = "failed";/.test(relay) && /notes\.push\(`\$\{what\} failed: \$\{msg\(e\)\}`\); said\.push\(`\$\{what\} failed`\);/.test(relay) && /what = `\$\{j\.job\}\$\{j\.idx \? " " \+ j\.idx : ""\}`/.test(relay)
+    && /outcome = `gave up after eight failed minutes in a row: \$\{msg\(e\)\}`; outSaid = "gave up after eight failed minutes in a row";/.test(relay) && /console\.log\(`\$\{now\.toISOString\(\)\.slice\(11, 19\)\} \$\{said \?\? step\}`\);/.test(relay) && /console\.log\(outSaid \?\? outcome\);/.test(relay)
+    && /await logRun\(name, false, msg\(e\), t\);/.test(relay) && /await logRun\("relay", ok, step, t0\);/.test(relay) && /await logRun\("relay", !gaveUp, outcome, started\);/.test(relay) && /step = `\$\{head\}\$\{note\}\$\{jobs\.note\}; \$\{view\}`; said = `\$\{head\}\$\{tickSaid\}\$\{jobs\.said\}; \$\{view\}`;/.test(relay);
+  const tickWords = /futSaid = ", futures not read";/.test(tick) && /said \+= ", alerts failed";/.test(tick) && /note \+= `, alerts failed: \$\{e instanceof Error \? e\.message : e\}`;/.test(tick);
+  const stops = (relay.match(/Deno\.exit\(1\);/g) ?? []).length === 2 && /catch \{ console\.error\(`end of this shift \(\$\{SHIFT_MIN\} minutes\): the relay's end could not be written, so it stops here \(exit code 1\)`\); Deno\.exit\(1\); \}/.test(relay) && /catch \{ console\.error\("GITHUB_OUTPUT could not be written \(exit code 1\)"\); Deno\.exit\(1\); \}/.test(relay);
+  const closing = /catch \{ console\.log\("alerts: closing quotes failed"\); \}/.test(alerts) && !/console\.[a-z]+\([^;]*(?:\.message|String\(e\))/.test(alerts);
+  const quiet = [...relay.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]).filter((p) => /\bmsg\(|\.message\b|String\(e\)|\$\{e\}/.test(p)).length === 0;
+  ck(`README: feed-relay prints fixed words where an error has a message, keeps the message in job_runs, and stops with exit code 1 where it did (words ${said}, relay ${prints}, tick ${tickWords}, stops ${stops}, closing quotes ${closing}, no print of a message ${quiet})`, said && prints && tickWords && stops && closing && quiet, { para: para.slice(0, 80) });
+}
+
 console.log("\n[BC] P-2.5 F2 (30 Nov 2026): what the READMEs say of a session's one figure (PM A's A1 and A6), of who can remove a stored daily bar (the ledger's P24b-F1b) and of a slow read (P24b-N3)");
 {
   const flatOf = (f: string) => readText(new URL(f, import.meta.url), "utf8").replace(/\s+/g, " ");

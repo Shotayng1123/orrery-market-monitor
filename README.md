@@ -1006,8 +1006,13 @@ carries no count. A run that fails on a Yahoo read after Yahoo answered 429 in t
 of the error, "quotes: Yahoo answered 429 (1)"; any other failure keeps its own error, as before, even in a run that
 met a 429. `stats-topix` (`jobs/stats_deno.ts`) prints no error's own message in its public log: a list that fails prints
 "‹list›: failed", and the message goes to `job_runs`, which the public key cannot read (a failed request's message can
-carry the address, and with it Yahoo's crumb). The live check (`jobs/live_check.ts`) prints the first 160 characters of
-each job's last failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and
+carry the address, and with it Yahoo's crumb). Nor does `feed-relay` (`jobs/relay_deno.ts`), the second path for
+prices: a minute that fails prints "failed", a constituent job that fails "‹job› ‹list› failed", the tick's note ",
+futures not read" or ", alerts failed", and a relay that gives up "gave up after eight failed minutes in a row", while
+`job_runs` keeps each message as before; a shift that cannot write its end, or a run its output, says so in fixed
+words and stops with exit code 1, as before; and the alert scan's closing quotes print "alerts: closing quotes
+failed", on the server too. The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last
+failure in the past 24 hours in its public log on GitHub, as before. `sim/logic.test.ts` [IX] and [BL] and
 `sim/readme.test.ts` hold these sentences.
 
 ### When a closed market opens (since 2026-11-21)
