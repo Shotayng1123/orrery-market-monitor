@@ -144,6 +144,37 @@ export interface OrderEvent { kind: "accepted" | "cancelled"; by: string; at: st
 /** What an acceptance asks the store to write: the order, and the ticket's request id. */
 export type NewOrder = Omit<OrderRow, "id" | "at" | "state" | "cancelledAt"> & { requestId: string };
 
+/** A fill as the store keeps it (P-2.5; supabase/migrations/20261201000001_pf_fill_log.sql): its bar's minute (`t`,
+ *  seconds since 1970) and a sequence; the shares; what it used of its bar as stored (the five figures, the read's time
+ *  `at`, the source); the rate it worked at (`kept`: false where the order kept none and it worked at 20%); k with its
+ *  five dates and the volume counted (v × min(1, k)); the session's average and its session; when it was booked; and
+ *  its costs, each none until the costs step books with them. */
+export interface FillRow {
+  t: number; seq: number; qty: number;
+  bar: { o: number | null; h: number | null; l: number | null; c: number | null; v: number; at: string; source: string };
+  rate: number; kept: boolean; k: number; days: string[]; counted: number; adtv: number; session: string; booked: string;
+  costs: { price: number | null; priceKind: string | null; priceSource: string | null; halfSpread: number | null; halfSpreadBasis: string | null; impact: number | null;
+    impactInputs: unknown; commission: number | null; fees: unknown; fx: unknown; settleOn: string | null; marks: string[] | null };
+}
+/** An order's event with its detail, as pf_fill_list hands it back: the kinds the events table allows. */
+export interface FillEvent { kind: string; by: string; at: string; detail: Record<string, unknown> | null }
+/** Shares by side. */
+export type BySide = Record<"buy" | "sell" | "short" | "cover", number>;
+/** A book's fills summed: each order's shares filled, with its first and last fill's bar (seconds since 1970; none
+ *  before a fill), newest order first; and by name the shares filled by side, their signed sum (buy and cover up, sell
+ *  and short down), and the open orders' unfilled shares by side, the working apart from the held. */
+export interface FillSums {
+  orders: Array<{ id: number; filled: number; first: number | null; last: number | null }>;
+  names: Array<{ symbol: string; filled: BySide; net: number; working: BySide; held: BySide }>;
+}
+/** How an account reads its fills (the server: _shared/pfstore.ts). Each call is for one account and can
+ *  reach no other's rows; a portfolio that is not the account's is refused as no such portfolio. */
+export interface PfFillStore {
+  /** one order's fills and its events with their detail; null where the book has no such order */
+  fills(account: string, id: string, n: number): Promise<{ fills: FillRow[]; events: FillEvent[] } | null>;
+  fillSums(account: string, id: string): Promise<FillSums>;
+}
+
 /** A refusal of the form: the field and its sentence. */
 export interface Refusal { key: string; text: string }
 
