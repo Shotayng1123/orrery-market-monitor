@@ -1,0 +1,111 @@
+// IDX-1a-3 (C/idx-workorder.md §3.3; the designer's §2.4 and §2.5): KEY DATA · EVENTS · NEWS one tap from every EQUITIES
+// page, and "‹N› of ‹M› ‹list› priced", shown to everyone only where they cost no height (the owner's Q1 is open). Not a
+// suite: e2e/instrument-pages.cjs (a computer, and the classic layout on a phone) and e2e/phone-equities.cjs (the phone
+// layout, in a browser's tab and in the Home Screen app's frame) read every page through these at every size.
+// What is measured, on the page as it is drawn, for the link in panel 01's head (computer) or the index section's head
+// (phone), and for the count on the strip (computer) or in SCREENER's count line (phone):
+//   - its box's height as drawn, in live's form (the part left out: `ix-no`, which the page itself sets where it does
+//     not show it) and with the part shown; whether anything in the box is cut (a word past its box's edge);
+//   - shown ⇒ no taller than live's form and nothing cut; left out ⇒ live's form exactly (the symbol, the PROXY badge
+//     where it is drawn; "‹shown› of ‹N› names"), and only where showing it would have cost height or cut a word: the
+//     page decides by measuring the room, never by a table of widths;
+//   - the room left on the line with the part shown (px), for the report.
+const IDS = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"];
+const MAIN_LABELS = ["TOPIX", "NIKKEI 225", "S&P 500", "NASDAQ COMP", "KOSPI", "HANG SENG", "SHANGHAI COMP"];
+const LIST = { topix: "TOPIX", nk225: "Nikkei 225", spx: "S&P 500", ixic: "Nasdaq 100", kospi: "KOSPI 200", hsi: "Hang Seng", sse: "SSE 180", ndx: "Nasdaq 100" };
+const SYMBOL = { topix: "1306.T", nk225: "^N225", spx: "^GSPC", ixic: "^IXIC", kospi: "^KS11", hsi: "^HSI", sse: "000001.SS", ndx: "^NDX" };
+const LABEL = { topix: "TOPIX", nk225: "NIKKEI 225", spx: "S&P 500", ixic: "NASDAQ COMP", kospi: "KOSPI", hsi: "HANG SENG", sse: "SHANGHAI COMP", ndx: "NASDAQ 100" };
+// as the Home Screen app opens the site (e2e/phone-frame.cjs, e2e/local-copy.cjs)
+const HOME = () => { Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true }); const mm = window.matchMedia.bind(window);
+  window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; };
+const DEJAVU = "*{font-family:'DejaVu Sans'!important}";
+// a style in force before the page draws (an init script): the page's own first measure is made in that face, as
+// GitHub's faces are in force there from the start
+const FACE = (css) => { const put = () => { const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st); }; if (document.head) put(); else document.addEventListener("DOMContentLoaded", put); };
+// every element's own letter-spacing wider by 0.5 px (e2e/header-wide.cjs `spaced`), once per element: a page drawn
+// after it (another index) is widened again on its new elements only
+const spaced = (p) => p.evaluate(() => { const all = [...document.body.querySelectorAll("*")].filter((e) => e.style && !e.dataset.sp), was = all.map((e) => parseFloat(getComputedStyle(e).letterSpacing) || 0); all.forEach((e, i) => { e.style.setProperty("letter-spacing", (was[i] + 0.5) + "px", "important"); e.dataset.sp = "1"; }); });
+
+// in the page: the two parts' state ("phone" is the phone layout's sections, else the computer's panels, also in the
+// classic layout on a phone)
+function inPage(phone) {
+  const cutOf = (els) => els.filter(Boolean).some((e) => e.scrollWidth > e.clientWidth + 0.5);
+  const words = (el) => (el ? el.innerText.replace(/\s+/g, " ").trim() : null);
+  // the room on the part's line with it shown: the box's content width less every child's width on one line and the gaps
+  const room = (box) => {
+    const cs = getComputedStyle(box), inner = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    const kids = [...box.children].filter((c) => c.getClientRects().length > 0);
+    const nat = (el) => { const r = document.createRange(); r.selectNodeContents(el); const ws = [...el.querySelectorAll("*")].concat(el).map((e) => [e, e.style.whiteSpace]); ws.forEach(([e]) => e.style.setProperty("white-space", "nowrap")); const w = el.matches(".aux") ? r.getBoundingClientRect().width : Math.max(r.getBoundingClientRect().width, el.getBoundingClientRect().width); ws.forEach(([e, v]) => (v ? e.style.setProperty("white-space", v) : e.style.removeProperty("white-space"))); return w; };
+    const z = box.getBoundingClientRect().width / (box.offsetWidth || 1);
+    // (a margin is left out: the grey words' is the head's free room itself, "auto")
+    return Math.round((inner - kids.reduce((a, c) => a + nat(c) / z, 0) - (kids.length - 1) * (parseFloat(cs.columnGap) || 0)) * 10) / 10;
+  };
+  const part = (wrap, box, cuts, roomOf) => {
+    if (!wrap || !box) return null;
+    const was = wrap.classList.contains("ix-no"), h = box.getBoundingClientRect().height;
+    wrap.classList.add("ix-no"); const live = box.getBoundingClientRect().height, cutLive = cutOf(cuts), liveText = words(box);
+    wrap.classList.remove("ix-no"); const withIt = box.getBoundingClientRect().height, cutWith = cutOf(cuts), text = words(wrap.querySelector("a") ?? wrap), spare = roomOf ? roomOf() : null;
+    wrap.classList.toggle("ix-no", was);
+    return { shown: !was, h: Math.round(h * 10) / 10, live: Math.round(live * 10) / 10, withIt: Math.round(withIt * 10) / 10, cutLive, cutWith, liveText, text, drawn: words(box), spare,
+      href: wrap.querySelector("a")?.getAttribute("href") ?? null, tip: (wrap.querySelector("a") ?? wrap).getAttribute("title") };
+  };
+  if (phone) {
+    const h2 = document.querySelector(".mp-sec > h2"), kd = h2?.querySelector(".ix-kd"), note = document.querySelector(".mp-note.first"), cnt = note?.querySelector(".ix-cnt");
+    const a = kd?.querySelector("a"), r = a?.getBoundingClientRect();
+    // the link's tap area: the points 21 px above and below the middle of its words open it
+    const tap = a && r && r.width > 0 ? [-21, 0, 21].every((dy) => { const x = r.left + r.width / 2, y = r.top + r.height / 2 + dy, hit = document.elementFromPoint(x, y); return !!hit && (hit === a || a.contains(hit)); }) : null;
+    return { title: h2?.querySelector("span")?.textContent ?? null, link: part(kd, h2, [h2?.querySelector(".aux"), h2?.firstElementChild], () => room(h2)), count: part(cnt, note, [note], null), tap, tapH: r ? Math.round(r.height) : null,
+      noteLines: note ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight)) : null, ox: document.documentElement.scrollWidth - innerWidth };
+  }
+  const head = document.querySelector('.panel[data-k="eq-index"] > .phead'), kd = head?.querySelector(".ix-kd"), strip = document.querySelector("#grid > .c12:not(.panel)"), cnt = strip?.querySelector(".ix-cnt");
+  return { term: document.body.classList.contains("term"), title: head?.querySelector(".t")?.textContent ?? null, link: part(kd, head, [head?.querySelector(".aux"), head?.querySelector(".t")], () => room(head)),
+    count: part(cnt, strip, [strip, cnt], () => { const c = cnt.getBoundingClientRect(), s = strip.getBoundingClientRect(); return Math.round((s.right - parseFloat(getComputedStyle(strip).paddingRight) - c.right) * 10) / 10; }),
+    ox: document.documentElement.scrollWidth - innerWidth };
+}
+const state = (p, phone) => p.evaluate(inPage, phone);
+
+// open an index's page in the page already drawn (no reload) and wait for its statistics and the parts' first fit
+async function show(p, id, phone) {
+  await p.evaluate((id) => { location.hash = `equities/${id}`; }, id);
+  await p.waitForFunction(([label, phone]) => { const t = phone ? document.querySelector(".mp-sec > h2 > span")?.textContent : document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent; return t === label && !!document.querySelector(phone ? ".mp-note.first" : "#grid .panel[data-k='eq-screener'] table, #grid .panel[data-k='eq-screener'] .empty"); }, [LABEL[id], phone], { timeout: 8000 }).catch(() => undefined);
+  await p.waitForTimeout(250);
+}
+
+// one page's verdict: the parts' state against the rule, and what must be shown where the room is plain
+function judge(id, s, phone, { mustLink = false, mustCount = false, members = true } = {}) {
+  const bad = [];
+  const sym = SYMBOL[id], linkWords = phone ? `${sym} · Key data, events, news ›` : `${sym} · KEY DATA · EVENTS · NEWS ↗`, href = `#asset/${encodeURIComponent(sym)}/data`;
+  const L = s.link, C = s.count;
+  if (!L) bad.push("no link part");
+  else {
+    if (L.h > L.live + 0.5) bad.push(`head ${L.h} px drawn, ${L.live} px in live's form`);
+    if (L.shown && (L.withIt > L.live + 0.5 || L.cutWith)) bad.push(`link shown though it costs ${Math.round((L.withIt - L.live) * 10) / 10} px or cuts a word`);
+    if (!L.shown && L.withIt <= L.live + 0.5 && !L.cutWith) bad.push("link left out though it fits");
+    if (L.shown && (L.text !== linkWords || L.href !== href)) bad.push(`link "${L.text}" ${L.href}`);
+    if (!phone && L.shown && !/^Open .+'s own page: key data, events and news$/.test(L.tip ?? "")) bad.push(`tooltip "${L.tip}"`);
+    // live's form is live's words: the title and the symbol (TOPIX's PROXY badge after it; a computer's 01 and CSV)
+    const liveRe = phone ? new RegExp(`^${LABEL[id].replace(/[&]/g, "\\$&")} ${sym.replace(/[.^]/g, "\\$&")}$`) : new RegExp(`^(01 )?${LABEL[id].replace(/[&]/g, "\\$&")} ${sym.replace(/[.^]/g, "\\$&")}${id === "topix" ? " ?PROXY" : ""}( CSV)?$`);
+    if (!liveRe.test(L.liveText ?? "") || (!L.shown && L.drawn !== L.liveText)) bad.push(`live's form "${L.liveText}", drawn "${L.drawn}"`);
+    if (mustLink && !L.shown) bad.push("link not shown where the room is plain");
+    if (phone && L.shown && s.tap !== true) bad.push(`tap area under 44 px (${s.tapH} px words)`);
+  }
+  if (members) {
+    if (!C) bad.push("no count part");
+    else {
+      if (C.h > C.live + 0.5) bad.push(`count's box ${C.h} px drawn, ${C.live} px in live's form`);
+      if (C.shown && (C.withIt > C.live + 0.5 || C.cutWith)) bad.push(`count shown though it costs ${Math.round((C.withIt - C.live) * 10) / 10} px or cuts`);
+      if (!C.shown && C.withIt <= C.live + 0.5 && !C.cutWith) bad.push("count left out though it fits");
+      const want = new RegExp(`^${phone ? "· " : ""}[\\d,]+ of [\\d,]+ ${LIST[id].replace(/[&]/g, "\\$&")} members priced$`);
+      if (!want.test(C.text ?? "")) bad.push(`count "${C.text}"`);
+      if (!phone && !/^Members with a price from Yahoo Finance, of the list's \d+$/.test(C.tip ?? "")) bad.push(`count tooltip "${C.tip}"`);
+      if (mustCount && !C.shown) bad.push("count not shown where the room is plain");
+    }
+  } else if (C && C.shown) bad.push("a count without `members`");
+  if (s.ox > 0) bad.push(`${s.ox} px sideways`);
+  return bad;
+}
+// one line of the report: each page, + where the part is shown, – where it is left out, with the room left in px
+const one = (x) => (x ? `${x.shown ? "+" : "–"}${x.spare != null ? `(${x.spare})` : ""}` : "?");
+const brief = (rows) => rows.map(([id, s]) => `${id} ${one(s.link)}/${one(s.count)}`).join(" ");
+
+module.exports = { IDS, MAIN_LABELS, LIST, SYMBOL, LABEL, HOME, DEJAVU, FACE, spaced, state, show, judge, brief };

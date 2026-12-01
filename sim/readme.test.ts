@@ -755,5 +755,21 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
     !!fx && !!wx && T0 === 11 && F0 === 26 && P0 === 11 && m.facts && m.within && m.fills && m.held && order && line && s1Said && heldSaid && only, { T0, F0, P0, m, order, line, s1Said, heldSaid, s1: counts(s1p), held: counts(heldP) });
 }
 
+console.log("\n[I3] IDX-1a-3 (1 Dec 2026): the README's two sentences on NASDAQ 100's page and #asset/<symbol>/data, each held by its checks");
+{
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), e2e = (f: string) => readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8");
+  const idx = readText(new URL("../web/src/lib/indices.ts", import.meta.url), "utf8"), app = readText(new URL("../web/src/App.tsx", import.meta.url), "utf8"), logic = readText(new URL("./logic.test.ts", import.meta.url), "utf8");
+  const flat = readme.replace(/\s+/g, " ");
+  const A = "NASDAQ 100's own EQUITIES page, on the Nasdaq 100's list, is shown to the preview account only until it is switched on", B = "`#asset/<symbol>/data` opens an index's instrument page, from the link on its EQUITIES page";
+  // (a): the switch is off in the code (an empty list), and both suites draw the page with it off and on
+  const off = /^export const INDEX_PAGES_FOR_EVERYONE: ReadonlyArray<"ndx" \| "taiex"> = \[\];$/m.test(idx), ip = e2e("instrument-pages.cjs"), pe = e2e("phone-equities.cjs");
+  const aHeld = /for \(const on of \[false, true\]\)/.test(ip) && /localStorage\.setItem\("om_idx", on \? "1" : "0"\)/.test(ip) && /#equities\/ndx/.test(ip) && /localStorage\.setItem\("om_idx", "1"\)/.test(pe) && /JSON\.stringify\(MAIN_LABELS\)/.test(pe) && /"om_idx"/.test(idx);
+  ck(`(a) "${A}": in the README (${flat.includes(A)}); the switch empty in web/src/lib/indices.ts (${off}); instrument-pages and phone-equities draw it with the switch off and on (${aHeld})`, flat.includes(A) && off && aHeld, { off, aHeld });
+  // (b): the address is parsed apart from the one sent on (indices.ts assetRoute, App.tsx), the logic file checks the parse,
+  // and instrument-pages opens it from the link and directly
+  const bHeld = /if \(data\) return \{ symbol, equities: null \};/.test(idx) && /const r = assetRoute\(rest\);/.test(app) && /route\?\.\(\["%5ENDX", "data"\]\)/.test(logic) && /#asset\/%5ENDX\/data/.test(ip) && /#asset\/%5EN225\/data/.test(ip);
+  ck(`(b) "${B}": in the README (${flat.includes(B)}); parsed in indices.ts and App.tsx, checked by sim/logic.test.ts's parse and instrument-pages (${bHeld})`, flat.includes(B) && bHeld, { bHeld });
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
