@@ -989,7 +989,7 @@ from the chart beside it, never from its table: on EQUITIES, MARKET BREADTH and 
 them, SECTOR PERFORMANCE and SHORT INTEREST from the index and its drivers above them (since the final review of pull
 request #50: two of SECTOR PERFORMANCE's whole rows had gone behind its own scroll with the market open). On a
 computer the two words open Help at "Data sources · personal use" (in FULL too); on a phone, in the layout made for
-phones, the source line opens a card with the publisher, the file (a member list's with its date) and the same
+phones, the source line opens a card with the publisher, the file and the same
 paragraph (in the classic layout the words open Help, as on a computer). The words are in `web/src/lib/labels.ts`; the README's checks
 (`sim/readme.test.ts`) compare this paragraph with them, and `phone-portfolio` and `portfolio` check the lines on both
 layouts.
