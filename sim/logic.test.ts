@@ -6754,20 +6754,80 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       && JSON.stringify(listOf("QP_ROLE_NAMES")) === JSON.stringify(["postgres", "supabase_admin", "cli_login_postgres", "supabase_read_only_user", "authenticator", "anon", "authenticated", "service_role", "pgbouncer", "supabase_auth_admin", "supabase_storage_admin", "supabase_functions_admin", "supabase_realtime_admin", "supabase_replication_admin", "supabase_etl_admin", "dashboard_user", "pgsodium_keyholder", "pgsodium_keyiduser", "pgsodium_keymaker", "monitor_account"])
       && JSON.stringify(listOf("QP_SCHEMA_NAMES")) === JSON.stringify(["public", "graphql_public", "storage", "net", "vault", "cron", "extensions", "auth", "realtime", "graphql", "pgbouncer", "supabase_functions"]));
 
+    // ---- the hardening of 1 Dec, taken before the probe meets the hosted database (two verifiers' items): psql never
+    // sends a clear-text password (PGREQUIREAUTH=!password; a libpq that cannot refuse is kept off the require
+    // transports) and never asks for one (-w); a number is kept only for a count or a status; a key is taken once (the
+    // first), the API's keys from the API's lines alone; only errors count as failed statements; the 406's hint is read
+    // as well as its message; psql and jq run under env -i like curl and the CLI; the pooler's address loses a
+    // trailing CR or space
+    const lit = (x: string): string => x.replace(/\$/g, "$$$$");   // a replacement taken as it is written ($' and $& not special)
+    const hardFaults = (t: string): string[] => {
+      const lines = codeLines(t), all = lines.join("\n"), f: string[] = [];
+      if (!/^\s*local -a envs=\("PATH=\$PATH" "HOME=\$qp_home" .*"PGREQUIREAUTH=!password"\)$/m.test(all)) f.push("psql's settings without PGREQUIREAUTH=!password");
+      if (!/^\s*env -i "PATH=\$PATH" "HOME=\$qp_home" "PGHOST=\$qp_tmp\/no_socket" "PGREQUIREAUTH=qp_not_a_method" psql -X -w -c 'select 1' > "\$qp_tmp\/require_auth" 2>&1$/m.test(all)
+        || !/^\s*if grep -qF 'require_auth value: "qp_not_a_method"' "\$qp_tmp\/require_auth"; then qp_reqauth=yes; fi$/m.test(all)
+        || (all.match(/\bqp_reqauth=/g) ?? []).length !== 2 || !/^qp_reqauth=no$/m.test(all)) f.push("libpq's require_auth not tried, or taken for granted");
+      if (!/^\s*if \[\[ \$qp_mode == require && \$qp_reqauth != yes \]\]; then echo "[^"]*"; continue; fi$/m.test(all)) f.push("a require transport asked by a libpq that cannot refuse a clear-text password");
+      const keptAsIs = lines.filter((l) => /\bqp_v=\$val\b/.test(l)).map((l) => l.trim());
+      if (!/^QP_COUNT_KEYS='\^\(cron\\\.monitor_jobs\\\.count\|api\\\.net_profile\\\.status\)\$'$/m.test(all)) f.push("QP_COUNT_KEYS not the count and the status alone");
+      if (keptAsIs.length !== 2 || !keptAsIs.some((l) => l.includes('&& $QP_WORDS == *" $val "* ]]; then qp_v=$val; return; fi')) || !keptAsIs.includes("if [[ $key =~ $QP_COUNT_KEYS ]]; then qp_v=$val; else qp_v=withheld; fi")) f.push("a value kept as itself that is neither a fixed word nor the number of a count key");
+      if (!/^\s*if \[\[ -n \$\{qp_kv\[\$key\]\+set\} \]\]; then qp_withheld=\$\(\(qp_withheld \+ 1\)\); continue; fi$/m.test(all)) f.push("a key taken twice");
+      if (/net_profile/.test(/^QP_KEYS="(.*)"$/m.exec(all)?.[1] ?? "net_profile") || !/^QP_API_KEYS='\^api\\\.net_profile\\\.\(status\|schemas_listed\)\$'$/m.test(all)) f.push("the API's keys taken from the SQL's lines");
+      const takes = [...all.matchAll(/^\s*qp_take "\$qp_tmp\/([A-Za-z0-9_.$]+)" (?:yes|no) "\$(QP_KEYS|QP_API_KEYS)"$/gm)].map((m) => `${m[1]}:${m[2]}`);
+      if (takes.join(" ") !== "id$qp_n.out:QP_KEYS probe.out:QP_KEYS api_lines:QP_API_KEYS" || (all.match(/^\s*qp_take "/gm) ?? []).length !== 3) f.push("a file taken with another's keys");
+      if (!/^\s*qp_kv=\(\)\n\s*qp_psql "\$qp_where" "\$qp_mode"/m.test(all)) f.push("a transport's keys not new for each transport");
+      if (!all.includes(`qp_failed=$(grep -cE '^psql:[^:]*:[0-9]+: (ERROR|FATAL|error):|^ERROR:' "$qp_tmp/probe.err" 2> /dev/null)`)) f.push("failed statements counted from lines that are not errors");
+      if (!/jq -r 'if type == "object" and \(\.hint \| type\) == "string" then \.hint else empty end' "\$qp_tmp\/api_body" > "\$qp_tmp\/api_hint"/.test(all) || !all.includes("qp_hint_re='exposed: (.*)$'")
+        || !/^\s*elif \[\[ \$qp_hint =~ \$qp_hint_re \]\]; then qp_listed=\$\{BASH_REMATCH\[1\]\/\/' '\/\}; fi$/m.test(all)) f.push("the 406's hint not read");
+      const runs = lines.filter((l) => /(^|[\s;&|(!])(psql|curl|jq|supabase)(\s|$)/.test(bare(l).replace(/command -v (psql|curl|jq|supabase)/g, "")));
+      const unclean = runs.filter((l) => !/\benv -i ("PATH=\$PATH" "HOME=\$qp_home" |"\$\{envs\[@\]\}" )/.test(l));
+      if (runs.length !== 7 || unclean.length) f.push(`a run of psql, curl, jq or the CLI not under env -i with PATH and the empty HOME (${unclean.length} of ${runs.length})`);
+      const mayAsk = runs.filter((l) => /(^|\s)psql(\s|$)/.test(bare(l)) && !/\bpsql --version\b/.test(l) && !/\bpsql -X -w\b/.test(l));
+      if (mayAsk.length) f.push(`a psql that connects without -w (${mayAsk.length})`);
+      if (!/^\s*IFS= read -r qp_url < "\$QP_POOLER_URL_FILE" \|\| true\n\s*qp_url=\$\{qp_url%"\$\{qp_url##\*\[!\[:space:\]\]\}"\}/m.test(all)) f.push("the pooler's address not trimmed of a trailing CR or space");
+      return f;
+    };
+    const hardPlants = [
+      planted(shQ, ' "PGREQUIREAUTH=!password")', ")"),
+      planted(shQ, '"PGREQUIREAUTH=!password"', '"PGREQUIREAUTH=password"'),
+      planted(shQ, /\n  if \[\[ \$qp_mode == require && \$qp_reqauth != yes \]\];[^\n]*/, ""),
+      planted(shQ, "\nqp_reqauth=no\n", "\nqp_reqauth=yes\n"),
+      planted(shQ, "  if [[ $val =~ ^(0|[1-9][0-9]{0,5})$ ]]; then\n    if [[ $key =~ $QP_COUNT_KEYS ]]; then qp_v=$val; else qp_v=withheld; fi\n    return\n  fi\n", lit("  if [[ $val =~ ^(0|[1-9][0-9]{0,5})$ ]]; then qp_v=$val; return; fi\n")),
+      planted(shQ, "QP_COUNT_KEYS='^(cron\\.monitor_jobs\\.count|api\\.net_profile\\.status)$'", lit("QP_COUNT_KEYS='^(cron\\.monitor_jobs\\.count|api\\.net_profile\\.status|owner\\..+)$'")),
+      planted(shQ, "if [[ $key =~ $QP_COUNT_KEYS ]]; then qp_v=$val;", lit("if [[ $key =~ $QP_COUNT_KEYS || $key =~ $QP_ROLE_KEYS ]]; then qp_v=$val;")),
+      planted(shQ, /\n    if \[\[ -n \$\{qp_kv\[\$key\]\+set\} \]\];[^\n]*/, ""),
+      planted(shQ, '|api\\.exposed_schemas\\.from_settings)$"', lit('|api\\.exposed_schemas\\.from_settings|api\\.net_profile\\.(status|schemas_listed))$"')),
+      planted(shQ, 'qp_take "$qp_tmp/api_lines" yes "$QP_API_KEYS"', lit('qp_take "$qp_tmp/api_lines" yes "$QP_KEYS"')),
+      planted(shQ, "  qp_kv=()\n  qp_psql", "  qp_psql"),
+      planted(shQ, "grep -cE '^psql:[^:]*:[0-9]+: (ERROR|FATAL|error):|^ERROR:'", lit("grep -cE '^(psql:|ERROR:)'")),
+      planted(shQ, /\n\s*elif \[\[ \$qp_hint =~ \$qp_hint_re \]\]; then qp_listed=[^\n]*/, "; fi"),
+      planted(shQ, 'env -i "PATH=$PATH" "HOME=$qp_home" psql --version', "psql --version"),
+      planted(shQ, `env -i "PATH=$PATH" "HOME=$qp_home" jq -r 'if type == "object" and (.hint`, `jq -r 'if type == "object" and (.hint`),
+      planted(shQ, 'env -i "PATH=$PATH" "HOME=$qp_home" jq -r \'if type == "object" and (.message', lit('env -i "PATH=$PATH" jq -r \'if type == "object" and (.message')),
+      planted(shQ, "psql -X -w -A", "psql -X -A"),
+      planted(shQ, /\n  qp_url=\$\{qp_url%"\$\{qp_url##\*\[!\[:space:\]\]\}"\}[^\n]*/, ""),
+    ];
+    const hardNow = hardFaults(shQ), hardMissed = missedOf(hardPlants, hardFaults);
+    ck(`queue_probe.sh, hardened before the hosted database: PGREQUIREAUTH=!password on every connecting psql and the require transports kept from a libpq that cannot refuse; -w on every connecting psql; a number kept only for cron.monitor_jobs.count and api.net_profile.status; a key taken once (the first kept), the API's two keys from the API's lines alone; failed statements counted from errors alone; the 406's hint read as well as its message; psql, curl, jq and the CLI under env -i with PATH and the empty HOME; the pooler's address without a trailing CR or space (${hardNow.length} faults: ${hardNow.join("; ") || "none"}); each of ${hardPlants.length} planted changes is caught (${hardMissed.length} missed)`,
+      hardNow.length === 0 && hardMissed.length === 0, { hardNow, hardMissed });
+
     // ---- the SQL: no write anywhere outside comments; psql's own commands \gset, \if, \else, \endif and \quit alone;
-    // every statement inside "begin transaction read only;" … "commit;", whose first statement sets the timeout
+    // every statement inside "begin transaction read only;" … "commit;", whose first statement sets search_path to
+    // pg_catalog, pg_temp (no schema of the login's settings and no temporary object first) and whose second sets the
+    // timeout
     const sqlFaults = (t: string): string[] => {
       const c = t.split("\n").map((l) => l.replace(/--.*$/, "")).join("\n"), f: string[] = [];
       const writes = c.match(/\b(insert|update|delete|create|alter|grant|revoke|drop|truncate|copy|merge|call|lock|vacuum|nextval|setval|do|refresh|listen|notify)\b/gi) ?? [];
       if (writes.length) f.push(`a write (${[...new Set(writes.map((w) => w.toLowerCase()))].join(", ")})`);
       const metas = [...c.matchAll(/\\([a-z!]+)/gi)].map((m) => m[1]);
       if (metas.some((m) => !["gset", "if", "else", "endif", "quit"].includes(m))) f.push("a psql command other than \\gset, \\if, \\else, \\endif, \\quit");
-      let inside = false, first = false, blocks = 0;
+      let inside = false, step = 0, blocks = 0;
       for (const raw of c.split("\n")) {
         const l = raw.trim();
         if (!l) continue;
-        if (l === "begin transaction read only;") { if (inside) f.push("a block inside a block"); inside = true; first = true; blocks++; continue; }
-        if (first) { first = false; if (l !== "set local statement_timeout = '20s';") f.push("a block without its timeout first"); continue; }
+        if (l === "begin transaction read only;") { if (inside) f.push("a block inside a block"); inside = true; step = 1; blocks++; continue; }
+        if (step === 1) { step = 2; if (l !== "set local search_path = pg_catalog, pg_temp;") f.push("a block without search_path = pg_catalog, pg_temp first"); continue; }
+        if (step === 2) { step = 0; if (l !== "set local statement_timeout = '20s';") f.push("a block without its timeout second"); continue; }
         if (l === "commit;") { if (!inside) f.push("a commit outside a block"); inside = false; continue; }
         if (l.startsWith("\\")) { if (inside) f.push("a psql command inside a block"); continue; }
         if (!inside) { f.push("a statement outside a read-only block"); continue; }
@@ -6783,15 +6843,42 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       planted(sqlQ, /commit;\n/, "select set_config('role', 'service_role', true);\nset local role service_role;\ncommit;\n"),
       planted(sqlQ, /$/, "\nselect 'login.current_user=' || current_user;\n"),
       planted(sqlQ, "begin transaction read only;", "begin;"),
-      planted(sqlQ, "begin transaction read only;\nset local statement_timeout = '20s';", "begin transaction read only;"),
+      planted(sqlQ, "set local search_path = pg_catalog, pg_temp;\nset local statement_timeout = '20s';", "set local search_path = pg_catalog, pg_temp;"),
+      planted(sqlQ, "begin transaction read only;\nset local search_path = pg_catalog, pg_temp;\n", "begin transaction read only;\n"),
+      ((i) => (i < 0 ? "" : sqlQ.slice(0, i) + sqlQ.slice(i + "set local search_path = pg_catalog, pg_temp;\n".length)))(sqlQ.lastIndexOf("set local search_path = pg_catalog, pg_temp;\n")),
+      planted(sqlQ, "set local search_path = pg_catalog, pg_temp;", "set local search_path = evil, pg_catalog, pg_temp;"),
+      planted(sqlQ, "set local search_path = pg_catalog, pg_temp;", "set local search_path = pg_temp, pg_catalog;"),
       planted(sqlQ, /$/, "\n\\! id\n"),
       planted(sqlQ, /$/, "\n\\copy net.http_request_queue to 'q.csv'\n"),
       ((i) => (i < 0 ? "" : sqlQ.slice(0, i) + sqlQ.slice(i + "commit;\n".length)))(sqlQ.lastIndexOf("commit;\n")),
     ], harmless = planted(sqlQ, /^-- /m, "-- insert, update, delete, grant and drop are named here only in a comment; ");
     const sqlNow = sqlFaults(sqlQ), sqlMissed = missedOf(sqlPlants, sqlFaults);
     const blocksQ = (sqlQ.match(/^begin transaction read only;$/gm) ?? []).length;
-    ck(`queue_probe.sql: no insert, update, delete, create, alter, grant, revoke, drop, truncate or copy outside comments; psql's \\gset, \\if, \\else, \\endif and \\quit alone; all ${blocksQ} blocks "begin transaction read only;" with the timeout first, and no statement outside them (${sqlNow.length} faults: ${sqlNow.join("; ") || "none"}); each of ${sqlPlants.length} planted changes is caught (${sqlMissed.length} missed), and the same words in a comment are not a fault`,
+    ck(`queue_probe.sql: no insert, update, delete, create, alter, grant, revoke, drop, truncate or copy outside comments; psql's \\gset, \\if, \\else, \\endif and \\quit alone; all ${blocksQ} blocks "begin transaction read only;" with search_path = pg_catalog, pg_temp first and the timeout second, and no statement outside them (${sqlNow.length} faults: ${sqlNow.join("; ") || "none"}); each of ${sqlPlants.length} planted changes is caught (${sqlMissed.length} missed), and the same words in a comment are not a fault`,
       sqlNow.length === 0 && sqlMissed.length === 0 && !!harmless && sqlFaults(harmless).length === 0, { sqlNow, sqlMissed });
+    // ---- the names the SQL prints (the login's, the owners', the schedules' users, the exposed schemas): each is itself
+    // only when it is made of [a-z0-9_] alone, else '~' (withheld by the script), so no name carries a line of its own
+    const GUARD = /case when ([a-z]+)\.nm ~ '\^\[a-z0-9_\]\*\$' then \1\.nm else '~' end/g;
+    const nameFaults = (t: string): string[] => {
+      const c = t.split("\n").map((l) => l.replace(/--.*$/, "")).join("\n"), f: string[] = [];
+      let guarded = 0, named = 0;
+      for (const st of c.split(/;[ \t]*\n/)) {
+        if (!/'(login\.current_user=|login\.session_user=|owner\.|cron\.monitor_jobs\.usernames=|api\.exposed_schemas\.from_settings=)/.test(st)) continue;
+        const g = (st.match(GUARD) ?? []).length, n = (st.replace(/'[^']*'/g, "''").match(/\b(current_user|session_user|pg_get_userbyid|username|btrim)\b/g) ?? []).length;
+        guarded += g; named += n;
+        if (g !== n) f.push(`a statement that prints ${n} names with ${g} guarded`);
+      }
+      if (guarded !== 6 || named !== 6) f.push(`${guarded} of ${named} names guarded (6 and 6 expected)`);
+      return f;
+    };
+    const namePlants = [
+      ...[...sqlQ.matchAll(GUARD)].map((m) => sqlQ.slice(0, m.index) + `${m[1]}.nm` + sqlQ.slice((m.index ?? 0) + m[0].length)),
+      planted(sqlQ, "'^[a-z0-9_]*$'", "'[a-z0-9_]'"),
+      planted(sqlQ, "select 'login.current_user=' || case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end from (select current_user::text as nm) u;", "select 'login.current_user=' || current_user::text;"),
+    ];
+    const nameNow = nameFaults(sqlQ), nameMissed = missedOf(namePlants, nameFaults);
+    ck(`queue_probe.sql: each of the 6 places that print a role's or a schema's name prints it as itself only when it is made of [a-z0-9_] alone, else '~' (${nameNow.length} faults: ${nameNow.join("; ") || "none"}); each of ${namePlants.length} planted changes (each guard taken off in turn, the pattern unanchored, the login's name printed bare) is caught (${nameMissed.length} missed)`,
+      nameNow.length === 0 && nameMissed.length === 0, { nameNow, nameMissed });
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

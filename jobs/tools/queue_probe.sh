@@ -11,13 +11,17 @@
 # the schemas, who owns what, who the deploy's login is, and which schemas the API exposes (from authenticator's
 # settings, or else from the status of one request to the project's API for the net profile). The transports are tried
 # in this order: the pooler the CLI's link names with sslmode=verify-full (the runner's CA bundle), then require,
-# then the database's own address the same two ways; the whole probe runs on the first that answers.
+# then the database's own address the same two ways; the whole probe runs on the first that answers. psql runs with
+# -w (it never asks for a password) and PGREQUIREAUTH=!password: a server that asks for the password in clear text is
+# refused it (md5 and SCRAM go on as before); a require transport, whose certificate nobody checks, is not asked at all
+# by a psql whose libpq cannot refuse (older than 16).
 #
 # Input from the environment only: SUPABASE_DB_PASSWORD, REF, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY. For a check
 # on a local stand-in: QP_POOLER_URL_FILE, QP_DIRECT_HOST, QP_DIRECT_PORT, QP_CA, QP_API_URL, QP_SQL.
 # The password reaches psql only through a password file written by printf (a builtin of bash: it is on no command
-# line), and the service key reaches curl only through a header file written the same way. Every command's output
-# goes to a file in one temporary folder, which is removed on every exit; only lines this file writes are printed.
+# line), and the service key reaches curl only through a header file written the same way. psql, curl, jq and the CLI
+# run under env -i, with PATH and an empty HOME (and psql's own settings). Every command's output goes to a file in
+# one temporary folder, which is removed on every exit; only lines this file writes are printed.
 # Exit 0 always (but for an error of bash itself): it is a measurement, not a gate.
 set -u -o pipefail
 umask 077
@@ -40,17 +44,21 @@ qp_home=$qp_tmp/home
 mkdir -- "$qp_home"
 
 # ---- the filter: every key=value line is held to it before it is printed ----
-# a key must be one of the keys queue_probe.sql writes (and match ^[a-z0-9_.]{1,90}$); a value must be a fixed word,
-# a count, or (for the keys that name roles or schemas) names, each from a fixed list (Supabase's roles, and
-# monitor_account, the paper portfolio's own) or else "other". Anything else is "withheld"; a line that is not
-# key=value, or whose key is not one of these, is dropped and counted.
+# a key must be one of the keys its source writes (queue_probe.sql's, or the two this file writes from the API's
+# answer) and match ^[a-z0-9_.]{1,90}$, and is taken once: a key seen again in the same run is dropped and counted (the
+# first is kept). A value must be a fixed word, a number (for the two keys that are a count or a status alone), or
+# (for the keys that name roles or schemas) names, each from a fixed list (Supabase's roles, and monitor_account, the
+# paper portfolio's own) or else "other". Anything else is "withheld"; a line that is not key=value, or whose key is
+# not one of these, is dropped and counted.
 QP_WORDS=" true false absent no_role unknown not_readable not_in_settings not_asked none "
 QP_ROLE_NAMES=" postgres supabase_admin cli_login_postgres supabase_read_only_user authenticator anon authenticated service_role pgbouncer supabase_auth_admin supabase_storage_admin supabase_functions_admin supabase_realtime_admin supabase_replication_admin supabase_etl_admin dashboard_user pgsodium_keyholder pgsodium_keyiduser pgsodium_keymaker monitor_account "
 QP_SCHEMA_NAMES=" public graphql_public storage net vault cron extensions auth realtime graphql pgbouncer supabase_functions "
 qp_r='(anon|authenticated|service_role)'
 qp_rp='(anon|authenticated|service_role|public)'
 qp_o='(net\.http_request_queue|net\._http_response|vault\.decrypted_secrets|vault\.secrets|cron\.job)'
-QP_KEYS="^(role\.$qp_r\.(exists|rolcanlogin|bypassrls|member_pg_read_all_data)|role\.authenticator\.exists|$qp_o\.$qp_rp\.(select_any_column|select_table|direct_grant|column_grant)|schema\.(net|vault|cron)\.$qp_rp\.usage|fn\.(monitor_call|monitor_install_cron|cron_schedule)\.$qp_rp\.execute|owner\.(net\.http_request_queue|net\._http_response|supabase_migrations\.schema_migrations|fn\.monitor_call|fn\.monitor_install_cron|fn\.pf_fill)|login\.(current_user|session_user|backend_ssl|rolsuper|bypassrls)|cron\.monitor_jobs\.(count|usernames)|cron\.job\.rowsecurity|api\.exposed_schemas\.from_settings|api\.net_profile\.(status|schemas_listed))$"
+QP_KEYS="^(role\.$qp_r\.(exists|rolcanlogin|bypassrls|member_pg_read_all_data)|role\.authenticator\.exists|$qp_o\.$qp_rp\.(select_any_column|select_table|direct_grant|column_grant)|schema\.(net|vault|cron)\.$qp_rp\.usage|fn\.(monitor_call|monitor_install_cron|cron_schedule)\.$qp_rp\.execute|owner\.(net\.http_request_queue|net\._http_response|supabase_migrations\.schema_migrations|fn\.monitor_call|fn\.monitor_install_cron|fn\.pf_fill)|login\.(current_user|session_user|backend_ssl|rolsuper|bypassrls)|cron\.monitor_jobs\.(count|usernames)|cron\.job\.rowsecurity|api\.exposed_schemas\.from_settings)$"
+QP_API_KEYS='^api\.net_profile\.(status|schemas_listed)$'
+QP_COUNT_KEYS='^(cron\.monitor_jobs\.count|api\.net_profile\.status)$'
 QP_ROLE_KEYS='^(owner\..+|login\.(current_user|session_user)|cron\.monitor_jobs\.usernames)$'
 QP_SCHEMA_KEYS='^api\.(exposed_schemas\.from_settings|net_profile\.schemas_listed)$'
 qp_withheld=0
@@ -59,7 +67,10 @@ declare -A qp_kv=()
 qp_clean() {   # key value: sets qp_v
   local key=$1 val=$2 list rest item out=""
   if [[ $val =~ ^[a-z_]{1,20}$ && $QP_WORDS == *" $val "* ]]; then qp_v=$val; return; fi
-  if [[ $val =~ ^(0|[1-9][0-9]{0,5})$ ]]; then qp_v=$val; return; fi
+  if [[ $val =~ ^(0|[1-9][0-9]{0,5})$ ]]; then
+    if [[ $key =~ $QP_COUNT_KEYS ]]; then qp_v=$val; else qp_v=withheld; fi
+    return
+  fi
   if [[ $key =~ $QP_ROLE_KEYS ]]; then list=$QP_ROLE_NAMES
   elif [[ $key =~ $QP_SCHEMA_KEYS ]]; then list=$QP_SCHEMA_NAMES
   else qp_v=withheld; return; fi
@@ -74,15 +85,16 @@ qp_clean() {   # key value: sets qp_v
   qp_v=${out#,}
 }
 
-qp_take() {   # file print(yes|no): each line through the filter into qp_kv, printed when asked
-  local file=$1 print=$2 line key val
+qp_take() {   # file print(yes|no) keys: each line through the filter into qp_kv, printed when asked
+  local file=$1 print=$2 keys=$3 line key val
   [[ -f $file ]] || return 0
   while IFS= read -r line || [[ -n $line ]]; do
     line=${line%$'\r'}
     [[ -z $line ]] && continue
     if [[ $line != *=* ]]; then qp_withheld=$((qp_withheld + 1)); continue; fi
     key=${line%%=*}; val=${line#*=}
-    if ! [[ $key =~ ^[a-z0-9_.]{1,90}$ && $key =~ $QP_KEYS ]]; then qp_withheld=$((qp_withheld + 1)); continue; fi
+    if ! [[ $key =~ ^[a-z0-9_.]{1,90}$ && $key =~ $keys ]]; then qp_withheld=$((qp_withheld + 1)); continue; fi
+    if [[ -n ${qp_kv[$key]+set} ]]; then qp_withheld=$((qp_withheld + 1)); continue; fi
     qp_clean "$key" "$val"
     qp_kv[$key]=$qp_v
     if [[ $print == yes ]]; then printf '%s=%s\n' "$key" "$qp_v"; fi
@@ -91,12 +103,20 @@ qp_take() {   # file print(yes|no): each line through the filter into qp_kv, pri
 
 # ---- psql ----
 if ! command -v psql > /dev/null 2>&1; then echo "psql: absent"; exit 0; fi
-psql --version > "$qp_tmp/psql_version" 2>&1
+env -i "PATH=$PATH" "HOME=$qp_home" psql --version > "$qp_tmp/psql_version" 2>&1
 qp_major=unknown; qp_line=""
 IFS= read -r qp_line < "$qp_tmp/psql_version" || true
 qp_ver_re='\(PostgreSQL\) ([0-9]{1,3})[. ]'
 if [[ $qp_line =~ $qp_ver_re ]]; then qp_major=${BASH_REMATCH[1]}; fi
 echo "psql: present, major $qp_major"
+# can its libpq refuse a server that asks for the password in clear text (require_auth: libpq 16 and later)? Asked
+# with a method that is not one, of a socket in the temporary folder that is not there: nothing leaves the machine
+qp_reqauth=no
+if [[ $qp_tmp == /* ]]; then
+  env -i "PATH=$PATH" "HOME=$qp_home" "PGHOST=$qp_tmp/no_socket" "PGREQUIREAUTH=qp_not_a_method" psql -X -w -c 'select 1' > "$qp_tmp/require_auth" 2>&1
+  if grep -qF 'require_auth value: "qp_not_a_method"' "$qp_tmp/require_auth"; then qp_reqauth=yes; fi
+fi
+echo "psql: refuses a clear-text password when told to: $qp_reqauth"
 
 # ---- what the CLI's link left in supabase/.temp (names from a fixed list; never a file's content) ----
 if [[ $QP_POOLER_URL_FILE == */* ]]; then qp_temp_dir=${QP_POOLER_URL_FILE%/*}; else qp_temp_dir=.; fi
@@ -118,6 +138,7 @@ qp_pool_ok=no; qp_pool_user=""; qp_pool_host=""; qp_pool_port=""; qp_pool_db=""
 if [[ -f $QP_POOLER_URL_FILE ]]; then
   qp_url=""
   IFS= read -r qp_url < "$QP_POOLER_URL_FILE" || true
+  qp_url=${qp_url%"${qp_url##*[![:space:]]}"}   # a trailing CR, space or tab is not part of the address
   qp_url_re='^postgres(ql)?://([^:@/?#]+)(:[^@/?#]*)?@([^:/?#@]+)(:([0-9]{1,5}))?(/([^?#]*))?'
   if [[ ${qp_url:-} =~ $qp_url_re ]]; then
     qp_pool_user=${BASH_REMATCH[2]}; qp_pool_host=${BASH_REMATCH[4]}; qp_pool_port=${BASH_REMATCH[6]:-5432}; qp_pool_db=${BASH_REMATCH[8]:-postgres}
@@ -132,16 +153,17 @@ qp_psql() {   # where(pooler|direct) sslmode out err [psql options...]
   shift 4
   if [[ $where == pooler ]]; then host=$qp_pool_host; port=$qp_pool_port; user=$qp_pool_user; db=$qp_pool_db
   else host=$QP_DIRECT_HOST; port=$QP_DIRECT_PORT; user=postgres; db=postgres; fi
-  local -a envs=("PATH=$PATH" "HOME=$qp_home" "PGPASSFILE=$qp_tmp/pgpass" "PGHOST=$host" "PGPORT=$port" "PGUSER=$user" "PGDATABASE=$db" "PGSSLMODE=$mode" "PGCONNECT_TIMEOUT=15" "PGAPPNAME=queue_probe")
+  local -a envs=("PATH=$PATH" "HOME=$qp_home" "PGPASSFILE=$qp_tmp/pgpass" "PGHOST=$host" "PGPORT=$port" "PGUSER=$user" "PGDATABASE=$db" "PGSSLMODE=$mode" "PGCONNECT_TIMEOUT=15" "PGAPPNAME=queue_probe" "PGREQUIREAUTH=!password")
   # require is left without a root file: libpq makes require check the certificate (as verify-ca) when one is given
   if [[ $mode == verify-full ]]; then envs+=("PGSSLROOTCERT=$QP_CA"); fi
-  env -i "${envs[@]}" psql -X -A -t -q -v ON_ERROR_STOP=0 "$@" -f "$QP_SQL" > "$out" 2> "$err"
+  env -i "${envs[@]}" psql -X -w -A -t -q -v ON_ERROR_STOP=0 "$@" -f "$QP_SQL" > "$out" 2> "$err"
 }
 
 qp_class() {   # err: sets qp_c from libpq's words, matched and never shown
   local err=$1
   if grep -qiE 'certificate verify failed|root certificate file|could not read root certificate|unable to get local issuer|self[- ]signed certificate' "$err"; then qp_c="certificate not trusted"
   elif grep -qiE 'does not match host name|no subjectaltname|hostname mismatch' "$err"; then qp_c="host name does not match"
+  elif grep -qiE 'requested a cleartext password|authentication method requirement' "$err"; then qp_c="the server asked for the password in clear text: not sent"
   elif grep -qiE 'password authentication failed|no password supplied|authentication failed' "$err"; then qp_c="password refused"
   elif grep -qiE 'timeout expired|timed out' "$err"; then qp_c="timeout"
   elif grep -qiE 'could not translate host name|connection refused|network is unreachable|no route to host|name or service not known|temporary failure in name resolution|could not connect|server closed the connection unexpectedly' "$err"; then qp_c="network"
@@ -154,10 +176,11 @@ for qp_t in "pooler verify-full" "pooler require" "direct verify-full" "direct r
   qp_n=$((qp_n + 1))
   qp_where=${qp_t%% *}; qp_mode=${qp_t#* }
   if [[ $qp_where == pooler && $qp_pool_ok != yes ]]; then echo "$qp_where, $qp_mode: no answer (no pooler address)"; continue; fi
-  unset 'qp_kv[login.current_user]' 'qp_kv[login.session_user]' 'qp_kv[login.backend_ssl]'
+  if [[ $qp_mode == require && $qp_reqauth != yes ]]; then echo "$qp_where, $qp_mode: not asked (this psql cannot refuse a clear-text password)"; continue; fi
+  qp_kv=()
   qp_psql "$qp_where" "$qp_mode" "$qp_tmp/id$qp_n.out" "$qp_tmp/id$qp_n.err" -v qp_identity_only=1
   qp_rc=$?
-  qp_take "$qp_tmp/id$qp_n.out" no
+  qp_take "$qp_tmp/id$qp_n.out" no "$QP_KEYS"
   if [[ $qp_rc -eq 0 && -n ${qp_kv[login.current_user]:-} ]]; then
     echo "$qp_where, $qp_mode: answered"
     echo "$qp_where, $qp_mode: current_user=${qp_kv[login.current_user]} session_user=${qp_kv[login.session_user]:-unknown} backend_ssl=${qp_kv[login.backend_ssl]:-unknown}"
@@ -187,8 +210,9 @@ echo "the probe answered through: ${qp_first%% *}, ${qp_first#* }"
 # ---- the whole probe, on the first transport that answered ----
 qp_kv=()
 qp_psql "${qp_first%% *}" "${qp_first#* }" "$qp_tmp/probe.out" "$qp_tmp/probe.err"
-qp_take "$qp_tmp/probe.out" yes
-qp_failed=$(grep -cE '^(psql:|ERROR:)' "$qp_tmp/probe.err" 2> /dev/null)
+qp_take "$qp_tmp/probe.out" yes "$QP_KEYS"
+# errors alone: a notice, a warning or a debug line the login's settings ask the server for is not a failed statement
+qp_failed=$(grep -cE '^psql:[^:]*:[0-9]+: (ERROR|FATAL|error):|^ERROR:' "$qp_tmp/probe.err" 2> /dev/null)
 [[ ${qp_failed:-} =~ ^[0-9]{1,6}$ ]] || qp_failed=unknown
 echo "statements that failed: $qp_failed"
 
@@ -202,20 +226,26 @@ if [[ $qp_from == not_in_settings || $qp_from == not_readable ]]; then
     qp_code=""
     IFS= read -r qp_code < "$qp_tmp/api_code" || true
     if [[ ${qp_code:-} =~ ^[1-5][0-9][0-9]$ ]]; then qp_status=$qp_code; fi
+    # PostgREST's 406 names the exposed schemas in its message (12.0: "... must be one of the following: a, b") or in
+    # its hint (12.2 and later: "Only the following schemas are exposed: a, b"); either way they go through the filter
     if [[ -s $qp_tmp/api_body ]] && command -v jq > /dev/null 2>&1; then
-      jq -r 'if type == "object" and (.message | type) == "string" then .message else empty end' "$qp_tmp/api_body" > "$qp_tmp/api_message" 2> /dev/null
-      qp_msg=""
+      env -i "PATH=$PATH" "HOME=$qp_home" jq -r 'if type == "object" and (.message | type) == "string" then .message else empty end' "$qp_tmp/api_body" > "$qp_tmp/api_message" 2> /dev/null
+      env -i "PATH=$PATH" "HOME=$qp_home" jq -r 'if type == "object" and (.hint | type) == "string" then .hint else empty end' "$qp_tmp/api_body" > "$qp_tmp/api_hint" 2> /dev/null
+      qp_msg=""; qp_hint=""
       IFS= read -r qp_msg < "$qp_tmp/api_message" || true
+      IFS= read -r qp_hint < "$qp_tmp/api_hint" || true
       qp_msg_re='one of the following: (.*)$'
-      if [[ $qp_msg =~ $qp_msg_re ]]; then qp_listed=${BASH_REMATCH[1]//' '/}; fi
-      qp_msg=""
+      qp_hint_re='exposed: (.*)$'
+      if [[ $qp_msg =~ $qp_msg_re ]]; then qp_listed=${BASH_REMATCH[1]//' '/}
+      elif [[ $qp_hint =~ $qp_hint_re ]]; then qp_listed=${BASH_REMATCH[1]//' '/}; fi
+      qp_msg=""; qp_hint=""
     fi
   fi
   printf 'api.net_profile.status=%s\napi.net_profile.schemas_listed=%s\n' "$qp_status" "$qp_listed" > "$qp_tmp/api_lines"
 else
   printf 'api.net_profile.status=not_asked\n' > "$qp_tmp/api_lines"
 fi
-qp_take "$qp_tmp/api_lines" yes
+qp_take "$qp_tmp/api_lines" yes "$QP_API_KEYS"
 echo "lines withheld: $qp_withheld"
 
 # ---- the verdict, in fixed words ----

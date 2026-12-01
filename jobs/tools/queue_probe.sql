@@ -4,7 +4,9 @@
 -- nothing is written. Every line it prints is "key=value", the value a fixed word, a count or a role or schema name;
 -- the script holds every line to that before it prints it.
 --
--- Each block is a transaction of its own, read only, with a statement timeout: the login may be Supavisor's
+-- Each block is a transaction of its own, read only, whose search_path is pg_catalog, then pg_temp (so neither a
+-- schema the login's own settings put first nor a temporary object can stand in for a catalog, a view or a function
+-- read here), with a statement timeout: the login may be Supavisor's
 -- transaction pooler, which keeps no session state from one transaction to the next (psql's own variables, set with
 -- \gset, live in psql and are kept). An object or a role that is not there gives 'absent' or 'no_role', never an
 -- error. Objects are found in the catalogs by schema and name (pg_class, pg_namespace, pg_proc), never by a qualified
@@ -12,13 +14,15 @@
 -- on PostgreSQL 16, check/PQ). Roles are found with to_regrole, and each privilege function is reached only in a CASE
 -- branch taken when both are there, with the object's oid. A relation that is named in a statement is checked when the
 -- statement starts, even in a branch never taken, and a missing one fails it when it is read, so cron.job is read
--- only behind \if.
+-- only behind \if. A name (a role's, a schema's) is printed as itself only when it is made of [a-z0-9_] alone; any
+-- other is printed as '~', which the script withholds: no name can carry a line of its own, or a second name.
 
 -- the login: who the deploy is in the database, and whether its connection is TLS (through a pooler, the pooler's)
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
-select 'login.current_user=' || current_user::text;
-select 'login.session_user=' || session_user::text;
+select 'login.current_user=' || case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end from (select current_user::text as nm) u;
+select 'login.session_user=' || case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end from (select session_user::text as nm) u;
 select 'login.backend_ssl=' || coalesce((select s.ssl::text from pg_stat_ssl s where s.pid = pg_backend_pid()), 'unknown');
 select 'login.rolsuper=' || coalesce((select r.rolsuper::text from pg_roles r where r.rolname = current_user), 'unknown');
 select 'login.bypassrls=' || coalesce((select r.rolbypassrls::text from pg_roles r where r.rolname = current_user), 'unknown');
@@ -29,6 +33,7 @@ commit;
 
 -- the API's three roles (and authenticator, whose settings may name the exposed schemas)
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'role.' || r.name || '.' || m.name || '=' ||
   case
@@ -49,6 +54,7 @@ commit;
 -- and for PUBLIC: SELECT on any column (what the engine's guard tested), on the table, granted on the table to the
 -- role itself, granted on a column to the role itself
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select o.nsp || '.' || o.rel || '.' || r.name || '.' || m.name || '=' ||
   case
@@ -74,6 +80,7 @@ commit;
 
 -- USAGE on the three schemas
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'schema.' || s.name || '.' || r.name || '.usage=' ||
   case
@@ -90,6 +97,7 @@ commit;
 -- EXECUTE on the function that posts the cron secret, on the one that installs the schedules (any overload in
 -- public), and on pg_cron's schedule (any overload): true when the role may run at least one
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 with f(i, name, oids) as (
   select 1, 'monitor_call', array(select p.oid from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -117,16 +125,20 @@ commit;
 -- store's second wall is in force the file hands them to monitor_account), and the CLI's record of migrations (made
 -- by the login that first applied one: who applies migrations, R-6)
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'owner.' || o.key || '=' || coalesce((
-  select string_agg(distinct pg_get_userbyid(c.relowner)::text, ',')
-  from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = o.nsp and c.relname = o.rel), 'absent')
+  select string_agg(distinct case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end, ',')
+  from (select pg_get_userbyid(c.relowner)::text as nm
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = o.nsp and c.relname = o.rel) u), 'absent')
 from (values (1, 'net.http_request_queue', 'net', 'http_request_queue'), (2, 'net._http_response', 'net', '_http_response'),
   (3, 'supabase_migrations.schema_migrations', 'supabase_migrations', 'schema_migrations')) o(i, key, nsp, rel)
 order by o.i;
 select 'owner.fn.' || f.key || '=' || coalesce((
-  select string_agg(distinct pg_get_userbyid(p.proowner)::text, ',' order by pg_get_userbyid(p.proowner)::text)
-  from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like f.pattern), 'absent')
+  select string_agg(g.nm, ',' order by g.nm)
+  from (select distinct case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end as nm
+    from (select pg_get_userbyid(p.proowner)::text as nm
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like f.pattern) u) g), 'absent')
 from (values (1, 'monitor_call', 'monitor\_call'), (2, 'monitor_install_cron', 'monitor\_install\_cron'), (3, 'pf_fill', 'pf\_fill\_%')) f(i, key, pattern)
 order by f.i;
 select 'cron.job.rowsecurity=' || coalesce((select c.relrowsecurity::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'cron' and c.relname = 'job'), 'absent');
@@ -134,6 +146,7 @@ commit;
 
 -- the schedules named monitor-*: how many this login sees, and the users they run as (names only; never a command)
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select coalesce((
   select has_schema_privilege(n.oid, 'usage') and has_table_privilege(c.oid, 'select')
@@ -141,12 +154,17 @@ select coalesce((
 commit;
 \if :qp_cron_job_readable
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'cron.monitor_jobs.count=' || count(*)::text from cron.job j where j.jobname like 'monitor-%';
-select 'cron.monitor_jobs.usernames=' || coalesce((select string_agg(u.name, ',' order by u.name) from (select distinct j.username::text as name from cron.job j where j.jobname like 'monitor-%') u), 'none');
+select 'cron.monitor_jobs.usernames=' || coalesce((
+  select string_agg(g.nm, ',' order by g.nm)
+  from (select distinct case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end as nm
+    from (select j.username::text as nm from cron.job j where j.jobname like 'monitor-%') u) g), 'none');
 commit;
 \else
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'cron.monitor_jobs.' || k.name || '=' || case when exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'cron' and c.relname = 'job') then 'not_readable' else 'absent' end
 from (values (1, 'count'), (2, 'usernames')) k(i, name)
@@ -157,14 +175,18 @@ commit;
 -- the schemas the API (PostgREST) exposes, if authenticator's settings name them (pgrst.db_schemas); the setting for
 -- this database is taken before one for every database
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select coalesce(has_table_privilege('pg_catalog.pg_db_role_setting', 'select'), false) as qp_settings_readable \gset
 commit;
 \if :qp_settings_readable
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'api.exposed_schemas.from_settings=' || coalesce((
-  select coalesce(nullif((select string_agg(btrim(n.name), ',' order by n.i) from unnest(string_to_array(substr(c.cfg, 18), ',')) with ordinality n(name, i)), ''), 'none')
+  select coalesce(nullif((
+    select string_agg(case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end, ',' order by u.i)
+    from (select btrim(n.name) as nm, n.i from unnest(string_to_array(substr(c.cfg, 18), ',')) with ordinality n(name, i)) u), ''), 'none')
   from (
     select x.cfg, s.setdatabase
     from pg_db_role_setting s cross join lateral unnest(s.setconfig) x(cfg)
@@ -177,6 +199,7 @@ select 'api.exposed_schemas.from_settings=' || coalesce((
 commit;
 \else
 begin transaction read only;
+set local search_path = pg_catalog, pg_temp;
 set local statement_timeout = '20s';
 select 'api.exposed_schemas.from_settings=not_readable';
 commit;
