@@ -702,7 +702,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   lower limit says LIMIT DOWN 5,000, the upper side and a base with tenths, no limit for each reason the rule gives none,
   the limit kept for the session; and the scans and the push of `_shared/alerts.ts` and `_shared/push.ts` run in a
   stand-in world, two devices over a US close and a Tokyo morning: with the server's switch off the notifications, the
-  push's queries and the alerts' words are main 6baee9d's in the same world, byte for byte; on, exactly one
+  push's queries and the alerts' rows, `upd` included, are main's in the same world, byte for byte (main 6baee9d's
+  server; for the two worlds of L5m-E1, main df30888's, the same server files): also with the server deployed in the
+  Tokyo session (main's server to 10:41 JST, this one from 13:10) and with the holiday rows unreadable at the first
+  print at the limit, since a limit found while the figure and the words stand is stored alone; on, exactly one
   notification more per device at the first print at the limit and none when the name leaves it and comes back, and no
   σ, index or US alert changed; on a database without the new columns the server notifies as before), and the index
   candidates' terms probe (section [AR], since 24 Nov 2026: `ix_terms` run offline on a stand-in `fetch` in thirty
@@ -912,7 +915,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   (`alerts-limit.test.cjs`, L-5: before the migration a read of its columns is refused; rule S, the server of main
   6baee9d gets the same answers to its nine statements on the database with the migration as without it; the three
   columns come nullable with no default, no row changes, a second run changes nothing, the new server's writes are
-  stored and an upsert by the server of before leaves them as they were; a limit is kept on a stock alert only, up or
+  stored and an upsert by the server of before leaves them as they were; a limit stored alone changes nothing else in
+  its row, `upd` included (L5m-E1); a limit is kept on a stock alert only, up or
   down, with a price above 0); and the paper portfolio's daily bars
   (`pf-bars.test.cjs`, P-2.4a: the bars' migration applied after the store's and the orders', twice, one statement;
   its table holds market data only, with no column or key of an account, a portfolio or an order; no API role reads

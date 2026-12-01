@@ -7358,7 +7358,7 @@ const notes = [];
 globalThis.__awSend = (sub, note) => { notes.push({ phase, sub: sub.id, ...note }); return { status: 201, gone: false }; };
 globalThis.__awStep = (s, ph) => { step = s; clock = RealDate.parse(s.at); phase = ph; };
 globalThis.__awPhase = (ph) => { phase = ph; };
-process.on("exit", (code) => { fs.writeFileSync(process.env.AW_SEEN, JSON.stringify({ rec, said, notes, alerts: T.alerts, code })); });
+process.on("exit", (code) => { fs.writeFileSync(process.env.AW_SEEN, JSON.stringify({ rec, said, notes, alerts: T.alerts, tables: T, code })); });
 `;
     const AW_PROGRAM = String.raw`// sim/logic.test.ts [BP]: the steps of the world, run on the scans and the push of the tree at AW_ROOT
 import { readFileSync } from "node:fs";
@@ -7413,21 +7413,28 @@ for (const s of W.steps) {
     ck(`the stand-in world leaves the limit and comes back: Rakuten Bank's last one-minute close is ${steps.map((x) => `${x.last.toLocaleString("en-US")} at ${x.name}`).join(", ")} (the limit 5,000)`, lastAt["10:41 JST"] === 5000 && lastAt["11:10 JST"] !== 5000 && lastAt["13:10 JST"] === 5000 && (steps.find((x) => x.name === "13:10 JST")?.at ?? 0) > (steps.find((x) => x.name === "11:10 JST")?.at ?? 0), steps);
     type Note = { phase: string; sub: number; title: string; body: string; hash: string; tag: string };
     type ARow = Record<string, unknown> & { id: number; symbol: string; msg: string };
-    type Seen = { status: number | null; err: string; rec: Array<{ phase: string }>; said: string[]; notes: Note[]; alerts: ARow[] };
+    type Seen = { status: number | null; err: string; rec: Array<{ phase: string }>; said: string[]; notes: Note[]; alerts: ARow[]; tables: Record<string, unknown[]> };
     const root = fileURLToPath(new URL("../", import.meta.url)), jobsDir = fileURLToPath(new URL("../jobs/", import.meta.url)), tmpW = mkdtempSync(joinPath(tmpdir(), "orrery-alerts-"));
-    const runWorld = (name: string, on: boolean, oldDb = false): Seen => {
+    const runWorld = (name: string, on: boolean, oldDb = false, world: ReturnType<typeof worldOf> = worldOf(on, oldDb)): Seen => {
       const dir = joinPath(tmpW, name); mkdirSync(dir);
-      writeFileSync(joinPath(dir, "world.json"), JSON.stringify(worldOf(on, oldDb)));
+      writeFileSync(joinPath(dir, "world.json"), JSON.stringify(world));
       const r = spawnSync(process.execPath, ["--require", joinPath(tmpW, "pre.cjs"), "--import", "tsx", joinPath(tmpW, "program.mjs")], { cwd: jobsDir, encoding: "utf8", timeout: 120e3, env: { ...process.env, AW_WORLD: joinPath(dir, "world.json"), AW_STUBS: tmpW, AW_SEEN: joinPath(dir, "seen.json"), AW_ROOT: root.replace(/\/$/, "") } });
-      try { return { status: r.status, err: (r.stderr || "").slice(0, 1200), ...(JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string) as { rec: Seen["rec"]; said: string[]; notes: Note[]; alerts: ARow[] }) }; }
-      catch { return { status: r.status, err: (r.stderr || "").slice(0, 1200), rec: [], said: [], notes: [], alerts: [] }; }
+      try { return { status: r.status, err: (r.stderr || "").slice(0, 1200), ...(JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string) as { rec: Seen["rec"]; said: string[]; notes: Note[]; alerts: ARow[]; tables: Record<string, unknown[]> }) }; }
+      catch { return { status: r.status, err: (r.stderr || "").slice(0, 1200), rec: [], said: [], notes: [], alerts: [], tables: {} }; }
     };
-    let offW: Seen, onW: Seen, oldW: Seen;
+    let offW: Seen, onW: Seen, oldW: Seen, preW: Seen, depW: Seen, lateW: Seen;
+    // L5m-E1's two worlds (checked below): (1) the server deployed in a Tokyo session, main's server to 10:41 JST and this
+    // one from 13:10; (2) the holiday rows unreadable at 10:41, the first print at the limit, instead of at 11:10
+    const base = worldOf(false, false), toDeploy = { ...worldOf(false, true), steps: base.steps.filter((x) => x.name !== "11:10 JST" && x.name !== "13:10 JST") };
+    const late = { ...base, steps: base.steps.map((x) => { const o: Record<string, unknown> = { ...x }; delete o.fail; return x.name === "10:41 JST" ? { ...o, fail: [{ phase: "scan", table: "sessions_cal", message: "the holiday rows could not be read" }] } : o; }) } as typeof base;
     try {
       writeFileSync(joinPath(tmpW, "pre.cjs"), AW_PRE); writeFileSync(joinPath(tmpW, "program.mjs"), AW_PROGRAM);
       writeFileSync(joinPath(tmpW, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__awDb };\n"); writeFileSync(joinPath(tmpW, "empty.cjs"), "module.exports = {};\n");
       writeFileSync(joinPath(tmpW, "webpush.cjs"), "module.exports = { sendPush: async (sub, note) => globalThis.__awSend(sub, note), pushEndpointOk: () => true };\n");
       offW = runWorld("off", false); onW = runWorld("on", true); oldW = runWorld("old-db", true, true);
+      preW = runWorld("to-10-41", false, true, toDeploy);
+      depW = runWorld("deployed-13-10", false, false, { ...base, tables: preW.tables as typeof base.tables, steps: base.steps.filter((x) => x.name === "13:10 JST") });
+      lateW = runWorld("holidays-10-41", false, false, late);
     } finally { rmSync(tmpW, { recursive: true, force: true }); }
     const strip = (rows: ARow[]) => rows.map((x) => { const o: Record<string, unknown> = { ...x }; delete o.lim; delete o.lim_price; delete o.pushed_lim; return o; });
     const visible = (w: Seen) => JSON.stringify({ notes: w.notes, pushQ: w.rec.filter((x) => x.phase.startsWith("push")), rows: strip(w.alerts) });
@@ -7449,6 +7456,26 @@ for (const s of W.steps) {
     const rk3 = (w: Seen) => { const x = rowOf(w, "5838.T"); return x ? `${x.msg} | ${x.lim ?? "-"} ${x.lim_price ?? "-"} | ${x.pushed_lim ?? "-"}` : "none"; };
     ck(`the alert keeps its limit through 11:10, when the holiday rows could not be read, and after: off "${rk3(offW)}", on "${rk3(onW)}"; Mercari's on "${(() => { const x = rowOf(onW, "4385.T"); return x ? `${x.msg} | ${x.lim} ${x.lim_price} | ${x.pushed_lim}` : "none"; })()}"`, rk3(offW) === "Rakuten Bank down 17% intraday | down 5000 | -" && rk3(onW) === "Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | down 5000 | down" && rowOf(onW, "4385.T")?.pushed_lim === "up" && rowOf(onW, "4385.T")?.lim === "up");
     ck(`on a database without the new columns, with the switch on, the server writes and notifies as the server of before: its notifications and its alerts' words are main's (${oldW.notes.length} notifications; ${oldW.alerts.filter((x) => "lim" in x).length} rows with a limit)`, JSON.stringify(oldW.notes) === JSON.stringify(offW.notes) && JSON.stringify(strip(oldW.alerts)) === JSON.stringify(strip(offW.alerts)) && !oldW.alerts.some((x) => "lim" in x));
+    // L5m-E1 (the merge check of 1 Dec 2026): with the switch off, a limit found while the alert's figure and words stood
+    // rewrote its row with upd = now, where main's server leaves it, and the alert line took its "fresh" tint for 15
+    // minutes (Alerts.tsx: upd under 15 minutes old) for every user where live draws it plain. Two worlds where that
+    // really happens, each held to main's server, byte for byte, upd included; the limit is still kept for the preview's chip.
+    // (1) The server deployed in a Tokyo session: main's server runs the world to 10:41 JST (Rakuten Bank's alert at its
+    // limit, 5,000, upd 01:41Z, no limit kept), this server from 13:10. The rows main leaves at 10:41 are made here by this
+    // server on a database without the new columns, where it reads and writes as a server from before: that part is held
+    // to main df30888's sha of it, and the 13:10 step to main's from those rows (both measured, C/L5fix, 1 Dec 2026).
+    // (2) The holiday rows cannot be read at 10:41, the first print at the limit, instead of at 11:10: the limit is first
+    // found at 11:10, with the figure and the words unchanged. Main's scans read no holiday row, so its sha is MAIN_SHA
+    // (measured again on main df30888's server in that world: the same).
+    const MAIN_TO_1041 = "722459a289f89e77a6937758f83533a7aad9bd49ef6b3234d8d85670b6bb4412", MAIN_DEPLOYED = "e09b98459c5490b3d99db68b547834307079f49e685a3ec3017598ffce10ddef";
+    const rkRow = (w: Seen) => { const x = rowOf(w, "5838.T"); return x ? `upd ${x.upd}, ${x.lim ?? "-"} ${x.lim_price ?? "-"}` : "none"; };
+    const ranE1 = [preW, depW, lateW].every((w) => w.status === 0 && w.said.every((x) => x === "connect") && w.alerts.length > 0);
+    ck(`L5m-E1 (1): the server deployed in a Tokyo session, switch off: main's server's rows to 10:41 JST (sha ${sha(preW).slice(0, 16)}, main df30888's ${MAIN_TO_1041.slice(0, 16)}), then this server at 13:10 writes and notifies as main's (sha ${sha(depW).slice(0, 16)}, main's ${MAIN_DEPLOYED.slice(0, 16)}; ${depW.notes.length} notifications): Rakuten Bank's alert keeps main's upd, ${rkRow(depW)} (main's upd 2026-11-18T01:41:00.000Z), its limit kept for the preview's chip`,
+      ranE1 && sha(preW) === MAIN_TO_1041 && sha(depW) === MAIN_DEPLOYED && rowOf(depW, "5838.T")?.upd === "2026-11-18T01:41:00.000Z" && rowOf(depW, "5838.T")?.lim === "down" && rowOf(depW, "5838.T")?.lim_price === 5000,
+      [preW, depW].map((w) => ({ status: w.status, err: w.err, rk: rowOf(w, "5838.T") })));
+    ck(`L5m-E1 (2): the holiday rows unreadable at 10:41 JST, the first print at the limit, switch off: the notifications, the push's queries and the rows are main's, byte for byte (sha ${sha(lateW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}; ${lateW.notes.length} notifications): Rakuten Bank's alert ${rkRow(lateW)}, the limit found at 11:10 kept without a new upd (main's 2026-11-18T01:41:00.000Z)`,
+      ranE1 && sha(lateW) === MAIN_SHA && rowOf(lateW, "5838.T")?.upd === "2026-11-18T01:41:00.000Z" && rowOf(lateW, "5838.T")?.lim === "down" && rowOf(lateW, "5838.T")?.lim_price === 5000,
+      { status: lateW.status, err: lateW.err, rk: rowOf(lateW, "5838.T") });
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

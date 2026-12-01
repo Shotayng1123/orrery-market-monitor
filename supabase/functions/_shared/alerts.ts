@@ -91,8 +91,11 @@ interface LimitScan { prints: Map<string, LimitPrint>; now: Date; on: boolean }
 /** Keeps the candidates whose figure or wording differs from the stored row, so `upd` says when a move last
  *  extended and a closed market's alert is not re-stamped by every scan. `fresh` are the ones with no row yet.
  *  A Tokyo candidate (one with a print in `lim`) gets the limit its extreme is at, or keeps the one it reached
- *  (alertlimit.ts), with the words in its message where the switch is on; a change of it is a change too. Where the
- *  database has no such columns, or no candidate is a Tokyo one, the rows are read and written as before. */
+ *  (alertlimit.ts), with the words in its message where the switch is on. A limit that changes while the figure and the
+ *  words stand (the switch off; a server deployed in a session; the rule read again after a scan that could not) is
+ *  stored alone, here: the row is otherwise left as a server from before leaves it, `upd` included (L5m-E1: a new
+ *  `upd` tints the alert line as fresh for 15 minutes). Where the database has no such columns, or no candidate is a
+ *  Tokyo one, the rows are read and written as before. */
 async function changedOnly(cand: Cand[], lim?: LimitScan): Promise<{ fresh: Cand[]; moved: Cand[] }> {
   if (!cand.length) return { fresh: [], moved: [] };
   const tokyo = lim ? cand.filter((c) => lim.prints.has(c.symbol)) : [];
@@ -108,11 +111,16 @@ async function changedOnly(cand: Cand[], lim?: LimitScan): Promise<{ fresh: Cand
       Object.assign(c, { lim: l?.lim ?? null, lim_price: l?.lim_price ?? null, msg: limMsg(c.msg, l, lim.on) });
     }
   }
-  const fresh: Cand[] = [], moved: Cand[] = [];
+  const fresh: Cand[] = [], moved: Cand[] = [], limOnly: Cand[] = [];
   for (const c of cand) {
     const o = old.get(`${c.symbol}|${c.d}`);
     if (!o) fresh.push(c);
-    else if (Math.abs(o.pct - c.pct) >= 0.005 || o.msg !== c.msg || ("lim" in c && ((o.lim ?? null) !== c.lim || (o.lim_price ?? null) !== c.lim_price))) moved.push(c);
+    else if (Math.abs(o.pct - c.pct) >= 0.005 || o.msg !== c.msg) moved.push(c);
+    else if ("lim" in c && ((o.lim ?? null) !== c.lim || (o.lim_price ?? null) !== c.lim_price)) limOnly.push(c);
+  }
+  for (const c of limOnly) {
+    const { error } = await db.from("alerts").update({ lim: c.lim, lim_price: c.lim_price }).eq("kind", "stock").eq("symbol", c.symbol).eq("d", c.d);
+    if (error) console.log("alerts: a limit could not be stored");   // fixed words (a public log); the next scan tries again
   }
   return { fresh, moved };
 }

@@ -5,7 +5,9 @@
 // the same rows. Before the migration the new server's reads with the new columns are refused as a database refuses
 // them (so it reads the columns there are). The migration adds three columns, nullable and with no default, and a check
 // that keeps a limit to a stock alert; it changes no row, and a second run changes nothing. Afterwards the new server's
-// writes are stored as written, and the server of before, which names none of them, leaves them as they were.
+// writes are stored as written, and the server of before, which names none of them, leaves them as they were. A limit
+// the new server finds or drops while the alert's figure and words stand is stored alone (L5m-E1): every other column,
+// upd included, stays as the server of before left it.
 // From sim/sql:  npm test
 const { PGlite } = require("@electric-sql/pglite");
 const fs = require("fs"), path = require("path");
@@ -71,6 +73,15 @@ const run = async (db, list) => { const out = []; for (const q of list) { const 
   await after.exec(OLD[0]);
   const kept = (await after.query("select lim, lim_price, pushed_lim, msg from alerts where symbol = '5838.T'")).rows[0];
   ck(`an upsert by the server of before (a revert) names none of the new columns and leaves them as they were (${JSON.stringify(kept)}), its own message written`, kept.lim === "down" && kept.lim_price === 5000 && kept.pushed_lim === "down" && kept.msg === "Rakuten Bank down 17% intraday", kept);
+  // L5m-E1: the new server's store of a limit alone (alerts.ts changedOnly, as PostgREST runs its update), on Toyota
+  // Motor's alert as the server of before wrote it: the limit found, then dropped; nothing else in the row changes
+  const toyota = async () => (await after.query("select * from alerts where symbol = '7203.T' and d = '2026-11-18' and kind = 'stock'")).rows[0];
+  const t0 = await toyota(), others = (r) => { const o = { ...r }; delete o.lim; delete o.lim_price; return JSON.stringify(o); };
+  await after.query("update alerts set lim = $1, lim_price = $2 where kind = $3 and symbol = $4 and d = $5", ["up", 3500, "stock", "7203.T", "2026-11-18"]);
+  const t1 = await toyota();
+  await after.query("update alerts set lim = $1, lim_price = $2 where kind = $3 and symbol = $4 and d = $5", [null, null, "stock", "7203.T", "2026-11-18"]);
+  const t2 = await toyota();
+  ck(`a limit stored alone (L5m-E1) changes the limit and nothing else: Toyota Motor's alert as the server of before wrote it takes ${t1.lim} ${t1.lim_price}, then none, with its upd (${t1.upd && t1.upd.toISOString()}), time, figure and words as they were`, t0 && t0.lim === null && t1.lim === "up" && t1.lim_price === 3500 && t2.lim === null && t2.lim_price === null && others(t1) === others(t0) && others(t2) === others(t0) && t0.upd.toISOString() === "2026-11-18T01:45:00.000Z", { t0, t1, t2 });
   const refuse = async (q) => { const e = await err(after, q); return !!e && e.code === "23514" && /alerts_lim_check/.test(e.message); };
   const no = [await refuse("update alerts set lim = 'up', lim_price = 158 where id = 2"), await refuse("update alerts set lim = 'down', lim_price = 47000 where id = 3"), await refuse("update alerts set lim = 'sideways', lim_price = 795 where id = 4"), await refuse("update alerts set lim = 'down', lim_price = null where id = 4"), await refuse("update alerts set lim = 'down', lim_price = 0 where id = 4")];
   ck(`a limit is kept on a stock alert only, as up or down with a price above 0: refused on a σ move, an index, a side 'sideways', no price and a price of 0 (${no.filter(Boolean).length} of ${no.length} refused)`, no.every(Boolean), no);

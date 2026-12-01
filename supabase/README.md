@@ -806,6 +806,9 @@ more when the exit shuts). A stock at its daily limit has passed its alert line 
   price (`alerts.lim`, `alerts.lim_price`): Rakuten Bank's limit-down day is kept as `down`, 5,000. A name the rule does
   not place, a base in doubt, an ex-day, a run or a trade beyond the limits keeps none. The alert keeps it for the
   session, as it keeps its figure: where the rule cannot be read again and the extreme is still that price it stands.
+  A limit found or dropped while the alert's figure and words stand (with the switch off; a server deployed in a
+  session; the rule read again after a scan that could not read it) is stored alone: the rest of the row, `upd`
+  included, stays as the server of before leaves it, so the alert line is not tinted as fresh by it (L5m-E1).
 - **The switch.** `LIMIT_ALERTS` in `_shared/alertlimit.ts` is false on the live site: every message and every
   notification is as before (measured in [BP]'s stand-in world against main 6baee9d's server). On (slice L-S, after the
   PMs, a five-lens review and the owner's yes), a stock alert at a limit says it, "Rakuten Bank down 17% intraday ·
