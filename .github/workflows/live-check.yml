@@ -6,7 +6,8 @@ name: live-check
 # "stock" runs the server's own reads for an instrument's page and a stock's NEWS (supabase/functions/_shared/
 # pagefeed.ts) against the live tables, for USD/JPY, ^TNX, JGB 10Y and 7203.T: worth a run after a server deploy.
 # One part is not read-only and runs only when asked for by name: "token" has the database ask GitHub to start a
-# run of this check (its counts part) and prints GitHub's answer, which is how a stored token is tried out.
+# run of this check (its counts part) and prints the HTTP status GitHub answered with, never its answer (this log is public),
+# which is how a stored token is tried out.
 # "pf" asks the database for its own look at the paper portfolio's store (pf_selftest): it prints "pf_selftest ok"
 # and counts, never an account, a portfolio or a note.
 # Another runs only by name: "keys" tries the owner's source keys (jobs/live_keys.ts): for SEC_USER_AGENT,

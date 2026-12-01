@@ -90,6 +90,14 @@ const LONG_NAMES: Record<string, [string, string, string]> = {
 /** The name `om_mock_names` puts in for a symbol, if any (lib/mock.ts: the stand-in limit day's row on EQUITIES' lists
  *  takes it too, so that a check can stand a long name at the limit: e2e/limit-chip.cjs [7f]). */
 export const mockNameSet = (symbol: string): string | null => { try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_names") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; return Array.isArray(x) && typeof x[0] === "string" ? x[0] : null; } catch { return null; } };
+/** The index memberships `om_mock_indices` in this browser's storage (JSON: symbol → list ids, "SP500", "NDX", …) puts in for
+ *  a symbol, so that a check can draw a stock outside the mock's own lists (every symbol not in Tokyo is drawn in the S&P
+ *  500 and the Nasdaq 100 here): a US stock outside the Nasdaq 100, a Seoul, Hong Kong or Shanghai stock in its own list
+ *  (web/e2e/stock-page.cjs, source-lines.cjs [11]). Every other symbol keeps the mock's. */
+function indicesOf(symbol: string): string[] | null {
+  try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_indices") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; if (Array.isArray(x) && x.every((v) => typeof v === "string")) return x as string[]; } catch { /* no storage here */ }
+  return null;
+}
 function namesOf(symbol: string): [string, string, string] | null {
   try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_names") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; if (Array.isArray(x) && x.length === 3 && x.every((v) => typeof v === "string")) return x as [string, string, string]; } catch { /* no storage here */ }
   return LONG_NAMES[symbol] ?? null;
@@ -169,7 +177,7 @@ export function mockStock(symbol: string, last?: number, pts: Array<{ t: number;
   const hi = price * 1.22, lo = price * 0.71;
   return {
     symbol, name: named?.[0] ?? (jp ? "Mock Motor Corp" : "Mock Inc."), exchange: jp ? "Tokyo" : "NasdaqGS", currency: jp ? "JPY" : "USD", quoteType: "EQUITY",
-    sector: named?.[1] ?? (jp ? "Consumer Discretionary" : "Information Technology"), industry: named?.[2] ?? (jp ? "Auto Manufacturers" : "Consumer Electronics"), indices: jp ? ["NK225", "TOPIX"] : ["SP500", "NDX"],
+    sector: named?.[1] ?? (jp ? "Consumer Discretionary" : "Information Technology"), industry: named?.[2] ?? (jp ? "Auto Manufacturers" : "Consumer Electronics"), indices: indicesOf(symbol) ?? (jp ? ["NK225", "TOPIX"] : ["SP500", "NDX"]),
     price, prevClose: price / (1 + dayPct / 100), pct: dayPct, asOf: now.toISOString(), open: price * 0.995, high: price * 1.012, low: price * 0.988, volume: 2.4e7, mcap: price * sharesOut,
     benchmarks: jp ? [{ symbol: "^N225", name: "Nikkei 225", note: null }, { symbol: "1306.T", name: "TOPIX", note: "TOPIX is read from the 1306.T exchange-traded fund that tracks it (the feed has no TOPIX series). The fund pays out the dividends it has collected once a year, so over a period that starts or ends near that payout its change differs a little from the index's." }] : [{ symbol: "^GSPC", name: "S&P 500", note: null }],
     perf, range: { hi, hiDate: iso(new Date(now.getTime() - 96 * 86400e3)), lo, loDate: iso(new Date(now.getTime() - 221 * 86400e3)), fromHi: (price / hi - 1) * 100, fromLo: (price / lo - 1) * 100, pos: ((price - lo) / (hi - lo)) * 100 },

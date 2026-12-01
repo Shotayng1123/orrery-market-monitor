@@ -600,15 +600,26 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   const nSaid = !sup.includes("so `n` is today's list") && !members.includes("the count is today's list")
     && sup.includes("on a day the list's read or write fails, the rows from before stay (a write that stops part way leaves the rows it wrote beside them). So `n` counts the rows held, which need not be today's list, and `asOf` is the newest date among them");
   ck(`supabase/README.md: \`members.n\` is the rows held, not today's list on a day the list's read fails (words ${nSaid}, code ${keepsOld})`, nSaid && keepsOld);
-  // (4) job_runs: the public key reads none of it (row-level security, no policy in any migration), but the live check
-  // prints the first 160 characters of a job's last failure in its public log on GitHub
+  // (4) job_runs: the public key reads none of it (row-level security, no policy in any migration), and the live check
+  // prints none of its messages in its public log on GitHub (LIVECHECK-LOG, 30 Nov 2026): the detail through `plain`, an
+  // allow-list, and "(message in job_runs)" where a message stood; only the walls' look prints the database's message
   const migs = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).map((f) => src(`supabase/migrations/${f}`)); } catch { return [] as string[]; } })();
   const sealed = migs.length > 0 && /unnest\(array\[[^\]]*'job_runs'[^\]]*\]\) loop\s*execute format\('alter table %I enable row level security', t\);/.test(src("supabase/migrations/20261107000001_init.sql"))
     && !migs.some((m) => /\bpolicy\b[^;]*\bjob_runs\b|\bjob_runs\b[^;]*disable row level security/i.test(m));
-  const liveCheck = /day = rs\.filter\(\(r\) => now - Date\.parse\(r\.at\) < 86400e3\), bad = day\.filter\(\(r\) => !r\.ok\);/.test(src("jobs/live_check.ts")) && /\$\{\(bad\[0\]\.detail \?\? ""\)\.slice\(0, 160\)\}/.test(src("jobs/live_check.ts"));
-  const pubSaid = !para.includes("which is not public")
-    && para.includes("The live check (`jobs/live_check.ts`) prints the first 160 characters of each job's last failure in the past 24 hours in its public log on GitHub, as before");
-  ck(`README: job_runs is closed to the public key, and the live check prints 160 characters of a job's last failure publicly (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
+  const lc = src("jobs/live_check.ts");
+  const liveCheck = /day = rs\.filter\(\(r\) => now - Date\.parse\(r\.at\) < 86400e3\), bad = day\.filter\(\(r\) => !r\.ok\);/.test(lc) && /; last failure \$\{utc\(bad\[0\]\.at\)\}: \$\{plain\(bad\[0\]\.detail, job, bad\[0\]\.ok\)\}/.test(lc)
+    && /\$\{plain\(r\.detail, r\.job, r\.ok\)\}/.test(lc) && /\$\{plain\(stood\[0\]\.detail, stood\[0\]\.job, stood\[0\]\.ok\)\}/.test(lc) && /plain\(r\.detail, "tick", r\.ok\)\.replace\(/.test(lc) && /gap = ` \(message in \$\{where\}\)`/.test(lc) && /last ok \$\{age\(r\.last_ok\)\} \(message in source_status\)`/.test(lc)
+    && /const HIDDEN = "message not printed: this log is public";/.test(lc) && !/\.message\b/.test(lc) && !/\.(?:detail|last_error|answer) \?\? ""/.test(lc) && !/console\.error\(e\)/.test(lc)
+    && /pf_selftest could not be run: \$\{r\.error\.message\}/.test(src("jobs/lib/pfwalls.ts")) && src("sim/logic.test.ts").includes("[BO] LIVECHECK-LOG")
+    && /await hushed\(\(\) => instrumentPage\(/.test(lc) && /await hushed\(\(\) => feedFor\(/.test(lc) && /of the server code's reads failed \(\$\{HIDDEN\}\)/.test(lc);
+  const pubSaid = !para.includes("which is not public") && !para.includes("prints the first 160 characters")
+    && para.includes("The live check (`jobs/live_check.ts`) prints no such message in its public log on GitHub either (since 30 Nov 2026): of each job's last failure in the past 24 hours, the relay's lines, the server's last stand-down and the minute job's Sunday lines it prints the time, ok or FAILED, the counts and the fixed words the jobs' own code writes")
+    && para.includes('and "(message in job_runs)" where a message stood; of a failing source, "(message in source_status)"; of GitHub\'s answers, the status; of an error in its own reads, at most a code or the error\'s kind, and of the server\'s own code that it runs (part `stock`), how many of its reads failed, each with "message not printed: this log is public". The walls\' look (part `pf`) prints the database\'s message when the look cannot be made, as before.');
+  ck(`README: job_runs is closed to the public key, and the live check prints none of its messages publicly, only counts, times, ok/FAILED and the jobs' fixed words (words ${pubSaid}, closed ${sealed}, live check ${liveCheck})`, pubSaid && sealed && liveCheck);
+  // (5) LC-N2: the workflow's own words on the part "token" say what it prints: GitHub's status, not its answer
+  const lcw = src(".github/workflows/live-check.yml"), lcwSaid = !/prints GitHub's answer/.test(lcw) && lcw.includes("prints the HTTP status GitHub answered with, never its answer (this log is public)");
+  const tokenPart = /GitHub answered \$\{[^}]*\} after/.test(lc) && /GitHub's answer is kept in the database; not printed: this log is public/.test(lc);
+  ck(`live-check.yml: the part "token" prints GitHub's status, not its answer, as its comment says (words ${lcwSaid}, code ${tokenPart})`, lcwSaid && tokenPart);
 }
 
 console.log("\n[BB] ledger I1-F1 (30 Nov 2026): what README.md says of feed-relay's public log is what jobs/relay_deno.ts prints and writes");
@@ -619,7 +630,7 @@ console.log("\n[BB] ledger I1-F1 (30 Nov 2026): what README.md says of feed-rela
   const para = main.slice(main.indexOf("**Yahoo's 429s in the list jobs' lines**"), main.indexOf("### When a closed market opens"));
   const said = para.includes('Nor does `feed-relay` (`jobs/relay_deno.ts`), the second path for prices: a minute that fails prints "failed", a constituent job that fails "‹job› ‹list› failed", the tick\'s note ", futures not read" or ", alerts failed", and a relay that gives up "gave up after eight failed minutes in a row", while `job_runs` keeps each message as before')
     && para.includes("a shift that cannot write its end, or a run its output, says so in fixed words and stops with exit code 1, as before") && para.includes('the alert scan\'s closing quotes print "alerts: closing quotes failed", on the server too')
-    && para.includes("`sim/logic.test.ts` [IX] and [BL] and `sim/readme.test.ts` hold these sentences");
+    && para.includes("`sim/logic.test.ts` [IX], [BL] and [BO] and `sim/readme.test.ts` hold these sentences");
   // the words, as the code prints them; the messages, as it writes them to job_runs (logRun)
   const prints = /step = `failed: \$\{msg\(e\)\}`; said = "failed";/.test(relay) && /notes\.push\(`\$\{what\} failed: \$\{msg\(e\)\}`\); said\.push\(`\$\{what\} failed`\);/.test(relay) && /what = `\$\{j\.job\}\$\{j\.idx \? " " \+ j\.idx : ""\}`/.test(relay)
     && /outcome = `gave up after eight failed minutes in a row: \$\{msg\(e\)\}`; outSaid = "gave up after eight failed minutes in a row";/.test(relay) && /console\.log\(`\$\{now\.toISOString\(\)\.slice\(11, 19\)\} \$\{said \?\? step\}`\);/.test(relay) && /console\.log\(outSaid \?\? outcome\);/.test(relay)

@@ -155,6 +155,23 @@ const IS = "revenue,cogs,gross,sga,op,nonOpInc,nonOpExp,ordinary,extraInc,extraL
     ck("the source's limits are said under the table; no errors on the page", /four years and five quarters/.test(note) && errs.length === 0, { note, errs });
     await p.screenshot({ path: "stock-desktop-sparse.png", fullPage: true }); await ctx.close(); }
 
+  // IDX-1c (1 Dec 2026): a US stock in the Nasdaq 100 names its memberships as live does, with no credit of Nasdaq's list
+  // on its line: that credit makes the head a line taller where the line wraps and leaves out an industry in the one-screen
+  // layout, and waits on the owner's card (rule 17). Its "personal use" is therefore not drawn, and Help's paragraph keeps
+  // "credited on EQUITIES" (D-R13; e2e/portfolio.cjs and source-lines.cjs read it). A stock outside the Nasdaq 100 (JPM, in the S&P 500 alone: put in with
+  // `om_mock_indices`, lib/mockStock.ts) is drawn as live too
+  console.log("\n[desktop: a Nasdaq 100 member's line and one outside it, as live (the Nasdaq credit waits on the owner's card)]");
+  { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_indices", JSON.stringify({ JPM: ["SP500"] })); } catch {} });
+    const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    const head = async (sym) => { await p.goto(MOCK + "#asset/" + sym, { waitUntil: "networkidle" }); await p.waitForSelector(".panel[data-k='st-chart'] .phead .aux"); await p.waitForTimeout(500); await hideBar(p);
+      return p.evaluate(() => { const a = document.querySelector(".panel[data-k='st-chart'] .phead .aux");
+        return { line: (a.querySelector(".src-long") ?? a).textContent.replace(/\s+/g, " ").replace(/^[☆★]\s*/, "").trim(), members: document.querySelector("#st-members")?.textContent ?? null, by: document.querySelector("#st-members-by")?.textContent ?? null, puse: a.querySelectorAll(".puse").length }; }); };
+    const aapl = await head("AAPL");
+    const jpm = await head("JPM");
+    ck(`AAPL (S&P 500 and Nasdaq 100) reads "${aapl.line}": its memberships "${aapl.members}" with no credit and no "personal use", as live (Nasdaq's credit on the line waits on the owner's card)`, aapl.members === "SP500, NDX" && aapl.by === null && aapl.puse === 0 && / · SP500, NDX · Yahoo Finance$/.test(aapl.line), aapl);
+    ck(`JPM (S&P 500 alone: Wikipedia's list) reads "${jpm.line}": no credit and no "personal use", as live; no errors on the page`, jpm.members === "SP500" && jpm.by === null && jpm.puse === 0 && / · SP500 · Yahoo Finance$/.test(jpm.line) && errs.length === 0, { jpm, errs });
+    await ctx.close(); }
+
   console.log("\n[both levels of peaks and bottoms (NVDA in the mock): large and small circles, red peaks and green bottoms]");
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     const moves = async (sym) => { await p.goto(MOCK + "#asset/" + sym, { waitUntil: "networkidle" }); await p.waitForSelector("#st-moves tbody tr"); await p.waitForSelector(".bigwrap canvas"); await p.waitForTimeout(900); await hideBar(p);

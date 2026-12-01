@@ -24,7 +24,8 @@ export const ONLY_YOU_TIP = "Visible to your account only";
 // sources" and the README carry the paragraph, word for word (sim/readme.test.ts compares the README with it).
 export const PERSONAL_USE = "personal use";
 // Nasdaq's list of the Nasdaq 100's members on the same basis (the owner's decision of 24 Nov 2026; the designer's §2.1 of
-// the review of the index pages' work order): "credited on EQUITIES" until a US stock's line credits it too (IDX-1c).
+// the review of the index pages' work order): "credited on EQUITIES" until a US stock's line credits it too (IDX-1c; D-R13:
+// "credited where it is used" only with that credit, which waits on the owner's card, see MEMBERS_CREDITED_ON_STOCK).
 export const PERSONAL_USE_TEXT = "Files from JPX, Nikkei, JSF and fund issuers are used on the owner's statement that this Monitor's use is personal and non-commercial (20 Nov 2026). Each is credited where it is used. Nasdaq's list of the Nasdaq 100's members is read on the same basis, by the owner's decision of 24 Nov 2026, and credited on EQUITIES.";
 /** The publishers whose files carry "personal use" where a line names them in passing (LV-4 of round 3b: JPX's
  *  holiday calendar): "JPX's calendar (personal use)". */
@@ -56,8 +57,21 @@ export const MEMBERS_SOURCE: Record<string, MembersSource> = {
   SSE180: { line: "members: China Securities Index's file", tail: "", dated: "of", short: "members: China Securities Index", personal: false },
 };
 /** The lists whose publishers a stock's line credits after its memberships (Asset.tsx, MembersBy; WD-6 of the final
- *  review of pull request #50): the Tokyo lists' files. A US stock's Nasdaq 100 credit is IDX-1c's, after this. */
+ *  review of pull request #50): the Tokyo lists' files. Nasdaq's list of the Nasdaq 100's members, "SP500, NDX (Nasdaq ·
+ *  personal use)" (IDX-1c), is held for the owner's card (rule 17, 1 Dec 2026): where the line wraps, that credit makes
+ *  the head a line taller and puts a whole row of the first screen below it, and in the one-screen layout it leaves
+ *  out an industry live shows (L-B1 and L-B2 of IDX-1c's check). Never Wikipedia's lists or China Securities Index's file,
+ *  whose lines say no "personal use" (D-R3, D-R18). */
 export const MEMBERS_CREDITED_ON_STOCK: readonly string[] = ["NK225", "TOPIX"];
+/** The credit after a company's memberships where a tooltip names them (NEWS › Results calendar, on a computer and on a
+ *  phone: W7-B2 of IDX-1c's check, 1 Dec 2026): each list whose file is read for personal use (`personal`: Nikkei's and
+ *  JPX's, the owner's P4 of 20 Nov 2026; Nasdaq's, 24 Nov 2026) credited by its publisher, as a stock's line credits the
+ *  Tokyo lists, " (Nikkei, JPX · personal use)", " (Nasdaq · personal use)"; "" where no such list is named. A tooltip
+ *  takes no room, so Nasdaq's list is credited here although the stock's line waits on the owner's card. */
+export function membersByTip(indices: readonly string[]): string {
+  const who = [...new Set(indices.filter((x) => MEMBERS_SOURCE[x]?.personal).map((x) => MEMBERS_SOURCE[x].short.replace(/^members: /, "")))];
+  return who.length ? ` (${who.join(", ")} · ${PERSONAL_USE})` : "";
+}
 /** A list's members line with its date ("24 Nov 2026", as `index_stats`' `members.asOf` gives it; a server from before
  *  IDX-1a-1 gives none, and the line then claims no date): "members: Wikipedia's list, read 24 Nov 2026 (not the index
  *  publisher's)". Without "· personal use", which the page draws as a control of its own. */
