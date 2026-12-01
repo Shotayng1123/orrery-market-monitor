@@ -11,6 +11,7 @@
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
+import { LIMIT_TABLE } from "../supabase/functions/_shared/rules/pricelimit.ts";
 
 let pass = 0, fail = 0;
 const ck = (name: string, cond: boolean, detail?: unknown) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (detail !== undefined ? "  ->  " + JSON.stringify(detail) : "")); } };
@@ -768,11 +769,32 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   const ap = main.slice(main.indexOf("On the **alerts** (since L-5, 1 Dec 2026, behind the same switch)"), main.indexOf("KEY DATA's **Daily limits** line (since L-3b"));
   const placed = /\{isSigma\(r\) && r\.note && <small className="alnote">\{r\.note\}<\/small>\}\{deskLim && r\.pct != null && chip\(r\)\}<\/td>/.test(ui) && /deskLim = limOn && !phone && !phoneScreen/.test(ui) && /\{limOn && v != null && chip\(r, true\)\}<\/span>/.test(ui)
     && ap.includes("In the list of alerts it stands at the end of the alert's message, never beside its figure") && ap.includes("the alert line has no chip") && ap.includes("The classic phone layout draws none.")
-    && help.includes("on a computer on the alert line after the figure, and in the list of alerts at the end of the alert's message; in the layout made for phones in that list only, as ▼ LIMIT or ▲ LIMIT after the figure") && suite.includes("lc[0].inMsg && lc[0].lastChild") && suite.includes("!on.line.chip");
+    && help.includes("on a computer on the alert line after the figure, where the line has room for it beside the whole name (where it has none, the line is as without it), and in the list of alerts at the end of the alert's message; in the layout made for phones in that list only, as ▼ LIMIT or ▲ LIMIT after the figure") && suite.includes("lc[0].inMsg && lc[0].lastChild") && suite.includes("!on.line.chip")
+    // the line's chip only where the name keeps live's width and nothing of the header moves (L5-W1), as the fit does it
+    // and the suite measures it
+    && /function fitLimDesk\(/.test(ui) && /if \(same\) \{ holder\.classList\.remove\("a-nolim"\)/.test(ui) && suite.includes("sameName(on.line.nmw, off.line.nmw) && sameName(on.seen.nmw, off.seen.nmw)")
+    && ap.includes("where the line, taking the chip's width, has room for it beside the whole name the live site shows and moves no other part of the header");
   const standin = /pct: \(2756 \/ 3456 - 1\) \* 100, price: 2756, msg: "KIOXIA HOLDINGS CORP\. down 20% intraday", lim: \{ side: "down", price: 2756 \}/.test(mock) && ap.includes("(2,756 on a base of 3,456, −20.3%;");
-  const n = (suite.match(/\bck\(/g) ?? []).length, perScreen = 11, said = /L-5's new suite `limit-chip-6` \((\d+) as installed\)/.exec(main)?.[1];
-  const count = n === 5 + 1 + 2 + 1 + 1 && Number(said) === perScreen * 5 + 1 + 3 * 2 + 2 + 1;
-  ck(`README.md and Help say where the alert's chip stands as Alerts.tsx draws it and limit-chip-6 measures it (${placed}), the stand-in's figures as lib/mock.ts gives them (${standin}), and limit-chip-6's checks as many as the README says (${said}: ${perScreen} computer screens of 5 checks and the card, 3 phone screens of 2, 2 classic of 1 and the switch off; ${n} checks written: ${count})`, placed && standin && count, { placed, standin, n, said });
+  const n = (suite.match(/\bck\(/g) ?? []).length, perScreen = 14, said = /L-5's new suite `limit-chip-6` \((\d+) as installed\)/.exec(main)?.[1];
+  const count = n === 6 + 1 + 2 + 1 + 1 + 1 && Number(said) === perScreen * 6 + 1 + 3 * 2 + 2 + 1 + 1;
+  ck(`README.md and Help say where the alert's chip stands as Alerts.tsx draws it and limit-chip-6 measures it (${placed}), the stand-in's figures as lib/mock.ts gives them (${standin}), and limit-chip-6's checks as many as the README says (${said}: ${perScreen} computer screens of 6 checks and the card, 3 phone screens of 2, 2 classic of 1, the switch off and a resize; ${n} checks written: ${count})`, placed && standin && count, { placed, standin, n, said });
+  // Help's paragraph (the page verifier's L5-W2): what it says of a stock's own chip (it stands where the last trade is at
+  // a limit; its card gives the trade's time in both zones, the limits and their base) is said of that chip only, before
+  // the alert's; the alert's chip has its own clause, true of its card as lib/limit.ts alertLimCard writes it (the limit,
+  // JPX's credit, the prices' source and delay; no time, zones, pair of limits or base)
+  const lim = flat("../web/src/lib/limit.ts"), ac = lim.slice(lim.indexOf("export function alertLimCard("), lim.indexOf("/** Why the day's limits are not known"));
+  const iStock = help.indexOf("Its card (hover over it, or on a phone tap it in its page's head) gives the trade's price and time in SGT and in Tokyo's time"), iAlert = help.indexOf("A stock alert whose session's low or high reached a daily limit carries the chip too");
+  const stockOnly = help.includes("shows a stock's own chip (on its page, its rows and its lists) only where its last trade equals one of them") && !help.includes("shows the chip only where the last trade equals one of them") && iStock > 0 && iAlert > iStock;
+  const alertClause = help.includes("An alert's chip means that the session's low or high reached the limit, not that the last trade is there: the alert keeps it for its session, as it keeps its figure, and the stock may have left the limit since. Its card (hover over it on a computer) names that limit, with JPX's credit and the prices' source and delay.")
+    && /\$\{yen\(l\.price\)\} JPY`/.test(ac) && ac.includes("LIMIT_CREDIT,") && ac.includes(`"Yahoo Finance's prices, about 20 min late",`) && !/bothZones|limitsBase|limitsRange|fmtStamp|fmtWhen/.test(ac);
+  ck(`Help says what it says of a stock's own chip and its card of that chip only, before the alert's (${stockOnly}), and gives the alert's chip a clause of its own, true of its card (${alertClause})`, stockOnly && alertClause, { stockOnly, alertClause, iStock, iAlert });
+  // "a limit is never under 14% of its base" holds for bases under 71.4 million yen only (PM A's spec §4.1; A-L5-B2): by
+  // JPX's table as the module holds it, every band below 50 million yen gives 14% or more at its top, and the last, ±10
+  // million from 50 million yen, gives under 14% above 71,428,571 yen; the README and [BP]'s comment say the bound
+  const bands = LIMIT_TABLE.filter((x) => x.below !== null).every((x) => x.width / (x.below as number) >= 0.14), lastBand = LIMIT_TABLE.find((x) => x.below === null);
+  const bound = lastBand ? lastBand.width / 0.14 : 0, BOUND = "(a limit is never under 14% of its base for any base under 71.4 million yen)";
+  const boundSaid = Math.floor(bound / 1e5) / 10 === 71.4 && para.includes(BOUND) && !para.includes("(a limit is never under 14% of its base)") && logic.includes(BOUND.replace(/^\(/, "").replace(/\)$/, ""));
+  ck(`supabase/README.md and [BP]'s comment bound "a limit is never under 14% of its base" as JPX's table does (every band under 50 million yen ${bands ? "at 14% or more" : "NOT at 14% or more"}; the last under 14% from ${Math.round(bound).toLocaleString("en-US")} yen): ${boundSaid}`, bands && boundSaid, { bands, bound });
   ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
 }
 

@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,833 checks in 67 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide, and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words, and L-5's new suite `limit-chip-6` (65 as installed), the chip on a stock alert): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 4,863 checks in 67 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide, and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words, and L-5's new suite `limit-chip-6` (95 as installed), the chip on a stock alert, with 30 from its fix for the name the alert line keeps whole): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -557,7 +557,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 67 suites and 4,666 checks of P-2.1, the Home Screen
+  28 minutes on the engineer's machine (the whole run for the 67 suites and 4,863 checks of P-2.1, the Home Screen
   frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c, L-4 and L-5 together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
@@ -1579,20 +1579,28 @@ and 390 px, not at 320. The classic phone layout draws none.
 
 On the **alerts** (since L-5, 1 Dec 2026, behind the same switch) a stock alert whose session's extreme reached a
 daily limit carries the chip, drawn from the `alerts` answer's `lim` (its side and price; supabase/README.md "A stock
-alert at a daily limit"), its card the limit, that the alert keeps it for its session as it keeps its figure (the stock
-may have left the limit since: its page and its rows give the last print) and JPX's credit. On a computer it stands on
-the alert line after the figure and before its word, a part that never gives way: the name gives way first, the line
-is no taller and every other part of the header stays where it was (measured at 1,440 x 900 at every text size, 1,280 x
-720, 1,179 x 540 and in the one-screen layout, `e2e/limit-chip-6.cjs` [8a]); once the alert has been seen ("NEW"
-gone), at 1,440 x 900 with text XL, where the header takes two lines, the line stays on the second, where the live
-site's goes up beside the tabs: the header is as tall and nothing else moves. In the list of alerts it stands at the end
-of the alert's message, never beside its figure: there it widened the figures' column, and two other rows took one more
-line at 1,440 x 900 and one in the one-screen layout; at the message's end no row of the list is taller. In the layout
-made for phones and the Home Screen frame the alert line has no chip (the designer's measure: no room for the name at
-390 and 320 px); the list has the short form, ▼ LIMIT or ▲ LIMIT, after the row's figure on its first line, no row
-taller (390 and 320 px). The classic phone layout draws none. The alert's words ("· LIMIT DOWN 5,000") and its one more
-notification wait for the server's own switch, which is off. The local copy's stand-in limit day puts Kioxia's alert,
-the latest, at its lower limit (2,756 on a base of 3,456, −20.3%; `web/src/lib/mock.ts` `limAlert`).
+alert at a daily limit"), its card the limit, that the alert keeps it for its session as it keeps its figure (the
+stock may have left the limit since: its page and its rows give the last print), JPX's credit and the prices' source
+and delay (Yahoo Finance, about 20 minutes late). On a computer it stands on the alert line after the figure and
+before its word, a part that never gives way, where the line, taking the chip's width, has room for it beside the
+whole name the live site shows and moves no other part of the header: in the scrolling layout the line may pass its
+420 px by the chip's width, and its fit (`fitLimDesk` in `components/Alerts.tsx`, on the line's triggers only) draws
+it both ways and keeps the chip only where the name is as wide as without it and the line, the search box, the markets
+and clocks and the header's height stand where they stand without it; elsewhere the line is the live site's, and the
+list and its card carry the limit (until this fix the line stayed at 420 px and the chip cut "KIOXIA HOLDINGS CORP."
+to "KIOXIA HOLDING…" at every size: the page verifier's L5-W1). In the one-screen layout the line's own fit places it,
+the name as wide as without it. `e2e/limit-chip-6.cjs` [8a] measures it at 1,440 x 900 at every text size, 1,920 x
+1,080, 1,280 x 720 at AUTO, M, L and XL, 1,179 x 540 and in the one-screen layout, new and seen, against the same
+screen with the switch off, and the chip must stand at 1,440 x 900 and 1,920 x 1,080 and in the one-screen layout, and
+is decided again when the window is resized ([8e]); in the local copy it does not, for one, at 1,280 x 720 at AUTO
+while the alert is new, where the search box beside the line leaves no room. In the list of alerts it stands at the
+end of the alert's message, never beside its figure: there it widened the figures' column, and two other rows took one
+more line at 1,440 x 900 and one in the one-screen layout; at the message's end no row of the list is taller. In the
+layout made for phones and the Home Screen frame the alert line has no chip (the designer's measure: no room for the
+name at 390 and 320 px); the list has the short form, ▼ LIMIT or ▲ LIMIT, after the row's figure on its first line, no
+row taller (390 and 320 px). The classic phone layout draws none. The alert's words ("· LIMIT DOWN 5,000") and its one
+more notification wait for the server's own switch, which is off. The local copy's stand-in limit day puts Kioxia's
+alert, the latest, at its lower limit (2,756 on a base of 3,456, −20.3%; `web/src/lib/mock.ts` `limAlert`).
 
 KEY DATA's **Daily limits** line (since L-3b, 30 Nov 2026, behind the same switch) gives every Nikkei 225 or TOPIX
 stock the limits of the latest session, the one of the page's print, "2,487–3,487 JPY", with under its label the base

@@ -6887,9 +6887,10 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
 
   console.log("\n[BP] L-5 (1 Dec 2026): a stock alert at Tokyo's daily price limit: Rakuten Bank's shape at its lower limit says LIMIT DOWN, one notification more at the first print at the limit and none when it leaves and comes back, no σ, index or US alert changed; the switch off as the live site (main 6baee9d) in every notification and every alert's words, measured in a stand-in world");
   {
-    // Why (PM A's spec §4.1-4.2; C/limit-chip-plan.md L-5): a stock at its limit has passed its alert line already (a
-    // limit is never under 14% of its base), so no new kind: the stock alert says the limit, and the phone hears once more
-    // when the exit shuts. The server's switch LIMIT_ALERTS (alertlimit.ts) is false on the live site: off, every message
+    // Why (PM A's spec §4.1-4.2; C/limit-chip-plan.md L-5): a stock at its limit has passed its alert line already
+    // (a limit is never under 14% of its base for any base under 71.4 million yen: JPX's last band, ±10 million from 50
+    // million yen, is under 14% above 71,428,571 yen), so no new kind: the stock alert says the limit, and the phone hears
+    // once more when the exit shuts. The server's switch LIMIT_ALERTS (alertlimit.ts) is false on the live site: off, every message
     // and every notification is the one of before; the alert's lim and lim_price are kept either way (the page draws them
     // behind its own switch only).
     const AL = await import("../supabase/functions/_shared/alertlimit.ts").catch(() => null) as null | typeof import("../supabase/functions/_shared/alertlimit.ts");
@@ -6936,7 +6937,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
     // one and stocks, indices and σ moves from 3σ on the other. Tue 17 Nov 15:50 ET: Micron falls 9.8%. Wed 18 Nov,
     // Tokyo: at 09:26 JST Rakuten Bank (watched) has fallen through 7% and the Nikkei 225 3.4%; at 10:41 Rakuten Bank is at
     // its lower limit, 5,000, since 10:30, and Mercari (TOPIX, from its quote) is first seen at its upper limit, 2,500;
-    // at 11:10 Rakuten Bank is off the limit, and the holiday rows cannot be read; at 13:10 it is at the limit again.
+    // at 11:10 Rakuten Bank is off the limit, and the holiday rows cannot be read; at 13:10 it is at the limit again, since
+    // 13:05 (its last one-minute closes at each step are checked below: the world really leaves the limit and comes back).
     // A USD/JPY σ move offered at 2.6σ has grown to 3.1σ. The same world on the server of main 6baee9d gave sha256
     // 0b0bb94327c84aa8 of its notifications, the push's queries and the alerts' rows without the new columns (measured,
     // C/L5/world, 1 Dec 2026): with the switch off this tree must give the same.
@@ -7029,8 +7031,10 @@ for (const s of W.steps) {
 `;
     const min = (iso: string, n: number) => new Date(Date.parse(iso) + n * 60e3).toISOString();
     const T0 = Date.parse("2026-11-18T00:00:00Z");
-    // Rakuten Bank's one-minute closes from 09:00 JST: through 7% by 09:25, at 5,000 from 10:30 to 10:40, off it to the break, at it again from 13:10
-    const rk = (upto: string) => { const out: Array<{ t: number; v: number }> = []; for (let t = T0; t < Date.parse(upto); t += 60e3) { const m = (t - T0) / 60e3; if (m >= 150 && m < 210) continue; out.push({ t: t / 1000, v: m <= 25 ? Math.round(5950 - m * 15.2) : m < 90 ? Math.round(5570 - (m - 25) * 8.8) : m <= 100 ? 5000 : m < 150 ? 5080 : m < 250 ? 5040 : 5000 }); } return { timestamp: out.map((x) => x.t), close: out.map((x) => x.v), previousClose: 6000, chartPreviousClose: 6000, dataGranularity: 60 }; };
+    // Rakuten Bank's one-minute closes from 09:00 JST: through 7% by 09:25, at 5,000 from 10:30 to 10:40, off it to the
+    // break and after it, at it again from 13:05 (the 13:10 step's bars run to 13:09: until A-L5-B1 the limit came back only
+    // at 13:10, after the world's last bar, and the world never came back)
+    const rk = (upto: string) => { const out: Array<{ t: number; v: number }> = []; for (let t = T0; t < Date.parse(upto); t += 60e3) { const m = (t - T0) / 60e3; if (m >= 150 && m < 210) continue; out.push({ t: t / 1000, v: m <= 25 ? Math.round(5950 - m * 15.2) : m < 90 ? Math.round(5570 - (m - 25) * 8.8) : m <= 100 ? 5000 : m < 150 ? 5080 : m < 245 ? 5040 : 5000 }); } return { timestamp: out.map((x) => x.t), close: out.map((x) => x.v), previousClose: 6000, chartPreviousClose: 6000, dataGranularity: 60 }; };
     const flat = (upto: string, v: number, prev: number) => { const out: number[] = []; for (let t = T0; t < Date.parse(upto); t += 60e3) out.push(t / 1000); return { timestamp: out, close: out.map(() => v), previousClose: prev, chartPreviousClose: prev, dataGranularity: 60 }; };
     const muFrom = Date.parse("2026-11-17T20:30:00Z") / 1000, mu = (() => { const out: number[] = []; for (let t = Date.parse("2026-11-17T14:30:00Z"); t < Date.parse("2026-11-17T20:50:00Z"); t += 60e3) out.push(t / 1000); return { timestamp: out, close: out.map((t) => (t < muFrom ? 870 : Math.round((870 - ((t - muFrom) / 60) * 3.95) * 100) / 100)), previousClose: 881.6, chartPreviousClose: 881.6, dataGranularity: 60 }; })();
     const mq = (at: string) => ({ symbol: "4385.T", name: "Mercari", q: { symbol: "4385.T", price: 2500, marketCap: 1e12, volume: 1e6, prevClose: 2000, time: Date.parse(min(at, -20)) / 1000, high: 2500, low: 2050, open: 2050 } });
@@ -7060,6 +7064,11 @@ for (const s of W.steps) {
         { name: "13:10 JST", at: "2026-11-18T04:10:00Z", scan: true, push: true, bars: { "5838.T": rk("2026-11-18T04:10:00Z"), "7203.T": flat("2026-11-18T04:10:00Z", 3030, 3000) } },
       ],
     });
+    // the world's own input leaves the limit and comes back (A-L5-B1): Rakuten Bank's last one-minute close at each Tokyo
+    // step, and whether that step's bars hold a run at 5,000 that ends before its last bar and one that reaches it
+    const steps = worldOf(true, false).steps.filter((x) => x.bars?.["5838.T"]).map((x) => { const c = (x.bars as Record<string, { close: number[] }>)["5838.T"].close; return { name: x.name, last: c[c.length - 1], at: c.filter((v) => v === 5000).length }; });
+    const lastAt = Object.fromEntries(steps.map((x) => [x.name, x.last]));
+    ck(`the stand-in world leaves the limit and comes back: Rakuten Bank's last one-minute close is ${steps.map((x) => `${x.last.toLocaleString("en-US")} at ${x.name}`).join(", ")} (the limit 5,000)`, lastAt["10:41 JST"] === 5000 && lastAt["11:10 JST"] !== 5000 && lastAt["13:10 JST"] === 5000 && (steps.find((x) => x.name === "13:10 JST")?.at ?? 0) > (steps.find((x) => x.name === "11:10 JST")?.at ?? 0), steps);
     type Note = { phase: string; sub: number; title: string; body: string; hash: string; tag: string };
     type ARow = Record<string, unknown> & { id: number; symbol: string; msg: string };
     type Seen = { status: number | null; err: string; rec: Array<{ phase: string }>; said: string[]; notes: Note[]; alerts: ARow[] };

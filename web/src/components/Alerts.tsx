@@ -58,11 +58,36 @@ function promiseWidth(nm: HTMLElement): number {
   const t = nm.textContent ?? "", whole = drawnWidth(nm, t), eight = keepWidth(nm, 8);
   return eight == null ? whole : Math.min(whole, eight);
 }
+/** The scrolling layout's line with a stock alert's LIMIT UP / LIMIT DOWN chip (slice L-5; the page verifier's L5-W1: with
+ *  the line held to 420 px the chip cut "KIOXIA HOLDINGS CORP." to "KIOXIA HOLDING…" where the live site shows it whole,
+ *  at every window and text size). The line takes the chip's width beyond its 420 px (`--limw`, tokens.css), and the chip
+ *  stands only where, so drawn, the name is as wide as without it and the line and every part of the header after it
+ *  (the search box, the clocks and markets, the header's height) stand where they stand without it: measured both ways,
+ *  each time the line's fit runs (on its triggers only, never on a timer). Elsewhere the line is the live site's
+ *  (`a-nolim`), and the list's chip and its card carry the limit. The one-screen layout keeps the chip in its own fit. */
+function fitLimDesk(holder: HTMLElement, al: HTMLElement, tb: Element): void {
+  holder.classList.remove("a-nolim"); al.style.removeProperty("--limw");
+  const chip = al.querySelector<HTMLElement>(".one .badge.lim");
+  if (!chip) { holder.dataset.fitLim = ""; return; }
+  const z = zoomNow(), R = (e: Element | null) => (e && drawn(e) ? e.getBoundingClientRect() : null);
+  const nm = al.querySelector(".nm"), after = [tb.querySelector("#search"), tb.querySelector(".bmq")];
+  const snap = () => { const b = R(al), n = R(nm), t = R(tb); return [b?.left, b?.top, b?.height, n?.width, t?.height, ...after.flatMap((e) => { const r = R(e); return [r?.left, r?.top, r?.width, r?.height]; })]; };
+  // the chip's width and the gap before it, in the line's CSS px, rounded up to a thousandth (never a hair short of it)
+  const w = Math.ceil((chip.getBoundingClientRect().width / z + (parseFloat(getComputedStyle(al.querySelector(".one")!).columnGap) || 0)) * 1000) / 1000;
+  al.style.setProperty("--limw", `${w}px`);
+  const on = snap();
+  holder.classList.add("a-nolim"); al.style.removeProperty("--limw");
+  const off = snap();
+  const same = on.every((x, i) => (x == null && off[i] == null) || (x != null && off[i] != null && Math.abs(x - off[i]!) <= 0.05));
+  if (same) { holder.classList.remove("a-nolim"); al.style.setProperty("--limw", `${w}px`); }
+  holder.dataset.fitLim = same ? "shown" : "hidden";
+}
 function fitDesk(holder: HTMLElement): void {
   const tb = document.querySelector("#topbar"), al = holder.querySelector<HTMLElement>(".alrt");
   if (!al || !drawn(tb)) return;   // FULL: the header is not drawn; nothing is measured or changed
   holder.classList.remove("a-nolabel", "a-min", "a-refuse");
-  if (!termMode()) { holder.dataset.fit = ""; holder.dataset.fitName = ""; holder.dataset.fitCut = ""; return; }
+  if (!termMode()) { holder.dataset.fit = ""; holder.dataset.fitName = ""; holder.dataset.fitCut = ""; fitLimDesk(holder, al, tb!); return; }
+  holder.classList.remove("a-nolim"); al.style.removeProperty("--limw"); holder.dataset.fitLim = "";
   const z = zoomNow(), R = (e: Element) => e.getBoundingClientRect();
   // a part is whole only when its box lies inside the line's box (less its border), `.one` and `.core`, on their line
   const inside = (e: Element | null): boolean => {
@@ -149,7 +174,7 @@ function useFit(box: RefObject<HTMLDivElement | null>, phone: boolean, lineKey: 
         const mo = typeof MutationObserver === "undefined" ? null : new MutationObserver(() => run());
         const run = () => {
           mo?.disconnect();   // the fit's own probe of the name's width is not a change of the line
-          if (onPhone.current) { el.classList.remove("a-nolabel", "a-min", "a-refuse"); fitPhone(el); } else { el.classList.remove("a-nonew", "a-noday"); fitDesk(el); }
+          if (onPhone.current) { el.classList.remove("a-nolabel", "a-min", "a-refuse", "a-nolim"); el.querySelector<HTMLElement>(".alrt")?.style.removeProperty("--limw"); fitPhone(el); } else { el.classList.remove("a-nonew", "a-noday"); fitDesk(el); }
           mo?.takeRecords(); mo?.observe(el, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["class", "style"] });
         };
         // and once more on the next animation frame after each of these (one frame, not a loop: the run in that frame
@@ -162,7 +187,11 @@ function useFit(box: RefObject<HTMLDivElement | null>, phone: boolean, lineKey: 
         // every font load that ends later; and a refusal made while a face was loading is taken back once (prefs)
         const loaded = () => { if (!onPhone.current) retryTerm(); again(); };
         document.fonts?.addEventListener?.("loadingdone", loaded);
-        st.current = { el, run: again, off: () => { live = false; ro?.disconnect(); mo?.disconnect(); document.fonts?.removeEventListener?.("loadingdone", loaded); } };
+        // a window made wider or narrower can move the header's rows without changing the line's own box: the scrolling
+        // layout's chip of a stock alert at a limit (fitLimDesk) is decided again then, and only while there is one
+        const resized = () => { if (!onPhone.current && !termMode() && el.querySelector(".one .badge.lim")) again(); };
+        window.addEventListener("resize", resized);
+        st.current = { el, run: again, off: () => { live = false; ro?.disconnect(); mo?.disconnect(); document.fonts?.removeEventListener?.("loadingdone", loaded); window.removeEventListener("resize", resized); } };
       }
     }
     st.current.run();
@@ -189,19 +218,7 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
     return () => document.removeEventListener("mousedown", close);
   }, [open]);
   const rows = a.data?.rows ?? [];
-  // On a computer the list hangs from the alert line's left edge. Where the line stands near the window's right edge
-  // (text size XL or L, a narrow window) the list is moved left until it is inside the window: it reached past the
-  // edge there, with its figures out of sight (the designer's D-63). Layout is in zoomed CSS px, the window in
-  // visual px (lib/prefs.ts), as for WATCHLIST's candidates.
   const drop = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => {
-    const el = drop.current;
-    if (!open || !el || phone) return;
-    const place = () => { el.style.left = "0px"; const r = el.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 8); if (over > 0) el.style.left = `${-Math.max(0, Math.min(over, r.left - 8)) / zoomNow()}px`; };
-    place();
-    window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
-  }, [open, phone, rows.length]);
   const latest = rows[0];
   const newest = rows.reduce((m, r) => Math.max(m, r.id), 0);
   const fresh = latest ? Date.now() - Date.parse(latest.upd ?? latest.at) < 15 * 60e3 : false;   // shown time = when the alert was first raised; freshness = last confirmation
@@ -221,7 +238,9 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
   const word = latest ? alertFigWord(latest) : null, orphan = !!latest && isNews(latest) && !hasPage(latest);
   // The LIMIT UP / LIMIT DOWN chip of a stock alert whose session's extreme reached a daily limit (slice L-5; the
   // server's `lim`; behind the chip's switch, lib/limit.ts): on a computer on the line after the figure, a part that
-  // never gives way (the name gives way first: the fit above), and in the list at the end of the row's message, never
+  // never gives way, where the line has room for it beside the name live's line shows (the fits above: in the scrolling
+  // layout it stands only where the name is as wide as without it and nothing of the header moves; in the one-screen
+  // layout the name gives way first, to its promise), and in the list at the end of the row's message, never
   // beside its figure (measured: there it widened the figures' column, and two rows of the list at 1,440 x 900 and one in
   // the one-screen layout took one more line each); in the phone
   // layout in the list's rows only, as the short form beside the row's signed figure (the designer's §3.4: the phone's
@@ -237,6 +256,20 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
   // what the line draws: the fit runs after a render only when this changes (above)
   const drawnKey = [phone ? 1 : 0, termMode() ? 1 : 0, latest?.id ?? "", lit ? 1 : 0, fresh ? 1 : 0, latest?.kind ?? "", latest?.msg ?? "", latest?.name ?? "", latest?.pct ?? "", latest?.sigma ?? "", latest?.market ?? "", when, word ?? "", orphan ? 1 : 0, a.error ? 1 : 0, a.data ? 1 : 0, rows.length, deskLim && latest ? limOf(latest)?.side ?? "" : ""].join("|");
   useFit(box, phone, drawnKey);
+  // On a computer the list hangs from the alert line's left edge. Where the line stands near the window's right edge
+  // (text size XL or L, a narrow window) the list is moved left until it is inside the window: it reached past the
+  // edge there, with its figures out of sight (the designer's D-63). Layout is in zoomed CSS px, the window in
+  // visual px (lib/prefs.ts), as for WATCHLIST's candidates. After the line's fit (above, declared first so that it runs
+  // first): the fit can move the line, a stock alert's chip shown or not (slice L-5), and the list is placed where the
+  // line then stands.
+  useLayoutEffect(() => {
+    const el = drop.current;
+    if (!open || !el || phone) return;
+    const place = () => { el.style.left = "0px"; const r = el.getBoundingClientRect(), over = r.right - (document.documentElement.clientWidth - 8); if (over > 0) el.style.left = `${-Math.max(0, Math.min(over, r.left - 8)) / zoomNow()}px`; };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [open, phone, rows.length]);
   if (phone && a.data && !rows.length) return null;
   return (
     <div id="alerts" ref={box}>

@@ -798,8 +798,7 @@ KEY DATA's Daily limits line since L-3b on every layout, behind its switch, for 
 ## A stock alert at a daily limit (added 2026-12-01; migration `20261201000005_alerts_limit.sql`)
 
 Slice L-5 of the limit chip (PM A's spec §4: no new alert kind; the stock alert says the limit, and the phone hears once
-more when the exit shuts). A stock at its daily limit has passed its alert line already (a limit is never under 14% of
-its base), so the alerts the scans raise are the same; what they keep with a Tokyo stock's alert is new
+more when the exit shuts). A stock at its daily limit has passed its alert line already (a limit is never under 14% of its base for any base under 71.4 million yen), so the alerts the scans raise are the same; what they keep with a Tokyo stock's alert is new
 (`_shared/alertlimit.ts`, checked in `sim/logic.test.ts` section [BP] and `sim/sql/alerts-limit.test.cjs`).
 - **Kept by the scans.** Where a Tokyo stock's alert has its session's extreme (the one-minute bars' close, the quote's
   day low or high, or the official close) at its session's daily limit on the move's side, by the rule of every screen on
@@ -817,8 +816,9 @@ its base), so the alerts the scans raise are the same; what they keep with a Tok
   back.
 - **Sent.** `alerts` sends a stock alert's `lim` (its side and price) where it has one; a page from before ignores it,
   and the page draws it behind its own switch only (README.md, "The LIMIT UP / LIMIT DOWN chip").
-- **A database without the columns** is read and written as before: the scans read and write none of them, the route
-  falls back to the columns it has, and the push, its switch on, pushes as with it off. A server from before names none
+- **A database without the columns** is read and written as before: the scans, and the push with its switch on, first
+  send a read that names them, which the database refuses, and then read and write as before (the push as with its
+  switch off); the route falls back to the columns it has. A server from before names none
   of them and pushes the same on the new database (rule S, `alerts-limit.test.cjs`). `deploy-server` applies the
   migration before it deploys the functions.
 

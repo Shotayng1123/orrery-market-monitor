@@ -107,13 +107,14 @@ export function limCard(lim: Lim, o: { baseDay?: string | null; since?: string |
 export interface AlertLim { side: "up" | "down"; price: number }
 /** The alert chip's card, its tooltip on a computer: what it is, in Japanese too; the limit the session's extreme
  *  reached; that the alert keeps it for its session, as it keeps its figure, while the stock's own rows and page give
- *  the print now; the source. */
+ *  the print now; the limits' source; the prices' source and delay, as every chip's card gives them. */
 export function alertLimCard(l: AlertLim): string[] {
   return [
     `${LIM_WORD[l.side]} (${LIM_JA[l.side]})`,
     `the session's ${l.side === "up" ? "high" : "low"} reached its ${l.side === "up" ? "upper" : "lower"} daily limit, ${yen(l.price)} JPY`,
     "the alert keeps it for its session, as it keeps its figure: the stock may have left the limit since (its page and its rows give the last print)",
     LIMIT_CREDIT,
+    "Yahoo Finance's prices, about 20 min late",
   ];
 }
 
