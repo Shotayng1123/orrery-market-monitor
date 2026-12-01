@@ -9,6 +9,8 @@ import { openAsset } from "./CompanyCard";
 import { openNotify } from "../lib/push";
 import { alertFigWord, alertHeadline, sigmaNoteLine } from "../lib/alertline";
 import { Sig } from "./Sig";
+import { alertLimCard, LIM_WORD, useLimitChip } from "../lib/limit";
+import { usePhone } from "../lib/phone";
 
 const SEEN_KEY = "om_alert_seen";
 const NEW_FOR_MS = 30 * 60e3;   // an alert nobody has opened stays lit for half an hour after it was raised
@@ -87,13 +89,13 @@ function fitDesk(holder: HTMLElement): void {
   // a part, the parts found cut ("fig,q,nm": the name when its box is under its promise) and the name's box over its
   // promise in CSS px (the orchestrator's settlement of break-3 §5.2)
   const first = { name: nm && drawn(nm) ? `${(R(nm).width / z).toFixed(2)}/${(promiseWidth(nm) / z).toFixed(2)}` : "",
-    cut: [...[":scope > .k", ".kd", ".fig", ".q", ":scope > .t"].filter((q) => al.querySelector(q) && !inside(al.querySelector(q))).map((q) => q.replace(":scope > ", "").replace(/^\./, "")), ...(nameShort() ? ["nm"] : [])].join(",") };
+    cut: [...[":scope > .k", ".kd", ".fig", ".badge.lim", ".q", ":scope > .t"].filter((q) => al.querySelector(q) && !inside(al.querySelector(q))).map((q) => q.replace(":scope > ", "").replace(/^\./, "")), ...(nameShort() ? ["nm"] : [])].join(",") };
   const trace = (step: string): void => { holder.dataset.fit = step; holder.dataset.fitName = first.name; holder.dataset.fitCut = first.cut; };
   if (row()) return trace(refuse());
   if (al.classList.contains("none")) return trace(cut([":scope > .k", ":scope > .mut"]) ? refuse() : "");
-  if (!cut([":scope > .k", ".kd", ".fig", ".q", ":scope > .t"]) && !nameShort()) return trace("");
+  if (!cut([":scope > .k", ".kd", ".fig", ".badge.lim", ".q", ":scope > .t"]) && !nameShort()) return trace("");
   holder.classList.add("a-nolabel");
-  if (!cut([".kd", ".fig", ".q", ":scope > .t"]) && !nameShort()) return trace("nolabel");
+  if (!cut([".kd", ".fig", ".badge.lim", ".q", ":scope > .t"]) && !nameShort()) return trace("nolabel");
   holder.classList.remove("a-nolabel"); holder.classList.add("a-min");
   if (!cut([":scope > .k", ":scope > .t"])) return trace("min");
   trace(refuse());
@@ -217,13 +219,23 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
   // place and the publisher it came from, so a publisher never reads as a party to the news (R2A-05). The sentence is
   // in the tooltip and the list (`.msg` is kept in the page for both layouts and shown by neither).
   const word = latest ? alertFigWord(latest) : null, orphan = !!latest && isNews(latest) && !hasPage(latest);
+  // The LIMIT UP / LIMIT DOWN chip of a stock alert whose session's extreme reached a daily limit (slice L-5; the
+  // server's `lim`; behind the chip's switch, lib/limit.ts): on a computer on the line after the figure, a part that
+  // never gives way (the name gives way first: the fit above), and in the list at the end of the row's message, never
+  // beside its figure (measured: there it widened the figures' column, and two rows of the list at 1,440 x 900 and one in
+  // the one-screen layout took one more line each); in the phone
+  // layout in the list's rows only, as the short form beside the row's signed figure (the designer's §3.4: the phone's
+  // line has no room for it); never in the classic phone layout, which draws no chip anywhere (as WATCHLIST, L-3c)
+  const limOn = useLimitChip(), phoneScreen = usePhone(), deskLim = limOn && !phone && !phoneScreen;
+  const limOf = (r: Alert) => (r.kind === "stock" && (r.lim?.side === "up" || r.lim?.side === "down") && r.lim.price > 0 ? r.lim : null);
+  const chip = (r: Alert, short = false) => { const l = limOf(r); return l ? <span className={`badge lim ${l.side === "up" ? "up" : "dn"}`} data-lim={l.side} title={alertLimCard(l).join(" · ")}>{short ? "LIMIT" : LIM_WORD[l.side]}</span> : null; };
   // A phone's line is one line of 40 px (the designer's D-14 and note (b) of 21 Nov 2026): the same parts, without the
   // word after the figure and without a publisher (the stylesheet's: tokens.css, body.pv2), and with no line at all
   // when there is no alert (a new server, or none raised yet): "no excessive moves" took the height of a list row.
   // While the answer is on its way the line says so, and "unavailable" when it does not come.
   const when = latest ? fmtWhen(latest.at) : "", cut = when.lastIndexOf(" "), day = cut > 0 ? when.slice(0, cut + 1) : "";
   // what the line draws: the fit runs after a render only when this changes (above)
-  const drawnKey = [phone ? 1 : 0, termMode() ? 1 : 0, latest?.id ?? "", lit ? 1 : 0, fresh ? 1 : 0, latest?.kind ?? "", latest?.msg ?? "", latest?.name ?? "", latest?.pct ?? "", latest?.sigma ?? "", latest?.market ?? "", when, word ?? "", orphan ? 1 : 0, a.error ? 1 : 0, a.data ? 1 : 0, rows.length].join("|");
+  const drawnKey = [phone ? 1 : 0, termMode() ? 1 : 0, latest?.id ?? "", lit ? 1 : 0, fresh ? 1 : 0, latest?.kind ?? "", latest?.msg ?? "", latest?.name ?? "", latest?.pct ?? "", latest?.sigma ?? "", latest?.market ?? "", when, word ?? "", orphan ? 1 : 0, a.error ? 1 : 0, a.data ? 1 : 0, rows.length, deskLim && latest ? limOf(latest)?.side ?? "" : ""].join("|");
   useFit(box, phone, drawnKey);
   if (phone && a.data && !rows.length) return null;
   return (
@@ -240,6 +252,7 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
               <span className="nm">{orphan ? alertHeadline(latest.msg) : latest.name}</span>
               {isSigma(latest) && latest.sigma != null && <span className={`fig ${signCls(latest.sigma, 1)}`}>{fmtSigma(latest.sigma)}</span>}
               {!isNews(latest) && !isSigma(latest) && latest.pct != null && <span className={`fig ${signCls(latest.pct, 1)}`}>{fmtPct(latest.pct, 1)}</span>}
+              {deskLim && latest.pct != null && chip(latest)}
               {!isNews(latest) && !isSigma(latest) && latest.pct != null && word && <span className="q">{word}</span>}
             </span>
             {orphan && latest.market && <span className="src">via {latest.market}</span>}
@@ -261,7 +274,7 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
           {rows.length ? rows.map((r) => {
             const sg = isSigma(r), v = sg ? r.sigma ?? null : isNews(r) ? null : r.pct;
             const body: ReactNode = <>
-              <span className="nw-meta"><span className="al-t">{fmtWhen(r.at)}</span>{v != null && <b className={`al-fig ${signCls(v, 1)}`}>{sg ? fmtSigma(v) : fmtPct(v, 1)}</b>}</span>
+              <span className="nw-meta"><span className="al-t">{fmtWhen(r.at)}</span>{v != null && <b className={`al-fig ${signCls(v, 1)}`}>{sg ? fmtSigma(v) : fmtPct(v, 1)}</b>}{limOn && v != null && chip(r, true)}</span>
               <span className="nw-title al-msg">{r.msg}</span>
               {sg && <span className="nw-note al-note">{sigmaNoteLine(r)}</span>}
             </>;
@@ -276,7 +289,7 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
           {/* the head is upper-cased (.minih): every σ in it stays σ, never the sum sign Σ (the designer's D-11) */}
           <div className="minih"><Sig>{`Last ${rows.length} alerts · times in SGT · stock ±5% intraday (large companies) or ±7% · index ±3% · σ moves from 2.5σ · buybacks and guidance (USD 5bn+ companies) · M&A (USD 1bn+)`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
           {rows.length ? (
-            <table className="secT"><tbody>{rows.map((r) => <tr key={r.id} data-kind={r.kind} title={fmtStamp(r.at)}><td className="l mut num al-t">{fmtWhen(r.at)}</td><td className="l al-msg">{isNews(r) && r.url ? <><a href={r.url} target="_blank" rel="noreferrer" title="Open the article">{r.msg}</a>{hasPage(r) && <span className="lnk alpg" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}> ›</span>}</> : hasPage(r) ? <span className="lnk" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}>{r.msg}</span> : r.msg}{isSigma(r) && r.note && <small className="alnote">{r.note}</small>}</td><td className="l mut al-kind">{isNews(r) || isSigma(r) ? KIND_LABEL[r.kind] : r.kind === "index" ? "index" : r.market}</td><td className={`num al-fig ${signCls(isSigma(r) ? r.sigma : r.pct, 1)}`}>{isNews(r) ? "" : isSigma(r) ? fmtSigma(r.sigma) : r.pct == null ? "" : fmtPct(r.pct, 1)}</td></tr>)}</tbody></table>
+            <table className="secT"><tbody>{rows.map((r) => <tr key={r.id} data-kind={r.kind} title={fmtStamp(r.at)}><td className="l mut num al-t">{fmtWhen(r.at)}</td><td className="l al-msg">{isNews(r) && r.url ? <><a href={r.url} target="_blank" rel="noreferrer" title="Open the article">{r.msg}</a>{hasPage(r) && <span className="lnk alpg" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}> ›</span>}</> : hasPage(r) ? <span className="lnk" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}>{r.msg}</span> : r.msg}{isSigma(r) && r.note && <small className="alnote">{r.note}</small>}{deskLim && r.pct != null && chip(r)}</td><td className="l mut al-kind">{isNews(r) || isSigma(r) ? KIND_LABEL[r.kind] : r.kind === "index" ? "index" : r.market}</td><td className={`num al-fig ${signCls(isSigma(r) ? r.sigma : r.pct, 1)}`}>{isNews(r) ? "" : isSigma(r) ? fmtSigma(r.sigma) : r.pct == null ? "" : fmtPct(r.pct, 1)}</td></tr>)}</tbody></table>
           ) : <div className="empty">No excessive moves recorded yet.</div>}
         </div>
       ))}

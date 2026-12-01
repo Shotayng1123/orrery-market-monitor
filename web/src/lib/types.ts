@@ -60,7 +60,10 @@ export interface Series { symbol: string; res: "1m" | "5m" | "15m" | "1h" | "1d"
 
 /** An excessive move: a single stock beyond its line (±5% for a large company, ±7% otherwise) or an index beyond ±3%, against the previous close. */
 export interface Alert { id: number; at: string; upd?: string; d: string; symbol: string; name: string; kind: "stock" | "index" | "buyback" | "revision" | "mna" | "sigma"; pct: number | null; price: number | null; market: string; msg: string; url?: string | null;
-  sigma?: number | null; note?: string | null }   // a σ move (I-6): its size in σ, and its window and source
+  sigma?: number | null; note?: string | null;   // a σ move (I-6): its size in σ, and its window and source
+  /** a stock alert whose session's extreme reached a daily limit (slice L-5; the server's _shared/alertlimit.ts): its
+   *  side and price; absent from a server of before and on every other alert */
+  lim?: { side: "up" | "down"; price: number } | null }
 
 export interface CurvePoint { tenor: string; years: number; yield: number }
 export interface Curve { country: string; date: string; points: CurvePoint[]; source: string }

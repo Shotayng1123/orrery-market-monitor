@@ -2210,6 +2210,14 @@ body.pv2 #alerts.a-noday .alrt .t .td{display:none}
 /* the phone layout's form takes a tap (it opens its card): a badge's box, and a reach of 44 px or more that runs up from it over
    the card's own top margin (23 px to the drop-downs above it on a phone's stock page: it stops 2 px short of them) and
    down only 6 px, short of the middle of the tags' second line, so that it lies over no figure */
+/* a stock alert at a daily limit (slice L-5, components/Alerts.tsx): on a computer's alert line after the figure, a part
+   that never gives way (as the figure: the name gives way first), spaced by the line's own gap, at a line-height that
+   makes the line no taller; in its list at the end of the row's message, no taller than its letters; in the phone
+   layout's list the short form beside the row's figure, at the rows' own size */
+#alerts .alrt .one .badge.lim{flex:none;margin-left:0;line-height:1.2;align-self:center}
+.aldrop td.al-msg .badge.lim{line-height:1;padding:0 3px}
+body.term #topbar #alerts .alrt .one .core .badge.lim{flex:none}
+.aldrop.ph .nw-meta .badge.lim{flex:none;margin:0;font-size:10px;line-height:1.1;padding:0 4px;border-radius:3px}
 .badge.lim.tap{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .badge.lim.tap::after{content:"";position:absolute;left:-4px;right:-4px;top:-21px;bottom:-6px}
 .badge.lim.tap:focus{outline:none}

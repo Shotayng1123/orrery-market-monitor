@@ -761,6 +761,18 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   const tag = /\$\{a\.limOffer && a\.lim \? `-lim-\$\{a\.lim\}` : ""\}/.test(pr) && para.includes("`alert-<id>-lim-<side>`") && para.includes("`alerts.pushed_lim`: `down`, `up`, `down,up`");
   const cols = ["lim", "lim_price", "pushed_lim"].every((c) => new RegExp(`add column if not exists ${c} `).test(mig) && para.includes(`\`alerts.${c}\``));
   const checks = para.includes("section [BP]") && para.includes("`sim/sql/alerts-limit.test.cjs`") && pkg.includes("node alerts-limit.test.cjs") && logic.includes('console.log("\\n[BP] L-5 (1 Dec 2026)') && main.includes("a stock alert at a daily limit (section [BP], since L-5") && main.includes("(`alerts-limit.test.cjs`, L-5:");
+  // the page's part: where the chip stands (the list's at the end of the message, none on a phone's line nor in the
+  // classic layout), as Alerts.tsx draws it and e2e/limit-chip-6.cjs measures it, in README.md and Help; the stand-in's
+  // figures as lib/mock.ts gives them; the suite's checks as many as the README says
+  const ui = flat("../web/src/components/Alerts.tsx"), help = flat("../web/src/components/Help.tsx"), mock = flat("../web/src/lib/mock.ts"), suite = flat("../web/e2e/limit-chip-6.cjs");
+  const ap = main.slice(main.indexOf("On the **alerts** (since L-5, 1 Dec 2026, behind the same switch)"), main.indexOf("KEY DATA's **Daily limits** line (since L-3b"));
+  const placed = /\{isSigma\(r\) && r\.note && <small className="alnote">\{r\.note\}<\/small>\}\{deskLim && r\.pct != null && chip\(r\)\}<\/td>/.test(ui) && /deskLim = limOn && !phone && !phoneScreen/.test(ui) && /\{limOn && v != null && chip\(r, true\)\}<\/span>/.test(ui)
+    && ap.includes("In the list of alerts it stands at the end of the alert's message, never beside its figure") && ap.includes("the alert line has no chip") && ap.includes("The classic phone layout draws none.")
+    && help.includes("on a computer on the alert line after the figure, and in the list of alerts at the end of the alert's message; in the layout made for phones in that list only, as ▼ LIMIT or ▲ LIMIT after the figure") && suite.includes("lc[0].inMsg && lc[0].lastChild") && suite.includes("!on.line.chip");
+  const standin = /pct: \(2756 \/ 3456 - 1\) \* 100, price: 2756, msg: "KIOXIA HOLDINGS CORP\. down 20% intraday", lim: \{ side: "down", price: 2756 \}/.test(mock) && ap.includes("(2,756 on a base of 3,456, −20.3%;");
+  const n = (suite.match(/\bck\(/g) ?? []).length, perScreen = 11, said = /L-5's new suite `limit-chip-6` \((\d+) as installed\)/.exec(main)?.[1];
+  const count = n === 5 + 1 + 2 + 1 + 1 && Number(said) === perScreen * 5 + 1 + 3 * 2 + 2 + 1;
+  ck(`README.md and Help say where the alert's chip stands as Alerts.tsx draws it and limit-chip-6 measures it (${placed}), the stand-in's figures as lib/mock.ts gives them (${standin}), and limit-chip-6's checks as many as the README says (${said}: ${perScreen} computer screens of 5 checks and the card, 3 phone screens of 2, 2 classic of 1 and the switch off; ${n} checks written: ${count})`, placed && standin && count, { placed, standin, n, said });
   ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
 }
 

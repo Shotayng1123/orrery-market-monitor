@@ -288,6 +288,13 @@ function limState(symbol: string, own: { price: number; prevClose: number | null
   const state = limitState({ symbol, members: LIM_PLACED, price, at: pr.lastAt, high, low, base, baseDay, quotePrev: base, prevVolume: 1.2e7, prevLastAt: baseDay ? `${baseDay}T${symbol === "7182.T" ? "05:52" : "06:30"}:00Z` : null, run: 0, holidays: hol, now: new Date() });
   return { price, at: pr.lastAt, high, low, base, state };
 }
+/** On the stand-in limit day the latest stand-in alert, Kioxia's, is a fall to its lower limit (slice L-5): 2,756 on a
+ *  base of 3,456 (± 700), −20.3%, with `lim` as the server's `alerts` sends it (supabase/functions/_shared/alertlimit.ts);
+ *  its message as the server writes it with its switch off, as on the live site. Elsewhere the stand-in is as it was. */
+function limAlert(a: Alert): Alert {
+  if (!limDay() || a.id !== 9 || a.symbol !== "285A.T") return a;
+  return { ...a, pct: (2756 / 3456 - 1) * 100, price: 2756, msg: "KIOXIA HOLDINGS CORP. down 20% intraday", lim: { side: "down", price: 2756 } };
+}
 /** The fields the server sends (limitrow.ts limOf and stockLimitFields). */
 const limOf = (st: ReturnType<typeof limitState>): Lim | undefined => (st.side && st.why === null && st.price !== null && st.base !== null && st.width !== null && st.at ? { side: st.side, price: st.price, base: st.base, width: st.width, at: new Date(st.at).toISOString(), closed: st.closed } : undefined);
 const limitsOf = (st: ReturnType<typeof limitState>): Limits | undefined => (st.why === "not-placed" ? undefined : { upper: st.upper, lower: st.lower, base: st.base, baseDay: st.baseDay, width: st.width, why: st.why });
@@ -611,7 +618,7 @@ export function mockAction(action: string, params: Record<string, string | numbe
     case "reports": return { rows: S.reports.slice(0, num(params?.n, 100, 1, 1000)) };
     case "report": return { report: reportOf(Number(params?.id)) };
     case "earnings": return { rows: S.earnings as unknown as EarningsRow[], source: S.earningsSource, estimateAsGiven: true };   // as the server since 20 Nov 2026
-    case "alerts": return { rows: (S.alerts as unknown as Alert[]).filter(listedAlert).slice(0, num(params?.n, 20, 1, 50)) };   // σ moves from 2.5σ, as the server's route
+    case "alerts": return { rows: (S.alerts as unknown as Alert[]).filter(listedAlert).map(limAlert).slice(0, num(params?.n, 20, 1, 50)) };   // σ moves from 2.5σ, as the server's route
     case "watch_syms": return mockWatchSyms();
     case "watch_list": return watchList();
     case "watch_feed": return watchFeed();
