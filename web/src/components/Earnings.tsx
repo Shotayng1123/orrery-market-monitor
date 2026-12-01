@@ -5,7 +5,7 @@ import { Pick, type PickOption } from "./Pick";
 import { hideCard, money, openAsset, showCard } from "./CompanyCard";
 import { useApi } from "../lib/useApi";
 import { useRowCap } from "../lib/useRowCap";
-import { MKT_CAP } from "../lib/labels";
+import { membersByTip, MKT_CAP } from "../lib/labels";
 import { byResultsDay, calendarFlag, MARKS_NOTE, RESULTS_NOTE, resultsDay, resultsDayLabel, resultsStatusShort, resultsTip } from "../lib/results";
 
 /** A row of the earnings route. `estimate` is Yahoo's flag; a page reads null (the source does not say) as a dash. */
@@ -51,7 +51,7 @@ export function EarningsCalendar({ tick }: { tick: number }) {
               <tr className={`ecrow${resultsPast(r) ? " past" : ""}`} title={resultsTip(r.symbol, r.estimate, r.indices)}>
                 <td className="l mut">{resultsStatusShort(r.estimate, r.symbol, r.indices)}</td>
                 <td className="l"><Star symbol={r.symbol} name={r.name} /></td>
-                <td className="l ev" title={`${r.name} (${r.symbol}) · ${r.indices.join(", ")}`}><span className="lnk" onMouseEnter={(ev) => showCard(r.symbol, ev)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span></td>
+                <td className="l ev" title={`${r.name} (${r.symbol}) · ${r.indices.join(", ")}${membersByTip(r.indices)}`}><span className="lnk" onMouseEnter={(ev) => showCard(r.symbol, ev)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span></td>
                 <td className="l mut">{r.sector ?? ""}</td>
                 <td className="num">{r.mcapUsd == null ? "–" : `$${money(r.mcapUsd)}`}</td>
               </tr>

@@ -10,7 +10,7 @@ import { useApi } from "../lib/useApi";
 import { useRowCap } from "../lib/useRowCap";
 import type { EconEvent, NewsItem } from "../lib/types";
 import { fmtClock, fmtWhen, SGT } from "../lib/time";
-import { categoryLabel, CURRENCY, HEADLINES, MKT_CAP, RESULTS_CALENDAR, TAB } from "../lib/labels";
+import { categoryLabel, CURRENCY, HEADLINES, membersByTip, MKT_CAP, RESULTS_CALENDAR, TAB } from "../lib/labels";
 import { fmtStampSafe } from "./shared";
 import { CAL_MODES, calendarRows, CATEGORY_OPTIONS, dayLabel, dayOf, decodeEntities, IMPACTS, NEWS_CATEGORIES, SCOPES } from "./News";
 
@@ -58,7 +58,7 @@ function EarningsList({ rows }: { rows: EarningsRow[] }) {
       {days.map((r, i, arr) => (
         <Fragment key={r.symbol}>
           {(i === 0 || r.day !== arr[i - 1].day) && <div className="ev-day">{resultsDayLabel(r.day)}</div>}
-          <div className={`ev-row tap${resultsPast(r) ? " past" : ""}`} role="button" tabIndex={0} title={`${r.name} (${r.symbol}) · ${r.indices.join(", ")}`} onClick={() => openAsset(r.symbol)}>
+          <div className={`ev-row tap${resultsPast(r) ? " past" : ""}`} role="button" tabIndex={0} title={`${r.name} (${r.symbol}) · ${r.indices.join(", ")}${membersByTip(r.indices)}`} onClick={() => openAsset(r.symbol)}>
             <span className="ev-t">{resultsStatusShort(r.estimate, r.symbol, r.indices)}<small>{r.symbol}</small></span>
             <span className="ev-m">
               <span className="ev-n">{r.name}</span>

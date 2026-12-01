@@ -63,6 +63,15 @@ export const MEMBERS_SOURCE: Record<string, MembersSource> = {
  *  out an industry live shows (L-B1 and L-B2 of IDX-1c's check). Never Wikipedia's lists or China Securities Index's file,
  *  whose lines say no "personal use" (D-R3, D-R18). */
 export const MEMBERS_CREDITED_ON_STOCK: readonly string[] = ["NK225", "TOPIX"];
+/** The credit after a company's memberships where a tooltip names them (NEWS › Results calendar, on a computer and on a
+ *  phone: W7-B2 of IDX-1c's check, 1 Dec 2026): each list whose file is read for personal use (`personal`: Nikkei's and
+ *  JPX's, the owner's P4 of 20 Nov 2026; Nasdaq's, 24 Nov 2026) credited by its publisher, as a stock's line credits the
+ *  Tokyo lists, " (Nikkei, JPX · personal use)", " (Nasdaq · personal use)"; "" where no such list is named. A tooltip
+ *  takes no room, so Nasdaq's list is credited here although the stock's line waits on the owner's card. */
+export function membersByTip(indices: readonly string[]): string {
+  const who = [...new Set(indices.filter((x) => MEMBERS_SOURCE[x]?.personal).map((x) => MEMBERS_SOURCE[x].short.replace(/^members: /, "")))];
+  return who.length ? ` (${who.join(", ")} · ${PERSONAL_USE})` : "";
+}
 /** A list's members line with its date ("24 Nov 2026", as `index_stats`' `members.asOf` gives it; a server from before
  *  IDX-1a-1 gives none, and the line then claims no date): "members: Wikipedia's list, read 24 Nov 2026 (not the index
  *  publisher's)". Without "· personal use", which the page draws as a control of its own. */
