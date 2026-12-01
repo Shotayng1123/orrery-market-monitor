@@ -138,8 +138,8 @@ select 'owner.fn.' || f.key || '=' || coalesce((
   select string_agg(g.nm, ',' order by g.nm)
   from (select distinct case when u.nm ~ '^[a-z0-9_]*$' then u.nm else '~' end as nm
     from (select pg_get_userbyid(p.proowner)::text as nm
-      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like f.pattern) u) g), 'absent')
-from (values (1, 'monitor_call', 'monitor\_call'), (2, 'monitor_install_cron', 'monitor\_install\_cron'), (3, 'pf_fill', 'pf\_fill\_%')) f(i, key, pattern)
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and (p.proname = f.name or (f.prefix and starts_with(p.proname::text, f.name)))) u) g), 'absent')
+from (values (1, 'monitor_call', 'monitor_call', false), (2, 'monitor_install_cron', 'monitor_install_cron', false), (3, 'pf_fill', 'pf_fill_', true)) f(i, key, name, prefix)
 order by f.i;
 select 'cron.job.rowsecurity=' || coalesce((select c.relrowsecurity::text from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'cron' and c.relname = 'job'), 'absent');
 commit;
