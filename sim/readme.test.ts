@@ -7,8 +7,11 @@
 // three sentences of the two READMEs that the logic file still held to the code are held here too (the "personal use"
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
-// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
+// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough; and it runs
+// web/e2e/run.cjs --list, which needs only Node's own modules and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 import { LIMIT_TABLE } from "../supabase/functions/_shared/rules/pricelimit.ts";
@@ -138,11 +141,47 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const widths = (() => { try { return readText(new URL("../web/e2e/widths.cjs", import.meta.url), "utf8"); } catch { return ""; } })(), wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
   const watched = [...(/const WATCHED = \[([^\]]*)\]/.exec(widths)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]), max = /\bMAX = (\d+)/.exec(widths)?.[1] ?? "";
   const said = /\*\*The widths each job prints\.\*\*([^*]*)/.exec(flat)?.[1] ?? "", named = [...new Set([...said.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]).filter((n) => watched.includes(n)))];
-  const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length;
-  ck(`V8-2: the README says each of the four browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times`,
-    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === 4, { watched, named, max, runs, said: said.slice(0, 200) });
+  const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length, legs = (wf.match(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/gm) ?? []).length;
+  const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  ck(`V8-2: the README says each of the ${nWords[legs] ?? legs} browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times, once in each of its ${legs} browser jobs`,
+    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === legs && legs === 6 && said.includes(`each of the ${nWords[legs]} jobs`), { watched, named, max, runs, legs, said: said.slice(0, 200) });
   ck("V8-1 and V8-3: the README says that the engineer's machine, its launcher left out, draws the page's faces on whole px as GitHub's runner does, a line in a font of the machine itself keeping its widths either way, and that with --font-render-hinting=full every line in the page's own faces (not every line) is on whole px",
     !/every line is then on whole px/.test(flat) && /every line in the page's own faces is then on whole px/.test(flat) && /without the launcher[^.]*? draws them on whole px/.test(flat), { full: /every line is then on whole px/.test(flat) });
+}
+
+{
+  // CI-3 (8 Dec 2026): on 1 Dec 2026 deploy-web's test-2-installed ran out of its 30 minutes (run 46714674187) and the
+  // site was not published; since then the browser suites run in three parts. What the README says of the parts and of
+  // GitHub's browser jobs is held to web/e2e/run.cjs's own listing (--list, which starts nothing) and to
+  // deploy-web.yml's jobs: how many parts, the command that lists them, the part a suite added later runs in, how many
+  // suites each part runs at once, which jobs run in which letter placement and how many a publish needs, and the
+  // parts and jobs it names for the suites whose widths the jobs print.
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), flat = readme.replace(/\s+/g, " ");
+  const runCjs = fileURLToPath(new URL("../web/e2e/run.cjs", import.meta.url)), runSrc = readText(runCjs, "utf8");
+  const wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
+  const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  // a run.cjs without --list would start every suite instead of listing them: it is not started then
+  const listed = runSrc.includes('"--list"') ? spawnSync(process.execPath, [runCjs, "--list"], { encoding: "utf8", timeout: 30e3, env: { ...process.env, E2E_PLACEMENT: "" } }) : null;
+  const parts = [...(listed?.stdout ?? "").matchAll(/^part (\d+) \((\d+) suites?, (\w+) at once[^)]*\): (.*)$/gm)].map((m) => ({ part: Number(m[1]), atOnce: m[3], names: m[4].split(", ") }));
+  const partOf = (n: string) => parts.find((p) => p.names.includes(n))?.part;
+  const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
+  const inList = (k: string): string[] => { try { return JSON.parse(new RegExp(`const ${k} = (\\[[^\\]]*\\])`).exec(runSrc)?.[1] ?? "[]"); } catch { return []; } };
+  const rest = [...new Set(suites.filter((n) => !inList("PART_ONE").includes(n) && !inList("PART_TWO").includes(n)).map(partOf))];
+  const said = /On GitHub the publish runs them in (.*?)\*\*The two letter placements\.\*\*/.exec(flat)?.[1] ?? "";
+  const ruleSaid = /a suite added to the runner later runs in part (\d+)/.exec(said)?.[1];
+  const lanes = /Parts (\d+) and (\d+) run two suites at a time, part (\d+) three/.exec(said);
+  ck(`CI-3: the README says the browser suites run on GitHub in ${nWords[parts.length] ?? parts.length} parts, as web/e2e/run.cjs --list lists them (${parts.map((p) => `part ${p.part}: ${p.names.length}, ${p.atOnce} at once`).join("; ") || "no listing"}), names the command that lists them, PART_ONE and PART_TWO, the part a suite added later runs in (it says ${ruleSaid ?? "none"}; run.cjs puts the suites in neither list in ${rest.join(", ") || "none"}), and how many suites each part runs at once`,
+    parts.length === 3 && said.startsWith(`${nWords[parts.length]} parts`) && said.includes("`node e2e/run.cjs --list`") && parts.every((p) => said.includes(`--part=${p.part}`)) && said.includes("`PART_ONE`") && said.includes("`PART_TWO`")
+    && rest.length === 1 && ruleSaid === String(rest[0]) && !!lanes && [lanes[1], lanes[2]].every((x) => parts.find((p) => String(p.part) === x)?.atOnce === "two") && parts.find((p) => String(p.part) === lanes[3])?.atOnce === "three" && /stops before it starts anything when a suite is in no part or in two/.test(said),
+    { parts: parts.map((p) => [p.part, p.atOnce, p.names.length]), rest, ruleSaid, lanes: lanes?.slice(1), said: said.slice(0, 300), status: listed?.status ?? "no --list" });
+  const legs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].filter((m) => /^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/m.test(m[2])).map((m) => ({ name: m[1], part: Number(/--part=(\d+)/.exec(m[2])?.[1]), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(m[2])?.[1] ?? "" }));
+  const named = (pl: string) => legs.filter((j) => j.placement === pl).map((j) => `\`${j.name}\``), and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+  const n = nWords[legs.length] ?? String(legs.length), lp = partOf("letter-placement"), lpJobs = legs.filter((j) => j.part === lp).map((j) => `\`${j.name}\``);
+  const widthsSaid = /`portfolio` \(part (\d+)\), `letter-placement` and `header` \(part (\d+)\)/.exec(flat);
+  ck(`CI-3: the README names GitHub's ${legs.length} browser jobs as deploy-web.yml has them, ${and(named("github"))} in the browser's own placement and ${and(named("installed"))} with E2E_PLACEMENT=installed, "${n} jobs of \`deploy-web\`" with all ${n} needed for a publish; and the parts it gives portfolio, letter-placement and header (${widthsSaid ? `${widthsSaid[1]}, ${widthsSaid[2]}` : "none"}) and letter-placement's jobs (${and(lpJobs)}) are run.cjs's and deploy-web.yml's`,
+    legs.length === 6 && said.includes(`${n} jobs of \`deploy-web\``) && said.includes(`all ${n} needed for a publish`) && said.includes(`${and(named("github"))} run in the browser's own placement`) && said.includes(`${and(named("installed"))} with \`E2E_PLACEMENT=installed\``)
+    && !!widthsSaid && Number(widthsSaid[1]) === partOf("portfolio") && Number(widthsSaid[2]) === partOf("letter-placement") && partOf("header") === partOf("letter-placement")
+    && flat.includes(`\`letter-placement\` (part ${lp}, so in ${and(lpJobs)})`) && flat.includes(`once these ${n} jobs pass`) && flat.includes(`All ${n} draw in the page's own faces`), { legs, widthsSaid: widthsSaid?.slice(1), lp, lpJobs });
 }
 
 {

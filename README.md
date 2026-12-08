@@ -587,13 +587,24 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   drawings of the fixes after that day's checks; 1,136 s for the 40 suites with the paper portfolio's three; 1,029 s
   for the 37 suites and 2,337 checks before them, which took 977 s on GitHub; the 34 suites and 2,052 checks before
   that day's first three new suites took 14.5 minutes there and 13 on GitHub). `node e2e/run.cjs offline` runs one suite. Suites and servers are listed at the top of `web/e2e/run.cjs`.
-  On GitHub the publish runs them in two parts of about equal time (`node e2e/run.cjs --part=1`, two suites at a time,
-  and `--part=2`: every suite not in the runner's `PART_ONE`, the built site's among them), and since slice 8 (23 Nov
-  2026) each part in both letter placements: four jobs of `deploy-web`, each with its own 30-minute limit and all four
-  needed for a publish. `test` and `test-2` run in the browser's own placement, GitHub's (`E2E_PLACEMENT=github`);
-  `test-installed` and `test-2-installed` with `E2E_PLACEMENT=installed`. In one job the two parts took 25 min 17 s of
-  its 30 (run 45080955695, 22 Nov 2026, 23:01 to 23:27 UTC). On the engineer's machine with GitHub's letter placement
-  part 1 took 951 s and part 2 817 s (23 Nov 2026, after the check of fix part 4).
+  On GitHub the publish runs them in three parts (`node e2e/run.cjs --part=1`, `--part=2` and `--part=3`; `node e2e/run.cjs
+  --list` prints each part's suites in the order they run and starts nothing): part 1 is the runner's `PART_ONE`, part 2
+  its `PART_TWO`, the built site's suites among them, and part 3 every suite in neither list, so a suite added to the
+  runner later runs in part 3 until it is placed in a list. The runner stops before it starts anything when a suite is
+  in no part or in two. Parts 1 and 3 run two suites at a time, part 2 three (the built site's one after another
+  beside two others). Since slice 8 (23 Nov 2026) each part runs in both letter placements: six jobs of `deploy-web`,
+  each with its own 30-minute limit and all six needed for a publish. `test`, `test-2` and `test-3` run in the browser's
+  own placement, GitHub's (`E2E_PLACEMENT=github`); `test-installed`, `test-2-installed` and `test-3-installed` with
+  `E2E_PLACEMENT=installed`. In one job the browser checks took 25 min 17 s of its 30 (run 45080955695, 22 Nov 2026,
+  23:01 to 23:27 UTC), so they ran in two parts from then; on 1 Dec 2026 part 2's jobs took 25.6 to 30.2 min and
+  part 1's 14.2 to 17.6 (runs 46674226602, 46685321328, 46709159864 and 46714674187), and on the last, main's,
+  `test-2-installed` was stopped at its 30 minutes with 41 of its 42 suites passed, so the site was not published.
+  Since 8 Dec 2026 the suites of that part 2 are spread over parts 2 and 3 by those runs' times: with each suite's
+  slowest time in their 16 browser jobs, in the runner's own order and lanes, a part's suites take an estimated
+  15.5 min (part 1), 15.3 min (part 2) and 14.4 min (part 3), and a job some 30 s more for its set-up (up to 4.5 min
+  in those runs) and, in `test`, the logic checks (at most 32 s); the three parts are not yet timed on GitHub. A part
+  that grows towards its 30 minutes is split again; its limit is not raised. On the engineer's machine with GitHub's
+  letter placement the two parts of 23 Nov 2026 took 951 s and 817 s (after the check of fix part 4).
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number
@@ -604,14 +615,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   switches to every browser a suite starts when `E2E_PLACEMENT=installed`, and nothing with `github` or none (any
   other value stops the run); `letter-placement` (part 2, so in `test-2` and `test-2-installed`) checks that, and
   prints the width of one line both ways (on the engineer's machine 234.813 px as installed and 240 px on whole px, in
-  DejaVu Sans Mono loaded by the page at 13 px). A slice is checked in both placements on GitHub, so once these four jobs pass the engineer's whole run as
+  DejaVu Sans Mono loaded by the page at 13 px). A slice is checked in both placements on GitHub, so once these six jobs pass the engineer's whole run as
   installed is no longer required of it.
-  **What each of GitHub's jobs draws in, and how to draw it again on the engineer's machine.** All four draw in the
+  **What each of GitHub's jobs draws in, and how to draw it again on the engineer's machine.** All six draw in the
   page's own faces, IBM Plex Mono, IBM Plex Sans JP and Cormorant Garamond, which the runner takes from
   fonts.googleapis.com (`web/index.html`); the engineer's machine takes them from there too, through its own network
   (checked on 23 Nov 2026: every face file asked was answered, and the page drew in IBM Plex Mono and Cormorant
-  Garamond). `test-installed` and `test-2-installed`: `cd web && node e2e/run.cjs [suite …]` as installed draws the
-  same way (`E2E_PLACEMENT=installed` adds the switches the launcher already adds). `test` and `test-2`: the same
+  Garamond). `test-installed`, `test-2-installed` and `test-3-installed`: `cd web && node e2e/run.cjs [suite …]` as
+  installed draws the same way (`E2E_PLACEMENT=installed` adds the switches the launcher already adds). `test`, `test-2`
+  and `test-3`: the same
   command with the browser started with `--font-render-hinting=full`, by a preload loaded with
   `NODE_OPTIONS="--require <its absolute path>"` that adds it to every `chromium.launch()` (the engineer keeps one
   outside the repository; `letter-placement` writes a small one of its own); measured there, every line in the page's
@@ -626,8 +638,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   measures 234.813 px every way (measured on 23 Nov 2026, the check of slice 8). Should that machine stop reaching
   fonts.googleapis.com, its runs draw in fallback faces and are no longer GitHub's: the faces then have to be served
   to its browser from copies.
-  **The widths each job prints.** After its run, passed or failed, each of the four jobs prints into its own log the
-  widths that `portfolio` (part 1), `letter-placement` and `header` (part 2) measured, so that a leg can be set beside
+  **The widths each job prints.** After its run, passed or failed, each of the six jobs prints into its own log the
+  widths that `portfolio` (part 1), `letter-placement` and `header` (part 2) measured (part 3 holds none of them, and
+  `test-3` and `test-3-installed` say so in one line), so that a leg can be set beside
   a run of the same placement on the engineer's machine line by line (GitHub keeps `e2e/.out` only when a job fails):
   a first line that names the job, its letter placement, its part and what those suites did, then every check line
   of theirs that carries a figure in px, suite by suite in that order and each in its own order, as the suite wrote
@@ -687,7 +700,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   a future's roll today with and without the new contract's close and one between its last two closes, which σ window
   a print and a booked close are set against), and the widths the browser jobs print (section [AM]: `web/e2e/widths.cjs`
   run as a job runs it, over records written as `run.cjs` writes them, and its step after the run in each of
-  `deploy-web`'s four browser jobs, which never fails the job), and Tokyo's daily price limits (section [AO], since 24 Nov
+  `deploy-web`'s six browser jobs, which never fails the job), the browser checks' parts (section [CI], since 8 Dec
+  2026: every suite in exactly one part as `run.cjs --list` lists them, each part a job in both letter placements, a
+  publish needing them all, and `run.cjs` stopping on a suite in no part or in two, or one its lists name and it lacks),
+  and Tokyo's daily price limits (section [AO], since 24 Nov
   2026; `_shared/rules/pricelimit.ts`: JPX's 34 bands as `pf_jpx` printed them, every one read twice since its compare
   run 45324389607 of 24 Nov 2026, and every
   band's edge, the worked bases, a print at a limit, one tick inside it and each reason for no chip, the page's copy,
