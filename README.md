@@ -1097,7 +1097,7 @@ So until index slice IDX-10 no row of that list reaches them, and a watched Taiw
 today. On the seven lists each answers as it did, with the same requests but for that one filter. `sim/logic.test.ts`
 [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.
 
-**TWSE's listed companies, read and priced** (since 8 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
+**TWSE's listed companies, read and priced** (since 9 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
 The constituents job (`monitor-constituents`, 00:40 UTC every day) reads the list `TWSE` from TWSE Open Data: the rows
 whose 公司代號 is four digits, as `‹code›.TW` (about 1,092 of 1,098 rows on 29 Nov 2026; the others are left out and
 counted), named by 公司簡稱, with 英文簡稱 as the English name where it is not empty, 產業別 kept as the exchange's own code
