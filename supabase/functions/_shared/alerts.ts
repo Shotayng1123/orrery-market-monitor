@@ -170,7 +170,8 @@ export async function scanStockAlerts(now: Date, holidays: Holidays, limits: boo
   // watched stocks outside those two lists, in any market the Monitor keeps session times for
   const extra = (await watchedStocks()).filter((w) => !list.has(w.symbol) && due(w.market));
   if (extra.length) {
-    const { data: named } = await db.from("constituents").select("symbol,name,name_en").in("symbol", extra.map((w) => w.symbol));
+    // not from TWSE's list (IDX-4a-1, A-5): a watched Taiwan stock keeps the name it has today until IDX-10 shows the list
+    const { data: named } = await db.from("constituents").select("symbol,name,name_en").in("symbol", extra.map((w) => w.symbol)).neq("idx", "TWSE");
     const nm = new Map(((named ?? []) as Array<{ symbol: string; name: string; name_en: string | null }>).map((c) => [c.symbol, c.name_en ?? c.name]));
     for (const w of extra) list.set(w.symbol, { symbol: w.symbol, name: nm.get(w.symbol) ?? w.name ?? w.symbol, market: w.market });
   }

@@ -1089,6 +1089,14 @@ Nikkei 225 Nikkei's published weights, on NASDAQ COMP each sector's share of the
 Nasdaq 100's own weights, which are not read; the head keeps "Wt %" until the owner decides on "Cap %"). A stock's line
 credits only the Tokyo lists' publishers, as before.
 
+**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that
+take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies; no job of the Monitor reads it
+yet): NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's
+page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.
+So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has
+today. On the seven lists each answers as it did, with the same requests but for that one filter. `sim/logic.test.ts`
+[SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.
+
 **Yahoo's 429s in the list jobs' lines** (since 30 Nov 2026). Each run of a list job counts Yahoo's 429 answers ("too
 many requests") as they come, one for each answer, and its detail line in `job_runs` ends with the count, ", Yahoo 429s
 0": `daily:stats`, `daily:flow`, `daily:mflow` and `daily:sectors` on the server, `stats-actions:*` and
