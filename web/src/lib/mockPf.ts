@@ -24,6 +24,10 @@
 //                    "slow"        … whose first read of a name in this page takes om_mock_pf_slow_ms (8,000 if not
 //                                  set) ms, longer than the ticket's 4 s: the ticket answers it as unread, and the
 //                                  read, once in, is the next look's, as the server's reader keeps it (the ledger's P24b-F2b)
+//   om_mock_pf_lim = "0"           a stand-in server of before L-6: the ticket's print carries no `lim`
+// On the limit chip's stand-in day (lib/mock.ts: om_limit = "1" and a set clock) 7203.T's print is that day's, as its
+// stock page's (the ledger's P24-I3), and the ticket's answer carries `lim` while it is at a limit, as the server's
+// (api/index.ts ticketLimit); om_mock_lim = "down" turns the day over its base, to its lower limit.
 // A session's one average (P-2.5 F2) is kept with the list (`facts`), as the server keeps it in pf_session_facts.
 // The page's clock (om_mock_now, lib/mockclock.ts) is this store's clock: 2026-12-15T02:00:00Z opens the targets' window.
 import { pfRoute, type PfAnswer } from "./pf/route.ts";
@@ -32,11 +36,11 @@ import { buildCreate, checkForm, defaultRaw, type Raw } from "./pf/form.ts";
 import { bookDayStarts, changeDays, FEED_DELAY_MIN, nyDate, SEGMENTS, valuationDay, venueNow, VENUE_TZ, venuesOf, ymdIn, type Venue } from "./pf/calendar.ts";
 import type { DayBar } from "./pf/adtv.ts";
 import { standInHolidays, standInRead } from "./mockBars";
-import type { TicketQuote } from "./pf/size.ts";
+import type { PrintLim, TicketQuote } from "./pf/size.ts";
 import { EARLY_CLOSES } from "./sessions";
 import { STATEMENT_VERSION } from "./pf/statement.ts";
 import type { PfStore, StartId } from "./pf/types.ts";
-import { bookedDays, mockHolidays } from "./mock";
+import { bookedDays, limTicket, mockHolidays } from "./mock";
 
 const KEY = "om_mock_pf", FIRST = "preview@mock.local", SECOND = "second@mock.local";
 const pref = (k: string): string => { try { return localStorage.getItem(k) ?? ""; } catch { return ""; } };
@@ -99,10 +103,21 @@ function fxTime(now: number): number {
   const shut = wd === 6 ? fri17(ny) : wd === 0 ? (now < Date.parse(bookDayStarts(plus(ny, 1))) ? fri17(plus(ny, -1)) : null) : wd === 5 && now >= fri17(plus(ny, 1)) ? fri17(plus(ny, 1)) : null;
   return shut ?? now - 60e3;
 }
+/** The print's daily limit as the server's rule gives it (L-6): the stand-in day's, worked out with the print it was
+ *  read with (the stand-in print's time moves with the clock), and only for that print. */
+const dayLim = new Map<string, { price: number; at: string; lim: PrintLim | null }>();
+const standInLimit = (symbol: string, q: TicketQuote): Promise<PrintLim | null> => {
+  const day = dayLim.get(symbol);
+  return Promise.resolve(day && q.price === day.price && q.at === day.at ? day.lim : null);
+};
 const standInQuotes = (symbols: string[]): Promise<Record<string, TicketQuote | null>> => {
   const now = Date.now();
   return Promise.resolve(Object.fromEntries(symbols.map((s) => {
     if (s === "USDJPY=X") return [s, { symbol: s, name: "USD/JPY", price: FX_RATE, at: new Date(fxTime(now)).toISOString(), currency: "JPY", exchange: "CCY", quoteType: "CURRENCY", source: FX_SOURCE }];
+    // 7203.T on the limit chip's stand-in day: that day's print, as its stock page shows it (the ledger's P24-I3)
+    const day = limTicket(s);
+    if (day) dayLim.set(s, { price: day.price, at: day.at, lim: day.lim }); else dayLim.delete(s);
+    if (day) return [s, { symbol: s, name: PRINTS[s].name, price: day.price, at: day.at, currency: "JPY", exchange: PRINTS[s].exchange, quoteType: PRINTS[s].type, source: FX_SOURCE, high: day.high, low: day.low, prevClose: day.prevClose }];
     const p = PRINTS[s];
     if (!p) return [s, null];
     const venue: Venue = s.endsWith(".T") ? "TSE" : "NYSE", at = p.type === "EQUITY" || p.type === "ETF" ? printTime(venue, now) - (p.stopped ? 7 * 86400e3 : 0) : now - 10 * 60e3;
@@ -188,7 +203,7 @@ export async function mockPf(action: string, method: string, query: Record<strin
   const old = pref("om_mock_pf_orders") === "0";
   if ((action === "pf_ticket" && pref("om_mock_pf_ticket") === "0") || (old && /^pf_order/.test(action))) return { status: 400, body: { error: "unknown action" } };
   // and one of before P-2.4a (om_mock_pf_bars = "0"): it reads no daily bars, so no answer carries an average or a rate
-  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes, ...(pref("om_mock_pf_bars") === "0" ? {} : { bars: standInBars, sessions: memFacts({ load, save }) }) }, action, account(), method, (k) => query[k] ?? null, body);
+  const r = await pfRoute({ on: pref("om_mock_pf_off") !== "1", store, now: () => new Date(), facts, quotes: standInQuotes, ...(pref("om_mock_pf_bars") === "0" ? {} : { bars: standInBars, sessions: memFacts({ load, save }) }), ...(pref("om_mock_pf_lim") === "0" ? {} : { limit: standInLimit }) }, action, account(), method, (k) => query[k] ?? null, body);
   if (old && action === "pf_ticket" && r.status === 200) delete (r.body as { orders?: boolean }).orders;
   // and one of before P-2.3a (om_mock_pf_fill = "0"): no answer says when an order can start to fill
   if (pref("om_mock_pf_checks") === "0" && action === "pf_ticket" && r.status === 200) { delete (r.body as { limits?: unknown }).limits; delete (r.body as { blocks?: unknown }).blocks; }

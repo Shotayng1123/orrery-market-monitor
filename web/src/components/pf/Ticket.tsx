@@ -30,12 +30,23 @@
 // (lib/pf waitsFor) and the ticket is drawn again at the moment it names, so "Tokyo is in its lunch break: …" is gone
 // at 12:30 JST (P23-2 of the checks of 30 Nov 2026: kept as text, it stood on under a line that read "from the next
 // 1-minute bar").
+// LIMIT (L-6, 8 Dec 2026; PM A's spec §4.4, the designer's §3.5): while the print is at its daily limit (the server's
+// `print.lim`, by the stock page's rule) the "last …" line carries the stock page's chip after the price, with its card
+// (a tap on a phone), and PM A's one amber line on a buy or a cover at LIMIT UP, a sale or a short at LIMIT DOWN
+// (lib/pf/size.ts limitWarning) stands at the ticket's foot, after SEND (or the order it accepted) and the note under it:
+// drawn above SEND it pushed SEND and, with wider letters, the size field out of a computer's first view where the
+// ticket without it shows them whole (the L-6 check's LV-1), and drawn between SEND and the note it pushed the note out
+// where the live site shows it whole (the fix round's own measure); at the foot nothing the ticket showed before moves.
+// The ticket warns and never refuses: SEND and the size are as before.
+// Behind the chip's switch (lib/limit.ts useLimitChip), as every limit chip; a server of before sends no `lim`.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Section } from "../PhoneKit";
 import { Drawer, flash, href } from "./shared";
 import { accountId, failureWords, noTicketRoute, PfError, pfOrderPlace, pfTicket, waitsFor, type Markets, type TicketAnswer } from "../../lib/pf";
 import { useNet } from "../../lib/net";
-import { ageWords, orderWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, type SizeBy } from "../../lib/pf/size.ts";
+import { ageWords, limitWarning, orderWords, SIDE_WORD, SIDES, sizeOrder, toUnit, type Side, type SizeBy } from "../../lib/pf/size.ts";
+import { LimitChip } from "../LimitChip";
+import { limBaseDay, useLimitChip } from "../../lib/limit";
 import { parseAmount } from "../../lib/pf/money.ts";
 import { stampBoth, stampSgt, timeSgt } from "../../lib/pf/calendar.ts";
 import { FILL_NOT_ON_SERVER, SEND_NOTE, TICKET_NOT_ON_SERVER, TICKET_NOTE } from "../../lib/pf/words.ts";
@@ -117,6 +128,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
   // the answer of the name now looked up only; none while a read fails
   const a = got && got.symbol === sym && !err ? got : null;
   const inst = a?.instrument ?? null, print = a?.print ?? null, cap = book.kind === "AR" ? "capital" : "NAV";
+  const pxLim = useLimitChip() ? print?.lim ?? null : null;
   // an amount in the name's own currency is offered when it is not the book's; while the next name's price is being read,
   // the menu keeps the currency of the name before it (nothing is sized meanwhile), so a way both offer stays shown
   const menuCcy = inst?.ccy ?? (busy && !err ? got?.instrument?.ccy : undefined);
@@ -171,7 +183,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
       : inst && a ? (
         <div className="pf-t-lines" id="pf-t-name">
           <div><b>{inst.name ?? a.symbol}</b> · {VENUE[inst.venue]}{inst.market ? ` · ${MARKET[inst.market]}` : ""} · lot {grp(inst.lot)} {inst.lot === 1 ? "share" : "shares"}</div>
-          <div id="pf-t-print">{print ? <>last {priceWords(inst.ccy, print.price)} {inst.ccy} · {timeSgt(print.at)} SGT · {ageWords(age ?? print.ageMin)} old · {print.source}</> : <>last price: – (none read)</>}</div>
+          <div id="pf-t-print">{print ? <>last {priceWords(inst.ccy, print.price)} {inst.ccy}{pxLim ? <> <LimitChip lim={pxLim} tap={phone} baseDay={limBaseDay(pxLim)} /></> : null} · {timeSgt(print.at)} SGT · {ageWords(age ?? print.ageMin)} old · {print.source}</> : <>last price: – (none read)</>}</div>
           {print?.tooOld && <div className="warn" id="pf-t-old">{print.why}</div>}
           <div className="m">position: none (nothing fills yet)</div>
           {takes && <div className={a.adtv && a.adtv.state !== "ok" ? "warn" : undefined} id="pf-t-adtv">{a.adtv ? adtvLine(a.adtv) : ADTV_NOT_ON_SERVER}</div>}
@@ -232,6 +244,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
         </div>
       ) : null}
       {a && <p className={phone ? "mp-note pf-t-note" : "pf-mut pf-t-note"} id="pf-t-note">{takes ? SEND_NOTE : a.note ?? TICKET_NOTE}</p>}
+      {limitWarning(side, pxLim) && <div className="pf-t-lines warn" id="pf-t-limit">{limitWarning(side, pxLim)}</div>}
     </div>
   );
   const title = `${book.name} (${book.kind} · ${book.base})`;

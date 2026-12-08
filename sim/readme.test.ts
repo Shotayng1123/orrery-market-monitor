@@ -955,5 +955,46 @@ console.log("\n[BQ] A7 (8 Dec 2026): what README.md says of KEY DATA's average d
   ck(`supabase/README.md says the stock route reads the holiday rows for KEY DATA's 60-day figures and what the page shows without them (${sSaid}), as api/index.ts, sessions.ts, stockstats.ts and the page's words have it (${sHeld})`, sSaid && sHeld);
 }
 
+console.log("\n[L6] L-6 (8 Dec 2026): what README.md, supabase/README.md and Help say of the paper book's order ticket at a daily limit, held to the code and to the page check");
+{
+  // the chip after the ticket's last price and PM A's one amber line (A/limit-chip-spec.md §4.4): the README's example is
+  // the words _shared/pf/size.ts limitWarning writes (sim/logic.test.ts [L6] holds them exactly), the sides the fill rule's
+  // (pf/fills.ts), never a refusal (SEND as before, the size on the print); Help's sentence is drawn only with the switch
+  // on, in the "Order ticket" row; supabase/README.md says what pf_ticket sends and from what
+  const flat = (u: string) => { try { return readText(new URL(u, import.meta.url), "utf8").replace(/\s+/g, " "); } catch { return ""; } };
+  const main = flat("../README.md"), sup = flat("../supabase/README.md"), help = flat("../web/src/components/Help.tsx"), size = flat("../supabase/functions/_shared/pf/size.ts");
+  const route = flat("../supabase/functions/_shared/pf/route.ts"), api = flat("../supabase/functions/api/index.ts"), ticket = flat("../web/src/components/pf/Ticket.tsx"), suite = flat("../web/e2e/limit-chip-7.cjs"), run = flat("../web/e2e/run.cjs");
+  const at = main.indexOf("On the paper book's **order ticket** (since L-6, 8 Dec 2026"), para = at >= 0 ? main.slice(at, main.indexOf("KEY DATA's **Daily limits** line", at)) : "";
+  const EX = "\"At LIMIT UP 3,487.0 JPY (24 Nov 09:30 SGT print): while the price stays locked there, a paper buy does not fill (the paper book's fill rule).\"";
+  const words = para.includes(EX) && size.includes("export function limitWarning(side: Side, lim: PrintLim | null | undefined): string | null")
+    && size.includes("`At LIMIT ${up ? \"UP\" : \"DOWN\"} ${tenths(lim.price)} JPY (${timeSgt(lim.at ?? \"\")} SGT print): while the price stays locked there, a paper ${LIM_NOUN[side]} does not fill (the paper book's fill rule).`");
+  const sides = para.includes("on a buy or a cover while the print is at LIMIT UP, on a sale or a short while it is at LIMIT DOWN") && /buy: "buy", sell: "sale", short: "short", cover: "cover"/.test(size)
+    && /up \? side === "buy" \|\| side === "cover" : side === "sell" \|\| side === "short"/.test(size) && size.includes("if (!lim || lim.closed) return null;");
+  const never = para.includes("The ticket warns and never refuses: SEND is as it was and the order is sized on the print as before") && ticket.includes('<div className="pf-t-lines warn" id="pf-t-limit">{limitWarning(side, pxLim)}</div>')
+    && !/limitWarning[^;]*disabled|disabled=\{[^}]*pxLim\b/.test(ticket) && !/canSend = [^;]*pxLim/.test(ticket);
+  const chip = para.includes("the same chip, card and words as the stock page's (`LimitChip`") && /\{inst\.ccy\}\{pxLim \? <> <LimitChip lim=\{pxLim\} tap=\{phone\} baseDay=\{limBaseDay\(pxLim\)\} \/><\/> : null\}/.test(ticket)
+    && ticket.includes("const pxLim = useLimitChip() ? print?.lim ?? null : null;");
+  const short = para.includes("The ticket shows no short-selling price restriction, so a short's line names none");
+  // where the line stands (the L-6 check's LV-1): at the ticket's foot, after SEND (or the order it accepted) and the
+  // note, so that the size field, SEND and the note stand where they stand without it, as on the live site; and what the
+  // ticket says after the session (L6-A-B1)
+  const at6 = (k: string) => ticket.indexOf(k), under = para.includes("At the ticket's foot, after SEND (or the order it accepted) and the note under it, stands PM A's one amber line")
+    && para.includes("The amber line stands at the ticket's foot, so that the size field, SEND and the note under SEND stand where they stand without it, as on the live site")
+    && at6('id="pf-t-send"') > 0 && at6('id="pf-t-done"') > 0 && at6('id="pf-t-note"') > Math.max(at6('id="pf-t-send"'), at6('id="pf-t-done"')) && at6('id="pf-t-limit"') > at6('id="pf-t-note"')
+    && suite.includes("[8g] A's line at the ticket's foot") && /Math\.abs\(m\.send\.dy\) <= 0\.5 && Math\.abs\(m\.val\.dy\) <= 0\.5 && Math\.abs\(m\.note\.dy\) <= 0\.5/.test(suite);
+  const after = para.includes("After the session the chip's card reads closed at the limit and there is no line: the next session has limits of its own.")
+    && /closed at LIMIT UP \\\(ストップ高\\\) · 24 Nov · \/\.test\(s\.chip\.title/.test(suite) && suite.includes("s.warn === null");
+  const ckd = para.includes("`e2e/limit-chip-7.cjs`") && run.includes('{ name: "limit-chip-7", needs:') && ["[8] a computer", "[8b] at LIMIT DOWN", "[8c] off the limit", "[8d] the switch off", "[8e] the line with the chip", "[8f] a phone"].every((m) => suite.includes(m))
+    && main.includes("`limit-chip-5`, `limit-chip-6` and `limit-chip-7`");
+  ck(`README.md says what the ticket draws at a daily limit: the words as size.ts writes them (${words}), the sides as the fill rule's (${sides}), never a refusal (${never}), the chip as the stock page's (${chip}), no short-selling restriction named (${short}), the line at the ticket's foot and the size field, SEND and the note where they stand without it (${under}), the chip's card closed and no line after the session (${after}), the check that holds it (${ckd})`, words && sides && never && chip && short && under && after && ckd, { words, sides, never, chip, short, under, after, ckd, para: para.slice(0, 160) });
+  const HS = "Where a Tokyo name's last trade is at its daily price limit, the line of the last price carries the LIMIT UP or LIMIT DOWN chip after the price, as on the stock page, and at the ticket's foot, after SEND and the note under it, one amber line on a buy or a cover at LIMIT UP, or on a sale or a short at LIMIT DOWN: while the price stays locked there, a paper order on that side does not fill. The ticket never refuses the order for it and sizes it on the last price as before; after the session the chip's card reads closed at the limit and there is no amber line.";
+  const helpSaid = help.includes(`const TICKET_LIMIT = "${HS}";`) && /r\[0\] === "Order ticket" \? \[r\[0\], `\$\{r\[1\]\} \$\{TICKET_LIMIT\}`\]/.test(help) && /limit && x\.title === "Portfolio"|limit \? [^:]*TICKET_LIMIT/.test(help);
+  ck(`Help's "Order ticket" row says it, with the switch on only (${helpSaid})`, helpSaid, { helpSaid });
+  const lp = sup.slice(sup.indexOf("## The limit chip's inputs"), sup.indexOf("## A stock alert at a daily limit"));
+  const supSaid = lp.includes("Since L-6 `pf_ticket` sends `lim` on its `print` (side, price, base, width, at, closed) while a Tokyo print is at its limit, by the same rule for the ticket's own quote (`ticketPrint` in `_shared/rules/limitrow.ts`, `ticketLimit` in `api/index.ts`")
+    && lp.includes("a server that cannot work it out in 2 s, or whose read fails, sends the print without it") && /const LIMIT_WAIT_MS = 2_000;/.test(route) && /limit\?: \(symbol: string, q: TicketQuote\) => Promise<PrintLim \| null>;/.test(route) && /limit: ticketLimit/.test(api);
+  ck(`supabase/README.md says what pf_ticket sends at a limit and how long it waits, as the route and the server have it (${supSaid})`, supSaid, { supSaid });
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);

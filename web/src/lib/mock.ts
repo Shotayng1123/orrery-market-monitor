@@ -268,12 +268,16 @@ const tseHolidays = (): ReadonlySet<string> => new Set(HOLIDAYS.TSE ?? []);
 // file with jobs/ alone installed, and lib/limit.ts imports React through lib/paper.ts
 const limitOn = (): boolean => { try { const v = localStorage.getItem("om_limit"); return v === "1" || (v !== "0" && import.meta.env.VITE_DEV_LIMIT === "1"); } catch { return false; } };
 const limDay = (): boolean => limitOn() && clockSet();
+// om_mock_lim = "down" (slice L-6): the same day turned over its base, so that 7203.T stands at its lower limit 2,487
+// where it stood at its upper one (a check of the paper ticket's LIMIT DOWN line, e2e/limit-chip-7.cjs [8b])
+const limDown = (): boolean => { try { return localStorage.getItem("om_mock_lim") === "down"; } catch { return false; } };
+const limTurn = (px: number): number => (limDown() ? 2 * LIM_BASE - px : px);
 /** 7203.T's stand-in price at a moment of its session (by the minute, in Tokyo's time). */
 function limPx(ms: number): number {
   const j = new Date(ms + 9 * 3600e3), m = j.getUTCHours() * 60 + j.getUTCMinutes();
-  if (m >= 15 * 60 || (m >= 10 * 60 + 12 && m < 10 * 60 + 40)) return LIM_UP;
-  if (m < 10 * 60 + 12) return Math.round(3070 + ((LIM_UP - 3070) * Math.max(0, m - 9 * 60)) / 73);
-  return LIM_UP - 6 - (m % 5);
+  if (m >= 15 * 60 || (m >= 10 * 60 + 12 && m < 10 * 60 + 40)) return limTurn(LIM_UP);
+  if (m < 10 * 60 + 12) return limTurn(Math.round(3070 + ((LIM_UP - 3070) * Math.max(0, m - 9 * 60)) / 73));
+  return limTurn(LIM_UP - 6 - (m % 5));
 }
 /** 7203.T's one-minute bars of a session up to a moment (Tokyo's two sessions), as the feed gives them. */
 function limBars(at: number): Array<{ t: number; v: number }> {
@@ -296,6 +300,14 @@ function limState(symbol: string, own: { price: number; prevClose: number | null
   const state = limitState({ symbol, members: LIM_PLACED, price, at: pr.lastAt, high, low, base, baseDay, quotePrev: base, prevVolume: 1.2e7, prevLastAt: baseDay ? `${baseDay}T${symbol === "7182.T" ? "05:52" : "06:30"}:00Z` : null, run: 0, holidays: hol, now: new Date() });
   return { price, at: pr.lastAt, high, low, base, state };
 }
+/** 7203.T's print on its stand-in day as the paper ticket's quote reads it (slice L-6, the ledger's P24-I3: the ticket
+ *  and the stock page say the same last price), with its day's high and low and its base as the previous close, and
+ *  `lim` as the server's rule gives it for that print (api/index.ts ticketLimit). null for any other name, and where
+ *  the stand-in day is not drawn: the ticket's stand-in prints are then as they were (lib/mockPf.ts). */
+export function limTicket(symbol: string): { price: number; at: string; high: number; low: number; prevClose: number; lim: Lim | null } | null {
+  const x = symbol === LIM_SYM ? limState(symbol, null) : null;
+  return x ? { price: x.price, at: new Date(x.at).toISOString(), high: x.high, low: x.low, prevClose: x.base, lim: limOf(x.state) ?? null } : null;
+}
 /** On the stand-in limit day the latest stand-in alert, Kioxia's, is a fall to its lower limit (slice L-5): 2,756 on a
  *  base of 3,456 (± 700), −20.3%, with `lim` as the server's `alerts` sends it (supabase/functions/_shared/alertlimit.ts);
  *  its message as the server writes it with its switch off, as on the live site. Elsewhere the stand-in is as it was.
@@ -315,7 +327,7 @@ function withLimit(sym: string, st: StockPage): StockPage {
   const x = limState(sym, { price: st.price ?? 0, prevClose: st.prevClose, high: st.high, low: st.low });
   if (!x) return st;
   const lim = limOf(x.state), limits = limitsOf(x.state);
-  const day = sym === LIM_BEYOND ? { high: x.high } : sym === LIM_SYM ? { price: x.price, prevClose: x.base, pct: (x.price / x.base - 1) * 100, open: 3070, high: x.high, low: x.low, perf: st.perf.map((r) => (r.h === "1D" ? { ...r, base: x.base, stock: (x.price / x.base - 1) * 100, rel: r.bench.map((b) => (b == null ? null : (x.price / x.base - 1) * 100 - b)) } : r)) } : {};
+  const day = sym === LIM_BEYOND ? { high: x.high } : sym === LIM_SYM ? { price: x.price, prevClose: x.base, pct: (x.price / x.base - 1) * 100, open: limTurn(3070), high: x.high, low: x.low, perf: st.perf.map((r) => (r.h === "1D" ? { ...r, base: x.base, stock: (x.price / x.base - 1) * 100, rel: r.bench.map((b) => (b == null ? null : (x.price / x.base - 1) * 100 - b)) } : r)) } : {};
   return { ...st, ...day, asOf: x.at, ...(limits ? { limits } : {}), ...(lim ? { lim } : {}) };
 }
 /** The Nikkei 225's first stand-in row on 7203.T's stand-in day (slice L-4): 7203.T, Toyota Motor Corp, at its day's print,
