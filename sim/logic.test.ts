@@ -8048,7 +8048,9 @@ for (const s of W.steps) {
     // request made while the first of its key is still open waits for that one; limit-chip.cjs (and limit-chip-2 to -5,
     // which run it), limit-chip-6.cjs, index-room.cjs and phone-equities.cjs give it every fresh context they make,
     // before the context's first page (round 2 of CI-4: a face asked by another device, and contexts opened at once,
-    // still left the process; the check of round 1).
+    // still left the process; the check of round 1), and so do key-volume.cjs and limit-chip-7.cjs, the two suites main
+    // added since (A7 and L-6), which open their contexts by themselves, one after another, most in loops (limit-chip-7's
+    // [8d] holds four open at once).
     // Here the helper runs in a Node of its own (it is a file of the browser checks, not of this one's imports: [AB]),
     // against stand-ins of a Playwright context, page, request, response and route.
     const helper = fileURLToPath(new URL("../web/e2e/faces.cjs", import.meta.url));
@@ -8173,15 +8175,17 @@ for (const s of W.steps) {
     ck(`the first fetch's own failure, or its own 503, still ends it after another request of its key failed or was answered 503 and ended nothing: nothing is kept, each request that waited goes on by itself, and the next request is a first fetch again (${OWNS.map((k) => `${k}: ${story(k)}`).join("; ")})`,
       OWNS.every((k) => { const x = st[k]; return !!x && x.early === "went on,went on" && x.opened === "went on,pending,pending" && x.afterOther === "went on,pending,pending" && x.after === "went on,went on,went on"
         && x.bodies === "-,-" && x.next === "went on" && x.left === 4 && j(x.stats) === j({ fetched: 3, waited: 3, answered: 0, kept: 0, dropped: 2, alone: 3, fulfilErrors: 0 }); }), out.stray ?? out);
-    // the four suites that open fresh contexts at once: each fresh context is given to keepFaces right after it is made,
-    // before its first page; none opens a page on the browser itself (a context keepFaces is not given)
-    const SUITES = ["limit-chip.cjs", "limit-chip-6.cjs", "index-room.cjs", "phone-equities.cjs"];
+    // the suites that open fresh contexts at once or one after another in a loop (the four of CI-4, and key-volume.cjs and
+    // limit-chip-7.cjs, which main added since: the merge of the work branch under CI-4): each fresh context is given to
+    // keepFaces right after it is made, before its first page; none opens a page on the browser itself (a context
+    // keepFaces is not given)
+    const SUITES = ["limit-chip.cjs", "limit-chip-6.cjs", "index-room.cjs", "phone-equities.cjs", "key-volume.cjs", "limit-chip-7.cjs"];
     const seen = SUITES.map((f) => {
       let s = ""; try { s = readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8"); } catch { /* the check says so */ }
       const made = (s.match(/\b(?:b|browser)\.newContext\(/g) ?? []).length, given = (s.match(/\bctx = await (?:b|browser)\.newContext\([^;\n]*\);\s*await keepFaces\(ctx\);/g) ?? []).length;
       return { f, made, given, req: /^const \{ keepFaces \} = require\("\.\/faces\.cjs"\);/m.test(s), pages: (s.match(/\b(?:b|browser)\.newPage\(/g) ?? []).length };
     });
-    ck(`web/e2e/limit-chip.cjs (limit-chip-2 to -5 run it), limit-chip-6.cjs, index-room.cjs and phone-equities.cjs require ./faces.cjs and give every fresh context they make to keepFaces right after it is made (${seen.map((x) => `${x.f} ${x.given} of ${x.made}`).join(", ")}); none opens a page on the browser itself`,
+    ck(`web/e2e/limit-chip.cjs (limit-chip-2 to -5 run it), limit-chip-6.cjs, index-room.cjs, phone-equities.cjs, key-volume.cjs and limit-chip-7.cjs require ./faces.cjs and give every fresh context they make to keepFaces right after it is made (${seen.map((x) => `${x.f} ${x.given} of ${x.made}`).join(", ")}); none opens a page on the browser itself`,
       seen.every((x) => x.req && x.made >= 1 && x.given === x.made && x.pages === 0), seen);
   }
 

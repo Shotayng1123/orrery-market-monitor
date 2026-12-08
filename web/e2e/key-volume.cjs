@@ -21,6 +21,7 @@
 // Run from web/:  node e2e/run.cjs key-volume   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const MOCK = "http://localhost:5179/orrery-market-monitor/", STANDIN = "http://localhost:5181/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2000)}`); };
 const ID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
@@ -57,6 +58,7 @@ const num = (t) => { const m = /^(\d+(?:\.\d+)?)(tn|bn|m|k)?/.exec(String(t ?? "
 
 async function open(b, { now, phone = null, v2 = "1", css = "" } = {}) {
   const ctx = await b.newContext(phone ? { ...devices[phone], deviceScaleFactor: 1 } : { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+  await keepFaces(ctx);
   await ctx.addInitScript(([at, v]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "preview"); localStorage.setItem("om_phone_v2", v); } catch {} }, [now, v2]);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   p.__css = css;
@@ -169,6 +171,7 @@ const card = async (p) => {
   { const old = { symbol: "7203.T", name: "Toyota Motor", exchange: "Tokyo", currency: "JPY", quoteType: "EQUITY", sector: "Consumer Discretionary", industry: "Auto Manufacturers", indices: ["NK225", "TOPIX"], price: 2987, prevClose: 2950, pct: 1.25, asOf: new Date().toISOString(), open: 2960, high: 2995, low: 2955, volume: 18_300_000, mcap: 4.7e13, benchmarks: [{ symbol: "^N225", name: "Nikkei 225", note: null }], perf: [{ h: "1D", from: null, base: 2950, stock: 1.25, bench: [0.4], rel: [0.85] }], range: { hi: 3600, hiDate: "2026-07-01", lo: 2100, loDate: "2026-02-01", fromHi: -17, fromLo: 42, pos: 59 }, vol: { m1: 24, m3: 27, m12: 31 }, beta: [{ beta: 1.12, corr: 0.71, days: 252 }], drawdown: { pct: -22, from: "2026-07-01", to: "2026-10-01" }, turnover: { d20: { shares: 2.2e7, value: 2.2e7 * 2987 }, d60: { shares: 2.0e7, value: 2.0e7 * 2987 } }, shares: { outstanding: 1.55e10, diluted: null, dilutedNote: null, treasury: null, float: null, asOf: null, source: null }, short: null, moves: { eligible: false, rule: "classic", rows: [] }, earningsAt: null, earningsEst: null, val: { pe: null, peGuide: null, pb: null, yield: null, yieldGuide: null, basis: null }, fin: null, finNote: "Statements are not read for this stand-in." };
     for (const dev of ["desk", "iPhone 13"]) {
       const ctx = await b.newContext(dev === "desk" ? { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 } : { ...devices[dev], deviceScaleFactor: 1 });
+      await keepFaces(ctx);
       await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_phone_v2", "1"); } catch {} });
       const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
       await routes(p);
