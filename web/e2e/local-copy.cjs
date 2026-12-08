@@ -16,6 +16,8 @@
 // navigator.standalone and display-mode standalone): there, in the phone layout, whoever is signed in has the page in
 // the Home Screen app's frame (src/lib/scroller.ts, every account's since 30 Nov 2026), whatever the server says of
 // the preview; nobody signed in, a browser's tab and a computer do not.
+// NASDAQ 100's EQUITIES page (IDX-1a-3) is behind a switch of its own: on the built site the account in the preview list
+// is sent from #asset/%5ENDX to it and its INDEX picker offers eight pages; every other account's stays, with seven.
 // Run from web/:  node e2e/run.cjs local-copy   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const fs = require("fs"), path = require("path");
 const { S } = require("./standin.cjs"); const { routes } = require("./harness.cjs");
@@ -183,7 +185,7 @@ const calRows = (p, phone) => p.evaluate((phone) => phone
     // alert's KIOXIA (lib/standin.json); and since slice 9 the local copy's key for the paper book's state (lib/paper.ts)
     const marks = [H120, T110, LONG, JP, ZEW, "om_mock_watch", "Nippon Stand-in Heavy Industries", "σ of 63 daily changes to the last close", "GCG27.CMX", "GCZ26.CMX", "NKDZ26.CME", "om_mock_now", "2027-03-22",
       "Tokyo L/S", "Global long/short on a yen base", "Autos into results", "Short side trimmed ahead", "stand-in failure", "second@mock.local", "om_mock_pf",
-      "Nippon Stand-in", "om_mock_names", "preview@mock.local", "KIOXIA", "om_paper"].filter((s) => js.includes(s));
+      "Nippon Stand-in", "om_mock_names", "preview@mock.local", "KIOXIA", "om_paper", "om_idx", "om_mock_ndx"].filter((s) => js.includes(s));
     ck(`the site as published (a production build) carries none of the stand-in rows (${js.length} characters of script searched)`, js.length > 100000 && marks.length === 0, marks);
     // ---- the paper portfolio: the page's switch, and the preview the server grants an account (slice 9) ----
     // Every build carries the screens as a file of their own, asked for only where the page draws the paper book: the
@@ -232,6 +234,19 @@ const calRows = (p, phone) => p.evaluate((phone) => phone
         const framed = home && !!me;
         ck(`the built site on a ${name}, ${me ? `an account ${who}` : "nobody signed in"}: the Home Screen app's frame is ${framed ? `on (the bar's foot at ${fr.foot} of the window's ${fr.ih}, the page scrolled to ${fr.top} of ${fr.max} in #pscroll, the document at ${fr.winY})` : `off (pframe ${fr.on}, #pscroll ${fr.box ?? "not drawn"}, the bar ${fr.bar ?? "not drawn"})`}`,
           framed ? fr.on && fr.box === "block" && fr.bar === "relative" && fr.foot === fr.ih && fr.top === Math.min(200, fr.max) && fr.winY === 0 && fr.docH <= fr.ih : !fr.on && (fr.box === null || fr.box === "contents") && (fr.bar === null || fr.bar === "fixed"), fr);
+        // NASDAQ 100's EQUITIES page (IDX-1a-3), behind its switch (INDEX_PAGES_FOR_EVERYONE in src/lib/indices.ts, empty):
+        // the preview account's #asset/%5ENDX is sent on to #equities/ndx and its INDEX picker offers eight pages; every
+        // other account's stays on the instrument page and the picker offers main's seven
+        if (me && !home) {
+          // the default page is the Nikkei 225's, whose SHORT INTEREST asks jp_shorts: answered as an empty server answers it
+          await p.route("**/fakeapi?*", (r) => (new URL(r.request().url()).searchParams.get("action") === "jp_shorts" ? r.fulfill(ok({ idx: "NK225", market: [], sectorsAsOf: null, sectors: [], positions: { asOf: null, names: 0, covered: 0, top: [], avgRatio: null, history: [], namesHistory: [] }, margin: [] })) : r.fallback()));
+          await p.evaluate(() => { location.hash = "asset/%5ENDX"; }); await p.waitForTimeout(1200);
+          const a1 = await p.evaluate(() => ({ hash: location.hash, view: document.querySelector("#grid")?.dataset.view ?? null }));
+          await p.evaluate(() => { location.hash = "equities/ndx"; }); await p.waitForTimeout(1200);
+          const e1 = await p.evaluate((phone) => ({ view: document.querySelector("#grid")?.dataset.view ?? null, labels: [...(document.querySelector(phone ? ".mp-head .pick select" : "#grid > .c12 .pick select")?.options ?? [])].map((o) => o.textContent) }), phone);
+          const ix = !!me.paperPreview, seven = ["TOPIX", "NIKKEI 225", "S&P 500", "NASDAQ COMP", "KOSPI", "HANG SENG", "SHANGHAI COMP"];
+          ck(`the built site on a ${name}, an account ${who}: #asset/%5ENDX ${ix ? "is sent on to #equities/ndx" : "stays on the instrument page"} (${a1.hash}); the INDEX picker offers ${e1.labels.length} pages (${e1.labels.join(" · ")})`, (ix ? a1.hash === "#equities/ndx" && a1.view === "equities" : a1.hash === "#asset/%5ENDX" && a1.view === "asset") && e1.view === "equities" && JSON.stringify(e1.labels) === JSON.stringify(ix ? [...seven, "NASDAQ 100"] : seven) && errs.length === 0, { a1, e1, errs });
+        }
         await ctx.close();
       }
     } }

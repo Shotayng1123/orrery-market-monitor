@@ -1,4 +1,6 @@
-import { INDICES } from "../lib/indices";
+import { INDICES, indexPages } from "../lib/indices";
+import { usePreviewAccount } from "../lib/paper";
+import { KeyDataLink, PricedCount } from "../components/IndexLink";
 import { zoomNow } from "../lib/prefs";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Empty, Panel, SrcParts } from "../components/Panel";
@@ -26,6 +28,9 @@ import { useLimitChip, type Lim } from "../lib/limit";
 import { usePhone } from "../lib/phone";
 
 export { INDICES, type IndexId } from "../lib/indices";
+/** The pages the INDEX picker offers here (lib/indices.ts: NASDAQ 100's behind its switch), drawn again when the server's
+ *  word on the preview list arrives; an address of a page not among them opens INDICES[1], as an unknown one does. */
+export function useIndexPages() { usePreviewAccount(); const pages = indexPages(); return { pages, of: (sub: string) => pages.find((i) => i.id === sub) ?? INDICES[1] }; }
 
 export interface StatRow {
   symbol: string; name: string; sector: string | null; weight: number | null; d: string; close: number; prev: number | null;
@@ -343,7 +348,7 @@ function useHeadRoom(): void {
 
 export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: string) => void; tick: number }) {
   useHeadRoom();
-  const ix = INDICES.find((i) => i.id === sub) ?? INDICES[1];
+  const { pages, of: pageOf } = useIndexPages(), ix = pageOf(sub);
   const [period, setPeriod] = useState<ChartPeriod>("12M");
   const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
   const [drawer, setDrawer] = useState<string | null>(null);
@@ -358,7 +363,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const toggle = (
     <div className="chips">
-      <Pick label="Index" value={ix.id} options={INDICES.map((i) => ({ value: i.id, label: i.label }))} onChange={onSub} />
+      <Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={onSub} />
     </div>
   );
   const standIn = ix.statsNote ? <span className="badge proxy" title={ix.statsNote}>STAND-IN</span> : null;
@@ -416,8 +421,10 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   // map; the screener. The one-screen layout places them by `k` (tokens.css), never by number.
   return (
     <>
-      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} /></div>
-      <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<>{ix.symbol}{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
+      {/* the strip: the count after the period controls (IDX-1a-3, the designer's §2.4), only where it costs no height */}
+      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>
+      {/* KEY DATA · EVENTS · NEWS after the symbol (IDX-1a-3, C-1): the index's own instrument page, where it costs no height */}
+      <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
         {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <Empty title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</Empty>}
       </Panel>
       <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={`${support.length} of 4`}>

@@ -21,26 +21,32 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The browser checks (web/e2e: 54 suites) and the logic checks (sim/logic.test.ts). Since 18 Nov 2026 the site is
-  # published only when they pass: until then a publish checked only that the site builds. The limit was 20 minutes
-  # when the checks took three. On 21 Nov 2026 the browser run of 2,052 checks in 34 suites took 14.5 minutes on the
-  # engineer's machine and 13 here, before the installs; the 49 suites of pull request #50 (3,156 checks) took 28.1 there
-  # (1,687 s) and 20.8 here (1,247 s), and with the checks of its final review (3,179) 29.7 there (1,781 s) and, in one
-  # job, 25 min 17 s here of the job's 30 (run 45080955695, 22 Nov 2026, 23:01 to 23:27 UTC). So since the fixes after
-  # that review's check the browser checks run in two parts of about equal time, part 1 (web/e2e/run.cjs --part=1) and
-  # part 2 (--part=2: every suite not in run.cjs's PART_ONE, the built site's among them).
-  # Since slice 8 (23 Nov 2026) each part runs in both letter placements (web/e2e/placement.cjs): `test` and `test-2`
-  # in the browser's own, GitHub's (each letter on whole px), and `test-installed` and `test-2-installed` with
-  # E2E_PLACEMENT=installed, as the engineer's machine starts the browser (fractional widths), so that a layout is
-  # checked here both ways and the engineer's whole run as installed is no longer needed. Four jobs, each with its own
-  # 30 minutes; a publish needs all four. The logic checks run once, in `test`. All four draw in the page's own faces
-  # (IBM Plex Mono, IBM Plex Sans JP, Cormorant Garamond), which the runner takes from fonts.googleapis.com
+  # The browser checks (web/e2e: every suite of web/e2e/run.cjs) and the logic checks (sim/logic.test.ts). Since 18 Nov
+  # 2026 the site is published only when they pass: until then a publish checked only that the site builds. The limit was
+  # 20 minutes when the checks took three. On 21 Nov 2026 the browser run of 2,052 checks in 34 suites took 14.5 minutes
+  # on the engineer's machine and 13 here, before the installs; the 49 suites of pull request #50 (3,156 checks) took
+  # 28.1 there (1,687 s) and 20.8 here (1,247 s), and with the checks of its final review (3,179) 29.7 there (1,781 s)
+  # and, in one job, 25 min 17 s here of the job's 30 (run 45080955695, 22 Nov 2026, 23:01 to 23:27 UTC). So since the
+  # fixes after that review's check the browser checks run in parts, each a job with its own 30 minutes: two parts at
+  # first, and by 1 Dec 2026 part 2's jobs took 25.6 to 30.2 min (runs 46674226602, 46685321328, 46709159864 and
+  # 46714674187; on the last, main's, test-2-installed was stopped at its 30 minutes with 41 of its 42 suites passed,
+  # and the site was not published). Since 8 Dec 2026 three parts, by each suite's slowest time in those runs:
+  # part 1 (web/e2e/run.cjs --part=1: run.cjs's PART_ONE), part 2 (--part=2: its PART_TWO, the built site's suites among
+  # them) and part 3 (--part=3: every suite in neither list, so a suite added later runs there); run.cjs stops before
+  # it starts anything when a suite is in no part or in two, and `node e2e/run.cjs --list` prints each part's suites.
+  # A part that grows towards its 30 minutes is split again; its limit is not raised.
+  # Since slice 8 (23 Nov 2026) each part runs in both letter placements (web/e2e/placement.cjs): `test`, `test-2` and
+  # `test-3` in the browser's own, GitHub's (each letter on whole px), and `test-installed`, `test-2-installed` and
+  # `test-3-installed` with E2E_PLACEMENT=installed, as the engineer's machine starts the browser (fractional widths), so
+  # that a layout is checked here both ways and the engineer's whole run as installed is no longer needed. Six jobs, each
+  # with its own 30 minutes; a publish needs all six. The logic checks run once, in `test`. All six draw in the page's
+  # own faces (IBM Plex Mono, IBM Plex Sans JP, Cormorant Garamond), which the runner takes from fonts.googleapis.com
   # (web/index.html); README.md ("Tests") says how each job is drawn again on the engineer's machine. One suite is
-  # stopped at six minutes (web/e2e/run.cjs) and tried again; the longest, opens, takes about 3.1 on the engineer's
-  # machine. Since slice 10 (23 Nov 2026) each of the four prints, after its run and whether it passed or not, the
-  # widths that portfolio (part 1), letter-placement and header (part 2) measured, at most 80 lines with the job's
-  # placement on the first (web/e2e/widths.cjs; the suites run on stand-in data), to be set beside the same block
-  # from a run on the engineer's machine (README.md, "Tests").
+  # stopped at six minutes (web/e2e/run.cjs) and tried again; the longest here, limit-chip-5, took at most 254 s in the
+  # runs of 1 Dec 2026 above. Since slice 10 (23 Nov 2026) each job prints, after its run and whether it passed or not,
+  # the widths that portfolio (part 1), letter-placement and header (part 2) measured, at most 80 lines with the job's
+  # placement on the first (web/e2e/widths.cjs; the suites run on stand-in data), to be set beside the same block from a
+  # run on the engineer's machine (README.md, "Tests"); part 3 holds none of them, and its two jobs say so in one line.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -107,7 +113,38 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
-  # part 1 and part 2 again, letters placed as on the engineer's machine (web/e2e/placement.cjs); no logic checks here
+  test-3:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: node e2e/run.cjs --part=3
+        working-directory: web
+        env:
+          E2E_PLACEMENT: github
+      # the widths this job's suites measured, in its own log, passed or failed (e2e/widths.cjs); never fails the job
+      - if: always()
+        run: node e2e/widths.cjs
+        working-directory: web
+        continue-on-error: true
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-output-3
+          path: web/e2e/.out
+          include-hidden-files: true
+          retention-days: 7
+
+  # parts 1, 2 and 3 again, letters placed as on the engineer's machine (web/e2e/placement.cjs); no logic checks here
   test-installed:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -170,6 +207,37 @@ jobs:
           include-hidden-files: true
           retention-days: 7
 
+  test-3-installed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - run: npx playwright install --with-deps chromium
+        working-directory: web
+      - run: node e2e/run.cjs --part=3
+        working-directory: web
+        env:
+          E2E_PLACEMENT: installed
+      # the widths this job's suites measured, in its own log, passed or failed (e2e/widths.cjs); never fails the job
+      - if: always()
+        run: node e2e/widths.cjs
+        working-directory: web
+        continue-on-error: true
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-output-3-installed
+          path: web/e2e/.out
+          include-hidden-files: true
+          retention-days: 7
+
   build:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -193,11 +261,11 @@ jobs:
         with:
           path: web/dist
 
-  # the site is published only when the build and all four browser jobs passed (success() of every need): one that
+  # the site is published only when the build and all six browser jobs passed (success() of every need): one that
   # failed, was cancelled or was skipped keeps the published site as it is
   deploy:
     if: github.event_name != 'pull_request' && success()
-    needs: [build, test, test-2, test-installed, test-2-installed]
+    needs: [build, test, test-2, test-3, test-installed, test-2-installed, test-3-installed]
     runs-on: ubuntu-latest
     environment:
       name: github-pages
