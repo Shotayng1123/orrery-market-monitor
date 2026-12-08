@@ -11,12 +11,12 @@
 // sessions of none; AAPL 52.0m with three sessions missing; 9998.T listed 45 sessions ago at 2.4m; 9999.T 12 sessions ago.
 // Each figure and count is worked out by hand beside its case. And a stand-in server of before A7 (5181), with no rule.
 //   [1] a computer, 1440x900: for each case KEY DATA's figure is the ticket's (A's four cases and the now check), its
-//       words say the count, the last counted, after a close the session not counted yet in the ticket's words; Volume
-//       today's per cent and the short interest's days divide by it; the value (60d) over the same sessions; the 20-day
-//       lines' words the old rule's; no tap card on a computer
-//   [2] the phone layout (iPhone 13, iPhone SE) and the classic one on a phone: the same figure; a tap on the label
-//       opens the card with the words, inside the screen; the label's tap target adds no line and moves no row, in this
-//       machine's fonts, in DejaVu Sans and with every letter 0.5 px wider
+//       words say the count, the last counted, after a close the session not counted yet in the ticket's words (under
+//       20 sessions too); Volume today's per cent and the short interest's days divide by it; the value (60d) over the
+//       same sessions; the 20-day lines' words the old rule's; no tap card on a computer
+//   [2] the phone layout (iPhone 13, iPhone SE) and the classic one on a phone: the same figure and Volume today's per
+//       cent of it; a tap on the label opens the card with the words, inside the screen; the label's tap target adds
+//       no line and moves no row, in this machine's fonts, in DejaVu Sans and with every letter 0.5 px wider
 //   [3] a server of before A7 (no rule in its answer): the figure as sent, the old rule's words, nothing broken
 // Run from web/:  node e2e/run.cjs key-volume   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -48,7 +48,10 @@ const CASES = [
   ["AAPL", NY_OPEN, 52e6, "52.0m", "avg daily volume (60d) 52.0m sh · 57 of 60 sessions to 23 Nov 2026 · 3 not in the feed", `Average daily volume of 57 of the exchange's 60 sessions to 23 Nov 2026; 3 not in the feed; ${NONE0}`, "A's case 2: three sessions missing from the feed, left out and counted"],
   ["AAPL", TOKYO_OPEN, 52e6, "52.0m", "avg daily volume (60d) 52.0m sh · 56 of 60 sessions to 23 Nov 2026 · 3 not in the feed · 23 Nov not counted yet (the feed's newest bar)", `Average daily volume of 56 of the exchange's 60 sessions to 23 Nov 2026, the last counted 20 Nov; 23 Nov not counted yet (the feed's newest bar); 3 not in the feed; ${NONE0}`, "cases 2 and 3 together: New York after its close"],
   ["9998.T", TOKYO_OPEN, 2.4e6, "2.4m", "avg daily volume (60d) 2.40m sh · 45 of 60 sessions to 20 Nov 2026 · 15 not in the feed", `Average daily volume of 45 of the exchange's 60 sessions to 20 Nov 2026; 15 not in the feed; ${NONE0}`, "A's case 4: listed 45 sessions ago, the mean of 45 of 60 (the old rule gave none under 60)"],
-  ["9999.T", TOKYO_OPEN, null, "–", "No avg daily volume (60d): fewer than 20 sessions · 12 of 60 sessions to 20 Nov 2026 · 48 not in the feed", "Fewer than 20 sessions: 12 of the exchange's 60 to 20 Nov 2026 are in the feed, so no average", "under 20 sessions: none on either"],
+  ["9999.T", TOKYO_OPEN, null, "–", "No avg daily volume (60d): fewer than 20 sessions · 12 of 60 sessions to 20 Nov 2026 · 48 not in the feed", "Fewer than 20 sessions, so no average: 12 of the exchange's 60 to 20 Nov 2026 counted; 48 not in the feed", "under 20 sessions: none on either"],
+  // after Tokyo's close the window ends on Tue 24, still the feed's newest bar: 11 counted, 24 Nov not counted yet, 48
+  // not in the feed (the C check of A7-W1 and B1: KEY DATA said "11 of the exchange's 60 to 24 Nov 2026 are in the feed")
+  ["9999.T", TOKYO_AFTER, null, "–", "No avg daily volume (60d): fewer than 20 sessions · 11 of 60 sessions to 24 Nov 2026 · 48 not in the feed · 24 Nov not counted yet (the feed's newest bar)", "Fewer than 20 sessions, so no average: 11 of the exchange's 60 to 24 Nov 2026 counted, the last 20 Nov; 24 Nov not counted yet (the feed's newest bar); 48 not in the feed", "under 20 sessions after a close: none on either, the ended session not counted yet"],
 ];
 const num = (t) => { const m = /^(\d+(?:\.\d+)?)(tn|bn|m|k)?/.exec(String(t ?? "").replace(/,/g, "").trim()); return m ? Number(m[1]) * ({ tn: 1e12, bn: 1e9, m: 1e6, k: 1e3 }[m[2]] ?? 1) : null; };
 
@@ -139,14 +142,17 @@ const card = async (p) => {
   const PH = [["iPhone 13", "1"], ["iPhone SE (3rd gen)", "1"], ["iPhone 13", "0"]];
   for (const [phone, v2] of PH) {
     const lay = v2 === "1" ? "the phone layout" : "the classic layout";
-    for (const [sym, now, , keyText, , words, why] of CASES.filter((c) => ["7203.T", "9999.T"].includes(c[0]) || c[0] === "9998.T")) {
+    for (const [sym, now, fig, keyText, , words, why] of CASES.filter((c) => ["7203.T", "9997.T", "9998.T", "9999.T"].includes(c[0]))) {
       const { ctx, p, errs } = await open(b, { now, phone, v2 });
       await go(p, MOCK, `asset/${sym}`, "#st-key"); await p.waitForSelector("#st-key .kcard", { timeout: 3000 }).catch(() => undefined);
-      const rows = await phoneKey(p), vol = rows["Avg daily volume (60d)"];
+      const rows = await phoneKey(p), vol = rows["Avg daily volume (60d)"], today = rows["Volume today"];
       const { c, gone } = await card(p);
       const L = `${phone}, ${lay}, ${sym} at ${now.slice(5, 16)}Z (${why.split(":")[0]})`;
-      ck(`${L}: "${vol?.v}"; a tap on the label opens its card ("${c?.paras?.[0]}"), inside the screen, nothing cut; Esc closes it`,
-        vol?.v === keyText && !!c && c.paras.length === 2 && c.paras[0] === words && c.paras[1] === VALUE && c.inside && c.ox <= 0 && gone && errs.length === 0, { vol, c, gone, errs });
+      // Volume today's per cent (the phone layout's small line, the classic one's figure): of the same figure, within the
+      // figures' rounding; none without one (C's check of A7's M4: 9997.T's 20-day figure, 8.0m, is not its 7.6m)
+      const tt = `${today?.v ?? ""} ${today?.sub ?? ""}`, pct = /(\d+)% of avg \(60d\)/.exec(tt)?.[1], want = fig && num(today?.v) ? (num(today.v) / fig) * 100 : null;
+      ck(`${L}: "${vol?.v}"; a tap on the label opens its card ("${c?.paras?.[0]}"), inside the screen, nothing cut; Esc closes it; Volume today "${tt.trim()}" is a per cent of that figure${want ? ` (${want.toFixed(1)}%)` : ": none without one"}`,
+        vol?.v === keyText && !!c && c.paras.length === 2 && c.paras[0] === words && c.paras[1] === VALUE && c.inside && c.ox <= 0 && gone && (fig ? pct != null && Math.abs(Number(pct) - want) <= 1 : pct == null) && errs.length === 0, { vol, today, c, gone, errs });
       await ctx.close();
     }
     for (const [face, css] of [["this machine's fonts", ""], ["DejaVu Sans", DEJAVU], ["letters 0.5 px wider", WIDER], ["DejaVu Sans, letters 0.5 px wider", DEJAVU + WIDER]]) {

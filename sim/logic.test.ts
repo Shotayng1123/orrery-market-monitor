@@ -7518,9 +7518,12 @@ for (const s of W.steps) {
     }
     {
       // A's case 1: a session with no trade. The ticket counts it 0; the old rule skipped it and reached a day further back
-      const zero = [...w60].slice(10, 13), c = read("TSE", IN, { vol: (d, k) => (zero.includes(d) ? 0 : tiered(w60)(d, k)) }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
-      ck(`A7, case 1: three sessions of the window with no trade (${zero.join(", ")}): KEY DATA counts each 0 as the ticket does, one figure (${k.shares}, ${t?.shares}; ${k.zero ?? "–"} and ${t?.zero} with no volume, ${k.sessions ?? "–"} of ${k.window ?? "–"})`,
-        eq(k.shares, t?.shares) && t?.zero === 3 && k.zero === 3 && k.sessions === 60, { k, t });
+      const zero = [...w60].slice(10, 13), px = (d: string) => 100 + Number(d.slice(8, 10)), c = read("TSE", IN, { vol: (d, k) => (zero.includes(d) ? 0 : tiered(w60)(d, k)), close: px }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      // the value (60d) over the same 60 sessions, a session with no volume counted 0 in it too (the C check of A7's S1:
+      // a value that skipped those sessions passed when only the "now" case read it)
+      const volOf = (d: string) => c.volume[c.timestamp.findIndex((x) => pfCal.ymdIn("Asia/Tokyo", new Date(x * 1000)) === d)] as number, value = [...w60].reduce((a, d) => a + volOf(d) * px(d), 0) / 60;
+      ck(`A7, case 1: three sessions of the window with no trade (${zero.join(", ")}): KEY DATA counts each 0 as the ticket does, one figure (${k.shares}, ${t?.shares}; ${k.zero ?? "–"} and ${t?.zero} with no volume, ${k.sessions ?? "–"} of ${k.window ?? "–"}), and the value (60d) counts them 0 over the same 60 sessions (${k.value}; by hand ${value})`,
+        eq(k.shares, t?.shares) && t?.zero === 3 && k.zero === 3 && k.sessions === 60 && eq(k.value, value), { k, t, value });
     }
     {
       // A's case 2: sessions missing from the feed. The ticket leaves them out and says so; the old rule took the 60 latest bars whatever their dates
@@ -7564,7 +7567,13 @@ for (const s of W.steps) {
         [vw({ ...base, zero: 3, shares: 0.95e6 }).volume, "Average daily volume of the exchange's 60 sessions to 20 Nov 2026; 3 with no volume, each counted 0"],
         [vw({ ...base, sessions: 57, gaps: 3 }).volume, "Average daily volume of 57 of the exchange's 60 sessions to 20 Nov 2026; 3 not in the feed; a session with no volume counts 0"],
         [vw({ ...base, sessions: 45, gaps: 15 }).volume, "Average daily volume of 45 of the exchange's 60 sessions to 20 Nov 2026; 15 not in the feed; a session with no volume counts 0"],
-        [vw({ ...base, state: "short", shares: null, value: null, sessions: 12, gaps: 48 }).volume, "Fewer than 20 sessions: 12 of the exchange's 60 to 20 Nov 2026 are in the feed, so no average"],
+        [vw({ ...base, state: "short", shares: null, value: null, sessions: 12, gaps: 48 }).volume, "Fewer than 20 sessions, so no average: 12 of the exchange's 60 to 20 Nov 2026 counted; 48 not in the feed"],
+        // under 20 after a close (C's fix of A7-W1 and B1): the ended session is in the feed and not counted yet, as the
+        // ticket says it; 11 counted, 48 not in the feed and 24 Nov make the 60. And 19 counted with one pending: 20 in
+        // the feed, still under 20 counted
+        [vw({ ...base, state: "short", shares: null, value: null, session: "2026-11-25", to: "2026-11-24", last: "2026-11-20", sessions: 11, gaps: 48, pending: "2026-11-24" }).volume, "Fewer than 20 sessions, so no average: 11 of the exchange's 60 to 24 Nov 2026 counted, the last 20 Nov; 24 Nov not counted yet (the feed's newest bar); 48 not in the feed"],
+        [vw({ ...base, state: "short", shares: null, value: null, session: "2026-11-25", to: "2026-11-24", last: "2026-11-20", sessions: 19, gaps: 40, pending: "2026-11-24" }).volume, "Fewer than 20 sessions, so no average: 19 of the exchange's 60 to 24 Nov 2026 counted, the last 20 Nov; 24 Nov not counted yet (the feed's newest bar); 40 not in the feed"],
+        [vw({ ...base, state: "short", shares: null, value: null, sessions: 12, gaps: 48, zero: 2 }).volume, "Fewer than 20 sessions, so no average: 12 of the exchange's 60 to 20 Nov 2026 counted; 48 not in the feed; 2 with no volume, each counted 0"],
         [vw({ rule: "x3", state: "calendar", shares: null, value: null }).volume, "Not worked out: the holiday calendar is not held for the exchange's 60 sessions"],
         [vw({ rule: "x3", state: "unread", shares: null, value: null }).volume, "Not worked out: the name's daily bars could not be read"],
         [vw(base).value, "Average daily value traded over the same sessions: each session's volume times its close"],
@@ -7573,8 +7582,23 @@ for (const s of W.steps) {
         [vw(base).d20, "Average daily volume of the 20 most recent days with a trade before the latest bar; a day with no trade is skipped"],
       ].filter(([got, want]) => got !== want);
       const adtvTs = readText(new URL("../web/src/lib/pf/adtv.ts", import.meta.url), "utf8");
-      ck(`A7: KEY DATA's words say the X-3 rule truly: the count of the exchange's 60, the last counted, after a close the session not counted yet in the ticket's own words, the sessions not in the feed and with no volume, under 20 sessions why there is none, the value over the same sessions; with no rule (a server of before A7, a name elsewhere) the old rule's words, as the 20-day lines keep (${said.length} of 12 differ)`,
+      ck(`A7: KEY DATA's words say the X-3 rule truly: the count of the exchange's 60, the last counted, after a close the session not counted yet in the ticket's own words, the sessions not in the feed and with no volume, under 20 sessions why there is none, the value over the same sessions; with no rule (a server of before A7, a name elsewhere) the old rule's words, as the 20-day lines keep (${said.length} of 15 differ)`,
         said.length === 0 && adtvTs.includes("not counted yet (the feed's newest bar)"), said);
+      // the server's own answer through the words, against the ticket's line on the same read (C's fix of A7-W1 and B1):
+      // in session, after a close, at a weekend, for a name of 45, 12 and 19 sessions, the sessions KEY DATA names (those
+      // counted, those not in the feed and the one not counted yet) make the exchange's 60, and the ticket's line names the
+      // same counts and the same session not counted yet
+      const WA = (await import(new URL("../web/src/lib/pf/adtv.ts", import.meta.url).href)) as Record<string, any>, SAT = Date.parse("2026-11-28T03:00:00Z");
+      const named = (w: string) => { const m = /(?:(\d+) of )?the exchange's (\d+)/.exec(w), g = /(\d+) not in the feed/.exec(w), p = /(\d+ [A-Z][a-z]{2}) not counted yet/.exec(w); return m ? { counted: Number(m[1] ?? m[2]), window: Number(m[2]), gaps: g ? Number(g[1]) : 0, pending: p ? p[1] : null } : null; };
+      const runs = ([[IN, 45, "2026-11-25"], [AFTER, 45, "2026-11-26"], [IN, 12, "2026-11-25"], [AFTER, 12, "2026-11-26"], [SAT, 12, "2026-11-30"], [AFTER, 20, "2026-11-26"], [AFTER, 19, "2026-11-26"]] as Array<[number, number, string]>).map(([clock, n, next]) => {
+        const from = (A.sessionsBefore("TSE", next, n, hol) as string[])[0], c = read("TSE", clock, { from }), k = page("TSE", clock, c), t = ticket("TSE", clock, c);
+        const words = vw(k).volume as string, line = t ? (WA.adtvLine({ ...t, source: "x" }) as string) : "", w = named(words);
+        const tl = /(?:(\d+) of )?(\d+) sessions to \d+ [A-Z][a-z]{2} \d{4}(?: · (\d+) not in the feed)?(?: · (\d+ [A-Z][a-z]{2}) not counted yet)?/.exec(line);
+        const ok = !!w && !!tl && w.counted + w.gaps + (w.pending ? 1 : 0) === w.window && w.counted === k.sessions && w.counted === Number(tl[1] ?? tl[2]) && w.gaps === Number(tl[3] ?? 0) && w.pending === (tl[4] ?? null) && (k.state === "short") === /^Fewer than 20 sessions/.test(words) && (k.state === "short") === /fewer than 20 sessions/.test(line);
+        return { at: new Date(clock).toISOString().slice(5, 16), n, state: k.state, words, line, ok };
+      });
+      ck(`A7: the server's answer (keyVolume) in KEY DATA's words names the sessions counted, those not in the feed and the one not counted yet, which make the exchange's 60, as the ticket's line names them, for names of 45, 20, 19 and 12 sessions in session, after a close and at a weekend (${runs.filter((r) => r.ok).length} of ${runs.length}; e.g. "${runs[3].words}")`,
+        runs.every((r) => r.ok) && runs.some((r) => r.state === "short" && /not counted yet/.test(r.words)), runs.filter((r) => !r.ok));
     }
     {
       // where the server works it: stock.ts, from one read (the chart reader's ten years, memoized), the holiday rows the API hands it

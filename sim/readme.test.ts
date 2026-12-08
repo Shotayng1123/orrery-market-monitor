@@ -840,7 +840,8 @@ console.log("\n[BQ] A7 (8 Dec 2026): what README.md says of KEY DATA's average d
 {
   const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), code = (f: string) => readText(new URL(f, import.meta.url), "utf8");
   const stats = code("../supabase/functions/_shared/stockstats.ts"), stock = code("../supabase/functions/_shared/stock.ts"), adtv = code("../supabase/functions/_shared/pf/adtv.ts"), words = code("../web/src/lib/stock.ts"), size = code("../supabase/functions/_shared/pf/size.ts");
-  const row = /\| Average daily volume and value \(60d\), and Volume today's per cent of it and the short interest's days of it \| ([^|]+) \|/.exec(flat)?.[1] ?? "";
+  // (a New York name's days to cover are Yahoo's reported figure, stock.ts: only a Tokyo name's short interest is in days of it)
+  const row = /\| Average daily volume and value \(60d\), and Volume today's per cent of it and a Tokyo name's short interest in days of it \| ([^|]+) \|/.exec(flat)?.[1] ?? "";
   const said = row.startsWith("For a Tokyo or New York name, the order ticket's figure by the ticket's rule (since 2026-12-08: `keyVolume` in `_shared/stockstats.ts`, over the ticket's reader of the same daily bars, `_shared/pfbars.ts`, by `_shared/pf/adtv.ts`): the 60 sessions of the exchange before the session an order sent now first works in, by the holiday calendar.")
     && row.includes("A session with no volume counts 0, one missing from the feed is left out and counted, and the feed's newest bar is not counted yet; 20 to 59 sessions give their mean with the count, and under 20 there is none.")
     && row.includes("The value is over the same sessions, each session's volume times its close.") && row.includes("The row's tooltip says how many of the 60 sessions, to which day and the last counted (on a phone, a tap on the label opens it).")
@@ -853,9 +854,23 @@ console.log("\n[BQ] A7 (8 Dec 2026): what README.md says of KEY DATA's average d
   // the suite the README describes: the cases, both phones and both layouts, the faces, the server of before
   const kv = existsSync(new URL("../web/e2e/key-volume.cjs", import.meta.url)) ? code("../web/e2e/key-volume.cjs") : "", para = flat.slice(flat.indexOf("`key-volume` (A7, 8 Dec 2026"), flat.indexOf("gets the old rule's words.") + 26);
   const suite = para.length > 100 && ['"9997.T", TOKYO_OPEN, 7.6e6', "57 of 60 sessions to 23 Nov 2026", "59 of 60 sessions to 24 Nov 2026", '"9998.T", TOKYO_OPEN, 2.4e6', '"9999.T", TOKYO_OPEN, null', '"asset/BMW.DE"', '["iPhone 13", "1"], ["iPhone SE (3rd gen)", "1"], ["iPhone 13", "0"]', "font-family:\"DejaVu Sans\"!important", "letter-spacing:0.5px!important", 'q.get("action") === "stock"'].every((x) => kv.includes(x))
-    && kv.includes("m.target >= 44") && para.includes("adds no line and moves no row, yet is 44 px tall on the screen, in this machine's fonts, in DejaVu Sans and with every letter 0.5 px wider") && para.includes("(three sessions of none, 7.6m; three missing, \"57 of 60\"; after a close, \"59 of 60\"");
+    && kv.includes("m.target >= 44") && para.includes("adds no line and moves no row, yet is 44 px tall on the screen, in this machine's fonts, in DejaVu Sans and with every letter 0.5 px wider") && para.includes("(three sessions of none, 7.6m; three missing, \"57 of 60\"; after a close, \"59 of 60\"")
+    // (C's check of A7: each claim of the paragraph held to what the suite does; R6, R7 and the under-20 case after a close)
+    && para.includes("and none under 20, in session and after a close, where the ended session is named as not counted yet") && kv.includes('"9999.T", TOKYO_AFTER, null') && kv.includes("24 Nov not counted yet (the feed's newest bar); 48 not in the feed")
+    && para.includes("a name listed elsewhere keeps the old rule and says so") && /"asset\/BMW\.DE"[\s\S]{0,400}vol\.title === OLD && val\?\.title === OLD_VALUE/.test(kv)
+    && para.includes("on an iPhone 13 and an SE in the phone layout, and on an iPhone 13 in the classic one, a tap on the label opens the words and Volume today's per cent is of the same figure")
+    && kv.includes(`.click({ timeout: 4000 })`) && kv.includes("c.paras[0] === words") && kv.includes("% of avg \\(60d\\)/.exec(tt)") && kv.includes('["7203.T", "9997.T", "9998.T", "9999.T"].includes(c[0])');
   ck(`README.md describes \`key-volume\` as the suite has it (${suite})`, suite, { para: para.slice(0, 120) });
   ck(`README.md's row of KEY DATA's average daily volume and value (60d) says the ticket's rule and what the tooltip and the phone's card say (${!!row && said}), as stockstats.ts, stock.ts, pf/adtv.ts and the page's words have it (${held})`, said && held, { row: row.slice(0, 160) });
+  // supabase/README.md's stock-page section: the route reads the holiday rows too (C's check of A7), as api/index.ts,
+  // stockstats.ts keyVolume, sessions.ts and the page's words have it
+  const sflat = code("../supabase/README.md").replace(/\s+/g, " "), api = code("../supabase/functions/api/index.ts"), sess = code("../supabase/functions/_shared/sessions.ts");
+  const sSaid = sflat.includes("Since 8 Dec 2026 (A7) the route also reads Tokyo's and New York's holiday rows from `sessions_cal`, as the order ticket does (`heldHolidays` in `api/index.ts`), for KEY DATA's 60-day volume and value of a Tokyo or New York name (`keyVolume` in `_shared/stockstats.ts`, the ticket's rule; checked in `sim/logic.test.ts` [BQ]).")
+    && sflat.includes("(the sources' rows run through 2027-12-31, `HOLIDAY_SOURCES` in `_shared/sessions.ts`), those two figures are not worked out: the page shows a dash and its words say the holiday calendar is not held.");
+  const sHeld = /case "stock": return json\(req, await stockPage\(q\("symbol"\) \?\? "", \{ holidays: heldHolidays \}\)\);/.test(api) && /async function heldHolidays\(\)[\s\S]{0,400}db\.from\("sessions_cal"\)/.test(api)
+    && [...sess.matchAll(/(TSE|NYSE): \{ publisher: "[^"]+", page: "[^"]+", read: "[^"]+", through: "([0-9-]+)" \}/g)].map((m) => m[2]).join() === "2027-12-31,2027-12-31"
+    && /if \(!session \|\| !days\) return \{ rule: "x3", state: "calendar", shares: null, value: null \};/.test(stats) && words.includes("Not worked out: the holiday calendar is not held for the exchange's 60 sessions");
+  ck(`supabase/README.md says the stock route reads the holiday rows for KEY DATA's 60-day figures and what the page shows without them (${sSaid}), as api/index.ts, sessions.ts, stockstats.ts and the page's words have it (${sHeld})`, sSaid && sHeld);
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
