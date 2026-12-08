@@ -24,14 +24,20 @@
 //   - A phone's chart keeps its room whatever the lines after its stamp (21 Nov 2026): a pair at the weekend, a yield
 //     read in New York's hours, in this machine's fonts and in a wide one, at set moments of the local copy's clock
 //     (e2e/hero.cjs), so that part does not depend on the day or the hour either.
+//   - IDX-1a-3 (1 Dec 2026): #asset/<symbol>/data opens an index's instrument page and is never sent on, KEY DATA ·
+//     EVENTS · NEWS on NIKKEI 225's page opens it and Back returns; NASDAQ 100's EQUITIES page behind its switch: for
+//     everyone else MARKETS' Nasdaq 100 and #asset/%5ENDX open the instrument page as on main and #equities/ndx the
+//     default page with main's seven in the picker; for the preview account (om_idx = "1") its own page, no STAND-IN.
 // Run from web/:  node e2e/run.cjs instrument-pages   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { S } = require("./standin.cjs");
 const { routes } = require("./harness.cjs");
 const { heroRoom, roomOk, roomWords, SAT, FRI, WIDE, EACH_TAG_A_LINE, FLOOR } = require("./hero.cjs");
+const { MAIN_LABELS } = require("./ixroom.cjs");
 const MOCK = "http://localhost:5179/orrery-market-monitor/", STANDIN = "http://localhost:5181/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 1500)}`); };
 const CYAN = "rgb(31, 209, 193)";
+const NDX_VOL_MAIN = "22.7 / 20.9 / 19.9% ann. 3Y pctl 87 / 82 / 70%";
 const PAGES = [
   { hash: "#asset/USDJPY%3DX", name: "USD/JPY", yield: false, ccys: ["USD", "JPY"] },
   { hash: "#asset/%5ETNX", name: "UST 10Y yield", yield: true, ccys: ["USD"] },
@@ -304,6 +310,68 @@ const pc = (t) => /^[+-]?\d[\d,]*\.\d+%$/.test(t) || t === "–";
     }
   }
 
+  // IDX-1a-3 (C/idx-workorder.md §3.3, the designer's §2.5): an index's own instrument page has an address of its own,
+  // #asset/<symbol>/data, which opens it and is never sent on to EQUITIES; NASDAQ 100's EQUITIES page is behind its
+  // switch (INDEX_PAGES_FOR_EVERYONE in src/lib/indices.ts, empty): everyone else's ^NDX opens #asset/%5ENDX as on main,
+  // the INDEX picker offers main's seven pages, #equities/ndx opens the default page; the preview account (here the local
+  // copy's om_idx = "1") gets #equities/ndx. MARKETS' ^NDX row is the local copy's with om_mock_ndx = "1" (as the live
+  // table has it; without the key the stand-in MARKETS keeps the rows the other checks count).
+  const ixPage = async (opts, prefs, on) => { const x = await page(b, opts, prefs); await x.ctx.addInitScript((on) => { try { localStorage.setItem("om_mock_ndx", "1"); localStorage.setItem("om_idx", on ? "1" : "0"); } catch {} }, on); return x; };
+  const pickLabels = (p) => p.evaluate(() => { const s = [...document.querySelectorAll(".pick")].find((x) => /^index$/i.test(x.querySelector(".lbl")?.textContent ?? ""))?.querySelector("select"); return s ? [...s.options].map((o) => o.textContent) : null; });
+  const instr = (p) => p.evaluate(() => ({ hash: location.hash, view: document.querySelector("#grid")?.dataset.view ?? null, title: document.querySelector('.panel[data-k="in-chart"] .phead .t')?.textContent ?? document.querySelector(".mp-doc.asset h1")?.textContent ?? null, vol: [...document.querySelectorAll("#in-key tr")].find((tr) => /^Realised vol/.test(tr.cells[0].textContent))?.cells[1].innerText.replace(/\s+/g, " ").trim() ?? null }));
+  const ixHead = (p) => p.evaluate(() => ({ hash: location.hash, view: document.querySelector("#grid")?.dataset.view ?? null, title: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? document.querySelector(".mp-sec > h2 > span")?.textContent ?? null, standIn: document.querySelectorAll("#grid .badge.proxy").length }));
+  for (const on of [false, true]) {
+    const who = on ? "the preview account (the local copy's om_idx = \"1\")" : "everyone else (the switch off, an account outside the preview list)";
+    console.log(`\n[IDX-1a-3: NASDAQ 100's page and #asset/<symbol>/data, for ${who}]`);
+    for (const [where, opts, prefs] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, { size: "AUTO", compact: false, v: 2 }], ["computer 1440x900 COMPACT", { viewport: { width: 1440, height: 900 } }, { size: "AUTO", compact: true, v: 2 }], ["iPhone 13", { ...devices["iPhone 13"] }, null]]) {
+      const phone = where === "iPhone 13", { ctx, p, errs } = await ixPage(opts, prefs, on);
+      await go(p, MOCK, (phone ? "?phone=new" : "") + "#market", phone ? ".mp-row" : "table.mkt tbody tr.click");
+      let href = null;
+      if (phone) { await p.locator(".mp-row", { hasText: "Nasdaq 100" }).first().click().catch(() => undefined); await p.waitForTimeout(500); await p.locator(".mp-more", { hasText: "Open Nasdaq 100's page" }).first().click({ timeout: 4000 }).catch(() => undefined); }
+      else { const a = p.locator("table.mkt tbody tr.click a.lnk", { hasText: /^Nasdaq 100$/ }).first(); href = await a.getAttribute("href", { timeout: 4000 }).catch(() => null); await a.click({ timeout: 4000 }).catch(() => undefined); }
+      await p.waitForTimeout(1200);
+      if (on) { const h = await ixHead(p), labels = await pickLabels(p);
+        ck(`${where}: MARKETS' Nasdaq 100 ${href ? `(${href}) ` : ""}opens #equities/ndx, NASDAQ 100's own page, with no STAND-IN (${h.hash}, "${h.title}", ${h.standIn} badges); the INDEX picker offers eight pages, NASDAQ 100 last (${labels?.join(" · ")})`, (phone || href === "#equities/ndx") && h.hash === "#equities/ndx" && h.view === "equities" && h.title === "NASDAQ 100" && h.standIn === 0 && JSON.stringify(labels) === JSON.stringify([...MAIN_LABELS, "NASDAQ 100"]), { href, h, labels }); }
+      else { const i = await instr(p);
+        ck(`${where}: MARKETS' Nasdaq 100 ${href ? `(${href}) ` : ""}opens #asset/%5ENDX, its instrument page, as on main ("${i.title}")`, (phone || href === "#asset/%5ENDX") && i.hash === "#asset/%5ENDX" && i.view === "asset" && /^Nasdaq 100$/i.test(i.title ?? ""), { href, i }); }
+      // the address of before: sent on to NASDAQ 100's page where it is shown, and to nothing else; never elsewhere
+      await go(p, MOCK, "#asset/%5ENDX"); await p.waitForTimeout(800);
+      const old = on ? await ixHead(p) : await instr(p);
+      ck(`${where}: #asset/%5ENDX (an old link, a Home Screen app's saved address) ${on ? "is sent on to #equities/ndx" : "opens the instrument page and is never sent on"} (${old.hash}, "${old.title}")`, on ? old.hash === "#equities/ndx" && old.title === "NASDAQ 100" : old.hash === "#asset/%5ENDX" && old.view === "asset" && /^Nasdaq 100$/i.test(old.title ?? ""), old);
+      // the new address opens the instrument page for everyone, and is never sent on
+      await go(p, MOCK, "#asset/%5ENDX/data"); await p.waitForTimeout(800);
+      const nd = await instr(p);
+      ck(`${where}: #asset/%5ENDX/data opens NASDAQ 100's instrument page and stays there (${nd.hash}, "${nd.title}")`, nd.hash === "#asset/%5ENDX/data" && nd.view === "asset" && /^Nasdaq 100$/i.test(nd.title ?? ""), nd);
+      if (!phone && !on) { await go(p, MOCK, "#asset/%5ENDX", "#in-key"); const plain = await instr(p); await go(p, MOCK, "#asset/%5ENDX/data", "#in-key"); const data = await instr(p);
+        // what #asset/%5ENDX showed in main's local copy (df30888), before ^NDX had a row of the stand-in table
+        ck(`${where}: its KEY DATA's realised volatility is the instrument page's own ("${data.vol}" and "${plain.vol}"), and what #asset/%5ENDX showed on main ("${NDX_VOL_MAIN}")`, !!data.vol && data.vol === plain.vol && data.vol === NDX_VOL_MAIN, { data, plain }); }
+      // #equities/ndx: the default page where NASDAQ 100's is not shown, as an unknown id
+      await go(p, MOCK, (phone ? "" : "") + "#equities/ndx"); await p.waitForTimeout(1000);
+      const eq = await ixHead(p), labels = await pickLabels(p);
+      ck(`${where}: #equities/ndx opens ${on ? "NASDAQ 100's page" : "the default page (NIKKEI 225), as an unknown id does"}; the INDEX picker offers ${on ? "eight" : "main's seven"} pages (${labels?.join(" · ")})`, eq.view === "equities" && eq.title === (on ? "NASDAQ 100" : "NIKKEI 225") && JSON.stringify(labels) === JSON.stringify(on ? [...MAIN_LABELS, "NASDAQ 100"] : MAIN_LABELS), { eq, labels });
+      if (on && !phone) { // the INDEX picker shows NASDAQ 100 whole; the weight heads are NASDAQ COMP's (slice 2's words)
+        const pk = await p.evaluate(() => { const v = [...document.querySelectorAll(".pick")].find((x) => /^index$/i.test(x.querySelector(".lbl")?.textContent ?? ""))?.querySelector(".val"); return v ? { text: v.textContent, cut: v.scrollWidth > v.clientWidth + 0.5 } : null; });
+        const heads = async () => p.evaluate(() => [...document.querySelectorAll('.panel[data-k="eq-sectors"] thead th')].map((t) => `${t.textContent}|${t.title}`).join(" "));
+        const nd = await heads(); await p.evaluate(() => { location.hash = "equities/ixic"; }); await p.waitForTimeout(1000); const ix = await heads();
+        ck(`${where}: the picker shows "${pk?.text}" whole; SECTOR PERFORMANCE's heads and their tooltips are NASDAQ COMP's (slice 2's words)`, !!pk && pk.text === "NASDAQ 100" && !pk.cut && nd === ix && nd.length > 0, { pk, nd, ix }); }
+      ck(`${where}: no page errors`, errs.length === 0, errs); await ctx.close();
+    }
+  }
+  // the link itself: panel 01's head on a computer, the index section's head on a phone; it opens the index's instrument
+  // page at #asset/<symbol>/data, and Back returns to the EQUITIES page (B-28's rule, lib/nav.ts)
+  console.log("\n[IDX-1a-3: KEY DATA · EVENTS · NEWS from an EQUITIES page opens the index's instrument page; Back returns]");
+  for (const [where, opts, prefs] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, { size: "AUTO", compact: false, v: 2 }], ["iPhone 14 Pro Max (430)", { ...devices["iPhone 14 Pro Max"] }, null]]) {
+    const phone = !prefs, { ctx, p, errs } = await page(b, opts, prefs);
+    await go(p, MOCK, (phone ? "?phone=new" : "") + "#equities/nk225", phone ? ".mp-note.first" : "#grid .panel[data-k='eq-screener'] table");
+    const sel = phone ? ".mp-sec > h2 .ix-kd:not(.ix-no) a" : '.panel[data-k="eq-index"] .phead .ix-kd:not(.ix-no) a';
+    const a = await p.evaluate((sel) => { const a = document.querySelector(sel); return a ? { href: a.getAttribute("href"), text: a.innerText.replace(/\s+/g, " ").trim(), tip: a.title } : null; }, sel);
+    if (a) await p.locator(sel).first().click(); await p.waitForTimeout(1200);
+    const i = await instr(p);
+    await p.goBack(); await p.waitForTimeout(1200);
+    const back = await ixHead(p);
+    ck(`${where}: NIKKEI 225's head links "${a?.text}" to ${a?.href}${phone ? "" : ` ("${a?.tip}")`}; it opens the Nikkei 225's instrument page there (${i.hash}, "${i.title}"); Back returns to #equities/nk225 (${back.hash})`, !!a && a.href === "#asset/%5EN225/data" && a.text === (phone ? "^N225 · Key data, events, news ›" : "^N225 · KEY DATA · EVENTS · NEWS ↗") && (phone || a.tip === "Open Nikkei 225's own page: key data, events and news") && i.hash === "#asset/%5EN225/data" && i.view === "asset" && /^Nikkei 225$/i.test(i.title ?? "") && back.hash === "#equities/nk225" && back.view === "equities" && back.title === "NIKKEI 225", { a, i, back });
+    ck(`${where}: no page errors`, errs.length === 0, errs); await ctx.close();
+  }
   console.log("\n[a server from before 20 Nov 2026: a stock's answer for every name, and no quote for JGB 10Y]");
   { const old = { symbol: "USDJPY=X", name: "USD/JPY", exchange: "CCY", currency: "JPY", quoteType: "CURRENCY", sector: null, industry: null, indices: [], price: 158.4, prevClose: 158.0, pct: 0.25, asOf: new Date().toISOString(), open: 158.1, high: 158.6, low: 157.9, volume: 0, mcap: null, benchmarks: [], perf: [{ h: "1D", from: null, base: 158, stock: 0.25, bench: [], rel: [] }], range: { hi: 162, hiDate: "2026-07-01", lo: 140, loDate: "2026-02-01", fromHi: -2.2, fromLo: 13.1, pos: 84 }, vol: { m1: 9, m3: 8.9, m12: 7.8 }, beta: [], drawdown: { pct: -11.7, from: "2026-07-01", to: "2026-11-18" }, turnover: { d20: { shares: null, value: null }, d60: { shares: null, value: null } }, shares: { outstanding: null, diluted: null, dilutedNote: null, treasury: null, float: null, asOf: null, source: null }, short: null, moves: { eligible: false, rule: "classic", rows: [] }, earningsAt: null, earningsEst: null, val: { pe: null, peGuide: null, pb: null, yield: null, yieldGuide: null, basis: null }, fin: null, finNote: "Statements are available for equities only." };
     for (const dev of ["desk", "iPhone 13"]) {

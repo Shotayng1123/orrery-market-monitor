@@ -84,6 +84,7 @@ import { MEMBERS_SOURCE, PERSONAL_USE, PERSONAL_USE_READ, PERSONAL_USE_TEXT, POR
 // its own check and not the whole file
 import * as eqWords from "../web/src/lib/labels.ts";
 import { INDICES as EQ_INDICES } from "../web/src/lib/indices.ts";
+import * as eqIdx from "../web/src/lib/indices.ts";
 import * as pl from "../supabase/functions/_shared/rules/pricelimit.ts";
 import * as lr from "../supabase/functions/_shared/rules/limitrow.ts";
 import { readFileSync, readdirSync, statSync as fileStat } from "node:fs";
@@ -6800,6 +6801,46 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck("the route sends `members` beside every field of before, in both of its answers (with statistics, and with none yet): a new field, none renamed or removed",
       /^import \{ membersOf \} from "\.\.\/_shared\/members\.ts";$/m.test(api) && /membersOf\(db, idx\)/.test(route) && /shorts: null, members \};/.test(route) && /shorts, rows, members \};/.test(route)
         && /return \{ idx, asOf: null, live: null, rows: \[\], breadth: null, sectors: \[\], movers: \{ top: \[\], bottom: \[\] \}, shorts: null, members \};/.test(route) && /return \{ idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: \{ top: sorted\.slice\(0, 15\), bottom: sorted\.slice\(-15\)\.reverse\(\) \}, shorts, rows, members \};/.test(route));
+  }
+
+  console.log("\n[I3] IDX-1a-3 (C/idx-workorder.md §3.3): NASDAQ 100's EQUITIES page behind its switch (INDEX_PAGES_FOR_EVERYONE empty: pageHash(\"^NDX\") is main's, the preview account's is the page); #asset/<symbol>/data, the index's instrument page, never sent on; the count's and the link's words (the designer's §2.4 and §2.5)");
+  {
+    // a namespace import: on a tree without the switch each check fails by itself instead of the whole file
+    const X = eqIdx as unknown as Record<string, unknown>;
+    const ph = X.pageHash as (s: string) => string, setPv = X.setIndexPreview as ((f: () => boolean) => void) | undefined, pages = X.indexPages as (() => ReadonlyArray<{ id: string; label: string }>) | undefined;
+    const route = X.assetRoute as ((parts: string[]) => { symbol: string; equities: string | null }) | undefined, dh = X.dataHash as ((s: string) => string) | undefined;
+    const MAIN7 = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"], MAIN_PAGES: Record<string, string> = { "1306.T": "equities/topix", "^N225": "equities/nk225", "^GSPC": "equities/spx", "^IXIC": "equities/ixic", "^KS11": "equities/kospi", "^HSI": "equities/hsi", "000001.SS": "equities/sse", "^SOX": "asset/%5ESOX", "^TWII": "asset/%5ETWII", "NQ=F": "asset/NQ%3DF", "7203.T": "asset/7203.T" };
+    const off = { ndx: ph("^NDX"), main: Object.entries(MAIN_PAGES).every(([s, h]) => ph(s) === h), pages: pages?.().map((i) => i.id) ?? null, old: route?.(["%5ENDX"]) ?? null, n225: route?.(["%5EN225"]) ?? null, data: route?.(["%5ENDX", "data"]) ?? null };
+    ck(`the switch off (INDEX_PAGES_FOR_EVERYONE ${JSON.stringify(X.INDEX_PAGES_FOR_EVERYONE)}), an account outside the preview list: pageHash("^NDX") is main's "${off.ndx}", every other symbol's page as on main; the INDEX picker's pages are main's seven (${off.pages?.join(", ")}); #asset/%5ENDX is never sent on, #asset/%5EN225 is sent on to nk225 as on main`,
+      Array.isArray(X.INDEX_PAGES_FOR_EVERYONE) && (X.INDEX_PAGES_FOR_EVERYONE as unknown[]).length === 0 && off.ndx === "asset/%5ENDX" && off.main && JSON.stringify(off.pages) === JSON.stringify(MAIN7) && off.old?.symbol === "^NDX" && off.old.equities === null && off.n225?.equities === "nk225", off);
+    setPv?.(() => true);
+    const on = { ndx: ph("^NDX"), main: Object.entries(MAIN_PAGES).every(([s, h]) => ph(s) === h), pages: pages?.().map((i) => i.id) ?? null, old: route?.(["%5ENDX"]) ?? null, data: route?.(["%5ENDX", "data"]) ?? null, n225data: route?.(["%5EN225", "data"]) ?? null };
+    setPv?.(() => false);
+    const back = ph("^NDX");
+    ck(`the preview account (the switch's answer "on"): pageHash("^NDX") is "${on.ndx}", one rule for every link; the picker's pages are eight, NASDAQ 100 last (${on.pages?.join(", ")}); #asset/%5ENDX is sent on to ndx; every other page as before; off again, "${back}"`,
+      !!setPv && on.ndx === "equities/ndx" && on.main && JSON.stringify(on.pages) === JSON.stringify([...MAIN7, "ndx"]) && on.old?.equities === "ndx" && back === "asset/%5ENDX", on);
+    ck(`#asset/<symbol>/data opens the instrument page, never sent on, whatever the switch says (^NDX ${JSON.stringify(on.data)}, ^N225 ${JSON.stringify(on.n225data)}); the link's address is dataHash ("${dh?.("^NDX")}", "${dh?.("1306.T")}", "${dh?.("000001.SS")}")`,
+      !!route && !!dh && JSON.stringify(off.data) === JSON.stringify({ symbol: "^NDX", equities: null }) && JSON.stringify(on.data) === JSON.stringify({ symbol: "^NDX", equities: null }) && JSON.stringify(on.n225data) === JSON.stringify({ symbol: "^N225", equities: null })
+        && dh("^NDX") === "asset/%5ENDX/data" && dh("1306.T") === "asset/1306.T/data" && dh("000001.SS") === "asset/000001.SS/data" && JSON.stringify(route(["7203.T"])) === JSON.stringify({ symbol: "7203.T", equities: null }) && JSON.stringify(route(["USDJPY%3DX"])) === JSON.stringify({ symbol: "USDJPY=X", equities: null }), { off: off.data, on: on.data });
+    const ndx = EQ_INDICES.find((i) => i.id === ("ndx" as string)) as { label: string; symbol: string; stats: string; statsNote: string; support: readonly string[] } | undefined;
+    ck(`NASDAQ 100's entry is appended after the seven (INDICES[1] stays the default, nk225): ${JSON.stringify(ndx)}; no STAND-IN (the Nasdaq 100's own list); its drivers NQ=F, ^VXN, ^TNX and ^SOX`,
+      !!ndx && EQ_INDICES[EQ_INDICES.length - 1] === (ndx as unknown) && EQ_INDICES[1].id === "nk225" && EQ_INDICES.slice(0, 7).map((i) => i.id).join() === MAIN7.join() && ndx.label === "NASDAQ 100" && ndx.symbol === "^NDX" && ndx.stats === "NDX" && ndx.statsNote === "" && ndx.support.join() === "NQ=F,^VXN,^TNX,^SOX", ndx);
+    // the words (the designer's §2.4 and §2.5): N is the rows with a price, M the list's own count (`members.n`); without
+    // `members`, no count. index_stats' rows are the statistics job's rows (supabase/functions/_shared/istats.ts
+    // computeIndexStats): a member without five years of daily closes from Yahoo (no series, or fewer than two closes) is
+    // left out of them and its row of before deleted, so an unpriced member is on no line of the page; the tooltip claims
+    // neither dashes nor "not on this page"
+    const W = eqWords as unknown as Record<string, unknown>;
+    const pricedOf = W.pricedOf as ((rows: ReadonlyArray<{ close: number | null }>, members: { n: number } | null | undefined) => { n: number; m: number } | null) | undefined;
+    const line = W.pricedLine as ((idx: string, n: number, m: number) => string) | undefined, tip = W.pricedTip as ((m: number) => string) | undefined, tipOf = W.keyDataTip as ((name: string) => string) | undefined;
+    const rows = (k: number, none = 0) => [...Array.from({ length: k }, () => ({ close: 10 })), ...Array.from({ length: none }, () => ({ close: null }))];
+    const c = pricedOf ? { all: pricedOf(rows(100), { n: 100 }), some: pricedOf(rows(97, 2), { n: 101 }), none: pricedOf(rows(100), null), absent: pricedOf(rows(100), undefined), more: pricedOf(rows(102), { n: 100 }) } : null;
+    ck(`the count: N is the rows with a close or a quote, M the list's count (${JSON.stringify(c)}); without \`members\` none; more rows than the list holds (statistics of a list since changed) none, never "102 of 100"`,
+      !!c && JSON.stringify(c.all) === JSON.stringify({ n: 100, m: 100 }) && JSON.stringify(c.some) === JSON.stringify({ n: 97, m: 101 }) && c.none === null && c.absent === null && c.more === null, c);
+    const words = line && tip && tipOf ? { nk: line("NK225", 224, 225), ndx: line("NDX", 100, 101), topix: line("TOPIX", 1650, 1700), tip: tip(225), link: W.KEY_DATA_LINK, phone: W.KEY_DATA_PHONE, kt: tipOf("Nikkei 225") } : null;
+    ck(`the words: "${words?.nk}", "${words?.ndx}", the tooltip "${words?.tip}"; the link "‹symbol› · ${words?.link}" on a computer ("${words?.kt}"), "‹symbol› · ${words?.phone}" on a phone; no "dashes" and no "not on this page"`,
+      !!words && words.nk === "224 of 225 Nikkei 225 members priced" && words.ndx === "100 of 101 Nasdaq 100 members priced" && words.topix === "1,650 of 1,700 TOPIX members priced" && tip(1700) === "Members with a price from Yahoo Finance, of the list's 1,700" && words.tip === "Members with a price from Yahoo Finance, of the list's 225"
+        && words.link === "KEY DATA · EVENTS · NEWS ↗" && words.phone === "Key data, events, news ›" && words.kt === "Open Nikkei 225's own page: key data, events and news" && !/dash|not on this page/i.test(`${words.tip} ${words.nk}`), words);
   }
 
   console.log("\n[BL] feed-relay's public log in fixed words (ledger I1-F1, 30 Nov 2026): jobs/relay_deno.ts run as the program on a stand-in Deno, clock, fetch and database whose errors carry sentinels, with no network; nothing of an error's own message reaches its output, job_runs keeps each message as live writes it, and every request and every write is byte for byte the same as before");

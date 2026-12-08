@@ -53,6 +53,7 @@ const SUITES = [
   { name: "phone-market", needs: ["mock"] },
   { name: "phone-news-research", needs: ["standin"] },
   { name: "phone-equities", needs: ["mock"] },
+  { name: "index-room", needs: ["mock"] },
   { name: "phone-rates-watchlist-stock", needs: ["mock", "standin"] },
   { name: "stock-page", needs: ["mock", "standin"] },
   { name: "stock-news-links", needs: ["mock", "standin"] },

@@ -15,10 +15,11 @@ import { fmtDate, fmtStamp } from "../lib/time";
 import { DRIVERS, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
-import { CCY, HeatMap, INDICES, JpShortPanel, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
+import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
 import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
+import { KeyDataLink, PricedCount } from "../components/IndexLink";
 
 /** EQUITIES for a phone (preview, lib/phone.ts; Shota, 17 Nov 2026). The same index statistics as the desktop tab,
  *  laid out as cards down one column: the index with its chart, the related markets beside it, breadth, the day's
@@ -143,7 +144,7 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
         {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} widest onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
       </div>
       <div className="mp-picks">{tog(above200, setAbove200, "Above 200D")}{tog(nearHi, setNearHi, "Near 52W high")}{tog(nearLo, setNearLo, "Near 52W low")}</div>
-      <p className="mp-note first">{rows.length} of {s.rows.length} names</p>
+      <p className="mp-note first">{rows.length} of {s.rows.length} names<PricedCount idx={s.idx} rows={s.rows} members={s.members} phone /></p>
       <div className="mp-card">
         {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star limOn={limOn} />) : <Empty title="No names match">Loosen the filters.</Empty>}
       </div>
@@ -153,7 +154,7 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
 }
 
 export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: string) => void; tick: number }) {
-  const ix = INDICES.find((i) => i.id === sub) ?? INDICES[1];
+  const { pages, of: pageOf } = useIndexPages(), ix = pageOf(sub);
   const [period, setPeriod] = useState<ChartPeriod>("12M");
   const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
   const [open, setOpen] = useState<string | null>(null);
@@ -178,13 +179,14 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{s.idx} names · 1D at {fmtStamp(s.live.asOf)}</> : `${s.idx} names · closes of ${fmtDate(s.asOf)}`) : "";
   return (
     <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
-      right={<Pick label="Index" value={ix.id} options={INDICES.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
+      right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
       <div className="mp-picks top">
         <Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} />
         <Pick label={SIGMA_WINDOW} value={sigmaWindow} options={WINDOWS} onChange={setSigmaWindow} title="Rolling window for the mean and σ bands on the daily charts, in trading days: 1M = 21, 12M = 252, 36M = 756" />
         <JumpPick dep={`${ix.id}|${!!s}`} />
       </div>
-      <Section title={ix.label} aux={ix.symbol}>
+      {/* its head links to the index's own instrument page (IDX-1a-3, C-1; D-R16: no row of its own), where it costs no height */}
+      <Section title={ix.label} aux={<KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} phone />}>
         {main ? <InstrumentRow r={main} period={period} tick={tick} open fixed sigmaWindow={sigmaWindow} /> : <Empty title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</Empty>}
       </Section>
       <Section title={DRIVERS} aux={`${support.length} of 4`}>

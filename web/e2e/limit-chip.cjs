@@ -870,7 +870,10 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
           room = r.right - parseFloat(rs.paddingRight) - parseFloat(rs.borderRightWidth) - (order.getBoundingClientRect().right + parseFloat(os.marginRight)) - (parseFloat(rs.columnGap) || 0);
           need = wide + parseFloat(ps.marginLeft) + parseFloat(ps.marginRight);
         }
-        const note = [...document.querySelectorAll(".mp-note.first")].map((e) => e.textContent).find((t) => / names$/.test(t)) ?? null, card = document.querySelector(".mp-note.first + .mp-card");
+        // SCREENER's "‹shown› of ‹N› names", read without IDX-1a-3's count of the list's members priced that the line
+        // carries after it (components/IndexLink.tsx PricedCount, `.ix-cnt`, in the line's text whether drawn or not)
+        const named = (e) => [...e.childNodes].filter((c) => !(c.nodeType === 1 && c.classList.contains("ix-cnt"))).map((c) => c.textContent).join("");
+        const note = [...document.querySelectorAll(".mp-note.first")].map(named).find((t) => / names$/.test(t)) ?? null, card = document.querySelector(".mp-note.first + .mp-card");
         return { pick: !!pk, shown, val: pk?.querySelector(".val")?.textContent ?? null, rowH: r ? r2(r.height) : null, inRow: shown && !!r && q.left >= r.left - 0.5 && q.right <= r.right + 0.5 && q.bottom <= r.bottom + 0.5,
           wide: r2(wide), room: r2(room), slack: room == null ? null : r2(room - need), note, syms: card ? [...card.querySelectorAll(".mp-st")].map((e) => e.textContent.split(" · ")[0]) : [] };
       };
