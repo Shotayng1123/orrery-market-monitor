@@ -6986,8 +6986,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
   {
     // jobs/live_check.ts runs on GitHub (live-check.yml, and deploy-server's last steps) and its log is public. job_runs,
     // source_status and GitHub's answers keep errors' own messages on purpose (an address with Yahoo's crumb, a key, a
-    // database message, a body's start). Here it is run as the program (node with tsx, every part by name, "sundays" and
-    // "token" too) against a stand-in database whose rows carry such messages, each marked by a sentinel ZqNAMEXs: a file
+    // database message, a body's start). Here it is run as the program (node with tsx, every part by name, "sundays", "429s"
+    // and "token" too) against a stand-in database whose rows carry such messages, each marked by a sentinel ZqNAMEXs: a file
     // loaded first answers PostgREST's requests from the rows below, answers every other address with a failure that
     // carries a sentinel (so nothing goes out), refuses every socket, fixes the clock at 30 Nov 2026 21:00 UTC and lets
     // the token part's waits pass at once.
@@ -7153,10 +7153,10 @@ globalThis.fetch = async (input, init) => {
         return { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
       } finally { rmSync(tmpL, { recursive: true, force: true }); }
     };
-    const run = runLive(world, "jobs,relay,sources,market,source,equities,alerts,reasons,edinet,stock,marks,counts,pf,sundays,token");
+    const run = runLive(world, "jobs,relay,sources,market,source,equities,alerts,reasons,edinet,stock,marks,counts,pf,sundays,429s,token");
     if (process.env.LIVE_CHECK_DUMP) writeFileSync(process.env.LIVE_CHECK_DUMP, `${run.out}\n----- stderr\n${run.err}\n----- seen\n${run.seen.join("\n")}\n`);
     const said = `${run.out}\n${run.err}`.split(/\r?\n/), leaks = said.filter((l) => LEAK.test(l));
-    const heads = ["== jobs that ran", "== relay:", "== sources whose", "== the market table", "== the price source", "== EQUITIES", "== alerts of", "== reasons for", "== EDINET DB", "== an instrument's page", "== results dates'", "== the minute job on the last Sunday", "== counts", "== the paper portfolio's store", "== the GitHub token"];
+    const heads = ["== jobs that ran", "== relay:", "== sources whose", "== the market table", "== the price source", "== EQUITIES", "== alerts of", "== reasons for", "== EDINET DB", "== an instrument's page", "== results dates'", "== the minute job on the last Sunday", "== Yahoo's 429 answers in the list jobs' runs", "== counts", "== the paper portfolio's store", "== the GitHub token"];
     const outside = run.seen.filter((l) => l.startsWith("denied ")).map((l) => l.slice(7)), sockets = run.seen.filter((l) => l === "socket").length;
     ck(`the program ran to its end against the stand-in, every part (${heads.filter((h) => run.out.includes(h)).length} of ${heads.length} heads), exit ${run.status}; ${run.seen.filter((l) => /^(GET|HEAD|POST) /.test(l)).length} requests to the stand-in database, ${outside.length} to other addresses (each answered here with a failure: ${[...new Set(outside)].join(", ") || "none"}), ${sockets} sockets opened`,
       run.status === 0 && heads.every((h) => run.out.includes(h)) && sockets === 0 && run.seen.every((l) => /^(GET|HEAD|POST) \/rest\/v1\//.test(l) || /^denied https:\/\/(?:query[12]\.finance|fc)\.yahoo\.com$/.test(l)), { status: run.status, missing: heads.filter((h) => !run.out.includes(h)), err: run.err.slice(0, 400), seen: run.seen.filter((l) => !/^(GET|HEAD|POST) /.test(l)).slice(0, 10) });
@@ -7317,6 +7317,226 @@ globalThis.fetch = async (input, init) => {
       "::warning title=Morning Note token::could not be stored (HTTP 000; the database's answer is not printed: this log is public)"];
     const leakD = said2.filter((o) => LEAK.test(o) || /stand-in-token|already exists|Perhaps|look like|QZ|RETAB|CDEFG|PGRST123/.test(o)), offD = wantD.filter((w, i) => said2[i]?.trim() !== w);
     ck(`LC-F2b: deploy-server's "Morning Note token" prints a refusal's HTTP status and the database's code, never its answer (${said2.length} stand-in answers: ${leakD.length} printed a message, ${offD.length} not as expected)`, runD.includes("monitor_set_github_token") && said2.length === wantD.length && leakD.length === 0 && offD.length === 0, { leaked: leakD.map((o) => o.slice(0, 160)), off: said2.map((o) => o.trim().slice(0, 200)) });
+  }
+
+  console.log("\n[LQ] the live check's part \"429s\" (8 Dec 2026): Yahoo's 429 answers in the list jobs' runs per UTC day, the baseline of index slice 4's load gate (the index pages' work order §6.4): read by job name on the server, in pages, and printed as fixed words, names, UTC dates and numbers only");
+  {
+    // IDX-1a-1 (30 Nov 2026) writes each list job's count of Yahoo's 429 answers into job_runs, in one of two clauses of
+    // supabase/functions/_shared/yahoo.ts: tallyTail (", Yahoo 429s N", the end of the detail) and tallyFailure ("‹what›:
+    // Yahoo answered 429 (N)", a failed run's whole detail). Nothing could read them per weekday: the API reads the latest
+    // runs only and the part "jobs" 48 hours. The part "429s" (jobs/lib/yahoo429.ts) reads them; the strings below are
+    // built by yahoo.ts's own functions.
+    type LQ = { count429?: (job: string, ok: boolean, d: string | null) => number | null; listOf?: (job: string, ok: boolean, d: string | null, lists: readonly string[]) => string | null; jobs429?: (lists: readonly string[]) => string[] };
+    const Q = (await import(new URL("../jobs/lib/yahoo429.ts", import.meta.url).href).catch(() => null)) as LQ | null;
+    const Yt = yahooLib as unknown as { tallyTail: (t: { n429: number }) => string; tallyFailure: (what: string, t: { n429: number }, e: unknown) => Error };
+    const tail = (n: number): string => Yt.tallyTail({ n429: n }), note = (what: string, n: number): string => Yt.tallyFailure(what, { n429: n }, new Error("yahoo quote: HTTP 429")).message;
+    // a failure in a run with no 429: tallyFailure hands back the error, its own message (here an address with a crumb)
+    const rawErr = Yt.tallyFailure("quotes", { n429: 0 }, new Error("error sending request for url (https://query2.finance.yahoo.com/v7/finance/quote?symbols=AAPL&crumb=ZqLQXs)")).message;
+    // (1) the count, only from the two clauses, each in its place; any other row has no count (null), never 0
+    const cases: Array<[string, string, boolean, string | null, number | null]> = [
+      ["computeIndexStats' detail (', 12 removed' and '3 without data' before the count)", "daily:stats", true, `NK225: 225 names, 225 quoted, 1200 breadth days, 3 without data, 12 removed${tail(2)}`, 2],
+      ["refreshQuotes' detail with the symbols beyond the limits", "daily:flow", true, `SP500: 503 of 503 quoted, alerts 2, beyond the computed daily limits (the log has a line each): 7203.T 9984.T${tail(0)}`, 0],
+      ["sectorsJob's detail", "daily:sectors", true, `12 rows checked: 3 sectors, 2 names set; 40 statistics rows synced${tail(1)}`, 1],
+      ["a list with no members, on GitHub", "stats-actions:TOPIX", true, `TOPIX: no constituents loaded${tail(0)}`, 0],
+      ["refreshQuotes' failure note", "daily:flow", false, note("quotes", 3), 3],
+      ["computeIndexStats' failure note, in the relay", "relay:stats:SP500", false, note("spark", 2), 2],
+      ["daily:sectors' failure note", "daily:sectors", false, note("profiles", 4), 4],
+      ["a detail of before IDX-1a-1 (', 12 removed')", "daily:stats", true, "SP500: 503 names, 500 quoted, 1200 breadth days, 3 without data, 12 removed", null],
+      ["misprints dropped (a date's '=3')", "daily:flow", true, "NK225: 225 of 225 quoted; misprints dropped: 7203.T 2026-12-01=3", null],
+      ["symbols with digits", "daily:flow", true, "NK225: 225 of 225 quoted, missing: 7203.T 9984.T", null],
+      ["the count's words not at the end", "daily:stats", true, `SP500: 503 of 503 quoted${tail(5)}, beyond the computed daily limits (the log has a line each): 7203.T`, null],
+      ["a failure note with more after it", "daily:stats", false, `${note("spark", 6)}, missing: 7203.T`, null],
+      ["a failure with its own error (no 429 in the run)", "daily:flow", false, rawErr, null],
+      ["a failure's own message that ends like the count", "daily:stats", false, `connection reset${tail(3)}`, null],
+      ["the note's words on a run that went through", "daily:stats", true, note("spark", 2), null],
+      ["the list jobs' note under daily:sectors", "daily:sectors", false, note("quotes", 9), null],
+      ["daily:sectors' note under a list job", "daily:flow", false, note("profiles", 9), null],
+      ["a run that stood down", "daily:flow", true, "stood down: prices are coming through GitHub (run 12345678901); this job runs there", null],
+      ["no detail", "daily:flow", true, null, null],
+    ];
+    const got = cases.map(([what, job, ok, d, want]) => ({ what, want, got: Q?.count429 ? Q.count429(job, ok, d) : "no count429" })), off = got.filter((g) => g.got !== g.want);
+    ck(`the count is read only from ", Yahoo 429s N" at the end of a run's detail and from a failed run's whole note "‹what›: Yahoo answered 429 (N)" (spark or quotes for a list job, profiles for daily:sectors), on strings made by yahoo.ts's tallyTail and tallyFailure; no other number of a detail is read, and a row with neither has no count, not 0 (${got.length - off.length} of ${got.length} as expected)`, !!Q?.count429 && off.length === 0 && rawErr.includes("crumb="), off);
+    const listCases: Array<[string, boolean, string | null, string | null]> = [
+      ["relay:flow:NK225", true, `NK225: 225 of 225 quoted${tail(0)}`, "NK225"], ["stats-actions:TOPIX", false, note("spark", 2), "TOPIX"], ["mflow-actions:TOPIX", true, `TOPIX: 1650 of 1700 quoted${tail(0)}`, "TOPIX"],
+      ["daily:flow", true, `SP500: 503 of 503 quoted${tail(1)}`, "SP500"], ["daily:stats", true, `KOSPI200: no constituents loaded${tail(0)}`, "KOSPI200"], ["daily:flow", false, note("quotes", 3), null],
+      ["daily:flow", true, "stood down: prices are coming through GitHub (run 1); this job runs there", null], ["daily:sectors", true, `12 rows checked: 3 sectors, 2 names set; 40 statistics rows synced${tail(1)}`, null],
+      ["daily:flow", true, `ZZ99: 1 of 1 quoted${tail(1)}`, null], ["daily:flow", false, `SP500: connection reset${tail(1)}`, null], ["stats-actions:ZZ99", true, `ZZ99: 1 of 1 quoted${tail(1)}`, null],
+    ];
+    const LISTS_Q = [...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))];
+    const lo = listCases.map(([job, ok, d, want]) => ({ job, want, got: Q?.listOf ? Q.listOf(job, ok, d, LISTS_Q) : "no listOf" })), loOff = lo.filter((x) => x.got !== x.want);
+    ck(`a run names its list by its job's name (relay:‹job›:‹list›, ‹job›-actions:‹list›) or, for daily:stats, daily:flow and daily:mflow, by the head of a detail that went through ("SP500: …"); a failed or stood-down daily run, daily:sectors and a name that is not one of the lists name none (${lo.length - loOff.length} of ${lo.length})`, !!Q?.listOf && loOff.length === 0, loOff);
+    // (2) the jobs asked for: exactly the list jobs (live_check.ts's own LIST, read from its source) and daily:sectors,
+    // the jobs that log the runs of every writer of the two clauses
+    const lcSrc = readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8") as string, listTpl = /\bLIST = new RegExp\(`([^`]+)`\)/.exec(lcSrc)?.[1] ?? "";
+    const LISTRE = new RegExp(listTpl.split("${IDX}").join(`(?:${LISTS_Q.join("|")})`));
+    const listJobs = [...["stats", "flow", "mflow"].map((j) => `daily:${j}`), ...["stats", "flow", "mflow"].flatMap((j) => LISTS_Q.map((l) => `relay:${j}:${l}`)), ...["stats", "mflow"].flatMap((j) => LISTS_Q.map((l) => `${j}-actions:${l}`))];
+    const notList = ["daily:sectors", "daily:history", "relay:history", "history-actions", "relay", "tick", "daily:news", "relay:history:SP500", "stats-actions:ZZ99", "relay:stats:", "daily:stats:SP500", "xdaily:stats"];
+    const want429 = [...listJobs, "daily:sectors"].sort(), asked429 = Q?.jobs429 ? [...Q.jobs429(LISTS_Q)].sort() : [];
+    ck(`the jobs asked for are every job live_check.ts's LIST matches (${listJobs.length}: daily:stats|flow|mflow, relay:stats|flow|mflow:‹list›, stats-actions:‹list›, mflow-actions:‹list› for the ${LISTS_Q.length} lists of RELAY_CRON) and daily:sectors, ${want429.length} in all, and no other (${asked429.length} asked)`,
+      listTpl.length > 0 && listJobs.every((j) => LISTRE.test(j)) && notList.every((j) => !LISTRE.test(j)) && JSON.stringify(asked429) === JSON.stringify(want429), { asked: asked429.filter((j) => !want429.includes(j)), missing: want429.filter((j) => !asked429.includes(j)) });
+    // every writer of the clauses, found by its call, and the job names its runs are logged under
+    const tsFiles = (dir: URL): URL[] => (listDir(dir, { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>).flatMap((e) => e.name === "node_modules" ? [] : e.isDirectory() ? tsFiles(new URL(`${e.name}/`, dir)) : e.name.endsWith(".ts") ? [new URL(e.name, dir)] : []);
+    const roots = [new URL("../supabase/functions/", import.meta.url), new URL("../jobs/", import.meta.url)], all = roots.flatMap(tsFiles);
+    const relOf = (u: URL): string => fileURLToPath(u).slice(fileURLToPath(new URL("../", import.meta.url)).length), srcOf = new Map(all.map((u) => [relOf(u), readText(u, "utf8") as string]));
+    const callers = (re: RegExp, but: string[] = []): string[] => [...srcOf].filter(([f, t]) => !but.includes(f) && re.test(t.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n"))).map(([f]) => f).sort();
+    const tallyWriters = callers(/\btally(?:Tail|Failure)\(/, ["supabase/functions/_shared/yahoo.ts", "jobs/lib/yahoo429.ts"]), runners = callers(/\b(?:computeIndexStats|refreshQuotes|computeMoneyFlow)\(/, ["supabase/functions/_shared/istats.ts"]);
+    const daily = srcOf.get("supabase/functions/daily/index.ts") ?? "", deno = srcOf.get("jobs/stats_deno.ts") ?? "", relay = srcOf.get("jobs/relay_deno.ts") ?? "", istats = srcOf.get("supabase/functions/_shared/istats.ts") ?? "";
+    const logged = /case "sectors": detail = await sectorsJob\(/.test(daily) && /case "stats": [^\n]*computeIndexStats\(idx\)/.test(daily) && /case "mflow": [^\n]*computeMoneyFlow\(idx\)/.test(daily) && /case "flow": [^\n]*refreshQuotes\(idx\)/.test(daily) && /logRun\(`daily:\$\{job\}`, true, detail, t0\)/.test(daily) && /logRun\(`daily:\$\{job\}`, false, msg, t0\)/.test(daily)
+      && /let job = `stats-actions:\$\{idx\}`;/.test(deno) && /job = `mflow-actions:\$\{idx\}`;/.test(deno) && /name = `relay:\$\{j\.job\}\$\{j\.idx \? ":" \+ j\.idx : ""\}`/.test(relay) && /j\.job === "history" \? await history\(\) : j\.job === "stats" \? await computeIndexStats\(j\.idx as IndexId\) : await refreshQuotes\(j\.idx as IndexId\)/.test(relay)
+      && /export async function computeMoneyFlow\([^\n]*\): Promise<string> \{ return refreshQuotes\(idx\); \}/.test(istats) && RELAY_CRON.every((c) => c.job === "history" || (!!c.idx && LISTRE.test(`relay:${c.job}:${c.idx}`)));
+    // each name those writers log is asked for: the daily frame's four, the relay's runs of RELAY_CRON and GitHub's two for every list
+    const logs429 = ["daily:stats", "daily:flow", "daily:mflow", "daily:sectors", ...RELAY_CRON.flatMap((c) => (c.job !== "history" && c.idx ? [`relay:${c.job}:${c.idx}`] : [])), ...LISTS_Q.flatMap((l) => [`stats-actions:${l}`, `mflow-actions:${l}`])], unasked = logs429.filter((j) => !asked429.includes(j));
+    ck(`the writers of the two clauses are istats.ts (computeIndexStats, refreshQuotes; computeMoneyFlow is refreshQuotes) and daily/index.ts (sectorsJob), found by their calls (${tallyWriters.join(", ")}); their runs are logged by daily/index.ts as daily:stats|flow|mflow|sectors, jobs/stats_deno.ts as stats-actions:‹list› and mflow-actions:‹list›, jobs/relay_deno.ts as relay:‹job›:‹list› (callers ${runners.join(", ")}), each a job asked for`,
+      JSON.stringify(tallyWriters) === JSON.stringify(["supabase/functions/_shared/istats.ts", "supabase/functions/daily/index.ts"]) && JSON.stringify(runners) === JSON.stringify(["jobs/relay_deno.ts", "jobs/stats_deno.ts", "supabase/functions/daily/index.ts"]) && logged && asked429.length > 0 && unasked.length === 0, { tallyWriters, runners, logged, unasked: unasked.slice(0, 8) });
+    // (3) the part, run as the program on GitHub runs it (live-check.yml, only = 429s), against a stand-in database that
+    // answers as PostgREST does: the filters asked for, the columns asked for, at most 1,000 rows an answer (Supabase's
+    // max-rows); every other address is refused and so is every socket; the clock stands at Tuesday 8 Dec 2026 10:00 UTC
+    const T = Date.parse("2026-12-08T10:00:00Z");
+    let nid = 0;
+    type Row = { id: number; job: string; at: string; ok: boolean; detail: string | null; ms: number };
+    const R = (job: string, at: string, ok: boolean, detail: string | null): Row => ({ id: ++nid, job, at, ok, detail, ms: 1000 });
+    const on = (d: string, hm = "12:00"): string => `${d}T${hm}:00+00:00`;
+    const SECRET = "secret-xyz", MAIL = "owner.lq@example.org";
+    const job_runs: Row[] = [
+      // the minute job's rows of the fifteen days (2,000 of them), whose detail here ends like a count: never asked for
+      ...Array.from({ length: 2000 }, (_, k) => R("tick", new Date(Date.parse("2026-11-24T00:00:00Z") + k * 600e3).toISOString(), true, `12/14 quotes, 840 1m bars, table 85 rows${tail(9)}`)),
+      // other jobs, each ending like a count: never asked for
+      R("daily:news", on("2026-12-02"), true, `40 items${tail(9)}`), R("relay:history", on("2026-12-02"), true, `96 closes for 96 instruments (12 currency pairs at the 17:00 New York close)${tail(9)}`),
+      R("relay", on("2026-12-02"), true, `TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, jobs: flow NK225 done${tail(9)}`), R("daily:history", on("2026-12-03"), false, `quotes: Yahoo answered 429 (9)`),
+      // before the fifteen days: the server leaves it out by its time
+      R("daily:flow", "2026-11-23T23:59:59.999+00:00", true, `NK225: 225 of 225 quoted${tail(9)}`),
+      // 23 Nov 23:00 UTC written in Tokyo's offset: this stand-in compares times as text (a database would not), so it
+      // reaches the part, which leaves it out by its UTC day
+      R("daily:flow", "2026-11-24T08:00:00+09:00", true, `NK225: 225 of 225 quoted${tail(9)}`),
+      // before IDX-1a-1 (30 Nov 2026): runs with no count
+      ...["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"].flatMap((d) => [R("daily:flow", on(d, "01:00"), true, "NK225: 225 of 225 quoted, alerts 2"), R("daily:flow", on(d, "02:00"), true, "NK225: 225 of 225 quoted")]),
+      // Mon 30 Nov
+      R("daily:flow", on("2026-11-30", "01:00"), true, `NK225: 225 of 225 quoted${tail(0)}`), R("daily:flow", on("2026-11-30", "15:00"), true, `SP500: 503 of 503 quoted${tail(1)}`),
+      R("daily:stats", on("2026-11-30", "22:45"), true, "SP500: 503 names, 500 quoted, 1200 breadth days, 3 without data, 12 removed"), R("stats-actions:TOPIX", on("2026-11-30", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(0)}`),
+      // Tue 1 Dec
+      R("daily:flow", on("2026-12-01", "01:00"), true, `NK225: 225 of 225 quoted${tail(2)}`), R("daily:flow", on("2026-12-01", "15:00"), true, `SP500: 503 of 503 quoted, alerts 2, beyond the computed daily limits (the log has a line each): 7203.T 9984.T${tail(0)}`),
+      R("daily:flow", on("2026-12-01", "16:00"), false, note("quotes", 3)), R("daily:stats", on("2026-12-01", "07:15"), true, `NK225: 225 names, 225 quoted, 1200 breadth days, 12 removed${tail(2)}`),
+      R("stats-actions:TOPIX", on("2026-12-01", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(1)}`), R("mflow-actions:TOPIX", on("2026-12-01", "08:30"), false, note("quotes", 4)),
+      // Wed 2 Dec: 2,100 runs of daily:flow, and one more after them with the day's only 429s: read only past the second page
+      ...Array.from({ length: 2100 }, (_, k) => R("daily:flow", new Date(Date.parse("2026-12-02T00:00:00Z") + k * 30e3).toISOString(), true, `TOPIX: 1650 of 1700 quoted${tail(0)}`)),
+      R("daily:flow", on("2026-12-02", "23:00"), true, `TOPIX: 1650 of 1700 quoted${tail(4)}`), R("daily:flow", on("2026-12-02", "23:10"), true, "stood down: prices are coming through GitHub (run 12345678901); this job runs there"),
+      R("daily:stats", on("2026-12-02", "07:15"), false, `${note("spark", 6)}, missing: 7203.T`), R("daily:stats", on("2026-12-02", "07:25"), true, "NK225: 225 of 225 quoted; misprints dropped: 7203.T 2026-12-01=3"),
+      R("stats-actions:TOPIX", on("2026-12-02", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(0)}`),
+      // Thu 3 Dec: the last moment of the UTC day, and a time in Tokyo's offset that is still 3 Dec in UTC
+      R("daily:flow", "2026-12-03T23:59:59.999+00:00", true, `NK225: 225 of 225 quoted${tail(1)}`), R("daily:flow", "2026-12-04T08:30:00+09:00", true, `SP500: 503 of 503 quoted${tail(2)}`),
+      R("daily:stats", on("2026-12-03", "22:45"), true, `SP500: 503 of 503 quoted${tail(5)}, beyond the computed daily limits (the log has a line each): 7203.T`), R("daily:stats", on("2026-12-03", "22:55"), false, `connection reset${tail(3)}`),
+      R("daily:stats", on("2026-12-03", "07:15"), true, note("spark", 2)), R("daily:stats", on("2026-12-03", "07:25"), false, note("spark", 2)),
+      R("stats-actions:TOPIX", on("2026-12-03", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(2)}`), R("relay:flow:NK225", on("2026-12-03", "02:00"), true, `NK225: 225 of 225 quoted${tail(1)}`),
+      // Fri 4 Dec: the first moment of the UTC day; a failure whose message carries an e-mail address
+      R("daily:flow", "2026-12-04T00:00:00+00:00", true, `HSI: 80 of 80 quoted${tail(7)}`), R("daily:flow", on("2026-12-04", "03:00"), false, `could not send to ${MAIL}: mailbox full`),
+      R("daily:stats", on("2026-12-04", "07:00"), true, `KOSPI200: no constituents loaded${tail(0)}`), R("stats-actions:TOPIX", on("2026-12-04", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(0)}`),
+      // Sun 6 Dec: a weekend day with a run
+      R("daily:sectors", on("2026-12-06", "01:10"), true, `12 rows checked: 3 sectors, 2 names set; 40 statistics rows synced${tail(1)}`),
+      // Mon 7 Dec: a detail that holds a word and an address that must not be printed
+      R("daily:flow", on("2026-12-07", "01:00"), true, `NK225: 225 of 225 quoted, beyond the computed daily limits (the log has a line each): ${SECRET} ${MAIL}${tail(1)}`),
+      R("daily:stats", on("2026-12-07", "08:25"), true, `HSI: 80 names, 80 quoted, 1200 breadth days${tail(3)}`), R("daily:sectors", on("2026-12-07", "01:10"), false, note("profiles", 2)),
+      R("daily:sectors", on("2026-12-07", "01:20"), false, note("quotes", 9)), R("stats-actions:TOPIX", on("2026-12-07", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(1)}`),
+      // Tue 8 Dec, today so far
+      R("daily:flow", on("2026-12-08", "09:00"), true, `NK225: 225 of 225 quoted${tail(0)}`),
+    ];
+    const PRE_LQ = String.raw`
+const { readFileSync, appendFileSync } = require("node:fs");
+const W = JSON.parse(readFileSync(process.env.STAND_IN_WORLD, "utf8")), note = (l) => appendFileSync(process.env.STAND_IN_SEEN, l.replace(/\n/g, " ") + "\n");
+const net = require("node:net"), connect = net.Socket.prototype.connect;   // a local pipe (tsx's own, to its parent) is no network
+net.Socket.prototype.connect = function (...a) { const o = Array.isArray(a[0]) ? a[0][0] : a[0]; if (o && typeof o === "object" && typeof o.path === "string") return connect.apply(this, a); note("socket"); throw new Error("the network is denied in this run"); };
+Date.now = () => W.now;
+const test = (row, col, cond) => {
+  const i = cond.indexOf("."), op = cond.slice(0, i), v = cond.slice(i + 1), x = row[col] == null ? null : String(row[col]);
+  if (op === "eq") return x === v;
+  if (op === "in") return v.replace(/^\(|\)$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).includes(x);
+  if (op === "gte") return x != null && x >= v; if (op === "gt") return x != null && x > v;
+  if (op === "lte") return x != null && x <= v; if (op === "lt") return x != null && x < v;
+  return false;
+};
+globalThis.fetch = async (input, init) => {
+  const url = new URL(String(input instanceof Request ? input.url : input)), method = (init && init.method) || (input instanceof Request ? input.method : "GET");
+  if (url.hostname !== "stand-in.invalid") { note("denied " + url.origin); throw new TypeError("denied"); }
+  const table = url.pathname.replace(/^\/rest\/v1\//, "");
+  let rows = (W.tables[table] || []).slice();
+  for (const [k, v] of url.searchParams) { if (["select", "order", "limit", "offset"].includes(k)) continue; rows = rows.filter((r) => test(r, k, v)); }
+  const order = url.searchParams.get("order");
+  if (order) for (const o of order.split(",").reverse()) { const [c, d] = o.split("."); rows.sort((a, b) => (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0) * (d === "desc" ? -1 : 1)); }
+  const off = Number(url.searchParams.get("offset") || 0), lim = Math.min(Number(url.searchParams.get("limit") || 1000), 1000);
+  rows = rows.slice(off, off + lim);
+  const served = {}; for (const r of rows) served[r.job] = (served[r.job] || 0) + 1;
+  note(JSON.stringify({ method, table, query: Object.fromEntries(url.searchParams), served, n: rows.length }));
+  const cols = (url.searchParams.get("select") || "*").split(",");
+  return new Response(JSON.stringify(rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]]))))), { status: 200, headers: { "content-type": "application/json" } });
+};
+`;
+    const liveFileQ = fileURLToPath(new URL("../jobs/live_check.ts", import.meta.url)), tmpQ = mkdtempSync(joinPath(tmpdir(), "orrery-live-429s-"));
+    let runQ: { status: number | null; out: string; err: string; seen: string[] };
+    try {
+      const pre = joinPath(tmpQ, "pre.cjs"), worldFile = joinPath(tmpQ, "world.json"), seenFile = joinPath(tmpQ, "seen");
+      writeFileSync(pre, PRE_LQ); writeFileSync(worldFile, JSON.stringify({ now: T, tables: { job_runs } })); writeFileSync(seenFile, "");
+      const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", STAND_IN_WORLD: worldFile, STAND_IN_SEEN: seenFile, LIVE_CHECK_ONLY: "429s" };
+      const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", liveFileQ], { cwd: dirname(liveFileQ), env, encoding: "utf8", timeout: 120e3 });
+      runQ = { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+    } finally { rmSync(tmpQ, { recursive: true, force: true }); }
+    if (process.env.LIVE_CHECK_DUMP_429S) writeFileSync(process.env.LIVE_CHECK_DUMP_429S, `${runQ.out}\n----- stderr\n${runQ.err}\n----- seen\n${runQ.seen.join("\n")}\n`);
+    const outQ = runQ.out.split("\n"), headQ = "== Yahoo's 429 answers in the list jobs' runs, per UTC day of the last 15 (job_runs; numbers only)";
+    const reqs = runQ.seen.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as { method: string; table: string; query: Record<string, string>; served: Record<string, number>; n: number });
+    const outsideQ = runQ.seen.filter((l) => l.startsWith("denied ")), socketsQ = runQ.seen.filter((l) => l === "socket").length;
+    ck(`the part runs by name ("429s") to its end against the stand-in and prints its head (exit ${runQ.status}; ${reqs.length} requests to the stand-in database, ${outsideQ.length} to other addresses, ${socketsQ} sockets)`, runQ.status === 0 && outQ.includes(headQ) && outsideQ.length === 0 && socketsQ === 0, { err: runQ.err.slice(0, 300), head: outQ.slice(0, 3) });
+    // the filter is the server's: every request names the jobs (no "tick"), the first day and the page; the minute job's rows never come back
+    const inList = (q: Record<string, string>): string[] => (/^in\.\((.*)\)$/.exec(q.job ?? "")?.[1] ?? "").split(",").filter(Boolean).sort();
+    const served = (job: string): number => reqs.reduce((a, r) => a + (r.served[job] ?? 0), 0);
+    ck(`the database is asked for those jobs' rows alone, from 24 Nov 2026 00:00 UTC (fifteen UTC days), in id order: every request to job_runs names the ${want429.length} jobs and no other ("tick" not among them), and none of the minute job's 2,000 rows, nor any other job's, is answered (${reqs.length} requests; tick rows answered: ${served("tick")})`,
+      reqs.length > 0 && reqs.every((r) => r.method === "GET" && r.table === "job_runs" && JSON.stringify(inList(r.query)) === JSON.stringify(want429) && r.query.at === "gte.2026-11-24T00:00:00.000Z" && r.query.order === "id.asc" && r.query.select === "job,at,ok,detail")
+        && served("tick") === 0 && served("daily:news") === 0 && served("relay:history") === 0 && served("relay") === 0 && served("daily:history") === 0, reqs.map((r) => ({ q: { ...r.query, job: `${inList(r.query).length} jobs${inList(r.query).includes("tick") ? " with tick" : ""}` }, n: r.n })));
+    // pages of 1,000 (the stand-in, as Supabase, answers 1,000 rows at most): 2,143 rows, read in four requests (the last one empty)
+    ck(`it reads in pages of 1,000 until a page comes back empty, so a row past the second page is counted (${reqs.map((r) => `${r.query.offset}+${r.n}`).join(", ")}): "2143 runs read", and 2 Dec's 4 429s, which only the third page holds`,
+      JSON.stringify(reqs.map((r) => [r.query.offset, r.query.limit, r.n])) === JSON.stringify([["0", "1000", 1000], ["1000", "1000", 1000], ["2000", "1000", 143], ["2143", "1000", 0]])
+        && outQ.includes("  2143 runs read (4 requests of at most 1000 rows) of the 39 jobs whose runs carry the count, from 2026-11-24 00:00 UTC (15 UTC days, today's so far); 6 of those jobs ran")
+        && outQ.includes("    2026-12-02 Wed: 2102 runs, 2101 with a count, 4 429s in all, 4 at most in one run, 0 failed"), outQ.slice(0, 6));
+    // what it prints, line by line: each job's weekdays (a weekend day only with a run), its last five full weekdays with counts; each list's
+    const FLOW = ["  daily:flow",
+      ...["2026-11-24 Tue", "2026-11-25 Wed", "2026-11-26 Thu", "2026-11-27 Fri"].map((d) => `    ${d}: 2 runs, 0 with a count, 0 failed; no run carries a count, so the 429s of this day are not known`),
+      "    2026-11-30 Mon: 2 runs, 2 with a count, 1 429s in all, 1 at most in one run, 0 failed", "    2026-12-01 Tue: 3 runs, 3 with a count, 5 429s in all, 3 at most in one run, 1 failed",
+      "    2026-12-02 Wed: 2102 runs, 2101 with a count, 4 429s in all, 4 at most in one run, 0 failed", "    2026-12-03 Thu: 2 runs, 2 with a count, 3 429s in all, 2 at most in one run, 0 failed",
+      "    2026-12-04 Fri: 2 runs, 1 with a count, 7 429s in all, 7 at most in one run, 1 failed", "    2026-12-07 Mon: 1 runs, 1 with a count, 1 429s in all, 1 at most in one run, 0 failed",
+      "    2026-12-08 Tue (today, so far): 1 runs, 1 with a count, 0 429s in all, 0 at most in one run, 0 failed",
+      "    the last five full weekdays with counts: 2026-12-01 5, 2026-12-02 4 (1 run without a count), 2026-12-03 3, 2026-12-04 7 (1 run without a count), 2026-12-07 1; the largest 7"];
+    const SECTORS = ["  daily:sectors", ...["2026-11-24 Tue", "2026-11-25 Wed", "2026-11-26 Thu", "2026-11-27 Fri", "2026-11-30 Mon", "2026-12-01 Tue", "2026-12-02 Wed", "2026-12-03 Thu", "2026-12-04 Fri"].map((d) => `    ${d}: no runs`),
+      "    2026-12-06 Sun: 1 runs, 1 with a count, 1 429s in all, 1 at most in one run, 0 failed", "    2026-12-07 Mon: 2 runs, 1 with a count, 2 429s in all, 2 at most in one run, 2 failed",
+      "    2026-12-08 Tue (today, so far): no runs", "    only 1 full weekday with counts: 2026-12-07 2 (1 run without a count); the largest 2"];
+    const STATS = ["  daily:stats", ...["2026-11-24 Tue", "2026-11-25 Wed", "2026-11-26 Thu", "2026-11-27 Fri"].map((d) => `    ${d}: no runs`),
+      "    2026-11-30 Mon: 1 runs, 0 with a count, 0 failed; no run carries a count, so the 429s of this day are not known", "    2026-12-01 Tue: 1 runs, 1 with a count, 2 429s in all, 2 at most in one run, 0 failed",
+      "    2026-12-02 Wed: 2 runs, 0 with a count, 1 failed; no run carries a count, so the 429s of this day are not known", "    2026-12-03 Thu: 4 runs, 1 with a count, 2 429s in all, 2 at most in one run, 2 failed",
+      "    2026-12-04 Fri: 1 runs, 1 with a count, 0 429s in all, 0 at most in one run, 0 failed", "    2026-12-07 Mon: 1 runs, 1 with a count, 3 429s in all, 3 at most in one run, 0 failed",
+      "    2026-12-08 Tue (today, so far): no runs", "    only 4 full weekdays with counts: 2026-12-01 2, 2026-12-03 2 (3 runs without a count), 2026-12-04 0, 2026-12-07 3; the largest 3"];
+    const LISTS_OUT = ["  per list (its runs: by the job's name, or by the head of a run of daily:stats, daily:flow or daily:mflow that went through):",
+      "    HSI: only 2 full weekdays with counts: 2026-12-04 7, 2026-12-07 3; the largest 7", "    KOSPI200: only 1 full weekday with counts: 2026-12-04 0; the largest 0", "    NDX: no run names it in these days",
+      "    NK225: only 4 full weekdays with counts: 2026-11-30 0, 2026-12-01 4, 2026-12-03 2, 2026-12-07 1; the largest 4",
+      "    SP500: only 3 full weekdays with counts: 2026-11-30 1 (1 run without a count), 2026-12-01 0, 2026-12-03 2 (1 run without a count); the largest 2", "    SSE180: no run names it in these days",
+      "    TOPIX: the last five full weekdays with counts: 2026-12-01 5, 2026-12-02 4, 2026-12-03 2, 2026-12-04 0, 2026-12-07 1; the largest 5",
+      "    no list named (every run of daily:sectors; a failed or stood-down run of daily:stats, daily:flow or daily:mflow): only 3 full weekdays with counts: 2026-12-01 3, 2026-12-03 2 (2 runs without a count), 2026-12-07 2 (1 run without a count); the largest 3"];
+    const block = (lines: string[]): boolean => { const i = outQ.indexOf(lines[0]); return i >= 0 && lines.every((l, k) => outQ[i + k] === l); };
+    const blocks = { FLOW, SECTORS, STATS, LISTS_OUT }, offB = Object.entries(blocks).filter(([, b]) => !block(b)).map(([k]) => k);
+    const one = ["  left out: 1 row outside these days or of another job", "    2026-12-01 Tue: 1 runs, 1 with a count, 4 429s in all, 4 at most in one run, 1 failed", "    only 1 full weekday with counts: 2026-12-01 4; the largest 4",
+      "    2026-12-03 Thu: 1 runs, 1 with a count, 1 429s in all, 1 at most in one run, 0 failed", "    only 1 full weekday with counts: 2026-12-03 1; the largest 1",
+      "    the last five full weekdays with counts: 2026-12-01 1, 2026-12-02 0, 2026-12-03 2, 2026-12-04 0, 2026-12-07 1; the largest 2"].filter((l) => !outQ.includes(l));
+    const jobsOrder = outQ.filter((l) => /^ {2}[a-z][a-z-]*:[A-Za-z0-9:]+$/.test(l));
+    ck(`it prints, for each job that ran (as the part "jobs" names them, in order: ${jobsOrder.map((l) => l.trim()).join(", ")}), one line per UTC weekday of the fifteen days and a Saturday or Sunday only with a run (6 Dec, a Sunday, for daily:sectors; no line for 28, 29 Nov or 5 Dec), then its last five full weekdays with counts; then each list's, and those of the runs that name none (${Object.keys(blocks).length - offB.length} of ${Object.keys(blocks).length} blocks line for line, ${6 - one.length} of 6 other lines)`,
+      offB.length === 0 && one.length === 0 && JSON.stringify(jobsOrder.map((l) => l.trim())) === JSON.stringify(["daily:flow", "daily:sectors", "daily:stats", "mflow-actions:TOPIX", "relay:flow:NK225", "stats-actions:TOPIX"]) && !outQ.some((l) => /2026-11-2[89] |2026-12-05 /.test(l)), { offB, one, jobsOrder });
+    // dates by UTC: 23:59:59.999 on 3 Dec, 08:30 in Tokyo on 4 Dec (23:30 UTC on 3 Dec) and 00:00 on 4 Dec; a run with no count is "not known", a count of 0 is 0
+    ck(`a run's day is its UTC day: 23:59:59.999 UTC and 08:30+09:00 on the next day count on 3 Dec, 00:00 UTC on 4 Dec; and a day whose runs carry no count says its 429s are not known (daily:stats on 2 Dec), while one whose counts are 0 says 0 (daily:stats on 4 Dec)`,
+      outQ.includes("    2026-12-03 Thu: 2 runs, 2 with a count, 3 429s in all, 2 at most in one run, 0 failed") && outQ.includes("    2026-12-04 Fri: 2 runs, 1 with a count, 7 429s in all, 7 at most in one run, 1 failed")
+        && outQ.includes("    2026-12-02 Wed: 2 runs, 0 with a count, 1 failed; no run carries a count, so the 429s of this day are not known") && outQ.includes("    2026-12-04 Fri: 1 runs, 1 with a count, 0 429s in all, 0 at most in one run, 0 failed"));
+    // nothing of a detail: no planted word or address, no clause's text, no symbol, nothing on stderr
+    const saidQ = `${runQ.out}\n${runQ.err}`, plantedQ = [SECRET, MAIL, "@example", "mailbox", "crumb", "quoted", "breadth", "removed", "misprints", "7203", "9984", "Yahoo answered", "Yahoo 429s", "stood down", "rows checked", "connection reset", "constituents", "TOOK OVER", "ZqLQXs"].filter((w) => saidQ.includes(w));
+    const shapes = outQ.filter((l) => l !== "" && l !== headQ && !l.startsWith("live check at ") && !/^ {2}\d+ runs read |^ {2}left out: |^ {2}(?:daily|relay|stats-actions|mflow-actions):[A-Za-z0-9:]+$|^ {4}\d{4}-\d\d-\d\d (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?: \(today, so far\))?: (?:no runs|\d+ runs, \d+ with a count, (?:\d+ 429s in all, \d+ at most in one run, \d+ failed|\d+ failed; no run carries a count, so the 429s of this day are not known))$|^ {4}(?:the last five full weekdays with counts|only \d full weekdays? with counts|no full weekday with counts)|^ {2}per list \(|^ {4}(?:[A-Z0-9]{2,12}|no list named \([^)]*\)): /.test(l));
+    ck(`it prints no detail: neither the planted "${SECRET}" nor an e-mail address, nor any clause's words, symbol or message, on stdout or stderr; every line is one of the part's own forms of fixed words, names, dates and numbers (${outQ.length} lines; ${plantedQ.length} planted words printed, ${shapes.length} lines of another form, stderr ${runQ.err.length} characters)`,
+      outQ.includes(headQ) && outQ.length > 80 && plantedQ.length === 0 && shapes.length === 0 && runQ.err === "", { plantedQ, shapes: shapes.slice(0, 8) });
+    // the workflow's input names the part, by name only, and the live check's own list of parts says so
+    const lcwQ = readText(new URL("../.github/workflows/live-check.yml", import.meta.url), "utf8") as string, descQ = /description: "([^"]*)"/.exec(lcwQ)?.[1] ?? "";
+    ck(`live-check.yml's input and its head name the part "429s", asked for by name only, and live_check.ts's list of parts says so (description: "${descQ.slice(0, 80)}…")`,
+      /429s = [^.;]*\(by name only\)/.test(descQ) && /"429s"/.test(lcwQ) && /Three run only when asked for by name: "sundays", "429s" and "token"/.test(lcSrc) && /if \(ONLY\.includes\("429s"\)\) await part\("429s"/.test(lcSrc));
   }
 
   console.log("\n[BP] L-5 (1 Dec 2026): a stock alert at Tokyo's daily price limit: Rakuten Bank's shape at its lower limit says LIMIT DOWN, one notification more at the first print at the limit and none when it leaves and comes back, no σ, index or US alert changed; the switch off as the live site (main 6baee9d) in every notification and every alert's words, measured in a stand-in world");
