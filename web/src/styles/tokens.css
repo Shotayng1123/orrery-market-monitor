@@ -2298,7 +2298,7 @@ table.mvT td.nm.lim1>.wl1.no,.drawer table.secT td.lim1>.wl1.no{visibility:hidde
 .mp-pxv{position:relative}
 .mp-pxv>.mp-lim{position:absolute;right:0;top:calc(100% + 1px);width:0;height:0}
 
-/* IDX-1a-3 (components/IndexLink.tsx): KEY DATA · EVENTS · NEWS after the symbol in an EQUITIES page's index head, and
+/* IDX-1a-3 (components/IndexLink.tsx): KEY DATA · EVENTS · NEWS in place of the plain symbol after the title of an EQUITIES page's index head, and
    "‹N› of ‹M› ‹list› priced" on the strip and in the phone SCREENER's count line, each left out (`ix-no`, live's form:
    the symbol alone, no count) where it would cost its line height or cut a word. The link is a box of its own so that
    a change of its width is seen; on a phone its tap area is 44 px tall and moves nothing, set by its top and its foot

@@ -611,7 +611,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   15.5 min (part 1), 15.3 min (part 2) and 14.4 min (part 3) (before IDX-1a-3's new suite `index-room` joined part 3:
   it took 219 s as installed and 213 s with GitHub's letter placement on the engineer's machine on 8 Dec 2026, beside
   other suites), and a job some 30 s more for its set-up (up to 4.5 min in those runs) and, in `test`, the logic
-  checks (at most 32 s); the three parts are not yet timed on GitHub. A part that grows towards its 30 minutes is
+  checks (at most 32 s). On GitHub the six jobs took 12.4 to 15.6 min in run 47971891645 (PR #90) and 11.9 to
+  16.1 min in run 47974179056 (main, 8 Dec 2026), set-up included. A part that grows towards its 30 minutes is
   split again; its limit is not raised. On the engineer's machine with GitHub's letter placement the two parts of
   23 Nov 2026 took 951 s and 817 s (after the check of fix part 4).
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
