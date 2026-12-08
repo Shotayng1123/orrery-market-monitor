@@ -8353,19 +8353,37 @@ for (const file of ["morning_note.ts", "weekly_strategy.ts"]) {
     // each reader's requests, as sent, in order (the database's and Yahoo's): with the one parameter idx=neq.TWSE taken
     // out of each database request that has it, the list main sends, of the same length, in both worlds. A filter added to
     // a read, a read added or dropped, or a request moved fails here even where the answer does not change
-    const sent = (w: SpSeen) => { const by = new Map<string, string[]>(); let k = "(before the first reader)", cut = 0;
+    const sent = (w: SpSeen) => { const by = new Map<string, string[]>(), carry = new Map<string, number>(); let k = "(before the first reader)", cut = 0;
       for (const r of w.rec) {
         if (r.mark) { k = r.mark; if (!by.has(k)) by.set(k, []); continue; }
         const q = [...(r.q ?? [])], i = r.path!.startsWith("/rest/v1/") ? q.findIndex(([a, b]) => a === "idx" && b === "neq.TWSE") : -1;
-        if (i >= 0) { q.splice(i, 1); cut++; }
+        if (i >= 0) { q.splice(i, 1); cut++; carry.set(k, (carry.get(k) ?? 0) + 1); }
         if (!by.has(k)) by.set(k, []);
         by.get(k)!.push(`${r.method} ${r.path}?${q.map(([a, b]) => `${a}=${b}`).join("&")}`);
       }
-      return { by, cut }; };
+      return { by, cut, carry }; };
     const reqTable = (w: SpSeen) => Object.fromEntries([...sent(w).by].map(([k, xs]) => [k, [xs.length, createHash("sha256").update(xs.join("\n")).digest("hex").slice(0, 16)] as [number, string]]));
     const total = (t: Record<string, [number, string]>) => Object.values(t).reduce((a, [n]) => a + n, 0);
+    // I4a-N2: the requests that carry idx=neq.TWSE, by reader, as this tree sends them. The check below takes that one
+    // parameter out of each request before it holds the request to main's, so on its own it lets pass a filter added to a
+    // read of another file (one of istats.ts or assets.ts, say: the answer does not change) and a filter lost where the
+    // world's answer does not show it. So their number is pinned by reader: one more, one fewer or one moved to another
+    // reader fails, in both worlds (a second one in the same request is left in it and fails the check below). Measured on
+    // 8 Dec 2026 (C/I4a/r3) by running this section on the slice's head merged onto e128591, with this constant empty, and
+    // reading what its failed checks printed; it is this tree's own count (main sends none), so a change to the readers'
+    // filters changes it here too.
+    const NEQ_REQ: Record<string, number> = {
+      "loadUniverse": 1, "search Electronics": 1, "search 2330": 1, "search Toyota": 1, "earnings": 1, "earnings 1": 1, "earnings 60": 1,
+      "watch_list": 1, "asset 2330.TW": 1, "asset 7203.T": 1, "asset AAPL": 1, "asset ASML": 1, "asset 005930.KS": 1, "asset 0700.HK": 1,
+      "asset 600519.SS": 1, "stock 2330.TW": 1, "stock 7203.T": 1, "stock AAPL": 1, "stock ASML": 1, "stock 005930.KS": 1, "stock 0700.HK": 1,
+      "stock 600519.SS": 1, "scan": 1, "scan NY": 1, "tags morning_note.ts": 1, "tags weekly_strategy.ts": 1
+    };
     for (const [name, w] of [["the seven lists", sevenW], ["the seven lists and TWSE's rows", withW]] as Array<[string, SpSeen]>) {
       const t = reqTable(w), off = [...new Set([...Object.keys(MAIN_REQ), ...Object.keys(t)])].filter((k) => JSON.stringify(t[k]) !== JSON.stringify(MAIN_REQ[k]));
+      const carry = Object.fromEntries(sent(w).carry), carried = Object.values(carry).reduce((a, n) => a + n, 0), pinned = Object.values(NEQ_REQ).reduce((a, n) => a + n, 0);
+      const offN = [...new Set([...Object.keys(NEQ_REQ), ...Object.keys(carry)])].filter((k) => carry[k] !== NEQ_REQ[k]);
+      ck(`${name}: ${carried} requests carry idx=neq.TWSE, as pinned (${pinned}, by reader; measured on this tree): a filter added to another read, or one lost, fails here even where no answer changes (I4a-N2; ${offN.length} readers differ${offN.length ? `: ${offN.map((k) => `${k} ${carry[k] ?? 0}, pinned ${NEQ_REQ[k] ?? 0}`).join("; ")}` : ""})`,
+        offN.length === 0 && JSON.stringify(Object.keys(carry)) === JSON.stringify(Object.keys(NEQ_REQ)) && carried === pinned, { measured: carry });
       ck(`${name}: every reader sends main's requests, in main's order, once idx=neq.TWSE is taken out (${total(t)} requests, main's ${total(MAIN_REQ)}; ${Object.keys(t).length} readers, main's ${Object.keys(MAIN_REQ).length}; ${sent(w).cut} carried idx=neq.TWSE; ${off.length} readers differ${off.length ? `: ${off.map((k) => `${k} ${JSON.stringify(t[k] ?? null)}, main's ${JSON.stringify(MAIN_REQ[k] ?? null)}`).join("; ")}` : ""})`,
         off.length === 0 && JSON.stringify(Object.keys(t)) === JSON.stringify(Object.keys(MAIN_REQ)), { measured: t, sent: Object.fromEntries(off.map((k) => [k, sent(w).by.get(k) ?? []])) });
     }
