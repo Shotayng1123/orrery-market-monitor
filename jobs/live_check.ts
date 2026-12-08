@@ -16,6 +16,7 @@ import { db } from "./lib/db.js";
 import { spark } from "./lib/yahoo.js";
 import { pfWalls } from "./lib/pfwalls.js";
 import { countShapes, MARKS_SINCE, marksLine } from "./lib/marks.js";
+import { jobs429, lines429, PAGE_429, PAGES_429, since429, type Run429 } from "./lib/yahoo429.js";
 import { RELAY_CRON, RELAY_JOBS } from "../supabase/functions/_shared/relay.ts";
 import { quotes } from "../supabase/functions/_shared/yahoo.ts";
 import { feedFor, headlineQuery, instrumentPage, INSTRUMENT_COLS, tableRow } from "../supabase/functions/_shared/pagefeed.ts";
@@ -63,7 +64,7 @@ const named = (s: string | null | undefined): string => (s && s.length <= 48 && 
 // notes follow the pull's message (tick/index.ts l.48) and are read as after any message.
 const N = "\\d+(?:\\.\\d+)?", FR = `${N}/${N}`, SYM = "[A-Z0-9^][A-Z0-9^=.\\-]{0,11}", RUN = "(?:\\d{1,20}|local-\\d{1,16}|\\?)";
 const C6 = "\\d{1,6}(?![\\d.])", FR6 = `${C6}/${C6}`;   // a count after a message: whole, six digits at most
-const IDX = `(?:${[...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))].join("|")})`;   // the lists the jobs name
+const LISTS = [...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))], IDX = `(?:${LISTS.join("|")})`;   // the lists the jobs name
 const ISO = "(?:\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d(?::\\d\\d(?:\\.\\d{1,3})?)?Z|\\?)", JOB = `(?:stats|flow|mflow|history)(?: ${IDX})?`, BEHIND = `${FR6} answered(?:, ${C6} min behind)?`;
 const READ = `(?:no report|${FR6} answered(?:, ${C6} min behind|, no market open long enough to expect a price)?)(?: \\(an old report\\))?`, SYMS = `${SYM}(?: ${SYM})*`;
 // the jobs that write the heads (see above): the relay; the minute job; either; the relay's jobs stood down under "daily:";
@@ -127,7 +128,8 @@ const plain = (detail: string | null | undefined, job: string, ok: boolean, wher
 };
 // a table or a column that a database from before some change does not have is said, not thrown
 // LIVE_CHECK_ONLY (the workflow's "only" input): a comma-separated choice of parts, by the first word of each title
-// below (jobs, relay, sources, market, source, equities, alerts, reasons, edinet, stock, marks, counts, pf); empty for all of them
+// below (jobs, relay, sources, market, source, equities, alerts, reasons, edinet, stock, marks, counts, pf); empty for all of them.
+// Three run only when asked for by name: "sundays", "429s" and "token" (and "keys", the workflow's own step: jobs/live_keys.ts)
 const ONLY = (process.env.LIVE_CHECK_ONLY ?? "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
 async function part(key: string, title: string, f: () => Promise<void>): Promise<void> { if (ONLY.length && !ONLY.includes(key)) return; head(title); try { await f(); } catch (e) { console.log(`  could not be read (${told(e)}; ${HIDDEN})`); } }
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => { if (r.error) throw Object.assign(new Error("a read failed"), { code: r.error.code }); return r.data as T; };
@@ -370,6 +372,24 @@ async function main(): Promise<void> {
       console.log(`  Sunday ${new Date(s).toISOString().slice(0, 10)}: ${rows.length} runs of the minute job`);
       for (const r of rows) console.log(`    ${r.at.slice(11, 16)} ${r.ok ? "" : "FAILED "}${plain(r.detail, "tick", r.ok).replace(/, table \d+ rows/, "")}`);
     }
+  });
+
+  // Yahoo's 429 answers in the list jobs' runs, per UTC day of the last fifteen (IDX-1a-1's counts; jobs/lib/yahoo429.ts):
+  // the baseline that index slice 4's load gate asks for (the index pages' work order §6.4), per job and per list. The
+  // database is asked for the rows of those jobs alone (job_runs keeps 30 days, the minute job's 1,440 a day among them),
+  // in pages of 1,000. Fixed words, the jobs' and lists' names, UTC dates and numbers only: no detail is printed. Asked
+  // for by name: "429s" (a gate's look, of about a hundred lines, kept out of the run of every part).
+  if (ONLY.includes("429s")) await part("429s", "Yahoo's 429 answers in the list jobs' runs, per UTC day of the last 15 (job_runs; numbers only)", async () => {
+    const asked = jobs429(LISTS), from = new Date(since429(now)).toISOString(), rows: Run429[] = [];
+    let pages = 0, cut = false;
+    // asked again until a page comes back empty (a server may give fewer rows a page than asked), twenty pages at most
+    for (let at = 0; ; ) {
+      const page = must(await sb.from("job_runs").select("job,at,ok,detail").in("job", asked).gte("at", from).order("id", { ascending: true }).range(at, at + PAGE_429 - 1)) as Run429[];
+      pages++; rows.push(...page); at += page.length;
+      if (!page.length) break;
+      if (pages === PAGES_429) { cut = true; break; }
+    }
+    for (const l of lines429(rows, { now, lists: LISTS, asked, named, pages, cut })) console.log(l);
   });
 
   await part("counts", "counts (numbers only)", async () => {

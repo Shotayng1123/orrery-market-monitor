@@ -1090,6 +1090,20 @@ with "message not printed: this log is public". The walls' look (part `pf`) prin
 cannot be made, as before. `sim/logic.test.ts` [IX], [BL] and [BO] and
 `sim/readme.test.ts` hold these sentences.
 
+**The live check's part `429s`** (asked for by name only: Actions › live-check with `only` = `429s`). It reads these
+counts back for the load gate of the index pages' slice 4, which waits for five weekdays of them. It asks the database
+for the runs of the list jobs and `daily:sectors` alone (never the minute job's), over the last 15 UTC days with today's
+so far, in pages of 1,000 rows. For each job it prints one line per UTC weekday, and a Saturday or Sunday only when a
+run happened on it: the runs, how many carry a count, the sum of the 429s, the most in one run and the failed runs.
+Then, for each job and each list, it prints the daily sums of the last five full weekdays with counts and the largest
+of them. It reads a count only from the two clauses above: the end of a run's detail, and a failed run's whole note. A
+run with neither has no count, and that is never read as 0: a run from before 30 Nov 2026, one that stood down, or a
+failure with its own error. A weekday whose runs carry no count says its 429s are not known. A run names its list by
+its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the start of a detail that went through
+("SP500: …"). A failed or stood-down run of those three, and every run of `daily:sectors`, names none: their 429s are
+summed under "no list named". The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a
+detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.
+
 ### When a closed market opens (since 2026-11-21)
 
 Wherever the Monitor says CLOSED it says when that market next opens, in SGT: "opens 22:30 SGT" when that is today
