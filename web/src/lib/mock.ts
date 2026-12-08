@@ -658,7 +658,7 @@ export function mockAction(action: string, params: Record<string, string | numbe
     case "stock": {
       const sym = String(params?.symbol ?? "7203.T");
       if (isInstrumentSymbol(sym)) return instrumentAnswer(sym);   // a currency, a yield, a commodity, a future or an index (I-4)
-      const pts = limSeries(sym, "12M", dailySeries(sym, 300)), st = mockStock(sym, pts[pts.length - 1].v, pts);   // the price the mock chart ends at, and its days for the marks
+      const pts = limSeries(sym, "12M", dailySeries(sym, 300)), st = mockStock(sym, pts[pts.length - 1].v, pts, mockHolidays(Date.parse("2026-01-03T00:00:00Z")));   // the price the mock chart ends at, and its days for the marks
       // with the clock set (om_mock_now), its quote's time by its exchange's hours: its last close while that is shut
       const pr = clockSet() ? printAt(stockMarket(sym), Date.now()) : null;
       return withLimit(sym, { ...st, ...(pr ? { asOf: pr.lastAt } : {}), feed: stockFeed(sym) });

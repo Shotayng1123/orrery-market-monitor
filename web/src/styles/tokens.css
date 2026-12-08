@@ -2246,6 +2246,15 @@ table.mp-t.kv td small.ks{width:0;min-width:100%}
 }
 .klim:focus{outline:none}
 .klim:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+/* KEY DATA's avg daily volume (60d) on a phone's screen (A7, components/KeyCard.tsx): its label takes the tap that opens
+   its card, in place: an inline span of the same text, so no line is added, no row grows and nothing moves for it. Its
+   target is a finger tall all the same (44 px on the screen; the classic layout zooms the page by --z): a box of no
+   layout around the label, where .klim makes its row 44 px tall */
+.kcard{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.kcard::after{content:"";position:absolute;z-index:1;left:-6px;right:-6px;top:calc(50% - 22px / var(--z,1));height:calc(44px / var(--z,1))}
+#st-key td:has(>.kcard){z-index:2}   /* the classic layout's label cells stick (z-index 1, each its own layer): its box over the next row's */
+.kcard:focus{outline:none}
+.kcard:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
 /* WATCHLIST's chip (slice L-3c; components/LimitChip.tsx RowLimit): laid over its row, outside the table's and the line's
    layout, so that no row is taller and no figure or column moves for it (the page verifier's R-2 of L-3); shown only
    where it fits (data-lim-fit="yes"): unshown, it is still drawn, for the measure, and nothing of it is read or taken.
