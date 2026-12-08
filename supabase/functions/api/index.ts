@@ -8,7 +8,7 @@ import { corsHeaders, json, timingSafeEqual } from "../_shared/http.ts";
 import { computeTable } from "../_shared/table.ts";
 import { CURVE_LABELS } from "../_shared/curves.ts";
 import { historyDays, homeIndex, limitFactsFor, quoteFor, RANGES, relativeLine, statementsFor, tseHolidays, yahooSeries } from "../_shared/assets.ts";
-import { closePrint, LIMIT_COLS, LIMIT_LISTS, limOf, pagePrint, quotePrint, rowLimitState, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
+import { closePrint, LIMIT_COLS, LIMIT_LISTS, limOf, pagePrint, quotePrint, rowLimitState, ticketPrint, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
 import { fetchText } from "../_shared/http.ts";
 import { CCY, loadUniverse } from "../_shared/newsalerts.ts";
 import { quotes } from "../_shared/yahoo.ts";
@@ -25,7 +25,7 @@ import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
-import type { TicketQuote } from "../_shared/pf/size.ts";
+import type { PrintLim, TicketQuote } from "../_shared/pf/size.ts";
 
 
 Deno.serve(async (req) => {
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     if (isPfAction(action)) {
       const open = paperOpen(PAPER_ON_SERVER, previewList(Deno.env.get("PF_PREVIEW_EMAILS")), account.email);
       const body = open && req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
-      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars, sessions: paperSessions }, action, account.email, req.method, q, body);
+      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars, sessions: paperSessions, limit: ticketLimit }, action, account.email, req.method, q, body);
       return json(req, r.body, r.status);
     }
     switch (action) {
@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
       case "breadth_history": return json(req, await breadthHistory(q("idx") ?? "SP500", Math.min(1200, Number(q("days") ?? 400))));
       case "jp_shorts": return json(req, await jpShorts(q("idx") ?? "NK225"));
       case "asset": return json(req, await asset(q("symbol") ?? "", q("range") ?? "12M", q("lite") === "1"));
-      case "stock": return json(req, await stockPage(q("symbol") ?? ""));
+      case "stock": return json(req, await stockPage(q("symbol") ?? "", { holidays: heldHolidays }));
       case "search": return json(req, await search(q("q") ?? ""));
       case "alerts": {
         // newest first by the time shown on the page: when the alert was first raised (`upd` moves whenever a move is re-measured)
@@ -179,18 +179,25 @@ Deno.serve(async (req) => {
  *  USD/JPY close at 17:00 New York, for a yen book's dollar equivalent. The overnight rates (EFFR, TONA) are not
  *  stored yet: they come with the daily NAV (P-3), and until then the form says the cash rate is not read. */
 async function paperFacts(): Promise<PfFacts> {
-  // (150 days back since P-2.4a: a name's average daily volume counts the 60 sessions before a session, some 90 days)
-  const since = new Date(Date.now() - 150 * 86400e3).toISOString().slice(0, 10);
-  const [{ data: cal, error: calError }, { data: fx }] = await Promise.all([
-    db.from("sessions_cal").select("market,d").in("market", ["TSE", "NYSE"]).gte("d", since),
+  const [holidays, { data: fx }] = await Promise.all([
+    heldHolidays(),
     db.from("prices_daily").select("d,close").eq("symbol", "USDJPY=X").order("d", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays };
+}
+/** Tokyo's and New York's holiday rows as the paper book reads them: its ticket's average daily volume, and since A7
+ *  (8 Dec 2026) the stock page's KEY DATA, which works the same figure by the same rule (_shared/stockstats.ts
+ *  keyVolume), so both read the same rows. */
+async function heldHolidays(): Promise<PfFacts["holidays"]> {
+  // (150 days back since P-2.4a: a name's average daily volume counts the 60 sessions before a session, some 90 days)
+  const since = new Date(Date.now() - 150 * 86400e3).toISOString().slice(0, 10);
+  const { data: cal, error: calError } = await db.from("sessions_cal").select("market,d").in("market", ["TSE", "NYSE"]).gte("d", since);
   const days = (m: string) => ((cal ?? []) as Array<{ market: string; d: string }>).filter((r) => r.market === m).map((r) => r.d);
   // how far the holiday rows reach (the sources' own "through"): a change dated past it, or with no rows read, is
   // refused, never dated as if no market were shut (EN-15)
   const through = calError ? null : [HOLIDAY_SOURCES.TSE?.through, HOLIDAY_SOURCES.NYSE?.through].filter((x): x is string => !!x).sort()[0] ?? null;
   // and New York's early closes as the session table holds them, for how old a ticket's print may be (P-2.1)
-  return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays: { TSE: days("TSE"), NYSE: days("NYSE"), through, since: since < HOLIDAYS_FROM ? HOLIDAYS_FROM : since, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } } };
+  return { TSE: days("TSE"), NYSE: days("NYSE"), through, since: since < HOLIDAYS_FROM ? HOLIDAYS_FROM : since, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } };
 }
 /** The first day `sessions_cal` holds Tokyo's and New York's holidays for (2026 and 2027: _shared/sessions.ts). */
 const HOLIDAYS_FROM = "2026-01-01";
@@ -208,8 +215,19 @@ async function ticketQuotes(symbols: string[]): Promise<Record<string, TicketQuo
   const got = await quotes(symbols);
   return Object.fromEntries(symbols.map((s) => {
     const r = got[s];
-    return [s, r ? { symbol: s, name: r.name, price: r.price, at: r.time != null ? new Date(r.time * 1000).toISOString() : null, currency: r.currency, exchange: r.exchange, quoteType: r.quoteType, source: "Yahoo Finance, unofficial" } : null];
+    return [s, r ? { symbol: s, name: r.name, price: r.price, at: r.time != null ? new Date(r.time * 1000).toISOString() : null, currency: r.currency, exchange: r.exchange, quoteType: r.quoteType, source: "Yahoo Finance, unofficial", high: r.high, low: r.low, prevClose: r.prevClose } : null];
   }));
+}
+/** The ticket's print at its daily limit (L-6): the stock page's rule (the asset route's, below) for the ticket's own
+ *  quote, on the row the lists read and the TSE's holidays; a name not placed in the Nikkei 225 or TOPIX, a database
+ *  from before the chip's columns, or a read that fails gives none, and the ticket then shows the print as before. */
+async function ticketLimit(symbol: string, q: TicketQuote): Promise<PrintLim | null> {
+  try {
+    const [lf, { data: con }] = await Promise.all([limitFactsFor(symbol), db.from("constituents").select("idx").eq("symbol", symbol).limit(5)]);
+    if (!lf) return null;
+    const placed = new Set((con ?? []).some((c: { idx: string }) => LIMIT_LISTS.includes(c.idx)) ? [symbol] : []);
+    return limOf(rowLimitState(lf.stat, symbol, ticketPrint(q), { members: placed, holidays: lf.holidays, now: new Date() }));
+  } catch { return null; }
 }
 
 // ---------- sign-in ----------
