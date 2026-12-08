@@ -130,7 +130,7 @@ export async function stockPage(symbol: string) {
   const q = first.stock;
   const benchmarks = benchmarksFor(symbol), jp = /\.T$/.test(symbol), equity = q.quoteType === "EQUITY";
   const [{ data: con }, own, benches, fin, ks, feed, lf] = await Promise.all([
-    db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).limit(5),
+    db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5),   // TWSE's list on no screen until IDX-10 (IDX-4a-1)
     soft(dailyBars(symbol), [] as Bar[], "price history"),
     Promise.all(benchmarks.map((b) => soft(dailyBars(b.symbol), [] as Bar[], `${b.name} history`))),
     equity ? finFor(symbol, q.currency, jp ? edinetStatements : undefined, q.earningsAt) : Promise.resolve({ fin: null, note: "Statements are available for equities only." }),
