@@ -918,5 +918,37 @@ console.log("\n[LQ] the live check's part \"429s\" (8 Dec 2026): what README.md 
   ck(`README: a run's list by its job's name or a daily list job's head, "no list named" for the rest, and no detail printed (words ${listSaid}, code ${lists})`, listSaid && lists);
 }
 
+console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept off the screens is what the readers with no list filter do, held to the code and to sim/logic.test.ts [SP]");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const api = src("supabase/functions/api/index.ts"), stock = src("supabase/functions/_shared/stock.ts"), news = src("supabase/functions/_shared/newsalerts.ts"), alerts = src("supabase/functions/_shared/alerts.ts");
+  const note = src("jobs/morning_note.ts"), weekly = src("jobs/weekly_strategy.ts"), logic = src("sim/logic.test.ts");
+  const S = [
+    "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies), which the Monitor does not read yet:",
+    "NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.",
+    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did.",
+    "`sim/logic.test.ts` [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.",
+  ];
+  const said = S.map((s) => flat.includes(s));
+  // each reader the sentences name, as written: its read leaves TWSE's rows out, and the readers that name their lists are as before
+  const N = 'neq\\("idx", "TWSE"\\)';
+  const code: Array<[string, boolean]> = [
+    ["the results calendar", new RegExp(`db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,sector,mcap,earnings_at,earnings_est"\\)\\.${N}\\.gte\\("earnings_at", from\\)`).test(api)],
+    ["search", new RegExp(`db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en,sector,idx"\\)\\.${N}\\.or\\(`).test(api)],
+    ["WATCHLIST", new RegExp(`db\\.from\\("constituent_stats"\\)\\.select\\(cols\\)\\.in\\("symbol", syms\\)\\.${N}\\.order\\("symbol"\\)`).test(api)],
+    ["the stock page's card", new RegExp(`const \\{ data: con \\} = await db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\);`).test(api)],
+    ["the stock page", new RegExp(`db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\),`).test(stock)],
+    ["the news alerts' companies", new RegExp(`db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,mcap"\\)\\.${N}\\.order\\("symbol"\\)`).test(news) && /^export const CCY: Record<string, keyof Fx \| "USD"> = \{ SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" \};$/m.test(news)],
+    ["a watched stock's alert name", new RegExp(`db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en"\\)\\.in\\("symbol", extra\\.map\\(\\(w\\) => w\\.symbol\\)\\)\\.${N};`).test(alerts) && /^const WIDE_MARKET: Record<string, MarketId> = \{ TOPIX: "TSE", NDX: "NYSE", KOSPI200: "KRX", HSI: "HKEX", SSE180: "SSE" \};$/m.test(alerts)],
+    ["the Morning Note's name tags", new RegExp(`sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)`).test(note)],
+    ["the Weekly Strategy's name tags", new RegExp(`sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)`).test(weekly)],
+  ];
+  const n = [api, stock, news, alerts, note, weekly].reduce((a, t) => a + (t.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length, 0);
+  ck(`README: the list kept off the screens, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")})`, said.every(Boolean), S.filter((_, i) => !said[i]));
+  ck(`the code: each reader the README names leaves TWSE's rows out (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
+    code.every(([, v]) => v) && n === 9 && logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet"), code.filter(([, v]) => !v).map(([k]) => k));
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
