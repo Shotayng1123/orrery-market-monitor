@@ -246,9 +246,16 @@ const book = (keys) => keys.filter((k) => /\|pf_/.test(k));
     await p.click("#pf-create"); await p.waitForTimeout(700);
     const told = await p.evaluate(() => ({ msg: document.querySelector("#pf-create-msg")?.textContent ?? null, flash: document.querySelector(".pf-flash")?.textContent ?? document.querySelector("#pf-made")?.textContent ?? null, hash: location.hash }));
     ck(`the answer to CREATE is lost ("${lost.msg}"); the name is changed to "Second" and CREATE pressed again: no book is announced, the page stays on the form and says what the first press did: "${told.msg}"`, /^Offline: a portfolio needs the server/.test(lost.msg ?? "") && told.flash === null && told.hash === "#portfolio/new/ar-ls-jp" && /"First"/.test(told.msg ?? "") && !/created · Second/.test(JSON.stringify(told)), { lost, told });
-    await p.click("#pf-create"); await p.waitForSelector("#pf-overview", { timeout: 15000 });
-    const made = await p.evaluate(() => ({ said: document.querySelector('#pf-made[role="status"]')?.textContent ?? null, flash: document.querySelector(".pf-flash")?.textContent ?? null, hash: location.hash })), rids = srv.of("pf_create").map((c) => c.body.requestId);
-    ck(`pressed once more, the changed form is a request of its own and creates "Second" ("${made.said}"): three presses, the first two under one request id and the third under a new one`, made.said === "Paper portfolio created · Second" && made.flash === null && rids.length === 3 && rids[0] === rids[1] && rids[2] !== rids[0] && srv.books[B].map((x) => x.row.name).join() === "First,Second" && errs.length === 0, { made, rids, errs });
+    const pressed = Date.now(); await p.click("#pf-create"); await p.waitForSelector("#pf-overview", { timeout: 15000 }); const shown = Date.now();
+    // the Overview's status is drawn empty and gets its words a frame later, so that a screen reader hears them arrive
+    // (components/pf/Book.tsx): the read waits for them, 3 s at most (well inside the six seconds the book is new for),
+    // and words that never come leave it "" and fail the check. CI-6: both tries of GitHub's run 48145020061 (pull
+    // request #96) read it before that frame. What the record adds tells the ways apart: the created line lit at the
+    // read (the Overview mounted while the book was new), the ms from the press to the Overview and from there to the
+    // read, and whether the words came
+    const words = await p.waitForFunction(() => !!document.querySelector('#pf-made[role="status"]')?.textContent, null, { timeout: 3000 }).then(() => `came ${Date.now() - shown} ms after the Overview`, () => "none in 3 s");
+    const { at, ...made } = await p.evaluate(() => ({ said: document.querySelector('#pf-made[role="status"]')?.textContent ?? null, flash: document.querySelector(".pf-flash")?.textContent ?? null, hash: location.hash, lit: !!document.querySelector("#pf-created")?.classList.contains("lit"), at: Date.now() })), rids = srv.of("pf_create").map((c) => c.body.requestId);
+    ck(`pressed once more, the changed form is a request of its own and creates "Second" ("${made.said}"): three presses, the first two under one request id and the third under a new one`, made.said === "Paper portfolio created · Second" && made.flash === null && rids.length === 3 && rids[0] === rids[1] && rids[2] !== rids[0] && srv.books[B].map((x) => x.row.name).join() === "First,Second" && errs.length === 0, { made, words, ms: { pressToOverview: shown - pressed, overviewToRead: at - shown }, rids, errs });
     await ctx.close();
   }
 

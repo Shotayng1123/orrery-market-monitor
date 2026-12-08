@@ -4,6 +4,7 @@
 // Run from web/:  node e2e/run.cjs phone-equities   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { IDS, MAIN_LABELS, HOME, DEJAVU, FACE, spaced, state, show, judge, brief } = require("./ixroom.cjs");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const pick = (p, label) => p.locator(".pick", { has: p.locator(`.lbl:text-is("${label}")`) });
@@ -11,7 +12,7 @@ const secs = (p) => p.evaluate(() => [...document.querySelectorAll(".mp-sec > h2
 const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:first-child:text-matches("^${startsWith}")`) });
 (async () => { const b = await chromium.launch();
   for (const dev of ["iPhone 13", "Pixel 7"]) { console.log(`\n[EQUITIES, ${dev}]`);
-    const ctx = await b.newContext({ ...devices[dev] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    const ctx = await b.newContext({ ...devices[dev] }); await keepFaces(ctx); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(MOCK + "?phone=new#equities", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(1200);
     const s0 = await secs(p); ck("nine sections, the index first", s0.length === 9 && s0[0] === "NIKKEI 225" && s0[8] === "Screener", s0);
     const hero = await p.evaluate(() => { const it = document.querySelector(".mp-sec .mp-item.open"); return { fixed: !!it.querySelector(".mp-row.fixed"), chart: it.querySelectorAll("canvas").length, cur: it.querySelector(".mp-grid .cur .k")?.textContent, cells: it.querySelectorAll(".mp-grid > div").length }; });
@@ -57,17 +58,17 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
   // While a list's market is open the 1D figures are today's (Shota, 19 Nov 2026: the S&P 500 was open and the
   // movers were still the day before's). The mock sends the list that way when om_mock_live is set.
   console.log("\n[EQUITIES with the market open]");
-  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(MOCK + "?phone=new#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-asof"); await p.waitForSelector("#eq-live"); await p.waitForTimeout(600);
     const h = await p.evaluate(() => { const a = document.querySelector(".mp-asof"), b = document.querySelector("#eq-live"); return { text: a.textContent, badge: b.textContent, px: parseFloat(getComputedStyle(b).fontSize), tip: b.title, ox: document.documentElement.scrollWidth - innerWidth }; });
     ck(`phone: the header says the figures are today's and of what time (INTRADAY, ${h.px}px), not "closes of"`, h.badge === "INTRADAY" && /SP500 names · 1D at \d{1,2} [A-Z][a-z]{2} \d\d:\d\d/.test(h.text) && !/closes of/.test(h.text) && /Longer periods are measured to the close of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(h.tip) && h.px >= 11 && h.ox <= 0, h);
     ck("no page errors", errs.length === 0, errs); await ctx.close(); }
-  { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} }); const p = await ctx.newPage();
+  { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await keepFaces(ctx); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_live", "1"); } catch {} }); const p = await ctx.newPage();
     await p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector("#eq-live"); await p.waitForTimeout(500);
     const d = await p.evaluate(() => [...document.querySelectorAll(".panel .aux")].map((e) => e.textContent).filter((t) => /INTRADAY/.test(t)));
     ck("desktop: the panels that rest on the 1D figures say so, with the time of the quotes and the close the longer periods are measured to", d.length >= 2 && d.every((t) => /INTRADAY ?SP500 constituents · 1D at .* · longer periods at the close of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(t)), d);
     await ctx.close(); }
-  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage();
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx); const p = await ctx.newPage();
     await p.goto(MOCK + "?phone=new#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-asof"); await p.waitForTimeout(600);
     const t = await p.locator(".mp-asof").textContent();
     ck("with the market closed the header reads \"closes of\" as before, with no INTRADAY mark", /^SP500 names · closes of \d{1,2} [A-Z][a-z]{2} \d{4}/.test(t) && (await p.locator("#eq-live").count()) === 0, t);
@@ -79,12 +80,12 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
   // panels), closed and INTRADAY, in this machine's letters, in DejaVu Sans and with every letter 0.5 px wider
   // (e2e/ixroom.cjs). NASDAQ 100's page is behind its switch: everyone else's INDEX picker offers main's seven pages.
   console.log("\n[IDX-1a-3: the switch off, an account outside the preview list: the INDEX picker offers main's seven pages]");
-  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage();
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx); const p = await ctx.newPage();
     await p.goto(MOCK + "?phone=new#equities/ndx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-sec > h2"); await p.waitForTimeout(600);
     const v = await p.evaluate(() => ({ first: document.querySelector(".mp-sec > h2 > span").textContent, labels: [...document.querySelector(".mp-head .pick select").options].map((o) => o.textContent) }));
     ck(`#equities/ndx opens the default page (${v.first}) and the picker offers ${v.labels.join(" · ")}`, v.first === "NIKKEI 225" && JSON.stringify(v.labels) === JSON.stringify(MAIN_LABELS), v); await ctx.close(); }
   console.log("\n[IDX-1a-3: the preview account (the local copy's om_idx = \"1\"): NASDAQ 100's own page, on the Nasdaq 100's list, with no STAND-IN]");
-  { const ctx = await b.newContext({ ...devices["iPhone 14 Pro Max"] }); await ctx.addInitScript(() => { try { localStorage.setItem("om_idx", "1"); } catch {} }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  { const ctx = await b.newContext({ ...devices["iPhone 14 Pro Max"] }); await keepFaces(ctx); await ctx.addInitScript(() => { try { localStorage.setItem("om_idx", "1"); } catch {} }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
     await p.goto(MOCK + "?phone=new#equities/ndx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-note.first"); await p.waitForTimeout(600);
     const v = await p.evaluate(() => ({ first: document.querySelector(".mp-sec > h2 > span").textContent, labels: [...document.querySelector(".mp-head .pick select").options].map((o) => o.textContent), standIn: document.querySelectorAll(".mp .badge.proxy").length, drivers: document.querySelectorAll(".mp-sec:nth-of-type(2) .mp-row").length }));
     const s = await state(p, true);
@@ -95,7 +96,7 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
     const runs = [...cases.flatMap(([n, o, l]) => [{ n, o, l, live: false }, { n, o, l, live: true }]), ...cases.filter(([n]) => ["tab 390", "tab 320", "frame 393", "classic 320"].includes(n)).flatMap(([n, o, l]) => [{ n, o, l, wide: "dejavu" }, { n, o, l, wide: "spaced" }])];
     // three phones drawn at once (each its own context), so that the suite stays within the runner's six minutes
     const one = async (r) => {
-      const phone = r.l !== "classic", ctx = await b.newContext(r.o); if (r.l === "frame") await ctx.addInitScript(HOME);
+      const phone = r.l !== "classic", ctx = await b.newContext(r.o); await keepFaces(ctx); if (r.l === "frame") await ctx.addInitScript(HOME);
       if (r.wide === "dejavu") await ctx.addInitScript(FACE, DEJAVU);
       await ctx.addInitScript(([live, v2]) => { try { if (live) localStorage.setItem("om_mock_live", "1"); localStorage.setItem("om_phone_v2", v2); } catch {} }, [!!r.live, phone ? "1" : "0"]);
       const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
@@ -116,7 +117,7 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
     runs.forEach((r, i) => { const where = `${r.n}${r.live ? ", INTRADAY" : r.wide ? "" : ", closed"}${r.wide === "dejavu" ? ", DejaVu Sans" : r.wide === "spaced" ? ", letters 0.5 px wider" : ""}`, x = out[i];
       ck(`${where}: link/count by page (+ shown, – left out; the room left in px) ${brief(x.rows)}`, x.bad.length === 0 && x.errs.length === 0 && x.rows.length === IDS.length, { bad: x.bad, errs: x.errs }); });
   }
-  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_members", "0"); } catch {} }); const p = await ctx.newPage();
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_members", "0"); } catch {} }); const p = await ctx.newPage();
     await p.goto(MOCK + "?phone=new#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-note.first"); await p.waitForTimeout(500);
     const s = await state(p, true);
     ck(`a server from before IDX-1a-1 (no \`members\`): SCREENER's count line is live's ("${s.count?.drawn ?? (await p.locator(".mp-note.first").textContent())}")`, !(s.count && s.count.shown) && /^\d+ of \d+ names$/.test((await p.locator(".mp-note.first").innerText()).trim()), s.count); await ctx.close(); }
