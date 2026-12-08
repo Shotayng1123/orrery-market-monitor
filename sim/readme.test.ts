@@ -7,8 +7,11 @@
 // three sentences of the two READMEs that the logic file still held to the code are held here too (the "personal use"
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
-// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
+// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough; and it runs
+// web/e2e/run.cjs --list, which needs only Node's own modules and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
 import { LIMIT_TABLE } from "../supabase/functions/_shared/rules/pricelimit.ts";
@@ -138,11 +141,47 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const widths = (() => { try { return readText(new URL("../web/e2e/widths.cjs", import.meta.url), "utf8"); } catch { return ""; } })(), wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
   const watched = [...(/const WATCHED = \[([^\]]*)\]/.exec(widths)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]), max = /\bMAX = (\d+)/.exec(widths)?.[1] ?? "";
   const said = /\*\*The widths each job prints\.\*\*([^*]*)/.exec(flat)?.[1] ?? "", named = [...new Set([...said.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]).filter((n) => watched.includes(n)))];
-  const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length;
-  ck(`V8-2: the README says each of the four browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times`,
-    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === 4, { watched, named, max, runs, said: said.slice(0, 200) });
+  const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length, legs = (wf.match(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/gm) ?? []).length;
+  const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  ck(`V8-2: the README says each of the ${nWords[legs] ?? legs} browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times, once in each of its ${legs} browser jobs`,
+    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === legs && legs === 6 && said.includes(`each of the ${nWords[legs]} jobs`), { watched, named, max, runs, legs, said: said.slice(0, 200) });
   ck("V8-1 and V8-3: the README says that the engineer's machine, its launcher left out, draws the page's faces on whole px as GitHub's runner does, a line in a font of the machine itself keeping its widths either way, and that with --font-render-hinting=full every line in the page's own faces (not every line) is on whole px",
     !/every line is then on whole px/.test(flat) && /every line in the page's own faces is then on whole px/.test(flat) && /without the launcher[^.]*? draws them on whole px/.test(flat), { full: /every line is then on whole px/.test(flat) });
+}
+
+{
+  // CI-3 (8 Dec 2026): on 1 Dec 2026 deploy-web's test-2-installed ran out of its 30 minutes (run 46714674187) and the
+  // site was not published; since then the browser suites run in three parts. What the README says of the parts and of
+  // GitHub's browser jobs is held to web/e2e/run.cjs's own listing (--list, which starts nothing) and to
+  // deploy-web.yml's jobs: how many parts, the command that lists them, the part a suite added later runs in, how many
+  // suites each part runs at once, which jobs run in which letter placement and how many a publish needs, and the
+  // parts and jobs it names for the suites whose widths the jobs print.
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), flat = readme.replace(/\s+/g, " ");
+  const runCjs = fileURLToPath(new URL("../web/e2e/run.cjs", import.meta.url)), runSrc = readText(runCjs, "utf8");
+  const wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
+  const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  // a run.cjs without --list would start every suite instead of listing them: it is not started then
+  const listed = runSrc.includes('"--list"') ? spawnSync(process.execPath, [runCjs, "--list"], { encoding: "utf8", timeout: 30e3, env: { ...process.env, E2E_PLACEMENT: "" } }) : null;
+  const parts = [...(listed?.stdout ?? "").matchAll(/^part (\d+) \((\d+) suites?, (\w+) at once[^)]*\): (.*)$/gm)].map((m) => ({ part: Number(m[1]), atOnce: m[3], names: m[4].split(", ") }));
+  const partOf = (n: string) => parts.find((p) => p.names.includes(n))?.part;
+  const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
+  const inList = (k: string): string[] => { try { return JSON.parse(new RegExp(`const ${k} = (\\[[^\\]]*\\])`).exec(runSrc)?.[1] ?? "[]"); } catch { return []; } };
+  const rest = [...new Set(suites.filter((n) => !inList("PART_ONE").includes(n) && !inList("PART_TWO").includes(n)).map(partOf))];
+  const said = /On GitHub the publish runs them in (.*?)\*\*The two letter placements\.\*\*/.exec(flat)?.[1] ?? "";
+  const ruleSaid = /a suite added to the runner later runs in part (\d+)/.exec(said)?.[1];
+  const lanes = /Parts (\d+) and (\d+) run two suites at a time, part (\d+) three/.exec(said);
+  ck(`CI-3: the README says the browser suites run on GitHub in ${nWords[parts.length] ?? parts.length} parts, as web/e2e/run.cjs --list lists them (${parts.map((p) => `part ${p.part}: ${p.names.length}, ${p.atOnce} at once`).join("; ") || "no listing"}), names the command that lists them, PART_ONE and PART_TWO, the part a suite added later runs in (it says ${ruleSaid ?? "none"}; run.cjs puts the suites in neither list in ${rest.join(", ") || "none"}), and how many suites each part runs at once`,
+    parts.length === 3 && said.startsWith(`${nWords[parts.length]} parts`) && said.includes("`node e2e/run.cjs --list`") && parts.every((p) => said.includes(`--part=${p.part}`)) && said.includes("`PART_ONE`") && said.includes("`PART_TWO`")
+    && rest.length === 1 && ruleSaid === String(rest[0]) && !!lanes && [lanes[1], lanes[2]].every((x) => parts.find((p) => String(p.part) === x)?.atOnce === "two") && parts.find((p) => String(p.part) === lanes[3])?.atOnce === "three" && /stops before it starts anything when a suite is in no part or in two/.test(said),
+    { parts: parts.map((p) => [p.part, p.atOnce, p.names.length]), rest, ruleSaid, lanes: lanes?.slice(1), said: said.slice(0, 300), status: listed?.status ?? "no --list" });
+  const legs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].filter((m) => /^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/m.test(m[2])).map((m) => ({ name: m[1], part: Number(/--part=(\d+)/.exec(m[2])?.[1]), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(m[2])?.[1] ?? "" }));
+  const named = (pl: string) => legs.filter((j) => j.placement === pl).map((j) => `\`${j.name}\``), and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+  const n = nWords[legs.length] ?? String(legs.length), lp = partOf("letter-placement"), lpJobs = legs.filter((j) => j.part === lp).map((j) => `\`${j.name}\``);
+  const widthsSaid = /`portfolio` \(part (\d+)\), `letter-placement` and `header` \(part (\d+)\)/.exec(flat);
+  ck(`CI-3: the README names GitHub's ${legs.length} browser jobs as deploy-web.yml has them, ${and(named("github"))} in the browser's own placement and ${and(named("installed"))} with E2E_PLACEMENT=installed, "${n} jobs of \`deploy-web\`" with all ${n} needed for a publish; and the parts it gives portfolio, letter-placement and header (${widthsSaid ? `${widthsSaid[1]}, ${widthsSaid[2]}` : "none"}) and letter-placement's jobs (${and(lpJobs)}) are run.cjs's and deploy-web.yml's`,
+    legs.length === 6 && said.includes(`${n} jobs of \`deploy-web\``) && said.includes(`all ${n} needed for a publish`) && said.includes(`${and(named("github"))} run in the browser's own placement`) && said.includes(`${and(named("installed"))} with \`E2E_PLACEMENT=installed\``)
+    && !!widthsSaid && Number(widthsSaid[1]) === partOf("portfolio") && Number(widthsSaid[2]) === partOf("letter-placement") && partOf("header") === partOf("letter-placement")
+    && flat.includes(`\`letter-placement\` (part ${lp}, so in ${and(lpJobs)})`) && flat.includes(`once these ${n} jobs pass`) && flat.includes(`All ${n} draw in the page's own faces`), { legs, widthsSaid: widthsSaid?.slice(1), lp, lpJobs });
 }
 
 {
@@ -834,6 +873,86 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   const boundSaid = Math.floor(bound / 1e5) / 10 === 71.4 && para.includes(BOUND) && !para.includes("(a limit is never under 14% of its base)") && logic.includes(BOUND.replace(/^\(/, "").replace(/\)$/, ""));
   ck(`supabase/README.md and [BP]'s comment bound "a limit is never under 14% of its base" as JPX's table does (every band under 50 million yen ${bands ? "at 14% or more" : "NOT at 14% or more"}; the last under 14% from ${Math.round(bound).toLocaleString("en-US")} yen): ${boundSaid}`, bands && boundSaid, { bands, bound });
   ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
+}
+
+console.log("\n[I3] IDX-1a-3 (1 Dec 2026): the README's two sentences on NASDAQ 100's page and #asset/<symbol>/data, each held by its checks");
+{
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), e2e = (f: string) => readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8");
+  const idx = readText(new URL("../web/src/lib/indices.ts", import.meta.url), "utf8"), app = readText(new URL("../web/src/App.tsx", import.meta.url), "utf8"), logic = readText(new URL("./logic.test.ts", import.meta.url), "utf8");
+  const flat = readme.replace(/\s+/g, " ");
+  const A = "NASDAQ 100's own EQUITIES page, on the Nasdaq 100's list, is shown to the preview account only until it is switched on", B = "`#asset/<symbol>/data` opens an index's instrument page, from the link on its EQUITIES page";
+  // (a): the switch is off in the code (an empty list), and both suites draw the page with it off and on
+  const off = /^export const INDEX_PAGES_FOR_EVERYONE: ReadonlyArray<"ndx" \| "taiex"> = \[\];$/m.test(idx), ip = e2e("instrument-pages.cjs"), pe = e2e("phone-equities.cjs");
+  const aHeld = /for \(const on of \[false, true\]\)/.test(ip) && /localStorage\.setItem\("om_idx", on \? "1" : "0"\)/.test(ip) && /#equities\/ndx/.test(ip) && /localStorage\.setItem\("om_idx", "1"\)/.test(pe) && /JSON\.stringify\(MAIN_LABELS\)/.test(pe) && /"om_idx"/.test(idx);
+  ck(`(a) "${A}": in the README (${flat.includes(A)}); the switch empty in web/src/lib/indices.ts (${off}); instrument-pages and phone-equities draw it with the switch off and on (${aHeld})`, flat.includes(A) && off && aHeld, { off, aHeld });
+  // (b): the address is parsed apart from the one sent on (indices.ts assetRoute, App.tsx), the logic file checks the parse,
+  // and instrument-pages opens it from the link and directly
+  const bHeld = /if \(data\) return \{ symbol, equities: null \};/.test(idx) && /const r = assetRoute\(rest\);/.test(app) && /route\?\.\(\["%5ENDX", "data"\]\)/.test(logic) && /#asset\/%5ENDX\/data/.test(ip) && /#asset\/%5EN225\/data/.test(ip);
+  ck(`(b) "${B}": in the README (${flat.includes(B)}); parsed in indices.ts and App.tsx, checked by sim/logic.test.ts's parse and instrument-pages (${bHeld})`, flat.includes(B) && bHeld, { bHeld });
+}
+
+console.log("\n[LQ] the live check's part \"429s\" (8 Dec 2026): what README.md and live-check.yml say of it is what jobs/live_check.ts and jobs/lib/yahoo429.ts do");
+{
+  const flat = (t: string) => t.replace(/\s+/g, " ");
+  const main = flat(readText(new URL("../README.md", import.meta.url), "utf8"));
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const lc = src("jobs/live_check.ts"), q = src("jobs/lib/yahoo429.ts"), wf = src(".github/workflows/live-check.yml");
+  const para = main.slice(main.indexOf("**The live check's part `429s`**"), main.indexOf("### When a closed market opens"));
+  // (1) by name only, the jobs asked for on the server, the days and the pages
+  const byName = /if \(ONLY\.includes\("429s"\)\) await part\("429s", /.test(lc) && /429s = Yahoo's 429 answers per list job and UTC day, the last 15 days \(by name only\)/.test(wf);
+  const read = /\.from\("job_runs"\)\.select\("job,at,ok,detail"\)\.in\("job", asked\)\.gte\("at", from\)\.order\("id", \{ ascending: true \}\)\.range\(at, at \+ PAGE_429 - 1\)/.test(lc) && /const asked = jobs429\(LISTS\), from = new Date\(since429\(now\)\)\.toISOString\(\)/.test(lc)
+    && /export const DAYS_429 = 15, PAGE_429 = 1000, PAGES_429 = 20;/.test(q) && /"daily:stats", "daily:flow", "daily:mflow", "daily:sectors",/.test(q) && /if \(!page\.length\) break;/.test(lc);
+  const readSaid = para.includes("(asked for by name only: Actions › live-check with `only` = `429s`)") && para.includes("It asks the database for the runs of the list jobs and `daily:sectors` alone (never the minute job's), over the last 15 UTC days with today's so far, in pages of 1,000 rows.");
+  ck(`README: the part "429s" is asked for by name only and reads the list jobs' and daily:sectors' runs alone, 15 UTC days, in pages of 1,000 (words ${readSaid}, code ${byName && read})`, readSaid && byName && read);
+  // (2) what it prints, and the count read from the two clauses only, no count never 0
+  const clauses = /const TAIL = \/, Yahoo 429s \(\\d\{1,6\}\)\$\/, NOTE_LIST = \/\^\(\?:spark\|quotes\): Yahoo answered 429 \\\(\(\\d\{1,6\}\)\\\)\$\/, NOTE_SECTORS = \/\^profiles: Yahoo answered 429 \\\(\(\\d\{1,6\}\)\\\)\$\/;/.test(q)
+    && /const m = \(ok \? TAIL : job === "daily:sectors" \? NOTE_SECTORS : NOTE_LIST\)\.exec\(detail\);/.test(q) && /no run carries a count, so the 429s of this day are not known/.test(q) && /if \(!c\) return weekday\(d\) \? `\$\{head\}no runs` : null;/.test(q);
+  const printSaid = para.includes("For each job it prints one line per UTC weekday, and a Saturday or Sunday only when a run happened on it: the runs, how many carry a count, the sum of the 429s, the most in one run and the failed runs. Then, for each job and each list, it prints the daily sums of the last five full weekdays with counts and the largest of them.")
+    && para.includes("It reads a count only from the two clauses above: the end of a run's detail, and a failed run's whole note. A run with neither has no count, and that is never read as 0") && para.includes("A weekday whose runs carry no count says its 429s are not known.");
+  ck(`README: what the part prints per job and weekday and per list, and its count read from the two clauses only, never 0 for none (words ${printSaid}, code ${clauses})`, printSaid && clauses);
+  // (3) a run's list, and nothing of a detail printed
+  const lists = /\^\(\?:relay:\(\?:stats\|flow\|mflow\)\|\(\?:stats\|mflow\)-actions\):/.test(q) && /!\/\^daily:\(\?:stats\|flow\|mflow\)\$\/\.test\(job\)/.test(q) && /no list named \(every run of daily:sectors; a failed or stood-down run of daily:stats, daily:flow or daily:mflow\)/.test(q)
+    && !/\.detail\b/.test(lc.slice(lc.indexOf('part("429s"'), lc.indexOf('part("counts"'))) && !/console\.[a-z]+\(/.test(q);
+  const listSaid = para.includes("A run names its list by its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the start of a detail that went through (\"SP500: …\"). A failed or stood-down run of those three, and every run of `daily:sectors`, names none: their 429s are summed under \"no list named\".")
+    && para.includes("The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.") && src("sim/logic.test.ts").includes("[LQ] the live check's part");
+  ck(`README: a run's list by its job's name or a daily list job's head, "no list named" for the rest, and no detail printed (words ${listSaid}, code ${lists})`, listSaid && lists);
+}
+
+console.log("\n[BQ] A7 (8 Dec 2026): what README.md says of KEY DATA's average daily volume and value (60d), held to the code that works it and the words the page says");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), code = (f: string) => readText(new URL(f, import.meta.url), "utf8");
+  const stats = code("../supabase/functions/_shared/stockstats.ts"), stock = code("../supabase/functions/_shared/stock.ts"), adtv = code("../supabase/functions/_shared/pf/adtv.ts"), words = code("../web/src/lib/stock.ts"), size = code("../supabase/functions/_shared/pf/size.ts");
+  // (a New York name's days to cover are Yahoo's reported figure, stock.ts: only a Tokyo name's short interest is in days of it)
+  const row = /\| Average daily volume and value \(60d\), and Volume today's per cent of it and a Tokyo name's short interest in days of it \| ([^|]+) \|/.exec(flat)?.[1] ?? "";
+  const said = row.startsWith("For a Tokyo or New York name, the order ticket's figure by the ticket's rule (since 2026-12-08: `keyVolume` in `_shared/stockstats.ts`, over the ticket's reader of the same daily bars, `_shared/pfbars.ts`, by `_shared/pf/adtv.ts`): the 60 sessions of the exchange before the session an order sent now first works in, by the holiday calendar.")
+    && row.includes("A session with no volume counts 0, one missing from the feed is left out and counted, and the feed's newest bar is not counted yet; 20 to 59 sessions give their mean with the count, and under 20 there is none.")
+    && row.includes("The value is over the same sessions, each session's volume times its close.") && row.includes("The row's tooltip says how many of the 60 sessions, to which day and the last counted (on a phone, a tap on the label opens it).")
+    && row.includes("The 20-day figures, and the 60-day ones of a name listed elsewhere, are the mean of the most recent days with a trade before the latest bar, a day with no trade skipped, as before")
+    && flat.includes("| 52-week range, volatility, beta, largest fall | Worked out from the same bars |") && !flat.includes("largest fall, average daily volume and value |");
+  // the code it names: keyVolume over barsOf by adtvOf for a Tokyo or New York name (pf/size.ts venueOfSymbol), the value over the same sessions, the old rule for the rest
+  const held = /export function keyVolume\(/.test(stats) && /adtvOf\(venue, session,/.test(stats) && /keyVolume\(venue, new Date\(\), read \? barsOf\(read, venue\) : null, hol\)/.test(stock) && /: avgTurnover\(own, 60\)/.test(stock) && /const d20 = avgTurnover\(own, 20\)/.test(stock)
+    && /export const ADTV_SESSIONS = 60, ADTV_MIN = 20;/.test(adtv) && /if \(\/\^\[0-9\]\[0-9A-Z\]\{3\}\\\.T\$\/\.test\(s\)\) return "TSE";/.test(size)
+    && words.includes("each session's volume times its close") && words.includes('"a session with no volume counts 0"') && words.includes("the last counted ") && words.includes("a day with no trade is skipped");
+  // the suite the README describes: the cases, both phones and both layouts, the faces, the server of before
+  const kv = existsSync(new URL("../web/e2e/key-volume.cjs", import.meta.url)) ? code("../web/e2e/key-volume.cjs") : "", para = flat.slice(flat.indexOf("`key-volume` (A7, 8 Dec 2026"), flat.indexOf("gets the old rule's words.") + 26);
+  const suite = para.length > 100 && ['"9997.T", TOKYO_OPEN, 7.6e6', "57 of 60 sessions to 23 Nov 2026", "59 of 60 sessions to 24 Nov 2026", '"9998.T", TOKYO_OPEN, 2.4e6', '"9999.T", TOKYO_OPEN, null', '"asset/BMW.DE"', '["iPhone 13", "1"], ["iPhone SE (3rd gen)", "1"], ["iPhone 13", "0"]', "font-family:\"DejaVu Sans\"!important", "letter-spacing:0.5px!important", 'q.get("action") === "stock"'].every((x) => kv.includes(x))
+    && kv.includes("m.target >= 44") && para.includes("adds no line and moves no row, yet is 44 px tall on the screen, in this machine's fonts, in DejaVu Sans and with every letter 0.5 px wider") && para.includes("(three sessions of none, 7.6m; three missing, \"57 of 60\"; after a close, \"59 of 60\"")
+    // (C's check of A7: each claim of the paragraph held to what the suite does; R6, R7 and the under-20 case after a close)
+    && para.includes("and none under 20, in session and after a close, where the ended session is named as not counted yet") && kv.includes('"9999.T", TOKYO_AFTER, null') && kv.includes("24 Nov not counted yet (the feed's newest bar); 48 not in the feed")
+    && para.includes("a name listed elsewhere keeps the old rule and says so") && /"asset\/BMW\.DE"[\s\S]{0,400}vol\.title === OLD && val\?\.title === OLD_VALUE/.test(kv)
+    && para.includes("on an iPhone 13 and an SE in the phone layout, and on an iPhone 13 in the classic one, a tap on the label opens the words and Volume today's per cent is of the same figure")
+    && kv.includes(`.click({ timeout: 4000 })`) && kv.includes("c.paras[0] === words") && kv.includes("% of avg \\(60d\\)/.exec(tt)") && kv.includes('["7203.T", "9997.T", "9998.T", "9999.T"].includes(c[0])');
+  ck(`README.md describes \`key-volume\` as the suite has it (${suite})`, suite, { para: para.slice(0, 120) });
+  ck(`README.md's row of KEY DATA's average daily volume and value (60d) says the ticket's rule and what the tooltip and the phone's card say (${!!row && said}), as stockstats.ts, stock.ts, pf/adtv.ts and the page's words have it (${held})`, said && held, { row: row.slice(0, 160) });
+  // supabase/README.md's stock-page section: the route reads the holiday rows too (C's check of A7), as api/index.ts,
+  // stockstats.ts keyVolume, sessions.ts and the page's words have it
+  const sflat = code("../supabase/README.md").replace(/\s+/g, " "), api = code("../supabase/functions/api/index.ts"), sess = code("../supabase/functions/_shared/sessions.ts");
+  const sSaid = sflat.includes("Since 8 Dec 2026 (A7) the route also reads Tokyo's and New York's holiday rows from `sessions_cal`, as the order ticket does (`heldHolidays` in `api/index.ts`), for KEY DATA's 60-day volume and value of a Tokyo or New York name (`keyVolume` in `_shared/stockstats.ts`, the ticket's rule; checked in `sim/logic.test.ts` [BQ]).")
+    && sflat.includes("(the sources' rows run through 2027-12-31, `HOLIDAY_SOURCES` in `_shared/sessions.ts`), those two figures are not worked out: the page shows a dash and its words say the holiday calendar is not held.");
+  const sHeld = /case "stock": return json\(req, await stockPage\(q\("symbol"\) \?\? "", \{ holidays: heldHolidays \}\)\);/.test(api) && /async function heldHolidays\(\)[\s\S]{0,400}db\.from\("sessions_cal"\)/.test(api)
+    && [...sess.matchAll(/(TSE|NYSE): \{ publisher: "[^"]+", page: "[^"]+", read: "[^"]+", through: "([0-9-]+)" \}/g)].map((m) => m[2]).join() === "2027-12-31,2027-12-31"
+    && /if \(!session \|\| !days\) return \{ rule: "x3", state: "calendar", shares: null, value: null \};/.test(stats) && words.includes("Not worked out: the holiday calendar is not held for the exchange's 60 sessions");
+  ck(`supabase/README.md says the stock route reads the holiday rows for KEY DATA's 60-day figures and what the page shows without them (${sSaid}), as api/index.ts, sessions.ts, stockstats.ts and the page's words have it (${sHeld})`, sSaid && sHeld);
 }
 
 console.log("\n[L6] L-6 (8 Dec 2026): what README.md, supabase/README.md and Help say of the paper book's order ticket at a daily limit, held to the code and to the page check");

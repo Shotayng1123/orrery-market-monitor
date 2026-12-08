@@ -4,7 +4,7 @@
 // Why. GitHub runs every suite in both letter placements (deploy-web.yml, e2e/placement.cjs), and a leg that passes
 // there is meant to draw what the engineer's machine draws in the same placement. Whether it does shows in the widths
 // the suites measure, which they write to e2e/.out/<suite>.log; GitHub keeps that folder only when a job fails (as an
-// artifact). So each of deploy-web's four browser jobs runs this after its run, passed or failed, and the widths stand
+// artifact). So each of deploy-web's browser jobs runs this after its run, passed or failed, and the widths stand
 // in the job's own log; the same command over a run on the engineer's machine prints the same block, to be set beside
 // it line by line (README.md, "Tests").
 //
@@ -19,7 +19,7 @@
 // Use (from web/): node e2e/widths.cjs [the e2e/.out folder of another copy]
 const fs = require("fs"), path = require("path");
 
-const WATCHED = ["portfolio", "letter-placement", "header"];   // part 1: portfolio; part 2: letter-placement, header
+const WATCHED = ["portfolio", "letter-placement", "header"];   // part 1: portfolio; part 2: letter-placement, header; part 3: none
 const MAX = 80;                                                // lines a part, its first line among them
 const PX = /\d(?:\s|-)?px\b/;
 const mask = (s) => s
@@ -35,7 +35,9 @@ function blocks(run, read, job) {
   const switches = Array.isArray(run.switches) && run.switches.length ? ` (${run.switches.join(" ")})` : " (the browser's own)";
   const also = Array.isArray(run.preloads) && run.preloads.length ? `, also loaded: ${run.preloads.join(", ")}` : "";
   const out = [];
-  for (const part of [1, 2]) {
+  // a block for each part the run held, in the order of their numbers (three parts since 8 Dec 2026)
+  const parts = [...new Set(run.suites.map((s) => s && s.part).filter((p) => Number.isInteger(p)))].sort((a, b) => a - b);
+  for (const part of parts) {
     const names = WATCHED.filter((n) => run.suites.some((s) => s && s.name === n && s.part === part));
     if (!names.length) continue;
     const done = (n) => (run.done && run.done[n]) || null;

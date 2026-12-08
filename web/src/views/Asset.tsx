@@ -17,9 +17,10 @@ import { fmtDate, fmtStamp } from "../lib/time";
 import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_CREDITED_ON_STOCK, MEMBERS_SOURCE, MKT_CAP, NEWS, NEXT_RESULTS, PERSONAL_USE, RANGE_52W, REALISED_VOL } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
+import { KeyCard } from "../components/KeyCard";
 import { limitsLine } from "../lib/limit";
 import { usePhone } from "../lib/phone";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveParts, moveRule, noDocWhy, periodDoc, siteOf, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveParts, moveRule, noDocWhy, periodDoc, siteOf, volumeWords, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
 import { fmtResultsDate, resultsTip, resultsWords } from "../lib/results";
 import { AssetViewLegacy, stockMarketOf } from "./AssetLegacy";
 import { InstrumentView } from "./Instrument";
@@ -158,7 +159,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   // day sends a stock's answer for every name, and the page then shows it as it always did
   if (isInstrumentPage(d)) return <InstrumentView key={d.symbol} d={d} tick={tick} />;
   const row = chartRow(d), dec = row.decimals, ccy = d.currency;
-  const f = d.fin, sh = shortLine(d), s = d.short, prof = profileOf(f);
+  const f = d.fin, sh = shortLine(d), s = d.short, prof = profileOf(f), vw = volumeWords(d.turnover.d60);
   const fs = f ? finSections(f, view) : null;
   const marks = d.moves.eligible ? chartMarks(d.moves.rows) : undefined;
   const rule = moveRule(d.moves.rule, d.moves.sizes);
@@ -231,10 +232,12 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
               <KV k="Day's range">{fmtNum(d.low, dec)} – {fmtNum(d.high, dec)}</KV>
               <KV k="Shares outstanding" title={[d.shares.source, d.shares.asOf ? `as of ${fmtDate(d.shares.asOf)}` : null, d.shares.treasury != null ? `of which treasury shares ${fmtCount(d.shares.treasury)}` : null].filter(Boolean).join(" · ")}>{fmtCount(d.shares.outstanding)}</KV>
               <KV k="Diluted shares" title={d.shares.dilutedNote ?? undefined}>{fmtCount(d.shares.diluted)}</KV>
-              <KV k={avgVolume(60)} title="Average daily volume over the 60 sessions before the latest">{fmtCount(d.turnover.d60.shares)}</KV>
-              <KV k={avgTurnover(60)} title="Average daily value traded over the same 60 sessions: each day's volume times its close">{money(d.turnover.d60.value, ccy)}</KV>
-              <KV k={avgVolume(20)}>{fmtCount(d.turnover.d20.shares)}</KV>
-              <KV k={avgTurnover(20)}>{money(d.turnover.d20.value, ccy)}</KV>
+              {/* A7: the 60-day figures by the order ticket's rule, and the words say how (lib/stock.ts volumeWords); on a
+                  phone's screen, which has no tooltip, a tap on the label opens them (components/KeyCard.tsx) */}
+              <KV k={<KeyCard title={avgVolume(60)} card={[vw.volume, vw.value]} tap={phone} id="vol-card">{avgVolume(60)}</KeyCard>} title={vw.volume}>{fmtCount(d.turnover.d60.shares)}</KV>
+              <KV k={avgTurnover(60)} title={vw.value}>{money(d.turnover.d60.value, ccy)}</KV>
+              <KV k={avgVolume(20)} title={vw.d20}>{fmtCount(d.turnover.d20.shares)}</KV>
+              <KV k={avgTurnover(20)} title={vw.d20value}>{money(d.turnover.d20.value, ccy)}</KV>
               <KV k="Volume today" title={`Today's volume, and against the ${avgVolume(60).toLowerCase()}`}>{d.volume == null ? "–" : fmtCount(d.volume)}{d.volume != null && d.turnover.d60.shares ? ` · ${Math.round((d.volume / d.turnover.d60.shares) * 100)}% of avg (60d)` : ""}</KV>
               <KV k={sh.label} title={sh.title}>{sh.value}</KV>
               <KV k={RANGE_52W} title={`Low ${fmtDate(d.range.loDate)}, high ${fmtDate(d.range.hiDate)}`}>

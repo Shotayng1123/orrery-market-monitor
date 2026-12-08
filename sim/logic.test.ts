@@ -84,6 +84,7 @@ import { MEMBERS_SOURCE, PERSONAL_USE, PERSONAL_USE_READ, PERSONAL_USE_TEXT, POR
 // its own check and not the whole file
 import * as eqWords from "../web/src/lib/labels.ts";
 import { INDICES as EQ_INDICES } from "../web/src/lib/indices.ts";
+import * as eqIdx from "../web/src/lib/indices.ts";
 import * as pl from "../supabase/functions/_shared/rules/pricelimit.ts";
 import * as lr from "../supabase/functions/_shared/rules/limitrow.ts";
 import { readFileSync, readdirSync, statSync as fileStat } from "node:fs";
@@ -3120,13 +3121,105 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     } catch (e) { ck(`the script ran over its folders (${(e as Error).message})`, false); }
     rmSync(tmp, { recursive: true, force: true });
     ck("web/e2e/widths.cjs needs nothing but Node's own modules, so that a job prints its widths even when its install failed", source !== "" && [...source.matchAll(/require\("([^"]+)"\)/g)].every((m) => builtinModules.includes(m[1].replace(/^node:/, ""))), [...source.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]));
-    // 4. deploy-web.yml: each of the four browser jobs prints the block right after its run, passed or failed, and a
-    // failure of the print never stops a publish
+    // 4. deploy-web.yml: each of the browser jobs (six since 8 Dec 2026: three parts, each in both letter placements)
+    // prints the block right after its run, passed or failed, and a failure of the print never stops a publish
     const jobs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], steps: m[2].split(/\n(?=      - )/).map((s) => Object.fromEntries([...s.matchAll(/^ {6}(?:- | {2})([\w-]+): (.+)$/gm)].map((x) => [x[1], x[2].trim()]))) }));
-    const legs = jobs.map((j) => { const i = j.steps.findIndex((s) => /^node e2e\/run\.cjs --part=[12]$/.test(s.run ?? "")); return { name: j.name, run: j.steps[i]?.run, after: i >= 0 ? j.steps[i + 1] : undefined }; }).filter((j) => j.run);
+    const legs = jobs.map((j) => { const i = j.steps.findIndex((s) => /^node e2e\/run\.cjs --part=\d+$/.test(s.run ?? "")); return { name: j.name, run: j.steps[i]?.run, after: i >= 0 ? j.steps[i + 1] : undefined }; }).filter((j) => j.run);
     const printed = legs.filter((j) => j.after?.if === "always()" && j.after?.run === "node e2e/widths.cjs" && j.after?.["working-directory"] === "web" && j.after?.["continue-on-error"] === "true");
-    ck(`deploy-web.yml: each of the four browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
-      legs.length === 4 && printed.length === 4 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-installed", "test-2-installed"]), legs);
+    ck(`deploy-web.yml: each of the ${legs.length} browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
+      legs.length === 6 && printed.length === 6 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-3", "test-installed", "test-2-installed", "test-3-installed"]), legs);
+    // 5. a part of any number prints its block: a run of part 3 that held header (were it ever moved there) prints it as
+    // part 3, and a run of part 3 that holds none of the three says so in one line (test-3 and test-3-installed)
+    const tmp3 = mkdtempSync(joinPath(tmpdir(), "orrery-widths3-"));
+    try {
+      const mk = (name: string, run: unknown, logs: Record<string, string>) => { const d = joinPath(tmp3, name); mkdirSync(d); writeFileSync(joinPath(d, "run.json"), JSON.stringify(run)); for (const [f, t] of Object.entries(logs)) writeFileSync(joinPath(d, f), t); return d; };
+      const pr = (d: string, job: string) => { const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_JOB: job }; const r = spawnSync(process.execPath, [script, d], { env, encoding: "utf8", timeout: 30e3 }); return { status: r.status, lines: (r.stdout || "").replace(/\n$/, "").split("\n") }; };
+      const moved = pr(mk("moved", { placement: "github", switches: [], preloads: [], part: "3", suites: [{ name: "header", part: 3 }], done: { header: { ok: true, checks: 1, tries: 1, log: "header.log" } } }, { "header.log": "  ✓ 1179x800: one row, 22.7 px tall\n" }), "test-3");
+      const none = pr(mk("none3", { placement: "installed", switches: INSTALLED, preloads: [], part: "3", suites: [{ name: "pf-ticket", part: 3 }], done: {} }, {}), "test-3-installed");
+      ck(`a run of part 3 prints its block as part 3 ("${moved.lines[0]}"), and one that holds none of the watched suites prints one line ("${none.lines[0]}")`,
+        moved.status === 0 && moved.lines.length === 2 && /^\[widths\] test-3 \(GitHub\) · E2E_PLACEMENT=github \(the browser's own\) · part 3: header ✓ 1 check$/.test(moved.lines[0]) && moved.lines[1] === "header | ✓ 1179x800: one row, 22.7 px tall"
+        && none.status === 0 && none.lines.length === 1 && /^\[widths\] test-3-installed \(GitHub\): this run held none of portfolio, letter-placement, header$/.test(none.lines[0]), { moved, none });
+    } catch (e) { ck(`the script ran over its part-3 folders (${(e as Error).message})`, false); }
+    rmSync(tmp3, { recursive: true, force: true });
+  }
+
+  console.log("\n[CI] the browser checks' parts (8 Dec 2026): every suite in exactly one part, each part a job of its own in both letter placements, and a publish needs every one of them");
+  {
+    // On 1 Dec 2026 deploy-web's test-2-installed (run 46714674187, main at d0c924b) was stopped at its 30-minute limit
+    // with 41 of its 42 suites passed and none failed, and the publish did not go out: in two parts, part 2's jobs took
+    // 25.6 to 30.2 min that day and part 1's 14.2 to 17.6. Since 8 Dec 2026 the suites run in three parts, by the
+    // measured time of each suite (web/e2e/run.cjs; `node e2e/run.cjs --list` prints them and starts nothing). Here
+    // run.cjs's own listing, a copy of it with a part broken, and deploy-web.yml as text are held to each other.
+    const runCjs = fileURLToPath(new URL("../web/e2e/run.cjs", import.meta.url)), placementCjs = fileURLToPath(new URL("../web/e2e/placement.cjs", import.meta.url));
+    const runSrc = readText(runCjs, "utf8"), wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
+    const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
+    // a run.cjs without --list would start every suite instead of listing them, so it is not started at all then
+    const listable = runSrc.includes('"--list"');
+    type Listed = { status: number | null; parts: Array<{ part: number; count: number; names: string[] }>; out: string; err: string };
+    const list = (file: string, ...args: string[]): Listed => {
+      if (!listable) return { status: null, parts: [], out: "", err: "web/e2e/run.cjs has no --list" };
+      const env: NodeJS.ProcessEnv = { ...process.env }; delete env.E2E_PLACEMENT;
+      const r = spawnSync(process.execPath, [file, "--list", ...args], { env, encoding: "utf8", timeout: 30e3 });
+      const parts = [...(r.stdout || "").matchAll(/^part (\d+) \((\d+) suites?[^)]*\): (.*)$/gm)].map((m) => ({ part: Number(m[1]), count: Number(m[2]), names: m[3] ? m[3].split(", ") : [] }));
+      return { status: r.status, parts, out: (r.stdout || "").slice(0, 400), err: (r.stderr || "").slice(0, 2000) };
+    };
+    const all = list(runCjs), partNos = all.parts.map((p) => p.part), listed = all.parts.flatMap((p) => p.names);
+    const timesIn = (n: string) => listed.filter((x) => x === n).length;
+    const inNone = suites.filter((n) => timesIn(n) === 0), inTwo = suites.filter((n) => timesIn(n) > 1), strangers = listed.filter((n) => !suites.includes(n));
+    const partOf = (n: string) => all.parts.find((p) => p.names.includes(n))?.part;
+    ck(`run.cjs --list: each of the ${suites.length} suites of SUITES is in exactly one of its ${all.parts.length} parts (${all.parts.map((p) => `part ${p.part}: ${p.names.length}`).join(", ")}; ${inNone.length} in none, ${inTwo.length} in two or more, ${strangers.length} not in SUITES), listed in SUITES' order, the parts numbered from 1, and nothing started`,
+      all.status === 0 && all.parts.length === 3 && JSON.stringify(partNos) === JSON.stringify([1, 2, 3]) && all.parts.every((p) => p.count === p.names.length && p.names.length > 0 && JSON.stringify(p.names) === JSON.stringify(suites.filter((n) => p.names.includes(n))))
+      && suites.length > 0 && inNone.length === 0 && inTwo.length === 0 && strangers.length === 0 && !/started on|suites passed/.test(all.out), { status: all.status, err: all.err, out: all.out, inNone, inTwo, strangers });
+    ck(`the widths' suites keep their parts: portfolio in part ${partOf("portfolio")}, letter-placement and header in part ${partOf("letter-placement")} and ${partOf("header")} (web/e2e/widths.cjs; deploy-web.yml's comment and the README say part 1 and part 2), and the built site's five suites together in part ${[...new Set(["update-bar", "offline", "notifications", "local-copy", "tour"].map(partOf))].join(", ")} (its build made once)`,
+      partOf("portfolio") === 1 && partOf("letter-placement") === 2 && partOf("header") === 2 && ["update-bar", "offline", "notifications", "local-copy", "tour"].every((n) => partOf(n) === 2));
+    // the jobs of deploy-web.yml, as text: each job's body, its steps' keys, and its run of run.cjs with E2E_PLACEMENT
+    const jobs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], body: m[2].trimEnd() }));
+    const legs = jobs.map((j) => ({ ...j, part: Number(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=(\d+)$/m.exec(j.body)?.[1] ?? NaN), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(j.body)?.[1] ?? "", timeout: /^ {4}timeout-minutes: (\d+)$/m.exec(j.body)?.[1] ?? "" })).filter((j) => /node e2e\/run\.cjs/.test(j.body));
+    const unparted = legs.filter((j) => !Number.isInteger(j.part)).map((j) => j.name);
+    const covers = ["github", "installed"].map((pl) => {
+      const mine = legs.filter((j) => j.placement === pl), runs = (n: string) => mine.filter((j) => all.parts.find((p) => p.part === j.part)?.names.includes(n)).length;
+      return { pl, jobs: mine.map((j) => `${j.name} (part ${j.part})`), bad: suites.filter((n) => runs(n) !== 1), parts: mine.map((j) => j.part).sort((a, b) => a - b) };
+    });
+    ck(`deploy-web.yml runs every suite exactly once in each letter placement: ${covers.map((c) => `${c.pl} in ${c.jobs.join(", ") || "no job"} (${c.bad.length} suites in no job or in two)`).join("; ")}; every browser job runs one part (${unparted.length} without --part), and no job has another placement (${legs.filter((j) => !["github", "installed"].includes(j.placement)).length})`,
+      listable && all.status === 0 && legs.length === 2 * all.parts.length && unparted.length === 0 && legs.every((j) => ["github", "installed"].includes(j.placement))
+      && covers.every((c) => c.bad.length === 0 && JSON.stringify(c.parts) === JSON.stringify(partNos)), { covers: covers.map((c) => ({ ...c, bad: c.bad.slice(0, 10) })), unparted });
+    const deploy = jobs.find((j) => j.name === "deploy")?.body ?? "", needs = (/^ {4}needs: \[([^\]]*)\]$/m.exec(deploy)?.[1] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const wantNeeds = ["build", ...legs.map((j) => j.name)], lacking = wantNeeds.filter((n) => !needs.includes(n));
+    ck(`the deploy job needs the build and every browser job (${needs.join(", ")}; ${lacking.length} lacking${lacking.length ? `: ${lacking.join(", ")}` : ""}), and publishes only when all of them succeeded (if: … && success())`,
+      legs.length > 0 && lacking.length === 0 && needs.length === wantNeeds.length && /^ {4}if: github\.event_name != 'pull_request' && success\(\)$/m.test(deploy), { needs, lacking });
+    ck(`every browser job keeps its own limit of 30 minutes (${legs.map((j) => `${j.name} ${j.timeout || "none"}`).join(", ")}): a part that grows is split again, never given more time`, legs.length > 0 && legs.every((j) => j.timeout === "30"));
+    // test-3 and test-3-installed are test-2's and test-2-installed's steps exactly, but for the part and the artifact's name
+    const body = (n: string) => jobs.find((j) => j.name === n)?.body ?? null;
+    const mirrors = all.parts.filter((p) => p.part > 2).flatMap((p) => ["", "-installed"].map((s) => {
+      const mine = body(`test-${p.part}${s}`), two = body(`test-2${s}`);
+      return { job: `test-${p.part}${s}`, same: mine !== null && two !== null && mine === two.replace("run: node e2e/run.cjs --part=2", `run: node e2e/run.cjs --part=${p.part}`).replace(`name: e2e-output-2${s}`, `name: e2e-output-${p.part}${s}`) };
+    }));
+    ck(`each part beyond 2 has jobs that are test-2's and test-2-installed's steps exactly, but for the part and the artifact's name (${mirrors.map((m) => `${m.job} ${m.same ? "the same" : "differs or is missing"}`).join(", ") || "no part beyond 2"})`, mirrors.length === 2 && mirrors.every((m) => m.same), mirrors);
+    // run.cjs itself refuses a suite in no part or in two, a list naming a suite it does not have, and a part it does not
+    // have, before it starts anything; and a suite added to SUITES later lands in part 3: each run in a copy of run.cjs
+    // with one edit, in a folder of its own beside a copy of placement.cjs
+    const tmp = mkdtempSync(joinPath(tmpdir(), "orrery-parts-"));
+    try {
+      const copy = (name: string, from: string, to: string) => {
+        const d = joinPath(tmp, name); mkdirSync(d); writeFileSync(joinPath(d, "placement.cjs"), readText(placementCjs, "utf8"));
+        const edited = runSrc.replace(from, to); writeFileSync(joinPath(d, "run.cjs"), edited);
+        return { file: joinPath(d, "run.cjs"), applied: edited !== runSrc };
+      };
+      const twice = copy("twice", 'const PART_ONE = ["', 'const PART_ONE = ["header", "'), twiceR = list(twice.file);
+      const none = copy("none", "3: (n) => !PART_ONE.includes(n) && !PART_TWO.includes(n)", "3: (n) => false"), noneR = list(none.file);
+      const stray = copy("stray", 'const PART_TWO = ["', 'const PART_TWO = ["no-such-suite", "'), strayR = list(stray.file);
+      const later = copy("later", 'const SUITES = [\n', 'const SUITES = [\n  { name: "a-suite-added-later", needs: ["mock"] },\n'), laterR = list(later.file);
+      const four = list(runCjs, "--part=4"), only2 = list(runCjs, "--part=2"), two = list(runCjs, "offline", "header", "portfolio");
+      ck(`run.cjs stops with 2 before it starts anything when a suite is in two parts (header also in PART_ONE: ${twiceR.status}, "${twiceR.err.split("\n")[0]}") or in no part (part 3 taking none: ${noneR.status}, "${noneR.err.split("\n")[0].slice(0, 160)}"), when a part's list names a suite SUITES lacks (${strayR.status}), and when asked for a part it does not have (--part=4: ${four.status})`,
+        twice.applied && twiceR.status === 2 && /header/.test(twiceR.err) && /two parts/.test(twiceR.err) && twiceR.parts.length === 0
+        && none.applied && noneR.status === 2 && /no part/.test(noneR.err) && suites.filter((n) => partOf(n) === 3).every((n) => noneR.err.includes(n)) && noneR.parts.length === 0
+        && stray.applied && strayR.status === 2 && /no-such-suite/.test(strayR.err) && four.status === 2 && four.parts.length === 0, { twiceR, noneR, strayR, four });
+      ck(`a suite added to SUITES later and named in neither list runs in part 3, the part its rule states (${laterR.parts.filter((p) => p.names.includes("a-suite-added-later")).map((p) => `part ${p.part}`).join(", ") || "in none"}), the others where they were; --list --part=2 lists part 2 alone (${only2.parts.map((p) => `${p.part}: ${p.names.length}`).join(", ")}), and --list with names lists those in their parts (${two.parts.map((p) => `${p.part}: ${p.names.join(" ")}`).join("; ")})`,
+        later.applied && laterR.status === 0 && JSON.stringify(laterR.parts.map((p) => [p.part, p.names.filter((n) => n !== "a-suite-added-later")])) === JSON.stringify(all.parts.map((p) => [p.part, p.names])) && laterR.parts.find((p) => p.part === 3)?.names.includes("a-suite-added-later") === true && laterR.parts.flatMap((p) => p.names).filter((n) => n === "a-suite-added-later").length === 1
+        && only2.status === 0 && only2.parts.length === 1 && only2.parts[0].part === 2 && JSON.stringify(only2.parts[0].names) === JSON.stringify(all.parts.find((p) => p.part === 2)?.names)
+        && two.status === 0 && JSON.stringify(two.parts.map((p) => [p.part, p.names])) === JSON.stringify([[1, ["portfolio"]], [2, ["offline", "header"]]]), { laterR: laterR.parts.map((p) => [p.part, p.names.length, p.names.includes("a-suite-added-later")]), only2: only2.parts.map((p) => p.part), two: two.parts });
+    } catch (e) { ck(`the copies of run.cjs ran (${(e as Error).message})`, false); }
+    rmSync(tmp, { recursive: true, force: true });
   }
 
   console.log("\n[AN] P-2.1, the order ticket (23 Nov 2026): an order sized as the plan's §2.1 says, its sizing price with its time, age and source, and a route that places nothing");
@@ -6209,7 +6302,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       && /create policy pf_own on pf_session_facts for all to monitor_account using \(account = current_setting\('monitor\.account', true\)\) with check \(account = current_setting\('monitor\.account', true\)\);/.test(sql) && /alter function %s owner to monitor_account/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql) && !/exception when others/.test(sql));
   }
 
-  console.log("\n[BC] P-2.5 F2, one figure a session (30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, and A6): fixed at the first read made in the session that holds its own daily bar, stored and never worked again; provisional before, kept marked with an order; every look the same outside read whether a figure is stored or not; the read's bars for every name, the stored bars in no average; A7's now check");
+  console.log("\n[BC] P-2.5 F2, one figure a session (30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, and A6): fixed at the first read made in the session that holds its own daily bar, stored and never worked again; provisional before, kept marked with an order; every look the same outside read whether a figure is stored or not; the read's bars for every name, the stored bars in no average (A7's now check: [BQ])");
   {
     type Bar = { d: string; v: number | null; at?: string | null };
     type Row = { kind: string; figures: Record<string, unknown>; at: string; source: string };
@@ -6315,11 +6408,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       ck(`the stand-in store: a second put of the account leaves its first and hands it back (${p2?.figures?.shares}); a name that is no symbol, or no account, is refused (${bad}, ${noOne}); another account reads none of it (${yNone.length}) and keeps its own (${yOwn?.figures?.shares}), the first account's standing (${xStill[0]?.figures?.shares})`,
         !!p1 && JSON.stringify(p1) === JSON.stringify(p2) && p1?.figures.shares === 1 && bad === "refused" && noOne === "refused" && yNone.length === 0 && yOwn?.figures.shares === 3 && xStill.length === 1 && xStill[0].figures.shares === 1);
     }
-    // A7's "now" check: in session, a name that traded on each of its last 60 sessions with none missing: KEY DATA's
-    // avgTurnover takes the same 60 bars as the ticket's rule
-    const tk60 = A.sessionsBefore("TSE", "2026-11-25", 60, hol) as string[], vols = tk60.map((_, i) => 900_000 + i * 1000);
-    const kd = avgTurnover([...tk60.map((d, i) => ({ t: Date.parse(`${d}T00:00:00Z`) / 1000, c: 100, v: vols[i] })), { t: Date.parse("2026-11-25T00:00:00Z") / 1000, c: 100, v: 4_000_000 }], 60), tkt = A.adtvOf("TSE", "2026-11-25", tk60.map((d, i) => ({ d, v: vols[i] })), hol, { newest: "2026-11-25" });
-    ck(`A7, now: in session, a name with a trade on each of its last 60 sessions and none missing: KEY DATA's 60-day volume and the ticket's average take the same 60 bars and are equal (${kd.shares}, ${tkt?.shares})`, kd.shares != null && Math.abs(kd.shares - tkt?.shares) < 1e-6 && kd.days === 60 && tkt?.sessions === 60);
+    // (A7's "now" check moved to [BQ], with A's four cases, once KEY DATA works the ticket's figure: 8 Dec 2026)
     // the reader: the read's bars for every name; the stored ones enter no average (A6)
     const pbSrc = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8");
     ck("the bars reader hands the route the read's bars for every name, held or not, and the bars held enter none (A6); its head no longer says a held name keeps the figures it was stored with", !/\[\.\.\.held\.rows/.test(pbSrc) && !/keep the figures they were stored with/.test(pbSrc) && /stores no bars/.test(pbSrc));
@@ -6710,6 +6799,46 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         && /return \{ idx, asOf: null, live: null, rows: \[\], breadth: null, sectors: \[\], movers: \{ top: \[\], bottom: \[\] \}, shorts: null, members \};/.test(route) && /return \{ idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: \{ top: sorted\.slice\(0, 15\), bottom: sorted\.slice\(-15\)\.reverse\(\) \}, shorts, rows, members \};/.test(route));
   }
 
+  console.log("\n[I3] IDX-1a-3 (C/idx-workorder.md §3.3): NASDAQ 100's EQUITIES page behind its switch (INDEX_PAGES_FOR_EVERYONE empty: pageHash(\"^NDX\") is main's, the preview account's is the page); #asset/<symbol>/data, the index's instrument page, never sent on; the count's and the link's words (the designer's §2.4 and §2.5)");
+  {
+    // a namespace import: on a tree without the switch each check fails by itself instead of the whole file
+    const X = eqIdx as unknown as Record<string, unknown>;
+    const ph = X.pageHash as (s: string) => string, setPv = X.setIndexPreview as ((f: () => boolean) => void) | undefined, pages = X.indexPages as (() => ReadonlyArray<{ id: string; label: string }>) | undefined;
+    const route = X.assetRoute as ((parts: string[]) => { symbol: string; equities: string | null }) | undefined, dh = X.dataHash as ((s: string) => string) | undefined;
+    const MAIN7 = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"], MAIN_PAGES: Record<string, string> = { "1306.T": "equities/topix", "^N225": "equities/nk225", "^GSPC": "equities/spx", "^IXIC": "equities/ixic", "^KS11": "equities/kospi", "^HSI": "equities/hsi", "000001.SS": "equities/sse", "^SOX": "asset/%5ESOX", "^TWII": "asset/%5ETWII", "NQ=F": "asset/NQ%3DF", "7203.T": "asset/7203.T" };
+    const off = { ndx: ph("^NDX"), main: Object.entries(MAIN_PAGES).every(([s, h]) => ph(s) === h), pages: pages?.().map((i) => i.id) ?? null, old: route?.(["%5ENDX"]) ?? null, n225: route?.(["%5EN225"]) ?? null, data: route?.(["%5ENDX", "data"]) ?? null };
+    ck(`the switch off (INDEX_PAGES_FOR_EVERYONE ${JSON.stringify(X.INDEX_PAGES_FOR_EVERYONE)}), an account outside the preview list: pageHash("^NDX") is main's "${off.ndx}", every other symbol's page as on main; the INDEX picker's pages are main's seven (${off.pages?.join(", ")}); #asset/%5ENDX is never sent on, #asset/%5EN225 is sent on to nk225 as on main`,
+      Array.isArray(X.INDEX_PAGES_FOR_EVERYONE) && (X.INDEX_PAGES_FOR_EVERYONE as unknown[]).length === 0 && off.ndx === "asset/%5ENDX" && off.main && JSON.stringify(off.pages) === JSON.stringify(MAIN7) && off.old?.symbol === "^NDX" && off.old.equities === null && off.n225?.equities === "nk225", off);
+    setPv?.(() => true);
+    const on = { ndx: ph("^NDX"), main: Object.entries(MAIN_PAGES).every(([s, h]) => ph(s) === h), pages: pages?.().map((i) => i.id) ?? null, old: route?.(["%5ENDX"]) ?? null, data: route?.(["%5ENDX", "data"]) ?? null, n225data: route?.(["%5EN225", "data"]) ?? null };
+    setPv?.(() => false);
+    const back = ph("^NDX");
+    ck(`the preview account (the switch's answer "on"): pageHash("^NDX") is "${on.ndx}", one rule for every link; the picker's pages are eight, NASDAQ 100 last (${on.pages?.join(", ")}); #asset/%5ENDX is sent on to ndx; every other page as before; off again, "${back}"`,
+      !!setPv && on.ndx === "equities/ndx" && on.main && JSON.stringify(on.pages) === JSON.stringify([...MAIN7, "ndx"]) && on.old?.equities === "ndx" && back === "asset/%5ENDX", on);
+    ck(`#asset/<symbol>/data opens the instrument page, never sent on, whatever the switch says (^NDX ${JSON.stringify(on.data)}, ^N225 ${JSON.stringify(on.n225data)}); the link's address is dataHash ("${dh?.("^NDX")}", "${dh?.("1306.T")}", "${dh?.("000001.SS")}")`,
+      !!route && !!dh && JSON.stringify(off.data) === JSON.stringify({ symbol: "^NDX", equities: null }) && JSON.stringify(on.data) === JSON.stringify({ symbol: "^NDX", equities: null }) && JSON.stringify(on.n225data) === JSON.stringify({ symbol: "^N225", equities: null })
+        && dh("^NDX") === "asset/%5ENDX/data" && dh("1306.T") === "asset/1306.T/data" && dh("000001.SS") === "asset/000001.SS/data" && JSON.stringify(route(["7203.T"])) === JSON.stringify({ symbol: "7203.T", equities: null }) && JSON.stringify(route(["USDJPY%3DX"])) === JSON.stringify({ symbol: "USDJPY=X", equities: null }), { off: off.data, on: on.data });
+    const ndx = EQ_INDICES.find((i) => i.id === ("ndx" as string)) as { label: string; symbol: string; stats: string; statsNote: string; support: readonly string[] } | undefined;
+    ck(`NASDAQ 100's entry is appended after the seven (INDICES[1] stays the default, nk225): ${JSON.stringify(ndx)}; no STAND-IN (the Nasdaq 100's own list); its drivers NQ=F, ^VXN, ^TNX and ^SOX`,
+      !!ndx && EQ_INDICES[EQ_INDICES.length - 1] === (ndx as unknown) && EQ_INDICES[1].id === "nk225" && EQ_INDICES.slice(0, 7).map((i) => i.id).join() === MAIN7.join() && ndx.label === "NASDAQ 100" && ndx.symbol === "^NDX" && ndx.stats === "NDX" && ndx.statsNote === "" && ndx.support.join() === "NQ=F,^VXN,^TNX,^SOX", ndx);
+    // the words (the designer's §2.4 and §2.5): N is the rows with a price, M the list's own count (`members.n`); without
+    // `members`, no count. index_stats' rows are the statistics job's rows (supabase/functions/_shared/istats.ts
+    // computeIndexStats): a member without five years of daily closes from Yahoo (no series, or fewer than two closes) is
+    // left out of them and its row of before deleted, so an unpriced member is on no line of the page; the tooltip claims
+    // neither dashes nor "not on this page"
+    const W = eqWords as unknown as Record<string, unknown>;
+    const pricedOf = W.pricedOf as ((rows: ReadonlyArray<{ close: number | null }>, members: { n: number } | null | undefined) => { n: number; m: number } | null) | undefined;
+    const line = W.pricedLine as ((idx: string, n: number, m: number) => string) | undefined, tip = W.pricedTip as ((m: number) => string) | undefined, tipOf = W.keyDataTip as ((name: string) => string) | undefined;
+    const rows = (k: number, none = 0) => [...Array.from({ length: k }, () => ({ close: 10 })), ...Array.from({ length: none }, () => ({ close: null }))];
+    const c = pricedOf ? { all: pricedOf(rows(100), { n: 100 }), some: pricedOf(rows(97, 2), { n: 101 }), none: pricedOf(rows(100), null), absent: pricedOf(rows(100), undefined), more: pricedOf(rows(102), { n: 100 }) } : null;
+    ck(`the count: N is the rows with a close or a quote, M the list's count (${JSON.stringify(c)}); without \`members\` none; more rows than the list holds (statistics of a list since changed) none, never "102 of 100"`,
+      !!c && JSON.stringify(c.all) === JSON.stringify({ n: 100, m: 100 }) && JSON.stringify(c.some) === JSON.stringify({ n: 97, m: 101 }) && c.none === null && c.absent === null && c.more === null, c);
+    const words = line && tip && tipOf ? { nk: line("NK225", 224, 225), ndx: line("NDX", 100, 101), topix: line("TOPIX", 1650, 1700), tip: tip(225), link: W.KEY_DATA_LINK, phone: W.KEY_DATA_PHONE, kt: tipOf("Nikkei 225") } : null;
+    ck(`the words: "${words?.nk}", "${words?.ndx}", the tooltip "${words?.tip}"; the link "‹symbol› · ${words?.link}" on a computer ("${words?.kt}"), "‹symbol› · ${words?.phone}" on a phone; no "dashes" and no "not on this page"`,
+      !!words && words.nk === "224 of 225 Nikkei 225 members priced" && words.ndx === "100 of 101 Nasdaq 100 members priced" && words.topix === "1,650 of 1,700 TOPIX members priced" && tip(1700) === "Members with a price from Yahoo Finance, of the list's 1,700" && words.tip === "Members with a price from Yahoo Finance, of the list's 225"
+        && words.link === "KEY DATA · EVENTS · NEWS ↗" && words.phone === "Key data, events, news ›" && words.kt === "Open Nikkei 225's own page: key data, events and news" && !/dash|not on this page/i.test(`${words.tip} ${words.nk}`), words);
+  }
+
   console.log("\n[BL] feed-relay's public log in fixed words (ledger I1-F1, 30 Nov 2026): jobs/relay_deno.ts run as the program on a stand-in Deno, clock, fetch and database whose errors carry sentinels, with no network; nothing of an error's own message reaches its output, job_runs keeps each message as live writes it, and every request and every write is byte for byte the same as before");
   {
     // Why: GitHub's log of feed-relay is public. The relay printed each error's own message there: a minute that failed
@@ -6894,8 +7023,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
   {
     // jobs/live_check.ts runs on GitHub (live-check.yml, and deploy-server's last steps) and its log is public. job_runs,
     // source_status and GitHub's answers keep errors' own messages on purpose (an address with Yahoo's crumb, a key, a
-    // database message, a body's start). Here it is run as the program (node with tsx, every part by name, "sundays" and
-    // "token" too) against a stand-in database whose rows carry such messages, each marked by a sentinel ZqNAMEXs: a file
+    // database message, a body's start). Here it is run as the program (node with tsx, every part by name, "sundays", "429s"
+    // and "token" too) against a stand-in database whose rows carry such messages, each marked by a sentinel ZqNAMEXs: a file
     // loaded first answers PostgREST's requests from the rows below, answers every other address with a failure that
     // carries a sentinel (so nothing goes out), refuses every socket, fixes the clock at 30 Nov 2026 21:00 UTC and lets
     // the token part's waits pass at once.
@@ -7061,10 +7190,10 @@ globalThis.fetch = async (input, init) => {
         return { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
       } finally { rmSync(tmpL, { recursive: true, force: true }); }
     };
-    const run = runLive(world, "jobs,relay,sources,market,source,equities,alerts,reasons,edinet,stock,marks,counts,pf,sundays,token");
+    const run = runLive(world, "jobs,relay,sources,market,source,equities,alerts,reasons,edinet,stock,marks,counts,pf,sundays,429s,token");
     if (process.env.LIVE_CHECK_DUMP) writeFileSync(process.env.LIVE_CHECK_DUMP, `${run.out}\n----- stderr\n${run.err}\n----- seen\n${run.seen.join("\n")}\n`);
     const said = `${run.out}\n${run.err}`.split(/\r?\n/), leaks = said.filter((l) => LEAK.test(l));
-    const heads = ["== jobs that ran", "== relay:", "== sources whose", "== the market table", "== the price source", "== EQUITIES", "== alerts of", "== reasons for", "== EDINET DB", "== an instrument's page", "== results dates'", "== the minute job on the last Sunday", "== counts", "== the paper portfolio's store", "== the GitHub token"];
+    const heads = ["== jobs that ran", "== relay:", "== sources whose", "== the market table", "== the price source", "== EQUITIES", "== alerts of", "== reasons for", "== EDINET DB", "== an instrument's page", "== results dates'", "== the minute job on the last Sunday", "== Yahoo's 429 answers in the list jobs' runs", "== counts", "== the paper portfolio's store", "== the GitHub token"];
     const outside = run.seen.filter((l) => l.startsWith("denied ")).map((l) => l.slice(7)), sockets = run.seen.filter((l) => l === "socket").length;
     ck(`the program ran to its end against the stand-in, every part (${heads.filter((h) => run.out.includes(h)).length} of ${heads.length} heads), exit ${run.status}; ${run.seen.filter((l) => /^(GET|HEAD|POST) /.test(l)).length} requests to the stand-in database, ${outside.length} to other addresses (each answered here with a failure: ${[...new Set(outside)].join(", ") || "none"}), ${sockets} sockets opened`,
       run.status === 0 && heads.every((h) => run.out.includes(h)) && sockets === 0 && run.seen.every((l) => /^(GET|HEAD|POST) \/rest\/v1\//.test(l) || /^denied https:\/\/(?:query[12]\.finance|fc)\.yahoo\.com$/.test(l)), { status: run.status, missing: heads.filter((h) => !run.out.includes(h)), err: run.err.slice(0, 400), seen: run.seen.filter((l) => !/^(GET|HEAD|POST) /.test(l)).slice(0, 10) });
@@ -7225,6 +7354,226 @@ globalThis.fetch = async (input, init) => {
       "::warning title=Morning Note token::could not be stored (HTTP 000; the database's answer is not printed: this log is public)"];
     const leakD = said2.filter((o) => LEAK.test(o) || /stand-in-token|already exists|Perhaps|look like|QZ|RETAB|CDEFG|PGRST123/.test(o)), offD = wantD.filter((w, i) => said2[i]?.trim() !== w);
     ck(`LC-F2b: deploy-server's "Morning Note token" prints a refusal's HTTP status and the database's code, never its answer (${said2.length} stand-in answers: ${leakD.length} printed a message, ${offD.length} not as expected)`, runD.includes("monitor_set_github_token") && said2.length === wantD.length && leakD.length === 0 && offD.length === 0, { leaked: leakD.map((o) => o.slice(0, 160)), off: said2.map((o) => o.trim().slice(0, 200)) });
+  }
+
+  console.log("\n[LQ] the live check's part \"429s\" (8 Dec 2026): Yahoo's 429 answers in the list jobs' runs per UTC day, the baseline of index slice 4's load gate (the index pages' work order §6.4): read by job name on the server, in pages, and printed as fixed words, names, UTC dates and numbers only");
+  {
+    // IDX-1a-1 (30 Nov 2026) writes each list job's count of Yahoo's 429 answers into job_runs, in one of two clauses of
+    // supabase/functions/_shared/yahoo.ts: tallyTail (", Yahoo 429s N", the end of the detail) and tallyFailure ("‹what›:
+    // Yahoo answered 429 (N)", a failed run's whole detail). Nothing could read them per weekday: the API reads the latest
+    // runs only and the part "jobs" 48 hours. The part "429s" (jobs/lib/yahoo429.ts) reads them; the strings below are
+    // built by yahoo.ts's own functions.
+    type LQ = { count429?: (job: string, ok: boolean, d: string | null) => number | null; listOf?: (job: string, ok: boolean, d: string | null, lists: readonly string[]) => string | null; jobs429?: (lists: readonly string[]) => string[] };
+    const Q = (await import(new URL("../jobs/lib/yahoo429.ts", import.meta.url).href).catch(() => null)) as LQ | null;
+    const Yt = yahooLib as unknown as { tallyTail: (t: { n429: number }) => string; tallyFailure: (what: string, t: { n429: number }, e: unknown) => Error };
+    const tail = (n: number): string => Yt.tallyTail({ n429: n }), note = (what: string, n: number): string => Yt.tallyFailure(what, { n429: n }, new Error("yahoo quote: HTTP 429")).message;
+    // a failure in a run with no 429: tallyFailure hands back the error, its own message (here an address with a crumb)
+    const rawErr = Yt.tallyFailure("quotes", { n429: 0 }, new Error("error sending request for url (https://query2.finance.yahoo.com/v7/finance/quote?symbols=AAPL&crumb=ZqLQXs)")).message;
+    // (1) the count, only from the two clauses, each in its place; any other row has no count (null), never 0
+    const cases: Array<[string, string, boolean, string | null, number | null]> = [
+      ["computeIndexStats' detail (', 12 removed' and '3 without data' before the count)", "daily:stats", true, `NK225: 225 names, 225 quoted, 1200 breadth days, 3 without data, 12 removed${tail(2)}`, 2],
+      ["refreshQuotes' detail with the symbols beyond the limits", "daily:flow", true, `SP500: 503 of 503 quoted, alerts 2, beyond the computed daily limits (the log has a line each): 7203.T 9984.T${tail(0)}`, 0],
+      ["sectorsJob's detail", "daily:sectors", true, `12 rows checked: 3 sectors, 2 names set; 40 statistics rows synced${tail(1)}`, 1],
+      ["a list with no members, on GitHub", "stats-actions:TOPIX", true, `TOPIX: no constituents loaded${tail(0)}`, 0],
+      ["refreshQuotes' failure note", "daily:flow", false, note("quotes", 3), 3],
+      ["computeIndexStats' failure note, in the relay", "relay:stats:SP500", false, note("spark", 2), 2],
+      ["daily:sectors' failure note", "daily:sectors", false, note("profiles", 4), 4],
+      ["a detail of before IDX-1a-1 (', 12 removed')", "daily:stats", true, "SP500: 503 names, 500 quoted, 1200 breadth days, 3 without data, 12 removed", null],
+      ["misprints dropped (a date's '=3')", "daily:flow", true, "NK225: 225 of 225 quoted; misprints dropped: 7203.T 2026-12-01=3", null],
+      ["symbols with digits", "daily:flow", true, "NK225: 225 of 225 quoted, missing: 7203.T 9984.T", null],
+      ["the count's words not at the end", "daily:stats", true, `SP500: 503 of 503 quoted${tail(5)}, beyond the computed daily limits (the log has a line each): 7203.T`, null],
+      ["a failure note with more after it", "daily:stats", false, `${note("spark", 6)}, missing: 7203.T`, null],
+      ["a failure with its own error (no 429 in the run)", "daily:flow", false, rawErr, null],
+      ["a failure's own message that ends like the count", "daily:stats", false, `connection reset${tail(3)}`, null],
+      ["the note's words on a run that went through", "daily:stats", true, note("spark", 2), null],
+      ["the list jobs' note under daily:sectors", "daily:sectors", false, note("quotes", 9), null],
+      ["daily:sectors' note under a list job", "daily:flow", false, note("profiles", 9), null],
+      ["a run that stood down", "daily:flow", true, "stood down: prices are coming through GitHub (run 12345678901); this job runs there", null],
+      ["no detail", "daily:flow", true, null, null],
+    ];
+    const got = cases.map(([what, job, ok, d, want]) => ({ what, want, got: Q?.count429 ? Q.count429(job, ok, d) : "no count429" })), off = got.filter((g) => g.got !== g.want);
+    ck(`the count is read only from ", Yahoo 429s N" at the end of a run's detail and from a failed run's whole note "‹what›: Yahoo answered 429 (N)" (spark or quotes for a list job, profiles for daily:sectors), on strings made by yahoo.ts's tallyTail and tallyFailure; no other number of a detail is read, and a row with neither has no count, not 0 (${got.length - off.length} of ${got.length} as expected)`, !!Q?.count429 && off.length === 0 && rawErr.includes("crumb="), off);
+    const listCases: Array<[string, boolean, string | null, string | null]> = [
+      ["relay:flow:NK225", true, `NK225: 225 of 225 quoted${tail(0)}`, "NK225"], ["stats-actions:TOPIX", false, note("spark", 2), "TOPIX"], ["mflow-actions:TOPIX", true, `TOPIX: 1650 of 1700 quoted${tail(0)}`, "TOPIX"],
+      ["daily:flow", true, `SP500: 503 of 503 quoted${tail(1)}`, "SP500"], ["daily:stats", true, `KOSPI200: no constituents loaded${tail(0)}`, "KOSPI200"], ["daily:flow", false, note("quotes", 3), null],
+      ["daily:flow", true, "stood down: prices are coming through GitHub (run 1); this job runs there", null], ["daily:sectors", true, `12 rows checked: 3 sectors, 2 names set; 40 statistics rows synced${tail(1)}`, null],
+      ["daily:flow", true, `ZZ99: 1 of 1 quoted${tail(1)}`, null], ["daily:flow", false, `SP500: connection reset${tail(1)}`, null], ["stats-actions:ZZ99", true, `ZZ99: 1 of 1 quoted${tail(1)}`, null],
+    ];
+    const LISTS_Q = [...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))];
+    const lo = listCases.map(([job, ok, d, want]) => ({ job, want, got: Q?.listOf ? Q.listOf(job, ok, d, LISTS_Q) : "no listOf" })), loOff = lo.filter((x) => x.got !== x.want);
+    ck(`a run names its list by its job's name (relay:‹job›:‹list›, ‹job›-actions:‹list›) or, for daily:stats, daily:flow and daily:mflow, by the head of a detail that went through ("SP500: …"); a failed or stood-down daily run, daily:sectors and a name that is not one of the lists name none (${lo.length - loOff.length} of ${lo.length})`, !!Q?.listOf && loOff.length === 0, loOff);
+    // (2) the jobs asked for: exactly the list jobs (live_check.ts's own LIST, read from its source) and daily:sectors,
+    // the jobs that log the runs of every writer of the two clauses
+    const lcSrc = readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8") as string, listTpl = /\bLIST = new RegExp\(`([^`]+)`\)/.exec(lcSrc)?.[1] ?? "";
+    const LISTRE = new RegExp(listTpl.split("${IDX}").join(`(?:${LISTS_Q.join("|")})`));
+    const listJobs = [...["stats", "flow", "mflow"].map((j) => `daily:${j}`), ...["stats", "flow", "mflow"].flatMap((j) => LISTS_Q.map((l) => `relay:${j}:${l}`)), ...["stats", "mflow"].flatMap((j) => LISTS_Q.map((l) => `${j}-actions:${l}`))];
+    const notList = ["daily:sectors", "daily:history", "relay:history", "history-actions", "relay", "tick", "daily:news", "relay:history:SP500", "stats-actions:ZZ99", "relay:stats:", "daily:stats:SP500", "xdaily:stats"];
+    const want429 = [...listJobs, "daily:sectors"].sort(), asked429 = Q?.jobs429 ? [...Q.jobs429(LISTS_Q)].sort() : [];
+    ck(`the jobs asked for are every job live_check.ts's LIST matches (${listJobs.length}: daily:stats|flow|mflow, relay:stats|flow|mflow:‹list›, stats-actions:‹list›, mflow-actions:‹list› for the ${LISTS_Q.length} lists of RELAY_CRON) and daily:sectors, ${want429.length} in all, and no other (${asked429.length} asked)`,
+      listTpl.length > 0 && listJobs.every((j) => LISTRE.test(j)) && notList.every((j) => !LISTRE.test(j)) && JSON.stringify(asked429) === JSON.stringify(want429), { asked: asked429.filter((j) => !want429.includes(j)), missing: want429.filter((j) => !asked429.includes(j)) });
+    // every writer of the clauses, found by its call, and the job names its runs are logged under
+    const tsFiles = (dir: URL): URL[] => (listDir(dir, { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>).flatMap((e) => e.name === "node_modules" ? [] : e.isDirectory() ? tsFiles(new URL(`${e.name}/`, dir)) : e.name.endsWith(".ts") ? [new URL(e.name, dir)] : []);
+    const roots = [new URL("../supabase/functions/", import.meta.url), new URL("../jobs/", import.meta.url)], all = roots.flatMap(tsFiles);
+    const relOf = (u: URL): string => fileURLToPath(u).slice(fileURLToPath(new URL("../", import.meta.url)).length), srcOf = new Map(all.map((u) => [relOf(u), readText(u, "utf8") as string]));
+    const callers = (re: RegExp, but: string[] = []): string[] => [...srcOf].filter(([f, t]) => !but.includes(f) && re.test(t.split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n"))).map(([f]) => f).sort();
+    const tallyWriters = callers(/\btally(?:Tail|Failure)\(/, ["supabase/functions/_shared/yahoo.ts", "jobs/lib/yahoo429.ts"]), runners = callers(/\b(?:computeIndexStats|refreshQuotes|computeMoneyFlow)\(/, ["supabase/functions/_shared/istats.ts"]);
+    const daily = srcOf.get("supabase/functions/daily/index.ts") ?? "", deno = srcOf.get("jobs/stats_deno.ts") ?? "", relay = srcOf.get("jobs/relay_deno.ts") ?? "", istats = srcOf.get("supabase/functions/_shared/istats.ts") ?? "";
+    const logged = /case "sectors": detail = await sectorsJob\(/.test(daily) && /case "stats": [^\n]*computeIndexStats\(idx\)/.test(daily) && /case "mflow": [^\n]*computeMoneyFlow\(idx\)/.test(daily) && /case "flow": [^\n]*refreshQuotes\(idx\)/.test(daily) && /logRun\(`daily:\$\{job\}`, true, detail, t0\)/.test(daily) && /logRun\(`daily:\$\{job\}`, false, msg, t0\)/.test(daily)
+      && /let job = `stats-actions:\$\{idx\}`;/.test(deno) && /job = `mflow-actions:\$\{idx\}`;/.test(deno) && /name = `relay:\$\{j\.job\}\$\{j\.idx \? ":" \+ j\.idx : ""\}`/.test(relay) && /j\.job === "history" \? await history\(\) : j\.job === "stats" \? await computeIndexStats\(j\.idx as IndexId\) : await refreshQuotes\(j\.idx as IndexId\)/.test(relay)
+      && /export async function computeMoneyFlow\([^\n]*\): Promise<string> \{ return refreshQuotes\(idx\); \}/.test(istats) && RELAY_CRON.every((c) => c.job === "history" || (!!c.idx && LISTRE.test(`relay:${c.job}:${c.idx}`)));
+    // each name those writers log is asked for: the daily frame's four, the relay's runs of RELAY_CRON and GitHub's two for every list
+    const logs429 = ["daily:stats", "daily:flow", "daily:mflow", "daily:sectors", ...RELAY_CRON.flatMap((c) => (c.job !== "history" && c.idx ? [`relay:${c.job}:${c.idx}`] : [])), ...LISTS_Q.flatMap((l) => [`stats-actions:${l}`, `mflow-actions:${l}`])], unasked = logs429.filter((j) => !asked429.includes(j));
+    ck(`the writers of the two clauses are istats.ts (computeIndexStats, refreshQuotes; computeMoneyFlow is refreshQuotes) and daily/index.ts (sectorsJob), found by their calls (${tallyWriters.join(", ")}); their runs are logged by daily/index.ts as daily:stats|flow|mflow|sectors, jobs/stats_deno.ts as stats-actions:‹list› and mflow-actions:‹list›, jobs/relay_deno.ts as relay:‹job›:‹list› (callers ${runners.join(", ")}), each a job asked for`,
+      JSON.stringify(tallyWriters) === JSON.stringify(["supabase/functions/_shared/istats.ts", "supabase/functions/daily/index.ts"]) && JSON.stringify(runners) === JSON.stringify(["jobs/relay_deno.ts", "jobs/stats_deno.ts", "supabase/functions/daily/index.ts"]) && logged && asked429.length > 0 && unasked.length === 0, { tallyWriters, runners, logged, unasked: unasked.slice(0, 8) });
+    // (3) the part, run as the program on GitHub runs it (live-check.yml, only = 429s), against a stand-in database that
+    // answers as PostgREST does: the filters asked for, the columns asked for, at most 1,000 rows an answer (Supabase's
+    // max-rows); every other address is refused and so is every socket; the clock stands at Tuesday 8 Dec 2026 10:00 UTC
+    const T = Date.parse("2026-12-08T10:00:00Z");
+    let nid = 0;
+    type Row = { id: number; job: string; at: string; ok: boolean; detail: string | null; ms: number };
+    const R = (job: string, at: string, ok: boolean, detail: string | null): Row => ({ id: ++nid, job, at, ok, detail, ms: 1000 });
+    const on = (d: string, hm = "12:00"): string => `${d}T${hm}:00+00:00`;
+    const SECRET = "secret-xyz", MAIL = "owner.lq@example.org";
+    const job_runs: Row[] = [
+      // the minute job's rows of the fifteen days (2,000 of them), whose detail here ends like a count: never asked for
+      ...Array.from({ length: 2000 }, (_, k) => R("tick", new Date(Date.parse("2026-11-24T00:00:00Z") + k * 600e3).toISOString(), true, `12/14 quotes, 840 1m bars, table 85 rows${tail(9)}`)),
+      // other jobs, each ending like a count: never asked for
+      R("daily:news", on("2026-12-02"), true, `40 items${tail(9)}`), R("relay:history", on("2026-12-02"), true, `96 closes for 96 instruments (12 currency pairs at the 17:00 New York close)${tail(9)}`),
+      R("relay", on("2026-12-02"), true, `TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, jobs: flow NK225 done${tail(9)}`), R("daily:history", on("2026-12-03"), false, `quotes: Yahoo answered 429 (9)`),
+      // before the fifteen days: the server leaves it out by its time
+      R("daily:flow", "2026-11-23T23:59:59.999+00:00", true, `NK225: 225 of 225 quoted${tail(9)}`),
+      // 23 Nov 23:00 UTC written in Tokyo's offset: this stand-in compares times as text (a database would not), so it
+      // reaches the part, which leaves it out by its UTC day
+      R("daily:flow", "2026-11-24T08:00:00+09:00", true, `NK225: 225 of 225 quoted${tail(9)}`),
+      // before IDX-1a-1 (30 Nov 2026): runs with no count
+      ...["2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"].flatMap((d) => [R("daily:flow", on(d, "01:00"), true, "NK225: 225 of 225 quoted, alerts 2"), R("daily:flow", on(d, "02:00"), true, "NK225: 225 of 225 quoted")]),
+      // Mon 30 Nov
+      R("daily:flow", on("2026-11-30", "01:00"), true, `NK225: 225 of 225 quoted${tail(0)}`), R("daily:flow", on("2026-11-30", "15:00"), true, `SP500: 503 of 503 quoted${tail(1)}`),
+      R("daily:stats", on("2026-11-30", "22:45"), true, "SP500: 503 names, 500 quoted, 1200 breadth days, 3 without data, 12 removed"), R("stats-actions:TOPIX", on("2026-11-30", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(0)}`),
+      // Tue 1 Dec
+      R("daily:flow", on("2026-12-01", "01:00"), true, `NK225: 225 of 225 quoted${tail(2)}`), R("daily:flow", on("2026-12-01", "15:00"), true, `SP500: 503 of 503 quoted, alerts 2, beyond the computed daily limits (the log has a line each): 7203.T 9984.T${tail(0)}`),
+      R("daily:flow", on("2026-12-01", "16:00"), false, note("quotes", 3)), R("daily:stats", on("2026-12-01", "07:15"), true, `NK225: 225 names, 225 quoted, 1200 breadth days, 12 removed${tail(2)}`),
+      R("stats-actions:TOPIX", on("2026-12-01", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(1)}`), R("mflow-actions:TOPIX", on("2026-12-01", "08:30"), false, note("quotes", 4)),
+      // Wed 2 Dec: 2,100 runs of daily:flow, and one more after them with the day's only 429s: read only past the second page
+      ...Array.from({ length: 2100 }, (_, k) => R("daily:flow", new Date(Date.parse("2026-12-02T00:00:00Z") + k * 30e3).toISOString(), true, `TOPIX: 1650 of 1700 quoted${tail(0)}`)),
+      R("daily:flow", on("2026-12-02", "23:00"), true, `TOPIX: 1650 of 1700 quoted${tail(4)}`), R("daily:flow", on("2026-12-02", "23:10"), true, "stood down: prices are coming through GitHub (run 12345678901); this job runs there"),
+      R("daily:stats", on("2026-12-02", "07:15"), false, `${note("spark", 6)}, missing: 7203.T`), R("daily:stats", on("2026-12-02", "07:25"), true, "NK225: 225 of 225 quoted; misprints dropped: 7203.T 2026-12-01=3"),
+      R("stats-actions:TOPIX", on("2026-12-02", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(0)}`),
+      // Thu 3 Dec: the last moment of the UTC day, and a time in Tokyo's offset that is still 3 Dec in UTC
+      R("daily:flow", "2026-12-03T23:59:59.999+00:00", true, `NK225: 225 of 225 quoted${tail(1)}`), R("daily:flow", "2026-12-04T08:30:00+09:00", true, `SP500: 503 of 503 quoted${tail(2)}`),
+      R("daily:stats", on("2026-12-03", "22:45"), true, `SP500: 503 of 503 quoted${tail(5)}, beyond the computed daily limits (the log has a line each): 7203.T`), R("daily:stats", on("2026-12-03", "22:55"), false, `connection reset${tail(3)}`),
+      R("daily:stats", on("2026-12-03", "07:15"), true, note("spark", 2)), R("daily:stats", on("2026-12-03", "07:25"), false, note("spark", 2)),
+      R("stats-actions:TOPIX", on("2026-12-03", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(2)}`), R("relay:flow:NK225", on("2026-12-03", "02:00"), true, `NK225: 225 of 225 quoted${tail(1)}`),
+      // Fri 4 Dec: the first moment of the UTC day; a failure whose message carries an e-mail address
+      R("daily:flow", "2026-12-04T00:00:00+00:00", true, `HSI: 80 of 80 quoted${tail(7)}`), R("daily:flow", on("2026-12-04", "03:00"), false, `could not send to ${MAIL}: mailbox full`),
+      R("daily:stats", on("2026-12-04", "07:00"), true, `KOSPI200: no constituents loaded${tail(0)}`), R("stats-actions:TOPIX", on("2026-12-04", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(0)}`),
+      // Sun 6 Dec: a weekend day with a run
+      R("daily:sectors", on("2026-12-06", "01:10"), true, `12 rows checked: 3 sectors, 2 names set; 40 statistics rows synced${tail(1)}`),
+      // Mon 7 Dec: a detail that holds a word and an address that must not be printed
+      R("daily:flow", on("2026-12-07", "01:00"), true, `NK225: 225 of 225 quoted, beyond the computed daily limits (the log has a line each): ${SECRET} ${MAIL}${tail(1)}`),
+      R("daily:stats", on("2026-12-07", "08:25"), true, `HSI: 80 names, 80 quoted, 1200 breadth days${tail(3)}`), R("daily:sectors", on("2026-12-07", "01:10"), false, note("profiles", 2)),
+      R("daily:sectors", on("2026-12-07", "01:20"), false, note("quotes", 9)), R("stats-actions:TOPIX", on("2026-12-07", "08:00"), true, `TOPIX: 1700 names, 1650 quoted, 1200 breadth days${tail(1)}`),
+      // Tue 8 Dec, today so far
+      R("daily:flow", on("2026-12-08", "09:00"), true, `NK225: 225 of 225 quoted${tail(0)}`),
+    ];
+    const PRE_LQ = String.raw`
+const { readFileSync, appendFileSync } = require("node:fs");
+const W = JSON.parse(readFileSync(process.env.STAND_IN_WORLD, "utf8")), note = (l) => appendFileSync(process.env.STAND_IN_SEEN, l.replace(/\n/g, " ") + "\n");
+const net = require("node:net"), connect = net.Socket.prototype.connect;   // a local pipe (tsx's own, to its parent) is no network
+net.Socket.prototype.connect = function (...a) { const o = Array.isArray(a[0]) ? a[0][0] : a[0]; if (o && typeof o === "object" && typeof o.path === "string") return connect.apply(this, a); note("socket"); throw new Error("the network is denied in this run"); };
+Date.now = () => W.now;
+const test = (row, col, cond) => {
+  const i = cond.indexOf("."), op = cond.slice(0, i), v = cond.slice(i + 1), x = row[col] == null ? null : String(row[col]);
+  if (op === "eq") return x === v;
+  if (op === "in") return v.replace(/^\(|\)$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).includes(x);
+  if (op === "gte") return x != null && x >= v; if (op === "gt") return x != null && x > v;
+  if (op === "lte") return x != null && x <= v; if (op === "lt") return x != null && x < v;
+  return false;
+};
+globalThis.fetch = async (input, init) => {
+  const url = new URL(String(input instanceof Request ? input.url : input)), method = (init && init.method) || (input instanceof Request ? input.method : "GET");
+  if (url.hostname !== "stand-in.invalid") { note("denied " + url.origin); throw new TypeError("denied"); }
+  const table = url.pathname.replace(/^\/rest\/v1\//, "");
+  let rows = (W.tables[table] || []).slice();
+  for (const [k, v] of url.searchParams) { if (["select", "order", "limit", "offset"].includes(k)) continue; rows = rows.filter((r) => test(r, k, v)); }
+  const order = url.searchParams.get("order");
+  if (order) for (const o of order.split(",").reverse()) { const [c, d] = o.split("."); rows.sort((a, b) => (a[c] < b[c] ? -1 : a[c] > b[c] ? 1 : 0) * (d === "desc" ? -1 : 1)); }
+  const off = Number(url.searchParams.get("offset") || 0), lim = Math.min(Number(url.searchParams.get("limit") || 1000), 1000);
+  rows = rows.slice(off, off + lim);
+  const served = {}; for (const r of rows) served[r.job] = (served[r.job] || 0) + 1;
+  note(JSON.stringify({ method, table, query: Object.fromEntries(url.searchParams), served, n: rows.length }));
+  const cols = (url.searchParams.get("select") || "*").split(",");
+  return new Response(JSON.stringify(rows.map((r) => (cols[0] === "*" ? r : Object.fromEntries(cols.map((c) => [c, r[c]]))))), { status: 200, headers: { "content-type": "application/json" } });
+};
+`;
+    const liveFileQ = fileURLToPath(new URL("../jobs/live_check.ts", import.meta.url)), tmpQ = mkdtempSync(joinPath(tmpdir(), "orrery-live-429s-"));
+    let runQ: { status: number | null; out: string; err: string; seen: string[] };
+    try {
+      const pre = joinPath(tmpQ, "pre.cjs"), worldFile = joinPath(tmpQ, "world.json"), seenFile = joinPath(tmpQ, "seen");
+      writeFileSync(pre, PRE_LQ); writeFileSync(worldFile, JSON.stringify({ now: T, tables: { job_runs } })); writeFileSync(seenFile, "");
+      const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", STAND_IN_WORLD: worldFile, STAND_IN_SEEN: seenFile, LIVE_CHECK_ONLY: "429s" };
+      const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", liveFileQ], { cwd: dirname(liveFileQ), env, encoding: "utf8", timeout: 120e3 });
+      runQ = { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+    } finally { rmSync(tmpQ, { recursive: true, force: true }); }
+    if (process.env.LIVE_CHECK_DUMP_429S) writeFileSync(process.env.LIVE_CHECK_DUMP_429S, `${runQ.out}\n----- stderr\n${runQ.err}\n----- seen\n${runQ.seen.join("\n")}\n`);
+    const outQ = runQ.out.split("\n"), headQ = "== Yahoo's 429 answers in the list jobs' runs, per UTC day of the last 15 (job_runs; numbers only)";
+    const reqs = runQ.seen.filter((l) => l.startsWith("{")).map((l) => JSON.parse(l) as { method: string; table: string; query: Record<string, string>; served: Record<string, number>; n: number });
+    const outsideQ = runQ.seen.filter((l) => l.startsWith("denied ")), socketsQ = runQ.seen.filter((l) => l === "socket").length;
+    ck(`the part runs by name ("429s") to its end against the stand-in and prints its head (exit ${runQ.status}; ${reqs.length} requests to the stand-in database, ${outsideQ.length} to other addresses, ${socketsQ} sockets)`, runQ.status === 0 && outQ.includes(headQ) && outsideQ.length === 0 && socketsQ === 0, { err: runQ.err.slice(0, 300), head: outQ.slice(0, 3) });
+    // the filter is the server's: every request names the jobs (no "tick"), the first day and the page; the minute job's rows never come back
+    const inList = (q: Record<string, string>): string[] => (/^in\.\((.*)\)$/.exec(q.job ?? "")?.[1] ?? "").split(",").filter(Boolean).sort();
+    const served = (job: string): number => reqs.reduce((a, r) => a + (r.served[job] ?? 0), 0);
+    ck(`the database is asked for those jobs' rows alone, from 24 Nov 2026 00:00 UTC (fifteen UTC days), in id order: every request to job_runs names the ${want429.length} jobs and no other ("tick" not among them), and none of the minute job's 2,000 rows, nor any other job's, is answered (${reqs.length} requests; tick rows answered: ${served("tick")})`,
+      reqs.length > 0 && reqs.every((r) => r.method === "GET" && r.table === "job_runs" && JSON.stringify(inList(r.query)) === JSON.stringify(want429) && r.query.at === "gte.2026-11-24T00:00:00.000Z" && r.query.order === "id.asc" && r.query.select === "job,at,ok,detail")
+        && served("tick") === 0 && served("daily:news") === 0 && served("relay:history") === 0 && served("relay") === 0 && served("daily:history") === 0, reqs.map((r) => ({ q: { ...r.query, job: `${inList(r.query).length} jobs${inList(r.query).includes("tick") ? " with tick" : ""}` }, n: r.n })));
+    // pages of 1,000 (the stand-in, as Supabase, answers 1,000 rows at most): 2,143 rows, read in four requests (the last one empty)
+    ck(`it reads in pages of 1,000 until a page comes back empty, so a row past the second page is counted (${reqs.map((r) => `${r.query.offset}+${r.n}`).join(", ")}): "2143 runs read", and 2 Dec's 4 429s, which only the third page holds`,
+      JSON.stringify(reqs.map((r) => [r.query.offset, r.query.limit, r.n])) === JSON.stringify([["0", "1000", 1000], ["1000", "1000", 1000], ["2000", "1000", 143], ["2143", "1000", 0]])
+        && outQ.includes("  2143 runs read (4 requests of at most 1000 rows) of the 39 jobs whose runs carry the count, from 2026-11-24 00:00 UTC (15 UTC days, today's so far); 6 of those jobs ran")
+        && outQ.includes("    2026-12-02 Wed: 2102 runs, 2101 with a count, 4 429s in all, 4 at most in one run, 0 failed"), outQ.slice(0, 6));
+    // what it prints, line by line: each job's weekdays (a weekend day only with a run), its last five full weekdays with counts; each list's
+    const FLOW = ["  daily:flow",
+      ...["2026-11-24 Tue", "2026-11-25 Wed", "2026-11-26 Thu", "2026-11-27 Fri"].map((d) => `    ${d}: 2 runs, 0 with a count, 0 failed; no run carries a count, so the 429s of this day are not known`),
+      "    2026-11-30 Mon: 2 runs, 2 with a count, 1 429s in all, 1 at most in one run, 0 failed", "    2026-12-01 Tue: 3 runs, 3 with a count, 5 429s in all, 3 at most in one run, 1 failed",
+      "    2026-12-02 Wed: 2102 runs, 2101 with a count, 4 429s in all, 4 at most in one run, 0 failed", "    2026-12-03 Thu: 2 runs, 2 with a count, 3 429s in all, 2 at most in one run, 0 failed",
+      "    2026-12-04 Fri: 2 runs, 1 with a count, 7 429s in all, 7 at most in one run, 1 failed", "    2026-12-07 Mon: 1 runs, 1 with a count, 1 429s in all, 1 at most in one run, 0 failed",
+      "    2026-12-08 Tue (today, so far): 1 runs, 1 with a count, 0 429s in all, 0 at most in one run, 0 failed",
+      "    the last five full weekdays with counts: 2026-12-01 5, 2026-12-02 4 (1 run without a count), 2026-12-03 3, 2026-12-04 7 (1 run without a count), 2026-12-07 1; the largest 7"];
+    const SECTORS = ["  daily:sectors", ...["2026-11-24 Tue", "2026-11-25 Wed", "2026-11-26 Thu", "2026-11-27 Fri", "2026-11-30 Mon", "2026-12-01 Tue", "2026-12-02 Wed", "2026-12-03 Thu", "2026-12-04 Fri"].map((d) => `    ${d}: no runs`),
+      "    2026-12-06 Sun: 1 runs, 1 with a count, 1 429s in all, 1 at most in one run, 0 failed", "    2026-12-07 Mon: 2 runs, 1 with a count, 2 429s in all, 2 at most in one run, 2 failed",
+      "    2026-12-08 Tue (today, so far): no runs", "    only 1 full weekday with counts: 2026-12-07 2 (1 run without a count); the largest 2"];
+    const STATS = ["  daily:stats", ...["2026-11-24 Tue", "2026-11-25 Wed", "2026-11-26 Thu", "2026-11-27 Fri"].map((d) => `    ${d}: no runs`),
+      "    2026-11-30 Mon: 1 runs, 0 with a count, 0 failed; no run carries a count, so the 429s of this day are not known", "    2026-12-01 Tue: 1 runs, 1 with a count, 2 429s in all, 2 at most in one run, 0 failed",
+      "    2026-12-02 Wed: 2 runs, 0 with a count, 1 failed; no run carries a count, so the 429s of this day are not known", "    2026-12-03 Thu: 4 runs, 1 with a count, 2 429s in all, 2 at most in one run, 2 failed",
+      "    2026-12-04 Fri: 1 runs, 1 with a count, 0 429s in all, 0 at most in one run, 0 failed", "    2026-12-07 Mon: 1 runs, 1 with a count, 3 429s in all, 3 at most in one run, 0 failed",
+      "    2026-12-08 Tue (today, so far): no runs", "    only 4 full weekdays with counts: 2026-12-01 2, 2026-12-03 2 (3 runs without a count), 2026-12-04 0, 2026-12-07 3; the largest 3"];
+    const LISTS_OUT = ["  per list (its runs: by the job's name, or by the head of a run of daily:stats, daily:flow or daily:mflow that went through):",
+      "    HSI: only 2 full weekdays with counts: 2026-12-04 7, 2026-12-07 3; the largest 7", "    KOSPI200: only 1 full weekday with counts: 2026-12-04 0; the largest 0", "    NDX: no run names it in these days",
+      "    NK225: only 4 full weekdays with counts: 2026-11-30 0, 2026-12-01 4, 2026-12-03 2, 2026-12-07 1; the largest 4",
+      "    SP500: only 3 full weekdays with counts: 2026-11-30 1 (1 run without a count), 2026-12-01 0, 2026-12-03 2 (1 run without a count); the largest 2", "    SSE180: no run names it in these days",
+      "    TOPIX: the last five full weekdays with counts: 2026-12-01 5, 2026-12-02 4, 2026-12-03 2, 2026-12-04 0, 2026-12-07 1; the largest 5",
+      "    no list named (every run of daily:sectors; a failed or stood-down run of daily:stats, daily:flow or daily:mflow): only 3 full weekdays with counts: 2026-12-01 3, 2026-12-03 2 (2 runs without a count), 2026-12-07 2 (1 run without a count); the largest 3"];
+    const block = (lines: string[]): boolean => { const i = outQ.indexOf(lines[0]); return i >= 0 && lines.every((l, k) => outQ[i + k] === l); };
+    const blocks = { FLOW, SECTORS, STATS, LISTS_OUT }, offB = Object.entries(blocks).filter(([, b]) => !block(b)).map(([k]) => k);
+    const one = ["  left out: 1 row outside these days or of another job", "    2026-12-01 Tue: 1 runs, 1 with a count, 4 429s in all, 4 at most in one run, 1 failed", "    only 1 full weekday with counts: 2026-12-01 4; the largest 4",
+      "    2026-12-03 Thu: 1 runs, 1 with a count, 1 429s in all, 1 at most in one run, 0 failed", "    only 1 full weekday with counts: 2026-12-03 1; the largest 1",
+      "    the last five full weekdays with counts: 2026-12-01 1, 2026-12-02 0, 2026-12-03 2, 2026-12-04 0, 2026-12-07 1; the largest 2"].filter((l) => !outQ.includes(l));
+    const jobsOrder = outQ.filter((l) => /^ {2}[a-z][a-z-]*:[A-Za-z0-9:]+$/.test(l));
+    ck(`it prints, for each job that ran (as the part "jobs" names them, in order: ${jobsOrder.map((l) => l.trim()).join(", ")}), one line per UTC weekday of the fifteen days and a Saturday or Sunday only with a run (6 Dec, a Sunday, for daily:sectors; no line for 28, 29 Nov or 5 Dec), then its last five full weekdays with counts; then each list's, and those of the runs that name none (${Object.keys(blocks).length - offB.length} of ${Object.keys(blocks).length} blocks line for line, ${6 - one.length} of 6 other lines)`,
+      offB.length === 0 && one.length === 0 && JSON.stringify(jobsOrder.map((l) => l.trim())) === JSON.stringify(["daily:flow", "daily:sectors", "daily:stats", "mflow-actions:TOPIX", "relay:flow:NK225", "stats-actions:TOPIX"]) && !outQ.some((l) => /2026-11-2[89] |2026-12-05 /.test(l)), { offB, one, jobsOrder });
+    // dates by UTC: 23:59:59.999 on 3 Dec, 08:30 in Tokyo on 4 Dec (23:30 UTC on 3 Dec) and 00:00 on 4 Dec; a run with no count is "not known", a count of 0 is 0
+    ck(`a run's day is its UTC day: 23:59:59.999 UTC and 08:30+09:00 on the next day count on 3 Dec, 00:00 UTC on 4 Dec; and a day whose runs carry no count says its 429s are not known (daily:stats on 2 Dec), while one whose counts are 0 says 0 (daily:stats on 4 Dec)`,
+      outQ.includes("    2026-12-03 Thu: 2 runs, 2 with a count, 3 429s in all, 2 at most in one run, 0 failed") && outQ.includes("    2026-12-04 Fri: 2 runs, 1 with a count, 7 429s in all, 7 at most in one run, 1 failed")
+        && outQ.includes("    2026-12-02 Wed: 2 runs, 0 with a count, 1 failed; no run carries a count, so the 429s of this day are not known") && outQ.includes("    2026-12-04 Fri: 1 runs, 1 with a count, 0 429s in all, 0 at most in one run, 0 failed"));
+    // nothing of a detail: no planted word or address, no clause's text, no symbol, nothing on stderr
+    const saidQ = `${runQ.out}\n${runQ.err}`, plantedQ = [SECRET, MAIL, "@example", "mailbox", "crumb", "quoted", "breadth", "removed", "misprints", "7203", "9984", "Yahoo answered", "Yahoo 429s", "stood down", "rows checked", "connection reset", "constituents", "TOOK OVER", "ZqLQXs"].filter((w) => saidQ.includes(w));
+    const shapes = outQ.filter((l) => l !== "" && l !== headQ && !l.startsWith("live check at ") && !/^ {2}\d+ runs read |^ {2}left out: |^ {2}(?:daily|relay|stats-actions|mflow-actions):[A-Za-z0-9:]+$|^ {4}\d{4}-\d\d-\d\d (?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?: \(today, so far\))?: (?:no runs|\d+ runs, \d+ with a count, (?:\d+ 429s in all, \d+ at most in one run, \d+ failed|\d+ failed; no run carries a count, so the 429s of this day are not known))$|^ {4}(?:the last five full weekdays with counts|only \d full weekdays? with counts|no full weekday with counts)|^ {2}per list \(|^ {4}(?:[A-Z0-9]{2,12}|no list named \([^)]*\)): /.test(l));
+    ck(`it prints no detail: neither the planted "${SECRET}" nor an e-mail address, nor any clause's words, symbol or message, on stdout or stderr; every line is one of the part's own forms of fixed words, names, dates and numbers (${outQ.length} lines; ${plantedQ.length} planted words printed, ${shapes.length} lines of another form, stderr ${runQ.err.length} characters)`,
+      outQ.includes(headQ) && outQ.length > 80 && plantedQ.length === 0 && shapes.length === 0 && runQ.err === "", { plantedQ, shapes: shapes.slice(0, 8) });
+    // the workflow's input names the part, by name only, and the live check's own list of parts says so
+    const lcwQ = readText(new URL("../.github/workflows/live-check.yml", import.meta.url), "utf8") as string, descQ = /description: "([^"]*)"/.exec(lcwQ)?.[1] ?? "";
+    ck(`live-check.yml's input and its head name the part "429s", asked for by name only, and live_check.ts's list of parts says so (description: "${descQ.slice(0, 80)}…")`,
+      /429s = [^.;]*\(by name only\)/.test(descQ) && /"429s"/.test(lcwQ) && /Three run only when asked for by name: "sundays", "429s" and "token"/.test(lcSrc) && /if \(ONLY\.includes\("429s"\)\) await part\("429s"/.test(lcSrc));
   }
 
   console.log("\n[BP] L-5 (1 Dec 2026): a stock alert at Tokyo's daily price limit: Rakuten Bank's shape at its lower limit says LIMIT DOWN, one notification more at the first print at the limit and none when it leaves and comes back, no σ, index or US alert changed; the switch off as the live site (main 6baee9d) in every notification and every alert's words, measured in a stand-in world");
@@ -7476,6 +7825,141 @@ for (const s of W.steps) {
     ck(`L5m-E1 (2): the holiday rows unreadable at 10:41 JST, the first print at the limit, switch off: the notifications, the push's queries and the rows are main's, byte for byte (sha ${sha(lateW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}; ${lateW.notes.length} notifications): Rakuten Bank's alert ${rkRow(lateW)}, the limit found at 11:10 kept without a new upd (main's 2026-11-18T01:41:00.000Z)`,
       ranE1 && sha(lateW) === MAIN_SHA && rowOf(lateW, "5838.T")?.upd === "2026-11-18T01:41:00.000Z" && rowOf(lateW, "5838.T")?.lim === "down" && rowOf(lateW, "5838.T")?.lim_price === 5000,
       { status: lateW.status, err: lateW.err, rk: rowOf(lateW, "5838.T") });
+  }
+
+  console.log("\n[BQ] A7 (8 Dec 2026; PM A's ruling on the ledger's P24-I3, A/p25-rulings.md \"A7\"): KEY DATA's avg daily volume (60d), the \"Volume today · % of\" line and the short interest's days of it are the order ticket's figure by the ticket's rule (X-3: _shared/pf/adtv.ts adtvOf), worked from the same read by the same reader (pfbars.ts barsOf): equal for one name at one clock in session and in A's four cases, where the old rule (stockstats.ts avgTurnover: the last bar dropped, days with no volume skipped) differed; the value (60d) over the same sessions; the 20-day lines and a name of another exchange keep the old rule");
+  {
+    type Chart = { symbol: string; tz: string; timestamp: number[]; open: Array<number | null>; high: Array<number | null>; low: Array<number | null>; close: Array<number | null>; volume: Array<number | null>; prevClose: number | null; regularMarketPrice: number | null; regularMarketTime: number | null };
+    const A = (await import(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url).href)) as Record<string, any>;
+    const PB = (await import(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url).href)) as Record<string, any>;
+    const SS = (await import(new URL("../supabase/functions/_shared/stockstats.ts", import.meta.url).href)) as Record<string, any>;
+    const rows = mockHolidays(Date.parse("2026-01-03T00:00:00Z")), early = { NYSE: srv.EARLY_CLOSES.NYSE ?? {} };
+    const hol: pfCal.Holidays = { ...rows, through: "2027-12-31", since: "2026-01-01", early } as pfCal.Holidays;
+    const TZ = { TSE: "Asia/Tokyo", NYSE: "America/New_York" } as const;
+    // a made-up ten-year read of the chart, as Yahoo stamps a daily bar (Tokyo 09:00 JST, New York 09:30 ET): every
+    // session of the venue to the clock's day, that day's bar once its session has opened (its volume so far: 4.0m);
+    // `vol` and `close` give each past session's figures (null: the feed gives none), `drop` leaves a session out
+    const read = (venue: "TSE" | "NYSE", clock: number, o: { vol?: (d: string, k: number) => number | null; close?: (d: string) => number | null; drop?: (d: string) => boolean; from?: string } = {}): Chart => {
+      const today = pfCal.ymdIn(TZ[venue], new Date(clock)), days: string[] = [];
+      for (let t = Date.parse(o.from ? `${o.from}T00:00:00Z` : "2016-12-01T00:00:00Z"); t <= Date.parse(`${today}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10), at = pfCal.sessionOpens(venue, d, hol); if (at == null || (d === today && clock < Date.parse(at)) || o.drop?.(d)) continue; days.push(d); }
+      const stamp = (d: string) => Date.parse(pfCal.sessionOpens(venue, d, hol) as string) / 1000, n = days.length;
+      const volume = days.map((d, i) => (d === today ? 4_000_000 : o.vol ? o.vol(d, n - 1 - i) : 1_000_000)), close = days.map((d) => (o.close ? o.close(d) : 100));
+      return { symbol: venue === "TSE" ? "7203.T" : "NVDA", tz: TZ[venue], timestamp: days.map(stamp), open: close, high: close, low: close, close, volume, prevClose: null, regularMarketPrice: 100, regularMarketTime: clock / 1000 };
+    };
+    // the ticket: its reader's bars of the read (pfbars.ts barsOf) and its rule for the session an order sent now first works in (pf/route.ts volumeOf)
+    const ticket = (venue: "TSE" | "NYSE", clock: number, c: Chart) => { const r = PB.barsOf(c, venue), s = A.sessionOf(venue, new Date(clock), hol); return s ? A.adtvOf(venue, s, r.rows, hol, { newest: r.newest }) : null; };
+    // KEY DATA as the stock page works it: since A7 stockstats.ts keyVolume over the same reader's bars; before A7 (the
+    // base), avgTurnover over the chart's bars as assets.ts dailyBars made them
+    const oldBars = (c: Chart) => c.timestamp.map((t, i) => ({ t: Math.floor(t / 86400) * 86400, c: c.close[i] as number, h: c.high[i], l: c.low[i], v: c.volume[i] })).filter((b) => b.c != null);
+    const page = (venue: "TSE" | "NYSE", clock: number, c: Chart): { shares: number | null; value: number | null; sessions?: number; window?: number; gaps?: number; zero?: number; pending?: string | null; last?: string | null; to?: string; state?: string; rule?: string } =>
+      typeof SS.keyVolume === "function" ? SS.keyVolume(venue, new Date(clock), PB.barsOf(c, venue), hol) : SS.avgTurnover(oldBars(c), 60);
+    const eq = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && Math.abs(a - b) < 1e-6;
+    const IN = Date.parse("2026-11-25T01:00:00Z"), AFTER = Date.parse("2026-11-25T07:00:00Z");   // Wed 25 Nov, 10:00 and 16:00 JST
+    // older sessions trade 2.0m, so that a rule which reaches further back than the window shows it
+    const win = (TSEdays: string[]) => new Set(TSEdays);
+    const w60 = win(A.sessionsBefore("TSE", "2026-11-25", 60, hol) as string[]), w60next = win(A.sessionsBefore("TSE", "2026-11-26", 60, hol) as string[]);
+    const tiered = (w: Set<string>) => (d: string, k: number) => (w.has(d) ? 900_000 + (k % 7) * 10_000 : 2_000_000);
+    {
+      // A7's "now" check (moved here from [BC]): in session, a name that traded on each of its last 60 sessions with none missing
+      const c = read("TSE", IN, { vol: tiered(w60), close: (d) => 100 + Number(d.slice(8, 10)) }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      const want = [...w60].map((d) => (c.volume[c.timestamp.findIndex((x) => pfCal.ymdIn("Asia/Tokyo", new Date(x * 1000)) === d)] as number)), mean = want.reduce((a, x) => a + x, 0) / 60;
+      const value = [...w60].reduce((a, d) => a + (c.volume[c.timestamp.findIndex((x) => pfCal.ymdIn("Asia/Tokyo", new Date(x * 1000)) === d)] as number) * (100 + Number(d.slice(8, 10))), 0) / 60;
+      ck(`A7, now: Wed 25 Nov 10:00 JST, in session, a name with a trade on each of its last 60 sessions and none missing: KEY DATA's 60-day volume and the ticket's average are the same figure (${k.shares}, ${t?.shares}; by hand ${mean}), and the value (60d) is the mean of each of those sessions' volume times its close (${k.value}; by hand ${value})`,
+        eq(k.shares, t?.shares) && eq(k.shares, mean) && t?.sessions === 60 && eq(k.value, value), { k, t });
+      const nv = read("NYSE", Date.parse("2026-11-24T16:00:00Z"), { vol: (_d, i) => 50_000_000 + i * 1000 }), kn = page("NYSE", Date.parse("2026-11-24T16:00:00Z"), nv), tn = ticket("NYSE", Date.parse("2026-11-24T16:00:00Z"), nv);
+      ck(`A7, now, New York: Tue 24 Nov 11:00 ET, in session: the same figure on KEY DATA and on the ticket (${kn.shares}, ${tn?.shares})`, eq(kn.shares, tn?.shares) && tn?.sessions === 60, { kn, tn });
+    }
+    {
+      // A's case 1: a session with no trade. The ticket counts it 0; the old rule skipped it and reached a day further back
+      const zero = [...w60].slice(10, 13), px = (d: string) => 100 + Number(d.slice(8, 10)), c = read("TSE", IN, { vol: (d, k) => (zero.includes(d) ? 0 : tiered(w60)(d, k)), close: px }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      // the value (60d) over the same 60 sessions, a session with no volume counted 0 in it too (the C check of A7's S1:
+      // a value that skipped those sessions passed when only the "now" case read it)
+      const volOf = (d: string) => c.volume[c.timestamp.findIndex((x) => pfCal.ymdIn("Asia/Tokyo", new Date(x * 1000)) === d)] as number, value = [...w60].reduce((a, d) => a + volOf(d) * px(d), 0) / 60;
+      ck(`A7, case 1: three sessions of the window with no trade (${zero.join(", ")}): KEY DATA counts each 0 as the ticket does, one figure (${k.shares}, ${t?.shares}; ${k.zero ?? "–"} and ${t?.zero} with no volume, ${k.sessions ?? "–"} of ${k.window ?? "–"}), and the value (60d) counts them 0 over the same 60 sessions (${k.value}; by hand ${value})`,
+        eq(k.shares, t?.shares) && t?.zero === 3 && k.zero === 3 && k.sessions === 60 && eq(k.value, value), { k, t, value });
+    }
+    {
+      // A's case 2: sessions missing from the feed. The ticket leaves them out and says so; the old rule took the 60 latest bars whatever their dates
+      const gone = [...w60].slice(20, 23), c = read("TSE", IN, { vol: tiered(w60), drop: (d) => gone.includes(d) }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      ck(`A7, case 2: three sessions of the window not in the feed (${gone.join(", ")}): KEY DATA leaves them out as the ticket does, one figure (${k.shares}, ${t?.shares}; ${k.sessions ?? "–"} of ${k.window ?? "–"}, ${k.gaps ?? "–"} not in the feed)`,
+        eq(k.shares, t?.shares) && t?.sessions === 57 && k.sessions === 57 && k.gaps === 3, { k, t });
+    }
+    {
+      // A's case 3: after a close, until the next session prints. The ticket's window ends on the ended session, which is
+      // the feed's newest bar and not counted yet: 59 of 60, provisional. The old rule dropped it and averaged the 60 before
+      const c = read("TSE", AFTER, { vol: tiered(w60next) }), k = page("TSE", AFTER, c), t = ticket("TSE", AFTER, c);
+      ck(`A7, case 3: Wed 25 Nov 16:00 JST, after Tokyo's close: KEY DATA is the ticket's figure for Thu 26 Nov's session, 59 of 60 with 25 Nov not counted yet (${k.shares}, ${t?.shares}; ${k.sessions ?? "–"} of ${k.window ?? "–"}, pending ${k.pending ?? "–"}, the last counted ${k.last ?? "–"})`,
+        eq(k.shares, t?.shares) && t?.sessions === 59 && t?.pending === "2026-11-25" && k.pending === "2026-11-25" && k.last === "2026-11-24" && k.to === "2026-11-25", { k, t });
+      const sat = Date.parse("2026-11-28T03:00:00Z"), cs = read("TSE", sat, { vol: tiered(win(A.sessionsBefore("TSE", "2026-11-30", 60, hol) as string[])) }), ks = page("TSE", sat, cs), ts = ticket("TSE", sat, cs);
+      ck(`A7, case 3 over a weekend: Sat 28 Nov, the ticket's figure for Mon 30 Nov, Fri 27 Nov not counted yet (${ks.shares}, ${ts?.shares}; pending ${ks.pending ?? "–"})`, eq(ks.shares, ts?.shares) && ts?.pending === "2026-11-27" && ks.pending === "2026-11-27", { ks, ts });
+    }
+    {
+      // A's case 4: under 60 sessions. The ticket gives 20 to 59 with their count, none under 20; the old rule gave "–" under 60
+      const from45 = (A.sessionsBefore("TSE", "2026-11-25", 45, hol) as string[])[0], c = read("TSE", IN, { from: from45 }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      ck(`A7, case 4: a name listed 45 sessions ago (from ${from45}): KEY DATA gives the ticket's mean of 45 of 60 (${k.shares}, ${t?.shares}; ${k.sessions ?? "–"} of ${k.window ?? "–"}, "${k.state ?? "–"}")`,
+        eq(k.shares, t?.shares) && t?.sessions === 45 && t?.state === "ok" && k.sessions === 45 && k.state === "ok", { k, t });
+      const from12 = (A.sessionsBefore("TSE", "2026-11-25", 12, hol) as string[])[0], c12 = read("TSE", IN, { from: from12 }), k12 = page("TSE", IN, c12), t12 = ticket("TSE", IN, c12);
+      ck(`A7, case 4: a name listed 12 sessions ago: no figure on either, the count kept (${k12.shares ?? "–"}, ${t12?.shares ?? "–"}; ${k12.sessions ?? "–"} of ${k12.window ?? "–"}, "${k12.state ?? "–"}")`,
+        k12.shares == null && k12.value == null && t12?.shares == null && t12?.state === "short" && k12.state === "short" && k12.sessions === 12, { k12, t12 });
+    }
+    {
+      // what the page is handed where the calendar or the read is missing, as the ticket says it
+      const k = typeof SS.keyVolume === "function" ? SS.keyVolume("TSE", new Date(IN), PB.barsOf(read("TSE", IN), "TSE"), { through: null }) : null, u = typeof SS.keyVolume === "function" ? SS.keyVolume("TSE", new Date(IN), null, hol) : null;
+      ck(`A7: without the holiday rows no figure ("${k?.state}"), and without the read none ("${u?.state}"), as the ticket answers "calendar" and "unread"`, k?.state === "calendar" && k.shares == null && u?.state === "unread" && u.shares == null, { k, u });
+    }
+    {
+      // what KEY DATA says of the figure (web/src/lib/stock.ts volumeWords: its tooltip on a computer, its card on a phone):
+      // the count, the last session counted, the one not counted yet after a close in the ticket's own words (pf/adtv.ts
+      // adtvLine), the sessions not in the feed and with no volume, and under 20 why there is none; a server of before
+      // A7, or a name of another exchange, sends no rule, and the words are the old rule's (rule S: flow/flow.md 2.4)
+      const W = (await import(new URL("../web/src/lib/stock.ts", import.meta.url).href)) as Record<string, any>, vw = typeof W.volumeWords === "function" ? W.volumeWords : () => ({ volume: "(no volumeWords)", value: "", d20: "", d20value: "" });
+      const base = { rule: "x3", state: "ok", shares: 25e6, value: 7.5e10, session: "2026-11-24", from: "2026-08-25", to: "2026-11-20", last: "2026-11-20", sessions: 60, window: 60, zero: 0, gaps: 0, pending: null };
+      const said = [
+        [vw(base).volume, "Average daily volume of the exchange's 60 sessions to 20 Nov 2026; a session with no volume counts 0"],
+        [vw({ ...base, session: "2026-11-25", to: "2026-11-24", sessions: 59, pending: "2026-11-24" }).volume, "Average daily volume of 59 of the exchange's 60 sessions to 24 Nov 2026, the last counted 20 Nov; 24 Nov not counted yet (the feed's newest bar); a session with no volume counts 0"],
+        [vw({ ...base, zero: 3, shares: 0.95e6 }).volume, "Average daily volume of the exchange's 60 sessions to 20 Nov 2026; 3 with no volume, each counted 0"],
+        [vw({ ...base, sessions: 57, gaps: 3 }).volume, "Average daily volume of 57 of the exchange's 60 sessions to 20 Nov 2026; 3 not in the feed; a session with no volume counts 0"],
+        [vw({ ...base, sessions: 45, gaps: 15 }).volume, "Average daily volume of 45 of the exchange's 60 sessions to 20 Nov 2026; 15 not in the feed; a session with no volume counts 0"],
+        [vw({ ...base, state: "short", shares: null, value: null, sessions: 12, gaps: 48 }).volume, "Fewer than 20 sessions, so no average: 12 of the exchange's 60 to 20 Nov 2026 counted; 48 not in the feed"],
+        // under 20 after a close (C's fix of A7-W1 and B1): the ended session is in the feed and not counted yet, as the
+        // ticket says it; 11 counted, 48 not in the feed and 24 Nov make the 60. And 19 counted with one pending: 20 in
+        // the feed, still under 20 counted
+        [vw({ ...base, state: "short", shares: null, value: null, session: "2026-11-25", to: "2026-11-24", last: "2026-11-20", sessions: 11, gaps: 48, pending: "2026-11-24" }).volume, "Fewer than 20 sessions, so no average: 11 of the exchange's 60 to 24 Nov 2026 counted, the last 20 Nov; 24 Nov not counted yet (the feed's newest bar); 48 not in the feed"],
+        [vw({ ...base, state: "short", shares: null, value: null, session: "2026-11-25", to: "2026-11-24", last: "2026-11-20", sessions: 19, gaps: 40, pending: "2026-11-24" }).volume, "Fewer than 20 sessions, so no average: 19 of the exchange's 60 to 24 Nov 2026 counted, the last 20 Nov; 24 Nov not counted yet (the feed's newest bar); 40 not in the feed"],
+        [vw({ ...base, state: "short", shares: null, value: null, sessions: 12, gaps: 48, zero: 2 }).volume, "Fewer than 20 sessions, so no average: 12 of the exchange's 60 to 20 Nov 2026 counted; 48 not in the feed; 2 with no volume, each counted 0"],
+        [vw({ rule: "x3", state: "calendar", shares: null, value: null }).volume, "Not worked out: the holiday calendar is not held for the exchange's 60 sessions"],
+        [vw({ rule: "x3", state: "unread", shares: null, value: null }).volume, "Not worked out: the name's daily bars could not be read"],
+        [vw(base).value, "Average daily value traded over the same sessions: each session's volume times its close"],
+        [vw({ shares: 2e7, value: 6e10 }).volume, "Average daily volume of the 60 most recent days with a trade before the latest bar; a day with no trade is skipped"],
+        [vw({ shares: 2e7, value: 6e10 }).value, "Average daily value traded over the same 60 days: each day's volume times its close"],
+        [vw(base).d20, "Average daily volume of the 20 most recent days with a trade before the latest bar; a day with no trade is skipped"],
+      ].filter(([got, want]) => got !== want);
+      const adtvTs = readText(new URL("../web/src/lib/pf/adtv.ts", import.meta.url), "utf8");
+      ck(`A7: KEY DATA's words say the X-3 rule truly: the count of the exchange's 60, the last counted, after a close the session not counted yet in the ticket's own words, the sessions not in the feed and with no volume, under 20 sessions why there is none, the value over the same sessions; with no rule (a server of before A7, a name elsewhere) the old rule's words, as the 20-day lines keep (${said.length} of 15 differ)`,
+        said.length === 0 && adtvTs.includes("not counted yet (the feed's newest bar)"), said);
+      // the server's own answer through the words, against the ticket's line on the same read (C's fix of A7-W1 and B1):
+      // in session, after a close, at a weekend, for a name of 45, 12 and 19 sessions, the sessions KEY DATA names (those
+      // counted, those not in the feed and the one not counted yet) make the exchange's 60, and the ticket's line names the
+      // same counts and the same session not counted yet
+      const WA = (await import(new URL("../web/src/lib/pf/adtv.ts", import.meta.url).href)) as Record<string, any>, SAT = Date.parse("2026-11-28T03:00:00Z");
+      const named = (w: string) => { const m = /(?:(\d+) of )?the exchange's (\d+)/.exec(w), g = /(\d+) not in the feed/.exec(w), p = /(\d+ [A-Z][a-z]{2}) not counted yet/.exec(w); return m ? { counted: Number(m[1] ?? m[2]), window: Number(m[2]), gaps: g ? Number(g[1]) : 0, pending: p ? p[1] : null } : null; };
+      const runs = ([[IN, 45, "2026-11-25"], [AFTER, 45, "2026-11-26"], [IN, 12, "2026-11-25"], [AFTER, 12, "2026-11-26"], [SAT, 12, "2026-11-30"], [AFTER, 20, "2026-11-26"], [AFTER, 19, "2026-11-26"]] as Array<[number, number, string]>).map(([clock, n, next]) => {
+        const from = (A.sessionsBefore("TSE", next, n, hol) as string[])[0], c = read("TSE", clock, { from }), k = page("TSE", clock, c), t = ticket("TSE", clock, c);
+        const words = vw(k).volume as string, line = t ? (WA.adtvLine({ ...t, source: "x" }) as string) : "", w = named(words);
+        const tl = /(?:(\d+) of )?(\d+) sessions to \d+ [A-Z][a-z]{2} \d{4}(?: · (\d+) not in the feed)?(?: · (\d+ [A-Z][a-z]{2}) not counted yet)?/.exec(line);
+        const ok = !!w && !!tl && w.counted + w.gaps + (w.pending ? 1 : 0) === w.window && w.counted === k.sessions && w.counted === Number(tl[1] ?? tl[2]) && w.gaps === Number(tl[3] ?? 0) && w.pending === (tl[4] ?? null) && (k.state === "short") === /^Fewer than 20 sessions/.test(words) && (k.state === "short") === /fewer than 20 sessions/.test(line);
+        return { at: new Date(clock).toISOString().slice(5, 16), n, state: k.state, words, line, ok };
+      });
+      ck(`A7: the server's answer (keyVolume) in KEY DATA's words names the sessions counted, those not in the feed and the one not counted yet, which make the exchange's 60, as the ticket's line names them, for names of 45, 20, 19 and 12 sessions in session, after a close and at a weekend (${runs.filter((r) => r.ok).length} of ${runs.length}; e.g. "${runs[3].words}")`,
+        runs.every((r) => r.ok) && runs.some((r) => r.state === "short" && /not counted yet/.test(r.words)), runs.filter((r) => !r.ok));
+    }
+    {
+      // where the server works it: stock.ts, from one read (the chart reader's ten years, memoized), the holiday rows the API hands it
+      const stockTs = readText(new URL("../supabase/functions/_shared/stock.ts", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""), apiTs = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), assetsTs = readText(new URL("../supabase/functions/_shared/assets.ts", import.meta.url), "utf8");
+      ck("A7: stock.ts works KEY DATA's 60-day figures with keyVolume over the ticket's reader's bars of the page's own read (barsOf), for a Tokyo or New York name (pf/size.ts venueOfSymbol), with the holiday rows the API hands it; a name of another exchange keeps the old rule; the 20-day figures keep the old rule; the short interest's days of volume divide by the same figure",
+        /keyVolume\(venue, new Date\(\), read \? barsOf\(read, venue\) : null, hol\)/.test(stockTs) && /venueOfSymbol\(symbol\)/.test(stockTs) && /const d20 = avgTurnover\(own, 20\)/.test(stockTs) && /: avgTurnover\(own, 60\)/.test(stockTs) && /daysToCover: shares != null && d60\.shares \? shares \/ d60\.shares : null/.test(stockTs)
+        && /turnover: \{ d20: \{ shares: d20\.shares, value: d20\.value \}, d60 \}/.test(stockTs) && /case "stock": return json\(req, await stockPage\(q\("symbol"\) \?\? "", \{ holidays: heldHolidays \}\)\);/.test(apiTs) && /const \[holidays, \{ data: fx \}\] = await Promise\.all\(\[\s*heldHolidays\(\),/.test(apiTs) && /, holidays \};\n\}/.test(apiTs) && /export async function dailyRead\(/.test(assetsTs), { a: /keyVolume/.test(stockTs) });
+    }
   }
 
   console.log("\n[L6] L-6 (8 Dec 2026): the paper book's order ticket at Tokyo's daily price limit: the server's rule worked out for the ticket's own print (`print.lim`, as the stock page's for the same quote), PM A's one amber line on a buy at LIMIT UP or a sale or a short at LIMIT DOWN (A/limit-chip-spec.md §4.4), never a refusal, the order sized on the print as before; a server without the rule sends none, and SEND reads nothing more");
