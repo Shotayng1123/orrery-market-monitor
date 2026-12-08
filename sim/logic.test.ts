@@ -7617,6 +7617,61 @@ for (const s of W.steps) {
   // next deploy; [AL] holds
   // logic-tests' paths to every file this file does read). logic-tests runs both files.
 
+  console.log("\n[CI4] the browser checks' fresh contexts take the page's faces from Google once per suite, not once per context (CI-4, 8 Dec 2026: pull request #92's test-2)");
+  {
+    // web/e2e/limit-chip.cjs's open() timed out at 30 s on page.goto(…, networkidle) on GitHub's runner while the suite
+    // ran alone there; on the engineer's machine a page's own work took 1.3 to 7.4 s in every case measured, and a face
+    // file held 31 s gave that very error. The only requests of those pages that leave the runner are Google's faces,
+    // fetched again by every fresh context (72 style sheets and 494 face files while one run of limit-chip-5 opened its
+    // 72 pages).
+    // web/e2e/faces.cjs answers the second and later fetches of a suite's process from the first; limit-chip.cjs (and
+    // limit-chip-2 to -5, which run it) gives every fresh context it opens to it before the context's first page.
+    // Here the helper runs in a Node of its own (it is a file of the browser checks, not of this one's imports: [AB]),
+    // against stand-ins of a Playwright context, request, response and route.
+    const helper = fileURLToPath(new URL("../web/e2e/faces.cjs", import.meta.url));
+    let source = "";
+    try { source = readText(helper, "utf8"); } catch { /* no helper: the checks below say so */ }
+    const DRIVER = `
+      const { keepFaces, HOSTS, stats } = require(process.argv[1]);
+      const UA = { mac: "Mozilla/5.0 (X11; Linux x86_64) Chrome/153", phone: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari" };
+      const ctxOf = () => { const c = { on: {}, routes: [] }; return { c, ctx: { on(e, f) { (c.on[e] ??= []).push(f); }, async route(re, f) { c.routes.push([re, f]); } } }; };
+      const req = (url, ua) => ({ url: () => url, headers: () => ({ "user-agent": ua }) });
+      const ask = async (c, url, ua) => { const r = c.routes.find(([re]) => re.test(url)); if (!r) return "not routed"; let got = "none";
+        await r[1]({ request: () => req(url, ua), fulfill: async (o) => { got = { fulfilled: o }; }, fallback: async () => { got = "fallback"; } }); return got; };
+      const answer = async (c, url, ua, status, headers, body) => { for (const f of c.on.response ?? []) f({ request: () => req(url, ua), status: () => status, headers: () => headers, body: async () => body }); await new Promise((r) => setTimeout(r, 0)); };
+      (async () => {
+        const CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400", WOFF = "https://fonts.gstatic.com/s/ibmplexmono/v19/a.woff2", PAGE = "http://localhost:5179/orrery-market-monitor/src/main.tsx";
+        const one = ctxOf(); await keepFaces(one.ctx);
+        const first = await ask(one.c, CSS, UA.mac), page = await ask(one.c, PAGE, UA.mac);
+        await answer(one.c, CSS, UA.mac, 200, { "content-type": "text/css; charset=utf-8", "content-encoding": "br", "Content-Length": "999", "access-control-allow-origin": "*" }, Buffer.from("@font-face{}"));
+        await answer(one.c, WOFF, UA.mac, 503, { "content-type": "text/html" }, Buffer.from("busy"));
+        const two = ctxOf(); await keepFaces(two.ctx);
+        const again = await ask(two.c, CSS, UA.mac), other = await ask(two.c, CSS, UA.phone), failed = await ask(two.c, WOFF, UA.mac);
+        console.log(JSON.stringify({ hosts: [CSS, WOFF, PAGE, "https://fonts.googleapis.com.evil.example/x", "http://fonts.gstatic.com/x"].map((u) => HOSTS.test(u)), routes: [one.c.routes.length, two.c.routes.length], listens: [(one.c.on.response ?? []).length],
+          first, page, again: again === "fallback" || typeof again === "string" ? again : { status: again.fulfilled.status, headers: again.fulfilled.headers, body: again.fulfilled.body.toString() }, other, failed, stats }));
+      })().catch((e) => { console.log(JSON.stringify({ error: String(e) })); });`;
+    let out: Record<string, unknown> = { error: "the helper did not run" };
+    if (source) {
+      const r = spawnSync(process.execPath, ["-e", DRIVER, helper], { encoding: "utf8", timeout: 30e3 });
+      try { out = JSON.parse((r.stdout || "").trim().split("\n").at(-1) ?? ""); } catch { out = { error: `no answer (status ${r.status}): ${(r.stderr || "").split("\n").slice(0, 3).join(" ")}` }; }
+    }
+    ck("web/e2e/faces.cjs is there and needs nothing but Node's own modules (it is loaded by suites, never by this file)", source !== "" && [...source.matchAll(/require\("([^"]+)"\)/g)].every((m) => builtinModules.includes(m[1].replace(/^node:/, ""))), source ? [...source.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]) : "absent");
+    const ag = out.again as { status?: number; headers?: Record<string, string>; body?: string } | string | undefined;
+    ck(`keepFaces routes Google's two font hosts over https and nothing else (${JSON.stringify(out.hosts)}), and listens for their answers in each context it is given (${JSON.stringify(out.routes)} routes, ${JSON.stringify(out.listens)} listener)`,
+      JSON.stringify(out.hosts) === "[true,true,false,false,false]" && JSON.stringify(out.routes) === "[1,1]" && JSON.stringify(out.listens) === "[1]", out);
+    ck(`a face's first fetch in a process goes on as before (${JSON.stringify(out.first)}), and the page's own requests are not routed (${JSON.stringify(out.page)})`, out.first === "fallback" && out.page === "not routed", out);
+    ck(`a fresh context's second fetch of the same address by the same browser is answered from the first: status ${typeof ag === "object" ? ag.status : ag}, the same body, every header kept but the transfer's own (content-encoding, content-length) (${typeof ag === "object" ? Object.keys(ag.headers ?? {}).join(", ") : ""})`,
+      typeof ag === "object" && ag.status === 200 && ag.body === "@font-face{}" && JSON.stringify(ag.headers) === JSON.stringify({ "content-type": "text/css; charset=utf-8", "access-control-allow-origin": "*" }), out);
+    ck(`another browser (a phone's user agent: Google answers by it) fetches its own (${JSON.stringify(out.other)}), and an answer that was not 200 is never kept (${JSON.stringify(out.failed)}); ${JSON.stringify(out.stats)}`,
+      out.other === "fallback" && out.failed === "fallback" && JSON.stringify(out.stats) === JSON.stringify({ kept: 1, answered: 1, passed: 3 }), out);
+    // limit-chip.cjs (limit-chip-2 to -5 run it): every fresh context it opens is given to keepFaces before its first page
+    let lc = "";
+    try { lc = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8"); } catch { /* the check says so */ }
+    const sites = [...lc.matchAll(/const ctx = await b\.newContext\([^\n]*\);\n([^\n]*)/g)].map((m) => ({ next: m[1].trim().slice(0, 60), kept: /^await keepFaces\(ctx\);/.test(m[1].trim()) }));
+    ck(`web/e2e/limit-chip.cjs requires ./faces.cjs and gives each of the ${sites.length} fresh contexts it makes to keepFaces on the next line, before its first page (${sites.filter((s) => s.kept).length} of ${sites.length}); no other newContext there`,
+      /const \{ keepFaces \} = require\("\.\/faces\.cjs"\);/.test(lc) && sites.length >= 2 && sites.every((s) => s.kept) && (lc.match(/newContext\(/g) ?? []).length === sites.length, sites);
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {
