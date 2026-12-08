@@ -114,6 +114,7 @@ const SUITES = [
   { name: "limit-chip-5", needs: ["mock"] },
   { name: "limit-chip-6", needs: ["mock"] },
   { name: "tab-top", needs: ["mock"] },
+  { name: "key-volume", needs: ["mock", "standin"] },
 ];
 // The publish's browser checks run on GitHub in parts, each part a job with its own 30-minute limit in each letter
 // placement (deploy-web.yml). At the fixes after the final review of pull request #50 the one job took 25 min 17 s of

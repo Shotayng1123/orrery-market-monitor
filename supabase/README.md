@@ -331,6 +331,12 @@ last 90 days, read from `news_items` and `alerts` alone, so no source is asked. 
 the page shows no NEWS panel without it. The arithmetic is in `_shared/stockstats.ts`,
 `_shared/bigmoves.ts` and `_shared/fin.ts`; what each source sends is read in `_shared/finsrc.ts`. All four are
 checked in `sim/logic.test.ts` (sections L to P).
+Since 8 Dec 2026 (A7) the route also reads Tokyo's and New York's holiday rows from `sessions_cal`, as the order
+ticket does (`heldHolidays` in `api/index.ts`), for KEY DATA's 60-day volume and value of a Tokyo or New York name
+(`keyVolume` in `_shared/stockstats.ts`, the ticket's rule; checked in `sim/logic.test.ts` [BQ]). Where those rows
+cannot be read, or do not reach the session an order sent now would first work in (the sources' rows run through
+2027-12-31, `HOLIDAY_SOURCES` in `_shared/sessions.ts`), those two figures are not worked out: the page shows a dash
+and its words say the holiday calendar is not held.
 
 - **Statements are stored**, because they change four times a year and the sources are rationed. The finished
   statements sit in `asset_cache` under `fin2:SYMBOL`: a week for a name read from Yahoo, a day when Yahoo had to

@@ -108,7 +108,7 @@ Deno.serve(async (req) => {
       case "breadth_history": return json(req, await breadthHistory(q("idx") ?? "SP500", Math.min(1200, Number(q("days") ?? 400))));
       case "jp_shorts": return json(req, await jpShorts(q("idx") ?? "NK225"));
       case "asset": return json(req, await asset(q("symbol") ?? "", q("range") ?? "12M", q("lite") === "1"));
-      case "stock": return json(req, await stockPage(q("symbol") ?? ""));
+      case "stock": return json(req, await stockPage(q("symbol") ?? "", { holidays: heldHolidays }));
       case "search": return json(req, await search(q("q") ?? ""));
       case "alerts": {
         // newest first by the time shown on the page: when the alert was first raised (`upd` moves whenever a move is re-measured)
@@ -179,18 +179,25 @@ Deno.serve(async (req) => {
  *  USD/JPY close at 17:00 New York, for a yen book's dollar equivalent. The overnight rates (EFFR, TONA) are not
  *  stored yet: they come with the daily NAV (P-3), and until then the form says the cash rate is not read. */
 async function paperFacts(): Promise<PfFacts> {
-  // (150 days back since P-2.4a: a name's average daily volume counts the 60 sessions before a session, some 90 days)
-  const since = new Date(Date.now() - 150 * 86400e3).toISOString().slice(0, 10);
-  const [{ data: cal, error: calError }, { data: fx }] = await Promise.all([
-    db.from("sessions_cal").select("market,d").in("market", ["TSE", "NYSE"]).gte("d", since),
+  const [holidays, { data: fx }] = await Promise.all([
+    heldHolidays(),
     db.from("prices_daily").select("d,close").eq("symbol", "USDJPY=X").order("d", { ascending: false }).limit(1).maybeSingle(),
   ]);
+  return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays };
+}
+/** Tokyo's and New York's holiday rows as the paper book reads them: its ticket's average daily volume, and since A7
+ *  (8 Dec 2026) the stock page's KEY DATA, which works the same figure by the same rule (_shared/stockstats.ts
+ *  keyVolume), so both read the same rows. */
+async function heldHolidays(): Promise<PfFacts["holidays"]> {
+  // (150 days back since P-2.4a: a name's average daily volume counts the 60 sessions before a session, some 90 days)
+  const since = new Date(Date.now() - 150 * 86400e3).toISOString().slice(0, 10);
+  const { data: cal, error: calError } = await db.from("sessions_cal").select("market,d").in("market", ["TSE", "NYSE"]).gte("d", since);
   const days = (m: string) => ((cal ?? []) as Array<{ market: string; d: string }>).filter((r) => r.market === m).map((r) => r.d);
   // how far the holiday rows reach (the sources' own "through"): a change dated past it, or with no rows read, is
   // refused, never dated as if no market were shut (EN-15)
   const through = calError ? null : [HOLIDAY_SOURCES.TSE?.through, HOLIDAY_SOURCES.NYSE?.through].filter((x): x is string => !!x).sort()[0] ?? null;
   // and New York's early closes as the session table holds them, for how old a ticket's print may be (P-2.1)
-  return { rates: { USD: null, JPY: null }, usdjpy: fx && Number(fx.close) > 0 ? { rate: Number(fx.close), d: fx.d as string, source: "Yahoo Finance, unofficial" } : null, holidays: { TSE: days("TSE"), NYSE: days("NYSE"), through, since: since < HOLIDAYS_FROM ? HOLIDAYS_FROM : since, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } } };
+  return { TSE: days("TSE"), NYSE: days("NYSE"), through, since: since < HOLIDAYS_FROM ? HOLIDAYS_FROM : since, early: { NYSE: EARLY_CLOSES.NYSE ?? {} } };
 }
 /** The first day `sessions_cal` holds Tokyo's and New York's holidays for (2026 and 2027: _shared/sessions.ts). */
 const HOLIDAYS_FROM = "2026-01-01";

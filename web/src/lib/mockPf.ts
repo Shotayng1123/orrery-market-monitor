@@ -29,8 +29,9 @@
 import { pfRoute, type PfAnswer } from "./pf/route.ts";
 import { emptyState, memFacts, memStore, type MemState } from "./pf/memstore.ts";
 import { buildCreate, checkForm, defaultRaw, type Raw } from "./pf/form.ts";
-import { bookDayStarts, changeDays, FEED_DELAY_MIN, nyDate, SEGMENTS, sessionOpens, valuationDay, venueNow, VENUE_TZ, venuesOf, ymdIn, type Venue } from "./pf/calendar.ts";
+import { bookDayStarts, changeDays, FEED_DELAY_MIN, nyDate, SEGMENTS, valuationDay, venueNow, VENUE_TZ, venuesOf, ymdIn, type Venue } from "./pf/calendar.ts";
 import type { DayBar } from "./pf/adtv.ts";
+import { standInHolidays, standInRead } from "./mockBars";
 import type { TicketQuote } from "./pf/size.ts";
 import { EARLY_CLOSES } from "./sessions";
 import { STATEMENT_VERSION } from "./pf/statement.ts";
@@ -64,7 +65,7 @@ const facts = () => Promise.resolve({
   rates: { USD: { name: "EFFR", rate: 3.88, d: "2026-11-18", source: "New York Fed", standIn: false }, JPY: { name: "TONA", rate: 1.227, d: "2026-11-18", source: "Bank of Japan", standIn: false } },
   // the holiday rows reach as the Monitor's do (supabase/functions/_shared/sessions.ts HOLIDAY_SOURCES, "through")
   // (since P-2.4a every row from the calendar's first day, 1 Jan 2026: a name's average counts the 60 sessions before one)
-  usdjpy: { rate: FX_RATE, d: fxDay(), source: FX_SOURCE }, holidays: { ...mockHolidays(HELD_FROM), through: "2027-12-31", since: "2026-01-01", early: { NYSE: EARLY_CLOSES.NYSE ?? {} } },
+  usdjpy: { rate: FX_RATE, d: fxDay(), source: FX_SOURCE }, holidays: standInHolidays(mockHolidays(HELD_FROM)),
 });
 
 // ---- the order ticket's stand-in prints (P-2.1): made-up prices, timed by the page's clock as the feed would time them:
@@ -78,6 +79,8 @@ const PRINTS: Record<string, { name: string; price: number; type: string; exchan
   "NVDA": { name: "NVIDIA", price: 187.3, type: "EQUITY", exchange: "NasdaqGS" },
   "AAPL": { name: "Apple", price: 231.45, type: "EQUITY", exchange: "NasdaqGS" },
   "SPY": { name: "SPDR S&P 500 ETF Trust", price: 671.2, type: "ETF", exchange: "NYSEArca" },
+  "9997.T": { name: "Stand-in quiet days", price: 1180, type: "EQUITY", exchange: "Tokyo" },
+  "9998.T": { name: "Stand-in recent listing", price: 2210, type: "EQUITY", exchange: "Tokyo" },
   "9999.T": { name: "Stand-in new listing", price: 1520, type: "EQUITY", exchange: "Tokyo" },
   "ESZ26.CME": { name: "E-Mini S&P 500 Dec 26", price: 6712.25, type: "FUTURE", exchange: "CME" },
   "^N225": { name: "Nikkei 225", price: 49500, type: "INDEX", exchange: "Osaka" },
@@ -107,15 +110,7 @@ const standInQuotes = (symbols: string[]): Promise<Record<string, TicketQuote | 
   })));
 };
 
-// ---- the stand-in daily bars (P-2.4a): made-up volumes for the sessions asked about, as the feed would give them at
-// the page's clock: every session of the venue before the feed's newest bar (its latest session day that has opened),
-// which is left out and named, as the server's reader does. 7203.T trades 25.0m a session (the designer's figure);
-// 1306.T 1.0m with three sessions of none (the plan's X-3 example: 0.95m); AAPL has three sessions missing from the
-// feed; 9999.T was listed 12 sessions ago: under 20, no order. ----
-const VOLUMES: Record<string, { v: number; zero?: number[]; gap?: number[]; last?: number }> = {
-  "7203.T": { v: 25_000_000 }, "6758.T": { v: 12_400_000 }, "1306.T": { v: 1_000_000, zero: [10, 25, 40] }, "9984.T": { v: 9_800_000 }, "9999.T": { v: 480_000, last: 12 },
-  "NVDA": { v: 187_300_000 }, "AAPL": { v: 52_000_000, gap: [5, 20, 35] }, "SPY": { v: 71_500_000 },
-};
+// ---- the stand-in daily bars (P-2.4a): lib/mockBars.ts, since A7 the stock page's KEY DATA's too ----
 // a slow source (om_mock_pf_bars = "slow"): a name's first read in this page waits; a read under way is joined, and one
 // that is in answers at once, as the server's reader keeps a read for the next look
 const slowDone = new Set<string>(), slowRead = new Map<string, Promise<void>>();
@@ -128,14 +123,8 @@ const standInBars = (symbol: string, venue: Venue, want: { from: string; to: str
   return barsNow(symbol, venue, want);
 };
 const barsNow = (symbol: string, venue: Venue, want: { from: string; to: string }): Promise<{ bars: DayBar[]; newest: string | null; at: string } | null> => {
-  const spec = VOLUMES[symbol], now = Date.now(), hol = { ...mockHolidays(HELD_FROM), early: { NYSE: EARLY_CLOSES.NYSE ?? {} } };
-  if (!spec || pref("om_mock_pf_bars") === "fail") return Promise.reject(new Error("stand-in: the daily bars could not be read"));
-  const lastOpen = venueNow(venue, new Date(now), hol).lastOpen, newest = lastOpen != null ? ymdIn(VENUE_TZ[venue], new Date(lastOpen)) : null;
-  const days: string[] = [];
-  for (let d = want.from; d <= want.to; d = new Date(Date.parse(`${d}T00:00:00Z`) + 86400e3).toISOString().slice(0, 10)) if (sessionOpens(venue, d, hol) != null) days.push(d);
-  const at = new Date(now - 60e3).toISOString();
-  const bars = days.map((d, i): DayBar | null => (spec.gap?.includes(i) || (spec.last != null && i < days.length - spec.last) ? null : { d, v: spec.zero?.includes(i) ? 0 : spec.v, at })).filter((b): b is DayBar => !!b && (newest == null || b.d < newest));
-  return Promise.resolve({ bars, newest, at });
+  const r = pref("om_mock_pf_bars") === "fail" ? null : standInRead(symbol, venue, want, Date.now(), standInHolidays(mockHolidays(HELD_FROM)));
+  return r ? Promise.resolve(r) : Promise.reject(new Error("stand-in: the daily bars could not be read"));
 };
 
 // ---- the stand-in books (the designer's hard cases, D/p1-design.md §8) ----
