@@ -39,14 +39,24 @@ function rollingMean(vals: number[], win: number): Array<number | null> {
  *  scaled by the day's range and capped at ±1 (k = (last − previous close) / (high − low)): a move the size of the
  *  range counts the whole turnover as in- or outflow, a flat day counts nothing. Includes the overnight gap and the
  *  auctions (absent from Yahoo's minute bars), and refreshes with every quote pull. up = turnover × (1 + k) / 2. */
-function flowFromQuote(x: QuoteRow, px: number): { mf_up: number | null; mf_down: number | null; mf_net: number | null; mf_d: string | null } {
+export function flowFromQuote(x: QuoteRow, px: number): { mf_up: number | null; mf_down: number | null; mf_net: number | null; mf_d: string | null } {
   if (x.volume == null || x.high == null || x.low == null || x.prevClose == null || !(x.high > x.low)) return { mf_up: null, mf_down: null, mf_net: null, mf_d: null };
   const turnover = x.volume * px, k = Math.min(1, Math.max(-1, (px - x.prevClose) / (x.high - x.low)));
   const up = turnover * (1 + k) / 2, down = turnover - up;
   const d = x.time ? new Date(x.time * 1000).toLocaleDateString("en-CA", { timeZone: tzOf(x.symbol) }) : null;
   return { mf_up: up, mf_down: down, mf_net: up - down, mf_d: d };
 }
-const tzOf = (symbol: string) => /\.T$/.test(symbol) ? "Asia/Tokyo" : /\.KS$/.test(symbol) ? "Asia/Seoul" : /\.HK$/.test(symbol) ? "Asia/Hong_Kong" : /\.SS$|\.SZ$/.test(symbol) ? "Asia/Shanghai" : "America/New_York";
+const tzOf = (symbol: string) => /\.T$/.test(symbol) ? "Asia/Tokyo" : /\.KS$/.test(symbol) ? "Asia/Seoul" : /\.HK$/.test(symbol) ? "Asia/Hong_Kong" : /\.SS$|\.SZ$/.test(symbol) ? "Asia/Shanghai" : /\.TW$/.test(symbol) ? "Asia/Taipei" : "America/New_York";
+/** The day a daily bar's close is booked under: a Taipei stock's (.TW, TWSE's list since IDX-4a-2) by Taipei's date, as
+ *  whether Yahoo's daily stamp for .TW falls on Taipei's date in UTC is not known; every other symbol by its UTC date,
+ *  as before. */
+export const closeDay = (symbol: string, t: number): string => /\.TW$/.test(symbol) ? localDate("Asia/Taipei", t) : new Date(t * 1000).toISOString().slice(0, 10);
+/** TWSE's flow detail adds how many of its priced quotes are in TWD (A-8, D-R10): ", ‹N› of ‹M› in TWD". No other list's. */
+export const twdClause = (idx: string, qs: Array<QuoteRow | undefined>): string => {
+  if (idx !== "TWSE") return "";
+  const priced = qs.filter((x): x is QuoteRow => !!x && x.price != null);
+  return `, ${priced.filter((x) => x.currency === "TWD").length} of ${priced.length} in TWD`;
+};
 
 /** The not-null columns of constituent_stats, needed on every upsert even when only a few fields change. */
 async function keyRows(idx: string): Promise<Array<{ symbol: string; name: string; d: string; close: number }>> {
@@ -89,7 +99,7 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
     const s = series[c.symbol];
     if (!s) { missing++; continue; }
     const closes: Array<{ d: string; v: number }> = [];
-    for (let i = 0; i < s.close.length; i++) { const v = s.close[i]; if (v != null && Number.isFinite(v)) closes.push({ d: new Date(s.timestamp[i] * 1000).toISOString().slice(0, 10), v }); }
+    for (let i = 0; i < s.close.length; i++) { const v = s.close[i]; if (v != null && Number.isFinite(v)) closes.push({ d: closeDay(c.symbol, s.timestamp[i]), v }); }
     if (closes.length < 2) { missing++; continue; }
     if (tokyo) tails.set(c.symbol, closes.slice(-30));
     const vals = closes.map((x) => x.v), n = vals.length, last = vals[n - 1];
@@ -179,7 +189,7 @@ export async function refreshQuotes(idx: IndexId): Promise<string> {
   let alertNote = "";
   try { const n = await scanQuoteAlerts(idx, rows.filter((r) => q[r.symbol]).map((r) => ({ symbol: r.symbol, name: r.name, q: q[r.symbol] })), new Date()); alertNote = `, alerts ${n}`; }
   catch { alertNote = ", alerts failed"; }   // the error's own message is not written: stats_deno prints this line publicly
-  return `${idx}: ${upd.length} of ${rows.length} quoted${alertNote}${beyond.length ? `, beyond the computed daily limits (the log has a line each): ${beyond.join(" ")}` : ""}${tallyTail(t)}`;
+  return `${idx}: ${upd.length} of ${rows.length} quoted${twdClause(idx, rows.map((r) => q[r.symbol]))}${alertNote}${beyond.length ? `, beyond the computed daily limits (the log has a line each): ${beyond.join(" ")}` : ""}${tallyTail(t)}`;
 }
 
 /** Kept for the schedules and the Actions job: the net flow comes with the quotes now. */

@@ -17,6 +17,8 @@ name: stats-topix
 #   - a run started by hand (workflow_dispatch) has a concurrency group of its own (its run id), no wait and no
 #     --if-missing: it goes at once and does both parts, as before ST-1.
 # --node-modules-dir=none: jobs/package.json would otherwise make Deno look for npm packages in node_modules.
+# Since IDX-4a-2 (8 Dec 2026) TWSE's listed companies run here too, after TOPIX, by the same path: about 1,092 names,
+# too many for one Edge Function call. Taipei closes at 05:30 UTC, before the run's first step ends.
 on:
   schedule:
     - cron: "10 2 * * 1-5"
@@ -25,8 +27,8 @@ on:
   workflow_dispatch:
     inputs:
       indices:
-        description: "Space-separated index ids (TOPIX NK225 SP500 NDX KOSPI200 HSI SSE180)"
-        default: "TOPIX"
+        description: "Space-separated index ids (TOPIX NK225 SP500 NDX KOSPI200 HSI SSE180 TWSE)"
+        default: "TOPIX TWSE"
 concurrency:
   group: stats-topix-${{ github.event_name == 'schedule' && 'schedule' || github.run_id }}
   cancel-in-progress: false
@@ -53,4 +55,4 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: deno run -A --node-modules-dir=none jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}
+        run: deno run -A --node-modules-dir=none jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}

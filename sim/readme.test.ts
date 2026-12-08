@@ -637,7 +637,7 @@ console.log("\n[IX] IDX-1a-1 (30 Nov 2026): what the READMEs say of Yahoo's 429s
   ck(`READMEs: a run that stands down while the relay writes carries no count (words ${standSaid}, code ${stands})`, standSaid && stands);
   // (3) `n` is the rows held: the constituents job deletes the names that left only after its read and write went
   // through; a failed read or write leaves the rows from before (the catch notes "ERR" and deletes nothing)
-  const keepsOld = /\.from\("constituents"\)\.upsert\(part, \{ onConflict: "idx,symbol" \}\); if \(error\) throw new Error\(error\.message\); \}[\s\S]{0,700}?if \(gone\.length\) await db\.from\("constituents"\)\.delete\(\)\.eq\("idx", name\)\.in\("symbol", gone\);[\s\S]{0,400}?\} catch \(e\) \{ parts\.push\(`\$\{name\} ERR/.test(daily);
+  const keepsOld = /\.from\("constituents"\)\.upsert\(part, \{ onConflict: "idx,symbol" \}\); if \(error\) throw new Error\(error\.message\); \}[\s\S]{0,700}?if \(gone\.length\) await db\.from\("constituents"\)\.delete\(\)\.eq\("idx", name\)\.in\("symbol", gone\);[\s\S]{0,400}?\} catch \(e\) \{\s*(?:if \(name !== "TWSE"\) \{ )?parts\.push\(`\$\{name\} ERR/.test(daily);
   const nSaid = !sup.includes("so `n` is today's list") && !members.includes("the count is today's list")
     && sup.includes("on a day the list's read or write fails, the rows from before stay (a write that stops part way leaves the rows it wrote beside them). So `n` counts the rows held, which need not be today's list, and `asOf` is the newest date among them");
   ck(`supabase/README.md: \`members.n\` is the rows held, not today's list on a day the list's read fails (words ${nSaid}, code ${keepsOld})`, nSaid && keepsOld);
@@ -772,10 +772,14 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fills' booking held**"), heldP = para("- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`", "The welcome email still says");
   // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four that make a table, a
   // function or a policy, in this order (since L-5, 1 Dec 2026, a file after them may only add columns: the alerts' limit,
-  // 20261201000003_alerts_limit.sql, makes none, so these counts stand)
+  // 20261201000003_alerts_limit.sql, makes none, so these counts stand; since IDX-4a-2, 8 Dec 2026, a later file may also
+  // redefine a function an earlier file made, as 20261208000001_idx_twse.sql redefines monitor_install_cron: one more
+  // definition of a function the database has, no function more)
   const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
   const FOUR = ["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"], from4 = names.indexOf(FOUR[0]);
-  const makes = (f: string) => /\bcreate\s+(or\s+replace\s+)?(table|function|policy)\b/i.test(readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/--.*$/gm, ""));
+  const sqlOf = (f: string) => readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/--.*$/gm, ""), fnRe = /\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z_0-9]+)\s*\(/gi;
+  const madeBefore = (f: string, fn: string) => names.slice(0, names.indexOf(f)).some((g) => [...sqlOf(g).matchAll(fnRe)].some((m) => m[1].toLowerCase() === fn.toLowerCase()));
+  const makes = (f: string) => /\bcreate\s+(or\s+replace\s+)?(table|policy)\b/i.test(sqlOf(f)) || [...sqlOf(f).matchAll(fnRe)].some((m) => !madeBefore(f, m[1]));
   const order = from4 >= 0 && JSON.stringify(names.slice(from4, from4 + 4)) === JSON.stringify(FOUR) && names.slice(from4 + 4).every((f) => !makes(f));
   // what each file's SQL check measures: the session figures' 11 tables and 25 functions (a policy on each); the ceiling's 26
   // functions, tables and policies as before; the fills' one table and three functions more (a policy on each table);
@@ -1005,7 +1009,7 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
   const api = src("supabase/functions/api/index.ts"), stock = src("supabase/functions/_shared/stock.ts"), news = src("supabase/functions/_shared/newsalerts.ts"), alerts = src("supabase/functions/_shared/alerts.ts");
   const note = src("jobs/morning_note.ts"), weekly = src("jobs/weekly_strategy.ts"), logic = src("sim/logic.test.ts");
   const S = [
-    "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies; no job of the Monitor reads it yet):",
+    "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies, read daily and priced on weekdays since IDX-4a-2; on no screen yet, EQUITIES included):",
     "NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.",
     "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter.",
     "`sim/logic.test.ts` [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.",
@@ -1028,14 +1032,88 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
     ["the Weekly Strategy's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\) out\\.add\\(r\\.symbol\\);\\n`).test(weekly)],
   ];
   const n = [api, stock, news, alerts, note, weekly].reduce((a, t) => a + (t.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length, 0);
-  // "no job of the Monitor reads it yet": TWSE's open data is asked by the probes alone (jobs/probes/), by no file of the
-  // server, of jobs/ or of a workflow
+  // who reads TWSE's open data: since IDX-4a-2 the daily constituents job (_shared/constituents.ts, its two addresses on
+  // openapi.twse.com.tw) besides the probes (jobs/probes/); no other file of the server, of jobs/ or of a workflow, and
+  // no page of twse.com.tw itself (the owner: its own pages are never read)
   const readers: string[] = [];
   const look = (u: URL, rel: string) => { for (const f of readDir(u, { withFileTypes: true })) { if (f.name === "node_modules" || (rel === "jobs/" && f.name === "probes")) continue; const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) look(at, `${rel}${f.name}/`); else if (/\.(ts|yml|sql)$/.test(f.name) && /twse\.com\.tw/.test(readText(at, "utf8"))) readers.push(`${rel}${f.name}`); } };
   for (const d of ["supabase/", "jobs/", ".github/workflows/"]) look(new URL(`../${d}`, import.meta.url), d);
-  ck(`README: the list kept off the screens, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and no job reads TWSE's open data (${readers.length} files outside jobs/probes/ name twse.com.tw${readers.length ? `: ${readers.join(", ")}` : ""})`, said.every(Boolean) && readers.length === 0, { missing: S.filter((_, i) => !said[i]), readers });
+  const consts = src("supabase/functions/_shared/constituents.ts"), twAddr = [...new Set(consts.match(/https?:\/\/[^\s"'`]*twse\.com\.tw[^\s"'`]*/g) ?? [])];
+  ck(`README: the list kept off the screens, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and one job reads TWSE's open data (${readers.length} file${readers.length === 1 ? "" : "s"} outside jobs/probes/ name twse.com.tw${readers.length ? `: ${readers.join(", ")}` : ""}; its addresses ${twAddr.join(" ") || "none"})`,
+    said.every(Boolean) && JSON.stringify(readers) === JSON.stringify(["supabase/functions/_shared/constituents.ts"]) && JSON.stringify(twAddr) === JSON.stringify(["https://openapi.twse.com.tw/robots.txt", "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"]), { missing: S.filter((_, i) => !said[i]), readers, twAddr });
   ck(`the code: each reader the README names leaves TWSE's rows out, its whole query as before but for that filter (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
     code.every(([, v]) => v) && n === 9 && logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet"), code.filter(([, v]) => !v).map(([k]) => k));
+}
+
+console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md say of TWSE's listed companies, read daily and priced, held to the code, the migration and sim/logic.test.ts [TW]; the requests a weekday worked out from the code");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), supa = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const consts = src("supabase/functions/_shared/constituents.ts"), daily = src("supabase/functions/daily/index.ts"), yahoo = src("supabase/functions/_shared/yahoo.ts"), relay = src("supabase/functions/_shared/relay.ts");
+  const live = src("jobs/live_check.ts"), wf = src(".github/workflows/stats-topix.yml"), logic = src("sim/logic.test.ts"), istats = src("supabase/functions/_shared/istats.ts");
+  const MIG = "supabase/migrations/20261208000001_idx_twse.sql", mig = src(MIG);
+  const migs = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
+  const num = (re: RegExp, t: string): number => Number(re.exec(t)?.[1] ?? NaN);
+  // (a) the credit, in the Data sources table's Constituents row
+  const A = "TWSE's listed companies: TWSE Open Data (`t187ap03_L`), read daily with the owner's go-ahead of 24 Nov 2026; its licence page was not read; a STAND-IN for TAIEX's members";
+  const row = flat.slice(flat.indexOf("| Constituents |"), flat.indexOf("|", flat.indexOf("| Constituents |") + 17) + 1);
+  ck(`README (a): the Constituents row of the data sources credits TWSE Open Data as a STAND-IN for TAIEX's members ("${A}"), and the code reads that dataset (${/export const TWSE_LIST = "https:\/\/openapi\.twse\.com\.tw\/v1\/opendata\/t187ap03_L";/.test(consts)})`,
+    row.includes(A + " |") && /export const TWSE_LIST = "https:\/\/openapi\.twse\.com\.tw\/v1\/opendata\/t187ap03_L";/.test(consts) && /a STAND-IN for TAIEX's members/.test(consts), row.slice(0, 200));
+  // (e) robots.txt first, no redirect: the code's two requests, in order, each redirect "manual", no fetchText
+  const fn = consts.slice(consts.indexOf("export async function fetchTwse("), consts.indexOf("\n}\n", consts.indexOf("export async function fetchTwse(")));
+  const reqs = [...fn.matchAll(/io\.fetch\((TWSE_[A-Z]+), \{ redirect: "(\w+)"/g)].map((m) => `${m[1]} ${m[2]}`);
+  const E = "The daily read asks `openapi.twse.com.tw/robots.txt` first and follows no redirect.";
+  const ms = (k: string) => num(new RegExp(`${k} = (\\d+)`), consts), floor = num(/export const TWSE_FLOOR = (\d+);/, consts);
+  const E2 = `a 4xx other than 429 is no file; a 429, a 5xx, a redirect, no answer in ${ms("TWSE_ROBOTS_MS") / 1000} s, a file that is not text, a rule that disallows the list and a Crawl-delay over ${ms("TWSE_CRAWL_MAX_S")} s each mean no read that day. The list is asked once, ${ms("TWSE_GAP_MS") / 1000} s later (or the Crawl-delay's), and refused when it answers anything but a 2xx, is not JSON rows, holds fewer than ${floor.toLocaleString("en-US")} four-digit codes or more than one date.`;
+  ck(`README (e): "${E}" and its refusals in the code's own figures ("…${E2.slice(0, 90)}…"): fetchTwse asks ${reqs.join(", then ")}, as those two addresses (${/export const TWSE_ROBOTS = "https:\/\/openapi\.twse\.com\.tw\/robots\.txt";/.test(consts)}), and calls no fetchText (which follows redirects)`,
+    flat.includes(E) && flat.includes(E2) && JSON.stringify(reqs) === JSON.stringify(["TWSE_ROBOTS manual", "TWSE_LIST manual"]) && (fn.match(/io\.fetch\(/g) ?? []).length === 2 && !/fetchText\(/.test(fn) && /export const TWSE_ROBOTS = "https:\/\/openapi\.twse\.com\.tw\/robots\.txt";/.test(consts)
+      && floor === 1038 && ms("TWSE_ROBOTS_MS") === 15000 && ms("TWSE_LIST_MS") === 30000 && ms("TWSE_CRAWL_MAX_S") === 30 && ms("TWSE_GAP_MS") === 3000 && logic.includes("robots.txt first and obeyed, no redirect followed"), { reqs, floor, said: [flat.includes(E), flat.includes(E2)] });
+  // (c) no alert of its own, DATA HEALTH as every list job, a refusal is a note and the run stays ok
+  const C = ["TWSE's list raises no alert of its own, and its rows are not on NEWS, WATCHLIST, search or the stock page yet; a watched Taiwan stock is alerted as before, under the name it had.",
+    "Its two jobs count in DATA HEALTH as every list job does; a refused read is a note in the constituents job's detail and its run stays ok."];
+  const katch = daily.slice(daily.indexOf("    } catch (e) {\n      if (name !== \"TWSE\")"), daily.indexOf("return parts.join(\"; \");", daily.indexOf("    } catch (e) {\n      if (name !== \"TWSE\")")));
+  const twJobs = [...mig.matchAll(/cron\.schedule\('([a-z-]+)',\s*'[^']+',\s*\$c\$select monitor_call\('daily', 'job=[a-z]+&idx=TWSE[^']*'\)\$c\$\)/g)].map((m) => m[1]);
+  ck(`README (c): "${C[0]}" "${C[1]}": in the code a refusal of TWSE's is caught, written as a note and never thrown (${katch !== "" && !/\bthrow\b/.test(katch)}); its two jobs are the migration's (${[...new Set(twJobs)].join(", ")}); no alert reads TWSE's rows (the [SP] filters; the news alerts' currencies name none), and sim/logic.test.ts [TW] measures the run and DATA HEALTH's tooltip after each refusal`,
+    C.every((c) => flat.includes(c)) && katch !== "" && !/\bthrow\b/.test(katch) && katch.includes('sourceErr(`constituents:${name}`, note)') && JSON.stringify([...new Set(twJobs)]) === JSON.stringify(["monitor-flow-twse", "monitor-sectors-twse"])
+      && !/TWSE/.test(/^export const CCY[^\n]*$/m.exec(src("supabase/functions/_shared/newsalerts.ts"))?.[0] ?? "TWSE") && logic.includes("DATA HEALTH, measured: after a read its tooltip says"), { said: C.map((c) => flat.includes(c)), twJobs });
+  // (b) supabase/README.md: the schedules as the migration sets them
+  const cronOf = (name: string): string => new RegExp(`perform cron\\.schedule\\('${name}',\\s*'([^']+)'`).exec(mig)?.[1] ?? "";
+  const argOf = (name: string): string => new RegExp(`perform cron\\.schedule\\('${name}',\\s*'[^']+',\\s*\\$c\\$select monitor_call\\('daily', '([^']+)'\\)`).exec(mig)?.[1] ?? "";
+  const body = mig.slice(mig.indexOf("function monitor_install_cron"), mig.indexOf("end $$", mig.indexOf("function monitor_install_cron"))), nSched = (body.match(/perform cron\.schedule\(/g) ?? []).length;
+  const B = `- TWSE's listed companies (IDX-4a-2, \`20261208000001_idx_twse.sql\`): the constituents job (\`monitor-constituents\`, \`${cronOf("monitor-constituents")}\`) reads the list \`TWSE\` with the others, robots.txt first; \`monitor-flow-twse\` (\`${cronOf("monitor-flow-twse")}\`, \`${argOf("monitor-flow-twse")}\`) pulls its quotes on weekdays while Taipei trades, and \`monitor-sectors-twse\` (\`${cronOf("monitor-sectors-twse")}\`, \`${argOf("monitor-sectors-twse")}\`) names its sectors and English names after the shared \`monitor-sectors\` (\`${cronOf("monitor-sectors")}\`), which leaves its rows out. The installer (\`monitor_install_cron\`) sets ${nSched} schedules. TWSE's statistics and money flow run on GitHub with TOPIX's (\`stats-topix\`). No screen shows the list yet (IDX-10).`;
+  ck(`supabase/README.md (b): the schedules as the migration sets them (${["monitor-constituents", "monitor-flow-twse", "monitor-sectors-twse", "monitor-sectors"].map((n) => `${n} "${cronOf(n)}"`).join(", ")}; ${nSched} in the installer), the newest migration (${migs.at(-1)}), and the relay's line for TWSE's flow the same (${/name: "monitor-flow-twse", cron: "11,31,51 1-5 \* \* 1-5", job: "flow", idx: "TWSE"/.test(relay)})`,
+    supa.includes(B) && cronOf("monitor-flow-twse") === "11,31,51 1-5 * * 1-5" && argOf("monitor-flow-twse") === "job=flow&idx=TWSE" && argOf("monitor-sectors-twse") === "job=sectors&idx=TWSE&limit=400" && nSched === 47 && migs.at(-1) === "20261208000001_idx_twse.sql"
+      && /name: "monitor-flow-twse", cron: "11,31,51 1-5 \* \* 1-5", job: "flow", idx: "TWSE"/.test(relay), { has: supa.includes(B), nSched, newest: migs.at(-1) });
+  // the live check's two parts, as supabase/README.md and README.md say them
+  const marks = live.slice(live.indexOf('part("marks"'), live.indexOf('part("', live.indexOf('part("marks"') + 5));
+  const M1 = "request (not TWSE's list, which no screen shows yet: its rows are left out of this part, and a watched Taiwan stock is asked now as a name on no list); counts only.";
+  const M2 = "booked closes and today's quotes, and TWSE's list, which no screen shows yet (counts, times, and three of its symbols with their prices), the alerts";
+  ck(`supabase/README.md: the live check's part marks leaves TWSE's list out (the code: ${(marks.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length} such filter) and its part equities prints it as any list; README.md says so, and that a flow detail counts its quotes in TWD (the live check's words list has the clause: ${live.includes("in TWD")})`,
+    supa.includes(M1) && supa.includes(M2) && (marks.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length === 1 && flat.includes("The live check's part `marks` leaves the list out; its part `equities` prints the list's counts and times as for any list.") && live.includes("in TWD"), { M1: supa.includes(M1), M2: supa.includes(M2) });
+  // Taipei's dates, the TWD count, the sectors run: README.md's words held to istats.ts and daily/index.ts
+  ck(`README: "A close of a \`.TW\` stock is dated by Taipei's day, and so is its money flow", and each flow detail counts the priced quotes in TWD: istats.ts dates .TW by Asia/Taipei (${/\.TW\$\/\.test\(symbol\) \? localDate\("Asia\/Taipei"/.test(istats)}) and writes the clause for TWSE alone (${/if \(idx !== "TWSE"\) return "";/.test(istats)}); the shared sectors run leaves TWSE's rows out (${/else q = q\.neq\("idx", "TWSE"\);/.test(daily)})`,
+    flat.includes("A close of a `.TW` stock is dated by Taipei's day, and so is its money flow.") && flat.includes('each detail with how many of the priced quotes are in TWD ("1090 of 1090 in TWD")') && /\.TW\$\/\.test\(symbol\) \? localDate\("Asia\/Taipei"/.test(istats) && /if \(idx !== "TWSE"\) return "";/.test(istats) && /else q = q\.neq\("idx", "TWSE"\);/.test(daily)
+      && flat.includes("`stats-topix` works out its statistics and money flow after TOPIX's") && /\|\| 'TOPIX TWSE' \}\} --mflow\$\{\{ github\.event_name == 'schedule' && ' --if-missing' \|\| '' \}\}$/m.test(wf) && /default: "TOPIX TWSE"/.test(wf));
+  // (d) the requests a weekday, worked out from the code: the batch sizes of yahoo.ts, the flow's schedule, 1,092 names
+  const batchOf = (f: string): number => num(/for \(let i = 0; i < symbols\.length; i \+= (\d+)\) \{\n {4}const batch = symbols\.slice\(i, i \+ \d+\);/, yahoo.slice(yahoo.indexOf(`export async function ${f}(`)));
+  const sparkN = batchOf("spark"), quoteN = batchOf("quotes");
+  const cronF = cronOf("monitor-flow-twse").split(" "), field = (f: string, lo: number, hi: number): number => f.split(",").reduce((a, p) => { const m = /^(\d+)-(\d+)$/.exec(p); return a + (m ? Number(m[2]) - Number(m[1]) + 1 : p === "*" ? hi - lo + 1 : 1); }, 0);
+  const runs = cronF.length === 5 && cronF[2] === "*" && cronF[3] === "*" && cronF[4] === "1-5" ? field(cronF[0], 0, 59) * field(cronF[1], 0, 23) : NaN;
+  const N = 1092, sLimit = num(/limit=(\d+)/, argOf("monitor-sectors-twse")), ceil = (a: number, b: number) => Math.ceil(a / b);
+  const stats = ceil(N, sparkN) + ceil(N, quoteN), mflow = ceil(N, quoteN), flow = runs * ceil(N, quoteN), total = stats + mflow + flow, crumbs = 2 * runs, prof = sLimit + 2 + ceil(sLimit, quoteN);
+  const D = [
+    `| statistics (\`stats-topix\`): ${ceil(N, sparkN)} spark requests and ${ceil(N, quoteN)} quote requests | ${stats} |`, `| money flow (\`stats-topix --mflow\`): ${mflow} quote requests | ${mflow} |`,
+    `| flow (\`monitor-flow-twse\`): ${runs} runs × ${ceil(N, quoteN)} quote requests | ${flow} |`, `| **Yahoo, total** | **${total}** |`,
+    `| Yahoo's cookie and crumb: 2 each time a run holds none younger than 25 minutes (each flow run; \`stats-topix\` each 25 minutes) | at most ${crumbs}, and 2 for each 25 minutes of TWSE's part of \`stats-topix\` |`,
+    `| profiles and names (\`monitor-sectors-twse\`, every day): a profile request for each name without a sector and a quote request for each 100 without an English name, of ${sLimit} names at most, and its cookie and crumb | at most ${prof} a day until every name has a sector (about three days), then at most 3 while a name has no English name |`,
+    `| TWSE (\`monitor-constituents\`, every day): robots.txt, then the list | ${(fn.match(/io\.fetch\(/g) ?? []).length} |`];
+  const P = `The requests TWSE's list adds, worked out from the code (the batch sizes in \`_shared/yahoo.ts\`: ${sparkN} names a spark request, ${quoteN} a quote request; the schedules in \`20261208000001_idx_twse.sql\`), for ${N.toLocaleString("en-US")} names:`;
+  const crumbAge = num(/Date\.now\(\) - crumbCache\.at < (\d+) \* 60e3/, yahoo);
+  ck(`README (d): the requests a weekday, worked out from the code: ${N} names in spark batches of ${sparkN} and quote batches of ${quoteN} (yahoo.ts), the flow ${runs} times a weekday ("${cronOf("monitor-flow-twse")}"), sectors of ${sLimit} names a day: statistics ${stats}, money flow ${mflow}, flow ${flow}, Yahoo ${total}; cookie and crumb at most ${crumbs} (kept ${crumbAge} minutes); profiles at most ${prof}; TWSE ${(fn.match(/io\.fetch\(/g) ?? []).length} (${D.filter((d) => !flat.includes(d)).length} of ${D.length} rows not in the table)`,
+    flat.includes(P) && D.every((d) => flat.includes(d)) && sparkN === 20 && quoteN === 100 && runs === 15 && total === 242 && crumbAge === 25 && flat.includes(`(about ${N.toLocaleString("en-US")} of 1,098 rows on 29 Nov 2026`) && flat.includes(`pulled ${runs} times while Taipei trades`),
+    { missing: D.filter((d) => !flat.includes(d)), P: flat.includes(P), sparkN, quoteN, runs, sLimit });
+  ck(`README: the paragraph names its checks ("\`sim/logic.test.ts\` [TW] runs the jobs in a stand-in world and \`sim/readme.test.ts\` [TW] holds these sentences and the table below to the code"), and both sections exist`,
+    flat.includes("`sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds these sentences and the table below to the code.") && logic.includes('console.log("\\n[TW] IDX-4a-2'));
 }
 
 console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics on GitHub is what stats-topix.yml, jobs/stats_deno.ts and jobs/lib/statsrun.ts do");
@@ -1055,8 +1133,8 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
   // by hand: the workflow is named stats-topix and has workflow_dispatch (TOPIX by default); the wait is on a scheduled run
   // only; the run line passes --mflow always and --if-missing on a scheduled run only (so a hand run does both parts and
   // reads nothing of job_runs); a hand run's concurrency group is its own run id, so nothing holds it
-  const byHand = /^name: stats-topix$/m.test(wf) && /^ {2}workflow_dispatch:\n {4}inputs:\n {6}indices:\n {8}description: [^\n]+\n {8}default: "TOPIX"$/m.test(wf)
-    && /- name: Wait until 07:40 UTC\n {8}id: wait\n {8}if: github\.event_name == 'schedule'\n/.test(wf) && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}")
+  const byHand = /^name: stats-topix$/m.test(wf) && /^ {2}workflow_dispatch:\n {4}inputs:\n {6}indices:\n {8}description: [^\n]+\n {8}default: "TOPIX TWSE"$/m.test(wf)
+    && /- name: Wait until 07:40 UTC\n {8}id: wait\n {8}if: github\.event_name == 'schedule'\n/.test(wf) && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}")
     && /^ {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}$/m.test(wf) && job.includes("const since = dayStart(Date.now()), done = ifMissing ? await doneSince(");
   const timesSaid = para.includes("A scheduled run of `stats-topix` works out TOPIX's statistics and money flow on GitHub not before 07:40 UTC (16:40 in Tokyo, after the close); a run started by hand (Actions › stats-topix › Run workflow) goes at once, does both parts and does not read `job_runs`.")
     && !para.includes("`stats-topix` works out TOPIX's statistics and money flow on GitHub, not before")
@@ -1065,7 +1143,7 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
   // (2) what a scheduled run reads first, the parts by name, since the last weekday's 07:40 UTC, a holiday a weekday
   const read = /db\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", new Date\(since\)\.toISOString\(\)\)/.test(job)
     && job.includes("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") && job.includes("const since = dayStart(Date.now()), done = ifMissing ?")
-    && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}");
+    && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}");
   // each part left out is said (fix round: money flow done and the statistics not was left out without a word)
   const fixed = job.includes("console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`)") && job.includes("console.log(`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`)")
     && job.includes("else if (!mflow && wantFlow) console.log(`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`)");

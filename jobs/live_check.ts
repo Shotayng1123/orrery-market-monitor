@@ -93,7 +93,7 @@ const CLAUSES: Clause[] = [
   { ...clause("head", "failed: ", true), by: (job, k) => !k && RELAY.test(job) }, { ...clause("head", "gave up after eight failed minutes in a row: ", true), by: (job, k) => !k && RELAY.test(job) },
   // what follows, as the code appends it
   ...[`, spark fallback for ${N}`, `, ${N} older than the stored print left alone`, `, missing: ${SYMS}`, `, futures ${FR} read`, `, roll: ${SYM} (?:${SYM}|\\?)→${SYM}(?: ${SYM} (?:${SYM}|\\?)→${SYM})*`,
-    `, ${N} roll\\(s\\) moved a session later`, `, ${N} without data`, `, ${N} removed`, `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
+    `, ${N} roll\\(s\\) moved a session later`, `, ${N} of ${N} in TWD`, `, ${N} without data`, `, ${N} removed`, `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
     `; NOT BOOKED, the answers in hand reaching only \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12})(?:, \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12}))*: the newest close of ${N} instruments \\(${SYMS}(?: …)?\\)`,
     `; on screen (?:${C6} min behind \\(${SYM}\\)|nothing expected)`, "\\)"].map((s) => clause("next", s)),
   // clauses that may follow a message: fixed words and counts only
@@ -337,7 +337,9 @@ async function main(): Promise<void> {
   // one request a list: the source asked directly, as the part "source" does). Numbers only: no name, no account.
   await part("marks", "results dates' marks by the shape of Yahoo's answer (A-37; counts only)", async () => {
     const rows: Array<{ idx: string; symbol: string; earnings_at: string | null; earnings_est: boolean | null; quote_at: string | null }> = [];
-    for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,symbol,earnings_at,earnings_est,quote_at").order("idx").order("symbol").range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
+    // not TWSE's list (IDX-4a-2, A's Q2): no screen shows it until IDX-10, so its marks are of no use yet, and a watched
+    // Taiwan stock is read here by a quote, as WATCHLIST reads it. IDX-10 adds the list here, with its request
+    for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,symbol,earnings_at,earnings_est,quote_at").neq("idx", "TWSE").order("idx").order("symbol").range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
     const lists = [...new Set(rows.map((r) => r.idx))].sort();
     console.log("  stored by the lists' own quote runs (constituent_stats):");
     for (const idx of lists) { const rs = rows.filter((r) => r.idx === idx); console.log(marksLine(idx, countShapes(rs.map((r) => ({ at: r.earnings_at, est: r.earnings_est, pulled: r.quote_at })), MARKS_SINCE), MARKS_SINCE)); }
