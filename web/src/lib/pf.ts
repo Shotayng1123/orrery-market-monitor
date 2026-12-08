@@ -16,6 +16,7 @@ import type { Side, SizeOut } from "./pf/size.ts";
 import type { FillFrom, Venue } from "./pf/calendar.ts";
 import type { AdtvAnswer } from "./pf/adtv.ts";
 import type { SizeLimits } from "./pf/checks.ts";
+import type { Lim } from "./limit";
 import { NOT_YET } from "./pf/words.ts";
 
 /** A refusal or a failure, with what the page needs to say it: 0 no connection, 401 signed out, 404 no such
@@ -98,7 +99,8 @@ export interface TicketAnswer {
   /** `market`: the market now by the Monitor's session table (a server of before 23 Nov 2026 15:00 UTC sends none) */
   instrument: { name: string | null; exchange: string | null; venue: Venue; ccy: Base; lot: number; market?: "open" | "break" | "closed" | "holiday" } | null;
   refusal: string | null;
-  print: { price: number; at: string; source: string; ageMin: number; tooOld: boolean; why: string | null } | null;
+  /** `lim` (L-6): the print's daily limit, sent only while a Tokyo print is at it; a server of before sends none */
+  print: { price: number; at: string; source: string; ageMin: number; tooOld: boolean; why: string | null; lim?: Lim } | null;
   fx: { rate: number; at: string; source: string } | null;
   sized: SizeOut | null;
   /** when an order sent now can start to fill (P-2.3a): the venue now and the sentence the ticket shows; a server of

@@ -789,6 +789,11 @@ KEY DATA's Daily limits line since L-3b on every layout, behind its switch, for 
   the session of its base from `limits`) and, since L-3c, `watch_list`'s (WATCHLIST's chip, its base's session the one
   before the print's by the page's calendar) and, since L-4, `index_stats`'s (EQUITIES' MOVERS, SCREENER, its filters
   and the sector drawer) and `asset`'s (the hover card); in the classic phone layout it draws none.
+  Since L-6 `pf_ticket` sends `lim` on its `print` (side, price, base, width, at, closed) while a Tokyo print is at its limit, by the same rule for the ticket's own quote (`ticketPrint` in `_shared/rules/limitrow.ts`, `ticketLimit` in `api/index.ts`: the name's row as `limitFactsFor` reads it, its lists and the quote's day high, low and previous close, which the ticket's quote now keeps and does not send); it is worked out beside the volume's read, and
+  a server that cannot work it out in 2 s, or whose read fails, sends the print without it (`LIMIT_WAIT_MS` in
+  `_shared/pf/route.ts`; `sim/logic.test.ts` section [L6]). An order's acceptance (`pf_order`) never asks it, and the
+  size is the one of before. A page of before L-6 ignores it; with the switch on the ticket draws the chip and PM A's
+  line (README.md, "The LIMIT UP / LIMIT DOWN chip").
 - **A print beyond its computed limits** (the Monitor's base or width is not JPX's that day) gets one line in the
   flow job's log per name and day, values only, and its symbol in the run's detail.
 - **A database without the columns** is read and written as before: each read asks for them and falls back to the
