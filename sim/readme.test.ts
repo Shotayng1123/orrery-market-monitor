@@ -891,5 +891,32 @@ console.log("\n[I3] IDX-1a-3 (1 Dec 2026): the README's two sentences on NASDAQ 
   ck(`(b) "${B}": in the README (${flat.includes(B)}); parsed in indices.ts and App.tsx, checked by sim/logic.test.ts's parse and instrument-pages (${bHeld})`, flat.includes(B) && bHeld, { bHeld });
 }
 
+console.log("\n[LQ] the live check's part \"429s\" (8 Dec 2026): what README.md and live-check.yml say of it is what jobs/live_check.ts and jobs/lib/yahoo429.ts do");
+{
+  const flat = (t: string) => t.replace(/\s+/g, " ");
+  const main = flat(readText(new URL("../README.md", import.meta.url), "utf8"));
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const lc = src("jobs/live_check.ts"), q = src("jobs/lib/yahoo429.ts"), wf = src(".github/workflows/live-check.yml");
+  const para = main.slice(main.indexOf("**The live check's part `429s`**"), main.indexOf("### When a closed market opens"));
+  // (1) by name only, the jobs asked for on the server, the days and the pages
+  const byName = /if \(ONLY\.includes\("429s"\)\) await part\("429s", /.test(lc) && /429s = Yahoo's 429 answers per list job and UTC day, the last 15 days \(by name only\)/.test(wf);
+  const read = /\.from\("job_runs"\)\.select\("job,at,ok,detail"\)\.in\("job", asked\)\.gte\("at", from\)\.order\("id", \{ ascending: true \}\)\.range\(at, at \+ PAGE_429 - 1\)/.test(lc) && /const asked = jobs429\(LISTS\), from = new Date\(since429\(now\)\)\.toISOString\(\)/.test(lc)
+    && /export const DAYS_429 = 15, PAGE_429 = 1000, PAGES_429 = 20;/.test(q) && /"daily:stats", "daily:flow", "daily:mflow", "daily:sectors",/.test(q) && /if \(!page\.length\) break;/.test(lc);
+  const readSaid = para.includes("(asked for by name only: Actions › live-check with `only` = `429s`)") && para.includes("It asks the database for the runs of the list jobs and `daily:sectors` alone (never the minute job's), over the last 15 UTC days with today's so far, in pages of 1,000 rows.");
+  ck(`README: the part "429s" is asked for by name only and reads the list jobs' and daily:sectors' runs alone, 15 UTC days, in pages of 1,000 (words ${readSaid}, code ${byName && read})`, readSaid && byName && read);
+  // (2) what it prints, and the count read from the two clauses only, no count never 0
+  const clauses = /const TAIL = \/, Yahoo 429s \(\\d\{1,6\}\)\$\/, NOTE_LIST = \/\^\(\?:spark\|quotes\): Yahoo answered 429 \\\(\(\\d\{1,6\}\)\\\)\$\/, NOTE_SECTORS = \/\^profiles: Yahoo answered 429 \\\(\(\\d\{1,6\}\)\\\)\$\/;/.test(q)
+    && /const m = \(ok \? TAIL : job === "daily:sectors" \? NOTE_SECTORS : NOTE_LIST\)\.exec\(detail\);/.test(q) && /no run carries a count, so the 429s of this day are not known/.test(q) && /if \(!c\) return weekday\(d\) \? `\$\{head\}no runs` : null;/.test(q);
+  const printSaid = para.includes("For each job it prints one line per UTC weekday, and a Saturday or Sunday only when a run happened on it: the runs, how many carry a count, the sum of the 429s, the most in one run and the failed runs. Then, for each job and each list, it prints the daily sums of the last five full weekdays with counts and the largest of them.")
+    && para.includes("It reads a count only from the two clauses above: the end of a run's detail, and a failed run's whole note. A run with neither has no count, and that is never read as 0") && para.includes("A weekday whose runs carry no count says its 429s are not known.");
+  ck(`README: what the part prints per job and weekday and per list, and its count read from the two clauses only, never 0 for none (words ${printSaid}, code ${clauses})`, printSaid && clauses);
+  // (3) a run's list, and nothing of a detail printed
+  const lists = /\^\(\?:relay:\(\?:stats\|flow\|mflow\)\|\(\?:stats\|mflow\)-actions\):/.test(q) && /!\/\^daily:\(\?:stats\|flow\|mflow\)\$\/\.test\(job\)/.test(q) && /no list named \(every run of daily:sectors; a failed or stood-down run of daily:stats, daily:flow or daily:mflow\)/.test(q)
+    && !/\.detail\b/.test(lc.slice(lc.indexOf('part("429s"'), lc.indexOf('part("counts"'))) && !/console\.[a-z]+\(/.test(q);
+  const listSaid = para.includes("A run names its list by its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the start of a detail that went through (\"SP500: …\"). A failed or stood-down run of those three, and every run of `daily:sectors`, names none: their 429s are summed under \"no list named\".")
+    && para.includes("The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.") && src("sim/logic.test.ts").includes("[LQ] the live check's part");
+  ck(`README: a run's list by its job's name or a daily list job's head, "no list named" for the rest, and no detail printed (words ${listSaid}, code ${lists})`, listSaid && lists);
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);

@@ -10,6 +10,9 @@ name: live-check
 # which is how a stored token is tried out.
 # "pf" asks the database for its own look at the paper portfolio's store (pf_selftest): it prints "pf_selftest ok"
 # and counts, never an account, a portfolio or a note.
+# "429s" runs only by name too: Yahoo's 429 answers in the list jobs' runs (job_runs, the last 15 UTC days), per job and
+# UTC weekday and per list, for the load gate of the index pages' slice 4; the jobs' and lists' names, dates and numbers,
+# never a detail.
 # Another runs only by name: "keys" tries the owner's source keys (jobs/live_keys.ts): for SEC_USER_AGENT,
 # EDINET_API_KEY and BLS_API_KEY, "set" or "not set" and the HTTP status of one or two requests with each; never a
 # value. Those three secrets go to that step alone.
@@ -17,7 +20,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Parts to print, comma-separated (jobs, relay, sources, market, source, equities, alerts, reasons, edinet, stock, marks, counts, pf); empty for all. sundays = the minute job on the last Sunday evenings (by name only). token = try the stored GitHub token; keys = try the owner's source keys (SEC, EDINET, BLS)"
+        description: "Parts to print, comma-separated (jobs, relay, sources, market, source, equities, alerts, reasons, edinet, stock, marks, counts, pf); empty for all. sundays = the minute job on the last Sunday evenings (by name only). 429s = Yahoo's 429 answers per list job and UTC day, the last 15 days (by name only). token = try the stored GitHub token; keys = try the owner's source keys (SEC, EDINET, BLS)"
         required: false
         default: ""
 
