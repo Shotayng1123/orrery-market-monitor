@@ -875,6 +875,22 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
 }
 
+console.log("\n[I3] IDX-1a-3 (1 Dec 2026): the README's two sentences on NASDAQ 100's page and #asset/<symbol>/data, each held by its checks");
+{
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), e2e = (f: string) => readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8");
+  const idx = readText(new URL("../web/src/lib/indices.ts", import.meta.url), "utf8"), app = readText(new URL("../web/src/App.tsx", import.meta.url), "utf8"), logic = readText(new URL("./logic.test.ts", import.meta.url), "utf8");
+  const flat = readme.replace(/\s+/g, " ");
+  const A = "NASDAQ 100's own EQUITIES page, on the Nasdaq 100's list, is shown to the preview account only until it is switched on", B = "`#asset/<symbol>/data` opens an index's instrument page, from the link on its EQUITIES page";
+  // (a): the switch is off in the code (an empty list), and both suites draw the page with it off and on
+  const off = /^export const INDEX_PAGES_FOR_EVERYONE: ReadonlyArray<"ndx" \| "taiex"> = \[\];$/m.test(idx), ip = e2e("instrument-pages.cjs"), pe = e2e("phone-equities.cjs");
+  const aHeld = /for \(const on of \[false, true\]\)/.test(ip) && /localStorage\.setItem\("om_idx", on \? "1" : "0"\)/.test(ip) && /#equities\/ndx/.test(ip) && /localStorage\.setItem\("om_idx", "1"\)/.test(pe) && /JSON\.stringify\(MAIN_LABELS\)/.test(pe) && /"om_idx"/.test(idx);
+  ck(`(a) "${A}": in the README (${flat.includes(A)}); the switch empty in web/src/lib/indices.ts (${off}); instrument-pages and phone-equities draw it with the switch off and on (${aHeld})`, flat.includes(A) && off && aHeld, { off, aHeld });
+  // (b): the address is parsed apart from the one sent on (indices.ts assetRoute, App.tsx), the logic file checks the parse,
+  // and instrument-pages opens it from the link and directly
+  const bHeld = /if \(data\) return \{ symbol, equities: null \};/.test(idx) && /const r = assetRoute\(rest\);/.test(app) && /route\?\.\(\["%5ENDX", "data"\]\)/.test(logic) && /#asset\/%5ENDX\/data/.test(ip) && /#asset\/%5EN225\/data/.test(ip);
+  ck(`(b) "${B}": in the README (${flat.includes(B)}); parsed in indices.ts and App.tsx, checked by sim/logic.test.ts's parse and instrument-pages (${bHeld})`, flat.includes(B) && bHeld, { bHeld });
+}
+
 console.log("\n[LQ] the live check's part \"429s\" (8 Dec 2026): what README.md and live-check.yml say of it is what jobs/live_check.ts and jobs/lib/yahoo429.ts do");
 {
   const flat = (t: string) => t.replace(/\s+/g, " ");

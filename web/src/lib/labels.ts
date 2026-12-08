@@ -173,6 +173,27 @@ export const bankName = (code: string): string => BANKS[code.toUpperCase()] ?? c
 /** The index lists by the names the Monitor uses for them. */
 const INDEX_NAMES: Record<string, string> = { NK225: "Nikkei 225", TOPIX: "TOPIX", SP500: "S&P 500", NDX: "Nasdaq 100", KOSPI200: "KOSPI 200", HSI: "Hang Seng", SSE180: "SSE 180" };
 export const indexName = (code: string): string => INDEX_NAMES[code] ?? code;
+/** An EQUITIES page's link to its index's own instrument page, KEY DATA, EVENTS and NEWS (IDX-1a-3, C-1; the designer's
+ *  §2.5): after the symbol in panel 01's head on a computer, "^N225 · KEY DATA · EVENTS · NEWS ↗", and as the index
+ *  section's head on a phone, "^N225 · Key data, events, news ›". `name`: the market table's name of the row the page
+ *  draws (TOPIX's is the fund that stands in for it, whose page the link opens: its symbol, "1306.T"). */
+export const KEY_DATA_LINK = "KEY DATA · EVENTS · NEWS ↗", KEY_DATA_PHONE = "Key data, events, news ›";
+export const keyDataTip = (name: string): string => `Open ${name}'s own page: key data, events and news`;
+/** How many of a list's members the page has a price for (IDX-1a-3, the designer's §2.4 and D-R6): `n` the rows of
+ *  `index_stats` with a close or a quote, `m` the list's own count (`members.n`). The rows are the statistics job's
+ *  (supabase/functions/_shared/istats.ts computeIndexStats): a member Yahoo Finance gives no daily closes for is left
+ *  out of them, and its row of before deleted, so an unpriced member is on no line of the page; the words claim
+ *  neither dashes nor "not on this page". No count without `members` (a server from before IDX-1a-1), and none where
+ *  the rows outnumber the list (statistics of a list since changed: never "102 of 100"). */
+export function pricedOf(rows: ReadonlyArray<{ close: number | null }>, members: { n: number } | null | undefined): { n: number; m: number } | null {
+  if (!members || !(members.n > 0)) return null;
+  const n = rows.filter((r) => r.close != null && Number.isFinite(r.close)).length;
+  return n <= members.n ? { n, m: members.n } : null;
+}
+const count = (x: number): string => x.toLocaleString("en-US");
+/** "224 of 225 Nikkei 225 members priced": the list is named, never the page's index (D-R6). */
+export const pricedLine = (idx: string, n: number, m: number): string => `${count(n)} of ${count(m)} ${indexName(idx)} members priced`;
+export const pricedTip = (m: number): string => `Members with a price from Yahoo Finance, of the list's ${count(m)}`;
 /** What a listed name is, by where it is listed: "Tokyo stock", "US stock" … (the designer's I-2 (e) words). */
 export function stockKind(symbol: string): string {
   const s = symbol.toUpperCase();

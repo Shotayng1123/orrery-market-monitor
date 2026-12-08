@@ -1,4 +1,4 @@
-import { pageHash } from "./lib/indices";
+import { assetRoute, devIdxOn, setIndexPreview } from "./lib/indices";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Topbar, views, type ViewId } from "./components/Topbar";
 import { CrashSwitch, TabGuard } from "./components/TabGuard";
@@ -38,7 +38,7 @@ import { AssetView } from "./views/Asset";
 import { WatchlistView } from "./views/Watchlist";
 import { CardLayer } from "./components/CompanyCard";
 import { navChanged, navDrawn, navPopped, navStart } from "./lib/nav";
-import { setServerPreview, usePaper } from "./lib/paper";
+import { previewAccount, setServerPreview, usePaper, usePreviewAccount } from "./lib/paper";
 import { setFrame, useFrame } from "./lib/scroller";
 
 // The paper portfolio's screens (P-1) are a file of their own, asked for when the tab is first opened, and only where
@@ -48,15 +48,20 @@ import { setFrame, useFrame } from "./lib/scroller";
 // components/PortfolioUnloaded.tsx), never the crash notice.
 const PortfolioView = lazy(() => import("./views/Portfolio").catch((e: unknown) => ({ default: unloadedTab(e) })));
 
+// Who sees the EQUITIES pages behind their switch (lib/indices.ts, IDX-1a-3: NASDAQ 100's): the local copy by its key
+// (`om_idx`, VITE_DEV_IDX), the site as published by the server's preview list (lib/paper.ts), asked at each look
+setIndexPreview(() => (import.meta.env.DEV ? devIdxOn() : previewAccount()));
+
 interface Route { view: ViewId; sub: string }
 function parseHash(): Route {
   const [v, ...rest] = location.hash.replace(/^#/, "").split("/");
   const sub = decodeURIComponent(rest.join("/"));
   if (v === "asset") {
-    // an address of the single-name page for an index that has its page on EQUITIES (an older link, a bookmark) goes there
-    const [to, id] = pageHash(sub).split("/");
-    if (to === "equities") { history.replaceState(history.state, "", `#equities/${id}`); return { view: "equities", sub: id }; }   // the entry keeps its key (lib/nav.ts)
-    return { view: "asset", sub };
+    // an address of the single-name page for an index that has its page on EQUITIES (an older link, a bookmark) goes
+    // there; `#asset/<symbol>/data`, the link from an index's EQUITIES page to its own instrument page, never does
+    const r = assetRoute(rest);
+    if (r.equities) { history.replaceState(history.state, "", `#equities/${r.equities}`); return { view: "equities", sub: r.equities }; }   // the entry keeps its key (lib/nav.ts)
+    return { view: "asset", sub: r.symbol };
   }
   return { view: views().some((x) => x.id === v) ? (v as ViewId) : "market", sub };
 }
@@ -118,12 +123,15 @@ export default function App() {
   }, [token]);
   // an address of the paper book opened before that word came (a bookmark of #portfolio) is read again once it has;
   // one of an account without it opens MARKETS, as any unknown address does
-  const paper = usePaper(), paperRead = useRef(paper);
+  // the same for an EQUITIES page behind its switch (lib/indices.ts): an old address of NASDAQ 100's instrument page is
+  // sent on to its EQUITIES page once the server has said this account is in its preview list
+  const paper = usePaper(), idxPreview = usePreviewAccount(), paperRead = useRef(`${paper}|${idxPreview}`);
   useEffect(() => {
-    if (paperRead.current === paper) return;
-    paperRead.current = paper;
+    const k = `${paper}|${idxPreview}`;
+    if (paperRead.current === k) return;
+    paperRead.current = k;
     const r = parseHash(); navStart(r); setRoute(r);
-  }, [paper]);
+  }, [paper, idxPreview]);
 
   // B-28: a page opened from a list starts at its top, and Back returns the list to where it stood (lib/nav.ts)
   useEffect(() => { const f = () => { const r = parseHash(); navChanged(r); setRoute(r); }; window.addEventListener("hashchange", f); return () => window.removeEventListener("hashchange", f); }, []);
