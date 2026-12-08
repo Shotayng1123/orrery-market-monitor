@@ -4,16 +4,20 @@
 //   node e2e/run.cjs                          every suite
 //   node e2e/run.cjs offline notifications    only these (names as in SUITES below)
 //   node e2e/run.cjs --serial                 one suite at a time (default: up to three at once, two of the dev
-//                                             servers' suites and one of the built site's; part 1 has none of those)
-//   node e2e/run.cjs --part=1                 the first of the two halves GitHub runs as jobs of their own
-//   node e2e/run.cjs --part=2                 (deploy-web.yml), and the second: every suite not in PART_ONE below
+//                                             servers' suites and one of the built site's; parts 1 and 3 have none
+//                                             of those)
+//   node e2e/run.cjs --part=1                 one of the three parts GitHub runs as jobs of their own (deploy-web.yml):
+//   node e2e/run.cjs --part=2                 PART_ONE below, PART_TWO (the built site's suites among them), and
+//   node e2e/run.cjs --part=3                 every suite in neither list (a suite added later runs there)
+//   node e2e/run.cjs --list [--part=N] [suite …]   each part's suites in the order they run; nothing is started
 //   E2E_PLACEMENT=installed node e2e/run.cjs  the same with letters placed as on the engineer's machine (fractional
 //                                             widths): e2e/placement.cjs, which this runner loads into every suite;
 //                                             E2E_PLACEMENT=github, or none, leaves the browser's own placement
 //
-// GitHub runs each part in both letter placements, four jobs that a publish needs all of (deploy-web.yml, since slice
-// 8 of 23 Nov 2026): a slice is checked both ways there, and the engineer's whole run as installed is no longer
-// needed for it. README.md ("Tests") says what each of GitHub's jobs draws in and how each is drawn again here.
+// GitHub runs each part in both letter placements, six jobs that a publish needs all of (deploy-web.yml; both ways
+// since slice 8 of 23 Nov 2026, three parts since 8 Dec 2026): a slice is checked both ways there, and the engineer's
+// whole run as installed is no longer needed for it. README.md ("Tests") says what each of GitHub's jobs draws in and
+// how each is drawn again here.
 //
 // The runner starts the servers the chosen suites need, runs the suites, tries a failed one once more, prints
 // one line per suite (with the failed lines of a first try that the second try passed) and exits with 1 if any
@@ -108,26 +112,61 @@ const SUITES = [
   { name: "limit-chip-3", needs: ["mock"] },
   { name: "limit-chip-4", needs: ["mock"] },
   { name: "limit-chip-5", needs: ["mock"] },
+  { name: "limit-chip-6", needs: ["mock"] },
   { name: "tab-top", needs: ["mock"] },
 ];
-// The publish's browser checks run on GitHub in two parts, each with its own 30-minute limit (deploy-web.yml; since
-// slice 8 each part in both letter placements, four jobs): at the fixes after the final review of pull request #50
-// the one job took 25 min 17 s of its 30 (run 45080955695, 22 Nov 2026, 23:01 to 23:27 UTC). PART_ONE is about half
-// of the suites' time (the per-suite seconds of the whole run of 22
-// Nov, GitHub's letter placement, 3,573 s in all; on d549a59 GitHub's two browser steps took 12 min 2 s and 12 min 37 s),
-// and part 2 every other suite, so a new suite is never left out: it joins part 2 until it is placed here. The suites of
-// the built site stay together in part 2 (the build is made once there). source-lines-fit joined part 1 and stock-line
-// part 2 when they left source-lines (the check of fix part 4).
+// The publish's browser checks run on GitHub in parts, each part a job with its own 30-minute limit in each letter
+// placement (deploy-web.yml). At the fixes after the final review of pull request #50 the one job took 25 min 17 s of
+// its 30 (run 45080955695, 22 Nov 2026), so the suites ran in two parts: PART_ONE, about half of the suites' time then,
+// and part 2 every other suite. By 1 Dec 2026 part 2's jobs took 25.6 to 30.2 min (runs 46674226602, 46685321328,
+// 46709159864, 46714674187) and part 1's 14.2 to 17.6, and on main's run 46714674187 test-2-installed was stopped at
+// its 30 minutes with 41 of its 42 suites passed, so the site was not published. So since 8 Dec 2026 that part 2 is
+// two parts, PART_TWO and part 3, split by each suite's slowest time in those four runs' 16 browser jobs, in this
+// runner's order and lanes (the built site's suites one after another beside two others; the rest two at a time, each
+// lane taking the next suite as its last one ends): an estimated 930 s of suites in part 1, 919 s in part 2 and 866 s
+// in part 3 (README.md, "Tests"). The suites of the built site stay together in part 2 (the build is made once there),
+// and so do letter-placement and header, and portfolio in part 1: the widths each job prints (e2e/widths.cjs).
+// Part 3 is every suite named in neither list, so a suite is never left out: one added to SUITES later runs in part 3
+// until it is placed in a list, and a list that names a suite twice, or a suite SUITES lacks, stops the run.
+// `node e2e/run.cjs --list` prints each part's suites and starts nothing.
 const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "stock-page", "units-labels", "welcome-mail"];
+const PART_TWO = ["header", "instrument-pages", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
+// which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
+const PARTS = {
+  1: (n) => PART_ONE.includes(n),
+  2: (n) => PART_TWO.includes(n),
+  3: (n) => !PART_ONE.includes(n) && !PART_TWO.includes(n),
+};
+const partsOf = (n) => Object.keys(PARTS).filter((p) => PARTS[p](n)).map(Number);
 
-const args = process.argv.slice(2), serial = args.includes("--serial"), names = args.filter((a) => !a.startsWith("--"));
+const args = process.argv.slice(2), serial = args.includes("--serial"), listing = args.includes("--list"), names = args.filter((a) => !a.startsWith("--"));
 const part = (args.find((a) => a.startsWith("--part=")) ?? "").slice(7);
-if (part && part !== "1" && part !== "2") { console.error(`--part=1 or --part=2, not "${part}"`); process.exit(2); }
-const strays = PART_ONE.filter((n) => !SUITES.some((s) => s.name === n));
-if (strays.length) { console.error(`PART_ONE names a suite that is not in SUITES: ${strays.join(", ")}`); process.exit(2); }
+if (part && !Object.keys(PARTS).includes(part)) { console.error(`--part=${Object.keys(PARTS).join(", --part=")}, not "${part}"`); process.exit(2); }
+for (const [list, label] of [[PART_ONE, "PART_ONE"], [PART_TWO, "PART_TWO"]]) {
+  const strays = list.filter((n) => !SUITES.some((s) => s.name === n)), again = list.filter((n, i) => list.indexOf(n) !== i);
+  if (strays.length) { console.error(`${label} names a suite that is not in SUITES: ${strays.join(", ")}`); process.exit(2); }
+  if (again.length) { console.error(`${label} names a suite twice: ${again.join(", ")}`); process.exit(2); }
+}
+const inNone = SUITES.filter((s) => partsOf(s.name).length === 0).map((s) => s.name), inTwo = SUITES.filter((s) => partsOf(s.name).length > 1).map((s) => `${s.name} (parts ${partsOf(s.name).join(", ")})`);
+if (inNone.length || inTwo.length) {
+  console.error(["every suite runs in exactly one part (PARTS):", inNone.length ? `in no part: ${inNone.join(", ")}` : "", inTwo.length ? `in two parts or more: ${inTwo.join(", ")}` : ""].filter(Boolean).join("\n"));
+  process.exit(2);
+}
 const unknown = names.filter((n) => !SUITES.some((s) => s.name === n));
 if (unknown.length) { console.error(`unknown suite: ${unknown.join(", ")}\nsuites: ${SUITES.map((s) => s.name).join(", ")}`); process.exit(2); }
-const chosen = (names.length ? SUITES.filter((s) => names.includes(s.name)) : SUITES).filter((s) => !part || (part === "1") === PART_ONE.includes(s.name));
+const chosen = (names.length ? SUITES.filter((s) => names.includes(s.name)) : SUITES).filter((s) => !part || partsOf(s.name)[0] === Number(part));
+// how many suites run at once: the built site's one after another in a lane of their own, the rest two at a time
+const atOnceOf = (list) => (serial ? 1 : Math.min(2, list.filter((s) => !s.needs.includes("built")).length) + (list.some((s) => s.needs.includes("built")) ? 1 : 0));
+const AT_ONCE = ["none", "one at a time", "two at once", "three at once"];
+if (listing) {
+  // each part that holds a chosen suite, its suites in the order this runner starts them; nothing is started or written
+  for (const p of Object.keys(PARTS).map(Number)) {
+    const mine = chosen.filter((s) => partsOf(s.name)[0] === p), built = mine.filter((s) => s.needs.includes("built")).length;
+    if (mine.length) console.log(`part ${p} (${mine.length} suite${mine.length === 1 ? "" : "s"}, ${AT_ONCE[atOnceOf(mine)] ?? `${atOnceOf(mine)} at once`}${built ? `, the built site's ${built} one after another` : ""}): ${mine.map((s) => s.name).join(", ")}`);
+  }
+  console.log(`${chosen.length} of the ${SUITES.length} suites, each in exactly one part`);
+  process.exit(0);
+}
 
 const up = (port) => new Promise((res) => { const rq = http.get({ host: "localhost", port, path: BASE, timeout: 2000 }, (r) => { r.resume(); res(r.statusCode === 200); }); rq.on("error", () => res(false)); rq.on("timeout", () => { rq.destroy(); res(false); }); });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -155,7 +194,7 @@ const stopAll = () => { for (const c of started) { try { c.kill("SIGTERM"); } ca
 const record = {
   placement: placed.mode, switches: placed.switches,
   preloads: [...(process.env.NODE_OPTIONS || "").matchAll(/(?:--require|-r)(?:=|\s+)("[^"]+"|'[^']+'|\S+)/g)].map((m) => path.basename(m[1].replace(/^["']|["']$/g, ""))).filter((f) => f !== "placement.cjs"),
-  part, suites: chosen.map((s) => ({ name: s.name, part: PART_ONE.includes(s.name) ? 1 : 2 })), done: {},
+  part, suites: chosen.map((s) => ({ name: s.name, part: partsOf(s.name)[0] })), done: {},
 };
 const keep = () => { try { fs.writeFileSync(path.join(OUT, "run.json"), JSON.stringify(record, null, 1) + "\n"); } catch { /* the record only feeds e2e/widths.cjs: no run stops for it */ } };
 process.on("SIGINT", () => { stopAll(); process.exit(130); });
@@ -195,8 +234,8 @@ async function run(suite) {
     for (const id of Object.keys(SERVERS)) if (chosen.some((s) => s.needs.includes(id))) await start(id);   // one after another: they share vite's dependency cache
     // suites of the built site rewrite its files, so they queue behind each other; the rest run alongside, two at a time
     const queue = [...chosen.filter((s) => !s.needs.includes("built"))], builtQueue = chosen.filter((s) => s.needs.includes("built"));
-    const atOnce = serial ? 1 : Math.min(2, queue.length) + (builtQueue.length ? 1 : 0);
-    console.log(`\nsuites (${chosen.length}, ${["none", "one at a time", "two at once", "three at once"][atOnce] ?? `${atOnce} at once`}):`);
+    const atOnce = atOnceOf(chosen);
+    console.log(`\nsuites (${chosen.length}, ${AT_ONCE[atOnce] ?? `${atOnce} at once`}):`);
     const lanes = serial ? [async () => { for (const s of [...queue, ...builtQueue]) results.push(await run(s)); }]
       : [async () => { for (const s of builtQueue) results.push(await run(s)); }, ...[0, 1].map(() => async () => { for (let s = queue.shift(); s; s = queue.shift()) results.push(await run(s)); })];
     await Promise.all(lanes.map((f) => f()));

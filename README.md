@@ -177,14 +177,14 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 4,886 checks in 67 suites on 1 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide, and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words, and IDX-1c's 4 more in `phone-rates-watchlist-stock` and 2 in `stock-page` for a Nasdaq 100 member's and a non-member's stock page as live draws them, with no credit of Nasdaq's list on their lines, and 2 in `results-dates` for the results calendar's row tooltip with its lists' credit, and IDX-1a-3's new suite `index-room` (41) and 25 more in `phone-equities`, 38 in `instrument-pages` and 6 in `local-copy` for every EQUITIES page's link to its index's own instrument page and its count of the list's members priced, each shown only where it costs no height, and NASDAQ 100's page behind its switch): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 5,023 checks in 68 suites on 8 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide, and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words, and IDX-1c's 4 more in `phone-rates-watchlist-stock` and 2 in `stock-page` for a Nasdaq 100 member's and a non-member's stock page as live draws them, with no credit of Nasdaq's list on their lines, and 2 in `results-dates` for the results calendar's row tooltip with its lists' credit, and L-5's new suite `limit-chip-6` (137 as installed), the chip on a stock alert in the list of alerts and the alert line as the live site's, 43 of its checks for the list's chip only where it adds no line to its row (L5c-P1: a long name at the limit and letters forced wide), and IDX-1a-3's new suite `index-room` (41) and 25 more in `phone-equities`, 38 in `instrument-pages` and 6 in `local-copy` for every EQUITIES page's link to its index's own instrument page and its count of the list's members priced, each shown only where it costs no height, and NASDAQ 100's page behind its switch): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
   booked close by that session's date otherwise, on a computer, a phone and in the Home Screen frame; the window, or the day of a figure that is not today's, under every phone change; σ never shown as Σ; headed tables; an older server's answer still read), one
   format (`one-format`: USD/JPY with the same decimals in nine places on both layouts, a yield's level in "%", no
   "11/19", "16-Nov-26", "2026-11-19" or "−0.0" on any screen or tooltip, the glossary's words alike on both layouts), the
-  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3`, `limit-chip-4` and `limit-chip-5`, since L-3: at a set clock where the stand-in 7203.T trades
+  LIMIT UP / LIMIT DOWN chip behind its switch (`limit-chip`, `limit-chip-2`, `limit-chip-3`, `limit-chip-4`, `limit-chip-5` and `limit-chip-6`, since L-3: at a set clock where the stand-in 7203.T trades
   at its upper limit, the chip first among the stock page's tags on a computer, in the one-screen layout and in the
   phone layout on two phones, its card with ストップ高, the print in SGT and JST, since when, the limits and their base
   with its close's date, the source and the delay, its box a badge's within 0.1 px, the head and the chart no taller and
@@ -565,8 +565,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 67 suites and the checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c and L-4 together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 68 suites and 5,023 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c, L-4, IDX-1a-2, IDX-1c, L-5 and IDX-1a-3 together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -594,13 +594,26 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   drawings of the fixes after that day's checks; 1,136 s for the 40 suites with the paper portfolio's three; 1,029 s
   for the 37 suites and 2,337 checks before them, which took 977 s on GitHub; the 34 suites and 2,052 checks before
   that day's first three new suites took 14.5 minutes there and 13 on GitHub). `node e2e/run.cjs offline` runs one suite. Suites and servers are listed at the top of `web/e2e/run.cjs`.
-  On GitHub the publish runs them in two parts of about equal time (`node e2e/run.cjs --part=1`, two suites at a time,
-  and `--part=2`: every suite not in the runner's `PART_ONE`, the built site's among them), and since slice 8 (23 Nov
-  2026) each part in both letter placements: four jobs of `deploy-web`, each with its own 30-minute limit and all four
-  needed for a publish. `test` and `test-2` run in the browser's own placement, GitHub's (`E2E_PLACEMENT=github`);
-  `test-installed` and `test-2-installed` with `E2E_PLACEMENT=installed`. In one job the two parts took 25 min 17 s of
-  its 30 (run 45080955695, 22 Nov 2026, 23:01 to 23:27 UTC). On the engineer's machine with GitHub's letter placement
-  part 1 took 951 s and part 2 817 s (23 Nov 2026, after the check of fix part 4).
+  On GitHub the publish runs them in three parts (`node e2e/run.cjs --part=1`, `--part=2` and `--part=3`; `node e2e/run.cjs
+  --list` prints each part's suites in the order they run and starts nothing): part 1 is the runner's `PART_ONE`, part 2
+  its `PART_TWO`, the built site's suites among them, and part 3 every suite in neither list, so a suite added to the
+  runner later runs in part 3 until it is placed in a list. The runner stops before it starts anything when a suite is
+  in no part or in two. Parts 1 and 3 run two suites at a time, part 2 three (the built site's one after another
+  beside two others). Since slice 8 (23 Nov 2026) each part runs in both letter placements: six jobs of `deploy-web`,
+  each with its own 30-minute limit and all six needed for a publish. `test`, `test-2` and `test-3` run in the browser's
+  own placement, GitHub's (`E2E_PLACEMENT=github`); `test-installed`, `test-2-installed` and `test-3-installed` with
+  `E2E_PLACEMENT=installed`. In one job the browser checks took 25 min 17 s of its 30 (run 45080955695, 22 Nov 2026,
+  23:01 to 23:27 UTC), so they ran in two parts from then; on 1 Dec 2026 part 2's jobs took 25.6 to 30.2 min and
+  part 1's 14.2 to 17.6 (runs 46674226602, 46685321328, 46709159864 and 46714674187), and on the last, main's,
+  `test-2-installed` was stopped at its 30 minutes with 41 of its 42 suites passed, so the site was not published.
+  Since 8 Dec 2026 the suites of that part 2 are spread over parts 2 and 3 by those runs' times: with each suite's
+  slowest time in their 16 browser jobs, in the runner's own order and lanes, a part's suites take an estimated
+  15.5 min (part 1), 15.3 min (part 2) and 14.4 min (part 3) (before IDX-1a-3's new suite `index-room` joined part 3:
+  it took 219 s as installed and 213 s with GitHub's letter placement on the engineer's machine on 8 Dec 2026, beside
+  other suites), and a job some 30 s more for its set-up (up to 4.5 min in those runs) and, in `test`, the logic
+  checks (at most 32 s); the three parts are not yet timed on GitHub. A part that grows towards its 30 minutes is
+  split again; its limit is not raised. On the engineer's machine with GitHub's letter placement the two parts of
+  23 Nov 2026 took 951 s and 817 s (after the check of fix part 4).
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number
@@ -611,14 +624,15 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   switches to every browser a suite starts when `E2E_PLACEMENT=installed`, and nothing with `github` or none (any
   other value stops the run); `letter-placement` (part 2, so in `test-2` and `test-2-installed`) checks that, and
   prints the width of one line both ways (on the engineer's machine 234.813 px as installed and 240 px on whole px, in
-  DejaVu Sans Mono loaded by the page at 13 px). A slice is checked in both placements on GitHub, so once these four jobs pass the engineer's whole run as
+  DejaVu Sans Mono loaded by the page at 13 px). A slice is checked in both placements on GitHub, so once these six jobs pass the engineer's whole run as
   installed is no longer required of it.
-  **What each of GitHub's jobs draws in, and how to draw it again on the engineer's machine.** All four draw in the
+  **What each of GitHub's jobs draws in, and how to draw it again on the engineer's machine.** All six draw in the
   page's own faces, IBM Plex Mono, IBM Plex Sans JP and Cormorant Garamond, which the runner takes from
   fonts.googleapis.com (`web/index.html`); the engineer's machine takes them from there too, through its own network
   (checked on 23 Nov 2026: every face file asked was answered, and the page drew in IBM Plex Mono and Cormorant
-  Garamond). `test-installed` and `test-2-installed`: `cd web && node e2e/run.cjs [suite …]` as installed draws the
-  same way (`E2E_PLACEMENT=installed` adds the switches the launcher already adds). `test` and `test-2`: the same
+  Garamond). `test-installed`, `test-2-installed` and `test-3-installed`: `cd web && node e2e/run.cjs [suite …]` as
+  installed draws the same way (`E2E_PLACEMENT=installed` adds the switches the launcher already adds). `test`, `test-2`
+  and `test-3`: the same
   command with the browser started with `--font-render-hinting=full`, by a preload loaded with
   `NODE_OPTIONS="--require <its absolute path>"` that adds it to every `chromium.launch()` (the engineer keeps one
   outside the repository; `letter-placement` writes a small one of its own); measured there, every line in the page's
@@ -633,8 +647,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   measures 234.813 px every way (measured on 23 Nov 2026, the check of slice 8). Should that machine stop reaching
   fonts.googleapis.com, its runs draw in fallback faces and are no longer GitHub's: the faces then have to be served
   to its browser from copies.
-  **The widths each job prints.** After its run, passed or failed, each of the four jobs prints into its own log the
-  widths that `portfolio` (part 1), `letter-placement` and `header` (part 2) measured, so that a leg can be set beside
+  **The widths each job prints.** After its run, passed or failed, each of the six jobs prints into its own log the
+  widths that `portfolio` (part 1), `letter-placement` and `header` (part 2) measured (part 3 holds none of them, and
+  `test-3` and `test-3-installed` say so in one line), so that a leg can be set beside
   a run of the same placement on the engineer's machine line by line (GitHub keeps `e2e/.out` only when a job fails):
   a first line that names the job, its letter placement, its part and what those suites did, then every check line
   of theirs that carries a figure in px, suite by suite in that order and each in its own order, as the suite wrote
@@ -694,7 +709,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   a future's roll today with and without the new contract's close and one between its last two closes, which σ window
   a print and a booked close are set against), and the widths the browser jobs print (section [AM]: `web/e2e/widths.cjs`
   run as a job runs it, over records written as `run.cjs` writes them, and its step after the run in each of
-  `deploy-web`'s four browser jobs, which never fails the job), and Tokyo's daily price limits (section [AO], since 24 Nov
+  `deploy-web`'s six browser jobs, which never fails the job), the browser checks' parts (section [CI], since 8 Dec
+  2026: every suite in exactly one part as `run.cjs --list` lists them, each part a job in both letter placements, a
+  publish needing them all, and `run.cjs` stopping on a suite in no part or in two, or one its lists name and it lacks),
+  and Tokyo's daily price limits (section [AO], since 24 Nov
   2026; `_shared/rules/pricelimit.ts`: JPX's 34 bands as `pf_jpx` printed them, every one read twice since its compare
   run 45324389607 of 24 Nov 2026, and every
   band's edge, the worked bases, a print at a limit, one tick inside it and each reason for no chip, the page's copy,
@@ -704,7 +722,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   the rule's input for each reason for no chip, `lim` on a row only at a limit (on
   WATCHLIST worked out on the row its figures come from, for the print it shows; its time one string for one instant
   on the lists and the stock page), the stock page's `limits`, the log's
-  line for a print beyond its limits, and a database without the new columns read and written as before), and the index
+  line for a print beyond its limits, and a database without the new columns read and written as before), and a stock
+  alert at a daily limit (section [BP], since L-5, 1 Dec 2026, `_shared/alertlimit.ts`: Rakuten Bank's shape at its
+  lower limit says LIMIT DOWN 5,000, the upper side and a base with tenths, no limit for each reason the rule gives none,
+  the limit kept for the session; and the scans and the push of `_shared/alerts.ts` and `_shared/push.ts` run in a
+  stand-in world, two devices over a US close and a Tokyo morning: with the server's switch off the notifications, the
+  push's queries and the alerts' rows (without the new columns), `upd` included, are main's in the same world, byte for byte (main 6baee9d's
+  server; for the two worlds of L5m-E1, main df30888's, the same server files): also with the server deployed in the
+  Tokyo session (main's server to 10:41 JST, this one from 13:10) and with the holiday rows unreadable at the first
+  print at the limit, since a limit found while the figure and the words stand is stored alone; on, exactly one
+  notification more per device at the first print at the limit and none when the name leaves it and comes back, and no
+  σ, index or US alert changed; on a database without the new columns the server notifies as before), and the index
   candidates' terms probe (section [AR], since 24 Nov 2026: `ix_terms` run offline on a stand-in `fetch` in thirty
   worlds: every page as expected, each linking data addresses; every page passing, so that each candidate passes, and
   the same with `swagger.json`'s licence url given with a trailing slash, or with the English licence page naming the
@@ -908,7 +936,13 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and an unmarked date stay as they were, and a second run changes nothing); and the limit chip's inputs
   (`limit-inputs.test.cjs`: before the migration a read of its columns is refused and the old read serves; the seven
   columns come nullable with no default, no row changes, a second run changes nothing, a job's write is stored, and a
-  write that names neither `lim_run` nor `lim_d` leaves both as they were); and the paper portfolio's daily bars
+  write that names neither `lim_run` nor `lim_d` leaves both as they were); and a stock alert's limit
+  (`alerts-limit.test.cjs`, L-5: before the migration a read of its columns is refused; rule S, the server of main
+  6baee9d gets the same answers to its nine statements on the database with the migration as without it; the three
+  columns come nullable with no default, no row changes, a second run changes nothing, the new server's writes are
+  stored and an upsert by the server of before leaves them as they were; a limit stored alone changes nothing else in
+  its row, `upd` included (L5m-E1); a limit is kept on a stock alert only, up or
+  down, with a price above 0); and the paper portfolio's daily bars
   (`pf-bars.test.cjs`, P-2.4a: the bars' migration applied after the store's and the orders', twice, one statement;
   its table holds market data only, with no column or key of an account, a portfolio or an order; no API role reads
   or writes it, the server's own included; its two functions answer for the one name asked and none lists the names
@@ -1580,6 +1614,47 @@ screener's lines, inside the line's own 50 px, the price and its right edge wher
 as on WATCHLIST. On the movers' lines it shows at 430, 390 and 320 px wide, in a browser's tab and in the frame; on the
 screener's only where the words under the name (the symbol and the sector) end clear of it: in the local copy at 430
 and 390 px, not at 320. The classic phone layout draws none.
+
+On the **alerts** (since L-5, 1 Dec 2026, behind the same switch) a stock alert whose session's extreme reached a
+daily limit carries the chip in the list of alerts that the alert line opens, drawn from the `alerts` answer's `lim`
+(its side and price; supabase/README.md "A stock alert at a daily limit"), its card the limit, that the alert keeps it
+for its session as it keeps its figure (the stock may have left the limit since: its page and its rows give the last
+print), JPX's credit and the prices' source and delay (Yahoo Finance, about 20 minutes late). The alert line itself has
+no chip on any layout and is the live site's: a chip on the line was tried in L-5 and taken out, since beside it a long
+name had less room than on the live site (the page verifiers' L5-W1 in the scrolling layout and L5r-P1 in the
+one-screen layout). On a computer the chip stands in the list at the end of the alert's message, never beside its
+figure: there it widened the figures' column, and two other rows took one more line at 1,440 x 900 and one in the
+one-screen layout. In the layout made for phones and the Home Screen frame the list has the short form, ▼ LIMIT or
+▲ LIMIT, after the row's figure on its first line. Either form is drawn only where it adds no line to its row and
+moves no row, as every other limit chip: at the end of a long name's message the full form took a line of its own,
+its row a line taller and every row under it moved (the page verifier's L5c-P1). The list measures its chips after
+its layout, in the faces as loaded, with every chip out of the layout and then with each in turn: a chip is kept only
+where every row keeps its height and its place, the list and its table their boxes and every column its width, and the
+chip stands within its cell's width (on a phone within the line of the time and the figure, a line that never wraps);
+elsewhere it is not drawn, with no box, and the row is as with the switch off. It measures again when faces finish
+loading, when what the list draws changes, and in the frame after the list, a row or a phone chip's line changes size
+(the window, the text size, letters drawn wider or narrower), never on a timer, and not at all while the list is
+closed. The classic phone layout draws none. `e2e/limit-chip-6.cjs` sets each screen against the same screen with
+the switch off on the same answers: on a computer at 1,440 x 900 at every text size, 1,920 x 1,080, 1,280 x 720 at
+AUTO, M, L and XL, 1,179 x 540 and in the one-screen layout at 1,440 x 900, 1,280 x 720 and 1,179 x 540, the alert
+line, new and once seen, with no chip, and its markup, its fit's trace, its words, its name's widths and every part's
+box as with the switch off, every other part of the header where it was, and the list's chip at the end of Kioxia's
+message with every row as with the switch off; in the layout made for phones, the Home Screen frame and the classic
+layout the line and the header as with the switch off, and the list's short form (none in the classic layout). It
+holds each chip of the list to the rule as it works the rule out from the page as drawn, not from the component (on a
+computer the end of the message's last line, the chip's margin and its width within the message's cell; on a phone the
+line's parts, its gaps and the chip within the line), drawn exactly where that leaves room, within 1 px either way, and
+with its card where drawn: Kioxia's chip is drawn on every screen; on every one of those screens a long name at its
+limit (on a computer the longest name of 40 characters or more whose message stands whole on one line, worked out on
+each screen in its own letters: as installed 49 characters at 1,440 x 900, with 12.4 px left on its line where the
+chip needs 74; on a phone a name of 60 characters) leaves every row as with the switch off, the full form not drawn and
+the short form drawn; and with letters forced wide, put in once the list is drawn (as a face that comes late would)
+and again with the list opened in them (on a computer Kioxia's message spaced as wide as it stands on one line, at
+1,440 x 900, 1,280 x 720 at XL and in the one-screen layout at 1,280 x 720; on a phone the time, the figure and the
+chip 1em apart, at 390 and 320 px and in the frame), each chip is drawn only where the rule leaves room and every row
+is as with the switch off, with no page error and no error event of the window. The alert's words ("· LIMIT DOWN 5,000") and its one more notification wait for the server's own switch, which is off. The
+local copy's stand-in limit day puts Kioxia's alert, the latest, at its lower limit (2,756 on a base of 3,456, −20.3%;
+`web/src/lib/mock.ts` `limAlert`).
 
 KEY DATA's **Daily limits** line (since L-3b, 30 Nov 2026, behind the same switch) gives every Nikkei 225 or TOPIX
 stock the limits of the latest session, the one of the page's print, "2,487–3,487 JPY", with under its label the base

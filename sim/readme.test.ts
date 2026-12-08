@@ -7,10 +7,14 @@
 // three sentences of the two READMEs that the logic file still held to the code are held here too (the "personal use"
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
-// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough.
+// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough; and it runs
+// web/e2e/run.cjs --list, which needs only Node's own modules and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
+import { LIMIT_TABLE } from "../supabase/functions/_shared/rules/pricelimit.ts";
 
 let pass = 0, fail = 0;
 const ck = (name: string, cond: boolean, detail?: unknown) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (detail !== undefined ? "  ->  " + JSON.stringify(detail) : "")); } };
@@ -137,11 +141,47 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const widths = (() => { try { return readText(new URL("../web/e2e/widths.cjs", import.meta.url), "utf8"); } catch { return ""; } })(), wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
   const watched = [...(/const WATCHED = \[([^\]]*)\]/.exec(widths)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((m) => m[1]), max = /\bMAX = (\d+)/.exec(widths)?.[1] ?? "";
   const said = /\*\*The widths each job prints\.\*\*([^*]*)/.exec(flat)?.[1] ?? "", named = [...new Set([...said.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]).filter((n) => watched.includes(n)))];
-  const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length;
-  ck(`V8-2: the README says each of the four browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times`,
-    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === 4, { watched, named, max, runs, said: said.slice(0, 200) });
+  const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length, legs = (wf.match(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/gm) ?? []).length;
+  const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  ck(`V8-2: the README says each of the ${nWords[legs] ?? legs} browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times, once in each of its ${legs} browser jobs`,
+    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === legs && legs === 6 && said.includes(`each of the ${nWords[legs]} jobs`), { watched, named, max, runs, legs, said: said.slice(0, 200) });
   ck("V8-1 and V8-3: the README says that the engineer's machine, its launcher left out, draws the page's faces on whole px as GitHub's runner does, a line in a font of the machine itself keeping its widths either way, and that with --font-render-hinting=full every line in the page's own faces (not every line) is on whole px",
     !/every line is then on whole px/.test(flat) && /every line in the page's own faces is then on whole px/.test(flat) && /without the launcher[^.]*? draws them on whole px/.test(flat), { full: /every line is then on whole px/.test(flat) });
+}
+
+{
+  // CI-3 (8 Dec 2026): on 1 Dec 2026 deploy-web's test-2-installed ran out of its 30 minutes (run 46714674187) and the
+  // site was not published; since then the browser suites run in three parts. What the README says of the parts and of
+  // GitHub's browser jobs is held to web/e2e/run.cjs's own listing (--list, which starts nothing) and to
+  // deploy-web.yml's jobs: how many parts, the command that lists them, the part a suite added later runs in, how many
+  // suites each part runs at once, which jobs run in which letter placement and how many a publish needs, and the
+  // parts and jobs it names for the suites whose widths the jobs print.
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), flat = readme.replace(/\s+/g, " ");
+  const runCjs = fileURLToPath(new URL("../web/e2e/run.cjs", import.meta.url)), runSrc = readText(runCjs, "utf8");
+  const wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
+  const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  // a run.cjs without --list would start every suite instead of listing them: it is not started then
+  const listed = runSrc.includes('"--list"') ? spawnSync(process.execPath, [runCjs, "--list"], { encoding: "utf8", timeout: 30e3, env: { ...process.env, E2E_PLACEMENT: "" } }) : null;
+  const parts = [...(listed?.stdout ?? "").matchAll(/^part (\d+) \((\d+) suites?, (\w+) at once[^)]*\): (.*)$/gm)].map((m) => ({ part: Number(m[1]), atOnce: m[3], names: m[4].split(", ") }));
+  const partOf = (n: string) => parts.find((p) => p.names.includes(n))?.part;
+  const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
+  const inList = (k: string): string[] => { try { return JSON.parse(new RegExp(`const ${k} = (\\[[^\\]]*\\])`).exec(runSrc)?.[1] ?? "[]"); } catch { return []; } };
+  const rest = [...new Set(suites.filter((n) => !inList("PART_ONE").includes(n) && !inList("PART_TWO").includes(n)).map(partOf))];
+  const said = /On GitHub the publish runs them in (.*?)\*\*The two letter placements\.\*\*/.exec(flat)?.[1] ?? "";
+  const ruleSaid = /a suite added to the runner later runs in part (\d+)/.exec(said)?.[1];
+  const lanes = /Parts (\d+) and (\d+) run two suites at a time, part (\d+) three/.exec(said);
+  ck(`CI-3: the README says the browser suites run on GitHub in ${nWords[parts.length] ?? parts.length} parts, as web/e2e/run.cjs --list lists them (${parts.map((p) => `part ${p.part}: ${p.names.length}, ${p.atOnce} at once`).join("; ") || "no listing"}), names the command that lists them, PART_ONE and PART_TWO, the part a suite added later runs in (it says ${ruleSaid ?? "none"}; run.cjs puts the suites in neither list in ${rest.join(", ") || "none"}), and how many suites each part runs at once`,
+    parts.length === 3 && said.startsWith(`${nWords[parts.length]} parts`) && said.includes("`node e2e/run.cjs --list`") && parts.every((p) => said.includes(`--part=${p.part}`)) && said.includes("`PART_ONE`") && said.includes("`PART_TWO`")
+    && rest.length === 1 && ruleSaid === String(rest[0]) && !!lanes && [lanes[1], lanes[2]].every((x) => parts.find((p) => String(p.part) === x)?.atOnce === "two") && parts.find((p) => String(p.part) === lanes[3])?.atOnce === "three" && /stops before it starts anything when a suite is in no part or in two/.test(said),
+    { parts: parts.map((p) => [p.part, p.atOnce, p.names.length]), rest, ruleSaid, lanes: lanes?.slice(1), said: said.slice(0, 300), status: listed?.status ?? "no --list" });
+  const legs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].filter((m) => /^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/m.test(m[2])).map((m) => ({ name: m[1], part: Number(/--part=(\d+)/.exec(m[2])?.[1]), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(m[2])?.[1] ?? "" }));
+  const named = (pl: string) => legs.filter((j) => j.placement === pl).map((j) => `\`${j.name}\``), and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
+  const n = nWords[legs.length] ?? String(legs.length), lp = partOf("letter-placement"), lpJobs = legs.filter((j) => j.part === lp).map((j) => `\`${j.name}\``);
+  const widthsSaid = /`portfolio` \(part (\d+)\), `letter-placement` and `header` \(part (\d+)\)/.exec(flat);
+  ck(`CI-3: the README names GitHub's ${legs.length} browser jobs as deploy-web.yml has them, ${and(named("github"))} in the browser's own placement and ${and(named("installed"))} with E2E_PLACEMENT=installed, "${n} jobs of \`deploy-web\`" with all ${n} needed for a publish; and the parts it gives portfolio, letter-placement and header (${widthsSaid ? `${widthsSaid[1]}, ${widthsSaid[2]}` : "none"}) and letter-placement's jobs (${and(lpJobs)}) are run.cjs's and deploy-web.yml's`,
+    legs.length === 6 && said.includes(`${n} jobs of \`deploy-web\``) && said.includes(`all ${n} needed for a publish`) && said.includes(`${and(named("github"))} run in the browser's own placement`) && said.includes(`${and(named("installed"))} with \`E2E_PLACEMENT=installed\``)
+    && !!widthsSaid && Number(widthsSaid[1]) === partOf("portfolio") && Number(widthsSaid[2]) === partOf("letter-placement") && partOf("header") === partOf("letter-placement")
+    && flat.includes(`\`letter-placement\` (part ${lp}, so in ${and(lpJobs)})`) && flat.includes(`once these ${n} jobs pass`) && flat.includes(`All ${n} draw in the page's own faces`), { legs, widthsSaid: widthsSaid?.slice(1), lp, lpJobs });
 }
 
 {
@@ -728,9 +768,13 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   const para = (from: string, to: string) => { const i = sup.indexOf(from); return i < 0 ? "" : sup.slice(i, sup.indexOf(to, i + from.length)); };
   const factsP = para("- **Session figures** (`20261130000003_pf_session_facts.sql`", "- **The ceiling held at the moment of placing**"), withinP = para("- **The ceiling held at the moment of placing** (`20261130000004_pf_order_within.sql`", "- **Fills**");
   const s1p = para("- **Fills** (`20261201000001_pf_fill_log.sql`", "- **The fills' booking held**"), heldP = para("- **The fills' booking held** (`20261201000002_pf_fill_book_held.sql`", "The welcome email still says");
-  // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four, in this order
+  // the files in the order a database applies them: the four of 30 Nov and 1 Dec are the last four that make a table, a
+  // function or a policy, in this order (since L-5, 1 Dec 2026, a file after them may only add columns: the alerts' limit,
+  // 20261201000003_alerts_limit.sql, makes none, so these counts stand)
   const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
-  const order = JSON.stringify(names.slice(-4)) === JSON.stringify(["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"]);
+  const FOUR = ["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"], from4 = names.indexOf(FOUR[0]);
+  const makes = (f: string) => /\bcreate\s+(or\s+replace\s+)?(table|function|policy)\b/i.test(readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/--.*$/gm, ""));
+  const order = from4 >= 0 && JSON.stringify(names.slice(from4, from4 + 4)) === JSON.stringify(FOUR) && names.slice(from4 + 4).every((f) => !makes(f));
   // what each file's SQL check measures: the session figures' 11 tables and 25 functions (a policy on each); the ceiling's 26
   // functions, tables and policies as before; the fills' one table and three functions more (a policy on each table);
   // the held file changes none of the counts (pf_selftest's counts the same before it and after it, on each kind of database)
@@ -753,6 +797,82 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   const only = JSON.stringify(counts(s1p)) === JSON.stringify([`${s1.t} tables`, `${s1.f} functions`, `${s1.p} policies`]) && JSON.stringify(counts(heldP)) === JSON.stringify([`${s1.t} tables`, `${s1.p} policies`, `${s1.f} functions`]);
   ck(`the merged database's counts: ${T0} tables, ${F0} functions and ${P0} policies before the fills' file (the session figures' and the ceiling's paragraphs, measured by their SQL checks: ${m.facts}, ${m.within}); ${s1.t} tables, ${s1.f} functions, ${s1.p} policies after it (+1, +3, a policy on each table: ${m.fills}); the same after the held file (${m.held}); the files in that order (${order}); the walls step's line says "all n functions ... (a policy on n of m tables)" (${line}); the paragraphs say these and no other total (${s1Said}, ${heldSaid}, ${only})`,
     !!fx && !!wx && T0 === 11 && F0 === 26 && P0 === 11 && m.facts && m.within && m.fills && m.held && order && line && s1Said && heldSaid && only, { T0, F0, P0, m, order, line, s1Said, heldSaid, s1: counts(s1p), held: counts(heldP) });
+}
+
+console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say of a stock alert at a daily limit, held to the code and to the checks that measure it");
+{
+  // the switch as the code has it, the alert's words and the one more notification's tag as the code writes them, the
+  // columns as the migration makes them, and the checks the READMEs name as the ones that run
+  const flat = (u: string) => { try { return readText(new URL(u, import.meta.url), "utf8").replace(/\s+/g, " "); } catch { return ""; } };
+  const sup = flat("../supabase/README.md"), main = flat("../README.md"), al = flat("../supabase/functions/_shared/alertlimit.ts"), pr = flat("../supabase/functions/_shared/pushrules.ts");
+  const mig = flat("../supabase/migrations/20261201000003_alerts_limit.sql"), pkg = flat("../sim/sql/package.json"), logic = flat("../sim/logic.test.ts");
+  const para = sup.slice(sup.indexOf("## A stock alert at a daily limit"), sup.indexOf("## Changing the shared sign-in password"));
+  const offCode = /export const LIMIT_ALERTS = false;/.test(al), offSaid = para.includes("`LIMIT_ALERTS` in `_shared/alertlimit.ts` is false on the live site: every message and every notification is as before");
+  const words = /export const limitWords = \(l: AlertLim\): string => ` · LIMIT \$\{l\.lim === "up" \? "UP" : "DOWN"\} \$\{l\.lim_price\.toLocaleString\("en-US", \{ maximumFractionDigits: 1 \}\)\}`;/.test(al) && para.includes('"Rakuten Bank down 17% intraday · LIMIT DOWN 5,000"');
+  const tag = /\$\{a\.limOffer && a\.lim \? `-lim-\$\{a\.lim\}` : ""\}/.test(pr) && para.includes("`alert-<id>-lim-<side>`") && para.includes("`alerts.pushed_lim`: `down`, `up`, `down,up`");
+  const cols = ["lim", "lim_price", "pushed_lim"].every((c) => new RegExp(`add column if not exists ${c} `).test(mig) && para.includes(`\`alerts.${c}\``));
+  const checks = para.includes("section [BP]") && para.includes("`sim/sql/alerts-limit.test.cjs`") && pkg.includes("node alerts-limit.test.cjs") && logic.includes('console.log("\\n[BP] L-5 (1 Dec 2026)') && main.includes("a stock alert at a daily limit (section [BP], since L-5") && main.includes("(`alerts-limit.test.cjs`, L-5:");
+  // the page's part: where the chip stands (in the list of alerts at the end of the message on a computer, after the
+  // figure on a phone, none in the classic layout), as Alerts.tsx draws it and e2e/limit-chip-6.cjs measures it, in
+  // README.md and Help; never on the alert line, which is live's on every layout (the flow's rule 16: a second B on the
+  // line's chip, L5-W1 and L5r-P1, sent the line back to live's behaviour), with nothing left in the component or the
+  // style sheet that served the line's chip; the stand-in's figures as lib/mock.ts gives them; the suite's checks as many
+  // as the README says
+  const ui = flat("../web/src/components/Alerts.tsx"), help = flat("../web/src/components/Help.tsx"), mock = flat("../web/src/lib/mock.ts"), suite = flat("../web/e2e/limit-chip-6.cjs"), css = flat("../web/src/styles/tokens.css");
+  const ap = main.slice(main.indexOf("On the **alerts** (since L-5, 1 Dec 2026, behind the same switch)"), main.indexOf("KEY DATA's **Daily limits** line (since L-3b"));
+  const placed = /\{isSigma\(r\) && r\.note && <small className="alnote">\{r\.note\}<\/small>\}\{deskLim && r\.pct != null && chip\(r\)\}<\/td>/.test(ui) && /deskLim = limOn && !phone && !phoneScreen/.test(ui) && /\{limOn && v != null && chip\(r, true\)\}<\/span>/.test(ui)
+    && ap.includes("carries the chip in the list of alerts that the alert line opens") && ap.includes("On a computer the chip stands in the list at the end of the alert's message, never beside its figure") && ap.includes("The classic phone layout draws none.")
+    && help.includes("carries the chip too, in the list of alerts the alert line opens and never on the line itself: on a computer at the end of the alert's message, and in the layout made for phones as ▼ LIMIT or ▲ LIMIT after the figure, in either only where the row has room for it") && suite.includes("lc[0].inMsg && lc[0].lastChild");
+  // the line: no chip drawn in it, and no part of the machinery that changed it for the chip (the scrolling layout's
+  // fitLimDesk, --limw and a-nolim, the chip as a part of the one-screen fit, the resize watcher, the list placed after
+  // the fit), in Alerts.tsx and tokens.css; README.md and Help say so; the suite holds the line, new and seen, to live's
+  // (the list's own measure, useListChips, finds the list's chips by their class: it is read apart, below)
+  const lcFrom = ui.indexOf("function useListChips("), lcTo = ui.indexOf("/** Alerts: the latest one as a single line"), lcFn = lcFrom > 0 && lcTo > lcFrom ? ui.slice(lcFrom, lcTo) : "";
+  const uiLine = lcFn ? ui.replace(lcFn, "") : ui;
+  const lineLive = !/chip\(latest\)/.test(ui) && !/fitLimDesk|fitLim|--limw|a-nolim|"\.badge\.lim"|\.one \.badge\.lim|\bresized\b/.test(uiLine) && !/a-nolim|--limw|#alerts \.alrt \.one \.badge\.lim|#alerts \.alrt \.one \.core \.badge\.lim/.test(css)
+    && (ui.match(/\bchip\(r/g) ?? []).length === 2 && !/fitLimDesk|a-nolim|--limw/.test(main) && !/fitLimDesk|a-nolim|--limw/.test(help)
+    && ap.includes("The alert line itself has no chip on any layout and is the live site's") && !help.includes("on the alert line after the figure")
+    && suite.includes("sameLine(on.line, off.line)") && suite.includes("sameLine(on.seen, off.seen)") && suite.includes("on.line.html === off.line.html && on.seen.html === off.seen.html") && suite.includes("sameHeader(on.line, off.line) && sameHeader(on.seen, off.seen)");
+  const standin = /pct: \(2756 \/ 3456 - 1\) \* 100, price: 2756, msg: `\$\{name \?\? "KIOXIA HOLDINGS CORP\."\} down 20% intraday`, lim: \{ side: "down", price: 2756 \}/.test(mock) && /const name = mockNameSet\(a\.symbol\);/.test(mock) && ap.includes("(2,756 on a base of 3,456, −20.3%;");
+  // limit-chip-6's checks: [8a] 14 computer screens of 6 and the card; [8e] the same 14 of 2; [8b] 3 phone screens of 2
+  // and [8e] of 1 there; [8f] 6 screens of 2; [8c] 2 classic of 1; [8d] the switch off
+  const n = (suite.match(/\bck\(/g) ?? []).length, perScreen = 14, said = /L-5's new suite `limit-chip-6` \((\d+) as installed\)/.exec(main)?.[1];
+  const count = n === 7 + 2 + 3 + 2 + 1 + 1 && Number(said) === perScreen * 6 + 1 + perScreen * 2 + 3 * (2 + 1) + 6 * 2 + 2 + 1 && main.includes(`(${said} as installed), the chip on a stock alert in the list of alerts and the alert line as the live site's, 43 of its checks for the list's chip only where it adds no line to its row`);
+  ck(`README.md and Help say where the alert's chip stands, in the list of alerts, as Alerts.tsx draws it and limit-chip-6 measures it (${placed}), and that the alert line has none and is the live site's, with nothing left that served the line's chip (${lineLive}); the stand-in's figures as lib/mock.ts gives them (${standin}), and limit-chip-6's checks as many as the README says (${said}: ${perScreen} computer screens of 6 checks and the card and of 2 with a long name, 3 phone screens of 3, 6 of 2 with letters forced wide, 2 classic of 1 and the switch off; ${n} checks written: ${count})`, placed && lineLive && standin && count, { placed, lineLive, standin, n, said });
+  // L5c-P1 (the page verifier's, on 44c12c2): beside a long name the list's full form took a line of its own and every
+  // row under it moved. The list's chips are drawn only where each adds no line to its row: Alerts.tsx measures them
+  // (every chip out of the layout, then each in turn, kept only where every row keeps its height and place, the list,
+  // its table and its columns their sizes, and the chip stands within its cell's width), again when faces finish loading,
+  // when the list's words change and in the frame after a size changes (rows, the list, a phone chip's line), and hides
+  // the rest with no box (tokens.css); README.md and Help say so; limit-chip-6 holds every chip to the rule worked out
+  // from the page, with a long name at the limit and with letters forced wide, and every row to the switch off
+  const lc = lcFn;
+  const measured = !!lc && lc.includes('for (const c of chips) c.dataset.limFit = "no";') && lc.includes('c.dataset.limFit = inside(c) && same(sig(), base) ? "yes" : "no";')
+    && lc.includes("for (const r of rowsOf()) ro.observe(r);") && lc.includes('d.querySelectorAll<HTMLElement>(".nw-meta > *")') && lc.includes("requestAnimationFrame(") && lc.includes('fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);')
+    && /useListChips\(drop, listKey\);/.test(ui) && ui.includes('<div className="aldrop ph" ref={drop}>') && ui.includes('<div className="aldrop" ref={drop}>') && css.includes('.aldrop .badge.lim[data-lim-fit="no"]{display:none}');
+  const said5c = ap.includes("Either form is drawn only where it adds no line to its row and moves no row, as every other limit chip") && ap.includes("(the page verifier's L5c-P1)") && ap.includes("elsewhere it is not drawn, with no box, and the row is as with the switch off")
+    && ap.includes("never on a timer, and not at all while the list is closed") && !ap.includes("at the message's end no row of the list is taller") && !ap.includes("no row taller (390")
+    && help.includes("in either only where the row has room for it: no row of the list is taller for it or moves, and a row without room shows none.");
+  const held = ["[8e] a computer: a long name at its limit", "[8f] letters forced wide", "ruled(on.fits)", "ruled(late[0].fits) && sameRows(late[0].list, late[1].list)", "ruled(fresh[0].fits) && sameRows(fresh[0].list, fresh[1].list)", "!fit.drawn && fit.slack < 0 && ruled(on.fits) && sameRows(on.list, off.list)", "window.__werr"].every((x) => suite.includes(x));
+  ck(`L5c-P1: the list's chip only where it adds no line to its row, as Alerts.tsx measures it and tokens.css hides it (${measured}), README.md and Help say so (${said5c}), and limit-chip-6 holds it with a long name at the limit and letters forced wide (${held})`, measured && said5c && held, { measured, said5c, held });
+  // Help's paragraph (the page verifier's L5-W2): what it says of a stock's own chip (it stands where the last trade is at
+  // a limit; its card gives the trade's time in both zones, the limits and their base) is said of that chip only, before
+  // the alert's; the alert's chip has its own clause, true of its card as lib/limit.ts alertLimCard writes it (the limit,
+  // JPX's credit, the prices' source and delay; no time, zones, pair of limits or base)
+  const lim = flat("../web/src/lib/limit.ts"), ac = lim.slice(lim.indexOf("export function alertLimCard("), lim.indexOf("/** Why the day's limits are not known"));
+  const iStock = help.indexOf("Its card (hover over it, or on a phone tap it in its page's head) gives the trade's price and time in SGT and in Tokyo's time"), iAlert = help.indexOf("A stock alert whose session's low or high reached a daily limit carries the chip too");
+  const stockOnly = help.includes("shows a stock's own chip (on its page, its rows and its lists) only where its last trade equals one of them") && !help.includes("shows the chip only where the last trade equals one of them") && iStock > 0 && iAlert > iStock;
+  const alertClause = help.includes("An alert's chip means that the session's low or high reached the limit, not that the last trade is there: the alert keeps it for its session, as it keeps its figure, and the stock may have left the limit since. Its card (hover over it on a computer) names that limit, with JPX's credit and the prices' source and delay.")
+    && /\$\{yen\(l\.price\)\} JPY`/.test(ac) && ac.includes("LIMIT_CREDIT,") && ac.includes(`"Yahoo Finance's prices, about 20 min late",`) && !/bothZones|limitsBase|limitsRange|fmtStamp|fmtWhen/.test(ac);
+  ck(`Help says what it says of a stock's own chip and its card of that chip only, before the alert's (${stockOnly}), and gives the alert's chip a clause of its own, true of its card (${alertClause})`, stockOnly && alertClause, { stockOnly, alertClause, iStock, iAlert });
+  // "a limit is never under 14% of its base" holds for bases under 71.4 million yen only (PM A's spec §4.1; A-L5-B2): by
+  // JPX's table as the module holds it, every band below 50 million yen gives 14% or more at its top, and the last, ±10
+  // million from 50 million yen, gives under 14% above 71,428,571 yen; the README and [BP]'s comment say the bound
+  const bands = LIMIT_TABLE.filter((x) => x.below !== null).every((x) => x.width / (x.below as number) >= 0.14), lastBand = LIMIT_TABLE.find((x) => x.below === null);
+  const bound = lastBand ? lastBand.width / 0.14 : 0, BOUND = "(a limit is never under 14% of its base for any base under 71.4 million yen)";
+  const boundSaid = Math.floor(bound / 1e5) / 10 === 71.4 && para.includes(BOUND) && !para.includes("(a limit is never under 14% of its base)") && logic.includes(BOUND.replace(/^\(/, "").replace(/\)$/, ""));
+  ck(`supabase/README.md and [BP]'s comment bound "a limit is never under 14% of its base" as JPX's table does (every band under 50 million yen ${bands ? "at 14% or more" : "NOT at 14% or more"}; the last under 14% from ${Math.round(bound).toLocaleString("en-US")} yen): ${boundSaid}`, bands && boundSaid, { bands, bound });
+  ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
 }
 
 console.log("\n[I3] IDX-1a-3 (1 Dec 2026): the README's two sentences on NASDAQ 100's page and #asset/<symbol>/data, each held by its checks");

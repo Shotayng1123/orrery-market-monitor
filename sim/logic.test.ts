@@ -3121,13 +3121,105 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     } catch (e) { ck(`the script ran over its folders (${(e as Error).message})`, false); }
     rmSync(tmp, { recursive: true, force: true });
     ck("web/e2e/widths.cjs needs nothing but Node's own modules, so that a job prints its widths even when its install failed", source !== "" && [...source.matchAll(/require\("([^"]+)"\)/g)].every((m) => builtinModules.includes(m[1].replace(/^node:/, ""))), [...source.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]));
-    // 4. deploy-web.yml: each of the four browser jobs prints the block right after its run, passed or failed, and a
-    // failure of the print never stops a publish
+    // 4. deploy-web.yml: each of the browser jobs (six since 8 Dec 2026: three parts, each in both letter placements)
+    // prints the block right after its run, passed or failed, and a failure of the print never stops a publish
     const jobs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], steps: m[2].split(/\n(?=      - )/).map((s) => Object.fromEntries([...s.matchAll(/^ {6}(?:- | {2})([\w-]+): (.+)$/gm)].map((x) => [x[1], x[2].trim()]))) }));
-    const legs = jobs.map((j) => { const i = j.steps.findIndex((s) => /^node e2e\/run\.cjs --part=[12]$/.test(s.run ?? "")); return { name: j.name, run: j.steps[i]?.run, after: i >= 0 ? j.steps[i + 1] : undefined }; }).filter((j) => j.run);
+    const legs = jobs.map((j) => { const i = j.steps.findIndex((s) => /^node e2e\/run\.cjs --part=\d+$/.test(s.run ?? "")); return { name: j.name, run: j.steps[i]?.run, after: i >= 0 ? j.steps[i + 1] : undefined }; }).filter((j) => j.run);
     const printed = legs.filter((j) => j.after?.if === "always()" && j.after?.run === "node e2e/widths.cjs" && j.after?.["working-directory"] === "web" && j.after?.["continue-on-error"] === "true");
-    ck(`deploy-web.yml: each of the four browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
-      legs.length === 4 && printed.length === 4 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-installed", "test-2-installed"]), legs);
+    ck(`deploy-web.yml: each of the ${legs.length} browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
+      legs.length === 6 && printed.length === 6 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-3", "test-installed", "test-2-installed", "test-3-installed"]), legs);
+    // 5. a part of any number prints its block: a run of part 3 that held header (were it ever moved there) prints it as
+    // part 3, and a run of part 3 that holds none of the three says so in one line (test-3 and test-3-installed)
+    const tmp3 = mkdtempSync(joinPath(tmpdir(), "orrery-widths3-"));
+    try {
+      const mk = (name: string, run: unknown, logs: Record<string, string>) => { const d = joinPath(tmp3, name); mkdirSync(d); writeFileSync(joinPath(d, "run.json"), JSON.stringify(run)); for (const [f, t] of Object.entries(logs)) writeFileSync(joinPath(d, f), t); return d; };
+      const pr = (d: string, job: string) => { const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_JOB: job }; const r = spawnSync(process.execPath, [script, d], { env, encoding: "utf8", timeout: 30e3 }); return { status: r.status, lines: (r.stdout || "").replace(/\n$/, "").split("\n") }; };
+      const moved = pr(mk("moved", { placement: "github", switches: [], preloads: [], part: "3", suites: [{ name: "header", part: 3 }], done: { header: { ok: true, checks: 1, tries: 1, log: "header.log" } } }, { "header.log": "  ✓ 1179x800: one row, 22.7 px tall\n" }), "test-3");
+      const none = pr(mk("none3", { placement: "installed", switches: INSTALLED, preloads: [], part: "3", suites: [{ name: "pf-ticket", part: 3 }], done: {} }, {}), "test-3-installed");
+      ck(`a run of part 3 prints its block as part 3 ("${moved.lines[0]}"), and one that holds none of the watched suites prints one line ("${none.lines[0]}")`,
+        moved.status === 0 && moved.lines.length === 2 && /^\[widths\] test-3 \(GitHub\) · E2E_PLACEMENT=github \(the browser's own\) · part 3: header ✓ 1 check$/.test(moved.lines[0]) && moved.lines[1] === "header | ✓ 1179x800: one row, 22.7 px tall"
+        && none.status === 0 && none.lines.length === 1 && /^\[widths\] test-3-installed \(GitHub\): this run held none of portfolio, letter-placement, header$/.test(none.lines[0]), { moved, none });
+    } catch (e) { ck(`the script ran over its part-3 folders (${(e as Error).message})`, false); }
+    rmSync(tmp3, { recursive: true, force: true });
+  }
+
+  console.log("\n[CI] the browser checks' parts (8 Dec 2026): every suite in exactly one part, each part a job of its own in both letter placements, and a publish needs every one of them");
+  {
+    // On 1 Dec 2026 deploy-web's test-2-installed (run 46714674187, main at d0c924b) was stopped at its 30-minute limit
+    // with 41 of its 42 suites passed and none failed, and the publish did not go out: in two parts, part 2's jobs took
+    // 25.6 to 30.2 min that day and part 1's 14.2 to 17.6. Since 8 Dec 2026 the suites run in three parts, by the
+    // measured time of each suite (web/e2e/run.cjs; `node e2e/run.cjs --list` prints them and starts nothing). Here
+    // run.cjs's own listing, a copy of it with a part broken, and deploy-web.yml as text are held to each other.
+    const runCjs = fileURLToPath(new URL("../web/e2e/run.cjs", import.meta.url)), placementCjs = fileURLToPath(new URL("../web/e2e/placement.cjs", import.meta.url));
+    const runSrc = readText(runCjs, "utf8"), wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
+    const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
+    // a run.cjs without --list would start every suite instead of listing them, so it is not started at all then
+    const listable = runSrc.includes('"--list"');
+    type Listed = { status: number | null; parts: Array<{ part: number; count: number; names: string[] }>; out: string; err: string };
+    const list = (file: string, ...args: string[]): Listed => {
+      if (!listable) return { status: null, parts: [], out: "", err: "web/e2e/run.cjs has no --list" };
+      const env: NodeJS.ProcessEnv = { ...process.env }; delete env.E2E_PLACEMENT;
+      const r = spawnSync(process.execPath, [file, "--list", ...args], { env, encoding: "utf8", timeout: 30e3 });
+      const parts = [...(r.stdout || "").matchAll(/^part (\d+) \((\d+) suites?[^)]*\): (.*)$/gm)].map((m) => ({ part: Number(m[1]), count: Number(m[2]), names: m[3] ? m[3].split(", ") : [] }));
+      return { status: r.status, parts, out: (r.stdout || "").slice(0, 400), err: (r.stderr || "").slice(0, 2000) };
+    };
+    const all = list(runCjs), partNos = all.parts.map((p) => p.part), listed = all.parts.flatMap((p) => p.names);
+    const timesIn = (n: string) => listed.filter((x) => x === n).length;
+    const inNone = suites.filter((n) => timesIn(n) === 0), inTwo = suites.filter((n) => timesIn(n) > 1), strangers = listed.filter((n) => !suites.includes(n));
+    const partOf = (n: string) => all.parts.find((p) => p.names.includes(n))?.part;
+    ck(`run.cjs --list: each of the ${suites.length} suites of SUITES is in exactly one of its ${all.parts.length} parts (${all.parts.map((p) => `part ${p.part}: ${p.names.length}`).join(", ")}; ${inNone.length} in none, ${inTwo.length} in two or more, ${strangers.length} not in SUITES), listed in SUITES' order, the parts numbered from 1, and nothing started`,
+      all.status === 0 && all.parts.length === 3 && JSON.stringify(partNos) === JSON.stringify([1, 2, 3]) && all.parts.every((p) => p.count === p.names.length && p.names.length > 0 && JSON.stringify(p.names) === JSON.stringify(suites.filter((n) => p.names.includes(n))))
+      && suites.length > 0 && inNone.length === 0 && inTwo.length === 0 && strangers.length === 0 && !/started on|suites passed/.test(all.out), { status: all.status, err: all.err, out: all.out, inNone, inTwo, strangers });
+    ck(`the widths' suites keep their parts: portfolio in part ${partOf("portfolio")}, letter-placement and header in part ${partOf("letter-placement")} and ${partOf("header")} (web/e2e/widths.cjs; deploy-web.yml's comment and the README say part 1 and part 2), and the built site's five suites together in part ${[...new Set(["update-bar", "offline", "notifications", "local-copy", "tour"].map(partOf))].join(", ")} (its build made once)`,
+      partOf("portfolio") === 1 && partOf("letter-placement") === 2 && partOf("header") === 2 && ["update-bar", "offline", "notifications", "local-copy", "tour"].every((n) => partOf(n) === 2));
+    // the jobs of deploy-web.yml, as text: each job's body, its steps' keys, and its run of run.cjs with E2E_PLACEMENT
+    const jobs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], body: m[2].trimEnd() }));
+    const legs = jobs.map((j) => ({ ...j, part: Number(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=(\d+)$/m.exec(j.body)?.[1] ?? NaN), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(j.body)?.[1] ?? "", timeout: /^ {4}timeout-minutes: (\d+)$/m.exec(j.body)?.[1] ?? "" })).filter((j) => /node e2e\/run\.cjs/.test(j.body));
+    const unparted = legs.filter((j) => !Number.isInteger(j.part)).map((j) => j.name);
+    const covers = ["github", "installed"].map((pl) => {
+      const mine = legs.filter((j) => j.placement === pl), runs = (n: string) => mine.filter((j) => all.parts.find((p) => p.part === j.part)?.names.includes(n)).length;
+      return { pl, jobs: mine.map((j) => `${j.name} (part ${j.part})`), bad: suites.filter((n) => runs(n) !== 1), parts: mine.map((j) => j.part).sort((a, b) => a - b) };
+    });
+    ck(`deploy-web.yml runs every suite exactly once in each letter placement: ${covers.map((c) => `${c.pl} in ${c.jobs.join(", ") || "no job"} (${c.bad.length} suites in no job or in two)`).join("; ")}; every browser job runs one part (${unparted.length} without --part), and no job has another placement (${legs.filter((j) => !["github", "installed"].includes(j.placement)).length})`,
+      listable && all.status === 0 && legs.length === 2 * all.parts.length && unparted.length === 0 && legs.every((j) => ["github", "installed"].includes(j.placement))
+      && covers.every((c) => c.bad.length === 0 && JSON.stringify(c.parts) === JSON.stringify(partNos)), { covers: covers.map((c) => ({ ...c, bad: c.bad.slice(0, 10) })), unparted });
+    const deploy = jobs.find((j) => j.name === "deploy")?.body ?? "", needs = (/^ {4}needs: \[([^\]]*)\]$/m.exec(deploy)?.[1] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const wantNeeds = ["build", ...legs.map((j) => j.name)], lacking = wantNeeds.filter((n) => !needs.includes(n));
+    ck(`the deploy job needs the build and every browser job (${needs.join(", ")}; ${lacking.length} lacking${lacking.length ? `: ${lacking.join(", ")}` : ""}), and publishes only when all of them succeeded (if: … && success())`,
+      legs.length > 0 && lacking.length === 0 && needs.length === wantNeeds.length && /^ {4}if: github\.event_name != 'pull_request' && success\(\)$/m.test(deploy), { needs, lacking });
+    ck(`every browser job keeps its own limit of 30 minutes (${legs.map((j) => `${j.name} ${j.timeout || "none"}`).join(", ")}): a part that grows is split again, never given more time`, legs.length > 0 && legs.every((j) => j.timeout === "30"));
+    // test-3 and test-3-installed are test-2's and test-2-installed's steps exactly, but for the part and the artifact's name
+    const body = (n: string) => jobs.find((j) => j.name === n)?.body ?? null;
+    const mirrors = all.parts.filter((p) => p.part > 2).flatMap((p) => ["", "-installed"].map((s) => {
+      const mine = body(`test-${p.part}${s}`), two = body(`test-2${s}`);
+      return { job: `test-${p.part}${s}`, same: mine !== null && two !== null && mine === two.replace("run: node e2e/run.cjs --part=2", `run: node e2e/run.cjs --part=${p.part}`).replace(`name: e2e-output-2${s}`, `name: e2e-output-${p.part}${s}`) };
+    }));
+    ck(`each part beyond 2 has jobs that are test-2's and test-2-installed's steps exactly, but for the part and the artifact's name (${mirrors.map((m) => `${m.job} ${m.same ? "the same" : "differs or is missing"}`).join(", ") || "no part beyond 2"})`, mirrors.length === 2 && mirrors.every((m) => m.same), mirrors);
+    // run.cjs itself refuses a suite in no part or in two, a list naming a suite it does not have, and a part it does not
+    // have, before it starts anything; and a suite added to SUITES later lands in part 3: each run in a copy of run.cjs
+    // with one edit, in a folder of its own beside a copy of placement.cjs
+    const tmp = mkdtempSync(joinPath(tmpdir(), "orrery-parts-"));
+    try {
+      const copy = (name: string, from: string, to: string) => {
+        const d = joinPath(tmp, name); mkdirSync(d); writeFileSync(joinPath(d, "placement.cjs"), readText(placementCjs, "utf8"));
+        const edited = runSrc.replace(from, to); writeFileSync(joinPath(d, "run.cjs"), edited);
+        return { file: joinPath(d, "run.cjs"), applied: edited !== runSrc };
+      };
+      const twice = copy("twice", 'const PART_ONE = ["', 'const PART_ONE = ["header", "'), twiceR = list(twice.file);
+      const none = copy("none", "3: (n) => !PART_ONE.includes(n) && !PART_TWO.includes(n)", "3: (n) => false"), noneR = list(none.file);
+      const stray = copy("stray", 'const PART_TWO = ["', 'const PART_TWO = ["no-such-suite", "'), strayR = list(stray.file);
+      const later = copy("later", 'const SUITES = [\n', 'const SUITES = [\n  { name: "a-suite-added-later", needs: ["mock"] },\n'), laterR = list(later.file);
+      const four = list(runCjs, "--part=4"), only2 = list(runCjs, "--part=2"), two = list(runCjs, "offline", "header", "portfolio");
+      ck(`run.cjs stops with 2 before it starts anything when a suite is in two parts (header also in PART_ONE: ${twiceR.status}, "${twiceR.err.split("\n")[0]}") or in no part (part 3 taking none: ${noneR.status}, "${noneR.err.split("\n")[0].slice(0, 160)}"), when a part's list names a suite SUITES lacks (${strayR.status}), and when asked for a part it does not have (--part=4: ${four.status})`,
+        twice.applied && twiceR.status === 2 && /header/.test(twiceR.err) && /two parts/.test(twiceR.err) && twiceR.parts.length === 0
+        && none.applied && noneR.status === 2 && /no part/.test(noneR.err) && suites.filter((n) => partOf(n) === 3).every((n) => noneR.err.includes(n)) && noneR.parts.length === 0
+        && stray.applied && strayR.status === 2 && /no-such-suite/.test(strayR.err) && four.status === 2 && four.parts.length === 0, { twiceR, noneR, strayR, four });
+      ck(`a suite added to SUITES later and named in neither list runs in part 3, the part its rule states (${laterR.parts.filter((p) => p.names.includes("a-suite-added-later")).map((p) => `part ${p.part}`).join(", ") || "in none"}), the others where they were; --list --part=2 lists part 2 alone (${only2.parts.map((p) => `${p.part}: ${p.names.length}`).join(", ")}), and --list with names lists those in their parts (${two.parts.map((p) => `${p.part}: ${p.names.join(" ")}`).join("; ")})`,
+        later.applied && laterR.status === 0 && JSON.stringify(laterR.parts.map((p) => [p.part, p.names.filter((n) => n !== "a-suite-added-later")])) === JSON.stringify(all.parts.map((p) => [p.part, p.names])) && laterR.parts.find((p) => p.part === 3)?.names.includes("a-suite-added-later") === true && laterR.parts.flatMap((p) => p.names).filter((n) => n === "a-suite-added-later").length === 1
+        && only2.status === 0 && only2.parts.length === 1 && only2.parts[0].part === 2 && JSON.stringify(only2.parts[0].names) === JSON.stringify(all.parts.find((p) => p.part === 2)?.names)
+        && two.status === 0 && JSON.stringify(two.parts.map((p) => [p.part, p.names])) === JSON.stringify([[1, ["portfolio"]], [2, ["offline", "header"]]]), { laterR: laterR.parts.map((p) => [p.part, p.names.length, p.names.includes("a-suite-added-later")]), only2: only2.parts.map((p) => p.part), two: two.parts });
+    } catch (e) { ck(`the copies of run.cjs ran (${(e as Error).message})`, false); }
+    rmSync(tmp, { recursive: true, force: true });
   }
 
   console.log("\n[AN] P-2.1, the order ticket (23 Nov 2026): an order sized as the plan's §2.1 says, its sizing price with its time, age and source, and a route that places nothing");
@@ -7266,6 +7358,257 @@ globalThis.fetch = async (input, init) => {
       "::warning title=Morning Note token::could not be stored (HTTP 000; the database's answer is not printed: this log is public)"];
     const leakD = said2.filter((o) => LEAK.test(o) || /stand-in-token|already exists|Perhaps|look like|QZ|RETAB|CDEFG|PGRST123/.test(o)), offD = wantD.filter((w, i) => said2[i]?.trim() !== w);
     ck(`LC-F2b: deploy-server's "Morning Note token" prints a refusal's HTTP status and the database's code, never its answer (${said2.length} stand-in answers: ${leakD.length} printed a message, ${offD.length} not as expected)`, runD.includes("monitor_set_github_token") && said2.length === wantD.length && leakD.length === 0 && offD.length === 0, { leaked: leakD.map((o) => o.slice(0, 160)), off: said2.map((o) => o.trim().slice(0, 200)) });
+  }
+
+  console.log("\n[BP] L-5 (1 Dec 2026): a stock alert at Tokyo's daily price limit: Rakuten Bank's shape at its lower limit says LIMIT DOWN, one notification more at the first print at the limit and none when it leaves and comes back, no σ, index or US alert changed; the switch off as the live site (main 6baee9d) in every notification and every alert's words, measured in a stand-in world");
+  {
+    // Why (PM A's spec §4.1-4.2; C/limit-chip-plan.md L-5): a stock at its limit has passed its alert line already
+    // (a limit is never under 14% of its base for any base under 71.4 million yen: JPX's last band, ±10 million from 50
+    // million yen, is under 14% above 71,428,571 yen), so no new kind: the stock alert says the limit, and the phone hears
+    // once more when the exit shuts. The server's switch LIMIT_ALERTS (alertlimit.ts) is false on the live site: off, every message
+    // and every notification is the one of before; the alert's lim and lim_price are kept either way (the page draws them
+    // behind its own switch only).
+    const AL = await import("../supabase/functions/_shared/alertlimit.ts").catch(() => null) as null | typeof import("../supabase/functions/_shared/alertlimit.ts");
+    const PR = await import("../supabase/functions/_shared/pushrules.ts") as typeof import("../supabase/functions/_shared/pushrules.ts") & { limReoffer?: (a: unknown) => boolean; pushedLimWith?: (p: string | null, l: string) => string };
+    // Rakuten Bank (5838.T), [H]'s shape: base 6,000 (the band under 7,000: ± 1,000), the day's low 5,000, its high 6,010
+    const hol = new Set(["2026-11-23"]), members = new Set(["5838.T", "7203.T", "4385.T"]), now = new Date("2026-11-18T02:00:00Z");
+    const row = (o: Partial<lr.LimitStat> = {}): lr.LimitStat => ({ symbol: "5838.T", d: "2026-11-17", close: 6000, prev: 5950, q_price: 5000, q_prev: 6000, q_time: "2026-11-18T01:40:00+00:00", volume: 4e6, q_high: 6010, q_low: 5000, prev_vol: 3e6, prev2_vol: 2.5e6, prev_qt: "2026-11-17T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16", ...o });
+    const mv = quoteMove(6000, 5000, 6010, 7)!, print = (o: Partial<lr.LimitPrint> = {}): lr.LimitPrint => ({ price: mv.price, at: "2026-11-18T01:40:00.000Z", high: 6010, low: 5000, quotePrev: 6000, ...o });
+    const ctx = { members, holidays: hol, now };
+    const lim = AL ? AL.alertLimOf(row(), "5838.T", print(), mv.pct, ctx) : null;
+    const said = AL ? AL.limMsg("Rakuten Bank down 17% intraday", lim, true) : "";
+    ck(`Rakuten Bank's shape at its lower limit carries LIMIT DOWN: its alert keeps the side and the limit (${JSON.stringify(lim)}) and, with the switch on, says "${said}"`, !!lim && lim.lim === "down" && lim.lim_price === 5000 && said === "Rakuten Bank down 17% intraday · LIMIT DOWN 5,000", { lim, said });
+    const off = AL ? AL.limMsg("Rakuten Bank down 17% intraday", lim, false) : null;
+    ck(`the switch is off on the live site (LIMIT_ALERTS ${AL?.LIMIT_ALERTS}), and off the message is the one of before ("${off}")`, AL?.LIMIT_ALERTS === false && off === "Rakuten Bank down 17% intraday");
+    const up = AL ? AL.alertLimOf(row({ symbol: "4385.T", close: 2000, prev: 1990, q_prev: 2000 }), "4385.T", { price: 2500, at: "2026-11-18T01:20:00.000Z", high: 2500, low: 2050, quotePrev: 2000 }, 25, ctx) : null;
+    const tenth = AL ? AL.limMsg("X up 17% intraday", AL.alertLimOf(row({ symbol: "7203.T", close: 587.3, prev: 580, q_prev: 587.3 }), "7203.T", { price: 687.3, at: "2026-11-18T01:20:00.000Z", high: 687.3, low: 590, quotePrev: 587.3 }, 17, ctx), true) : "";
+    ck(`the upper side: base 2,000 (± 500) at 2,500 says LIMIT UP 2,500 (${JSON.stringify(up)}); a base with tenths, 587.3 (± 100), "${tenth}"`, !!up && up.lim === "up" && up.lim_price === 2500 && tenth === "X up 17% intraday · LIMIT UP 687.3", { up, tenth });
+    // none where the rule gives none, each by its own reason, and none off the limit or on the other side
+    const none: Array<[string, unknown]> = AL ? [
+      ["a low one tick above the limit (5,001)", AL.alertLimOf(row(), "5838.T", print({ price: 5001, low: 5001 }), -16.6, ctx)],
+      ["a US name (NVDA)", AL.alertLimOf(row({ symbol: "NVDA" }), "NVDA", print(), mv.pct, { ...ctx, members: new Set([...members, "NVDA"]) })],
+      ["a .T name outside the Nikkei 225 and TOPIX lists (1306.T)", AL.alertLimOf(row({ symbol: "1306.T" }), "1306.T", print(), mv.pct, ctx)],
+      ["Yahoo's previous close not the booked one (a split adjusted)", AL.alertLimOf(row(), "5838.T", print({ quotePrev: 3000 }), mv.pct, ctx)],
+      ["the session before's last trade at 14:52 JST", AL.alertLimOf(row({ q_time: "2026-11-17T05:52:00+00:00", prev_qt: null }), "5838.T", print(), mv.pct, ctx)],
+      ["a trade beyond the limit (a low of 4,990)", AL.alertLimOf(row(), "5838.T", print({ low: 4990 }), mv.pct, ctx)],
+      ["two limit closes before (a run)", AL.alertLimOf(row({ prev: 5000, lim_run: 1 }), "5838.T", print(), mv.pct, ctx)],
+      ["the month's second-to-last session (Fri 27 Nov)", AL.alertLimOf(row({ d: "2026-11-26", lim_d: "2026-11-25", q_time: "2026-11-26T06:30:00+00:00", prev_qt: "2026-11-25T06:30:00+00:00" }), "5838.T", print({ at: "2026-11-27T01:40:00.000Z" }), mv.pct, { ...ctx, now: new Date("2026-11-27T02:00:00Z") })],
+      ["no booked row", AL.alertLimOf(null, "5838.T", print(), mv.pct, ctx)],
+      ["at the lower limit on a rise's alert (the sides differ)", AL.alertLimOf(row(), "5838.T", print(), 8, ctx)],
+    ] : [];
+    ck(`no limit where the rule gives none or the extreme is not at it: ${none.map(([w]) => w).join("; ")} (${none.filter(([, v]) => v !== null).length} of ${none.length} gave one)`, none.length === 10 && none.every(([, v]) => v === null), none.filter(([, v]) => v !== null));
+    const kept = AL ? [AL.keptLim(null, { lim: "down", lim_price: 5000 }, 5000), AL.keptLim(null, { lim: "down", lim_price: 5000 }, 4900), AL.keptLim(null, undefined, 5000), AL.keptLim({ lim: "up", lim_price: 2500 }, { lim: "down", lim_price: 5000 }, 2500)] : [];
+    ck(`an alert keeps its limit for the session where the rule cannot be read again and its extreme is still the limit's price; an extreme beyond it (a broadened limit) drops it (${JSON.stringify(kept)})`, kept.length === 4 && kept[0]?.lim === "down" && kept[0]?.lim_price === 5000 && kept[1] === null && kept[2] === null && kept[3]?.lim === "up", kept);
+    // the push's side: one more offer per side, marked; none for an alert first offered at its limit (it said it then)
+    const a = { id: 7, at: "2026-11-18T00:25:00Z", symbol: "5838.T", name: "Rakuten Bank", kind: "stock", pct: -16.7, msg: said };
+    const re = PR.limReoffer && PR.pushedLimWith ? [PR.limReoffer({ ...a, lim: "down", pushedLim: null }), PR.limReoffer({ ...a, lim: "down", pushedLim: "down" }), PR.limReoffer({ ...a, lim: "up", pushedLim: "down" }), PR.limReoffer({ ...a, lim: null, pushedLim: null }), PR.limReoffer({ ...a, kind: "sigma", lim: "down", pushedLim: null }), PR.pushedLimWith("down", "up"), PR.pushedLimWith("down", "down"), PR.pushedLimWith(null, "down")] : [];
+    const note = alertNote({ ...a, lim: "down", limOffer: true } as AlertLite), plain = alertNote({ ...a, lim: "down" } as AlertLite);
+    ck(`a stock alert at a limit is offered once more per side, never again on that side, and never a σ move or an alert at no limit (${JSON.stringify(re)}); the offer's tag is its own (${note.tag}), so a phone keeps the first notification, and the alert's first offer keeps its own (${plain.tag})`, JSON.stringify(re) === JSON.stringify([true, false, true, false, false, "down,up", "down", "down"]) && note.tag === "alert-7-lim-down" && plain.tag === "alert-7" && note.title === "\u{1F534} Rakuten Bank down 17% intraday · LIMIT DOWN 5,000", { re, note, plain });
+
+    // The stand-in world: the scans (alerts.ts scanStockAlerts, scanIndexAlerts, scanQuoteAlerts) and the push
+    // (push.ts pushNewAlerts) of this tree, run as they run on the server, in a process of their own (Node with tsx, a
+    // file loaded first that stands in for Deno, the clock, Yahoo's one-minute bars, supabase-js with tables kept between
+    // steps, and the push's sender, which records each notification; no socket). Two devices, every kind but σ moves on
+    // one and stocks, indices and σ moves from 3σ on the other. Tue 17 Nov 15:50 ET: Micron falls 9.8%. Wed 18 Nov,
+    // Tokyo: at 09:26 JST Rakuten Bank (watched) has fallen through 7% and the Nikkei 225 3.4%; at 10:41 Rakuten Bank is at
+    // its lower limit, 5,000, since 10:30, and Mercari (TOPIX, from its quote) is first seen at its upper limit, 2,500;
+    // at 11:10 Rakuten Bank is off the limit, and the holiday rows cannot be read; at 13:10 it is at the limit again, since
+    // 13:05 (its last one-minute closes at each step are checked below: the world really leaves the limit and comes back).
+    // A USD/JPY σ move offered at 2.6σ has grown to 3.1σ. The same world on the server of main 6baee9d gave sha256
+    // 0b0bb94327c84aa8 of its notifications, the push's queries and the alerts' rows without the new columns (measured,
+    // C/L5/world, 1 Dec 2026): with the switch off this tree must give the same.
+    const MAIN_SHA = "0b0bb94327c84aa81f7dfb3a3e60f9a8ef5c8470dc6023ae19a7200f64104e18";
+    const AW_PRE = String.raw`// sim/logic.test.ts [BP]: the stand-in world of the stock alerts' scans and the push (alerts.ts, push.ts), loaded first
+const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
+const W = JSON.parse(fs.readFileSync(process.env.AW_WORLD, "utf8")), STUBS = process.env.AW_STUBS;
+// supabase-js is the stand-in database below, any other npm: package is empty, and push.ts's sender records the notes
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(STUBS + (spec.startsWith("npm:@supabase/supabase-js@") ? "/supabase.cjs" : "/empty.cjs")).href, format: "commonjs", shortCircuit: true }
+  : spec === "./webpush.ts" && /\/_shared\/push\.ts$/.test(ctx.parentURL || "") ? { url: url.pathToFileURL(STUBS + "/webpush.cjs").href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+const rec = [], said = [];
+let phase = "load", step = null;
+const refuse = (what) => function () { said.push(what); throw new Error("network denied in the stand-in world"); };
+net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls"); dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
+const RealDate = Date; let clock = RealDate.parse(W.steps[0].at);
+class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
+globalThis.Date = StandInDate;
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", VAPID_PUBLIC_KEY: "standin-public", VAPID_PRIVATE_KEY: "standin-private" })[k] } };
+// Yahoo: a step's one-minute bars for spark; nothing else is asked in a session
+globalThis.fetch = async (input) => {
+  const u = String(input); rec.push({ phase, fetch: u.replace(/crumb=[^&]*/, "crumb=…") });
+  if (u.includes("/v8/finance/spark")) { const syms = decodeURIComponent(new URL(u).searchParams.get("symbols")).split(","), out = {}; for (const s of syms) if (step.bars[s]) out[s] = step.bars[s]; return new Response(JSON.stringify(out), { status: 200 }); }
+  return new Response("{}", { status: 404 });
+};
+// the database: tables of rows, kept between steps; supabase-js's chain answered as PostgREST would for what it asks
+const T = JSON.parse(JSON.stringify(W.tables)); let nextId = 1 + Math.max(0, ...(T.alerts || []).map((r) => r.id));
+const val = (v) => (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v) ? RealDate.parse(v) : v);
+const run = (table, ops) => {
+  const f = (step.fail || []).find((x) => x.table === table && phase.startsWith(x.phase));
+  if (f) return { data: null, error: { message: f.message } };
+  const [verb, a, b] = ops[0]; let rows = T[table] || (T[table] = []);
+  const keep = [], filters = [];
+  for (const [op, k, v, w] of ops.slice(1)) {
+    if (op === "eq") filters.push((r) => r[k] === v);
+    else if (op === "in") filters.push((r) => v.includes(r[k]));
+    else if (op === "is") filters.push((r) => (r[k] ?? null) === v);
+    else if (op === "not" && v === "is") filters.push((r) => (r[k] ?? null) !== w);
+    else if (op === "gte") filters.push((r) => r[k] != null && val(r[k]) >= val(v));
+    else if (op === "lte") filters.push((r) => r[k] != null && val(r[k]) <= val(v));
+    else keep.push([op, k, v]);
+  }
+  const hit = rows.filter((r) => filters.every((g) => g(r)));
+  if (verb === "select") {
+    const cols = String(a || "*").split(","), miss = cols.find((c) => c !== "*" && W.missing?.[table]?.includes(c));
+    if (miss) return { data: null, error: { code: "42703", message: "column " + table + "." + miss + " does not exist" } };
+    let out = hit.slice();
+    for (const [op, k, o] of keep) if (op === "order") out.sort((x, y) => (val(x[k]) < val(y[k]) ? -1 : val(x[k]) > val(y[k]) ? 1 : 0) * (o && o.ascending === false ? -1 : 1));
+    for (const [op, k, v] of keep) if (op === "range") out = out.slice(k, v + 1); else if (op === "limit") out = out.slice(0, k);
+    const pick = (r) => (cols[0] === "*" ? { ...r } : Object.fromEntries(cols.map((c) => [c, r[c] ?? null])));
+    return keep.some((x) => x[0] === "maybeSingle") ? { data: out[0] ? pick(out[0]) : null, error: null } : { data: out.map(pick), error: null };
+  }
+  const lacks = (r) => Object.keys(r).find((c) => W.missing?.[table]?.includes(c));
+  if ((verb === "upsert" || verb === "insert" || verb === "update") && [].concat(a).some(lacks)) return { data: null, error: { code: "PGRST204", message: "Could not find the '" + [].concat(a).map(lacks).find(Boolean) + "' column of '" + table + "' in the schema cache" } };
+  if (verb === "upsert") {
+    const keys = String((b && b.onConflict) || "id").split(",");
+    for (const r of a) { const o = rows.find((x) => keys.every((k) => x[k] === r[k])); if (o) Object.assign(o, r); else rows.push({ id: nextId++, ...(table === "alerts" ? { at: new RealDate(clock).toISOString(), upd: new RealDate(clock).toISOString() } : {}), ...r }); }
+    return { data: null, error: null };
+  }
+  if (verb === "update") { for (const r of hit) Object.assign(r, a); return { data: null, error: null }; }
+  if (verb === "insert") { for (const r of [].concat(a)) rows.push({ ...r }); return { data: null, error: null }; }
+  if (verb === "delete") { T[table] = rows.filter((r) => !hit.includes(r)); return { data: null, error: null }; }
+  return { data: null, error: null };
+};
+const query = (table, first) => {
+  const ops = [first];
+  const p = new Proxy({}, { get: (_, k) => {
+    if (k === "then") return (ok, no) => { rec.push({ phase, db: table, ops: JSON.parse(JSON.stringify(ops)) }); return Promise.resolve(run(table, ops)).then(ok, no); };
+    if (typeof k === "symbol") return undefined;
+    return (...x) => { ops.push([k, ...x]); return p; };
+  } });
+  return p;
+};
+globalThis.__awDb = { from: (table) => new Proxy({}, { get: (_, verb) => (typeof verb === "symbol" ? undefined : (...x) => query(table, [verb, ...x])) }) };
+const notes = [];
+globalThis.__awSend = (sub, note) => { notes.push({ phase, sub: sub.id, ...note }); return { status: 201, gone: false }; };
+globalThis.__awStep = (s, ph) => { step = s; clock = RealDate.parse(s.at); phase = ph; };
+globalThis.__awPhase = (ph) => { phase = ph; };
+process.on("exit", (code) => { fs.writeFileSync(process.env.AW_SEEN, JSON.stringify({ rec, said, notes, alerts: T.alerts, tables: T, code })); });
+`;
+    const AW_PROGRAM = String.raw`// sim/logic.test.ts [BP]: the steps of the world, run on the scans and the push of the tree at AW_ROOT
+import { readFileSync } from "node:fs";
+const W = JSON.parse(readFileSync(process.env.AW_WORLD, "utf8")), root = process.env.AW_ROOT;
+const A = await import(root + "/supabase/functions/_shared/alerts.ts"), P = await import(root + "/supabase/functions/_shared/push.ts");
+for (const s of W.steps) {
+  if (s.scan) { globalThis.__awStep(s, "scan " + s.name); await A.scanStockAlerts(new Date(), {}, W.on); }
+  if (s.index) { globalThis.__awStep(s, "index " + s.name); await A.scanIndexAlerts(s.index, new Date()); }
+  if (s.quote) { globalThis.__awStep(s, "quote " + s.name); await A.scanQuoteAlerts("TOPIX", s.quote, new Date(), W.on); }
+  if (s.push) { globalThis.__awStep(s, "push " + s.name); await P.pushNewAlerts(new Date(), W.on); }
+}
+`;
+    const min = (iso: string, n: number) => new Date(Date.parse(iso) + n * 60e3).toISOString();
+    const T0 = Date.parse("2026-11-18T00:00:00Z");
+    // Rakuten Bank's one-minute closes from 09:00 JST: through 7% by 09:25, at 5,000 from 10:30 to 10:40, off it to the
+    // break and after it, at it again from 13:05 (the 13:10 step's bars run to 13:09: until A-L5-B1 the limit came back only
+    // at 13:10, after the world's last bar, and the world never came back)
+    const rk = (upto: string) => { const out: Array<{ t: number; v: number }> = []; for (let t = T0; t < Date.parse(upto); t += 60e3) { const m = (t - T0) / 60e3; if (m >= 150 && m < 210) continue; out.push({ t: t / 1000, v: m <= 25 ? Math.round(5950 - m * 15.2) : m < 90 ? Math.round(5570 - (m - 25) * 8.8) : m <= 100 ? 5000 : m < 150 ? 5080 : m < 245 ? 5040 : 5000 }); } return { timestamp: out.map((x) => x.t), close: out.map((x) => x.v), previousClose: 6000, chartPreviousClose: 6000, dataGranularity: 60 }; };
+    const flat = (upto: string, v: number, prev: number) => { const out: number[] = []; for (let t = T0; t < Date.parse(upto); t += 60e3) out.push(t / 1000); return { timestamp: out, close: out.map(() => v), previousClose: prev, chartPreviousClose: prev, dataGranularity: 60 }; };
+    const muFrom = Date.parse("2026-11-17T20:30:00Z") / 1000, mu = (() => { const out: number[] = []; for (let t = Date.parse("2026-11-17T14:30:00Z"); t < Date.parse("2026-11-17T20:50:00Z"); t += 60e3) out.push(t / 1000); return { timestamp: out, close: out.map((t) => (t < muFrom ? 870 : Math.round((870 - ((t - muFrom) / 60) * 3.95) * 100) / 100)), previousClose: 881.6, chartPreviousClose: 881.6, dataGranularity: 60 }; })();
+    const mq = (at: string) => ({ symbol: "4385.T", name: "Mercari", q: { symbol: "4385.T", price: 2500, marketCap: 1e12, volume: 1e6, prevClose: 2000, time: Date.parse(min(at, -20)) / 1000, high: 2500, low: 2050, open: 2050 } });
+    const N225 = (at: string) => [{ cls: "Equities", pct: { d1: -3.4 }, lastAt: min(at, -1), market: "TSE", symbol: "^N225", name: "Nikkei 225", last: 48000, live: true }];
+    const worldOf = (on: boolean, oldDb: boolean) => ({
+      on, missing: oldDb ? { alerts: ["lim", "lim_price", "pushed_lim"], constituent_stats: [...lr.LIMIT_COLS] } : {},
+      tables: {
+        constituents: [{ idx: "NK225", symbol: "7203.T", name: "TOYOTA MOTOR", name_en: "Toyota Motor" }, { idx: "SP500", symbol: "MU", name: "Micron Technology", name_en: null }, { idx: "TOPIX", symbol: "5838.T", name: "楽天銀行", name_en: "Rakuten Bank" }, { idx: "TOPIX", symbol: "4385.T", name: "メルカリ", name_en: "Mercari" }],
+        watchlists: [{ user_id: "u1", symbol: "5838.T", name: "Rakuten Bank" }, { user_id: "u2", symbol: "5838.T", name: "Rakuten Bank" }],
+        constituent_stats: [
+          { idx: "TOPIX", symbol: "5838.T", mcap: 9e11, d: "2026-11-17", close: 6000, prev: 5950, q_price: 6000, q_prev: 5950, q_time: "2026-11-17T06:30:00+00:00", volume: 3e6, q_high: 6020, q_low: 5900, prev_vol: 2.5e6, prev2_vol: 2e6, prev_qt: "2026-11-16T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16" },
+          { idx: "TOPIX", symbol: "4385.T", mcap: 1e12, d: "2026-11-17", close: 2000, prev: 1990, q_price: 2500, q_prev: 2000, q_time: "2026-11-18T01:20:00+00:00", volume: 1e6, q_high: 2500, q_low: 2050, prev_vol: 8e5, prev2_vol: 7e5, prev_qt: "2026-11-17T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16" },
+          { idx: "NK225", symbol: "7203.T", mcap: 4e13, d: "2026-11-17", close: 3000, prev: 2990, q_price: 3030, q_prev: 3000, q_time: "2026-11-18T00:20:00+00:00", volume: 1e7, prev_vol: 9e6, prev2_vol: 8e6, prev_qt: "2026-11-17T06:30:00+00:00", lim_run: 0, lim_d: "2026-11-16" },
+          { idx: "SP500", symbol: "MU", mcap: 9e11, d: "2026-11-16", close: 881.6, prev: 870 },
+        ],
+        sessions_cal: [{ market: "TSE", d: "2026-11-23" }, { market: "TSE", d: "2026-12-31" }],
+        quotes_latest: [{ symbol: "USDJPY=X", price: 155 }],
+        push_subs: [{ id: 1, user_id: "u1", endpoint: "https://fcm.googleapis.com/fcm/send/one", p256dh: "k1", auth: "a1", scope: "all", fails: 0, kinds: null, sigma_line: 2.5 }, { id: 2, user_id: "u2", endpoint: "https://web.push.apple.com/two", p256dh: "k2", auth: "a2", scope: "all", fails: 0, kinds: ["stock", "index", "sigma"], sigma_line: 3 }],
+        alerts: [{ id: 1, at: "2026-11-18T00:05:00Z", upd: "2026-11-18T00:20:00Z", d: "2026-11-18", symbol: "USDJPY=X", name: "USD/JPY", kind: "sigma", pct: 1.6, price: 158.4, market: "FX", msg: "USD/JPY +1.6% · 3.1σ · 158.400", url: null, sigma: 3.1, note: "σ of 63 daily changes to the last close · Yahoo Finance", pushed_at: "2026-11-18T00:06:00Z", pushed_sigma: 2.6 }],
+        job_runs: [],
+      },
+      steps: [
+        { name: "US 15:50 ET", at: "2026-11-17T20:50:00Z", scan: true, push: true, bars: { MU: mu } },
+        { name: "09:26 JST", at: "2026-11-18T00:26:00Z", scan: true, index: N225("2026-11-18T00:26:00Z"), push: true, bars: { "5838.T": rk("2026-11-18T00:26:00Z"), "7203.T": flat("2026-11-18T00:26:00Z", 3030, 3000) } },
+        { name: "10:41 JST", at: "2026-11-18T01:41:00Z", scan: true, quote: [mq("2026-11-18T01:41:00Z")], push: true, bars: { "5838.T": rk("2026-11-18T01:41:00Z"), "7203.T": flat("2026-11-18T01:41:00Z", 3030, 3000) } },
+        { name: "11:10 JST", at: "2026-11-18T02:10:00Z", scan: true, quote: [mq("2026-11-18T01:41:00Z")], push: true, fail: [{ phase: "scan", table: "sessions_cal", message: "the holiday rows could not be read" }], bars: { "5838.T": rk("2026-11-18T02:10:00Z"), "7203.T": flat("2026-11-18T02:10:00Z", 3030, 3000) } },
+        { name: "13:10 JST", at: "2026-11-18T04:10:00Z", scan: true, push: true, bars: { "5838.T": rk("2026-11-18T04:10:00Z"), "7203.T": flat("2026-11-18T04:10:00Z", 3030, 3000) } },
+      ],
+    });
+    // the world's own input leaves the limit and comes back (A-L5-B1): Rakuten Bank's last one-minute close at each Tokyo
+    // step, and whether that step's bars hold a run at 5,000 that ends before its last bar and one that reaches it
+    const steps = worldOf(true, false).steps.filter((x) => x.bars?.["5838.T"]).map((x) => { const c = (x.bars as Record<string, { close: number[] }>)["5838.T"].close; return { name: x.name, last: c[c.length - 1], at: c.filter((v) => v === 5000).length }; });
+    const lastAt = Object.fromEntries(steps.map((x) => [x.name, x.last]));
+    ck(`the stand-in world leaves the limit and comes back: Rakuten Bank's last one-minute close is ${steps.map((x) => `${x.last.toLocaleString("en-US")} at ${x.name}`).join(", ")} (the limit 5,000)`, lastAt["10:41 JST"] === 5000 && lastAt["11:10 JST"] !== 5000 && lastAt["13:10 JST"] === 5000 && (steps.find((x) => x.name === "13:10 JST")?.at ?? 0) > (steps.find((x) => x.name === "11:10 JST")?.at ?? 0), steps);
+    type Note = { phase: string; sub: number; title: string; body: string; hash: string; tag: string };
+    type ARow = Record<string, unknown> & { id: number; symbol: string; msg: string };
+    type Seen = { status: number | null; err: string; rec: Array<{ phase: string }>; said: string[]; notes: Note[]; alerts: ARow[]; tables: Record<string, unknown[]> };
+    const root = fileURLToPath(new URL("../", import.meta.url)), jobsDir = fileURLToPath(new URL("../jobs/", import.meta.url)), tmpW = mkdtempSync(joinPath(tmpdir(), "orrery-alerts-"));
+    const runWorld = (name: string, on: boolean, oldDb = false, world: ReturnType<typeof worldOf> = worldOf(on, oldDb)): Seen => {
+      const dir = joinPath(tmpW, name); mkdirSync(dir);
+      writeFileSync(joinPath(dir, "world.json"), JSON.stringify(world));
+      const r = spawnSync(process.execPath, ["--require", joinPath(tmpW, "pre.cjs"), "--import", "tsx", joinPath(tmpW, "program.mjs")], { cwd: jobsDir, encoding: "utf8", timeout: 120e3, env: { ...process.env, AW_WORLD: joinPath(dir, "world.json"), AW_STUBS: tmpW, AW_SEEN: joinPath(dir, "seen.json"), AW_ROOT: root.replace(/\/$/, "") } });
+      try { return { status: r.status, err: (r.stderr || "").slice(0, 1200), ...(JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string) as { rec: Seen["rec"]; said: string[]; notes: Note[]; alerts: ARow[]; tables: Record<string, unknown[]> }) }; }
+      catch { return { status: r.status, err: (r.stderr || "").slice(0, 1200), rec: [], said: [], notes: [], alerts: [], tables: {} }; }
+    };
+    let offW: Seen, onW: Seen, oldW: Seen, preW: Seen, depW: Seen, lateW: Seen;
+    // L5m-E1's two worlds (checked below): (1) the server deployed in a Tokyo session, main's server to 10:41 JST and this
+    // one from 13:10; (2) the holiday rows unreadable at 10:41, the first print at the limit, instead of at 11:10
+    const base = worldOf(false, false), toDeploy = { ...worldOf(false, true), steps: base.steps.filter((x) => x.name !== "11:10 JST" && x.name !== "13:10 JST") };
+    const late = { ...base, steps: base.steps.map((x) => { const o: Record<string, unknown> = { ...x }; delete o.fail; return x.name === "10:41 JST" ? { ...o, fail: [{ phase: "scan", table: "sessions_cal", message: "the holiday rows could not be read" }] } : o; }) } as typeof base;
+    try {
+      writeFileSync(joinPath(tmpW, "pre.cjs"), AW_PRE); writeFileSync(joinPath(tmpW, "program.mjs"), AW_PROGRAM);
+      writeFileSync(joinPath(tmpW, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__awDb };\n"); writeFileSync(joinPath(tmpW, "empty.cjs"), "module.exports = {};\n");
+      writeFileSync(joinPath(tmpW, "webpush.cjs"), "module.exports = { sendPush: async (sub, note) => globalThis.__awSend(sub, note), pushEndpointOk: () => true };\n");
+      offW = runWorld("off", false); onW = runWorld("on", true); oldW = runWorld("old-db", true, true);
+      preW = runWorld("to-10-41", false, true, toDeploy);
+      depW = runWorld("deployed-13-10", false, false, { ...base, tables: preW.tables as typeof base.tables, steps: base.steps.filter((x) => x.name === "13:10 JST") });
+      lateW = runWorld("holidays-10-41", false, false, late);
+    } finally { rmSync(tmpW, { recursive: true, force: true }); }
+    const strip = (rows: ARow[]) => rows.map((x) => { const o: Record<string, unknown> = { ...x }; delete o.lim; delete o.lim_price; delete o.pushed_lim; return o; });
+    const visible = (w: Seen) => JSON.stringify({ notes: w.notes, pushQ: w.rec.filter((x) => x.phase.startsWith("push")), rows: strip(w.alerts) });
+    const sha = (w: Seen) => createHash("sha256").update(visible(w)).digest("hex");
+    const ran = [offW, onW, oldW].every((w) => w.status === 0 && w.said.every((x) => x === "connect") && w.notes.length > 0);
+    ck(`the world ran three ways (switch off; on; on, on a database without the new columns), each to its end with no network (${[offW, onW, oldW].map((w) => `${w.status}: ${w.rec.length} requests and queries, ${w.notes.length} notifications`).join("; ")})`, ran, [offW, onW, oldW].map((w) => ({ status: w.status, err: w.err, said: w.said })));
+    ck(`switch off = the live site: the notifications, the push's queries and the alerts' rows (without the new columns) are those of the server of main 6baee9d in the same world, byte for byte (sha256 ${sha(offW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}; ${offW.notes.length} notifications, ${offW.rec.filter((x) => x.phase.startsWith("push")).length} push queries)`, sha(offW) === MAIN_SHA, { notes: offW.notes.map((n) => [n.phase, n.sub, n.title, n.tag]) });
+    const line = (w: Seen) => w.notes.map((n) => [n.phase.replace(/^push /, ""), n.sub, n.title, n.tag].join(" | "));
+    const extra = line(onW).filter((l) => !line(offW).includes(l)), lost = line(offW).filter((l) => !line(onW).includes(l));
+    const WANT_EXTRA = ["10:41 JST | 1 | \u{1F534} Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | alert-3-lim-down", "10:41 JST | 1 | \u{1F7E2} Mercari up 25% intraday · LIMIT UP 2,500 | alert-5", "10:41 JST | 2 | \u{1F534} Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | alert-3-lim-down", "10:41 JST | 2 | \u{1F7E2} Mercari up 25% intraday · LIMIT UP 2,500 | alert-5"];
+    const WANT_LOST = ["10:41 JST | 1 | \u{1F7E2} Mercari up 25% intraday | alert-5", "10:41 JST | 2 | \u{1F7E2} Mercari up 25% intraday | alert-5"];
+    const rakuten = (w: Seen) => w.notes.filter((n) => n.title.includes("Rakuten Bank")).map((n) => `${n.phase.replace(/^push /, "")} ${n.sub} ${n.tag}`);
+    ck(`switch on: exactly one notification more on each device, at the first print at the limit (10:41 JST, Rakuten Bank, tag alert-3-lim-down), none when it leaves the limit (11:10) and comes back (13:10); Mercari, first seen at its limit, is offered once, saying it (${extra.length} more, ${lost.length} reworded: ${[...extra.sort(), "|", ...lost.sort()].join("; ")}; Rakuten Bank: ${rakuten(onW).join(", ")})`,
+      JSON.stringify(extra.sort()) === JSON.stringify(WANT_EXTRA) && JSON.stringify(lost.sort()) === JSON.stringify(WANT_LOST) && JSON.stringify(rakuten(onW)) === JSON.stringify(["09:26 JST 1 alert-3", "09:26 JST 2 alert-3", "10:41 JST 1 alert-3-lim-down", "10:41 JST 2 alert-3-lim-down"]) && !onW.notes.some((n) => /11:10|13:10/.test(n.phase)), { extra, lost, rakuten: rakuten(onW) });
+    const rowOf = (w: Seen, s: string) => w.alerts.find((x) => x.symbol === s);
+    const same = ["USDJPY=X", "^N225", "MU"].filter((s) => JSON.stringify(rowOf(offW, s)) === JSON.stringify(rowOf(onW, s)) && JSON.stringify(rowOf(onW, s)) === JSON.stringify(strip([rowOf(oldW, s) as ARow])[0]) && !("lim" in (rowOf(onW, s) ?? {})));
+    const notesOf = (w: Seen, re: RegExp) => JSON.stringify(w.notes.filter((n) => re.test(n.title)));
+    ck(`no σ, index or US alert changes: the USD/JPY σ move, the Nikkei 225's alert and Micron's are the same rows on and off and on the database of before, with no limit (${same.join(", ")}), and their notifications the same (${["σ", "N225", "MU"].map((k, i) => `${k} ${notesOf(onW, [/USD\/JPY/, /Nikkei/, /Micron/][i]) === notesOf(offW, [/USD\/JPY/, /Nikkei/, /Micron/][i]) ? "same" : "differs"}`).join(", ")})`, same.length === 3 && [/USD\/JPY/, /Nikkei/, /Micron/].every((re) => notesOf(onW, re) === notesOf(offW, re) && notesOf(onW, re) !== "[]"), { same });
+    const rk3 = (w: Seen) => { const x = rowOf(w, "5838.T"); return x ? `${x.msg} | ${x.lim ?? "-"} ${x.lim_price ?? "-"} | ${x.pushed_lim ?? "-"}` : "none"; };
+    ck(`the alert keeps its limit through 11:10, when the holiday rows could not be read, and after: off "${rk3(offW)}", on "${rk3(onW)}"; Mercari's on "${(() => { const x = rowOf(onW, "4385.T"); return x ? `${x.msg} | ${x.lim} ${x.lim_price} | ${x.pushed_lim}` : "none"; })()}"`, rk3(offW) === "Rakuten Bank down 17% intraday | down 5000 | -" && rk3(onW) === "Rakuten Bank down 17% intraday · LIMIT DOWN 5,000 | down 5000 | down" && rowOf(onW, "4385.T")?.pushed_lim === "up" && rowOf(onW, "4385.T")?.lim === "up");
+    ck(`on a database without the new columns, with the switch on, the server writes and notifies as the server of before: its notifications and its alerts' words are main's (${oldW.notes.length} notifications; ${oldW.alerts.filter((x) => "lim" in x).length} rows with a limit)`, JSON.stringify(oldW.notes) === JSON.stringify(offW.notes) && JSON.stringify(strip(oldW.alerts)) === JSON.stringify(strip(offW.alerts)) && !oldW.alerts.some((x) => "lim" in x));
+    // L5m-E1 (the merge check of 1 Dec 2026): with the switch off, a limit found while the alert's figure and words stood
+    // rewrote its row with upd = now, where main's server leaves it, and the alert line took its "fresh" tint for 15
+    // minutes (Alerts.tsx: upd under 15 minutes old) for every user where live draws it plain. Two worlds where that
+    // really happens, each held to main's server, byte for byte, upd included; the limit is still kept for the preview's chip.
+    // (1) The server deployed in a Tokyo session: main's server runs the world to 10:41 JST (Rakuten Bank's alert at its
+    // limit, 5,000, upd 01:41Z, no limit kept), this server from 13:10. The rows main leaves at 10:41 are made here by this
+    // server on a database without the new columns, where it reads and writes as a server from before: that part is held
+    // to main df30888's sha of it, and the 13:10 step to main's from those rows (both measured, C/L5fix, 1 Dec 2026).
+    // (2) The holiday rows cannot be read at 10:41, the first print at the limit, instead of at 11:10: the limit is first
+    // found at 11:10, with the figure and the words unchanged. Main's scans read no holiday row, so its sha is MAIN_SHA
+    // (measured again on main df30888's server in that world: the same).
+    const MAIN_TO_1041 = "722459a289f89e77a6937758f83533a7aad9bd49ef6b3234d8d85670b6bb4412", MAIN_DEPLOYED = "e09b98459c5490b3d99db68b547834307079f49e685a3ec3017598ffce10ddef";
+    const rkRow = (w: Seen) => { const x = rowOf(w, "5838.T"); return x ? `upd ${x.upd}, ${x.lim ?? "-"} ${x.lim_price ?? "-"}` : "none"; };
+    const ranE1 = [preW, depW, lateW].every((w) => w.status === 0 && w.said.every((x) => x === "connect") && w.alerts.length > 0);
+    ck(`L5m-E1 (1): the server deployed in a Tokyo session, switch off: main's server's rows to 10:41 JST (sha ${sha(preW).slice(0, 16)}, main df30888's ${MAIN_TO_1041.slice(0, 16)}), then this server at 13:10 writes and notifies as main's (sha ${sha(depW).slice(0, 16)}, main's ${MAIN_DEPLOYED.slice(0, 16)}; ${depW.notes.length} notifications): Rakuten Bank's alert keeps main's upd, ${rkRow(depW)} (main's upd 2026-11-18T01:41:00.000Z), its limit kept for the preview's chip`,
+      ranE1 && sha(preW) === MAIN_TO_1041 && sha(depW) === MAIN_DEPLOYED && rowOf(depW, "5838.T")?.upd === "2026-11-18T01:41:00.000Z" && rowOf(depW, "5838.T")?.lim === "down" && rowOf(depW, "5838.T")?.lim_price === 5000,
+      [preW, depW].map((w) => ({ status: w.status, err: w.err, rk: rowOf(w, "5838.T") })));
+    ck(`L5m-E1 (2): the holiday rows unreadable at 10:41 JST, the first print at the limit, switch off: the notifications, the push's queries and the rows are main's, byte for byte (sha ${sha(lateW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}; ${lateW.notes.length} notifications): Rakuten Bank's alert ${rkRow(lateW)}, the limit found at 11:10 kept without a new upd (main's 2026-11-18T01:41:00.000Z)`,
+      ranE1 && sha(lateW) === MAIN_SHA && rowOf(lateW, "5838.T")?.upd === "2026-11-18T01:41:00.000Z" && rowOf(lateW, "5838.T")?.lim === "down" && rowOf(lateW, "5838.T")?.lim_price === 5000,
+      { status: lateW.status, err: lateW.err, rk: rowOf(lateW, "5838.T") });
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
