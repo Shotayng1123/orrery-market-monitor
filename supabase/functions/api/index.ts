@@ -8,7 +8,7 @@ import { corsHeaders, json, timingSafeEqual } from "../_shared/http.ts";
 import { computeTable } from "../_shared/table.ts";
 import { CURVE_LABELS } from "../_shared/curves.ts";
 import { historyDays, homeIndex, limitFactsFor, quoteFor, RANGES, relativeLine, statementsFor, tseHolidays, yahooSeries } from "../_shared/assets.ts";
-import { closePrint, LIMIT_COLS, LIMIT_LISTS, limOf, pagePrint, quotePrint, rowLimitState, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
+import { closePrint, LIMIT_COLS, LIMIT_LISTS, limOf, pagePrint, quotePrint, rowLimitState, ticketPrint, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
 import { fetchText } from "../_shared/http.ts";
 import { CCY, loadUniverse } from "../_shared/newsalerts.ts";
 import { quotes } from "../_shared/yahoo.ts";
@@ -25,7 +25,7 @@ import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
-import type { TicketQuote } from "../_shared/pf/size.ts";
+import type { PrintLim, TicketQuote } from "../_shared/pf/size.ts";
 
 
 Deno.serve(async (req) => {
@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     if (isPfAction(action)) {
       const open = paperOpen(PAPER_ON_SERVER, previewList(Deno.env.get("PF_PREVIEW_EMAILS")), account.email);
       const body = open && req.method === "POST" ? ((await req.json().catch(() => ({}))) as Record<string, unknown>) : {};
-      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars, sessions: paperSessions }, action, account.email, req.method, q, body);
+      const r = await pfRoute({ on: open, store: sqlStore((fn, args) => db.rpc(fn, args)), now: () => new Date(), facts: paperFacts, quotes: ticketQuotes, bars: paperBars, sessions: paperSessions, limit: ticketLimit }, action, account.email, req.method, q, body);
       return json(req, r.body, r.status);
     }
     switch (action) {
@@ -208,8 +208,19 @@ async function ticketQuotes(symbols: string[]): Promise<Record<string, TicketQuo
   const got = await quotes(symbols);
   return Object.fromEntries(symbols.map((s) => {
     const r = got[s];
-    return [s, r ? { symbol: s, name: r.name, price: r.price, at: r.time != null ? new Date(r.time * 1000).toISOString() : null, currency: r.currency, exchange: r.exchange, quoteType: r.quoteType, source: "Yahoo Finance, unofficial" } : null];
+    return [s, r ? { symbol: s, name: r.name, price: r.price, at: r.time != null ? new Date(r.time * 1000).toISOString() : null, currency: r.currency, exchange: r.exchange, quoteType: r.quoteType, source: "Yahoo Finance, unofficial", high: r.high, low: r.low, prevClose: r.prevClose } : null];
   }));
+}
+/** The ticket's print at its daily limit (L-6): the stock page's rule (the asset route's, below) for the ticket's own
+ *  quote, on the row the lists read and the TSE's holidays; a name not placed in the Nikkei 225 or TOPIX, a database
+ *  from before the chip's columns, or a read that fails gives none, and the ticket then shows the print as before. */
+async function ticketLimit(symbol: string, q: TicketQuote): Promise<PrintLim | null> {
+  try {
+    const [lf, { data: con }] = await Promise.all([limitFactsFor(symbol), db.from("constituents").select("idx").eq("symbol", symbol).limit(5)]);
+    if (!lf) return null;
+    const placed = new Set((con ?? []).some((c: { idx: string }) => LIMIT_LISTS.includes(c.idx)) ? [symbol] : []);
+    return limOf(rowLimitState(lf.stat, symbol, ticketPrint(q), { members: placed, holidays: lf.holidays, now: new Date() }));
+  } catch { return null; }
 }
 
 // ---------- sign-in ----------
