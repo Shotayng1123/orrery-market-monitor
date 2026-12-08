@@ -72,7 +72,7 @@ import * as pfView from "../supabase/functions/_shared/pf/view.ts";
 import * as pfWords from "../supabase/functions/_shared/pf/words.ts";
 import * as pfMoney from "../supabase/functions/_shared/pf/money.ts";
 import { parseAmount as pfAmount, fmtFull as pfFull, fmtShort as pfShort } from "../supabase/functions/_shared/pf/money.ts";
-import { PF_ACTIONS, pfRoute, type PfDeps } from "../supabase/functions/_shared/pf/route.ts";
+import { LIMIT_WAIT_MS, PF_ACTIONS, pfRoute, type PfDeps } from "../supabase/functions/_shared/pf/route.ts";
 import { emptyState as pfEmpty, memStore as pfMem, type MemState as PfMemState } from "../supabase/functions/_shared/pf/memstore.ts";
 import { inPreview, PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../supabase/functions/_shared/pf/switch.ts";
 import * as pfSize from "../supabase/functions/_shared/pf/size.ts";
@@ -7503,6 +7503,12 @@ for (const s of W.steps) {
     const tOff = LR.ticketPrint ? lr.limOf(lr.rowLimitState(FRI6, "7203.T", LR.ticketPrint({ ...tq, price: 4_150 }), ctx6)) : "absent", tNoTime = LR.ticketPrint ? LR.ticketPrint({ ...tq, at: null }) : null;
     ck(`the ticket's print by the stock page's rule: 7203.T's quote of 4,156 at 10:12 JST on Friday's close of 3,456 is LIMIT UP on the ticket (${JSON.stringify(tLim)}) as on the stock page (${JSON.stringify(pLim)}); 4,150 is none (${JSON.stringify(tOff)}); a quote with no time has no time (${JSON.stringify(tNoTime)})`,
       !!tLim && JSON.stringify(tLim) === JSON.stringify(pLim) && tLim.side === "up" && tLim.price === 4_156 && tLim.base === 3_456 && tLim.width === 700 && tOff === null && !!tNoTime && tNoTime.at === null, { tLim, pLim, tOff });
+    // the quote's day high and low and Yahoo's previous close go into the ticket's print as into the stock page's (the L-6
+    // check's plant M7: a ticketPrint that dropped them drew a chip and A's line where the stock page shows none)
+    const both = (q: typeof tq) => ({ t: LR.ticketPrint ? lr.limOf(lr.rowLimitState(FRI6, "7203.T", LR.ticketPrint(q), ctx6)) : "absent", p: lr.limOf(lr.rowLimitState(FRI6, "7203.T", lr.pagePrint({ ...q, time: Date.parse(q.at) / 1000 }), ctx6)) });
+    const hi6 = both({ ...tq, high: 4_200 }), lo6 = both({ ...tq, low: 2_700 }), split6 = both({ ...tq, prevClose: 3_400 });
+    ck(`a day high of 4,200 or a low of 2,700, beyond the limits worked out (2,756–4,156), or Yahoo's previous close 3,400 that is not the booked 3,456: no limit on the ticket's print, as on the stock page's (${JSON.stringify([hi6, lo6, split6])})`,
+      [hi6, lo6, split6].every((x) => x.t === null && x.p === null), { hi6, lo6, split6 });
 
     // the route: `lim` on the ticket's print from the server's rule (deps.limit), asked once for a Tokyo print and never for
     // a US name, a name with no print or an order sent; the answer otherwise the one of before, the size the print's
@@ -7523,6 +7529,12 @@ for (const s of W.steps) {
     ck(`pf_ticket for 7203.T at its limit: the print carries lim, the server's rule's for that print (${JSON.stringify(ruled.body.print?.lim)}), asked once with the symbol and the quote read (${limAsked.length}: ${limAsked.map((x) => x.s).join(",")}); the rest of the answer, the size included (${JSON.stringify(ruled.body.sized)}), is the answer without the rule's`,
       ruled.status === 200 && JSON.stringify(ruled.body.print?.lim) === JSON.stringify(LIM6) && limAsked.length === 1 && limAsked[0].s === "7203.T" && (limAsked[0].q as pfSize.TicketQuote)?.price === 4_156 && strip(ruled.body) === strip(plain.body) && JSON.stringify(ruled.body.sized) === JSON.stringify(plain.body.sized) && (plain.body.sized as { qty?: number } | null)?.qty === 1_000, { ruled: ruled.body.print, plain: plain.body.print, limAsked: limAsked.length });
     ck(`a server without the rule, or whose read of it fails, answers as before: no lim on the print (${plain.body.print ? "lim" in plain.body.print : "no print"}, ${failed.body.print ? "lim" in failed.body.print : "no print"}), the same answer`, plain.status === 200 && failed.status === 200 && !!plain.body.print && !("lim" in plain.body.print) && !!failed.body.print && !("lim" in failed.body.print) && JSON.stringify(failed.body) === JSON.stringify(plain.body), { failed: failed.body.print });
+    // a rule slower than LIMIT_WAIT_MS (2 s): the ticket is answered at 2 s without lim, the size the same (the L-6 check's
+    // plant M8: a bound widened 30 times passed); the rule answers at 2.6 s, so a wider bound gives lim and a later answer
+    const slow6 = { ...base6, limit: () => new Promise<lr.Lim>((res) => setTimeout(() => res(LIM6), 2_600)) } as PfDeps, t06 = Date.now();
+    const slowed = await call6(slow6, "pf_ticket", undefined, ask), took6 = Date.now() - t06;
+    ck(`a rule that answers in 2.6 s: the ticket is answered in ${(took6 / 1000).toFixed(2)} s (LIMIT_WAIT_MS ${LIMIT_WAIT_MS} ms) without lim on its print (lim there: ${slowed.body.print ? "lim" in slowed.body.print : "no print"}) and the same size (${JSON.stringify(slowed.body.sized)})`,
+      LIMIT_WAIT_MS === 2_000 && took6 >= 1_900 && took6 < 2_400 && slowed.status === 200 && !!slowed.body.print && !("lim" in slowed.body.print) && strip(slowed.body) === strip(plain.body), { took6, print: slowed.body.print });
     const before6 = limAsked.length;
     const us6 = await call6(withRule, "pf_ticket", undefined, { id: id6, s: "NVDA" }), noPx = await call6(withRule, "pf_ticket", undefined, { id: id6, s: "6758.T" });
     const sent = await call6(withRule, "pf_order", { id: id6, requestId: "request-l6-02", symbol: "7203.T", side: "buy", by: "shares", value: 100 });
