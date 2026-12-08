@@ -8189,6 +8189,34 @@ for (const s of W.steps) {
       seen.every((x) => x.req && x.made >= 1 && x.given === x.made && x.pages === 0), seen);
   }
 
+  console.log("\n[CI6] a browser check reads a new book's status (#pf-made) only once its words are there, or at set times (CI-6, 8 Dec 2026: pull request #96's test-3)");
+  {
+    // web/src/components/pf/Book.tsx draws the Overview's status empty and sets its words a frame later (so that a screen
+    // reader hears them arrive). portfolio-accounts.cjs read it right after the Overview appeared: both tries of GitHub's
+    // run 48145020061 read "", and an init script that runs every frame's callbacks 200 ms late gives that very record
+    // here. So each read of the status that follows a wait for #pf-overview, in the same context, first waits for its
+    // words (a wait of its own, bounded by 3 s at most, well inside the six seconds the book is new for, whose end leaves
+    // an empty status to fail the check), or reads at set times after the Overview appeared (pf-verdicts-forms.cjs's [4],
+    // which times the six seconds)
+    const dir = new URL("../web/e2e/", import.meta.url);
+    const WAIT = /await p\.waitForFunction\(\(\) => !!document\.querySelector\('#pf-made\[role="status"\]'\)\?\.textContent, null, \{ timeout: (\d+) \}\)/;
+    const reads = (listDir(dir) as string[]).filter((f) => f.endsWith(".cjs")).sort().flatMap((f) => {
+      const s = readText(new URL(f, dir), "utf8"), out: Array<{ at: string; waits: number | null; timed: boolean }> = [];
+      for (const m of s.matchAll(/document\.querySelector\(('#pf-made[^']*'|"#pf-made[^"]*")\)/g)) {
+        const before = s.slice(0, m.index);
+        if (/waitForFunction\(\(\) => !!$/.test(before)) continue;   // the wait itself
+        const w = before.lastIndexOf('waitForSelector("#pf-overview"'), between = w < 0 ? "" : before.slice(w);
+        if (w < 0 || /\.close\(\)/.test(between)) continue;   // not after an Overview appeared in this context
+        const wait = WAIT.exec(between);
+        out.push({ at: `${f}:${before.split("\n").length}`, waits: wait ? Number(wait[1]) : null, timed: /await p\.waitForTimeout\(/.test(between) });
+      }
+      return out;
+    });
+    const WANT = ["pf-verdicts-forms.cjs", "phone-portfolio.cjs", "portfolio-accounts.cjs", "portfolio.cjs"];
+    ck(`every read of #pf-made after a wait for #pf-overview waits for its words first (3 s at most), or reads at set times (${reads.map((r) => `${r.at} ${r.waits != null ? `waits ${r.waits} ms` : r.timed ? "timed" : "reads at once"}`).join(", ")})`,
+      WANT.every((f) => reads.some((r) => r.at.startsWith(`${f}:`))) && reads.every((r) => (r.waits != null && r.waits > 0 && r.waits <= 3000) || (r.waits == null && r.timed)), reads);
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {
