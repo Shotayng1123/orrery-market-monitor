@@ -6209,7 +6209,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       && /create policy pf_own on pf_session_facts for all to monitor_account using \(account = current_setting\('monitor\.account', true\)\) with check \(account = current_setting\('monitor\.account', true\)\);/.test(sql) && /alter function %s owner to monitor_account/.test(sql) && /revoke create on schema public from monitor_account;/.test(sql) && !/exception when others/.test(sql));
   }
 
-  console.log("\n[BC] P-2.5 F2, one figure a session (30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, and A6): fixed at the first read made in the session that holds its own daily bar, stored and never worked again; provisional before, kept marked with an order; every look the same outside read whether a figure is stored or not; the read's bars for every name, the stored bars in no average; A7's now check");
+  console.log("\n[BC] P-2.5 F2, one figure a session (30 Nov 2026; PM A's A1, points 1 to 3, 5 and 7, and A6): fixed at the first read made in the session that holds its own daily bar, stored and never worked again; provisional before, kept marked with an order; every look the same outside read whether a figure is stored or not; the read's bars for every name, the stored bars in no average (A7's now check: [BQ])");
   {
     type Bar = { d: string; v: number | null; at?: string | null };
     type Row = { kind: string; figures: Record<string, unknown>; at: string; source: string };
@@ -6315,11 +6315,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       ck(`the stand-in store: a second put of the account leaves its first and hands it back (${p2?.figures?.shares}); a name that is no symbol, or no account, is refused (${bad}, ${noOne}); another account reads none of it (${yNone.length}) and keeps its own (${yOwn?.figures?.shares}), the first account's standing (${xStill[0]?.figures?.shares})`,
         !!p1 && JSON.stringify(p1) === JSON.stringify(p2) && p1?.figures.shares === 1 && bad === "refused" && noOne === "refused" && yNone.length === 0 && yOwn?.figures.shares === 3 && xStill.length === 1 && xStill[0].figures.shares === 1);
     }
-    // A7's "now" check: in session, a name that traded on each of its last 60 sessions with none missing: KEY DATA's
-    // avgTurnover takes the same 60 bars as the ticket's rule
-    const tk60 = A.sessionsBefore("TSE", "2026-11-25", 60, hol) as string[], vols = tk60.map((_, i) => 900_000 + i * 1000);
-    const kd = avgTurnover([...tk60.map((d, i) => ({ t: Date.parse(`${d}T00:00:00Z`) / 1000, c: 100, v: vols[i] })), { t: Date.parse("2026-11-25T00:00:00Z") / 1000, c: 100, v: 4_000_000 }], 60), tkt = A.adtvOf("TSE", "2026-11-25", tk60.map((d, i) => ({ d, v: vols[i] })), hol, { newest: "2026-11-25" });
-    ck(`A7, now: in session, a name with a trade on each of its last 60 sessions and none missing: KEY DATA's 60-day volume and the ticket's average take the same 60 bars and are equal (${kd.shares}, ${tkt?.shares})`, kd.shares != null && Math.abs(kd.shares - tkt?.shares) < 1e-6 && kd.days === 60 && tkt?.sessions === 60);
+    // (A7's "now" check moved to [BQ], with A's four cases, once KEY DATA works the ticket's figure: 8 Dec 2026)
     // the reader: the read's bars for every name; the stored ones enter no average (A6)
     const pbSrc = readText(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url), "utf8");
     ck("the bars reader hands the route the read's bars for every name, held or not, and the bars held enter none (A6); its head no longer says a held name keeps the figures it was stored with", !/\[\.\.\.held\.rows/.test(pbSrc) && !/keep the figures they were stored with/.test(pbSrc) && /stores no bars/.test(pbSrc));
@@ -7476,6 +7472,117 @@ for (const s of W.steps) {
     ck(`L5m-E1 (2): the holiday rows unreadable at 10:41 JST, the first print at the limit, switch off: the notifications, the push's queries and the rows are main's, byte for byte (sha ${sha(lateW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}; ${lateW.notes.length} notifications): Rakuten Bank's alert ${rkRow(lateW)}, the limit found at 11:10 kept without a new upd (main's 2026-11-18T01:41:00.000Z)`,
       ranE1 && sha(lateW) === MAIN_SHA && rowOf(lateW, "5838.T")?.upd === "2026-11-18T01:41:00.000Z" && rowOf(lateW, "5838.T")?.lim === "down" && rowOf(lateW, "5838.T")?.lim_price === 5000,
       { status: lateW.status, err: lateW.err, rk: rowOf(lateW, "5838.T") });
+  }
+
+  console.log("\n[BQ] A7 (8 Dec 2026; PM A's ruling on the ledger's P24-I3, A/p25-rulings.md \"A7\"): KEY DATA's avg daily volume (60d), the \"Volume today · % of\" line and the short interest's days of it are the order ticket's figure by the ticket's rule (X-3: _shared/pf/adtv.ts adtvOf), worked from the same read by the same reader (pfbars.ts barsOf): equal for one name at one clock in session and in A's four cases, where the old rule (stockstats.ts avgTurnover: the last bar dropped, days with no volume skipped) differed; the value (60d) over the same sessions; the 20-day lines and a name of another exchange keep the old rule");
+  {
+    type Chart = { symbol: string; tz: string; timestamp: number[]; open: Array<number | null>; high: Array<number | null>; low: Array<number | null>; close: Array<number | null>; volume: Array<number | null>; prevClose: number | null; regularMarketPrice: number | null; regularMarketTime: number | null };
+    const A = (await import(new URL("../supabase/functions/_shared/pf/adtv.ts", import.meta.url).href)) as Record<string, any>;
+    const PB = (await import(new URL("../supabase/functions/_shared/pfbars.ts", import.meta.url).href)) as Record<string, any>;
+    const SS = (await import(new URL("../supabase/functions/_shared/stockstats.ts", import.meta.url).href)) as Record<string, any>;
+    const rows = mockHolidays(Date.parse("2026-01-03T00:00:00Z")), early = { NYSE: srv.EARLY_CLOSES.NYSE ?? {} };
+    const hol: pfCal.Holidays = { ...rows, through: "2027-12-31", since: "2026-01-01", early } as pfCal.Holidays;
+    const TZ = { TSE: "Asia/Tokyo", NYSE: "America/New_York" } as const;
+    // a made-up ten-year read of the chart, as Yahoo stamps a daily bar (Tokyo 09:00 JST, New York 09:30 ET): every
+    // session of the venue to the clock's day, that day's bar once its session has opened (its volume so far: 4.0m);
+    // `vol` and `close` give each past session's figures (null: the feed gives none), `drop` leaves a session out
+    const read = (venue: "TSE" | "NYSE", clock: number, o: { vol?: (d: string, k: number) => number | null; close?: (d: string) => number | null; drop?: (d: string) => boolean; from?: string } = {}): Chart => {
+      const today = pfCal.ymdIn(TZ[venue], new Date(clock)), days: string[] = [];
+      for (let t = Date.parse(o.from ? `${o.from}T00:00:00Z` : "2016-12-01T00:00:00Z"); t <= Date.parse(`${today}T00:00:00Z`); t += 86400e3) { const d = new Date(t).toISOString().slice(0, 10), at = pfCal.sessionOpens(venue, d, hol); if (at == null || (d === today && clock < Date.parse(at)) || o.drop?.(d)) continue; days.push(d); }
+      const stamp = (d: string) => Date.parse(pfCal.sessionOpens(venue, d, hol) as string) / 1000, n = days.length;
+      const volume = days.map((d, i) => (d === today ? 4_000_000 : o.vol ? o.vol(d, n - 1 - i) : 1_000_000)), close = days.map((d) => (o.close ? o.close(d) : 100));
+      return { symbol: venue === "TSE" ? "7203.T" : "NVDA", tz: TZ[venue], timestamp: days.map(stamp), open: close, high: close, low: close, close, volume, prevClose: null, regularMarketPrice: 100, regularMarketTime: clock / 1000 };
+    };
+    // the ticket: its reader's bars of the read (pfbars.ts barsOf) and its rule for the session an order sent now first works in (pf/route.ts volumeOf)
+    const ticket = (venue: "TSE" | "NYSE", clock: number, c: Chart) => { const r = PB.barsOf(c, venue), s = A.sessionOf(venue, new Date(clock), hol); return s ? A.adtvOf(venue, s, r.rows, hol, { newest: r.newest }) : null; };
+    // KEY DATA as the stock page works it: since A7 stockstats.ts keyVolume over the same reader's bars; before A7 (the
+    // base), avgTurnover over the chart's bars as assets.ts dailyBars made them
+    const oldBars = (c: Chart) => c.timestamp.map((t, i) => ({ t: Math.floor(t / 86400) * 86400, c: c.close[i] as number, h: c.high[i], l: c.low[i], v: c.volume[i] })).filter((b) => b.c != null);
+    const page = (venue: "TSE" | "NYSE", clock: number, c: Chart): { shares: number | null; value: number | null; sessions?: number; window?: number; gaps?: number; zero?: number; pending?: string | null; last?: string | null; to?: string; state?: string; rule?: string } =>
+      typeof SS.keyVolume === "function" ? SS.keyVolume(venue, new Date(clock), PB.barsOf(c, venue), hol) : SS.avgTurnover(oldBars(c), 60);
+    const eq = (a: number | null | undefined, b: number | null | undefined) => a != null && b != null && Math.abs(a - b) < 1e-6;
+    const IN = Date.parse("2026-11-25T01:00:00Z"), AFTER = Date.parse("2026-11-25T07:00:00Z");   // Wed 25 Nov, 10:00 and 16:00 JST
+    // older sessions trade 2.0m, so that a rule which reaches further back than the window shows it
+    const win = (TSEdays: string[]) => new Set(TSEdays);
+    const w60 = win(A.sessionsBefore("TSE", "2026-11-25", 60, hol) as string[]), w60next = win(A.sessionsBefore("TSE", "2026-11-26", 60, hol) as string[]);
+    const tiered = (w: Set<string>) => (d: string, k: number) => (w.has(d) ? 900_000 + (k % 7) * 10_000 : 2_000_000);
+    {
+      // A7's "now" check (moved here from [BC]): in session, a name that traded on each of its last 60 sessions with none missing
+      const c = read("TSE", IN, { vol: tiered(w60), close: (d) => 100 + Number(d.slice(8, 10)) }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      const want = [...w60].map((d) => (c.volume[c.timestamp.findIndex((x) => pfCal.ymdIn("Asia/Tokyo", new Date(x * 1000)) === d)] as number)), mean = want.reduce((a, x) => a + x, 0) / 60;
+      const value = [...w60].reduce((a, d) => a + (c.volume[c.timestamp.findIndex((x) => pfCal.ymdIn("Asia/Tokyo", new Date(x * 1000)) === d)] as number) * (100 + Number(d.slice(8, 10))), 0) / 60;
+      ck(`A7, now: Wed 25 Nov 10:00 JST, in session, a name with a trade on each of its last 60 sessions and none missing: KEY DATA's 60-day volume and the ticket's average are the same figure (${k.shares}, ${t?.shares}; by hand ${mean}), and the value (60d) is the mean of each of those sessions' volume times its close (${k.value}; by hand ${value})`,
+        eq(k.shares, t?.shares) && eq(k.shares, mean) && t?.sessions === 60 && eq(k.value, value), { k, t });
+      const nv = read("NYSE", Date.parse("2026-11-24T16:00:00Z"), { vol: (_d, i) => 50_000_000 + i * 1000 }), kn = page("NYSE", Date.parse("2026-11-24T16:00:00Z"), nv), tn = ticket("NYSE", Date.parse("2026-11-24T16:00:00Z"), nv);
+      ck(`A7, now, New York: Tue 24 Nov 11:00 ET, in session: the same figure on KEY DATA and on the ticket (${kn.shares}, ${tn?.shares})`, eq(kn.shares, tn?.shares) && tn?.sessions === 60, { kn, tn });
+    }
+    {
+      // A's case 1: a session with no trade. The ticket counts it 0; the old rule skipped it and reached a day further back
+      const zero = [...w60].slice(10, 13), c = read("TSE", IN, { vol: (d, k) => (zero.includes(d) ? 0 : tiered(w60)(d, k)) }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      ck(`A7, case 1: three sessions of the window with no trade (${zero.join(", ")}): KEY DATA counts each 0 as the ticket does, one figure (${k.shares}, ${t?.shares}; ${k.zero ?? "–"} and ${t?.zero} with no volume, ${k.sessions ?? "–"} of ${k.window ?? "–"})`,
+        eq(k.shares, t?.shares) && t?.zero === 3 && k.zero === 3 && k.sessions === 60, { k, t });
+    }
+    {
+      // A's case 2: sessions missing from the feed. The ticket leaves them out and says so; the old rule took the 60 latest bars whatever their dates
+      const gone = [...w60].slice(20, 23), c = read("TSE", IN, { vol: tiered(w60), drop: (d) => gone.includes(d) }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      ck(`A7, case 2: three sessions of the window not in the feed (${gone.join(", ")}): KEY DATA leaves them out as the ticket does, one figure (${k.shares}, ${t?.shares}; ${k.sessions ?? "–"} of ${k.window ?? "–"}, ${k.gaps ?? "–"} not in the feed)`,
+        eq(k.shares, t?.shares) && t?.sessions === 57 && k.sessions === 57 && k.gaps === 3, { k, t });
+    }
+    {
+      // A's case 3: after a close, until the next session prints. The ticket's window ends on the ended session, which is
+      // the feed's newest bar and not counted yet: 59 of 60, provisional. The old rule dropped it and averaged the 60 before
+      const c = read("TSE", AFTER, { vol: tiered(w60next) }), k = page("TSE", AFTER, c), t = ticket("TSE", AFTER, c);
+      ck(`A7, case 3: Wed 25 Nov 16:00 JST, after Tokyo's close: KEY DATA is the ticket's figure for Thu 26 Nov's session, 59 of 60 with 25 Nov not counted yet (${k.shares}, ${t?.shares}; ${k.sessions ?? "–"} of ${k.window ?? "–"}, pending ${k.pending ?? "–"}, the last counted ${k.last ?? "–"})`,
+        eq(k.shares, t?.shares) && t?.sessions === 59 && t?.pending === "2026-11-25" && k.pending === "2026-11-25" && k.last === "2026-11-24" && k.to === "2026-11-25", { k, t });
+      const sat = Date.parse("2026-11-28T03:00:00Z"), cs = read("TSE", sat, { vol: tiered(win(A.sessionsBefore("TSE", "2026-11-30", 60, hol) as string[])) }), ks = page("TSE", sat, cs), ts = ticket("TSE", sat, cs);
+      ck(`A7, case 3 over a weekend: Sat 28 Nov, the ticket's figure for Mon 30 Nov, Fri 27 Nov not counted yet (${ks.shares}, ${ts?.shares}; pending ${ks.pending ?? "–"})`, eq(ks.shares, ts?.shares) && ts?.pending === "2026-11-27" && ks.pending === "2026-11-27", { ks, ts });
+    }
+    {
+      // A's case 4: under 60 sessions. The ticket gives 20 to 59 with their count, none under 20; the old rule gave "–" under 60
+      const from45 = (A.sessionsBefore("TSE", "2026-11-25", 45, hol) as string[])[0], c = read("TSE", IN, { from: from45 }), k = page("TSE", IN, c), t = ticket("TSE", IN, c);
+      ck(`A7, case 4: a name listed 45 sessions ago (from ${from45}): KEY DATA gives the ticket's mean of 45 of 60 (${k.shares}, ${t?.shares}; ${k.sessions ?? "–"} of ${k.window ?? "–"}, "${k.state ?? "–"}")`,
+        eq(k.shares, t?.shares) && t?.sessions === 45 && t?.state === "ok" && k.sessions === 45 && k.state === "ok", { k, t });
+      const from12 = (A.sessionsBefore("TSE", "2026-11-25", 12, hol) as string[])[0], c12 = read("TSE", IN, { from: from12 }), k12 = page("TSE", IN, c12), t12 = ticket("TSE", IN, c12);
+      ck(`A7, case 4: a name listed 12 sessions ago: no figure on either, the count kept (${k12.shares ?? "–"}, ${t12?.shares ?? "–"}; ${k12.sessions ?? "–"} of ${k12.window ?? "–"}, "${k12.state ?? "–"}")`,
+        k12.shares == null && k12.value == null && t12?.shares == null && t12?.state === "short" && k12.state === "short" && k12.sessions === 12, { k12, t12 });
+    }
+    {
+      // what the page is handed where the calendar or the read is missing, as the ticket says it
+      const k = typeof SS.keyVolume === "function" ? SS.keyVolume("TSE", new Date(IN), PB.barsOf(read("TSE", IN), "TSE"), { through: null }) : null, u = typeof SS.keyVolume === "function" ? SS.keyVolume("TSE", new Date(IN), null, hol) : null;
+      ck(`A7: without the holiday rows no figure ("${k?.state}"), and without the read none ("${u?.state}"), as the ticket answers "calendar" and "unread"`, k?.state === "calendar" && k.shares == null && u?.state === "unread" && u.shares == null, { k, u });
+    }
+    {
+      // what KEY DATA says of the figure (web/src/lib/stock.ts volumeWords: its tooltip on a computer, its card on a phone):
+      // the count, the last session counted, the one not counted yet after a close in the ticket's own words (pf/adtv.ts
+      // adtvLine), the sessions not in the feed and with no volume, and under 20 why there is none; a server of before
+      // A7, or a name of another exchange, sends no rule, and the words are the old rule's (rule S: flow/flow.md 2.4)
+      const W = (await import(new URL("../web/src/lib/stock.ts", import.meta.url).href)) as Record<string, any>, vw = typeof W.volumeWords === "function" ? W.volumeWords : () => ({ volume: "(no volumeWords)", value: "", d20: "", d20value: "" });
+      const base = { rule: "x3", state: "ok", shares: 25e6, value: 7.5e10, session: "2026-11-24", from: "2026-08-25", to: "2026-11-20", last: "2026-11-20", sessions: 60, window: 60, zero: 0, gaps: 0, pending: null };
+      const said = [
+        [vw(base).volume, "Average daily volume of the exchange's 60 sessions to 20 Nov 2026; a session with no volume counts 0"],
+        [vw({ ...base, session: "2026-11-25", to: "2026-11-24", sessions: 59, pending: "2026-11-24" }).volume, "Average daily volume of 59 of the exchange's 60 sessions to 24 Nov 2026, the last counted 20 Nov; 24 Nov not counted yet (the feed's newest bar); a session with no volume counts 0"],
+        [vw({ ...base, zero: 3, shares: 0.95e6 }).volume, "Average daily volume of the exchange's 60 sessions to 20 Nov 2026; 3 with no volume, each counted 0"],
+        [vw({ ...base, sessions: 57, gaps: 3 }).volume, "Average daily volume of 57 of the exchange's 60 sessions to 20 Nov 2026; 3 not in the feed; a session with no volume counts 0"],
+        [vw({ ...base, sessions: 45, gaps: 15 }).volume, "Average daily volume of 45 of the exchange's 60 sessions to 20 Nov 2026; 15 not in the feed; a session with no volume counts 0"],
+        [vw({ ...base, state: "short", shares: null, value: null, sessions: 12, gaps: 48 }).volume, "Fewer than 20 sessions: 12 of the exchange's 60 to 20 Nov 2026 are in the feed, so no average"],
+        [vw({ rule: "x3", state: "calendar", shares: null, value: null }).volume, "Not worked out: the holiday calendar is not held for the exchange's 60 sessions"],
+        [vw({ rule: "x3", state: "unread", shares: null, value: null }).volume, "Not worked out: the name's daily bars could not be read"],
+        [vw(base).value, "Average daily value traded over the same sessions: each session's volume times its close"],
+        [vw({ shares: 2e7, value: 6e10 }).volume, "Average daily volume of the 60 most recent days with a trade before the latest bar; a day with no trade is skipped"],
+        [vw({ shares: 2e7, value: 6e10 }).value, "Average daily value traded over the same 60 days: each day's volume times its close"],
+        [vw(base).d20, "Average daily volume of the 20 most recent days with a trade before the latest bar; a day with no trade is skipped"],
+      ].filter(([got, want]) => got !== want);
+      const adtvTs = readText(new URL("../web/src/lib/pf/adtv.ts", import.meta.url), "utf8");
+      ck(`A7: KEY DATA's words say the X-3 rule truly: the count of the exchange's 60, the last counted, after a close the session not counted yet in the ticket's own words, the sessions not in the feed and with no volume, under 20 sessions why there is none, the value over the same sessions; with no rule (a server of before A7, a name elsewhere) the old rule's words, as the 20-day lines keep (${said.length} of 12 differ)`,
+        said.length === 0 && adtvTs.includes("not counted yet (the feed's newest bar)"), said);
+    }
+    {
+      // where the server works it: stock.ts, from one read (the chart reader's ten years, memoized), the holiday rows the API hands it
+      const stockTs = readText(new URL("../supabase/functions/_shared/stock.ts", import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""), apiTs = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8"), assetsTs = readText(new URL("../supabase/functions/_shared/assets.ts", import.meta.url), "utf8");
+      ck("A7: stock.ts works KEY DATA's 60-day figures with keyVolume over the ticket's reader's bars of the page's own read (barsOf), for a Tokyo or New York name (pf/size.ts venueOfSymbol), with the holiday rows the API hands it; a name of another exchange keeps the old rule; the 20-day figures keep the old rule; the short interest's days of volume divide by the same figure",
+        /keyVolume\(venue, new Date\(\), read \? barsOf\(read, venue\) : null, hol\)/.test(stockTs) && /venueOfSymbol\(symbol\)/.test(stockTs) && /const d20 = avgTurnover\(own, 20\)/.test(stockTs) && /: avgTurnover\(own, 60\)/.test(stockTs) && /daysToCover: shares != null && d60\.shares \? shares \/ d60\.shares : null/.test(stockTs)
+        && /turnover: \{ d20: \{ shares: d20\.shares, value: d20\.value \}, d60 \}/.test(stockTs) && /case "stock": return json\(req, await stockPage\(q\("symbol"\) \?\? "", \{ holidays: heldHolidays \}\)\);/.test(apiTs) && /const \[holidays, \{ data: fx \}\] = await Promise\.all\(\[\s*heldHolidays\(\),/.test(apiTs) && /, holidays \};\n\}/.test(apiTs) && /export async function dailyRead\(/.test(assetsTs), { a: /keyVolume/.test(stockTs) });
+    }
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the

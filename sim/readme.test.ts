@@ -836,5 +836,27 @@ console.log("\n[BP] L-5 (1 Dec 2026): what supabase/README.md and README.md say 
   ck(`supabase/README.md says the switch is off as the code has it (${offCode}, ${offSaid}), the alert's words and the one more notification's tag and marks as the code writes them (${words}, ${tag}), the three columns as the migration adds them (${cols}), and README.md and it name the checks that run ([BP], alerts-limit.test.cjs: ${checks})`, offCode && offSaid && words && tag && cols && checks, { offCode, offSaid, words, tag, cols, checks });
 }
 
+console.log("\n[BQ] A7 (8 Dec 2026): what README.md says of KEY DATA's average daily volume and value (60d), held to the code that works it and the words the page says");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), code = (f: string) => readText(new URL(f, import.meta.url), "utf8");
+  const stats = code("../supabase/functions/_shared/stockstats.ts"), stock = code("../supabase/functions/_shared/stock.ts"), adtv = code("../supabase/functions/_shared/pf/adtv.ts"), words = code("../web/src/lib/stock.ts"), size = code("../supabase/functions/_shared/pf/size.ts");
+  const row = /\| Average daily volume and value \(60d\), and Volume today's per cent of it and the short interest's days of it \| ([^|]+) \|/.exec(flat)?.[1] ?? "";
+  const said = row.startsWith("For a Tokyo or New York name, the order ticket's figure by the ticket's rule (since 2026-12-08: `keyVolume` in `_shared/stockstats.ts`, over the ticket's reader of the same daily bars, `_shared/pfbars.ts`, by `_shared/pf/adtv.ts`): the 60 sessions of the exchange before the session an order sent now first works in, by the holiday calendar.")
+    && row.includes("A session with no volume counts 0, one missing from the feed is left out and counted, and the feed's newest bar is not counted yet; 20 to 59 sessions give their mean with the count, and under 20 there is none.")
+    && row.includes("The value is over the same sessions, each session's volume times its close.") && row.includes("The row's tooltip says how many of the 60 sessions, to which day and the last counted (on a phone, a tap on the label opens it).")
+    && row.includes("The 20-day figures, and the 60-day ones of a name listed elsewhere, are the mean of the most recent days with a trade before the latest bar, a day with no trade skipped, as before")
+    && flat.includes("| 52-week range, volatility, beta, largest fall | Worked out from the same bars |") && !flat.includes("largest fall, average daily volume and value |");
+  // the code it names: keyVolume over barsOf by adtvOf for a Tokyo or New York name (pf/size.ts venueOfSymbol), the value over the same sessions, the old rule for the rest
+  const held = /export function keyVolume\(/.test(stats) && /adtvOf\(venue, session,/.test(stats) && /keyVolume\(venue, new Date\(\), read \? barsOf\(read, venue\) : null, hol\)/.test(stock) && /: avgTurnover\(own, 60\)/.test(stock) && /const d20 = avgTurnover\(own, 20\)/.test(stock)
+    && /export const ADTV_SESSIONS = 60, ADTV_MIN = 20;/.test(adtv) && /if \(\/\^\[0-9\]\[0-9A-Z\]\{3\}\\\.T\$\/\.test\(s\)\) return "TSE";/.test(size)
+    && words.includes("each session's volume times its close") && words.includes('"a session with no volume counts 0"') && words.includes("the last counted ") && words.includes("a day with no trade is skipped");
+  // the suite the README describes: the cases, both phones and both layouts, the faces, the server of before
+  const kv = existsSync(new URL("../web/e2e/key-volume.cjs", import.meta.url)) ? code("../web/e2e/key-volume.cjs") : "", para = flat.slice(flat.indexOf("`key-volume` (A7, 8 Dec 2026"), flat.indexOf("gets the old rule's words.") + 26);
+  const suite = para.length > 100 && ['"9997.T", TOKYO_OPEN, 7.6e6', "57 of 60 sessions to 23 Nov 2026", "59 of 60 sessions to 24 Nov 2026", '"9998.T", TOKYO_OPEN, 2.4e6', '"9999.T", TOKYO_OPEN, null', '"asset/BMW.DE"', '["iPhone 13", "1"], ["iPhone SE (3rd gen)", "1"], ["iPhone 13", "0"]', "font-family:\"DejaVu Sans\"!important", "letter-spacing:0.5px!important", 'q.get("action") === "stock"'].every((x) => kv.includes(x))
+    && kv.includes("m.target >= 44") && para.includes("adds no line and moves no row, yet is 44 px tall on the screen, in this machine's fonts, in DejaVu Sans and with every letter 0.5 px wider") && para.includes("(three sessions of none, 7.6m; three missing, \"57 of 60\"; after a close, \"59 of 60\"");
+  ck(`README.md describes \`key-volume\` as the suite has it (${suite})`, suite, { para: para.slice(0, 120) });
+  ck(`README.md's row of KEY DATA's average daily volume and value (60d) says the ticket's rule and what the tooltip and the phone's card say (${!!row && said}), as stockstats.ts, stock.ts, pf/adtv.ts and the page's words have it (${held})`, said && held, { row: row.slice(0, 160) });
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
