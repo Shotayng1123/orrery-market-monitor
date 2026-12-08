@@ -8,17 +8,23 @@ name: stats-topix
 #   - its first step waits until 07:40 UTC; a run that starts later goes at once, and one that starts so early that the
 #     wait alone would last 6 h or more (the job's limit, so it could never reach the work: 3 Dec's 00:21 start waited six
 #     hours and was cancelled) stops at once with a fixed note, leaving the day to a later run. A start after 01:40 UTC
-#     waits as before ST-1 (one that starts before about 01:41:20 may still be cancelled at the limit, as before: the
-#     job's time outside the wait was 24 to 79 s in the 15 runs of 16 Nov-8 Dec 2026 that worked or failed);
-#   - a scheduled run passes --if-missing: a part job_runs logs as done since the day's 07:40 UTC (a Tokyo holiday counts
-#     as a weekday) is not done again (jobs/lib/statsrun.ts), so a later run works only when an earlier one did not;
-#   - scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both work; GitHub
-#     keeps one run waiting behind the running one and cancels an older waiting one, which the newer one stands for;
+#     waits as before ST-1, and one so soon after 01:40 that its wait and the rest of the job together pass six hours
+#     may still be cancelled at the limit, as before. The job's time outside the wait was 24 to 79 s in the 15 runs of
+#     16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part
+#     (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;
+#   - a scheduled run passes --if-missing: for each list in turn, a part job_runs logs as done since the day's 07:40 UTC
+#     (stats-actions:<list>, mflow-actions:<list>; a holiday counts as a weekday) is not done again
+#     (jobs/lib/statsrun.ts), so a later run works only on the parts an earlier one did not get through (on all of
+#     them when it cannot read job_runs);
+#   - scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both do a part;
+#     GitHub keeps one run waiting behind the running one and cancels an older waiting one, which the newer one stands
+#     for;
 #   - a run started by hand (workflow_dispatch) has a concurrency group of its own (its run id), no wait and no
-#     --if-missing: it goes at once and does both parts, as before ST-1.
+#     --if-missing: it goes at once and does both parts of each list it names, as before ST-1.
 # --node-modules-dir=none: jobs/package.json would otherwise make Deno look for npm packages in node_modules.
 # Since IDX-4a-2 (8 Dec 2026) TWSE's listed companies run here too, after TOPIX, by the same path: about 1,092 names,
-# too many for one Edge Function call. Taipei closes at 05:30 UTC, before the run's first step ends.
+# too many for one Edge Function call. Taipei closes at 05:30 UTC, before a scheduled run works (07:40 UTC at the
+# earliest); a run started by hand goes at once, even while Taipei trades.
 on:
   schedule:
     - cron: "10 2 * * 1-5"

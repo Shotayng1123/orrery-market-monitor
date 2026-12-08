@@ -5,15 +5,18 @@
 // 16 Nov to 8 Dec 2026, 14 got TOPIX's statistics; on 2 Dec no run was created, on 3 Dec the only run started at 00:21
 // UTC and was cancelled at the six-hour limit while it waited for 07:40, and on 4 Dec the run failed after its wait
 // (GitHub's run and step times). So the run is asked for more than once a day, and each scheduled run first
-// reads job_runs: a part already done since the day's 07:40 UTC is not done again.
+// reads job_runs for each list in turn (TOPIX, then TWSE's listed companies since IDX-4a-2): a part of that list
+// already done since the day's 07:40 UTC is not done again.
 
-/** The earliest the work may start: 07:40 UTC, 16:40 in Tokyo, an hour and ten minutes after the close. */
+/** The earliest the work may start: 07:40 UTC, 16:40 in Tokyo, an hour and ten minutes after Tokyo's close (two hours
+ *  and ten minutes after Taipei's, 05:30 UTC). */
 export const DUE_UTC_MIN = 7 * 60 + 40;
 
-/** The start of the day of work a run at `nowMs` belongs to: the latest 07:40 UTC on a Monday to Friday at or before it.
- *  A Tokyo holiday counts as a weekday like any other: its first run works the statistics out again (no new close is
- *  booked; the quotes are read again), as every run on a holiday did before, and the later runs that day do not. A run on
- *  a Saturday or a Sunday belongs to Friday's. */
+/** The start of the day of work a run at `nowMs` belongs to: the latest 07:40 UTC on a Monday to Friday at or before
+ *  it, the same for every list. A holiday of a list's market (Tokyo's for TOPIX, Taipei's for TWSE's list) counts as a
+ *  weekday like any other: its first run works that list's statistics out again (no new close is booked; the quotes are
+ *  read again), as every run on a holiday did before, and the later runs that day do not. A run on a Saturday or a
+ *  Sunday belongs to Friday's. */
 export function dayStart(nowMs: number): number {
   const DAY = 86400e3;
   for (let d = Math.floor(nowMs / DAY) * DAY; ; d -= DAY) {

@@ -9161,6 +9161,23 @@ for (const s of W.steps) {
     };
     ck(`a scheduled run passes --if-missing and a dispatched one does not ("${filled(true, null)}"; "${filled(false, "NK225")}")`,
       filled(true, null) === "deno run -A --node-modules-dir=none jobs/stats_deno.ts TOPIX TWSE --mflow --if-missing" && filled(false, "NK225") === "deno run -A --node-modules-dir=none jobs/stats_deno.ts NK225 --mflow", runLine);
+    // (merged with IDX-4a-2, 8 Dec 2026) the run line as GitHub's expressions fill it: on a schedule IDX-4a-2's two lists
+    // with ST-1's --if-missing; by hand the input's default (IDX-4a-2's "TOPIX TWSE"), whatever is typed, or the same
+    // lists when the input is cleared. The wait step and its stop read the clock alone, whatever the lists
+    const handIn = wf?.on?.workflow_dispatch?.inputs?.indices ?? {}, handDefault = String(handIn.default ?? "");
+    const descIds = (/^Space-separated index ids \(([A-Z0-9 ]+)\)$/.exec(String(handIn.description ?? ""))?.[1] ?? "").split(" ").filter(Boolean);
+    const idsSrc = readText(new URL("../supabase/functions/_shared/constituents.ts", import.meta.url), "utf8") as string;
+    const INDEX_IDS = [...(/export const INDEX_IDS: IndexId\[\] = \[([^\]]*)\];/.exec(idsSrc)?.[1] ?? "").matchAll(/"([A-Z0-9]+)"/g)].map((m) => m[1]);
+    const JOB_LINE = "deno run -A --node-modules-dir=none jobs/stats_deno.ts ";
+    const fillRun = (event: string, indices: string | null) => ghFill(runLine, { "github.event_name": event, "github.event.inputs.indices": indices });
+    const lineCases: Array<[string, string | null, string]> = [["schedule", null, "TOPIX TWSE --mflow --if-missing"], ["workflow_dispatch", handDefault, "TOPIX TWSE --mflow"], ["workflow_dispatch", "NK225", "NK225 --mflow"], ["workflow_dispatch", "", "TOPIX TWSE --mflow"]];
+    const lineGot = lineCases.map(([ev, ind, want]) => ({ ev, ind, want: JOB_LINE + want, got: fillRun(ev, ind) }));
+    const waitRun = typeof wait.run === "string" ? wait.run : "";
+    ck(`stats-topix.yml with IDX-4a-2's lists: three weekday crons (${crons.length}); the run line as GitHub fills it, ${lineGot.map((x) => `${x.ev === "schedule" ? "on a schedule" : `by hand "${x.ind}"`} "${x.got.startsWith(JOB_LINE) ? x.got.slice(JOB_LINE.length) : x.got}"`).join(", ")}; the input's default "${handDefault}" and its description naming every list of constituents.ts (${descIds.join(" ")}; ${INDEX_IDS.join(" ")}); the wait and its stop on the clock alone (${(waitRun.match(/-ge 21600/g) ?? []).length} stop; no list in the step: ${!/TOPIX|TWSE|indices/.test(waitRun)})`,
+      crons.length === 3 && lineGot.every((x) => x.got === x.want) && handDefault === "TOPIX TWSE" && INDEX_IDS.includes("TWSE") && descIds.length === INDEX_IDS.length && INDEX_IDS.every((i) => descIds.includes(i))
+        && (waitRun.match(/-ge 21600/g) ?? []).length === 1 && /if \[ \$\(\(target - now\)\) -ge 21600 \]; then/.test(waitRun) && !/TOPIX|TWSE|indices/.test(waitRun), { lines: lineGot.filter((x) => x.got !== x.want), handDefault, descIds, INDEX_IDS });
+    const argsOfLine = (s: string): string[] => (s.startsWith(JOB_LINE) ? s.slice(JOB_LINE.length) : "(not the job's line)").split(" ");
+    const SCHED = argsOfLine(lineGot[0].got), HAND = argsOfLine(lineGot[1].got);
 
     // the wait step, run in bash with GitHub's flags on a stand-in clock: `date` is the real one at the world's moment,
     // `sleep` notes how long it was asked to wait and returns at once. Live's step (main c0b65bf, before ST-1) runs on the
@@ -9218,8 +9235,8 @@ for (const s of W.steps) {
 const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
 const W = JSON.parse(fs.readFileSync(process.env.ST_WORLD, "utf8"));
 Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(process.env.ST_STUBS + (spec.startsWith("npm:@supabase/supabase-js@") ? "/supabase.cjs" : "/empty.cjs")).href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
-const rec = [], said = [];
-const seen = (x) => { rec.push(JSON.parse(JSON.stringify(x))); };
+const rec = [], said = [], clk = [];
+const seen = (x) => { rec.push(JSON.parse(JSON.stringify(x))); clk.push(clock); };
 const refuse = (what) => function (...a) { const o = a[0], to = typeof o === "string" && !/^\d+$/.test(o) ? "local " + o : o && typeof o === "object" && o.path ? "local " + o.path : what; said.push(to); throw new Error("network denied in the stand-in world"); };
 net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls");
 dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
@@ -9246,15 +9263,16 @@ globalThis.fetch = async (input) => {
   if (u.includes("/v1/test/getcrumb")) return new Response("ZqCRUMBXs", { status: 200 });
   const syms = decodeURIComponent(new URL(u).searchParams.get("symbols") || "").split(","), ds = days(), last = ds[ds.length - 1], prev = ds[ds.length - 2];
   if (u.includes("/v8/finance/spark")) { const out = {}; for (const s of syms) out[s] = { timestamp: ds.map((d) => RealDate.parse(d) / 1000), close: ds.map((d) => closeOf(s, d)), previousClose: null, chartPreviousClose: null, dataGranularity: 86400 }; return new Response(JSON.stringify(out), { status: 200 }); }
-  if (u.includes("/v7/finance/quote")) return new Response(JSON.stringify({ quoteResponse: { result: syms.map((s) => ({ symbol: s, regularMarketPrice: closeOf(s, last), regularMarketPreviousClose: closeOf(s, prev), regularMarketTime: RealDate.parse(last + "T06:30:00Z") / 1000, regularMarketDayHigh: closeOf(s, last) + 5, regularMarketDayLow: closeOf(s, last) - 5, regularMarketVolume: 100000, averageDailyVolume3Month: 90000, marketCap: 1e12 })) } }), { status: 200 });
+  if (u.includes("/v7/finance/quote")) return new Response(JSON.stringify({ quoteResponse: { result: syms.map((s) => ({ symbol: s, regularMarketPrice: closeOf(s, last), regularMarketPreviousClose: closeOf(s, prev), regularMarketTime: RealDate.parse(last + "T06:30:00Z") / 1000, regularMarketDayHigh: closeOf(s, last) + 5, regularMarketDayLow: closeOf(s, last) - 5, regularMarketVolume: 100000, averageDailyVolume3Month: 90000, marketCap: 1e12, ...(s.endsWith(".TW") ? { currency: "TWD" } : {}) })) } }), { status: 200 });
   return new Response("{}", { status: 200 });
 };
 // the database: supabase-js's chain over the world's tables (eq, in, like, gte, lte, order, range, limit); a write is kept;
-// W.db names the queries that fail, by table and verb, with their message
+// W.db names the queries that fail, by table and verb, with their message: an answer with an error, or with throws a
+// rejected promise (as a request that never got an answer can make supabase-js do)
 const T = W.rows;
 const likeOk = (s, pat) => new RegExp("^" + String(pat).split("%").map((x) => x.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")).join(".*") + "$").test(s);
 const answer = (table, ops) => {
-  const verb = ops[0][0], f = W.db.find((x) => x.table === table && x.verb === verb);
+  const verb = ops[0][0], f = W.db.find((x) => x.table === table && x.verb === verb && !x.throws);
   if (f) return { data: null, error: { message: f.message }, count: null };
   if (verb === "rpc") return { data: [], error: null, count: null };
   const rows = (T[table] = T[table] || []);
@@ -9273,19 +9291,19 @@ const answer = (table, ops) => {
 const query = (table, first) => {
   const ops = [first];
   const p = new Proxy({}, { get: (_, k) => {
-    if (k === "then") return (ok, no) => { seen({ db: table, ops }); if (table === "job_runs" && ops[0][0] === "select") clock += W.readMs || 0; return Promise.resolve(answer(table, ops)).then(ok, no); };
+    if (k === "then") return (ok, no) => { seen({ db: table, ops }); if (table === "job_runs" && ops[0][0] === "select") clock += W.readMs || 0; const th = W.db.find((x) => x.table === table && x.verb === ops[0][0] && x.throws); if (th) return Promise.reject(new Error(th.message)).then(ok, no); return Promise.resolve(answer(table, ops)).then(ok, no); };
     if (typeof k === "symbol") return undefined;
     return (...a) => { ops.push([k, ...a]); return p; };
   } });
   return p;
 };
 globalThis.__stDb = { rpc: (fn, args) => query("rpc:" + fn, ["rpc", args]), from: (table) => new Proxy({}, { get: (_, verb) => typeof verb === "symbol" ? undefined : (...a) => query(table, [verb, ...a]) }) };
-process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.stringify({ rec, said, code, rows: T })); });
+process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.stringify({ rec, said, code, rows: T, clk })); });
 `;
     const HOL = ["2026-11-03", "2026-11-23", "2026-12-31", "2027-01-01", "2027-01-11"];
     const SENT = /Zq[A-Z0-9]+Xs|sb_secret|apikey|crumb=|"code"/;
     type Run = { job: string; ok: boolean; at: string; detail?: string };
-    type StWorld = { start: string; args: string[]; runs?: Run[]; stats?: Array<Record<string, unknown>>; yahoo?: Array<{ has: string; status?: number; name?: string; message?: string }>; db?: Array<{ table: string; verb: string; message: string }>; readMs?: number };
+    type StWorld = { start: string; args: string[]; runs?: Run[]; stats?: Array<Record<string, unknown>>; yahoo?: Array<{ has: string; status?: number; name?: string; message?: string }>; db?: Array<{ table: string; verb: string; message: string; throws?: boolean }>; readMs?: number; members?: Array<Record<string, unknown>> };
     const ok = (job: string, at: string): Run => ({ job, ok: true, at, detail: "ZqOLDXs" }), bad = (job: string, at: string): Run => ({ job, ok: false, at, detail: "ZqOLDXs" });
     const IFM = ["TOPIX", "--mflow", "--if-missing"];
     const STW: Record<string, StWorld> = {
@@ -9310,32 +9328,62 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       slowread: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-07T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-07T11:28:46Z"), bad("stats-actions:TOPIX", "2026-12-08T08:00:00Z"), ok("stats-actions:NK225", "2026-12-08T09:00:00Z")], readMs: 60e3 },
     };
     const MEMBERS = ["1301.T", "6758.T", "7203.T"].map((symbol) => ({ idx: "TOPIX", symbol, name: symbol, name_en: "Name " + symbol, sector: "S", gics_industry: null, weight: null }));
+    // (merged with IDX-4a-2) the [ST] world with TWSE's rows: a scheduled run as stats-topix.yml fills it ("TOPIX TWSE
+    // --mflow --if-missing"), and a run by hand with the input's default; TW_DUE says which parts of each list are due
+    type Due = "both" | "stats" | "mflow" | "none";
+    const TW_MEMBERS = ["2330.TW", "2317.TW"].map((symbol) => ({ idx: "TWSE", symbol, name: symbol, name_en: "Name " + symbol, sector: null, gics_industry: null, weight: null }));
+    const TOPIX3 = ["1301.T", "6758.T", "7203.T"].map((symbol) => ({ idx: "TOPIX", symbol, name: symbol, d: "2026-12-08", close: 1200 }));
+    const FOUR = (at: string) => ["stats-actions:TOPIX", "mflow-actions:TOPIX", "stats-actions:TWSE", "mflow-actions:TWSE"].map((j, i) => ok(j, at.replace(/:\d\dZ$/, `:${String(10 + i * 5)}Z`)));
+    const TW_WORLDS: Record<string, [StWorld, Record<"TOPIX" | "TWSE", Due>]> = {
+      twTopixDone: [{ start: "2026-12-08T13:08:12Z", args: SCHED, runs: [...FOUR("2026-12-07T11:28:00Z").slice(2), ok("stats-actions:TOPIX", "2026-12-08T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-08T11:28:46Z")] }, { TOPIX: "none", TWSE: "both" }],
+      twTwseDone: [{ start: "2026-12-08T13:08:12Z", args: SCHED, runs: [ok("stats-actions:TWSE", "2026-12-08T11:28:50Z"), ok("mflow-actions:TWSE", "2026-12-08T11:28:55Z"), bad("stats-actions:TOPIX", "2026-12-08T11:28:40Z")] }, { TOPIX: "both", TWSE: "none" }],
+      twBothDone: [{ start: "2026-12-08T13:08:12Z", args: SCHED, runs: FOUR("2026-12-08T11:28:00Z") }, { TOPIX: "none", TWSE: "none" }],
+      twFlowGap: [{ start: "2026-12-08T13:08:12Z", args: SCHED, runs: [ok("stats-actions:TOPIX", "2026-12-08T11:28:40Z"), bad("mflow-actions:TOPIX", "2026-12-08T11:28:46Z"), ...FOUR("2026-12-07T11:28:00Z").slice(2)], stats: TOPIX3 }, { TOPIX: "mflow", TWSE: "both" }],
+      twTopixFails: [{ start: "2026-12-08T13:08:12Z", args: SCHED, runs: FOUR("2026-12-07T11:28:00Z"), yahoo: [{ has: "/v8/finance/spark?symbols=1301.T", status: 503 }] }, { TOPIX: "both", TWSE: "both" }],
+      twHand: [{ start: "2026-12-08T13:08:12Z", args: HAND, runs: FOUR("2026-12-08T11:28:00Z") }, { TOPIX: "both", TWSE: "both" }],
+      // ST1-F2: the read of job_runs throws (a rejected promise, not an answer with an error): each list says so in fixed
+      // words and does its work, as every run did before (fix round's plant J11, the catch giving an empty set, fails here)
+      twThrown: [{ start: "2026-12-08T13:08:12Z", args: SCHED, runs: FOUR("2026-12-08T11:28:00Z"), db: [{ table: "job_runs", verb: "select", throws: true, message: "TypeError: fetch failed ZqKEYXs" }] }, { TOPIX: "both", TWSE: "both" }],
+    };
+    for (const [k, [w]] of Object.entries(TW_WORLDS)) STW[k] = { ...w, members: [...MEMBERS, ...TW_MEMBERS] };
+    const FLAG: Record<Exclude<Due, "none">, string[]> = { both: ["--mflow"], stats: [], mflow: ["--mflow-only"] };
     const statsFile = fileURLToPath(new URL("../jobs/stats_deno.ts", import.meta.url)), tmpS = mkdtempSync(joinPath(tmpdir(), "orrery-st-"));
     type StRec = { db?: string; ops?: unknown[][]; fetch?: string };
-    const stRuns: Record<string, { status: number | null; out: string[]; err: string[]; rec: StRec[]; net: string[]; rows: Record<string, Array<Record<string, unknown>>> }> = {};
+    type StRun = { status: number | null; out: string[]; err: string[]; rec: StRec[]; net: string[]; rows: Record<string, Array<Record<string, unknown>>>; clk: number[] };
+    const stRuns: Record<string, StRun> = {};
+    // a run's requests and writes but its reads of job_runs and Yahoo's cookie and crumb (a process keeps those 25 minutes
+    // for every list, yahoo.ts: a run of one list asks for them where a run of two asks once), cut where TWSE's part begins
+    const isCrumb = (x: StRec) => !!x.fetch && (x.fetch === "https://fc.yahoo.com" || x.fetch.includes("/v1/test/getcrumb"));
+    const keptOf = (r: StRun) => r.rec.map((x, i) => ({ x, t: r.clk[i] })).filter(({ x }) => !(x.db === "job_runs" && x.ops?.[0]?.[0] === "select") && !isCrumb(x));
+    const twSeg = (r: StRun) => { const k = keptOf(r), at = k.findIndex(({ x }) => /"TWSE"|\.TW\b/.test(JSON.stringify(x))); return at < 0 ? { TOPIX: k.map((y) => y.x), TWSE: [] as StRec[], twStart: null as number | null } : { TOPIX: k.slice(0, at).map((y) => y.x), TWSE: k.slice(at).map((y) => y.x), twStart: k[at].t }; };
     try {
       writeFileSync(joinPath(tmpS, "pre.cjs"), ST_PRE); writeFileSync(joinPath(tmpS, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__stDb };\n"); writeFileSync(joinPath(tmpS, "empty.cjs"), "module.exports = {};\n");
-      for (const [name, w] of Object.entries(STW)) {
+      const runSt = (name: string, w: StWorld) => {
         const dir = joinPath(tmpS, name); mkdirSync(dir);
         writeFileSync(joinPath(dir, "world.json"), JSON.stringify({ start: w.start, args: w.args, env: { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin-key" }, holidays: HOL, yahoo: w.yahoo ?? [], db: w.db ?? [], readMs: w.readMs ?? 0,
-          rows: { constituents: MEMBERS, constituent_stats: w.stats ?? [], breadth_history: [], sessions_cal: HOL.map((d) => ({ market: "TSE", d })), job_runs: w.runs ?? [] } }));
+          rows: { constituents: w.members ?? MEMBERS, constituent_stats: w.stats ?? [], breadth_history: [], sessions_cal: HOL.map((d) => ({ market: "TSE", d })), job_runs: w.runs ?? [] } }));
         const r = spawnSync(process.execPath, ["--require", joinPath(tmpS, "pre.cjs"), "--import", "tsx", statsFile], { cwd: dirname(statsFile), encoding: "utf8", timeout: 120e3,
           env: { ...process.env, ST_WORLD: joinPath(dir, "world.json"), ST_STUBS: tmpS, ST_SEEN: joinPath(dir, "seen.json") } });
-        let s: { rec: StRec[]; said: string[]; rows: Record<string, Array<Record<string, unknown>>> } = { rec: [], said: ["no record"], rows: {} };
+        let s: { rec: StRec[]; said: string[]; rows: Record<string, Array<Record<string, unknown>>>; clk?: number[] } = { rec: [], said: ["no record"], rows: {} };
         try { s = JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string); } catch { /* the run did not reach its end */ }
         const lines = (t: string) => (t || "").replace(/\n$/, "").split("\n").filter((l) => l !== "" && !/ExperimentalWarning|--trace-warnings|DeprecationWarning/.test(l));
-        stRuns[name] = { status: r.status, out: lines(r.stdout), err: lines(r.stderr), rec: s.rec, net: s.said.filter((x) => !/^local \S+\.pipe$/.test(x)), rows: s.rows };
+        stRuns[name] = { status: r.status, out: lines(r.stdout), err: lines(r.stderr), rec: s.rec, net: s.said.filter((x) => !/^local \S+\.pipe$/.test(x)), rows: s.rows, clk: s.clk ?? [] };
+      };
+      for (const [name, w] of Object.entries(STW)) runSt(name, w);
+      for (const [name, [, due]] of Object.entries(TW_WORLDS)) {
+        const w = STW[name], twStart = twSeg(stRuns[name]).twStart;
+        for (const L of ["TOPIX", "TWSE"] as const) { const d = due[L]; if (d !== "none") runSt(`ref-${name}-${L}`, { ...w, args: [L, ...FLAG[d]], start: L === "TWSE" && twStart != null ? new Date(twStart).toISOString() : w.start }); }
       }
     } finally { rmSync(tmpS, { recursive: true, force: true }); }
     const R = (n: string) => stRuns[n];
     const yahooOf = (n: string) => R(n).rec.filter((x) => x.fetch).length, writesOf = (n: string) => R(n).rec.filter((x) => x.db && !["select", "rpc"].includes(String(x.ops?.[0]?.[0])));
     const runsRead = (n: string) => R(n).rec.filter((x) => x.db === "job_runs" && x.ops?.[0]?.[0] === "select");
     const logged = (n: string) => (R(n).rows.job_runs ?? []).filter((x) => x.detail !== "ZqOLDXs") as unknown as Run[];
-    ck(`stats_deno ran in each of the ${Object.keys(STW).length} worlds with no network (${Object.values(stRuns).reduce((a, r) => a + r.rec.length, 0)} requests and queries to the stand-ins, ${Object.values(stRuns).reduce((a, r) => a + r.net.length, 0)} sockets or look-ups beyond tsx's local pipe)`,
+    ck(`stats_deno ran in each of the ${Object.keys(stRuns).length} worlds (${Object.keys(stRuns).length - Object.keys(STW).length} of them a list's part alone, below) with no network (${Object.values(stRuns).reduce((a, r) => a + r.rec.length, 0)} requests and queries to the stand-ins, ${Object.values(stRuns).reduce((a, r) => a + r.net.length, 0)} sockets or look-ups beyond tsx's local pipe)`,
       Object.values(stRuns).every((r) => r.rec.length > 0 && r.net.length === 0), Object.fromEntries(Object.entries(stRuns).map(([k, r]) => [k, { net: r.net, err: r.err.slice(0, 3) }])));
     const SAID = (n: string) => [...R(n).out, ...R(n).err];
-    const leaks = Object.keys(STW).flatMap((n) => SAID(n).filter((l) => SENT.test(l)).map((l) => `${n}: ${l.slice(0, 120)}`));
-    ck(`nothing of an error's own message, a key or a crumb reaches stats_deno's output in any world (${Object.keys(STW).reduce((a, n) => a + SAID(n).length, 0)} lines, ${leaks.length} with a sentinel)`, leaks.length === 0, leaks);
+    const leaks = Object.keys(stRuns).flatMap((n) => SAID(n).filter((l) => SENT.test(l)).map((l) => `${n}: ${l.slice(0, 120)}`));
+    ck(`nothing of an error's own message, a key or a crumb reaches stats_deno's output in any world (${Object.keys(stRuns).reduce((a, n) => a + SAID(n).length, 0)} lines, ${leaks.length} with a sentinel)`, leaks.length === 0, leaks);
     // the first run of a day: the same requests and the same writes, byte for byte, as a run without --if-missing, after one read of job_runs
     const strip = (n: string) => R(n).rec.filter((x) => !(x.db === "job_runs" && x.ops?.[0]?.[0] === "select"));
     const read1 = runsRead("first")[0]?.ops ?? [];
@@ -9379,6 +9427,63 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const printsSt = [...deno.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]);
     ck(`stats_deno's prints are the detail lines, the fixed words of --if-missing and of a failure, and the cause from causeOf (${printsSt.length} prints)`,
       JSON.stringify(printsSt) === JSON.stringify(["`${idx}: today's runs could not be read, so the work is done again`", "`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`", "`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`", "`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`", '"  " + s)', "`stats ${detail}`", '"  " + s)', "`mflow ${d2}`", "`${idx}: failed`", "`${idx}: cause: ${causeOf(e)}`"]), printsSt);
+
+    // (merged with IDX-4a-2) TOPIX and TWSE's list in one scheduled run ("TOPIX TWSE --mflow --if-missing", as the
+    // workflow fills it): each list's job_runs read in turn, and each list's requests and writes exactly those of the
+    // plain code (no --if-missing) run for that list alone, from the moment its part began, where its part is due
+    const SINCE = "2026-12-08T07:40:00.000Z";
+    const PRE: Record<Due, (L: string) => string[]> = { none: (L) => [`${L}: already written since ${SINCE}: nothing to do`], mflow: (L) => [`${L}: statistics already written since ${SINCE}: money flow only`], stats: (L) => [`${L}: money flow already written since ${SINCE}: statistics only`], both: () => [] };
+    const parts = (n: string) => logged(n).map((x) => `${x.job} ${x.ok}`).join(",");
+    const twGot = Object.entries(TW_WORLDS).map(([n, [w, due]]) => {
+      const L2 = ["TOPIX", "TWSE"] as const, ref = (L: "TOPIX" | "TWSE") => (due[L] === "none" ? null : R(`ref-${n}-${L}`) ?? null), seg = twSeg(R(n));
+      const reqOk = JSON.stringify(seg.TOPIX) === JSON.stringify(ref("TOPIX") ? twSeg(ref("TOPIX")!).TOPIX : []) && JSON.stringify(seg.TWSE) === JSON.stringify(ref("TWSE") ? twSeg(ref("TWSE")!).TWSE : [])
+        && L2.every((L) => !ref(L) || keptOf(ref(L)!).length > 0);
+      const scheduled = w.args.includes("--if-missing"), pre = (L: string) => (!scheduled ? [] : n === "twThrown" ? [`${L}: today's runs could not be read, so the work is done again`] : PRE[due[L as "TOPIX"]](L));
+      const wantOut = L2.flatMap((L) => [...pre(L), ...(ref(L)?.out ?? [])]), wantErr = L2.flatMap((L) => ref(L)?.err ?? []);
+      const wantLog = L2.flatMap((L) => (ref(L) ? logged(`ref-${n}-${L}`) : [])), wantStatus = L2.some((L) => ref(L)?.status === 1) ? 1 : 0;
+      const reads = runsRead(n).map((x) => JSON.stringify(x.ops)), wantReads = scheduled ? L2.map((L) => JSON.stringify([["select", "job"], ["in", "job", [`stats-actions:${L}`, `mflow-actions:${L}`]], ["eq", "ok", true], ["gte", "at", SINCE]])) : [];
+      const crumbs = R(n).rec.filter((x) => !!x.fetch && x.fetch.includes("/v1/test/getcrumb")).length;
+      return { n, reqOk, outOk: JSON.stringify(R(n).out) === JSON.stringify(wantOut), errOk: JSON.stringify(R(n).err) === JSON.stringify(wantErr), logOk: JSON.stringify(logged(n)) === JSON.stringify(wantLog),
+        readsOk: JSON.stringify(reads) === JSON.stringify(wantReads), statusOk: R(n).status === wantStatus, status: R(n).status, crumbs, yahoo: yahooOf(n), writes: writesOf(n).length, parts: parts(n), out: R(n).out, err: R(n).err };
+    });
+    const tw = (n: string) => twGot.find((x) => x.n === n)!, same = (n: string) => { const x = tw(n); return x.reqOk && x.outOk && x.errOk && x.logOk && x.readsOk && x.statusOk && x.crumbs <= 1; };
+    const TW_WANT: Array<[string, string, string]> = [
+      ["twTopixDone", "TOPIX's two parts logged ok today and TWSE's not: TOPIX has nothing to do, TWSE's statistics and money flow are worked out", "stats-actions:TWSE true,mflow-actions:TWSE true"],
+      ["twTwseDone", "TWSE's two parts logged ok today and TOPIX's statistics failed: TOPIX's two parts are worked out, TWSE has nothing to do", "stats-actions:TOPIX true,mflow-actions:TOPIX true"],
+      ["twBothDone", "all four parts logged ok today: nothing asked of Yahoo, nothing written, a line for each list", ""],
+      ["twFlowGap", "TOPIX's statistics logged ok today and its money flow failed, TWSE's not run today: TOPIX's money flow, then TWSE's two parts", "mflow-actions:TOPIX true,stats-actions:TWSE true,mflow-actions:TWSE true"],
+      ["twTopixFails", "TOPIX's statistics fail on a Yahoo error: TOPIX prints its failure and cause, TWSE's two parts still run and are logged, and the run exits 1", "stats-actions:TOPIX false,stats-actions:TWSE true,mflow-actions:TWSE true"],
+      ["twHand", "a run by hand with the input's default, every part logged ok today: it reads no job_runs and does both parts of both lists", "stats-actions:TOPIX true,mflow-actions:TOPIX true,stats-actions:TWSE true,mflow-actions:TWSE true"],
+    ];
+    for (const [n, what, want] of TW_WANT) {
+      const x = tw(n);
+      ck(`${what} (${x.out.filter((l) => !/^ {2}/.test(l)).join(" / ") || "no output"}${x.err.length ? ` / ${x.err.join(" / ")}` : ""}; logged ${x.parts || "nothing"}; Yahoo ${x.yahoo}, writes ${x.writes}, exit ${x.status}); each list's requests and writes those of the plain code run for that list alone where a part is due (${x.reqOk}), the job_runs reads one a list (${x.readsOk})`,
+        same(n) && x.parts === want && (n !== "twBothDone" || (x.yahoo === 0 && x.writes === 0)) && (n !== "twTopixFails" || (x.status === 1 && JSON.stringify(x.err) === JSON.stringify(["TOPIX: failed", "TOPIX: cause: Yahoo answered with an error"]))) && (n !== "twHand" || runsRead(n).length === 0),
+        { ...x, out: x.out.slice(0, 8) });
+    }
+    // ST1-F2 (the fix round's test gap): a read of job_runs that throws, not one answered with an error
+    const thrown = tw("twThrown");
+    ck(`the read of job_runs throws (a rejected promise, not an answer with an error): each list says "‹list›: today's runs could not be read, so the work is done again" (${thrown.out.filter((l) => /could not be read/.test(l)).length} lines) and does its work (logged ${thrown.parts}), its requests and writes those of the plain code (${thrown.reqOk})`,
+      same("twThrown") && thrown.parts === "stats-actions:TOPIX true,mflow-actions:TOPIX true,stats-actions:TWSE true,mflow-actions:TWSE true" && JSON.stringify(thrown.out.filter((l) => /could not be read/.test(l))) === JSON.stringify(["TOPIX: today's runs could not be read, so the work is done again", "TWSE: today's runs could not be read, so the work is done again"]),
+      { ...thrown, out: thrown.out.slice(0, 8) });
+    // (merged with IDX-4a-2) the live check: its comment names stats_deno.ts's failure line by number, as this file's own
+    // comment does; and its part 429s, whose lists are RELAY_CRON's (IDX-4a-2 added TWSE's flow there), asks for TWSE's
+    // two jobs on GitHub with TOPIX's
+    const failAt = deno.split("\n").findIndex((l) => l.trim() === "await logRun(job, false, msg, t0);") + 1;
+    const lcText = readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8") as string, selfText = readText(new URL("./logic.test.ts", import.meta.url), "utf8") as string;
+    const refsLc = [...lcText.matchAll(/stats_deno\.ts l\.(\d+)/g)].map((m) => Number(m[1])), refsSelf = [...selfText.matchAll(/stats_deno\.ts l\.(\d+)/g)].map((m) => Number(m[1]));
+    const Q4 = (await import(new URL("../jobs/lib/yahoo429.ts", import.meta.url).href).catch(() => null)) as { jobs429?: (l: readonly string[]) => string[] } | null;
+    const LISTS4 = [...new Set(RELAY_CRON.flatMap((c) => (c.idx ? [c.idx] : [])))], asked4 = Q4?.jobs429 ? Q4.jobs429(LISTS4) : [];
+    const lcLists = /\bconst LISTS = \[\.\.\.new Set\(RELAY_CRON\.flatMap\(\(c\) => \(c\.idx \? \[c\.idx\] : \[\]\)\)\)\]/.test(lcText), ACT4 = ["stats-actions:TOPIX", "mflow-actions:TOPIX", "stats-actions:TWSE", "mflow-actions:TWSE"];
+    ck(`the live check: its comment names stats_deno.ts's failure line by number (l.${refsLc.join(", l.")}; the line that logs a failure's message is l.${failAt}), as this file's does (l.${refsSelf.join(", l.")}); its part 429s takes RELAY_CRON's lists (${lcLists}: ${LISTS4.join(" ")}) and asks for ${ACT4.filter((j) => asked4.includes(j)).length} of TOPIX's and TWSE's ${ACT4.length} jobs on GitHub`,
+      failAt > 0 && refsLc.length === 1 && refsLc[0] === failAt && refsSelf.length > 0 && refsSelf.every((x) => x === failAt) && lcLists && LISTS4.includes("TWSE") && ACT4.every((j) => asked4.includes(j)), { failAt, refsLc, refsSelf, asked4 });
+    // (merged with IDX-4a-2) ST-1 adds no migration: IDX-4a-2's is still the newest, and --if-missing reads job_runs'
+    // columns job, ok and at, which the first migration made
+    const migs = (listDir(new URL("../supabase/migrations/", import.meta.url)) as string[]).filter((x) => x.endsWith(".sql")).sort();
+    const initSql = readText(new URL("../supabase/migrations/20261107000001_init.sql", import.meta.url), "utf8") as string;
+    ck(`ST-1 adds no migration: the newest of the ${migs.length} is still IDX-4a-2's (${migs.at(-1)}), and the read of --if-missing asks for job_runs' job, ok and at, made by the first (${/create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)})`,
+      migs.at(-1) === "20261208000001_idx_twse.sql" && /create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)
+        && /\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", /.test(deno), migs.slice(-2));
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]

@@ -1124,13 +1124,21 @@ request, 100 a quote request; the schedules in `20261208000001_idx_twse.sql`), f
 
 | Read | Requests a weekday |
 |---|---|
-| statistics (`stats-topix`): 55 spark requests and 11 quote requests | 66 |
-| money flow (`stats-topix --mflow`): 11 quote requests | 11 |
+| statistics (`stats-topix`, the run that does TWSE's part): 55 spark requests and 11 quote requests | 66 |
+| money flow (`stats-topix --mflow`, the same run): 11 quote requests | 11 |
 | flow (`monitor-flow-twse`): 15 runs × 11 quote requests | 165 |
 | **Yahoo, total** | **242** |
 | Yahoo's cookie and crumb: 2 each time a run holds none younger than 25 minutes (each flow run; `stats-topix` each 25 minutes) | at most 30, and 2 for each 25 minutes of TWSE's part of `stats-topix` |
 | profiles and names (`monitor-sectors-twse`, every day): a profile request for each name without a sector and a quote request for each 100 without an English name, of 400 names at most, and its cookie and crumb | at most 406 a day until every name has a sector (about three days), then at most 3 while a name has no English name |
 | TWSE (`monitor-constituents`, every day): robots.txt, then the list | 2 |
+
+`stats-topix` is asked for three times each weekday (since ST-1), and the table counts each of its parts once: a later
+scheduled run that weekday asks Yahoo nothing for a part of TWSE's that `job_runs` logs as gone through since 07:40 UTC.
+A part that failed is not logged so, and a later scheduled run that weekday that gets to its work asks for it again,
+from its start; a scheduled run that cannot read `job_runs`, and a run started by hand, ask for both parts whatever was
+logged. Such a weekday asks for more: each such run asks again for the parts it does, 66 and 11 requests for both, as
+the table counts them.
+
 
 Yahoo's coverage of all 1,092 names is not known: of 100 asked on 30 Nov 2026, 100 were priced and 99 had a market cap.
 
@@ -1172,22 +1180,28 @@ its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the st
 summed under "no list named". The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a
 detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.
 
-**TOPIX's statistics on GitHub** (since 8 Dec 2026). A scheduled run of `stats-topix` works out TOPIX's statistics and
-money flow on GitHub not before 07:40 UTC (16:40 in Tokyo, after the close); a run started by hand (Actions ›
-stats-topix › Run workflow) goes at once, does both parts and does not read `job_runs`. GitHub starts this repository's
-scheduled runs hours late and on some days not at all (of the weekdays from 16 Nov to 8 Dec 2026, three had no TOPIX
-statistics), so the run is asked for three times each weekday, at 02:10, 06:10 and 10:10 UTC. Scheduled runs go one at a
-time: while one runs, the next is held, and a newer one takes the held one's place, which GitHub marks as cancelled
-(grey in the Actions list). A scheduled run that starts so early that its wait for 07:40 UTC would last 6 h or more, the
-job's limit, stops at once with a fixed note and leaves the day to a later run (3 Dec's run, which started at 00:21 UTC,
-waited six hours and was cancelled at the limit). Any other scheduled run first reads `job_runs`: a part
-(`stats-actions:TOPIX`, `mflow-actions:TOPIX`) that went through since the last weekday's 07:40 UTC is not done again,
-and the run says so in fixed words. A Tokyo holiday counts as a weekday: its first run works the statistics out again,
-as every run on a holiday did before, and the later ones do not. A list that fails prints, on the line after "‹list›:
-failed", "‹list›: cause: " and the cause in fixed words alone: "Yahoo answered 429", "Yahoo answered with an error", "no
-answer in time", "a database write failed" or "other" (a read the database refused is "other"); the message itself still
-goes to `job_runs` only. A missed day is filled by the next run that goes through: it books the newest close and writes
-the whole three-year breadth history again. `sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.
+**TOPIX's and TWSE's statistics on GitHub** (since 8 Dec 2026). A scheduled run of `stats-topix` works out the
+statistics and money flow of TOPIX, then of TWSE's listed companies (since IDX-4a-2), on GitHub not before 07:40 UTC
+(16:40 in Tokyo, after the close; Taipei closes at 05:30 UTC); a run started by hand (Actions › stats-topix › Run
+workflow) goes at once, does both parts of each list it names (`TOPIX TWSE` unless others are typed) and does not read
+`job_runs`. GitHub starts this repository's scheduled runs hours late and on some days not at all (of the weekdays from
+16 Nov to 8 Dec 2026, three had no TOPIX statistics), so the run is asked for three times each weekday, at 02:10, 06:10
+and 10:10 UTC. Scheduled runs go one at a time: while one runs, the next is held, and a newer one takes the held one's
+place, which GitHub marks as cancelled (grey in the Actions list). A scheduled run that starts so early that its wait
+for 07:40 UTC would last 6 h or more, the job's limit, stops at once with a fixed note and leaves the day to a later run
+(3 Dec's run, which started at 00:21 UTC, waited six hours and was cancelled at the limit). Any other scheduled run
+first reads `job_runs` for each list in turn: a part of that list (`stats-actions:‹list›`, `mflow-actions:‹list›`) that
+went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words. So a later run
+asks Yahoo nothing for a list whose two parts went through, and does again only a part that failed or that no run
+reached; a run that cannot read `job_runs` says "‹list›: today's runs could not be read, so the work is done again" and
+does both parts of that list. A holiday in Tokyo or Taipei counts as a weekday: its first run works the statistics out
+again, as every run on a holiday did before, and the later ones do not. A list that fails prints, on the line after
+"‹list›: failed", "‹list›: cause: " and the cause in fixed words alone: "Yahoo answered 429", "Yahoo answered with an
+error", "no answer in time", "a database write failed" or "other" (a read the database refused is "other"); the message
+itself still goes to `job_runs` only, and the next list is still worked out (the run then ends as failed). A missed day
+is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth history
+again. `sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.
+
 
 ### When a closed market opens (since 2026-11-21)
 

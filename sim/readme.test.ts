@@ -1102,7 +1102,7 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
   const N = 1092, sLimit = num(/limit=(\d+)/, argOf("monitor-sectors-twse")), ceil = (a: number, b: number) => Math.ceil(a / b);
   const stats = ceil(N, sparkN) + ceil(N, quoteN), mflow = ceil(N, quoteN), flow = runs * ceil(N, quoteN), total = stats + mflow + flow, crumbs = 2 * runs, prof = sLimit + 2 + ceil(sLimit, quoteN);
   const D = [
-    `| statistics (\`stats-topix\`): ${ceil(N, sparkN)} spark requests and ${ceil(N, quoteN)} quote requests | ${stats} |`, `| money flow (\`stats-topix --mflow\`): ${mflow} quote requests | ${mflow} |`,
+    `| statistics (\`stats-topix\`, the run that does TWSE's part): ${ceil(N, sparkN)} spark requests and ${ceil(N, quoteN)} quote requests | ${stats} |`, `| money flow (\`stats-topix --mflow\`, the same run): ${mflow} quote requests | ${mflow} |`,
     `| flow (\`monitor-flow-twse\`): ${runs} runs × ${ceil(N, quoteN)} quote requests | ${flow} |`, `| **Yahoo, total** | **${total}** |`,
     `| Yahoo's cookie and crumb: 2 each time a run holds none younger than 25 minutes (each flow run; \`stats-topix\` each 25 minutes) | at most ${crumbs}, and 2 for each 25 minutes of TWSE's part of \`stats-topix\` |`,
     `| profiles and names (\`monitor-sectors-twse\`, every day): a profile request for each name without a sector and a quote request for each 100 without an English name, of ${sLimit} names at most, and its cookie and crumb | at most ${prof} a day until every name has a sector (about three days), then at most 3 while a name has no English name |`,
@@ -1116,30 +1116,50 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
     flat.includes("`sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds these sentences and the table below to the code.") && logic.includes('console.log("\\n[TW] IDX-4a-2'));
 }
 
-console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics on GitHub is what stats-topix.yml, jobs/stats_deno.ts and jobs/lib/statsrun.ts do");
+console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's statistics on GitHub (since the merge with IDX-4a-2) is what stats-topix.yml, jobs/stats_deno.ts and jobs/lib/statsrun.ts do, and what the workflow's and statsrun.ts's comments say of it");
 {
   const flat = (t: string) => t.replace(/\s+/g, " ");
   const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
   const main = flat(src("README.md")), wf = src(".github/workflows/stats-topix.yml"), job = src("jobs/stats_deno.ts"), istats = src("supabase/functions/_shared/istats.ts");
-  const from = main.indexOf("**TOPIX's statistics on GitHub**"), para = from >= 0 ? main.slice(from, main.indexOf("### When a closed market opens", from)) : "";
+  const from = main.indexOf("**TOPIX's and TWSE's statistics on GitHub**"), para = from >= 0 ? main.slice(from, main.indexOf("### When a closed market opens", from)) : "";
   // statsrun.ts imports nothing: loaded here as it is, to put the README's cases to it
   let SR: { DUE_UTC_MIN: number; dayStart: (ms: number) => number; causeOf: (e: unknown) => string; CAUSES: readonly string[] } | null = null;
   try { SR = createRequire(import.meta.url)("../jobs/lib/statsrun.ts"); } catch { /* the checks say so */ }
   const day = (at: string) => (SR ? new Date(SR.dayStart(Date.parse(at))).toISOString() : "");
+  // the merge with IDX-4a-2 (8 Dec 2026): the run names TOPIX, then TWSE, unless others are typed, and the job works the
+  // named lists in turn, reading job_runs for each list's two parts inside its loop; a failed list does not end the loop
+  // (no break: the catch logs it, sets the exit code and the next list goes on); Tokyo closes at 15:30 there (06:30 UTC)
+  // and Taipei at 13:30 there (05:30 UTC) in the session table, so 07:40 UTC is 70 and 130 minutes after them
+  const sess = src("supabase/functions/_shared/sessions.ts"), loop = job.indexOf("for (const idx of idxs) {");
+  const perList = loop > 0 && job.indexOf("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") > loop && job.includes('const idxs = (args.length ? args : ["TOPIX"]) as IndexId[];')
+    && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow") && /^ {8}default: "TOPIX TWSE"$/m.test(wf);
+  const goesOn = loop > 0 && !/\bbreak\b|\breturn\b/.test(job.slice(loop)) && /await logRun\(job, false, msg, t0\);\n {4}Deno\.exitCode = 1;\n {2}\}\n\}\s*$/.test(job);
+  const at = (iso: string, tz: string) => { try { return new Date(iso).toLocaleTimeString("en-GB", { timeZone: tz, hour12: false }); } catch { return ""; } };
+  const closes = sess.includes('{ id: "TSE", name: "Tokyo", tz: "Asia/Tokyo", sessions: [[hm(9), hm(11, 30)], [hm(12, 30), hm(15, 30)]]') && sess.includes('{ id: "TWSE", name: "Taipei", tz: "Asia/Taipei", sessions: [[hm(9), hm(13, 30)]]')
+    && at("2026-12-08T06:30:00Z", "Asia/Tokyo") === "15:30:00" && at("2026-12-08T05:30:00Z", "Asia/Taipei") === "13:30:00" && !!SR && SR.DUE_UTC_MIN - (6 * 60 + 30) === 70 && SR.DUE_UTC_MIN - (5 * 60 + 30) === 130;
+  // a part left out: the run asks Yahoo nothing for a list whose two parts are logged (it goes on to the next list before
+  // any work); a read of job_runs that fails or throws gives null, said in fixed words, and both parts are done
+  const skip = job.includes("if (!stats && !mflow) { console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`); continue; }")
+    && job.indexOf("continue; }") < job.indexOf("await computeIndexStats(");
+  const unread = job.includes("if (done === null) console.log(`${idx}: today's runs could not be read, so the work is done again`);") && job.includes("return error ? null : new Set(") && job.includes("} catch { return null; }")
+    && job.includes("const stats = !mflowOnly && !done?.has(`stats-actions:${idx}`), mflow = wantFlow && !done?.has(`mflow-actions:${idx}`);");
+  // a part is logged as gone through only after its own work; a failure is logged not ok under the part's name
+  const okAfter = job.indexOf("const detail = await computeIndexStats(idx, ") >= 0 && job.indexOf("await logRun(job, true, detail, t0);") > job.indexOf("const detail = await computeIndexStats(idx, ")
+    && job.includes("if (mflow) { const d2 = await computeMoneyFlow(idx, (s) => console.log(\"  \" + s)); console.log(`mflow ${d2}`); await logRun(job, true, d2, t0); }") && job.includes("await logRun(job, false, msg, t0);");
   // (1) a scheduled run not before 07:40 UTC; a run started by hand at once, both parts, no read of job_runs (fix round,
   // ST1-B2: the sentence said "not before 07:40" of every run); asked for three times each weekday at the README's hours
   const crons = [...wf.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]), hours = crons.map((c) => /^(\d+) (\d+) \* \* 1-5$/.exec(c)).map((m) => (m ? `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : "?"));
   const due = !!SR && SR.DUE_UTC_MIN === 7 * 60 + 40 && wf.includes('target=$(date -u -d "today 07:40" +%s)') && /^ {4}timeout-minutes: 360$/m.test(wf);
-  // by hand: the workflow is named stats-topix and has workflow_dispatch (TOPIX by default); the wait is on a scheduled run
+  // by hand: the workflow is named stats-topix and has workflow_dispatch (TOPIX TWSE by default, since IDX-4a-2); the wait is on a scheduled run
   // only; the run line passes --mflow always and --if-missing on a scheduled run only (so a hand run does both parts and
   // reads nothing of job_runs); a hand run's concurrency group is its own run id, so nothing holds it
   const byHand = /^name: stats-topix$/m.test(wf) && /^ {2}workflow_dispatch:\n {4}inputs:\n {6}indices:\n {8}description: [^\n]+\n {8}default: "TOPIX TWSE"$/m.test(wf)
     && /- name: Wait until 07:40 UTC\n {8}id: wait\n {8}if: github\.event_name == 'schedule'\n/.test(wf) && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}")
     && /^ {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}$/m.test(wf) && job.includes("const since = dayStart(Date.now()), done = ifMissing ? await doneSince(");
-  const timesSaid = para.includes("A scheduled run of `stats-topix` works out TOPIX's statistics and money flow on GitHub not before 07:40 UTC (16:40 in Tokyo, after the close); a run started by hand (Actions › stats-topix › Run workflow) goes at once, does both parts and does not read `job_runs`.")
-    && !para.includes("`stats-topix` works out TOPIX's statistics and money flow on GitHub, not before")
+  const timesSaid = para.includes("A scheduled run of `stats-topix` works out the statistics and money flow of TOPIX, then of TWSE's listed companies (since IDX-4a-2), on GitHub not before 07:40 UTC (16:40 in Tokyo, after the close; Taipei closes at 05:30 UTC); a run started by hand (Actions › stats-topix › Run workflow) goes at once, does both parts of each list it names (`TOPIX TWSE` unless others are typed) and does not read `job_runs`.")
+    && !para.includes("works out TOPIX's statistics and money flow on GitHub") && !main.includes("**TOPIX's statistics on GitHub**") && perList && closes
     && para.includes("of the weekdays from 16 Nov to 8 Dec 2026, three had no TOPIX statistics") && para.includes(`so the run is asked for three times each weekday, at ${hours.slice(0, -1).join(", ")} and ${hours[hours.length - 1]} UTC.`);
-  ck(`README: a scheduled run not before 07:40 UTC, a run started by hand at once with both parts and no read of job_runs, asked for three times each weekday at the workflow's hours (${hours.join(", ")}; words ${timesSaid}, code ${due}, by hand ${byHand})`, timesSaid && due && byHand && crons.length === 3, { crons });
+  ck(`README: a scheduled run not before 07:40 UTC works out TOPIX, then TWSE's listed companies (Taipei's close 05:30 UTC); a run started by hand at once with both parts of each list it names (TOPIX TWSE unless typed) and no read of job_runs; asked for three times each weekday at the workflow's hours (${hours.join(", ")}; words ${timesSaid}, code ${due}, by hand ${byHand}, lists in turn ${perList}, closes ${closes})`, timesSaid && due && byHand && crons.length === 3, { crons });
   // (2) what a scheduled run reads first, the parts by name, since the last weekday's 07:40 UTC, a holiday a weekday
   const read = /db\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", new Date\(since\)\.toISOString\(\)\)/.test(job)
     && job.includes("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") && job.includes("const since = dayStart(Date.now()), done = ifMissing ?")
@@ -1149,9 +1169,11 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
     && job.includes("else if (!mflow && wantFlow) console.log(`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`)");
   const days = [day("2026-12-08T13:08:12Z"), day("2026-12-05T10:00:00Z"), day("2026-12-07T05:00:00Z"), day("2026-11-23T10:41:10Z"), day("2026-11-23T13:00:00Z")];
   const daysOk = JSON.stringify(days) === JSON.stringify(["2026-12-08T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-11-23T07:40:00.000Z", "2026-11-23T07:40:00.000Z"]) && !!SR && SR.dayStart.length === 1;
-  const readSaid = para.includes("Any other scheduled run first reads `job_runs`: a part (`stats-actions:TOPIX`, `mflow-actions:TOPIX`) that went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words.")
-    && para.includes("A Tokyo holiday counts as a weekday: its first run works the statistics out again, as every run on a holiday did before, and the later ones do not.");
-  ck(`README: a scheduled run first reads job_runs for the two parts done since the last weekday's 07:40 UTC, and a Tokyo holiday is a weekday (words ${readSaid}, code ${read && fixed}, days ${days.map((d) => d.slice(0, 16)).join(", ")})`, readSaid && read && fixed && daysOk, { days });
+  const readSaid = para.includes("Any other scheduled run first reads `job_runs` for each list in turn: a part of that list (`stats-actions:‹list›`, `mflow-actions:‹list›`) that went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words.")
+    && para.includes("So a later run asks Yahoo nothing for a list whose two parts went through, and does again only a part that failed or that no run reached; a run that cannot read `job_runs` says \"‹list›: today's runs could not be read, so the work is done again\" and does both parts of that list.")
+    && para.includes("A holiday in Tokyo or Taipei counts as a weekday: its first run works the statistics out again, as every run on a holiday did before, and the later ones do not.")
+    && !para.includes("(`stats-actions:TOPIX`, `mflow-actions:TOPIX`)") && !para.includes("A Tokyo holiday counts as a weekday");
+  ck(`README: a scheduled run first reads job_runs for each list in turn, for its two parts done since the last weekday's 07:40 UTC (the same day for every list: dayStart takes the time alone), asks Yahoo nothing for a list whose two parts went through, does both when job_runs cannot be read, and a holiday in Tokyo or Taipei is a weekday (words ${readSaid}, code ${read && fixed}, per list ${perList}, skip ${skip}, unread ${unread}, logged after the work ${okAfter}, days ${days.map((d) => d.slice(0, 16)).join(", ")})`, readSaid && read && fixed && perList && skip && unread && okAfter && daysOk, { days });
   // (3) a start whose wait would last 6 h or more, the job's limit, stops at once with a fixed note (fix round, ST1-B1:
   // the stop was at 5 h 30 min, and the words said such a start used to be cancelled, which was false from 01:41:19 to
   // 02:09:59 UTC; sim/logic.test.ts [ST] runs the step against live's on those starts)
@@ -1161,12 +1183,12 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
     && !/5 h 30 min|used to be cancelled/.test(para) && !/5 h 30 min|19800|19,800/.test(wf);
   ck(`README: a start whose wait would last 6 h or more, the job's limit, stops at once with a fixed note (words ${earlySaid}, code ${early})`, earlySaid && early);
   // (4) a failure's cause in fixed words, the five of statsrun.ts in its order; the message to job_runs only
-  const quoted = /the cause in fixed words alone: ((?:"[^"]+", )*"[^"]+" or "[^"]+") \(a read the database refused is "other"\); the message itself still goes to `job_runs` only\./.exec(para)?.[1] ?? "";
+  const quoted = /the cause in fixed words alone: ((?:"[^"]+", )*"[^"]+" or "[^"]+") \(a read the database refused is "other"\); the message itself still goes to `job_runs` only, and the next list is still worked out \(the run then ends as failed\)\./.exec(para)?.[1] ?? "";
   const listed = [...quoted.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
   const cause = /console\.error\(`\$\{idx\}: failed`\);\n {4}console\.error\(`\$\{idx\}: cause: \$\{causeOf\(e\)\}`\);\n {4}await logRun\(job, false, msg, t0\);/.test(job)
     && !!SR && JSON.stringify(listed) === JSON.stringify(SR.CAUSES) && SR.causeOf(new Error("permission denied for table constituents")) === "other" && SR.causeOf(new Error("constituent_stats: permission denied")) === "a database write failed";
   const causeSaid = para.includes("A list that fails prints, on the line after \"‹list›: failed\", \"‹list›: cause: \" and the cause in fixed words alone:");
-  ck(`README: a list that fails prints its cause on the next line in fixed words, the ${listed.length} statsrun.ts names in its order (${listed.join("; ")}), a refused read "other" (words ${causeSaid}, code ${cause})`, causeSaid && cause, { listed });
+  ck(`README: a list that fails prints its cause on the next line in fixed words, the ${listed.length} statsrun.ts names in its order (${listed.join("; ")}), a refused read "other", and the next list still goes on, the run ending as failed (words ${causeSaid}, code ${cause}, goes on ${goesOn})`, causeSaid && cause && goesOn, { listed });
   // (5) a missed day filled by the next run that goes through: the newest close and the whole three-year breadth history
   const fill = /const sinceBreadth = new Date\(Date\.now\(\) - 3\.1 \* 365\.25 \* 86400e3\)/.test(istats) && /for \(const part of chunk\(bh, 1000\)\) \{ const \{ error: be \} = await db\.from\("breadth_history"\)\.upsert\(part, \{ onConflict: "idx,d" \}\)/.test(istats);
   const fillSaid = para.includes("A missed day is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth history again.")
@@ -1176,6 +1198,44 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
   const oneAtATime = /^concurrency:\n {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}\n {2}cancel-in-progress: false$/m.test(wf);
   const oneSaid = para.includes("Scheduled runs go one at a time: while one runs, the next is held, and a newer one takes the held one's place, which GitHub marks as cancelled (grey in the Actions list).");
   ck(`README: scheduled runs go one at a time, a newer held run taking the held one's place, shown as cancelled (words ${oneSaid}, code ${oneAtATime})`, oneSaid && oneAtATime);
+  // (7) the merge with IDX-4a-2 (8 Dec 2026): the table of the requests TWSE's list adds counts each part of stats-topix
+  // once (55 + 11 and 11 for 1,092 names: [TW] (d) works them out from yahoo.ts); the sentence after it says when a
+  // weekday asks for more, as the code does it: three scheduled runs, a later one leaving out a part logged as gone
+  // through (logged only after the part's work), a failed part logged not ok and done again from its start by the next
+  // scheduled run that gets to its work, a run that cannot read job_runs or started by hand doing both parts
+  const rows = main.includes("| statistics (`stats-topix`, the run that does TWSE's part): 55 spark requests and 11 quote requests | 66 |") && main.includes("| money flow (`stats-topix --mflow`, the same run): 11 quote requests | 11 |")
+    && !main.includes("| statistics (`stats-topix`): ") && !main.includes("| money flow (`stats-topix --mflow`): ");
+  const after = main.includes("`stats-topix` is asked for three times each weekday (since ST-1), and the table counts each of its parts once: a later scheduled run that weekday asks Yahoo nothing for a part of TWSE's that `job_runs` logs as gone through since 07:40 UTC. A part that failed is not logged so, and a later scheduled run that weekday that gets to its work asks for it again, from its start; a scheduled run that cannot read `job_runs`, and a run started by hand, ask for both parts whatever was logged. Such a weekday asks for more: each such run asks again for the parts it does, 66 and 11 requests for both, as the table counts them.")
+    && main.indexOf("| TWSE (`monitor-constituents`, every day): robots.txt, then the list |") < main.indexOf("`stats-topix` is asked for three times each weekday (since ST-1)");
+  const fresh = /const detail = await computeIndexStats\(idx, \(s\) => console\.log\("  " \+ s\)\);/.test(job) && /await computeMoneyFlow\(idx, \(s\) => console\.log\("  " \+ s\)\)/.test(job);
+  ck(`README: the table of TWSE's requests counts each part of stats-topix once (the run that does TWSE's part, the same run for money flow), and the sentence after it says when a weekday asks for more, as the code does (words ${rows && after}, three runs ${crons.length === 3}, per list ${perList}, skip ${skip}, logged after the work ${okAfter}, unread ${unread}, by hand ${byHand}, a part done from its start ${fresh})`,
+    rows && after && crons.length === 3 && perList && skip && okAfter && unread && byHand && fresh);
+  // (8) the workflow's own comments, held as README's are: TWSE's part is in the scheduled run, so the edge before which a
+  // start after 01:40 UTC may still be cancelled (the wait stops at 6 h alone, the job's limit 360 minutes, so a start a
+  // little after 01:40 waits under 6 h and its work comes on top) is not the 01:41:20 of TOPIX alone; each list's parts
+  // read in turn; a hand run both parts of each list it names; Taipei's close before a scheduled run's work
+  const wfSaid = flat(wf.slice(0, wf.indexOf("\non:")).split("\n").map((l) => l.replace(/^#\s*/, "")).join(" "));
+  const W = [
+    "A start after 01:40 UTC waits as before ST-1, and one so soon after 01:40 that its wait and the rest of the job together pass six hours may still be cancelled at the limit, as before.",
+    "The job's time outside the wait was 24 to 79 s in the 15 runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;",
+    "a scheduled run passes --if-missing: for each list in turn, a part job_runs logs as done since the day's 07:40 UTC (stats-actions:<list>, mflow-actions:<list>; a holiday counts as a weekday) is not done again (jobs/lib/statsrun.ts), so a later run works only on the parts an earlier one did not get through (on all of them when it cannot read job_runs);",
+    "scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both do a part;",
+    "--if-missing: it goes at once and does both parts of each list it names, as before ST-1.",
+    "Taipei closes at 05:30 UTC, before a scheduled run works (07:40 UTC at the earliest); a run started by hand goes at once, even while Taipei trades."];
+  const wfGone = ["one that starts before about 01:41:20 may still be cancelled", "so a later run works only when an earlier one did not", "do not both work;", "it goes at once and does both parts, as before", "before the run's first step ends", "(a Tokyo holiday counts as a weekday)"].filter((s) => wfSaid.includes(s));
+  const edge = early && Date.parse("2026-12-08T07:40:00Z") - 21600e3 === Date.parse("2026-12-08T01:40:00Z") && Date.parse("2026-12-08T01:40:00Z") + 80e3 === Date.parse("2026-12-08T01:41:20Z");
+  ck(`stats-topix.yml's comments: TWSE's part moves the edge of a start that may still be cancelled later than TOPIX's 01:41:20 (07:40 less 6 h, plus 80 s: ${edge}), parts read per list, a hand run both parts of each list it names, Taipei's close before 07:40 (${W.filter((w) => !wfSaid.includes(w)).length} of ${W.length} sentences missing, ${wfGone.length} old ones left; per list ${perList}, unread ${unread}, by hand ${byHand}, closes ${closes})`,
+    W.every((w) => wfSaid.includes(w)) && wfGone.length === 0 && edge && perList && unread && byHand && closes && due, { missing: W.filter((w) => !wfSaid.includes(w)), wfGone });
+  // (9) statsrun.ts's own comments: the read per list, the two closes, one day of work for every list (dayStart takes the
+  // time alone) and a holiday of either market a weekday
+  const srSaid = flat(src("jobs/lib/statsrun.ts").split("\n").map((l) => l.replace(/^\s*(?:\/\/|\/\*\*|\*\/|\*)\s?/, "").replace(/\s*\*\/\s*$/, "")).join(" "));
+  const S = [
+    "each scheduled run first reads job_runs for each list in turn (TOPIX, then TWSE's listed companies since IDX-4a-2): a part of that list already done since the day's 07:40 UTC is not done again.",
+    "The earliest the work may start: 07:40 UTC, 16:40 in Tokyo, an hour and ten minutes after Tokyo's close (two hours and ten minutes after Taipei's, 05:30 UTC).",
+    "The start of the day of work a run at `nowMs` belongs to: the latest 07:40 UTC on a Monday to Friday at or before it, the same for every list. A holiday of a list's market (Tokyo's for TOPIX, Taipei's for TWSE's list) counts as a weekday like any other: its first run works that list's statistics out again (no new close is booked; the quotes are read again), as every run on a holiday did before, and the later runs that day do not."];
+  const srGone = ["reads job_runs: a part already done", "an hour and ten minutes after the close.", "A Tokyo holiday counts as a weekday"].filter((s) => srSaid.includes(s));
+  ck(`jobs/lib/statsrun.ts's comments: job_runs read for each list in turn, 07:40 UTC 70 minutes after Tokyo's close and 130 after Taipei's, the same day of work for every list, a holiday of either market a weekday (${S.filter((s) => !srSaid.includes(s)).length} of ${S.length} sentences missing, ${srGone.length} old ones left; per list ${perList}, closes ${closes}, one parameter ${!!SR && SR.dayStart.length === 1}, days ${daysOk})`,
+    S.every((s) => srSaid.includes(s)) && srGone.length === 0 && perList && closes && daysOk, { missing: S.filter((s) => !srSaid.includes(s)), srGone });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
