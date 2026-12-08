@@ -8189,6 +8189,299 @@ for (const s of W.steps) {
       seen.every((x) => x.req && x.made >= 1 && x.given === x.made && x.pages === 0), seen);
   }
 
+  console.log("\n[ST] ST-1 (8 Dec 2026): stats-topix's missed weekdays: three runs asked for each weekday, each scheduled run doing only what job_runs does not log as done since the day's 07:40 UTC (a Tokyo holiday a weekday like any other), a run that would wait past the six-hour limit stopping at once with a fixed note, and a failure's cause in fixed words; the workflow read as YAML and its wait step run in bash on a stand-in clock, jobs/stats_deno.ts run as the program on a stand-in Deno, clock, Yahoo and database");
+  {
+    // Why (GitHub's run and step times): of the 17 weekdays from 16 Nov to 8 Dec 2026, 14 got TOPIX's
+    // statistics. On 2 Dec GitHub created no run; on 3 Dec the only run started at 00:21 UTC and was cancelled at the
+    // six-hour limit while it waited for 07:40; on 4 Dec the run waited, then printed "TOPIX: failed" after 64 s of work,
+    // and nothing public says why. A missed day leaves EQUITIES' TOPIX rows on the close before (their 1W to 36M, averages
+    // and 52-week range a day old), the three-year breadth chart without the day, and, through the next session, no limit
+    // chip on any TOPIX row (no-base); the next run that goes through fills all of it.
+    let SR: { dayStart: (ms: number) => number; causeOf: (e: unknown) => string; CAUSES: readonly string[]; DUE_UTC_MIN: number } | null = null, srErr = "";
+    try { SR = await import("../jobs/lib/statsrun.ts") as never; } catch (e) { srErr = e instanceof Error ? e.message.split("\n")[0] : String(e); }
+    // the day of work a moment belongs to: the latest 07:40 UTC on a Monday to Friday at or before it
+    const DAYS: Array<[string, string, string]> = [
+      ["2026-12-08T13:08:12Z", "2026-12-08T07:40:00.000Z", "a Tuesday's run after 07:40 (8 Dec's own)"],
+      ["2026-12-08T07:40:00Z", "2026-12-08T07:40:00.000Z", "07:40 itself"],
+      ["2026-12-08T07:39:59Z", "2026-12-07T07:40:00.000Z", "a second before: Monday's"],
+      ["2026-12-03T00:21:10Z", "2026-12-02T07:40:00.000Z", "3 Dec's 00:21 start: 2 Dec's"],
+      ["2026-12-07T05:00:00Z", "2026-12-04T07:40:00.000Z", "Monday before 07:40: Friday's"],
+      ["2026-12-05T10:00:00Z", "2026-12-04T07:40:00.000Z", "a Saturday: Friday's"],
+      ["2026-12-06T23:59:59Z", "2026-12-04T07:40:00.000Z", "Sunday night: Friday's"],
+      ["2026-11-23T10:41:10Z", "2026-11-23T07:40:00.000Z", "Monday 23 Nov, a Tokyo holiday: a weekday like any other"],
+    ];
+    const daysGot = DAYS.map(([at, want, what]) => { const got = SR ? new Date(SR.dayStart(Date.parse(at))).toISOString() : "(no statsrun.ts)"; return { at, want, got, what, ok: got === want }; });
+    ck(`the day of work of a moment is the latest 07:40 UTC on a Monday to Friday at or before it (${daysGot.filter((d) => d.ok).length} of ${DAYS.length}: ${daysGot.map((d) => `${d.what} ${d.ok ? "right" : `${d.got} for ${d.want}`}`).join("; ")})${srErr ? ` (${srErr})` : ""}`,
+      !!SR && SR.DUE_UTC_MIN === 7 * 60 + 40 && daysGot.every((d) => d.ok), daysGot.filter((d) => !d.ok));
+    // the cause in fixed words: named only where the error's own form says it
+    const named = (m: string, name?: string) => { const e = new Error(m); if (name) e.name = name; return e; };
+    const CASES: Array<[unknown, string, string]> = [
+      [named("spark: Yahoo answered 429 (2)"), "Yahoo answered 429", "tallyFailure's note for spark"], [named("quotes: Yahoo answered 429 (1)"), "Yahoo answered 429", "and for quotes"],
+      [named("Signal timed out. ZqTIMEXs", "TimeoutError"), "no answer in time", "a request stopped by its own limit"],
+      [named("HTTP 503"), "Yahoo answered with an error", "getJson's word for an answer not 200"], [named("yahoo quote: HTTP 500"), "Yahoo answered with an error", "quotes'"], [named("yahoo: crumb failed (403)"), "Yahoo answered with an error", "the crumb's"],
+      [named("constituent_stats: permission denied ZqKEYXs"), "a database write failed", "the statistics' write"], [named("breadth_history: ZqJSONXs"), "a database write failed", "the breadth history's write"],
+      [named("permission denied for table constituents ZqKEYXs"), "other", "a read the database refused"], [named("error sending request for url (https://query2.finance.yahoo.com/v7/finance/quote?crumb=ZqCRUMBXs)"), "other", "a request that failed with its address"],
+      ["a thrown string", "other", "not an Error"], [named("HTTP 503 and more"), "other", "a message that only begins like one"], [named("spark: Yahoo answered 429 (2) ZqXs"), "other", "a note with more after it"],
+    ];
+    const causes = CASES.map(([e, want, what]) => ({ what, want, got: SR ? SR.causeOf(e) : "(no statsrun.ts)" }));
+    ck(`a failure's cause in fixed words, one of ${SR ? SR.CAUSES.length : 0} (${SR ? SR.CAUSES.map((c) => `"${c}"`).join(", ") : ""}), named only where the error's own form says it (${causes.filter((c) => c.got === c.want).length} of ${CASES.length}: ${causes.map((c) => `${c.what} "${c.got}"`).join("; ")})`,
+      !!SR && JSON.stringify(SR.CAUSES) === JSON.stringify(["Yahoo answered 429", "Yahoo answered with an error", "no answer in time", "a database write failed", "other"]) && causes.every((c) => c.got === c.want), causes.filter((c) => c.got !== c.want));
+
+    // the workflow, read as YAML (block mappings and sequences, "|" blocks, quoted and plain scalars, comments): a form
+    // this reader does not know throws, and the check fails rather than reading the file another way
+    const parseYaml = (text: string): unknown => {
+      const strip = (s: string) => { let q = ""; for (let i = 0; i < s.length; i++) { const c = s[i]; if (q) { if (c === q) q = ""; } else if (c === '"' || c === "'") q = c; else if (c === "#" && (i === 0 || /\s/.test(s[i - 1]))) return s.slice(0, i).trimEnd(); } return s.trimEnd(); };
+      const raw = text.split("\n"), lines: Array<{ ind: number; s: string; n: number }> = [];
+      raw.forEach((r, n) => { const s = strip(r); if (s.trim()) lines.push({ ind: s.length - s.trimStart().length, s: s.trim(), n }); });
+      let p = 0;
+      const scalar = (v: string): string => { if (/^"(?:[^"\\]|\\.)*"$/.test(v)) return JSON.parse(v); if (/^'(?:[^']|'')*'$/.test(v)) return v.slice(1, -1).replace(/''/g, "'"); if (/^["'[{&*!|>%@`]/.test(v) || /: |\s#/.test(v)) throw new Error(`line ${lines[p - 1]?.n + 1}: not read: ${v}`); return v; };
+      const block = (keyLine: { ind: number; n: number }): string => {
+        const out: string[] = []; let n = keyLine.n + 1, ind = -1;
+        for (; n < raw.length; n++) { const r = raw[n]; if (r.trim() === "") { out.push(""); continue; } const i = r.length - r.trimStart().length; if (i <= keyLine.ind) break; if (ind < 0) ind = i; out.push(r.slice(ind)); }
+        while (out.length && out[out.length - 1] === "") out.pop();
+        while (p < lines.length && lines[p].n < n) p++;
+        return out.join("\n") + "\n";
+      };
+      const node = (ind: number): unknown => (lines[p].s === "-" || lines[p].s.startsWith("- ") ? seq(ind) : map(ind));
+      const value = (l: { ind: number; n: number }, rest: string | undefined, childInd: number): unknown => {
+        if (rest === undefined || rest === "") return p < lines.length && lines[p].ind > l.ind ? node(lines[p].ind) : null;
+        if (rest === "|") return block(l);
+        return scalar(rest);
+      };
+      const map = (ind: number): Record<string, unknown> => {
+        const o: Record<string, unknown> = {};
+        while (p < lines.length && lines[p].ind === ind && !lines[p].s.startsWith("- ")) {
+          const l = lines[p++], m = /^([A-Za-z0-9_-]+):(?: (.*))?$/.exec(l.s);
+          if (!m) throw new Error(`line ${l.n + 1}: not read: ${l.s}`);
+          if (m[1] in o) throw new Error(`line ${l.n + 1}: ${m[1]} twice`);
+          o[m[1]] = value(l, m[2], ind);
+        }
+        if (p < lines.length && lines[p].ind > ind) throw new Error(`line ${lines[p].n + 1}: indented where nothing opens`);
+        return o;
+      };
+      const seq = (ind: number): unknown[] => {
+        const a: unknown[] = [];
+        while (p < lines.length && lines[p].ind === ind && lines[p].s.startsWith("- ")) {
+          const l = lines[p], rest = l.s.slice(2);
+          if (/^[A-Za-z0-9_-]+:(?: |$)/.test(rest)) { lines[p] = { ind: ind + 2, s: rest, n: l.n }; a.push(map(ind + 2)); }
+          else { p++; a.push(scalar(rest)); }
+        }
+        return a;
+      };
+      const doc = node(0);
+      if (p < lines.length) throw new Error(`line ${lines[p].n + 1}: not read`);
+      return doc;
+    };
+    const wfText = readText(new URL("../.github/workflows/stats-topix.yml", import.meta.url), "utf8");
+    let wf: any = null, yErr = "";
+    try { wf = parseYaml(wfText); } catch (e) { yErr = e instanceof Error ? e.message : String(e); }
+    const crons: string[] = (wf?.on?.schedule ?? []).map((x: { cron?: string }) => x?.cron ?? "");
+    const job = wf?.jobs?.stats ?? {}, steps: Array<Record<string, string>> = Array.isArray(job.steps) ? job.steps : [], wait = steps[0] ?? {};
+    ck(`stats-topix.yml asks for the run three times each weekday, Monday to Friday UTC, the first as before (${crons.map((c) => `"${c}"`).join(", ") || "none read"})${yErr ? ` (${yErr})` : ""}`,
+      !yErr && JSON.stringify(crons) === JSON.stringify(["10 2 * * 1-5", "10 6 * * 1-5", "10 10 * * 1-5"]) && wf?.on && "workflow_dispatch" in wf.on, { crons, yErr });
+    const later = steps.slice(1), gated = later.filter((s) => s.if === "steps.wait.outputs.go != 'false'").length;
+    ck(`its first step waits for 07:40 UTC on a scheduled run only and is named for the others (id "${wait.id}"), every later step (${gated} of ${later.length}) runs unless that step said go=false, the job keeps its six-hour limit (${job["timeout-minutes"]}), and scheduled runs go one at a time while a dispatched run is not held behind them (group "${wf?.concurrency?.group}", cancel-in-progress ${wf?.concurrency?.["cancel-in-progress"]})`,
+      wait.name === "Wait until 07:40 UTC" && wait.id === "wait" && wait.if === "github.event_name == 'schedule'" && typeof wait.run === "string" && later.length === 3 && gated === later.length
+        && job["timeout-minutes"] === "360" && wf?.concurrency?.group === "stats-topix-${{ github.event_name }}" && wf?.concurrency?.["cancel-in-progress"] === "false", { wait, later: later.map((s) => s.if) });
+    // the step that runs the job, with GitHub's two expressions as each event fills them
+    const runLine = later[later.length - 1]?.run ?? "";
+    const filled = (scheduled: boolean, indices: string | null) => {
+      const a = "${{ github.event.inputs.indices || 'TOPIX' }}", b = "${{ github.event_name == 'schedule' && ' --if-missing' || '' }}";
+      return runLine.includes(a) && runLine.includes(b) && !runLine.replace(a, "").replace(b, "").includes("${{") ? runLine.replace(a, indices || "TOPIX").replace(b, scheduled ? " --if-missing" : "") : "(other expressions)";
+    };
+    ck(`a scheduled run passes --if-missing and a dispatched one does not ("${filled(true, null)}"; "${filled(false, "NK225")}")`,
+      filled(true, null) === "deno run -A --node-modules-dir=none jobs/stats_deno.ts TOPIX --mflow --if-missing" && filled(false, "NK225") === "deno run -A --node-modules-dir=none jobs/stats_deno.ts NK225 --mflow", runLine);
+
+    // the wait step, run in bash with GitHub's flags on a stand-in clock: `date` is the real one at the world's moment,
+    // `sleep` notes how long it was asked to wait and returns at once
+    const realDate = (spawnSync("bash", ["-c", "command -v date"], { encoding: "utf8" }).stdout || "").trim();
+    const tmpW = mkdtempSync(joinPath(tmpdir(), "orrery-st-wait-"));
+    type Waited = { at: string; code: number | null; out: string; slept: number[]; go: string | null };
+    const waits: Waited[] = [];
+    try {
+      const bin = joinPath(tmpW, "bin"); mkdirSync(bin);
+      writeFileSync(joinPath(bin, "date"), `#!/bin/bash\na=(); d=0\nwhile [ $# -gt 0 ]; do if [ "$1" = "-d" ]; then a+=("-d" "\${2//today/$("$REAL_DATE" -u -d "@$ST_NOW" +%F)}"); d=1; shift 2; else a+=("$1"); shift; fi; done\nif [ $d = 0 ]; then a=("-d" "@$ST_NOW" "\${a[@]}"); fi\nexec "$REAL_DATE" "\${a[@]}"\n`, { mode: 0o755 });
+      writeFileSync(joinPath(bin, "sleep"), `#!/bin/bash\necho "$1" >> "$ST_SLEPT"\n`, { mode: 0o755 });
+      writeFileSync(joinPath(tmpW, "step.sh"), typeof wait.run === "string" ? wait.run : "exit 9\n");
+      // the 16 scheduled runs since the 02:10 schedule (16 Nov to 8 Dec 2026, GitHub's created_at) and the edges
+      const AT = ["2026-11-16T09:33:34Z", "2026-11-17T10:39:13Z", "2026-11-18T10:04:25Z", "2026-11-19T10:15:36Z", "2026-11-20T09:57:58Z", "2026-11-23T10:41:10Z", "2026-11-24T12:24:11Z", "2026-11-25T11:12:27Z",
+        "2026-11-26T10:48:46Z", "2026-11-27T10:47:55Z", "2026-11-30T11:29:24Z", "2026-12-01T19:09:46Z", "2026-12-03T00:21:10Z", "2026-12-04T03:06:27Z", "2026-12-07T11:28:03Z", "2026-12-08T13:08:12Z",
+        "2026-12-09T02:09:59Z", "2026-12-09T02:10:00Z", "2026-12-09T07:39:59Z", "2026-12-09T07:40:00Z", "2026-12-09T23:59:00Z"];
+      AT.forEach((at, i) => {
+        const out = joinPath(tmpW, `out${i}`), slept = joinPath(tmpW, `slept${i}`); writeFileSync(out, ""); writeFileSync(slept, "");
+        const r = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", joinPath(tmpW, "step.sh")], { encoding: "utf8", timeout: 20e3, env: { PATH: `${bin}:/usr/bin:/bin`, REAL_DATE: realDate, ST_NOW: String(Date.parse(at) / 1000), ST_SLEPT: slept, GITHUB_OUTPUT: out } });
+        const go = /^go=(.*)$/m.exec(readFileSync(out, "utf8") as string)?.[1] ?? null;
+        waits.push({ at, code: r.status, out: (r.stdout || "").trim(), slept: (readFileSync(slept, "utf8") as string).split("\n").filter(Boolean).map(Number), go });
+      });
+    } finally { rmSync(tmpW, { recursive: true, force: true }); }
+    const TOO = "too early: the wait until 07:40 UTC would pass the six-hour limit, so a later run does the statistics";
+    const want = (at: string): { slept: number[]; out: string; go: string | null } => {
+      const t = Date.parse(at) / 1000, target = Date.parse(at.slice(0, 10) + "T07:40:00Z") / 1000, w = target - t;
+      return w > 19800 ? { slept: [], out: TOO, go: "false" } : w > 0 ? { slept: [w], out: `waiting ${w} s`, go: null } : { slept: [], out: "", go: null };
+    };
+    const wrong = waits.filter((x) => { const w = want(x.at); return x.code !== 0 || JSON.stringify(x.slept) !== JSON.stringify(w.slept) || x.out !== w.out || x.go !== w.go; });
+    const early = waits.filter((x) => x.go === "false").map((x) => x.at), longest = Math.max(0, ...waits.flatMap((x) => x.slept));
+    ck(`the wait step on GitHub's 16 starts since the 02:10 schedule and five edges, in bash on a stand-in clock (${realDate ? "the real date at each moment" : "no date found"}): no wait is longer than 5 h 30 min (the longest ${(longest / 3600).toFixed(2)} h), a start that would wait longer stops at once with the fixed note and go=false (${early.join(", ") || "none"}: 3 Dec's 00:21 start among them, which waited 6 h and was cancelled), 4 Dec's 03:06 start waits until 07:40 as before, and a start after 07:40 goes at once (${waits.length - wrong.length} of ${waits.length} as wanted)`,
+      !!realDate && waits.length === 21 && wrong.length === 0 && longest <= 19800 && JSON.stringify(early) === JSON.stringify(["2026-12-03T00:21:10Z", "2026-12-09T02:09:59Z"]), wrong.map((x) => ({ ...x, want: want(x.at) })));
+
+    // jobs/stats_deno.ts as the program, in a process of its own per world (Node with tsx and a file loaded first that
+    // stands in for Deno, the clock, Yahoo and supabase-js, and refuses every socket but tsx's own local pipe). Each
+    // request and each query is noted in the order sent; the database keeps what is written. The worlds' errors carry
+    // sentinels (Zq…Xs): a key, JSON, an address with crumb=.
+    const ST_PRE = String.raw`// sim/logic.test.ts [ST]: the stand-in world of jobs/stats_deno.ts, loaded before it
+const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
+const W = JSON.parse(fs.readFileSync(process.env.ST_WORLD, "utf8"));
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(process.env.ST_STUBS + (spec.startsWith("npm:@supabase/supabase-js@") ? "/supabase.cjs" : "/empty.cjs")).href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+const rec = [], said = [];
+const seen = (x) => { rec.push(JSON.parse(JSON.stringify(x))); };
+const refuse = (what) => function (...a) { const o = a[0], to = typeof o === "string" && !/^\d+$/.test(o) ? "local " + o : o && typeof o === "object" && o.path ? "local " + o.path : what; said.push(to); throw new Error("network denied in the stand-in world"); };
+net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls");
+dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
+const RealDate = Date; let clock = RealDate.parse(W.start);
+class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
+globalThis.Date = StandInDate;
+const realImmediate = setImmediate;
+globalThis.setTimeout = (fn, ms, ...a) => { const h = { off: false }; clock += Math.max(0, Number(ms) || 0); realImmediate(() => { if (!h.off) fn(...a); }); return h; };
+globalThis.clearTimeout = (h) => { if (h && typeof h === "object") h.off = true; };
+globalThis.Deno = { args: W.args, env: { get: (k) => W.env[k] }, exit: (c) => process.exit(c) };
+Object.defineProperty(globalThis.Deno, "exitCode", { get: () => process.exitCode ?? 0, set: (c) => { process.exitCode = c; } });
+// Yahoo: Tokyo's sessions (Monday to Friday less W.holidays) up to the world's day, each bar stamped 00:00 UTC; the quote
+// at 06:30 UTC of the last of them; W.yahoo names the reads that fail and how (a status, or an error with a name)
+const DAY = 86400e3, hol = new Set(W.holidays);
+const days = () => { const out = []; const end = Math.floor(clock / DAY) * DAY; for (let t = end - 400 * DAY; t <= end; t += DAY) { const d = new RealDate(t).toISOString().slice(0, 10), wd = new RealDate(t).getUTCDay(); if (wd >= 1 && wd <= 5 && !hol.has(d)) out.push(d); } return out; };
+const closeOf = (s, d) => 1000 + (s.charCodeAt(0) % 7) * 100 + ((RealDate.parse(d) / DAY) % 11) * 3;
+globalThis.fetch = async (input) => {
+  const u = String(input);
+  seen({ fetch: u });
+  const f = W.yahoo.find((x) => u.includes(x.has));
+  if (f && f.status) return new Response("", { status: f.status });
+  if (f) { const e = new Error(f.message.replace("{url}", u)); if (f.name) e.name = f.name; throw e; }
+  if (u === "https://fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=ZqCOOKIEXs; Path=/" } });
+  if (u.includes("/v1/test/getcrumb")) return new Response("ZqCRUMBXs", { status: 200 });
+  const syms = decodeURIComponent(new URL(u).searchParams.get("symbols") || "").split(","), ds = days(), last = ds[ds.length - 1], prev = ds[ds.length - 2];
+  if (u.includes("/v8/finance/spark")) { const out = {}; for (const s of syms) out[s] = { timestamp: ds.map((d) => RealDate.parse(d) / 1000), close: ds.map((d) => closeOf(s, d)), previousClose: null, chartPreviousClose: null, dataGranularity: 86400 }; return new Response(JSON.stringify(out), { status: 200 }); }
+  if (u.includes("/v7/finance/quote")) return new Response(JSON.stringify({ quoteResponse: { result: syms.map((s) => ({ symbol: s, regularMarketPrice: closeOf(s, last), regularMarketPreviousClose: closeOf(s, prev), regularMarketTime: RealDate.parse(last + "T06:30:00Z") / 1000, regularMarketDayHigh: closeOf(s, last) + 5, regularMarketDayLow: closeOf(s, last) - 5, regularMarketVolume: 100000, averageDailyVolume3Month: 90000, marketCap: 1e12 })) } }), { status: 200 });
+  return new Response("{}", { status: 200 });
+};
+// the database: supabase-js's chain over the world's tables (eq, in, like, gte, lte, order, range, limit); a write is kept;
+// W.db names the queries that fail, by table and verb, with their message
+const T = W.rows;
+const likeOk = (s, pat) => new RegExp("^" + String(pat).split("%").map((x) => x.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")).join(".*") + "$").test(s);
+const answer = (table, ops) => {
+  const verb = ops[0][0], f = W.db.find((x) => x.table === table && x.verb === verb);
+  if (f) return { data: null, error: { message: f.message }, count: null };
+  if (verb === "rpc") return { data: [], error: null, count: null };
+  const rows = (T[table] = T[table] || []);
+  const filt = (rs) => { for (const [op, k, v] of ops.slice(1)) { if (op === "eq") rs = rs.filter((r) => r[k] === v); else if (op === "in") rs = rs.filter((r) => v.includes(r[k])); else if (op === "like") rs = rs.filter((r) => likeOk(String(r[k]), v)); else if (op === "gte") rs = rs.filter((r) => r[k] >= v); else if (op === "lte") rs = rs.filter((r) => r[k] <= v); } return rs; };
+  if (verb === "insert") { for (const r of [].concat(ops[0][1])) rows.push({ at: new RealDate(clock).toISOString(), ...r }); return { data: null, error: null }; }
+  if (verb === "upsert") { const keys = String((ops[0][2] || {}).onConflict || "id").split(","); for (const r of [].concat(ops[0][1])) { const i = rows.findIndex((x) => keys.every((k) => x[k] === r[k])); if (i >= 0) rows[i] = { ...rows[i], ...r }; else rows.push({ ...r }); } return { data: null, error: null }; }
+  if (verb === "update") { for (const r of filt(rows)) Object.assign(r, ops[0][1]); return { data: null, error: null }; }
+  if (verb === "delete") { const gone = new Set(filt(rows)); T[table] = rows.filter((r) => !gone.has(r)); return { data: null, error: null }; }
+  let out = filt(rows.slice());
+  for (const [op, k, o] of ops.slice(1)) if (op === "order") out.sort((a, b) => (a[k] < b[k] ? -1 : a[k] > b[k] ? 1 : 0) * (o && o.ascending === false ? -1 : 1));
+  const rg = ops.find((x) => x[0] === "range"); if (rg) out = out.slice(rg[1], rg[2] + 1);
+  const lim = ops.find((x) => x[0] === "limit"); if (lim) out = out.slice(0, lim[1]);
+  const single = ops.some((x) => x[0] === "maybeSingle" || x[0] === "single");
+  return { data: (ops[0][2] || {}).head ? null : single ? out[0] ?? null : out, error: null, count: null };
+};
+const query = (table, first) => {
+  const ops = [first];
+  const p = new Proxy({}, { get: (_, k) => {
+    if (k === "then") return (ok, no) => { seen({ db: table, ops }); return Promise.resolve(answer(table, ops)).then(ok, no); };
+    if (typeof k === "symbol") return undefined;
+    return (...a) => { ops.push([k, ...a]); return p; };
+  } });
+  return p;
+};
+globalThis.__stDb = { rpc: (fn, args) => query("rpc:" + fn, ["rpc", args]), from: (table) => new Proxy({}, { get: (_, verb) => typeof verb === "symbol" ? undefined : (...a) => query(table, [verb, ...a]) }) };
+process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.stringify({ rec, said, code, rows: T })); });
+`;
+    const HOL = ["2026-11-03", "2026-11-23", "2026-12-31", "2027-01-01", "2027-01-11"];
+    const SENT = /Zq[A-Z0-9]+Xs|sb_secret|apikey|crumb=|"code"/;
+    type Run = { job: string; ok: boolean; at: string; detail?: string };
+    type StWorld = { start: string; args: string[]; runs?: Run[]; stats?: Array<Record<string, unknown>>; yahoo?: Array<{ has: string; status?: number; name?: string; message?: string }>; db?: Array<{ table: string; verb: string; message: string }> };
+    const ok = (job: string, at: string): Run => ({ job, ok: true, at, detail: "ZqOLDXs" }), bad = (job: string, at: string): Run => ({ job, ok: false, at, detail: "ZqOLDXs" });
+    const IFM = ["TOPIX", "--mflow", "--if-missing"];
+    const STW: Record<string, StWorld> = {
+      first: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-07T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-07T11:28:46Z"), bad("stats-actions:TOPIX", "2026-12-08T08:00:00Z"), ok("stats-actions:NK225", "2026-12-08T09:00:00Z")] },
+      bare: { start: "2026-12-08T13:08:12Z", args: ["TOPIX", "--mflow"], runs: [ok("stats-actions:TOPIX", "2026-12-08T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-08T11:28:46Z")] },
+      done: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-08T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-08T11:28:46Z")] },
+      half: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-08T11:28:40Z"), bad("mflow-actions:TOPIX", "2026-12-08T11:28:46Z")],
+        stats: ["1301.T", "6758.T", "7203.T"].map((symbol) => ({ idx: "TOPIX", symbol, name: symbol, d: "2026-12-08", close: 1200 })) },
+      saturday: { start: "2026-12-05T10:00:00Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-04T19:00:00Z"), ok("mflow-actions:TOPIX", "2026-12-04T19:00:09Z")] },
+      monday: { start: "2026-12-07T11:28:03Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-04T19:00:00Z"), ok("mflow-actions:TOPIX", "2026-12-04T19:00:09Z")] },
+      holiday: { start: "2026-11-23T10:41:10Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-11-20T09:58:20Z"), ok("mflow-actions:TOPIX", "2026-11-20T09:58:39Z")] },
+      unread: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-08T11:28:40Z")], db: [{ table: "job_runs", verb: "select", message: 'permission denied ZqKEYXs {"code":"ZqJSONXs"}' }] },
+      f429: { start: "2026-12-08T13:08:12Z", args: IFM, yahoo: [{ has: "/v8/finance/spark", status: 429 }] },
+      ftime: { start: "2026-12-08T13:08:12Z", args: IFM, yahoo: [{ has: "/v8/finance/spark", name: "TimeoutError", message: "Signal timed out ({url}) ZqTIMEXs" }] },
+      f503: { start: "2026-12-08T13:08:12Z", args: IFM, yahoo: [{ has: "/v8/finance/spark", status: 503 }] },
+      fwrite: { start: "2026-12-08T13:08:12Z", args: IFM, db: [{ table: "constituent_stats", verb: "upsert", message: 'permission denied ZqKEYXs {"code":"ZqJSONXs"}' }] },
+      fread: { start: "2026-12-08T13:08:12Z", args: IFM, db: [{ table: "constituents", verb: "select", message: "permission denied ZqKEYXs" }] },
+      fflow: { start: "2026-12-08T13:08:12Z", args: IFM, yahoo: [{ has: "/v7/finance/quote", status: 429 }] },
+    };
+    const MEMBERS = ["1301.T", "6758.T", "7203.T"].map((symbol) => ({ idx: "TOPIX", symbol, name: symbol, name_en: "Name " + symbol, sector: "S", gics_industry: null, weight: null }));
+    const statsFile = fileURLToPath(new URL("../jobs/stats_deno.ts", import.meta.url)), tmpS = mkdtempSync(joinPath(tmpdir(), "orrery-st-"));
+    type StRec = { db?: string; ops?: unknown[][]; fetch?: string };
+    const stRuns: Record<string, { status: number | null; out: string[]; err: string[]; rec: StRec[]; net: string[]; rows: Record<string, Array<Record<string, unknown>>> }> = {};
+    try {
+      writeFileSync(joinPath(tmpS, "pre.cjs"), ST_PRE); writeFileSync(joinPath(tmpS, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__stDb };\n"); writeFileSync(joinPath(tmpS, "empty.cjs"), "module.exports = {};\n");
+      for (const [name, w] of Object.entries(STW)) {
+        const dir = joinPath(tmpS, name); mkdirSync(dir);
+        writeFileSync(joinPath(dir, "world.json"), JSON.stringify({ start: w.start, args: w.args, env: { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin-key" }, holidays: HOL, yahoo: w.yahoo ?? [], db: w.db ?? [],
+          rows: { constituents: MEMBERS, constituent_stats: w.stats ?? [], breadth_history: [], sessions_cal: HOL.map((d) => ({ market: "TSE", d })), job_runs: w.runs ?? [] } }));
+        const r = spawnSync(process.execPath, ["--require", joinPath(tmpS, "pre.cjs"), "--import", "tsx", statsFile], { cwd: dirname(statsFile), encoding: "utf8", timeout: 120e3,
+          env: { ...process.env, ST_WORLD: joinPath(dir, "world.json"), ST_STUBS: tmpS, ST_SEEN: joinPath(dir, "seen.json") } });
+        let s: { rec: StRec[]; said: string[]; rows: Record<string, Array<Record<string, unknown>>> } = { rec: [], said: ["no record"], rows: {} };
+        try { s = JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string); } catch { /* the run did not reach its end */ }
+        const lines = (t: string) => (t || "").replace(/\n$/, "").split("\n").filter((l) => l !== "" && !/ExperimentalWarning|--trace-warnings|DeprecationWarning/.test(l));
+        stRuns[name] = { status: r.status, out: lines(r.stdout), err: lines(r.stderr), rec: s.rec, net: s.said.filter((x) => !/^local \S+\.pipe$/.test(x)), rows: s.rows };
+      }
+    } finally { rmSync(tmpS, { recursive: true, force: true }); }
+    const R = (n: string) => stRuns[n];
+    const yahooOf = (n: string) => R(n).rec.filter((x) => x.fetch).length, writesOf = (n: string) => R(n).rec.filter((x) => x.db && !["select", "rpc"].includes(String(x.ops?.[0]?.[0])));
+    const runsRead = (n: string) => R(n).rec.filter((x) => x.db === "job_runs" && x.ops?.[0]?.[0] === "select");
+    const logged = (n: string) => (R(n).rows.job_runs ?? []).filter((x) => x.detail !== "ZqOLDXs") as unknown as Run[];
+    ck(`stats_deno ran in each of the ${Object.keys(STW).length} worlds with no network (${Object.values(stRuns).reduce((a, r) => a + r.rec.length, 0)} requests and queries to the stand-ins, ${Object.values(stRuns).reduce((a, r) => a + r.net.length, 0)} sockets or look-ups beyond tsx's local pipe)`,
+      Object.values(stRuns).every((r) => r.rec.length > 0 && r.net.length === 0), Object.fromEntries(Object.entries(stRuns).map(([k, r]) => [k, { net: r.net, err: r.err.slice(0, 3) }])));
+    const SAID = (n: string) => [...R(n).out, ...R(n).err];
+    const leaks = Object.keys(STW).flatMap((n) => SAID(n).filter((l) => SENT.test(l)).map((l) => `${n}: ${l.slice(0, 120)}`));
+    ck(`nothing of an error's own message, a key or a crumb reaches stats_deno's output in any world (${Object.keys(STW).reduce((a, n) => a + SAID(n).length, 0)} lines, ${leaks.length} with a sentinel)`, leaks.length === 0, leaks);
+    // the first run of a day: the same requests and the same writes, byte for byte, as a run without --if-missing, after one read of job_runs
+    const strip = (n: string) => R(n).rec.filter((x) => !(x.db === "job_runs" && x.ops?.[0]?.[0] === "select"));
+    const read1 = runsRead("first")[0]?.ops ?? [];
+    ck(`the first scheduled run of a day (yesterday's runs, today's failed one and another list's in job_runs) reads job_runs once, for TOPIX's two parts logged ok since 07:40 today (${JSON.stringify(read1.slice(1))}), then asks Yahoo and writes exactly what a run without --if-missing does (${strip("first").length} and ${strip("bare").length} requests and queries, byte for byte; ${yahooOf("first")} to Yahoo), and prints the same lines`,
+      runsRead("first").length === 1 && runsRead("bare").length === 0 && JSON.stringify(read1) === JSON.stringify([["select", "job"], ["in", "job", ["stats-actions:TOPIX", "mflow-actions:TOPIX"]], ["eq", "ok", true], ["gte", "at", "2026-12-08T07:40:00.000Z"]])
+        && JSON.stringify(strip("first")) === JSON.stringify(strip("bare")) && yahooOf("first") > 0 && R("first").status === 0 && JSON.stringify(R("first").out) === JSON.stringify(R("bare").out) && R("first").out.length === 3 && R("first").err.length === 0,
+      { read1, first: R("first").out, bare: R("bare").out, err: R("first").err });
+    const nothing = (n: string, since: string) => R(n).status === 0 && yahooOf(n) === 0 && writesOf(n).length === 0 && JSON.stringify(R(n).out) === JSON.stringify([`TOPIX: already written since ${since}: nothing to do`]) && R(n).err.length === 0;
+    ck(`a later run the same day, with both parts logged ok since 07:40, prints "${R("done").out.join(" / ")}" and asks Yahoo nothing and writes nothing (${yahooOf("done")} requests, ${writesOf("done").length} writes); so does a Saturday's run with Friday's done (${R("saturday").out.join(" / ")})`,
+      nothing("done", "2026-12-08T07:40:00.000Z") && nothing("saturday", "2026-12-04T07:40:00.000Z"), { done: R("done").out, saturday: R("saturday").out });
+    const halfFetch = R("half").rec.filter((x) => x.fetch).map((x) => String(x.fetch).split("?")[0]), halfLog = logged("half");
+    ck(`statistics logged ok today and money flow failed: the run does the money flow only ("${R("half").out[0]}"; Yahoo asked ${[...new Set(halfFetch)].join(", ")}; logged ${halfLog.map((x) => `${x.job} ${x.ok}`).join(", ")})`,
+      R("half").status === 0 && R("half").out[0] === "TOPIX: statistics already written since 2026-12-08T07:40:00.000Z: money flow only" && /^mflow TOPIX: 3 of 3 quoted/.test(R("half").out[1] ?? "") && !halfFetch.some((u) => u.includes("/spark"))
+        && halfLog.length === 1 && halfLog[0].job === "mflow-actions:TOPIX" && halfLog[0].ok === true, { out: R("half").out, halfFetch, halfLog });
+    const works = (n: string) => R(n).status === 0 && logged(n).map((x) => `${x.job} ${x.ok}`).join() === "stats-actions:TOPIX true,mflow-actions:TOPIX true";
+    ck(`Monday's first run works though Friday's are logged (${R("monday").out.length} lines), and on 23 Nov, a Tokyo holiday, the first run works as every holiday run did (${logged("holiday").length} parts logged)`, works("monday") && works("holiday") && !R("monday").out.some((l) => /already written/.test(l)), { monday: R("monday").out, holiday: R("holiday").out });
+    ck(`job_runs that cannot be read: the run says so in fixed words ("${R("unread").out[0]}") and does the work again, as every run did before`,
+      R("unread").out[0] === "TOPIX: today's runs could not be read, so the work is done again" && works("unread"), R("unread").out);
+    // a failure: "‹list›: failed" as before, then the cause in fixed words; job_runs keeps the message as before
+    const FAILS: Array<[string, string, string, (d: string) => boolean]> = [
+      ["f429", "Yahoo answered 429", "stats-actions:TOPIX", (d) => d === "spark: Yahoo answered 429 (2)"],
+      ["ftime", "no answer in time", "stats-actions:TOPIX", (d) => /^Signal timed out \(https:\/\/query2\.finance\.yahoo\.com\/v8\/finance\/spark\?.*\) ZqTIMEXs$/.test(d)],
+      ["f503", "Yahoo answered with an error", "stats-actions:TOPIX", (d) => d === "HTTP 503"],
+      ["fwrite", "a database write failed", "stats-actions:TOPIX", (d) => d === 'constituent_stats: permission denied ZqKEYXs {"code":"ZqJSONXs"}'],
+      ["fread", "other", "stats-actions:TOPIX", (d) => d === "permission denied ZqKEYXs"],
+      ["fflow", "Yahoo answered 429", "mflow-actions:TOPIX", (d) => d === "quotes: Yahoo answered 429 (1)"],
+    ];
+    const failsGot = FAILS.map(([n, cause, job, det]) => { const l = logged(n).filter((x) => !x.ok); return { n, cause, err: R(n).err, status: R(n).status, job: l.map((x) => x.job).join(), right: R(n).status === 1 && JSON.stringify(R(n).err) === JSON.stringify(["TOPIX: failed", `TOPIX: cause: ${cause}`]) && l.length === 1 && l[0].job === job && det(String(l[0].detail)) }; });
+    ck(`a failed part prints "TOPIX: failed" and on the next line its cause, and job_runs keeps the message under the part that failed, as before (${failsGot.filter((f) => f.right).length} of ${FAILS.length}: ${failsGot.map((f) => `${f.n} "${f.cause}"`).join(", ")})`, failsGot.every((f) => f.right), failsGot.filter((f) => !f.right));
+    // no new place prints: the job's prints are the lines above, and the cause's words are statsrun.ts's own
+    const deno = readText(new URL("../jobs/stats_deno.ts", import.meta.url), "utf8");
+    const printsSt = [...deno.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]);
+    ck(`stats_deno's prints are the detail lines, the fixed words of --if-missing and of a failure, and the cause from causeOf (${printsSt.length} prints)`,
+      JSON.stringify(printsSt) === JSON.stringify(["`${idx}: today's runs could not be read, so the work is done again`", "`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`", "`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`", '"  " + s)', "`stats ${detail}`", '"  " + s)', "`mflow ${d2}`", "`${idx}: failed`", "`${idx}: cause: ${causeOf(e)}`"]), printsSt);
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {

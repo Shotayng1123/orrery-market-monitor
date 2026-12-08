@@ -7,10 +7,12 @@
 // three sentences of the two READMEs that the logic file still held to the code are held here too (the "personal use"
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
-// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough; and it runs
-// web/e2e/run.cjs --list, which needs only Node's own modules and starts nothing (CI-3).
+// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts; [ST] loads jobs/lib/statsrun.ts, which imports nothing
+// either), so jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
+// and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
@@ -994,6 +996,51 @@ console.log("\n[L6] L-6 (8 Dec 2026): what README.md, supabase/README.md and Hel
   const supSaid = lp.includes("Since L-6 `pf_ticket` sends `lim` on its `print` (side, price, base, width, at, closed) while a Tokyo print is at its limit, by the same rule for the ticket's own quote (`ticketPrint` in `_shared/rules/limitrow.ts`, `ticketLimit` in `api/index.ts`")
     && lp.includes("a server that cannot work it out in 2 s, or whose read fails, sends the print without it") && /const LIMIT_WAIT_MS = 2_000;/.test(route) && /limit\?: \(symbol: string, q: TicketQuote\) => Promise<PrintLim \| null>;/.test(route) && /limit: ticketLimit/.test(api);
   ck(`supabase/README.md says what pf_ticket sends at a limit and how long it waits, as the route and the server have it (${supSaid})`, supSaid, { supSaid });
+}
+
+console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics on GitHub is what stats-topix.yml, jobs/stats_deno.ts and jobs/lib/statsrun.ts do");
+{
+  const flat = (t: string) => t.replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const main = flat(src("README.md")), wf = src(".github/workflows/stats-topix.yml"), job = src("jobs/stats_deno.ts"), istats = src("supabase/functions/_shared/istats.ts");
+  const from = main.indexOf("**TOPIX's statistics on GitHub**"), para = from >= 0 ? main.slice(from, main.indexOf("### When a closed market opens", from)) : "";
+  // statsrun.ts imports nothing: loaded here as it is, to put the README's cases to it
+  let SR: { DUE_UTC_MIN: number; dayStart: (ms: number) => number; causeOf: (e: unknown) => string; CAUSES: readonly string[] } | null = null;
+  try { SR = createRequire(import.meta.url)("../jobs/lib/statsrun.ts"); } catch { /* the checks say so */ }
+  const day = (at: string) => (SR ? new Date(SR.dayStart(Date.parse(at))).toISOString() : "");
+  // (1) not before 07:40 UTC, asked for three times each weekday at the README's hours, the six-hour limit
+  const crons = [...wf.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]), hours = crons.map((c) => /^(\d+) (\d+) \* \* 1-5$/.exec(c)).map((m) => (m ? `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : "?"));
+  const due = !!SR && SR.DUE_UTC_MIN === 7 * 60 + 40 && wf.includes('target=$(date -u -d "today 07:40" +%s)') && /^ {4}timeout-minutes: 360$/m.test(wf);
+  const timesSaid = para.includes("`stats-topix` works out TOPIX's statistics and money flow on GitHub, not before 07:40 UTC (16:40 in Tokyo, after the close).")
+    && para.includes("of the weekdays from 16 Nov to 8 Dec 2026, three had no TOPIX statistics") && para.includes(`so the run is asked for three times each weekday, at ${hours.slice(0, -1).join(", ")} and ${hours[hours.length - 1]} UTC.`);
+  ck(`README: not before 07:40 UTC, asked for three times each weekday at the workflow's hours (${hours.join(", ")}; words ${timesSaid}, code ${due})`, timesSaid && due && crons.length === 3, { crons });
+  // (2) what a scheduled run reads first, the parts by name, since the last weekday's 07:40 UTC, a holiday a weekday
+  const read = /db\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", new Date\(since\)\.toISOString\(\)\)/.test(job)
+    && job.includes("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") && job.includes("const since = dayStart(t0), done = ifMissing ?")
+    && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}");
+  const fixed = job.includes("console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`)") && job.includes("console.log(`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`)");
+  const days = [day("2026-12-08T13:08:12Z"), day("2026-12-05T10:00:00Z"), day("2026-12-07T05:00:00Z"), day("2026-11-23T10:41:10Z"), day("2026-11-23T13:00:00Z")];
+  const daysOk = JSON.stringify(days) === JSON.stringify(["2026-12-08T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-11-23T07:40:00.000Z", "2026-11-23T07:40:00.000Z"]) && !!SR && SR.dayStart.length === 1;
+  const readSaid = para.includes("Each scheduled run first reads `job_runs`: a part (`stats-actions:TOPIX`, `mflow-actions:TOPIX`) that went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words.")
+    && para.includes("A Tokyo holiday counts as a weekday: its first run works the statistics out again, as every run on a holiday did before, and the later ones do not.");
+  ck(`README: a scheduled run first reads job_runs for the two parts done since the last weekday's 07:40 UTC, and a Tokyo holiday is a weekday (words ${readSaid}, code ${read && fixed}, days ${days.map((d) => d.slice(0, 16)).join(", ")})`, readSaid && read && fixed && daysOk, { days });
+  // (3) a start whose wait would pass 5 h 30 min stops at once with a fixed note
+  const early = wf.includes('if [ $((target - now)) -gt 19800 ]; then echo "too early: the wait until 07:40 UTC would pass the six-hour limit, so a later run does the statistics"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi')
+    && (wf.match(/^ {8}if: steps\.wait\.outputs\.go != 'false'$/gm) ?? []).length === 3 && 19800 === (5 * 60 + 30) * 60;
+  const earlySaid = para.includes("A run that starts so early that its wait for 07:40 UTC would last more than 5 h 30 min stops at once with a fixed note and leaves the day to a later run, where it used to be cancelled at the six-hour limit.");
+  ck(`README: a start whose wait would last more than 5 h 30 min stops at once with a fixed note (words ${earlySaid}, code ${early})`, earlySaid && early);
+  // (4) a failure's cause in fixed words, the five of statsrun.ts in its order; the message to job_runs only
+  const quoted = /the cause in fixed words alone: ((?:"[^"]+", )*"[^"]+" or "[^"]+") \(a read the database refused is "other"\); the message itself still goes to `job_runs` only\./.exec(para)?.[1] ?? "";
+  const listed = [...quoted.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const cause = /console\.error\(`\$\{idx\}: failed`\);\n {4}console\.error\(`\$\{idx\}: cause: \$\{causeOf\(e\)\}`\);\n {4}await logRun\(job, false, msg, t0\);/.test(job)
+    && !!SR && JSON.stringify(listed) === JSON.stringify(SR.CAUSES) && SR.causeOf(new Error("permission denied for table constituents")) === "other" && SR.causeOf(new Error("constituent_stats: permission denied")) === "a database write failed";
+  const causeSaid = para.includes("A list that fails prints, on the line after \"‹list›: failed\", \"‹list›: cause: \" and the cause in fixed words alone:");
+  ck(`README: a list that fails prints its cause on the next line in fixed words, the ${listed.length} statsrun.ts names in its order (${listed.join("; ")}), a refused read "other" (words ${causeSaid}, code ${cause})`, causeSaid && cause, { listed });
+  // (5) a missed day filled by the next run that goes through: the newest close and the whole three-year breadth history
+  const fill = /const sinceBreadth = new Date\(Date\.now\(\) - 3\.1 \* 365\.25 \* 86400e3\)/.test(istats) && /for \(const part of chunk\(bh, 1000\)\) \{ const \{ error: be \} = await db\.from\("breadth_history"\)\.upsert\(part, \{ onConflict: "idx,d" \}\)/.test(istats);
+  const fillSaid = para.includes("A missed day is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth history again.")
+    && para.includes("`sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.") && src("sim/logic.test.ts").includes("[ST] ST-1 (8 Dec 2026)");
+  ck(`README: a missed day is filled by the next run that goes through, the breadth history written whole (words ${fillSaid}, code ${fill})`, fillSaid && fill);
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

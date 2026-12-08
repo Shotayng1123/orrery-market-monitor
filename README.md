@@ -1127,6 +1127,20 @@ its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the st
 summed under "no list named". The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a
 detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.
 
+**TOPIX's statistics on GitHub** (since 8 Dec 2026). `stats-topix` works out TOPIX's statistics and money flow on
+GitHub, not before 07:40 UTC (16:40 in Tokyo, after the close). GitHub starts this repository's scheduled runs hours
+late and on some days not at all (of the weekdays from 16 Nov to 8 Dec 2026, three had no TOPIX statistics), so the run
+is asked for three times each weekday, at 02:10, 06:10 and 10:10 UTC. Each scheduled run first reads `job_runs`: a part
+(`stats-actions:TOPIX`, `mflow-actions:TOPIX`) that went through since the last weekday's 07:40 UTC is not done again,
+and the run says so in fixed words. A Tokyo holiday counts as a weekday: its first run works the statistics out again,
+as every run on a holiday did before, and the later ones do not. A run that starts so early that its wait for 07:40 UTC
+would last more than 5 h 30 min stops at once with a fixed note and leaves the day to a later run, where it used to be
+cancelled at the six-hour limit. A list that fails prints, on the line after "‹list›: failed", "‹list›: cause: " and the
+cause in fixed words alone: "Yahoo answered 429", "Yahoo answered with an error", "no answer in time", "a database write
+failed" or "other" (a read the database refused is "other"); the message itself still goes to `job_runs` only. A missed
+day is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth
+history again. `sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.
+
 ### When a closed market opens (since 2026-11-21)
 
 Wherever the Monitor says CLOSED it says when that market next opens, in SGT: "opens 22:30 SGT" when that is today
