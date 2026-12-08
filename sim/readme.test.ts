@@ -998,6 +998,46 @@ console.log("\n[L6] L-6 (8 Dec 2026): what README.md, supabase/README.md and Hel
   ck(`supabase/README.md says what pf_ticket sends at a limit and how long it waits, as the route and the server have it (${supSaid})`, supSaid, { supSaid });
 }
 
+console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept off the screens is what the readers with no list filter do, held to the code and to sim/logic.test.ts [SP]");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const api = src("supabase/functions/api/index.ts"), stock = src("supabase/functions/_shared/stock.ts"), news = src("supabase/functions/_shared/newsalerts.ts"), alerts = src("supabase/functions/_shared/alerts.ts");
+  const note = src("jobs/morning_note.ts"), weekly = src("jobs/weekly_strategy.ts"), logic = src("sim/logic.test.ts");
+  const S = [
+    "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies; no job of the Monitor reads it yet):",
+    "NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.",
+    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter.",
+    "`sim/logic.test.ts` [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.",
+  ];
+  const said = S.map((s) => flat.includes(s));
+  // each reader the sentences name, as written: its whole query, from the table to the end of the chain, leaves TWSE's
+  // rows out and asks nothing else (a filter added after another, as after search's .or( or the calendar's .gte(, fails
+  // here too), and the readers that name their lists are as before. A second read of a reader is no change to a chain:
+  // sim/logic.test.ts [SP] holds each reader's requests, their count included, to main's
+  const N = 'neq\\("idx", "TWSE"\\)';
+  const code: Array<[string, boolean]> = [
+    ["the results calendar", new RegExp(`selectAll<EarnRow>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,sector,mcap,earnings_at,earnings_est"\\)\\.${N}\\.gte\\("earnings_at", from\\)\\.lte\\("earnings_at", to\\)\\.order\\("earnings_at"\\)\\.order\\("symbol"\\)\\);\\n`).test(api)],
+    ["search", new RegExp(`\\n    db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en,sector,idx"\\)\\.${N}\\.or\\("symbol\\.ilike\\." \\+ like \\+ ",name\\.ilike\\." \\+ like \\+ ",name_en\\.ilike\\." \\+ like\\)\\.limit\\(12\\),\\n`).test(api)],
+    ["WATCHLIST", new RegExp(`selectCols<StatLike & LimitStat>\\(\\(cols\\) => db\\.from\\("constituent_stats"\\)\\.select\\(cols\\)\\.in\\("symbol", syms\\)\\.${N}\\.order\\("symbol"\\), \\[`).test(api)],
+    ["the stock page's card", new RegExp(`const \\{ data: con \\} = await db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\);`).test(api)],
+    ["the stock page", new RegExp(`\\n    db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\),`).test(stock)],
+    ["the news alerts' companies", new RegExp(`selectAll<\\{ idx: string; symbol: string; name: string; mcap: number \\| null \\}>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,mcap"\\)\\.${N}\\.order\\("symbol"\\)\\);\\n`).test(news) && /^export const CCY: Record<string, keyof Fx \| "USD"> = \{ SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" \};$/m.test(news)],
+    ["a watched stock's alert name", new RegExp(`const \\{ data: named \\} = await db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en"\\)\\.in\\("symbol", extra\\.map\\(\\(w\\) => w\\.symbol\\)\\)\\.${N};\\n`).test(alerts) && /^const WIDE_MARKET: Record<string, MarketId> = \{ TOPIX: "TSE", NDX: "NYSE", KOSPI200: "KRX", HSI: "HKEX", SSE180: "SSE" \};$/m.test(alerts)],
+    ["the Morning Note's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\)\\.map\\(\\(r\\) => r\\.symbol\\)\\);\\n`).test(note)],
+    ["the Weekly Strategy's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\) out\\.add\\(r\\.symbol\\);\\n`).test(weekly)],
+  ];
+  const n = [api, stock, news, alerts, note, weekly].reduce((a, t) => a + (t.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length, 0);
+  // "no job of the Monitor reads it yet": TWSE's open data is asked by the probes alone (jobs/probes/), by no file of the
+  // server, of jobs/ or of a workflow
+  const readers: string[] = [];
+  const look = (u: URL, rel: string) => { for (const f of readDir(u, { withFileTypes: true })) { if (f.name === "node_modules" || (rel === "jobs/" && f.name === "probes")) continue; const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u); if (f.isDirectory()) look(at, `${rel}${f.name}/`); else if (/\.(ts|yml|sql)$/.test(f.name) && /twse\.com\.tw/.test(readText(at, "utf8"))) readers.push(`${rel}${f.name}`); } };
+  for (const d of ["supabase/", "jobs/", ".github/workflows/"]) look(new URL(`../${d}`, import.meta.url), d);
+  ck(`README: the list kept off the screens, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and no job reads TWSE's open data (${readers.length} files outside jobs/probes/ name twse.com.tw${readers.length ? `: ${readers.join(", ")}` : ""})`, said.every(Boolean) && readers.length === 0, { missing: S.filter((_, i) => !said[i]), readers });
+  ck(`the code: each reader the README names leaves TWSE's rows out, its whole query as before but for that filter (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
+    code.every(([, v]) => v) && n === 9 && logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet"), code.filter(([, v]) => !v).map(([k]) => k));
+}
+
 console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics on GitHub is what stats-topix.yml, jobs/stats_deno.ts and jobs/lib/statsrun.ts do");
 {
   const flat = (t: string) => t.replace(/\s+/g, " ");

@@ -93,7 +93,8 @@ async function knownSymbols(sb: ReturnType<typeof db>, pack: Pack | WeeklyPack):
   for (const side of [pack.us, pack.jp]) for (const list of [side.top, side.bottom, side.big]) for (const m of list) out.push(m.symbol);
   const { data: inst } = await sb.from("instruments").select("symbol");
   for (const r of inst ?? []) out.push(r.symbol as string);
-  out.push(...(await selectAll<{ symbol: string }>(() => sb.from("constituents").select("symbol").order("symbol"))).map((r) => r.symbol));
+  // not TWSE's list, which no screen shows until IDX-10 (IDX-4a-1): a tag to one of its symbols stays plain text, as today
+  out.push(...(await selectAll<{ symbol: string }>(() => sb.from("constituents").select("symbol").neq("idx", "TWSE").order("symbol"))).map((r) => r.symbol));
   return out;
 }
 

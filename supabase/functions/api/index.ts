@@ -461,7 +461,7 @@ async function asset(symbol: string, range: string, lite: boolean) {
   if (!symbol) throw new Error("symbol required");
   const q = await quoteFor(symbol);
   const home = homeIndex(symbol);
-  const { data: con } = await db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).limit(5);
+  const { data: con } = await db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5);   // TWSE's list on no screen until IDX-10 (IDX-4a-1)
   const member = (con ?? []).find((c) => c.sector) ?? (con ?? [])[0] ?? null;
   const idxSeries = (await series(home.symbol, "12M")).points;
   const [rel, statements, ser, lf] = await Promise.all([
@@ -499,9 +499,10 @@ async function search(qs: string) {
   const term = qs.trim();
   if (term.length < 1) return { rows: [] };
   const like = "%" + term.replace(/[%_]/g, "") + "%";
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1)
   const [{ data: inst }, { data: cons }] = await Promise.all([
     db.from("instruments").select("symbol,name,cls").or("symbol.ilike." + like + ",name.ilike." + like).limit(8),
-    db.from("constituents").select("symbol,name,name_en,sector,idx").or("symbol.ilike." + like + ",name.ilike." + like + ",name_en.ilike." + like).limit(12),
+    db.from("constituents").select("symbol,name,name_en,sector,idx").neq("idx", "TWSE").or("symbol.ilike." + like + ",name.ilike." + like + ",name_en.ilike." + like).limit(12),
   ]);
   const rows: Array<{ symbol: string; name: string; kind: string; note: string }> = [];
   const seen = new Set<string>();
@@ -520,7 +521,8 @@ interface EarnRow { idx: string; symbol: string; name: string; sector: string | 
 /** Index constituents reporting from yesterday to `days` ahead, each once, with its market cap in USD. */
 async function earnings(days: number) {
   const from = new Date(Date.now() - 86400e3).toISOString(), to = new Date(Date.now() + days * 86400e3).toISOString();
-  const rows = await selectAll<EarnRow>(() => db.from("constituent_stats").select("idx,symbol,name,sector,mcap,earnings_at,earnings_est").gte("earnings_at", from).lte("earnings_at", to).order("earnings_at").order("symbol"));
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1)
+  const rows = await selectAll<EarnRow>(() => db.from("constituent_stats").select("idx,symbol,name,sector,mcap,earnings_at,earnings_est").neq("idx", "TWSE").gte("earnings_at", from).lte("earnings_at", to).order("earnings_at").order("symbol"));
   const fx = await loadUniverse().then((u) => u.fx).catch(() => null);
   const seen = new Map<string, { symbol: string; name: string; sector: string | null; indices: string[]; mcapUsd: number | null; at: string; estimate: boolean | null }>();
   for (const r of rows) {
@@ -556,9 +558,10 @@ async function watchList(userId: string) {
   // database from before either has none of their columns, and then the rows are read with the columns it has: at their
   // closes without the quote's, as they always were (as indexStats does), and with no `lim` without the chip's
   const COLS = "idx,symbol,name,sector,d,close,pct1d,pct1w,pct1m,pct3m,pct12m,dma50,dma200,hi52,lo52,mcap,earnings_at,earnings_est";
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1)
   const [{ data: snap }, read] = await Promise.all([
     db.from("snapshots").select("payload").eq("key", "table").maybeSingle(),
-    selectCols<StatLike & LimitStat>((cols) => db.from("constituent_stats").select(cols).in("symbol", syms).order("symbol"), [COLS + ",prev,volume,q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]),
+    selectCols<StatLike & LimitStat>((cols) => db.from("constituent_stats").select(cols).in("symbol", syms).neq("idx", "TWSE").order("symbol"), [COLS + ",prev,volume,q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]),
   ]);
   const { rows: stats, set }: { rows: Array<StatLike & LimitStat>; set: number } = read;
   // the limit chip (L-2): the Tokyo lists' names and the TSE's holiday rows, where the database has the chip's columns

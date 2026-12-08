@@ -127,7 +127,8 @@ export async function loadUniverse(): Promise<{ companies: Company[]; fx: Fx }> 
   const px = new Map(((q ?? []) as Array<{ symbol: string; price: number }>).map((r) => [r.symbol, r.price]));
   const need = (s: string) => { const v = px.get(s); if (!v || !(v > 0)) throw new Error(`news alerts: no quote for ${s}`); return v; };
   const fx: Fx = { JPY: need("USDJPY=X"), KRW: need("KRW=X"), HKD: need("HKD=X"), CNY: need("CNY=X"), EURUSD: need("EURUSD=X"), GBPUSD: need("GBPUSD=X") };
-  const rows = await selectAll<{ idx: string; symbol: string; name: string; mcap: number | null }>(() => db.from("constituent_stats").select("idx,symbol,name,mcap").order("symbol"));
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1)
+  const rows = await selectAll<{ idx: string; symbol: string; name: string; mcap: number | null }>(() => db.from("constituent_stats").select("idx,symbol,name,mcap").neq("idx", "TWSE").order("symbol"));
   const by = new Map<string, Company>();
   for (const r of rows) {
     const ccy = CCY[r.idx];
