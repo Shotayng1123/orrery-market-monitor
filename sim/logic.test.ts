@@ -7691,6 +7691,25 @@ for (const s of W.steps) {
         const t1 = ask(c2, req(WOFF("a"), UA.mac, p2), true), c5 = await context(); c5.ev.emit("close"); const t2 = ask(c5, req(WOFF("a"), UA.mac, page()), true); await tick();
         out.thrown = [t1.how, t2.how];
         out.stats = { ...stats };
+        // (5) a key's open first fetch is ended by its own request only. Another request of the key, here one that went on
+        // by itself in another context after an earlier first fetch of the key was dropped, fails or is answered (503 or
+        // 200) while it is open: the requests that wait for the first fetch go on waiting and are answered from the first's
+        // own answer. The first's own failure or 503 still ends it.
+        const STRAY = { failed: (c, q) => c.ev.emit("requestfailed", q), "503": (c, q) => answer(c, q, 503, { "content-type": "text/html" }, "busy"),
+          "200": (c, q) => answer(c, q, 200, { "content-type": "font/woff2" }, "wOF2-other") };
+        const OWN = { "200": (c, q) => answer(c, q, 200, { "content-type": "font/woff2" }, "wOF2-first"), failed: STRAY.failed, "503": STRAY["503"] };
+        out.stray = {};
+        for (const [s, o] of [["failed", "200"], ["503", "200"], ["200", "200"], ["failed", "failed"], ["503", "503"]]) {
+          const s0 = { ...stats }, url = WOFF("y-" + s + "-" + o), a = await context(), b = await context(), qa = req(url, UA.mac, page()), qb = req(url, UA.phone, page());
+          const early = [ask(a, qa), ask(b, qb)]; await tick(); answer(a, qa, 503, { "content-type": "text/html" }, "busy"); await tick();   // b's request goes on by itself
+          const cs5 = [await context(), await context(), await context()], qc = req(url, UA.mac, page());
+          const got = [ask(cs5[0], qc), ask(cs5[1], req(url, UA.mac, page())), ask(cs5[2], req(url, UA.phone, page()))]; await tick(); const opened = hows(got);
+          STRAY[s](b, qb); await tick(); const afterOther = hows(got);
+          OWN[o](cs5[0], qc); await tick(); const after = hows(got);
+          const next = ask(cs5[1], req(url, UA.mac, page())); await tick();
+          out.stray[s + "/" + o] = { early: hows(early), opened, afterOther, after, bodies: got.slice(1).map((g) => g.body || "-").join(","), next: next.how,
+            left: got.concat([next]).filter((g) => g.how === "went on").length, stats: Object.fromEntries(Object.keys(stats).map((k) => [k, stats[k] - s0[k]])) };
+        }
         console.log(JSON.stringify(out));
       })().catch((e) => { console.log(JSON.stringify({ error: String(e && e.stack || e) })); });`;
     let out: Record<string, unknown> = { error: "the helper did not run" };
@@ -7721,6 +7740,20 @@ for (const s of W.steps) {
       FAIL.every((n) => fl[n] && fl[n].before === "went on,pending,pending" && fl[n].after === "went on,went on,went on" && fl[n].next === "went on" && fl[n].kept === 0 && fl[n].dropped === 1), out);
     ck(`an answer that cannot be given (route.fulfill throws) lets its request go on (${j((out.thrown as string[] | undefined)?.[0])}), unless its context has closed (${j((out.thrown as string[] | undefined)?.[1])}); ${j(out.stats)}`,
       j(out.thrown) === j(["went on", "left"]) && j(out.stats) === j({ fetched: 16, waited: 15, answered: 7, kept: 4, dropped: 5, alone: 12, fulfilErrors: 2 }), out);
+    // The check of round 2 (CI4-R2-N1): a failed or non-200 request of a key ended the key's open first fetch though it
+    // was another request, so the requests that waited for that fetch went to Google one by one (seen in index-room with
+    // the first sheet held 31 s: 3 to 4 more requests of one sheet left the process).
+    type Stray = { early: string; opened: string; afterOther: string; after: string; bodies: string; next: string; left: number; stats: Record<string, number> };
+    const st = (out.stray ?? {}) as Record<string, Stray>;
+    const story = (k: string) => (st[k] ? `${st[k].opened} -> ${st[k].afterOther} -> ${st[k].after} (${st[k].bodies}), next ${st[k].next}, ${st[k].left} left` : "?");
+    const OTHER = ["failed", "503", "200"];
+    ck(`another request of a key whose first fetch is open (one that went on by itself in another context after an earlier first fetch of the key was dropped) failing, or answered 503 or 200, ends nothing: the requests waiting for the first fetch go on waiting, are answered from the first's own answer, and while it is open no request of the key but the first leaves the process (${OTHER.map((n) => `${n}: ${story(n + "/200")}`).join("; ")})`,
+      OTHER.every((n) => { const x = st[n + "/200"]; return !!x && x.early === "went on,went on" && x.opened === "went on,pending,pending" && x.afterOther === "went on,pending,pending" && x.after === "went on,answered,answered"
+        && x.bodies === "wOF2-first,wOF2-first" && x.next === "answered" && x.left === 1 && j(x.stats) === j({ fetched: 2, waited: 3, answered: 3, kept: 1, dropped: 1, alone: 1, fulfilErrors: 0 }); }), out.stray ?? out);
+    const OWNS = ["failed/failed", "503/503"];
+    ck(`the first fetch's own failure, or its own 503, still ends it after another request of its key failed or was answered 503 and ended nothing: nothing is kept, each request that waited goes on by itself, and the next request is a first fetch again (${OWNS.map((k) => `${k}: ${story(k)}`).join("; ")})`,
+      OWNS.every((k) => { const x = st[k]; return !!x && x.early === "went on,went on" && x.opened === "went on,pending,pending" && x.afterOther === "went on,pending,pending" && x.after === "went on,went on,went on"
+        && x.bodies === "-,-" && x.next === "went on" && x.left === 4 && j(x.stats) === j({ fetched: 3, waited: 3, answered: 0, kept: 0, dropped: 2, alone: 3, fulfilErrors: 0 }); }), out.stray ?? out);
     // the four suites that open fresh contexts at once: each fresh context is given to keepFaces right after it is made,
     // before its first page; none opens a page on the browser itself (a context keepFaces is not given)
     const SUITES = ["limit-chip.cjs", "limit-chip-6.cjs", "index-room.cjs", "phone-equities.cjs"];

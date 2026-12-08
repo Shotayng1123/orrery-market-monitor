@@ -21,9 +21,12 @@
 // Playwright calls a context's routes newest first, such as a preload's that serves the faces from copies; else to the
 // network), and its answer is kept once its status is 200 and its whole body has arrived. A request of the same key
 // made while that first one is open, in any context of the process (contexts opened at once), waits for it and is
-// answered from it. When the first one's answer is not 200, or it fails, or its page or context closes before its
-// body arrives, nothing is kept and each request that waited goes on by itself; no answer but a kept 200 is ever
-// given. An answer that cannot be given (route.fulfill throws) lets its request go on, unless its context has closed.
+// answered from it. Only that first request ends the wait: when its own answer is not 200, or it fails, or its page or
+// context closes before its body arrives, nothing is kept and each request that waited goes on by itself. Another
+// request of the key that fails or is answered meanwhile (one that went on by itself, such as a request that waited
+// for an earlier first request of the key that ended with nothing kept) ends nothing, and its answer is not kept. No
+// answer but a kept 200 is ever given. An answer that cannot be given (route.fulfill throws) lets its request go on,
+// unless its context has closed.
 // Each answer is given as it arrived, headers and all but the transfer's own (content-encoding, content-length,
 // transfer-encoding: the body is kept decoded). The page draws in the faces its key's first request got, from Google or
 // from the route before keepFaces's; nothing a check reads or asserts changes. Needs nothing but Node itself
@@ -44,7 +47,7 @@ const HOSTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 const SHEETS = /^https:\/\/fonts\.googleapis\.com\//;
 const TRANSFER = new Set(["content-encoding", "content-length", "transfer-encoding"]);
 const kept = new Map();       // key -> { status: 200, headers, body }
-const open = new Map();       // key -> its first request's fetch, still open: { done, settle, ctx, page }
+const open = new Map();       // key -> its first request's fetch, still open: { request, done, settle, ctx, page }
 const watched = new WeakSet();   // pages whose close ends their open fetches
 // fetched: first requests of a key that went on; waited: requests that waited for one; answered: requests answered from
 // a kept answer; kept: answers kept; dropped: first requests whose answer was not kept; alone: requests that went on by
@@ -58,23 +61,25 @@ const keyOf = (request) => {
   const ua = request.headers()["user-agent"];
   return ua ? `${ua} ${url}` : null;   // a sheet whose browser is not known is not kept: it goes on by itself
 };
-// ends the open fetch of `key` (only `entry`'s, when given) with `answer` (null: nothing kept)
+// ends `entry`, the open fetch of `key`, with `answer` (null: nothing kept); nothing if that fetch has ended already
 function settle(key, answer, entry) {
-  const f = open.get(key);
-  if (!f || (entry && f !== entry)) return;
+  if (!entry || open.get(key) !== entry) return;
   open.delete(key);
   if (!answer) stats.dropped++;
-  f.settle(answer);
+  entry.settle(answer);
 }
+// the open fetch whose first request is `q`, with its key; null for any other request (CI4-R2-N1: another request of
+// the key, failed or answered, ends nothing)
+const ownFetch = (q) => { const key = keyOf(q), f = key ? open.get(key) : null; return f && f.request === q ? { key, f } : null; };
 
 async function keepFaces(ctx) {
   let closed = false;
   ctx.on("close", () => { closed = true; for (const [key, f] of [...open]) if (f.ctx === ctx) settle(key, null, f); });
   ctx.on("response", (r) => {
-    const key = keyOf(r.request());
-    if (!key || kept.has(key) || !open.has(key)) return;
-    if (r.status() !== 200) return settle(key, null);
-    const f = open.get(key);
+    const own = ownFetch(r.request());
+    if (!own) return;
+    const { key, f } = own;
+    if (r.status() !== 200) return settle(key, null, f);
     r.body().then((body) => {
       if (open.get(key) !== f) return;
       const headers = Object.fromEntries(Object.entries(r.headers()).filter(([k]) => !TRANSFER.has(k.toLowerCase())));
@@ -83,7 +88,7 @@ async function keepFaces(ctx) {
       settle(key, answer, f);
     }, () => settle(key, null, f));   // its page or context closed before the body arrived
   });
-  ctx.on("requestfailed", (q) => { const key = keyOf(q); if (key) settle(key, null); });
+  ctx.on("requestfailed", (q) => { const own = ownFetch(q); if (own) settle(own.key, null, own.f); });
   const goOn = (route) => route.fallback().catch(() => { /* its context closed first */ });
   await ctx.route(HOSTS, async (route) => {
     const q = route.request(), key = keyOf(q);
@@ -93,7 +98,7 @@ async function keepFaces(ctx) {
       if (!f) {
         let settleIt; const done = new Promise((ok) => { settleIt = ok; });
         let page = null; try { page = q.frame().page(); } catch { /* a worker's request: its context's close ends it */ }
-        open.set(key, { done, settle: settleIt, ctx, page }); stats.fetched++;
+        open.set(key, { request: q, done, settle: settleIt, ctx, page }); stats.fetched++;
         if (page && !watched.has(page)) {   // one listener a page, however many first requests it makes
           watched.add(page);
           page.once("close", () => { for (const [k, f] of [...open]) if (f.page === page) settle(k, null, f); });
