@@ -3120,13 +3120,105 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     } catch (e) { ck(`the script ran over its folders (${(e as Error).message})`, false); }
     rmSync(tmp, { recursive: true, force: true });
     ck("web/e2e/widths.cjs needs nothing but Node's own modules, so that a job prints its widths even when its install failed", source !== "" && [...source.matchAll(/require\("([^"]+)"\)/g)].every((m) => builtinModules.includes(m[1].replace(/^node:/, ""))), [...source.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]));
-    // 4. deploy-web.yml: each of the four browser jobs prints the block right after its run, passed or failed, and a
-    // failure of the print never stops a publish
+    // 4. deploy-web.yml: each of the browser jobs (six since 8 Dec 2026: three parts, each in both letter placements)
+    // prints the block right after its run, passed or failed, and a failure of the print never stops a publish
     const jobs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], steps: m[2].split(/\n(?=      - )/).map((s) => Object.fromEntries([...s.matchAll(/^ {6}(?:- | {2})([\w-]+): (.+)$/gm)].map((x) => [x[1], x[2].trim()]))) }));
-    const legs = jobs.map((j) => { const i = j.steps.findIndex((s) => /^node e2e\/run\.cjs --part=[12]$/.test(s.run ?? "")); return { name: j.name, run: j.steps[i]?.run, after: i >= 0 ? j.steps[i + 1] : undefined }; }).filter((j) => j.run);
+    const legs = jobs.map((j) => { const i = j.steps.findIndex((s) => /^node e2e\/run\.cjs --part=\d+$/.test(s.run ?? "")); return { name: j.name, run: j.steps[i]?.run, after: i >= 0 ? j.steps[i + 1] : undefined }; }).filter((j) => j.run);
     const printed = legs.filter((j) => j.after?.if === "always()" && j.after?.run === "node e2e/widths.cjs" && j.after?.["working-directory"] === "web" && j.after?.["continue-on-error"] === "true");
-    ck(`deploy-web.yml: each of the four browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
-      legs.length === 4 && printed.length === 4 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-installed", "test-2-installed"]), legs);
+    ck(`deploy-web.yml: each of the ${legs.length} browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
+      legs.length === 6 && printed.length === 6 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-3", "test-installed", "test-2-installed", "test-3-installed"]), legs);
+    // 5. a part of any number prints its block: a run of part 3 that held header (were it ever moved there) prints it as
+    // part 3, and a run of part 3 that holds none of the three says so in one line (test-3 and test-3-installed)
+    const tmp3 = mkdtempSync(joinPath(tmpdir(), "orrery-widths3-"));
+    try {
+      const mk = (name: string, run: unknown, logs: Record<string, string>) => { const d = joinPath(tmp3, name); mkdirSync(d); writeFileSync(joinPath(d, "run.json"), JSON.stringify(run)); for (const [f, t] of Object.entries(logs)) writeFileSync(joinPath(d, f), t); return d; };
+      const pr = (d: string, job: string) => { const env: NodeJS.ProcessEnv = { ...process.env, GITHUB_JOB: job }; const r = spawnSync(process.execPath, [script, d], { env, encoding: "utf8", timeout: 30e3 }); return { status: r.status, lines: (r.stdout || "").replace(/\n$/, "").split("\n") }; };
+      const moved = pr(mk("moved", { placement: "github", switches: [], preloads: [], part: "3", suites: [{ name: "header", part: 3 }], done: { header: { ok: true, checks: 1, tries: 1, log: "header.log" } } }, { "header.log": "  ✓ 1179x800: one row, 22.7 px tall\n" }), "test-3");
+      const none = pr(mk("none3", { placement: "installed", switches: INSTALLED, preloads: [], part: "3", suites: [{ name: "pf-ticket", part: 3 }], done: {} }, {}), "test-3-installed");
+      ck(`a run of part 3 prints its block as part 3 ("${moved.lines[0]}"), and one that holds none of the watched suites prints one line ("${none.lines[0]}")`,
+        moved.status === 0 && moved.lines.length === 2 && /^\[widths\] test-3 \(GitHub\) · E2E_PLACEMENT=github \(the browser's own\) · part 3: header ✓ 1 check$/.test(moved.lines[0]) && moved.lines[1] === "header | ✓ 1179x800: one row, 22.7 px tall"
+        && none.status === 0 && none.lines.length === 1 && /^\[widths\] test-3-installed \(GitHub\): this run held none of portfolio, letter-placement, header$/.test(none.lines[0]), { moved, none });
+    } catch (e) { ck(`the script ran over its part-3 folders (${(e as Error).message})`, false); }
+    rmSync(tmp3, { recursive: true, force: true });
+  }
+
+  console.log("\n[CI] the browser checks' parts (8 Dec 2026): every suite in exactly one part, each part a job of its own in both letter placements, and a publish needs every one of them");
+  {
+    // On 1 Dec 2026 deploy-web's test-2-installed (run 46714674187, main at d0c924b) was stopped at its 30-minute limit
+    // with 41 of its 42 suites passed and none failed, and the publish did not go out: in two parts, part 2's jobs took
+    // 25.6 to 30.2 min that day and part 1's 14.2 to 17.6. Since 8 Dec 2026 the suites run in three parts, by the
+    // measured time of each suite (web/e2e/run.cjs; `node e2e/run.cjs --list` prints them and starts nothing). Here
+    // run.cjs's own listing, a copy of it with a part broken, and deploy-web.yml as text are held to each other.
+    const runCjs = fileURLToPath(new URL("../web/e2e/run.cjs", import.meta.url)), placementCjs = fileURLToPath(new URL("../web/e2e/placement.cjs", import.meta.url));
+    const runSrc = readText(runCjs, "utf8"), wf = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8");
+    const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
+    // a run.cjs without --list would start every suite instead of listing them, so it is not started at all then
+    const listable = runSrc.includes('"--list"');
+    type Listed = { status: number | null; parts: Array<{ part: number; count: number; names: string[] }>; out: string; err: string };
+    const list = (file: string, ...args: string[]): Listed => {
+      if (!listable) return { status: null, parts: [], out: "", err: "web/e2e/run.cjs has no --list" };
+      const env: NodeJS.ProcessEnv = { ...process.env }; delete env.E2E_PLACEMENT;
+      const r = spawnSync(process.execPath, [file, "--list", ...args], { env, encoding: "utf8", timeout: 30e3 });
+      const parts = [...(r.stdout || "").matchAll(/^part (\d+) \((\d+) suites?[^)]*\): (.*)$/gm)].map((m) => ({ part: Number(m[1]), count: Number(m[2]), names: m[3] ? m[3].split(", ") : [] }));
+      return { status: r.status, parts, out: (r.stdout || "").slice(0, 400), err: (r.stderr || "").slice(0, 2000) };
+    };
+    const all = list(runCjs), partNos = all.parts.map((p) => p.part), listed = all.parts.flatMap((p) => p.names);
+    const timesIn = (n: string) => listed.filter((x) => x === n).length;
+    const inNone = suites.filter((n) => timesIn(n) === 0), inTwo = suites.filter((n) => timesIn(n) > 1), strangers = listed.filter((n) => !suites.includes(n));
+    const partOf = (n: string) => all.parts.find((p) => p.names.includes(n))?.part;
+    ck(`run.cjs --list: each of the ${suites.length} suites of SUITES is in exactly one of its ${all.parts.length} parts (${all.parts.map((p) => `part ${p.part}: ${p.names.length}`).join(", ")}; ${inNone.length} in none, ${inTwo.length} in two or more, ${strangers.length} not in SUITES), listed in SUITES' order, the parts numbered from 1, and nothing started`,
+      all.status === 0 && all.parts.length === 3 && JSON.stringify(partNos) === JSON.stringify([1, 2, 3]) && all.parts.every((p) => p.count === p.names.length && p.names.length > 0 && JSON.stringify(p.names) === JSON.stringify(suites.filter((n) => p.names.includes(n))))
+      && suites.length > 0 && inNone.length === 0 && inTwo.length === 0 && strangers.length === 0 && !/started on|suites passed/.test(all.out), { status: all.status, err: all.err, out: all.out, inNone, inTwo, strangers });
+    ck(`the widths' suites keep their parts: portfolio in part ${partOf("portfolio")}, letter-placement and header in part ${partOf("letter-placement")} and ${partOf("header")} (web/e2e/widths.cjs; deploy-web.yml's comment and the README say part 1 and part 2), and the built site's five suites together in part ${[...new Set(["update-bar", "offline", "notifications", "local-copy", "tour"].map(partOf))].join(", ")} (its build made once)`,
+      partOf("portfolio") === 1 && partOf("letter-placement") === 2 && partOf("header") === 2 && ["update-bar", "offline", "notifications", "local-copy", "tour"].every((n) => partOf(n) === 2));
+    // the jobs of deploy-web.yml, as text: each job's body, its steps' keys, and its run of run.cjs with E2E_PLACEMENT
+    const jobs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], body: m[2].trimEnd() }));
+    const legs = jobs.map((j) => ({ ...j, part: Number(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=(\d+)$/m.exec(j.body)?.[1] ?? NaN), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(j.body)?.[1] ?? "", timeout: /^ {4}timeout-minutes: (\d+)$/m.exec(j.body)?.[1] ?? "" })).filter((j) => /node e2e\/run\.cjs/.test(j.body));
+    const unparted = legs.filter((j) => !Number.isInteger(j.part)).map((j) => j.name);
+    const covers = ["github", "installed"].map((pl) => {
+      const mine = legs.filter((j) => j.placement === pl), runs = (n: string) => mine.filter((j) => all.parts.find((p) => p.part === j.part)?.names.includes(n)).length;
+      return { pl, jobs: mine.map((j) => `${j.name} (part ${j.part})`), bad: suites.filter((n) => runs(n) !== 1), parts: mine.map((j) => j.part).sort((a, b) => a - b) };
+    });
+    ck(`deploy-web.yml runs every suite exactly once in each letter placement: ${covers.map((c) => `${c.pl} in ${c.jobs.join(", ") || "no job"} (${c.bad.length} suites in no job or in two)`).join("; ")}; every browser job runs one part (${unparted.length} without --part), and no job has another placement (${legs.filter((j) => !["github", "installed"].includes(j.placement)).length})`,
+      listable && all.status === 0 && legs.length === 2 * all.parts.length && unparted.length === 0 && legs.every((j) => ["github", "installed"].includes(j.placement))
+      && covers.every((c) => c.bad.length === 0 && JSON.stringify(c.parts) === JSON.stringify(partNos)), { covers: covers.map((c) => ({ ...c, bad: c.bad.slice(0, 10) })), unparted });
+    const deploy = jobs.find((j) => j.name === "deploy")?.body ?? "", needs = (/^ {4}needs: \[([^\]]*)\]$/m.exec(deploy)?.[1] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+    const wantNeeds = ["build", ...legs.map((j) => j.name)], lacking = wantNeeds.filter((n) => !needs.includes(n));
+    ck(`the deploy job needs the build and every browser job (${needs.join(", ")}; ${lacking.length} lacking${lacking.length ? `: ${lacking.join(", ")}` : ""}), and publishes only when all of them succeeded (if: … && success())`,
+      legs.length > 0 && lacking.length === 0 && needs.length === wantNeeds.length && /^ {4}if: github\.event_name != 'pull_request' && success\(\)$/m.test(deploy), { needs, lacking });
+    ck(`every browser job keeps its own limit of 30 minutes (${legs.map((j) => `${j.name} ${j.timeout || "none"}`).join(", ")}): a part that grows is split again, never given more time`, legs.length > 0 && legs.every((j) => j.timeout === "30"));
+    // test-3 and test-3-installed are test-2's and test-2-installed's steps exactly, but for the part and the artifact's name
+    const body = (n: string) => jobs.find((j) => j.name === n)?.body ?? null;
+    const mirrors = all.parts.filter((p) => p.part > 2).flatMap((p) => ["", "-installed"].map((s) => {
+      const mine = body(`test-${p.part}${s}`), two = body(`test-2${s}`);
+      return { job: `test-${p.part}${s}`, same: mine !== null && two !== null && mine === two.replace("run: node e2e/run.cjs --part=2", `run: node e2e/run.cjs --part=${p.part}`).replace(`name: e2e-output-2${s}`, `name: e2e-output-${p.part}${s}`) };
+    }));
+    ck(`each part beyond 2 has jobs that are test-2's and test-2-installed's steps exactly, but for the part and the artifact's name (${mirrors.map((m) => `${m.job} ${m.same ? "the same" : "differs or is missing"}`).join(", ") || "no part beyond 2"})`, mirrors.length === 2 && mirrors.every((m) => m.same), mirrors);
+    // run.cjs itself refuses a suite in no part or in two, a list naming a suite it does not have, and a part it does not
+    // have, before it starts anything; and a suite added to SUITES later lands in part 3: each run in a copy of run.cjs
+    // with one edit, in a folder of its own beside a copy of placement.cjs
+    const tmp = mkdtempSync(joinPath(tmpdir(), "orrery-parts-"));
+    try {
+      const copy = (name: string, from: string, to: string) => {
+        const d = joinPath(tmp, name); mkdirSync(d); writeFileSync(joinPath(d, "placement.cjs"), readText(placementCjs, "utf8"));
+        const edited = runSrc.replace(from, to); writeFileSync(joinPath(d, "run.cjs"), edited);
+        return { file: joinPath(d, "run.cjs"), applied: edited !== runSrc };
+      };
+      const twice = copy("twice", 'const PART_ONE = ["', 'const PART_ONE = ["header", "'), twiceR = list(twice.file);
+      const none = copy("none", "3: (n) => !PART_ONE.includes(n) && !PART_TWO.includes(n)", "3: (n) => false"), noneR = list(none.file);
+      const stray = copy("stray", 'const PART_TWO = ["', 'const PART_TWO = ["no-such-suite", "'), strayR = list(stray.file);
+      const later = copy("later", 'const SUITES = [\n', 'const SUITES = [\n  { name: "a-suite-added-later", needs: ["mock"] },\n'), laterR = list(later.file);
+      const four = list(runCjs, "--part=4"), only2 = list(runCjs, "--part=2"), two = list(runCjs, "offline", "header", "portfolio");
+      ck(`run.cjs stops with 2 before it starts anything when a suite is in two parts (header also in PART_ONE: ${twiceR.status}, "${twiceR.err.split("\n")[0]}") or in no part (part 3 taking none: ${noneR.status}, "${noneR.err.split("\n")[0].slice(0, 160)}"), when a part's list names a suite SUITES lacks (${strayR.status}), and when asked for a part it does not have (--part=4: ${four.status})`,
+        twice.applied && twiceR.status === 2 && /header/.test(twiceR.err) && /two parts/.test(twiceR.err) && twiceR.parts.length === 0
+        && none.applied && noneR.status === 2 && /no part/.test(noneR.err) && suites.filter((n) => partOf(n) === 3).every((n) => noneR.err.includes(n)) && noneR.parts.length === 0
+        && stray.applied && strayR.status === 2 && /no-such-suite/.test(strayR.err) && four.status === 2 && four.parts.length === 0, { twiceR, noneR, strayR, four });
+      ck(`a suite added to SUITES later and named in neither list runs in part 3, the part its rule states (${laterR.parts.filter((p) => p.names.includes("a-suite-added-later")).map((p) => `part ${p.part}`).join(", ") || "in none"}), the others where they were; --list --part=2 lists part 2 alone (${only2.parts.map((p) => `${p.part}: ${p.names.length}`).join(", ")}), and --list with names lists those in their parts (${two.parts.map((p) => `${p.part}: ${p.names.join(" ")}`).join("; ")})`,
+        later.applied && laterR.status === 0 && JSON.stringify(laterR.parts.map((p) => [p.part, p.names.filter((n) => n !== "a-suite-added-later")])) === JSON.stringify(all.parts.map((p) => [p.part, p.names])) && laterR.parts.find((p) => p.part === 3)?.names.includes("a-suite-added-later") === true && laterR.parts.flatMap((p) => p.names).filter((n) => n === "a-suite-added-later").length === 1
+        && only2.status === 0 && only2.parts.length === 1 && only2.parts[0].part === 2 && JSON.stringify(only2.parts[0].names) === JSON.stringify(all.parts.find((p) => p.part === 2)?.names)
+        && two.status === 0 && JSON.stringify(two.parts.map((p) => [p.part, p.names])) === JSON.stringify([[1, ["portfolio"]], [2, ["offline", "header"]]]), { laterR: laterR.parts.map((p) => [p.part, p.names.length, p.names.includes("a-suite-added-later")]), only2: only2.parts.map((p) => p.part), two: two.parts });
+    } catch (e) { ck(`the copies of run.cjs ran (${(e as Error).message})`, false); }
+    rmSync(tmp, { recursive: true, force: true });
   }
 
   console.log("\n[AN] P-2.1, the order ticket (23 Nov 2026): an order sized as the plan's §2.1 says, its sizing price with its time, age and source, and a route that places nothing");
