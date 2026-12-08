@@ -7267,7 +7267,7 @@ globalThis.fetch = async (input, init) => {
     // the reading after a head still holds (no symbol after a message, no view after "failed: " or "gave up …: ", the
     // view's "; here …" only at the detail's last, each count clause once); and a head of the right job with the wrong
     // outcome is a message too (the minute job writes no head on a failure, tick/index.ts l.66; a list job's failure is
-    // a raw message or "‹what›: Yahoo answered 429 (n)" and nothing after it, stats_deno.ts l.31, relay_deno.ts l.61); and "dry: …", which
+    // a raw message or "‹what›: Yahoo answered 429 (n)" and nothing after it, stats_deno.ts l.57, relay_deno.ts l.61); and "dry: …", which
     // relay_deno.ts never writes to job_runs (l.123, l.136), is a message under any job
     const J2 = [
       J("relay", ago(1), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW3AB); the server's own answers 1/1 answered`, 1000),
@@ -8280,9 +8280,28 @@ for (const s of W.steps) {
     ck(`stats-topix.yml asks for the run three times each weekday, Monday to Friday UTC, the first as before (${crons.map((c) => `"${c}"`).join(", ") || "none read"})${yErr ? ` (${yErr})` : ""}`,
       !yErr && JSON.stringify(crons) === JSON.stringify(["10 2 * * 1-5", "10 6 * * 1-5", "10 10 * * 1-5"]) && wf?.on && "workflow_dispatch" in wf.on, { crons, yErr });
     const later = steps.slice(1), gated = later.filter((s) => s.if === "steps.wait.outputs.go != 'false'").length;
-    ck(`its first step waits for 07:40 UTC on a scheduled run only and is named for the others (id "${wait.id}"), every later step (${gated} of ${later.length}) runs unless that step said go=false, the job keeps its six-hour limit (${job["timeout-minutes"]}), and scheduled runs go one at a time while a dispatched run is not held behind them (group "${wf?.concurrency?.group}", cancel-in-progress ${wf?.concurrency?.["cancel-in-progress"]})`,
+    ck(`its first step waits for 07:40 UTC on a scheduled run only and is named for the others (id "${wait.id}"), every later step (${gated} of ${later.length}) runs unless that step said go=false, and the job keeps its six-hour limit (${job["timeout-minutes"]})`,
       wait.name === "Wait until 07:40 UTC" && wait.id === "wait" && wait.if === "github.event_name == 'schedule'" && typeof wait.run === "string" && later.length === 3 && gated === later.length
-        && job["timeout-minutes"] === "360" && wf?.concurrency?.group === "stats-topix-${{ github.event_name }}" && wf?.concurrency?.["cancel-in-progress"] === "false", { wait, later: later.map((s) => s.if) });
+        && job["timeout-minutes"] === "360", { wait, later: later.map((s) => s.if) });
+    // GitHub's expressions (${{ … }}) as GitHub fills them: string literals, context names, ==, !=, && and || (each
+    // returning an operand, as GitHub's do), brackets; a form not read throws, and the check that uses it fails
+    const ghExpr = (src: string, ctx: Record<string, unknown>): unknown => {
+      const toks = src.match(/'(?:[^']|'')*'|==|!=|&&|\|\||[()]|[A-Za-z_][\w.-]*|\S/g) ?? []; let i = 0;
+      const prim = (): unknown => { const t = toks[i++]; if (t === "(") { const v = or(); if (toks[i++] !== ")") throw new Error("no )"); return v; } if (t?.startsWith("'")) return t.slice(1, -1).replace(/''/g, "'"); if (t && /^[A-Za-z_]/.test(t) && t in ctx) return ctx[t]; throw new Error(`not read: ${t}`); };
+      const eq = (): unknown => { let a = prim(); while (toks[i] === "==" || toks[i] === "!=") { const op = toks[i++], b = prim(), same = String(a).toLowerCase() === String(b).toLowerCase(); a = op === "==" ? same : !same; } return a; };
+      const and = (): unknown => { let a = eq(); while (toks[i] === "&&") { i++; const b = eq(); a = a ? b : a; } return a; };
+      const or = (): unknown => { let a = and(); while (toks[i] === "||") { i++; const b = and(); a = a ? a : b; } return a; };
+      const v = or(); if (i !== toks.length) throw new Error(`not read: ${toks.slice(i).join(" ")}`); return v;
+    };
+    const ghFill = (s: string, ctx: Record<string, unknown>): string => { try { return s.replace(/\$\{\{ (.*?) \}\}/g, (_, e: string) => String(ghExpr(e, ctx))); } catch (e) { return `(${e instanceof Error ? e.message : e})`; } };
+    // scheduled runs go one at a time; a run started by hand has a group of its own (its run id), so it goes at once and
+    // is never held behind another or cancelled by a newer one, as before ST-1 (fix round: the group was the event's
+    // name, so a second hand run waited and a third cancelled the waiting second)
+    const groupRaw = String(wf?.concurrency?.group ?? ""), groupOf = (event: string, runId: number) => ghFill(groupRaw, { "github.event_name": event, "github.run_id": runId });
+    const schedGroups = [47002555746, 47256659384, 48066869993].map((id) => groupOf("schedule", id)), handGroups = [48100000001, 48100000002, 48100000003].map((id) => groupOf("workflow_dispatch", id));
+    ck(`scheduled runs share one concurrency group and go one at a time (${[...new Set(schedGroups)].join(", ")}, cancel-in-progress ${wf?.concurrency?.["cancel-in-progress"]}); each run started by hand has a group of its own, so none is held or cancelled (${handGroups.join(", ")})`,
+      new Set(schedGroups).size === 1 && schedGroups[0] === "stats-topix-schedule" && new Set(handGroups).size === handGroups.length && handGroups.every((g) => /^stats-topix-\d+$/.test(g) && !schedGroups.includes(g))
+        && wf?.concurrency?.["cancel-in-progress"] === "false", { groupRaw, schedGroups, handGroups });
     // the step that runs the job, with GitHub's two expressions as each event fills them
     const runLine = later[later.length - 1]?.run ?? "";
     const filled = (scheduled: boolean, indices: string | null) => {
@@ -8293,36 +8312,52 @@ for (const s of W.steps) {
       filled(true, null) === "deno run -A --node-modules-dir=none jobs/stats_deno.ts TOPIX --mflow --if-missing" && filled(false, "NK225") === "deno run -A --node-modules-dir=none jobs/stats_deno.ts NK225 --mflow", runLine);
 
     // the wait step, run in bash with GitHub's flags on a stand-in clock: `date` is the real one at the world's moment,
-    // `sleep` notes how long it was asked to wait and returns at once
+    // `sleep` notes how long it was asked to wait and returns at once. Live's step (main c0b65bf, before ST-1) runs on the
+    // same starts. The job's limit is six hours from its start, and GitHub's job and step times put its time outside the
+    // wait at 24 to 79 s (the 15 runs of 16 Nov to 8 Dec 2026 that worked or failed): on live a wait of up to 21,521 s
+    // ended in time to do the work, and one a little longer might. So here every start whose wait is shorter than six
+    // hours waits exactly as live's step does, and none that could finish is cut; only a wait of 6 h or more, which never
+    // reaches the work (3 Dec's 00:21 start waited 21,611 s and was cancelled), stops at once. (Fix round, ST1-B1: a stop
+    // at 5 h 30 min cut the starts from 01:41:19 to 02:09:59 UTC, which used to wait and work out the day at 07:40.)
+    const LIVE_WAIT = 'now=$(date -u +%s); target=$(date -u -d "today 07:40" +%s)\nif [ "$now" -lt "$target" ]; then echo "waiting $((target - now)) s"; sleep $((target - now)); fi\n';
     const realDate = (spawnSync("bash", ["-c", "command -v date"], { encoding: "utf8" }).stdout || "").trim();
     const tmpW = mkdtempSync(joinPath(tmpdir(), "orrery-st-wait-"));
     type Waited = { at: string; code: number | null; out: string; slept: number[]; go: string | null };
-    const waits: Waited[] = [];
+    const waits: Waited[] = [], liveWaits: Waited[] = [];
+    // the 16 scheduled runs since the 02:10 schedule (16 Nov to 8 Dec 2026, GitHub's created_at) and the edges: around
+    // the six-hour line (01:39:59 to 01:41:19), inside the band the 5 h 30 min stop cut (01:41:00, 01:50:00, 02:09:00,
+    // 02:09:59), around 02:10 and 07:40, and late at night
+    const AT = ["2026-11-16T09:33:34Z", "2026-11-17T10:39:13Z", "2026-11-18T10:04:25Z", "2026-11-19T10:15:36Z", "2026-11-20T09:57:58Z", "2026-11-23T10:41:10Z", "2026-11-24T12:24:11Z", "2026-11-25T11:12:27Z",
+      "2026-11-26T10:48:46Z", "2026-11-27T10:47:55Z", "2026-11-30T11:29:24Z", "2026-12-01T19:09:46Z", "2026-12-03T00:21:10Z", "2026-12-04T03:06:27Z", "2026-12-07T11:28:03Z", "2026-12-08T13:08:12Z",
+      "2026-12-09T01:39:59Z", "2026-12-09T01:40:00Z", "2026-12-09T01:40:01Z", "2026-12-09T01:41:00Z", "2026-12-09T01:41:19Z", "2026-12-09T01:50:00Z", "2026-12-09T02:09:00Z", "2026-12-09T02:09:59Z",
+      "2026-12-09T02:10:00Z", "2026-12-09T02:10:30Z", "2026-12-09T07:39:59Z", "2026-12-09T07:40:00Z", "2026-12-09T23:59:00Z"];
     try {
       const bin = joinPath(tmpW, "bin"); mkdirSync(bin);
       writeFileSync(joinPath(bin, "date"), `#!/bin/bash\na=(); d=0\nwhile [ $# -gt 0 ]; do if [ "$1" = "-d" ]; then a+=("-d" "\${2//today/$("$REAL_DATE" -u -d "@$ST_NOW" +%F)}"); d=1; shift 2; else a+=("$1"); shift; fi; done\nif [ $d = 0 ]; then a=("-d" "@$ST_NOW" "\${a[@]}"); fi\nexec "$REAL_DATE" "\${a[@]}"\n`, { mode: 0o755 });
       writeFileSync(joinPath(bin, "sleep"), `#!/bin/bash\necho "$1" >> "$ST_SLEPT"\n`, { mode: 0o755 });
       writeFileSync(joinPath(tmpW, "step.sh"), typeof wait.run === "string" ? wait.run : "exit 9\n");
-      // the 16 scheduled runs since the 02:10 schedule (16 Nov to 8 Dec 2026, GitHub's created_at) and the edges
-      const AT = ["2026-11-16T09:33:34Z", "2026-11-17T10:39:13Z", "2026-11-18T10:04:25Z", "2026-11-19T10:15:36Z", "2026-11-20T09:57:58Z", "2026-11-23T10:41:10Z", "2026-11-24T12:24:11Z", "2026-11-25T11:12:27Z",
-        "2026-11-26T10:48:46Z", "2026-11-27T10:47:55Z", "2026-11-30T11:29:24Z", "2026-12-01T19:09:46Z", "2026-12-03T00:21:10Z", "2026-12-04T03:06:27Z", "2026-12-07T11:28:03Z", "2026-12-08T13:08:12Z",
-        "2026-12-09T02:09:59Z", "2026-12-09T02:10:00Z", "2026-12-09T07:39:59Z", "2026-12-09T07:40:00Z", "2026-12-09T23:59:00Z"];
-      AT.forEach((at, i) => {
-        const out = joinPath(tmpW, `out${i}`), slept = joinPath(tmpW, `slept${i}`); writeFileSync(out, ""); writeFileSync(slept, "");
-        const r = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", joinPath(tmpW, "step.sh")], { encoding: "utf8", timeout: 20e3, env: { PATH: `${bin}:/usr/bin:/bin`, REAL_DATE: realDate, ST_NOW: String(Date.parse(at) / 1000), ST_SLEPT: slept, GITHUB_OUTPUT: out } });
+      writeFileSync(joinPath(tmpW, "live.sh"), LIVE_WAIT);
+      for (const [script, into] of [["step.sh", waits], ["live.sh", liveWaits]] as const) AT.forEach((at, i) => {
+        const out = joinPath(tmpW, `out-${script}-${i}`), slept = joinPath(tmpW, `slept-${script}-${i}`); writeFileSync(out, ""); writeFileSync(slept, "");
+        const r = spawnSync("bash", ["--noprofile", "--norc", "-eo", "pipefail", joinPath(tmpW, script)], { encoding: "utf8", timeout: 20e3, env: { PATH: `${bin}:/usr/bin:/bin`, REAL_DATE: realDate, ST_NOW: String(Date.parse(at) / 1000), ST_SLEPT: slept, GITHUB_OUTPUT: out } });
         const go = /^go=(.*)$/m.exec(readFileSync(out, "utf8") as string)?.[1] ?? null;
-        waits.push({ at, code: r.status, out: (r.stdout || "").trim(), slept: (readFileSync(slept, "utf8") as string).split("\n").filter(Boolean).map(Number), go });
+        into.push({ at, code: r.status, out: (r.stdout || "").trim(), slept: (readFileSync(slept, "utf8") as string).split("\n").filter(Boolean).map(Number), go });
       });
     } finally { rmSync(tmpW, { recursive: true, force: true }); }
-    const TOO = "too early: the wait until 07:40 UTC would pass the six-hour limit, so a later run does the statistics";
+    const LIMIT = Number(job["timeout-minutes"]) * 60;
+    const TOO = "too early: the wait until 07:40 UTC would last 6 h or more, the job's limit, so the statistics are left to a later run";
     const want = (at: string): { slept: number[]; out: string; go: string | null } => {
       const t = Date.parse(at) / 1000, target = Date.parse(at.slice(0, 10) + "T07:40:00Z") / 1000, w = target - t;
-      return w > 19800 ? { slept: [], out: TOO, go: "false" } : w > 0 ? { slept: [w], out: `waiting ${w} s`, go: null } : { slept: [], out: "", go: null };
+      return w >= 21600 ? { slept: [], out: TOO, go: "false" } : w > 0 ? { slept: [w], out: `waiting ${w} s`, go: null } : { slept: [], out: "", go: null };
     };
     const wrong = waits.filter((x) => { const w = want(x.at); return x.code !== 0 || JSON.stringify(x.slept) !== JSON.stringify(w.slept) || x.out !== w.out || x.go !== w.go; });
+    // against live: every start whose wait there was shorter than the limit waits here exactly as there
+    const couldFinish = liveWaits.filter((x) => x.code === 0 && (x.slept[0] ?? 0) < LIMIT);
+    const cut = couldFinish.filter((x) => { const n = waits.find((y) => y.at === x.at); return !n || n.code !== 0 || n.out !== x.out || JSON.stringify(n.slept) !== JSON.stringify(x.slept) || n.go !== null; });
     const early = waits.filter((x) => x.go === "false").map((x) => x.at), longest = Math.max(0, ...waits.flatMap((x) => x.slept));
-    ck(`the wait step on GitHub's 16 starts since the 02:10 schedule and five edges, in bash on a stand-in clock (${realDate ? "the real date at each moment" : "no date found"}): no wait is longer than 5 h 30 min (the longest ${(longest / 3600).toFixed(2)} h), a start that would wait longer stops at once with the fixed note and go=false (${early.join(", ") || "none"}: 3 Dec's 00:21 start among them, which waited 6 h and was cancelled), 4 Dec's 03:06 start waits until 07:40 as before, and a start after 07:40 goes at once (${waits.length - wrong.length} of ${waits.length} as wanted)`,
-      !!realDate && waits.length === 21 && wrong.length === 0 && longest <= 19800 && JSON.stringify(early) === JSON.stringify(["2026-12-03T00:21:10Z", "2026-12-09T02:09:59Z"]), wrong.map((x) => ({ ...x, want: want(x.at) })));
+    ck(`the wait step on GitHub's 16 starts since the 02:10 schedule and ${AT.length - 16} edges, in bash on a stand-in clock (${realDate ? "the real date at each moment" : "no date found"}), against live's step: every start whose wait is shorter than the job's limit (${LIMIT} s) waits exactly as on live (${couldFinish.length - cut.length} of ${couldFinish.length}; 01:41:00, 01:50:00 and 02:09:00 UTC among them, which a stop at 5 h 30 min cut${cut.length ? `; cut: ${cut.map((x) => x.at.slice(11, 19)).join(", ")}` : ""}); a wait of 6 h or more, which never reaches the work, stops at once with the fixed note and go=false (${early.join(", ") || "none"}: 3 Dec's 00:21 start among them, which waited 6 h and was cancelled); 4 Dec's 03:06 start waits until 07:40 as before; a start after 07:40 goes at once (${waits.length - wrong.length} of ${waits.length} as wanted; the longest wait ${longest} s)`,
+      !!realDate && LIMIT === 21600 && waits.length === AT.length && liveWaits.length === AT.length && wrong.length === 0 && cut.length === 0 && couldFinish.length === AT.length - 3 && longest < LIMIT
+        && JSON.stringify(early) === JSON.stringify(["2026-12-03T00:21:10Z", "2026-12-09T01:39:59Z", "2026-12-09T01:40:00Z"]), { wrong: wrong.map((x) => ({ ...x, want: want(x.at) })), cut });
 
     // jobs/stats_deno.ts as the program, in a process of its own per world (Node with tsx and a file loaded first that
     // stands in for Deno, the clock, Yahoo and supabase-js, and refuses every socket but tsx's own local pipe). Each
@@ -8387,7 +8422,7 @@ const answer = (table, ops) => {
 const query = (table, first) => {
   const ops = [first];
   const p = new Proxy({}, { get: (_, k) => {
-    if (k === "then") return (ok, no) => { seen({ db: table, ops }); return Promise.resolve(answer(table, ops)).then(ok, no); };
+    if (k === "then") return (ok, no) => { seen({ db: table, ops }); if (table === "job_runs" && ops[0][0] === "select") clock += W.readMs || 0; return Promise.resolve(answer(table, ops)).then(ok, no); };
     if (typeof k === "symbol") return undefined;
     return (...a) => { ops.push([k, ...a]); return p; };
   } });
@@ -8399,7 +8434,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const HOL = ["2026-11-03", "2026-11-23", "2026-12-31", "2027-01-01", "2027-01-11"];
     const SENT = /Zq[A-Z0-9]+Xs|sb_secret|apikey|crumb=|"code"/;
     type Run = { job: string; ok: boolean; at: string; detail?: string };
-    type StWorld = { start: string; args: string[]; runs?: Run[]; stats?: Array<Record<string, unknown>>; yahoo?: Array<{ has: string; status?: number; name?: string; message?: string }>; db?: Array<{ table: string; verb: string; message: string }> };
+    type StWorld = { start: string; args: string[]; runs?: Run[]; stats?: Array<Record<string, unknown>>; yahoo?: Array<{ has: string; status?: number; name?: string; message?: string }>; db?: Array<{ table: string; verb: string; message: string }>; readMs?: number };
     const ok = (job: string, at: string): Run => ({ job, ok: true, at, detail: "ZqOLDXs" }), bad = (job: string, at: string): Run => ({ job, ok: false, at, detail: "ZqOLDXs" });
     const IFM = ["TOPIX", "--mflow", "--if-missing"];
     const STW: Record<string, StWorld> = {
@@ -8418,6 +8453,10 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       fwrite: { start: "2026-12-08T13:08:12Z", args: IFM, db: [{ table: "constituent_stats", verb: "upsert", message: 'permission denied ZqKEYXs {"code":"ZqJSONXs"}' }] },
       fread: { start: "2026-12-08T13:08:12Z", args: IFM, db: [{ table: "constituents", verb: "select", message: "permission denied ZqKEYXs" }] },
       fflow: { start: "2026-12-08T13:08:12Z", args: IFM, yahoo: [{ has: "/v7/finance/quote", status: 429 }] },
+      // fix round: money flow logged ok today and the statistics not (a hand run with --mflow-only, or a lost row)
+      flowdone: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [bad("stats-actions:TOPIX", "2026-12-08T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-08T11:28:46Z")] },
+      // fix round: the first run of the day, its read of job_runs taking a minute on the clock
+      slowread: { start: "2026-12-08T13:08:12Z", args: IFM, runs: [ok("stats-actions:TOPIX", "2026-12-07T11:28:40Z"), ok("mflow-actions:TOPIX", "2026-12-07T11:28:46Z"), bad("stats-actions:TOPIX", "2026-12-08T08:00:00Z"), ok("stats-actions:NK225", "2026-12-08T09:00:00Z")], readMs: 60e3 },
     };
     const MEMBERS = ["1301.T", "6758.T", "7203.T"].map((symbol) => ({ idx: "TOPIX", symbol, name: symbol, name_en: "Name " + symbol, sector: "S", gics_industry: null, weight: null }));
     const statsFile = fileURLToPath(new URL("../jobs/stats_deno.ts", import.meta.url)), tmpS = mkdtempSync(joinPath(tmpdir(), "orrery-st-"));
@@ -8427,7 +8466,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       writeFileSync(joinPath(tmpS, "pre.cjs"), ST_PRE); writeFileSync(joinPath(tmpS, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__stDb };\n"); writeFileSync(joinPath(tmpS, "empty.cjs"), "module.exports = {};\n");
       for (const [name, w] of Object.entries(STW)) {
         const dir = joinPath(tmpS, name); mkdirSync(dir);
-        writeFileSync(joinPath(dir, "world.json"), JSON.stringify({ start: w.start, args: w.args, env: { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin-key" }, holidays: HOL, yahoo: w.yahoo ?? [], db: w.db ?? [],
+        writeFileSync(joinPath(dir, "world.json"), JSON.stringify({ start: w.start, args: w.args, env: { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin-key" }, holidays: HOL, yahoo: w.yahoo ?? [], db: w.db ?? [], readMs: w.readMs ?? 0,
           rows: { constituents: MEMBERS, constituent_stats: w.stats ?? [], breadth_history: [], sessions_cal: HOL.map((d) => ({ market: "TSE", d })), job_runs: w.runs ?? [] } }));
         const r = spawnSync(process.execPath, ["--require", joinPath(tmpS, "pre.cjs"), "--import", "tsx", statsFile], { cwd: dirname(statsFile), encoding: "utf8", timeout: 120e3,
           env: { ...process.env, ST_WORLD: joinPath(dir, "world.json"), ST_STUBS: tmpS, ST_SEEN: joinPath(dir, "seen.json") } });
@@ -8464,6 +8503,15 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     ck(`Monday's first run works though Friday's are logged (${R("monday").out.length} lines), and on 23 Nov, a Tokyo holiday, the first run works as every holiday run did (${logged("holiday").length} parts logged)`, works("monday") && works("holiday") && !R("monday").out.some((l) => /already written/.test(l)), { monday: R("monday").out, holiday: R("holiday").out });
     ck(`job_runs that cannot be read: the run says so in fixed words ("${R("unread").out[0]}") and does the work again, as every run did before`,
       R("unread").out[0] === "TOPIX: today's runs could not be read, so the work is done again" && works("unread"), R("unread").out);
+    // fix round: the one part left out without a word (money flow logged ok today, the statistics not) is said too
+    const fdLog = logged("flowdone");
+    ck(`money flow logged ok today and the statistics not: the run says so in fixed words ("${R("flowdone").out[0]}") and works out the statistics only (logged ${fdLog.map((x) => `${x.job} ${x.ok}`).join(", ")})`,
+      R("flowdone").status === 0 && R("flowdone").out[0] === "TOPIX: money flow already written since 2026-12-08T07:40:00.000Z: statistics only" && R("flowdone").out.some((l) => /^stats /.test(l)) && !R("flowdone").out.some((l) => /^mflow /.test(l))
+        && fdLog.length === 1 && fdLog[0].job === "stats-actions:TOPIX" && fdLog[0].ok === true && R("flowdone").err.length === 0, { out: R("flowdone").out, fdLog });
+    // fix round: the time a part logs in job_runs (ms) is the work's own, as before ST-1, not the read of job_runs as well
+    const msOf = (n: string) => logged(n).map((x) => `${x.job} ${(x as unknown as { ms: number }).ms}`);
+    ck(`the time a part logs in job_runs is its work's own, as before ST-1: a read of job_runs that takes a minute leaves it as it was (${msOf("slowread").join(", ")}; the same run without the minute ${msOf("first").join(", ")})`,
+      works("slowread") && msOf("first").length === 2 && JSON.stringify(msOf("slowread")) === JSON.stringify(msOf("first")), { slow: msOf("slowread"), first: msOf("first") });
     // a failure: "‹list›: failed" as before, then the cause in fixed words; job_runs keeps the message as before
     const FAILS: Array<[string, string, string, (d: string) => boolean]> = [
       ["f429", "Yahoo answered 429", "stats-actions:TOPIX", (d) => d === "spark: Yahoo answered 429 (2)"],
@@ -8479,7 +8527,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const deno = readText(new URL("../jobs/stats_deno.ts", import.meta.url), "utf8");
     const printsSt = [...deno.matchAll(/console\.(?:log|error|warn|info)\(([^;]*?)\);/g)].map((m) => m[1]);
     ck(`stats_deno's prints are the detail lines, the fixed words of --if-missing and of a failure, and the cause from causeOf (${printsSt.length} prints)`,
-      JSON.stringify(printsSt) === JSON.stringify(["`${idx}: today's runs could not be read, so the work is done again`", "`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`", "`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`", '"  " + s)', "`stats ${detail}`", '"  " + s)', "`mflow ${d2}`", "`${idx}: failed`", "`${idx}: cause: ${causeOf(e)}`"]), printsSt);
+      JSON.stringify(printsSt) === JSON.stringify(["`${idx}: today's runs could not be read, so the work is done again`", "`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`", "`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`", "`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`", '"  " + s)', "`stats ${detail}`", '"  " + s)', "`mflow ${d2}`", "`${idx}: failed`", "`${idx}: cause: ${causeOf(e)}`"]), printsSt);
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]

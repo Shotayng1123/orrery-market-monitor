@@ -27,16 +27,18 @@ async function doneSince(names: string[], since: number): Promise<Set<string> | 
 }
 
 for (const idx of idxs) {
-  const t0 = Date.now();
-  let job = `stats-actions:${idx}`;   // the run that fails is logged under its own name (until 30 Nov 2026 a money-flow failure was logged as stats-actions)
-  // a scheduled run does only the parts not yet done since the day's 07:40 UTC; without --if-missing both are done
-  const since = dayStart(t0), done = ifMissing ? await doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since) : new Set<string>();
+  // a scheduled run does only the parts not yet done since the day's 07:40 UTC, and says which it leaves out; without
+  // --if-missing both are done
+  const since = dayStart(Date.now()), done = ifMissing ? await doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since) : new Set<string>();
   if (done === null) console.log(`${idx}: today's runs could not be read, so the work is done again`);
   const stats = !mflowOnly && !done?.has(`stats-actions:${idx}`), mflow = wantFlow && !done?.has(`mflow-actions:${idx}`);
   if (ifMissing && done !== null && done.size > 0) {
     if (!stats && !mflow) { console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`); continue; }
     if (!stats) console.log(`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`);
+    else if (!mflow && wantFlow) console.log(`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`);
   }
+  const t0 = Date.now();   // after the read of job_runs: the time logged (job_runs.ms) is the work's own, as before ST-1
+  let job = `stats-actions:${idx}`;   // the run that fails is logged under its own name (until 30 Nov 2026 a money-flow failure was logged as stats-actions)
   try {
     if (stats) {
       const detail = await computeIndexStats(idx, (s) => console.log("  " + s));

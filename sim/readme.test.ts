@@ -1008,27 +1008,40 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
   let SR: { DUE_UTC_MIN: number; dayStart: (ms: number) => number; causeOf: (e: unknown) => string; CAUSES: readonly string[] } | null = null;
   try { SR = createRequire(import.meta.url)("../jobs/lib/statsrun.ts"); } catch { /* the checks say so */ }
   const day = (at: string) => (SR ? new Date(SR.dayStart(Date.parse(at))).toISOString() : "");
-  // (1) not before 07:40 UTC, asked for three times each weekday at the README's hours, the six-hour limit
+  // (1) a scheduled run not before 07:40 UTC; a run started by hand at once, both parts, no read of job_runs (fix round,
+  // ST1-B2: the sentence said "not before 07:40" of every run); asked for three times each weekday at the README's hours
   const crons = [...wf.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]), hours = crons.map((c) => /^(\d+) (\d+) \* \* 1-5$/.exec(c)).map((m) => (m ? `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : "?"));
   const due = !!SR && SR.DUE_UTC_MIN === 7 * 60 + 40 && wf.includes('target=$(date -u -d "today 07:40" +%s)') && /^ {4}timeout-minutes: 360$/m.test(wf);
-  const timesSaid = para.includes("`stats-topix` works out TOPIX's statistics and money flow on GitHub, not before 07:40 UTC (16:40 in Tokyo, after the close).")
+  // by hand: the workflow is named stats-topix and has workflow_dispatch (TOPIX by default); the wait is on a scheduled run
+  // only; the run line passes --mflow always and --if-missing on a scheduled run only (so a hand run does both parts and
+  // reads nothing of job_runs); a hand run's concurrency group is its own run id, so nothing holds it
+  const byHand = /^name: stats-topix$/m.test(wf) && /^ {2}workflow_dispatch:\n {4}inputs:\n {6}indices:\n {8}description: [^\n]+\n {8}default: "TOPIX"$/m.test(wf)
+    && /- name: Wait until 07:40 UTC\n {8}id: wait\n {8}if: github\.event_name == 'schedule'\n/.test(wf) && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}")
+    && /^ {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}$/m.test(wf) && job.includes("const since = dayStart(Date.now()), done = ifMissing ? await doneSince(");
+  const timesSaid = para.includes("A scheduled run of `stats-topix` works out TOPIX's statistics and money flow on GitHub not before 07:40 UTC (16:40 in Tokyo, after the close); a run started by hand (Actions › stats-topix › Run workflow) goes at once, does both parts and does not read `job_runs`.")
+    && !para.includes("`stats-topix` works out TOPIX's statistics and money flow on GitHub, not before")
     && para.includes("of the weekdays from 16 Nov to 8 Dec 2026, three had no TOPIX statistics") && para.includes(`so the run is asked for three times each weekday, at ${hours.slice(0, -1).join(", ")} and ${hours[hours.length - 1]} UTC.`);
-  ck(`README: not before 07:40 UTC, asked for three times each weekday at the workflow's hours (${hours.join(", ")}; words ${timesSaid}, code ${due})`, timesSaid && due && crons.length === 3, { crons });
+  ck(`README: a scheduled run not before 07:40 UTC, a run started by hand at once with both parts and no read of job_runs, asked for three times each weekday at the workflow's hours (${hours.join(", ")}; words ${timesSaid}, code ${due}, by hand ${byHand})`, timesSaid && due && byHand && crons.length === 3, { crons });
   // (2) what a scheduled run reads first, the parts by name, since the last weekday's 07:40 UTC, a holiday a weekday
   const read = /db\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", new Date\(since\)\.toISOString\(\)\)/.test(job)
-    && job.includes("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") && job.includes("const since = dayStart(t0), done = ifMissing ?")
+    && job.includes("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") && job.includes("const since = dayStart(Date.now()), done = ifMissing ?")
     && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}");
-  const fixed = job.includes("console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`)") && job.includes("console.log(`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`)");
+  // each part left out is said (fix round: money flow done and the statistics not was left out without a word)
+  const fixed = job.includes("console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`)") && job.includes("console.log(`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`)")
+    && job.includes("else if (!mflow && wantFlow) console.log(`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`)");
   const days = [day("2026-12-08T13:08:12Z"), day("2026-12-05T10:00:00Z"), day("2026-12-07T05:00:00Z"), day("2026-11-23T10:41:10Z"), day("2026-11-23T13:00:00Z")];
   const daysOk = JSON.stringify(days) === JSON.stringify(["2026-12-08T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-11-23T07:40:00.000Z", "2026-11-23T07:40:00.000Z"]) && !!SR && SR.dayStart.length === 1;
-  const readSaid = para.includes("Each scheduled run first reads `job_runs`: a part (`stats-actions:TOPIX`, `mflow-actions:TOPIX`) that went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words.")
+  const readSaid = para.includes("Any other scheduled run first reads `job_runs`: a part (`stats-actions:TOPIX`, `mflow-actions:TOPIX`) that went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words.")
     && para.includes("A Tokyo holiday counts as a weekday: its first run works the statistics out again, as every run on a holiday did before, and the later ones do not.");
   ck(`README: a scheduled run first reads job_runs for the two parts done since the last weekday's 07:40 UTC, and a Tokyo holiday is a weekday (words ${readSaid}, code ${read && fixed}, days ${days.map((d) => d.slice(0, 16)).join(", ")})`, readSaid && read && fixed && daysOk, { days });
-  // (3) a start whose wait would pass 5 h 30 min stops at once with a fixed note
-  const early = wf.includes('if [ $((target - now)) -gt 19800 ]; then echo "too early: the wait until 07:40 UTC would pass the six-hour limit, so a later run does the statistics"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi')
-    && (wf.match(/^ {8}if: steps\.wait\.outputs\.go != 'false'$/gm) ?? []).length === 3 && 19800 === (5 * 60 + 30) * 60;
-  const earlySaid = para.includes("A run that starts so early that its wait for 07:40 UTC would last more than 5 h 30 min stops at once with a fixed note and leaves the day to a later run, where it used to be cancelled at the six-hour limit.");
-  ck(`README: a start whose wait would last more than 5 h 30 min stops at once with a fixed note (words ${earlySaid}, code ${early})`, earlySaid && early);
+  // (3) a start whose wait would last 6 h or more, the job's limit, stops at once with a fixed note (fix round, ST1-B1:
+  // the stop was at 5 h 30 min, and the words said such a start used to be cancelled, which was false from 01:41:19 to
+  // 02:09:59 UTC; sim/logic.test.ts [ST] runs the step against live's on those starts)
+  const early = wf.includes('if [ $((target - now)) -ge 21600 ]; then echo "too early: the wait until 07:40 UTC would last 6 h or more, the job\'s limit, so the statistics are left to a later run"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi')
+    && (wf.match(/^ {8}if: steps\.wait\.outputs\.go != 'false'$/gm) ?? []).length === 3 && /^ {4}timeout-minutes: 360$/m.test(wf) && 21600 === 360 * 60;
+  const earlySaid = para.includes("A scheduled run that starts so early that its wait for 07:40 UTC would last 6 h or more, the job's limit, stops at once with a fixed note and leaves the day to a later run (3 Dec's run, which started at 00:21 UTC, waited six hours and was cancelled at the limit).")
+    && !/5 h 30 min|used to be cancelled/.test(para) && !/5 h 30 min|19800|19,800/.test(wf);
+  ck(`README: a start whose wait would last 6 h or more, the job's limit, stops at once with a fixed note (words ${earlySaid}, code ${early})`, earlySaid && early);
   // (4) a failure's cause in fixed words, the five of statsrun.ts in its order; the message to job_runs only
   const quoted = /the cause in fixed words alone: ((?:"[^"]+", )*"[^"]+" or "[^"]+") \(a read the database refused is "other"\); the message itself still goes to `job_runs` only\./.exec(para)?.[1] ?? "";
   const listed = [...quoted.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
@@ -1041,6 +1054,10 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's statistics
   const fillSaid = para.includes("A missed day is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth history again.")
     && para.includes("`sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.") && src("sim/logic.test.ts").includes("[ST] ST-1 (8 Dec 2026)");
   ck(`README: a missed day is filled by the next run that goes through, the breadth history written whole (words ${fillSaid}, code ${fill})`, fillSaid && fill);
+  // (6) scheduled runs one at a time, a newer held run taking an older one's place, which GitHub shows as cancelled
+  const oneAtATime = /^concurrency:\n {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}\n {2}cancel-in-progress: false$/m.test(wf);
+  const oneSaid = para.includes("Scheduled runs go one at a time: while one runs, the next is held, and a newer one takes the held one's place, which GitHub marks as cancelled (grey in the Actions list).");
+  ck(`README: scheduled runs go one at a time, a newer held run taking the held one's place, shown as cancelled (words ${oneSaid}, code ${oneAtATime})`, oneSaid && oneAtATime);
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
