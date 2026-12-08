@@ -11,7 +11,7 @@ import { BOOK_NOT_OPEN, CALENDAR_UNREAD, calendarPast, FIXED_TARGETS, LESS_THAN_
 import { buildCreate, checkChange, checkForm, checkTargets, cleanName, nameRefusal, noteRefusal, outOfRange, reasonRefusal, type Raw } from "./form.ts";
 import { CAP_LINE, isStart, OPEN_CAP, STARTS } from "./presets.ts";
 import { changeBasis, settingsNow, valuesAhead, valuesNow } from "./view.ts";
-import { orderWords, printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type Side, type SizeBy, type TicketQuote } from "./size.ts";
+import { orderWords, printAge, SIDES, SIZE_BYS, sidesFor, sizeOrder, tradable, VENUE_CCY, venueOfSymbol, type PrintLim, type Side, type SizeBy, type TicketQuote } from "./size.ts";
 import { fromMinor } from "./money.ts";
 import { isSize, NOT_A_SIZE, sizeBlocks, sizeLimits, typedNotSize } from "./checks.ts";
 import { adtvOf, ADTV_SESSIONS, answerOfFact, BARS_SOURCE, FIXED_KIND, fixedOf, noOrderWords, RATE_DEFAULT, RATE_MAX, RATE_MIN, rateOf, sessionOf, sessionsBefore, type AdtvAnswer, type DayBar, type FactsDb } from "./adtv.ts";
@@ -48,7 +48,15 @@ export interface PfDeps {
   sessions?: FactsDb;
   /** how long the ticket and an order's acceptance wait for `bars` (ms; left out, BARS_WAIT_MS) */
   barsWaitMs?: number;
+  /** the print's daily limit (L-6): the server's rule for the stock page's chip (rules/limitrow.ts), worked out for the
+   *  ticket's own quote; null off the limit or where it cannot be known. Asked only by the ticket, for a Tokyo print,
+   *  never by an order's acceptance. A server without it, or whose read fails or takes over LIMIT_WAIT_MS, answers as
+   *  one of before L-6: no `lim` on the print. */
+  limit?: (symbol: string, q: TicketQuote) => Promise<PrintLim | null>;
 }
+/** The longest the ticket waits for the print's daily limit (L-6): it reads one stored row and the name's lists, and is
+ *  worked out beside the volume's read; a slower one leaves the print without it, as a server of before. */
+export const LIMIT_WAIT_MS = 2_000;
 /** The longest the ticket and SEND wait for a name's daily bars (P-2.4b, the ledger's P24-V5: a slow source no longer
  *  holds the ticket's size and price; the engineer's figure, as the work order of 30 Nov 2026 gives it). A read that
  *  takes longer is answered as one that could not be read, for every name alike and in the same words; it goes on, and
@@ -255,6 +263,9 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         // one read for the name and, where its currency is not the book's, USD/JPY (the server's one request to Yahoo)
         const { f, q, t, print, fx } = await priced(deps, book, symbol, now);
         if (!t.ok) return ok({ ...answer, instrument: null, refusal: t.text, print: null, fx: null, sized: null });
+        // `lim` (L-6): the print's daily limit by the stock page's rule, for a Tokyo print only, read beside the volume;
+        // the ticket warns on it and never refuses (the size below is the one of before). A page of before reads none
+        const limitRead = deps.limit && print && t.venue === "TSE" ? within(Promise.resolve().then(() => deps.limit!(symbol, q!)), LIMIT_WAIT_MS) : null;
         const side = str(query("side")) as Side, by = str(query("by")) as SizeBy, v = str(query("v"));
         // a share count typed above the most the engine holds exactly is "not a size", tested before it is rounded to a
         // lot (the designer's D8): no size is worked from it, and the block is that sentence alone
@@ -272,7 +283,8 @@ export async function pfRoute(deps: PfDeps, action: string, account: string, met
         const limits = { ...sizeLimits(book, valuationDay(now)), working: workingIn(await store.orders(account, id), symbol) }, va = "adtv" in pace ? pace.adtv : null;
         const blocks = notSize ? [NOT_A_SIZE] : sized && sized.ok && sized.qty > 0 ? sizeBlocks({ side, qty: sized.qty, working: limits.working, price: print?.price ?? null, ccy: t.ccy, base: book.base, usdjpy: fx?.rate ?? null, capital, adtv: va && va.state === "ok" ? va.shares : null, limits }) : [];
         // `fill` (P-2.3a): when an order sent now can start to fill, in the sentence the ticket shows; a page of before reads `market`
-        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print, fx, sized, fill: fillFrom(t.venue, now, f.holidays), ...pace, limits, blocks });
+        const lim = limitRead ? await limitRead : null;
+        return ok({ ...answer, instrument: { name: q!.name, exchange: q!.exchange, venue: t.venue, ccy: t.ccy, lot: t.lot, market }, refusal: null, print: print && lim ? { ...print, lim } : print, fx, sized, fill: fillFrom(t.venue, now, f.holidays), ...pace, limits, blocks });
       }
       case "pf_order": {
         if (method !== "POST") {

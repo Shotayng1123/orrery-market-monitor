@@ -101,6 +101,12 @@ export function runThrough(before: number | null, close: number | null | undefin
 /** The stock page's own quote as a print (yahoo.ts QuoteRow: its time in epoch seconds). */
 export const pagePrint = (q: { price: number | null; time: number | null; high?: number | null; low?: number | null; prevClose?: number | null }): LimitPrint =>
   ({ price: q.price, at: q.time ? new Date(q.time * 1000).toISOString() : null, high: q.high ?? null, low: q.low ?? null, quotePrev: q.prevClose ?? null });
+/** The paper ticket's quote as a print (L-6; pf/size.ts TicketQuote, its time an ISO string): the same Yahoo quote the
+ *  stock page reads, so that the ticket and the stock page say the same chip for one print. */
+export const ticketPrint = (q: { price: number | null; at: string | null; high?: number | null; low?: number | null; prevClose?: number | null }): LimitPrint => {
+  const t = q.at ? Date.parse(q.at) : NaN;
+  return pagePrint({ price: q.price, time: Number.isFinite(t) ? t / 1000 : null, high: q.high, low: q.low, prevClose: q.prevClose });
+};
 /** The row's stored quote as a print (EQUITIES while its list is live; WATCHLIST's row at a print). */
 export const quotePrint = (s: LimitStat): LimitPrint => ({ price: s.q_price ?? null, at: s.q_time ?? null, high: s.q_high ?? null, low: s.q_low ?? null, quotePrev: s.q_prev ?? null });
 /** The row's booked close as a print: a trade only where the stored quote printed in that same session (its time and day

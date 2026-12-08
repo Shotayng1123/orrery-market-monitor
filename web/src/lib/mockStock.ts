@@ -8,6 +8,8 @@
 // 2Q and 1Q 3/26. Another Tokyo symbol has the newest quarter's and the guidance's, and lacks only 2Q and 1Q 3/26.
 // A symbol elsewhere has none, as Yahoo gives none.
 import type { Fin, FinLayout, FinLine, FinPeriod, FinSet, MoveRow, RatioId, StockPage } from "./stock";
+import { standInHolidays, standInVolume } from "./mockBars";
+import { venueOfSymbol } from "./pf/size.ts";
 
 function rng(seed: number): () => number { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; }
 const seedOf = (s: string) => Array.from(s).reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -103,7 +105,8 @@ function namesOf(symbol: string): [string, string, string] | null {
   return LONG_NAMES[symbol] ?? null;
 }
 
-export function mockStock(symbol: string, last?: number, pts: Array<{ t: number; v: number }> = []): StockPage {
+/** `holidays`: the calendar's rows as lib/mock.ts mockHolidays gives them, for KEY DATA's 60-day volume (A7). */
+export function mockStock(symbol: string, last?: number, pts: Array<{ t: number; v: number }> = [], holidays: Partial<Record<string, string[]>> = {}): StockPage {
   const r = rng(seedOf(symbol)), jp = /\.T$/.test(symbol), now = new Date();
   const drawn = jp ? Math.round(1500 + r() * 4000) : Math.round((60 + r() * 380) * 100) / 100, dayPct = (r() - 0.5) * 5;
   const price = last ?? drawn;
@@ -175,6 +178,11 @@ export function mockStock(symbol: string, last?: number, pts: Array<{ t: number;
   const mk = (h: string, s: number | null, b: number | null) => { const bench = jp ? [b, b == null ? null : b * 0.86] : [b]; return { h, from: s == null ? null : iso(new Date(now.getTime() - 86400e3 * ({ "1D": 1, "1M": 31, "3M": 92, "6M": 183, "12M": 365, "36M": 1096, "60M": 1826 }[h] ?? 1))), base: s == null ? null : price / (1 + s / 100), stock: s, bench, rel: bench.map((x) => (s == null || x == null ? null : s - x)) }; };
   const perf = [mk("1D", dayPct, 0.4), mk("1M", (r() - 0.4) * 14, 2.1), mk("3M", (r() - 0.4) * 24, 5.6), mk("6M", (r() - 0.4) * 36, 9.8), mk("12M", (r() - 0.35) * 60, 18.2), mk("36M", (r() - 0.3) * 120, 61.5), jp ? mk("60M", (r() - 0.25) * 180, 88.3) : mk("60M", null, null)];
   const hi = price * 1.22, lo = price * 0.71;
+  // KEY DATA's average daily volume: a Tokyo or New York name's 60-day figures by the order ticket's rule over the
+  // ticket's own stand-in bars (lib/mockBars.ts), so both say one figure (A7; 25.0m for 7203.T); its 20-day ones by the
+  // old rule over the same bars; a name listed elsewhere keeps the stand-in's figures of before, by the old rule
+  const venue = venueOfSymbol(symbol), sv = venue ? standInVolume(symbol, venue, now.getTime(), standInHolidays(holidays), price) : null;
+  const d60 = sv ? (({ d20: _d20, ...x }) => x)(sv) : { shares: 2.0e7, value: 2.0e7 * price }, d20 = sv ? ("d20" in sv ? sv.d20 ?? null : null) : 2.2e7;
   return {
     symbol, name: named?.[0] ?? (jp ? "Mock Motor Corp" : "Mock Inc."), exchange: jp ? "Tokyo" : "NasdaqGS", currency: jp ? "JPY" : "USD", quoteType: "EQUITY",
     sector: named?.[1] ?? (jp ? "Consumer Discretionary" : "Information Technology"), industry: named?.[2] ?? (jp ? "Auto Manufacturers" : "Consumer Electronics"), indices: indicesOf(symbol) ?? (jp ? ["NK225", "TOPIX"] : ["SP500", "NDX"]),
@@ -182,9 +190,9 @@ export function mockStock(symbol: string, last?: number, pts: Array<{ t: number;
     benchmarks: jp ? [{ symbol: "^N225", name: "Nikkei 225", note: null }, { symbol: "1306.T", name: "TOPIX", note: "TOPIX is read from the 1306.T exchange-traded fund that tracks it (the feed has no TOPIX series). The fund pays out the dividends it has collected once a year, so over a period that starts or ends near that payout its change differs a little from the index's." }] : [{ symbol: "^GSPC", name: "S&P 500", note: null }],
     perf, range: { hi, hiDate: iso(new Date(now.getTime() - 96 * 86400e3)), lo, loDate: iso(new Date(now.getTime() - 221 * 86400e3)), fromHi: (price / hi - 1) * 100, fromLo: (price / lo - 1) * 100, pos: ((price - lo) / (hi - lo)) * 100 },
     vol: { m1: 24.3, m3: 27.9, m12: 31.2 }, beta: jp ? [{ beta: 1.12, corr: 0.71, days: 252 }, { beta: 1.21, corr: 0.74, days: 252 }] : [{ beta: 1.12, corr: 0.71, days: 252 }], drawdown: { pct: -22.4, from: iso(new Date(now.getTime() - 96 * 86400e3)), to: iso(new Date(now.getTime() - 41 * 86400e3)) },
-    turnover: { d20: { shares: 2.2e7, value: 2.2e7 * price }, d60: { shares: 2.0e7, value: 2.0e7 * price } },
+    turnover: { d20: { shares: d20, value: d20 == null ? null : d20 * price }, d60 },
     shares: { outstanding: sharesOut, diluted: jp ? null : sharesOut * 1.012, dilutedNote: jp ? "The filings give no diluted share count for this company" : "Weighted average diluted shares, latest fiscal year (Yahoo Finance)", treasury: jp ? sharesOut * 0.04 : null, float: null, asOf: "2026-09-30", source: jp ? "EDINET DB" : "Yahoo Finance" },
-    short: jp ? { kind: "jpx", d: iso(now), ratio: 0.0123, shares: sharesOut * 0.0123, daysToCover: (sharesOut * 0.0123) / 2.0e7, holders: [{ holder: "Mock Capital LLP", ratio: 0.0071, d: iso(now) }, { holder: "Mock Asset Management", ratio: 0.0052, d: iso(now) }] }
+    short: jp ? { kind: "jpx", d: iso(now), ratio: 0.0123, shares: sharesOut * 0.0123, daysToCover: d60.shares ? (sharesOut * 0.0123) / d60.shares : null, holders: [{ holder: "Mock Capital LLP", ratio: 0.0071, d: iso(now) }, { holder: "Mock Asset Management", ratio: 0.0052, d: iso(now) }] }
       : { kind: "interest", d: "2026-10-30", shares: 2.1e7, pctFloat: 1.4, pctOut: 1.4, daysToCover: 1.1, prior: 1.9e7, priorDate: "2026-09-30", finra: { d: iso(now), ratio: 0.47 } },
     moves: { eligible: !/^9999/.test(symbol), rule: "swings", sizes: { day: 10, large: 15, small: 10 }, rows: /^9999/.test(symbol) ? [] : mockMoves(pts, symbol === "NVDA" ? "detail" : "usual") },
     // the next results as Yahoo stamps them: on a day twelve days ahead, at the listing's close (06:30 UTC is 15:30 in

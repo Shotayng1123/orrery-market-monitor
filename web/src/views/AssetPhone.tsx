@@ -15,8 +15,9 @@ import { fmtDate, fmtStamp } from "../lib/time";
 import { avgTurnover, avgVolume, JPX_REPORTS_FILE, LARGEST_FALL, MKT_CAP, NEWS, NEXT_RESULTS, PERIOD, REALISED_VOL, SIGMA_WINDOW } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
+import { KeyCard } from "../components/KeyCard";
 import { limitsLine } from "../lib/limit";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveRule, siteOf, whyText, type MoveRow, type StockPage } from "../lib/stock";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveRule, siteOf, volumeWords, whyText, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
 import { fmtResultsDate, resultsWords } from "../lib/results";
@@ -56,7 +57,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   // a currency, a yield, a commodity, a future or an index: its own page (I-4); a server from before sends a stock's answer
   if (isInstrumentPage(d)) return <InstrumentPhone key={d.symbol} d={d} tick={tick} />;
   const row = chartRow(d), dec = row.decimals, ccy = d.currency;
-  const f = d.fin, s = d.short, sh = shortLine(d), bms = d.benchmarks;
+  const f = d.fin, s = d.short, sh = shortLine(d), bms = d.benchmarks, vw = volumeWords(d.turnover.d60);
   const pp = fmtPp;   // a difference of two percentages, in points: +1.3, −0.6, 0.0
   const fs = f ? finSections(f, view) : null;
   const marks = d.moves.eligible ? chartMarks(d.moves.rows) : undefined;
@@ -97,7 +98,8 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
           <table className="mp-t left kv"><tbody>
             <KV k="Shares outstanding" sub={[d.shares.source, d.shares.asOf ? fmtDate(d.shares.asOf) : null].filter(Boolean).join(" · ") || undefined}>{fmtCount(d.shares.outstanding)}</KV>
             <KV k="Diluted shares" sub={d.shares.dilutedNote ?? undefined}>{fmtCount(d.shares.diluted)}</KV>
-            <KV k={avgVolume(60)}>{fmtCount(d.turnover.d60.shares)}</KV>
+            {/* A7: the phone has no tooltip; a tap on the label opens the words of the 60-day figures (components/KeyCard.tsx) */}
+            <KV k={<KeyCard title={avgVolume(60)} card={[vw.volume, vw.value]} tap id="vol-card">{avgVolume(60)}</KeyCard>}>{fmtCount(d.turnover.d60.shares)}</KV>
             <KV k={avgTurnover(60)}>{money(d.turnover.d60.value, ccy)}</KV>
             <KV k="Volume today" sub={d.volume != null && d.turnover.d60.shares ? `${Math.round((d.volume / d.turnover.d60.shares) * 100)}% of avg (60d)` : undefined}>{fmtCount(d.volume)}</KV>
             <KV k={sh.label} sub={s?.kind === "jpx" ? `positions of 0.5% and above · ${fmtDate(s.d)}` : s?.kind === "finra" ? "not short interest" : undefined}>{sh.value}</KV>
