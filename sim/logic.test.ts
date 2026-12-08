@@ -7832,198 +7832,348 @@ for (const s of W.steps) {
       { status: lateW.status, err: lateW.err, rk: rowOf(lateW, "5838.T") });
   }
 
-  console.log("\n[SP] IDX-4a-1, TWSE's list on no screen yet (C/idx-workorder.md §3.4, SPILL; 8 Dec 2026): the readers with no list filter (the results calendar, search, WATCHLIST, the stock page and its card, the news alerts' companies, a watched stock's alert name, the notes' name tags) leave the list \"TWSE\" out until IDX-10, and on the seven lists answer as main 28c66f4 does, measured in a stand-in world");
+  console.log("\n[SP] IDX-4a-1, TWSE's list on no screen yet (C/idx-workorder.md §3.4, SPILL; 8 Dec 2026): the readers with no list filter (the results calendar, search, WATCHLIST, the stock page and its card, the news alerts' companies, a watched stock's alert name, the notes' name tags) leave the list \"TWSE\" out until IDX-10, and on the seven lists answer as main 28c66f4 does and send main's requests, but for that one filter, measured in a stand-in world");
   {
     // The stand-in world: the readers of this tree (api/index.ts through its own handler, as a page asks it, signed in;
-    // newsalerts.ts loadUniverse; alerts.ts scanStockAlerts), run as they run on the server, in a process of their own
-    // (Node with tsx, a file loaded first that stands in for Deno, the clock, Yahoo's quotes and one-minute bars, and
-    // supabase-js; no socket), on two databases: the seven lists' rows only, and the same with three rows of TWSE's list,
-    // which IDX-4a-2 reads daily. Tue 8 Dec 2026, 04:30 UTC (Tokyo and Taipei in session): a user watches a Taiwan stock
-    // that is in no other list (2330.TW) under a name of its own, a TOPIX name and Apple; both Asian names are down 8%.
-    // Main 28c66f4 (the base 7cbb740's tree) gave sha256 217b28c8bc9bc71d of the readers' answers in the seven lists'
-    // world (measured, C/I4a, 8 Dec 2026). In the world with TWSE's rows it answered otherwise: "TWSE · …" in search,
-    // two TWSE rows in the results calendar, TWSE among the stock page's and the card's lists with TWSE's sector, three
-    // TWSE companies among the news alerts', 2330.TW's WATCHLIST row from TWSE's statistics with no unit (ccy null) in
-    // place of its quote in TWD, and its alert under TWSE's English name in place of the name it was watched under.
-    const MAIN_SHA = "217b28c8bc9bc71db435a56f140ff3f9ad27994373d95d7fb652fa16b016b7cb";
+    // newsalerts.ts loadUniverse; alerts.ts scanStockAlerts at a Tokyo hour and at a New York one; the notes' name tags,
+    // knownSymbols as written in each job), run as they run on the server, in a process of their own: Node with tsx, a file
+    // loaded first that stands in for Deno, the clock, Yahoo's quotes and one-minute bars, and PostgREST (no socket).
+    // supabase-js is jobs/'s own (the server's npm:@supabase/supabase-js@2 is the same major), so every read is the request
+    // the server sends, and each is recorded as sent: its method, path and query, in order, reader by reader. Two
+    // databases: the seven lists' rows only, and the same with three rows of TWSE's list, which IDX-4a-2 reads daily.
+    // Tue 8 Dec 2026, 04:30 UTC (Tokyo, Seoul and Taipei in session, Hong Kong and Shanghai at their midday break), then
+    // 16:00 UTC (New York in session). The world gives every reader rows of every list it can return (the no-change check
+    // of the slice, 8 Dec 2026, planted faults that the first world let pass: a search that also left out SP500, a results
+    // calendar that also left out HSI, a second request for the news alerts' companies, a card that also left out members
+    // with no sector): each list has a member that every search term reaches, with a results date inside every window
+    // asked; a user watches a member of each list (a Taiwan stock that is in no other list, 2330.TW, under a name of its
+    // own; the Asian names down 8% at 04:30, a Nasdaq 100 name down 8% at 16:00), and the card and the stock page are
+    // asked for one of each list; some members have no sector, no English name or no size; two names are in two lists.
+    // In the world with TWSE's rows main answered otherwise: "TWSE · …" in search, TWSE rows in the results calendar, TWSE
+    // among the stock page's and the card's lists with TWSE's sector, TWSE companies among the news alerts', 2330.TW's
+    // WATCHLIST row from TWSE's statistics with no unit (ccy null) in place of its quote in TWD, its alert under TWSE's
+    // English name in place of the name it was watched under, and TWSE's symbols among the notes' name tags.
+    // Main 28c66f4 (the base 7cbb740's tree) in the seven lists' world, measured on 8 Dec 2026 (C/I4a, round 2) by running
+    // this section, with these two constants empty, on a copy of the base's tree (git archive 7cbb740, with this file copied
+    // in and jobs/'s packages), and reading what its two failed checks printed: MAIN_SHA is the sha256 of the readers'
+    // answers; MAIN_REQ gives each reader's requests as [their count, the first 16 hex of the sha256 of their list, one
+    // "METHOD path?query" a line, the query decoded, in the order sent]: 228 requests from 27 readers. Main sends no
+    // idx=neq.TWSE, so its list is the one this tree's must be once that one parameter is taken out of each request.
+    const MAIN_SHA = "168c299c89ac47b889119dabc98a268d944aca42eb07d822c1f7449990de696f";
+    const MAIN_REQ: Record<string, [number, string]> = {
+      "import": [0, "e3b0c44298fc1c14"], "loadUniverse": [2, "b64c628f7d105795"], "search Electronics": [4, "05269100b0e8529f"], "search 2330": [3, "8bf5d4a1d92c2cb8"],
+      "search Toyota": [3, "89e9a4183631ba2a"], "earnings": [1, "7d5409d5bc44ebd2"], "earnings 1": [1, "5a73040cc2d33193"], "earnings 60": [1, "f5a718b38725ff4f"],
+      "watch_list": [7, "da1383c7c1d22c38"], "asset 2330.TW": [10, "0b970354cd08447b"], "asset 7203.T": [12, "beb3c29aad15ad02"], "asset AAPL": [10, "c100208882c508eb"],
+      "asset ASML": [10, "84543a4d0b34fc34"], "asset 005930.KS": [9, "91fb06aaf8497c72"], "asset 0700.HK": [9, "79ccc9d8e809e36d"], "asset 600519.SS": [9, "d62539c3daafb185"],
+      "stock 2330.TW": [14, "0109592100b45054"], "stock 7203.T": [20, "43de9f19c5be4b4d"], "stock AAPL": [16, "5178dddfc10e0df2"], "stock ASML": [16, "102bff41d1e5952d"],
+      "stock 005930.KS": [16, "ea3a84ce7b6971c6"], "stock 0700.HK": [16, "fb7ff2083c3d946c"], "stock 600519.SS": [16, "128a4091884db151"], "scan": [12, "4a18f97ce7055840"],
+      "scan NY": [7, "145975fd9b5b45ff"], "tags morning_note.ts": [2, "c3876336c239f6c5"], "tags weekly_strategy.ts": [2, "c3876336c239f6c5"]
+    };
     const SP_PRE = String.raw`// sim/logic.test.ts [SP]: the stand-in world of the readers with no list filter, loaded first
 const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
 const W = JSON.parse(fs.readFileSync(process.env.SP_WORLD, "utf8")), STUBS = process.env.SP_STUBS;
-// supabase-js is the stand-in database below; any other npm: package is empty
-Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(STUBS + (spec.startsWith("npm:@supabase/supabase-js@") ? "/supabase.cjs" : "/empty.cjs")).href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+// supabase-js is jobs/'s own and talks to the stand-in PostgREST below; any other npm: package is empty
+const SUPA = require.resolve("@supabase/supabase-js", { paths: [process.cwd()] });
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(spec.startsWith("npm:@supabase/supabase-js@") ? SUPA : STUBS + "/empty.cjs").href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
 const rec = [], said = [], odd = [];
+globalThis.__spMark = (k) => { rec.push({ mark: k }); };
 const refuse = (what) => function () { said.push(what); throw new Error("network denied in the stand-in world"); };
 net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls"); dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
-const RealDate = Date, clock = RealDate.parse(W.at);
+const RealDate = Date; let clock = RealDate.parse(W.at);
 class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
-globalThis.Date = StandInDate;
+globalThis.Date = StandInDate; globalThis.__spSetClock = (iso) => { clock = RealDate.parse(iso); };
 let seed = 7; Math.random = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
 // Deno: the server's variables (a stand-in secret signs the user's token), and Deno.serve hands its handler to the program
 globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", MONITOR_TOKEN_SECRET: "standin-secret-of-the-world" })[k] }, serve: (h) => { globalThis.__spServe = typeof h === "function" ? h : h.handler; } };
-// Yahoo: the world's quotes and one-minute bars, a cookie and a crumb, an empty search; anything else is not found
-globalThis.fetch = async (input) => {
-  const u = String(input); rec.push({ fetch: u.replace(/crumb=[^&]*/, "crumb=…") });
-  if (u === "https://fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=standin; Path=/" } });
-  if (u.includes("/v1/test/getcrumb")) return new Response("standin-crumb", { status: 200 });
-  if (u.includes("/v7/finance/quote")) { const syms = decodeURIComponent(new URL(u).searchParams.get("symbols")).split(","); return new Response(JSON.stringify({ quoteResponse: { result: syms.filter((s) => W.quotes[s]).map((s) => ({ symbol: s, ...W.quotes[s] })) } }), { status: 200 }); }
-  if (u.includes("/v8/finance/spark")) { const syms = decodeURIComponent(new URL(u).searchParams.get("symbols")).split(","), out = {}; for (const s of syms) if (W.bars[s]) out[s] = W.bars[s]; return new Response(JSON.stringify(out), { status: 200 }); }
-  if (u.includes("/v1/finance/search")) return new Response(JSON.stringify({ quotes: [] }), { status: 200 });
+// PostgREST over the world's tables: the two list tables with the columns the migrations give them (a column they do not
+// have is refused, 42703, as Postgres refuses it), the others as the world has them. A parameter, an operator or a form
+// it does not know is noted (odd), and the check fails on one: no filter of a reader is passed over in silence
+const COLS = W.columns, T = {};
+for (const [t, rows] of Object.entries(W.tables)) T[t] = rows.map((r) => { if (!COLS[t]) return { ...r }; for (const k of Object.keys(r)) if (!COLS[t].includes(k)) odd.push("the world's " + t + " has no column " + k); return Object.fromEntries(COLS[t].map((c) => [c, r[c] ?? null])); });
+const splitTop = (s) => { const out = []; let d = 0, cur = "", qd = false; for (const ch of s) { if (ch === '"') qd = !qd; if (!qd && ch === "(") d++; if (!qd && ch === ")") d--; if (!qd && d === 0 && ch === ",") { out.push(cur); cur = ""; } else cur += ch; } if (cur) out.push(cur); return out; };
+const listOf = (s, open = "(", close = ")") => { if (!(s.startsWith(open) && s.endsWith(close))) { odd.push("list " + s); return []; } return splitTop(s.slice(1, -1)).map((x) => /^".*"$/.test(x) ? x.slice(1, -1).replace(/\\"/g, '"') : x); };
+const isTs = (x) => typeof x === "string" && /^\d{4}-\d\d-\d\dT/.test(x);
+// a stored value against a filter's text or another stored value, as Postgres compares the column's type
+const cmp = (a, b) => { if (typeof a === "number") return a - Number(b); if (typeof a === "boolean") return Number(a) - Number(b === true || b === "true"); if (isTs(a) && isTs(b)) return RealDate.parse(a) - RealDate.parse(b); const x = String(a), y = String(b); return x < y ? -1 : x > y ? 1 : 0; };
+const likeRe = (p, flags) => new RegExp("^" + String(p).split(/[%*]/).map((x) => x.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")).join(".*") + "$", flags);
+const has = (r, c) => r[c] !== null && r[c] !== undefined;
+function cond(col, expr) {
+  let neg = false; if (expr.startsWith("not.")) { neg = true; expr = expr.slice(4); }
+  const dot = expr.indexOf("."), op = expr.slice(0, dot), v = expr.slice(dot + 1);
+  let f;
+  if (op === "eq") f = (r) => has(r, col) && cmp(r[col], v) === 0;
+  else if (op === "neq") f = (r) => has(r, col) && cmp(r[col], v) !== 0;
+  else if (op === "gt") f = (r) => has(r, col) && cmp(r[col], v) > 0;
+  else if (op === "gte") f = (r) => has(r, col) && cmp(r[col], v) >= 0;
+  else if (op === "lt") f = (r) => has(r, col) && cmp(r[col], v) < 0;
+  else if (op === "lte") f = (r) => has(r, col) && cmp(r[col], v) <= 0;
+  else if (op === "like") f = (r) => has(r, col) && likeRe(v, "s").test(String(r[col]));
+  else if (op === "ilike") f = (r) => has(r, col) && likeRe(v, "is").test(String(r[col]));
+  else if (op === "is" && ["null", "true", "false"].includes(v)) { const want = v === "null" ? null : v === "true"; f = (r) => (r[col] ?? null) === want; }
+  else if (op === "in") { const vals = listOf(v); f = (r) => has(r, col) && vals.some((x) => cmp(r[col], x) === 0); }
+  else if (op === "ov") { const vals = listOf(v, "{", "}"); f = (r) => Array.isArray(r[col]) && r[col].some((x) => vals.includes(String(x))); }
+  else { odd.push("operator " + col + "=" + expr); f = () => true; }
+  // Postgres' three values: not(x) of a null column is null, so such a row passes neither x nor not(x); "is" is never null
+  return neg ? (op === "is" ? (r) => !f(r) : (r) => has(r, col) && !f(r)) : f;
+}
+function group(kind, body) {   // or=(a.eq.1,and(b.gt.2,c.lt.3))
+  const parts = listOf(body).map((p) => { const m = /^(not\.)?(and|or)(\(.*\))$/.exec(p); if (m) { const g = group(m[2], m[3]); return m[1] ? (r) => !g(r) : g; } const dot = p.indexOf("."); return cond(p.slice(0, dot), p.slice(dot + 1)); });
+  return kind === "or" ? (r) => parts.some((g) => g(r)) : (r) => parts.every((g) => g(r));
+}
+const answer = (status, body, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+async function rest(u, init) {
+  const method = String(init.method || "GET").toUpperCase(), h = new Headers(init.headers || {}), prefer = h.get("prefer") || "", accept = h.get("accept") || "";
+  rec.push({ method, path: u.pathname, q: [...u.searchParams] });
+  const m = /^\/rest\/v1\/(rpc\/)?([a-z_0-9]+)$/.exec(u.pathname);
+  if (!m) { odd.push("path " + u.pathname); return answer(404, { message: "not found" }); }
+  if (m[1]) { odd.push("rpc " + m[2]); return answer(200, null); }
+  const table = m[2], rows = T[table] || (T[table] = []), cols = COLS[table];
+  const where = [], sel = [], ord = []; let limit = Infinity, offset = 0;
+  for (const [k, v] of u.searchParams) {
+    if (k === "select") { for (const c of v.split(",")) { if (c !== "*" && !/^[a-z_][a-z_0-9]*$/.test(c)) odd.push("select " + table + " " + c); sel.push(c); } }
+    else if (k === "columns" || k === "on_conflict") continue;
+    else if (k === "order") for (const o of splitTop(v)) { const [c, ...mm] = o.split("."); ord.push({ c, desc: mm.includes("desc"), nf: mm.includes("nullsfirst") ? true : mm.includes("nullslast") ? false : mm.includes("desc") }); }
+    else if (k === "limit") limit = Number(v); else if (k === "offset") offset = Number(v);
+    else if (k === "or" || k === "and") where.push(group(k, v));
+    else if (k === "not.or" || k === "not.and") { const g = group(k.slice(4), v); where.push((r) => !g(r)); }
+    else where.push(cond(k, v));
+  }
+  const unknown = cols ? [...sel, ...ord.map((o) => o.c)].filter((c) => c !== "*" && !cols.includes(c)) : [];
+  if (unknown.length) return answer(400, { code: "42703", message: "column " + table + "." + unknown[0] + " does not exist" });
+  const hit = rows.filter((r) => where.every((g) => g(r)));
+  if (method === "GET" || method === "HEAD") {
+    let out = hit.slice();
+    if (ord.length) out.sort((x, y) => { for (const o of ord) { const a = x[o.c] ?? null, b = y[o.c] ?? null; if (a === null && b === null) continue; if (a === null) return o.nf ? -1 : 1; if (b === null) return o.nf ? 1 : -1; const c = cmp(a, b); if (c) return o.desc ? -c : c; } return 0; });
+    out = out.slice(offset, limit === Infinity ? undefined : offset + limit);
+    const pick = (r) => (sel.length === 0 || sel.includes("*") ? { ...r } : Object.fromEntries(sel.map((c) => [c, r[c] ?? null])));
+    const headers = /count=(exact|planned|estimated)/.test(prefer) ? { "content-range": (out.length ? offset + "-" + (offset + out.length - 1) : "*") + "/" + hit.length } : {};
+    if (accept.includes("vnd.pgrst.object")) { if (out.length !== 1) return answer(406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" }); return method === "HEAD" ? new Response(null, { status: 200, headers }) : answer(200, pick(out[0]), headers); }
+    return method === "HEAD" ? new Response(null, { status: 200, headers }) : answer(200, out.map(pick), headers);
+  }
+  // the writes the readers make (an alert raised or moved, a cache row): an upsert keeps each row by its conflict key
+  let body = null; try { body = init.body ? JSON.parse(init.body) : null; } catch { odd.push("body " + table); }
+  const rep = /return=representation/.test(prefer);
+  if (method === "POST") {
+    const keys = (u.searchParams.get("on_conflict") || "").split(",").filter(Boolean), merge = /resolution=merge-duplicates/.test(prefer), ignore = /resolution=ignore-duplicates/.test(prefer);
+    for (const r of [].concat(body || [])) { const o = keys.length && (merge || ignore) ? rows.find((x) => keys.every((k) => x[k] === r[k])) : null; if (o) { if (merge) Object.assign(o, r); } else rows.push({ ...r }); }
+    return rep ? answer(201, [].concat(body || [])) : new Response(null, { status: 201 });
+  }
+  if (method === "PATCH") { for (const r of hit) Object.assign(r, body); return rep ? answer(200, hit) : new Response(null, { status: 204 }); }
+  if (method === "DELETE") { for (const r of hit) rows.splice(rows.indexOf(r), 1); return rep ? answer(200, hit) : new Response(null, { status: 204 }); }
+  odd.push("method " + method); return answer(405, { message: "method" });
+}
+// Yahoo: the world's quotes and one-minute bars (those of the hour the clock is at), a cookie and a crumb, an empty
+// search; anything else is not found
+globalThis.fetch = async (input, init = {}) => {
+  const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (input && typeof input === "object" && !(input instanceof URL) && init.method === undefined) init = { method: input.method, headers: input.headers, body: init.body };
+  const u = new URL(raw);
+  if (u.hostname === "standin.invalid") return rest(u, init);
+  rec.push({ method: String(init.method || "GET").toUpperCase(), path: u.origin + u.pathname, q: [...u.searchParams].map(([k, v]) => [k, k === "crumb" ? "…" : v]) });
+  if (u.hostname === "fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=standin; Path=/" } });
+  if (u.pathname.includes("/v1/test/getcrumb")) return new Response("standin-crumb", { status: 200 });
+  const syms = (u.searchParams.get("symbols") || "").split(",").filter(Boolean);
+  if (u.pathname.includes("/v7/finance/quote")) return new Response(JSON.stringify({ quoteResponse: { result: syms.filter((s) => W.quotes[s]).map((s) => ({ symbol: s, ...W.quotes[s] })) } }), { status: 200 });
+  if (u.pathname.includes("/v8/finance/spark")) { const bars = clock >= RealDate.parse(W.atNY) ? W.barsNY : W.bars, out = {}; for (const s of syms) if (bars[s]) out[s] = bars[s]; return new Response(JSON.stringify(out), { status: 200 }); }
+  if (u.pathname.includes("/v1/finance/search")) return new Response(JSON.stringify({ quotes: [] }), { status: 200 });
   return new Response("not found", { status: 404 });
 };
-// the database: the world's tables, supabase-js's chain answered as PostgREST would for what the readers ask. A filter it
-// does not know is noted (odd), and the check fails on one: no filter of a reader is passed over in silence
-const T = JSON.parse(JSON.stringify(W.tables));
-const ilike = (s, pat) => new RegExp("^" + String(pat).split("%").map((x) => x.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")).join(".*") + "$", "is").test(String(s ?? ""));
-const run = (table, ops) => {
-  const [verb, a, b] = ops[0]; const rows = T[table] || (T[table] = []);
-  const keep = [], filters = [];
-  for (const [op, k, v, w] of ops.slice(1)) {
-    if (op === "eq") filters.push((r) => r[k] === v);
-    else if (op === "neq") filters.push((r) => r[k] != null && r[k] !== v);
-    else if (op === "in") filters.push((r) => v.includes(r[k]));
-    else if (op === "is") filters.push((r) => (r[k] ?? null) === v);
-    else if (op === "not" && v === "is") filters.push((r) => (r[k] ?? null) !== w);
-    else if (op === "gte") filters.push((r) => r[k] != null && r[k] >= v);
-    else if (op === "lte") filters.push((r) => r[k] != null && r[k] <= v);
-    else if (op === "ilike") filters.push((r) => ilike(r[k], v));
-    else if (op === "overlaps") filters.push((r) => (r[k] || []).some((x) => v.includes(x)));
-    else if (op === "or") { const alts = String(k).split(",").map((x) => { const m = /^([a-z_]+)\.(ilike|eq|is)\.(.*)$/.exec(x); if (!m) { odd.push(table + " or " + x); return () => true; } return (r) => m[2] === "ilike" ? ilike(r[m[1]], m[3]) : m[2] === "is" ? (r[m[1]] ?? null) === (m[3] === "null" ? null : m[3]) : String(r[m[1]]) === m[3]; }); filters.push((r) => alts.some((g) => g(r))); }
-    else if (op === "match") filters.push((r) => Object.entries(k).every(([x, y]) => r[x] === y));
-    else if (["order", "limit", "range", "maybeSingle", "single", "select"].includes(op)) keep.push([op, k, v]);
-    else odd.push(table + " " + op);
-  }
-  const hit = rows.filter((r) => filters.every((g) => g(r)));
-  if (verb === "select") {
-    const cols = String(a || "*").split(",").map((c) => c.trim());
-    let out = hit.slice();
-    const ord = keep.filter((x) => x[0] === "order");
-    if (ord.length) out.sort((x, y) => { for (const [, k, o] of ord) { const c = (x[k] ?? "") < (y[k] ?? "") ? -1 : (x[k] ?? "") > (y[k] ?? "") ? 1 : 0; if (c) return c * (o && o.ascending === false ? -1 : 1); } return 0; });
-    for (const [op, k, v] of keep) if (op === "range") out = out.slice(k, v + 1); else if (op === "limit") out = out.slice(0, k);
-    const pick = (r) => (cols[0] === "*" ? { ...r } : Object.fromEntries(cols.map((c) => [c, r[c] ?? null])));
-    if (b && b.head) return { data: null, count: hit.length, error: null };
-    return keep.some((x) => x[0] === "maybeSingle" || x[0] === "single") ? { data: out[0] ? pick(out[0]) : null, error: null } : { data: out.map(pick), count: b && b.count ? hit.length : null, error: null };
-  }
-  // the writes the readers make (an alert raised, a cache row) are kept by their table's key, as the server's upsert does
-  if (verb === "upsert" || verb === "insert") { const keys = String((b && b.onConflict) || "").split(",").filter(Boolean); for (const r of [].concat(a)) { const o = keys.length ? rows.find((x) => keys.every((k) => x[k] === r[k])) : null; if (o) { if (!(b && b.ignoreDuplicates)) Object.assign(o, r); } else rows.push({ ...r }); } return { data: null, error: null }; }
-  if (verb === "update") { for (const r of hit) Object.assign(r, a); return { data: null, error: null }; }
-  return { data: null, error: null };
-};
-const query = (table, first) => {
-  const ops = [first];
-  const p = new Proxy({}, { get: (_, k) => {
-    if (k === "then") return (ok, no) => { rec.push({ db: table, ops: JSON.parse(JSON.stringify(ops)) }); return Promise.resolve(run(table, ops)).then(ok, no); };
-    if (typeof k === "symbol") return undefined;
-    return (...x) => { ops.push([k, ...x]); return p; };
-  } });
-  return p;
-};
-globalThis.__spDb = { from: (table) => new Proxy({}, { get: (_, verb) => (typeof verb === "symbol" ? undefined : (...x) => query(table, [verb, ...x])) }), rpc: (fn, args) => query("rpc:" + fn, ["rpc", args]) };
 globalThis.__spOut = {};
 process.on("exit", (code) => { fs.writeFileSync(process.env.SP_SEEN, JSON.stringify({ out: globalThis.__spOut, rec, said, odd, alerts: T.alerts || [], code })); });
 `;
-    const SP_PROGRAM = String.raw`// sim/logic.test.ts [SP]: the readers of the tree at SP_ROOT, each asked as a page or a job asks it
+    const SP_PROGRAM = String.raw`// sim/logic.test.ts [SP]: the readers of the tree at SP_ROOT, each asked as a page or a job asks it, one after another
 import { readFileSync } from "node:fs";
-const W = JSON.parse(readFileSync(process.env.SP_WORLD, "utf8")), root = process.env.SP_ROOT, out = globalThis.__spOut;
+import { createRequire } from "node:module";
+const W = JSON.parse(readFileSync(process.env.SP_WORLD, "utf8")), root = process.env.SP_ROOT, out = globalThis.__spOut, mark = globalThis.__spMark;
+mark("import");
 await import(root + "/supabase/functions/api/index.ts");
 const { signToken } = await import(root + "/supabase/functions/_shared/auth.ts");
 const N = await import(root + "/supabase/functions/_shared/newsalerts.ts"), A = await import(root + "/supabase/functions/_shared/alerts.ts");
 const tok = await signToken(W.user, 3600);
-const ask = async (qs) => { try { const r = await globalThis.__spServe(new Request("https://standin.invalid/functions/v1/api?" + qs, { headers: { authorization: "Bearer " + tok } })); return { status: r.status, body: await r.json() }; } catch (e) { return { threw: String(e).slice(0, 300) }; } };
-for (const [k, qs] of W.asks) out[k] = await ask(qs);
+// the news alerts' companies first (kept six hours, so the results calendar's rates then come from them)
+mark("loadUniverse");
 try { const u = await N.loadUniverse(); out.loadUniverse = { companies: u.companies, fx: u.fx }; } catch (e) { out.loadUniverse = { threw: String(e).slice(0, 300) }; }
+const ask = async (qs) => { try { const r = await globalThis.__spServe(new Request("https://standin.invalid/functions/v1/api?" + qs, { headers: { authorization: "Bearer " + tok } })); return { status: r.status, body: await r.json() }; } catch (e) { return { threw: String(e).slice(0, 300) }; } };
+for (const [k, qs] of W.asks) { mark(k); out[k] = await ask(qs); }
+mark("scan");
 try { out.scan = await A.scanStockAlerts(new Date(), {}, false); } catch (e) { out.scan = { threw: String(e).slice(0, 300) }; }
+globalThis.__spSetClock(W.atNY); mark("scan NY");
+try { out["scan NY"] = await A.scanStockAlerts(new Date(), {}, false); } catch (e) { out["scan NY"] = { threw: String(e).slice(0, 300) }; }
+// the notes' name tags: knownSymbols as written in each job (the jobs call a model, so they are not run whole), on jobs/'s
+// supabase-js client of the same world
+const req = createRequire(process.cwd() + "/"), ts = req("typescript"), { createClient } = req("@supabase/supabase-js");
+const { selectAll } = await import(root + "/supabase/functions/_shared/paging.ts");
+const sb = createClient("https://standin.invalid", "standin", { auth: { persistSession: false, autoRefreshToken: false } });
+for (const file of ["morning_note.ts", "weekly_strategy.ts"]) {
+  mark("tags " + file);
+  const src = readFileSync(root + "/jobs/" + file, "utf8"), sf = ts.createSourceFile(file, src, ts.ScriptTarget.ES2022, true);
+  const fn = sf.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === "knownSymbols");
+  if (!fn) { out["tags " + file] = { threw: "no knownSymbols" }; continue; }
+  const known = new Function("selectAll", ts.transpileModule(fn.getText(sf), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText + "\nreturn knownSymbols;")(selectAll);
+  try { out["tags " + file] = [...await known(sb, W.pack)].sort(); } catch (e) { out["tags " + file] = { threw: String(e).slice(0, 300) }; }
+}
 `;
-    const AT = "2026-12-08T04:30:00Z", USER = "pm@standin.invalid", WATCHED_AS = "Taiwan Semiconductor (as watched)";
+    const AT = "2026-12-08T04:30:00Z", AT_NY = "2026-12-08T16:00:00Z", USER = "pm@standin.invalid", WATCHED_AS = "Taiwan Semiconductor (as watched)";
+    const LISTS = ["SP500", "NDX", "NK225", "TOPIX", "KOSPI200", "HSI", "SSE180"];
+    // the two tables' columns, as the migrations make them (supabase/migrations: create table, then each add column)
+    const SP_COLS = {
+      constituents: ["idx", "symbol", "name", "sector", "weight", "as_of", "sector_local", "gics_sector", "gics_industry", "gics_source", "name_en"],
+      constituent_stats: ["idx", "symbol", "name", "sector", "weight", "d", "close", "prev", "pct1d", "pct1w", "pct1m", "pct3m", "pct12m", "dma50", "dma200", "hi52", "lo52", "updated_at", "mcap", "volume", "adv3m", "turnover", "adv_turnover", "quote_at",
+        "pct6m", "pct36m", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "industry", "earnings_at", "earnings_est", "q_price", "q_prev", "q_time", "q_high", "q_low", "prev_vol", "prev2_vol", "prev_qt", "lim_run", "lim_d"],
+    };
     const con = (idx: string, symbol: string, name: string, name_en: string | null, sector: string | null) => ({ idx, symbol, name, name_en, sector, gics_industry: null, gics_source: null, weight: null, as_of: "2026-12-07" });
     const stat = (idx: string, symbol: string, name: string, sector: string | null, close: number, mcap: number | null, earnings_at: string | null) => ({ idx, symbol, name, sector, d: "2026-12-07", close, prev: close * 0.99, pct1d: 1.01, pct1w: 2, pct1m: 3, pct3m: 4, pct12m: 5, dma50: close * 0.97, dma200: close * 0.9, hi52: close * 1.1, lo52: close * 0.7, mcap, earnings_at, earnings_est: earnings_at ? true : null, q_price: null, q_prev: null, q_time: null, volume: 1e6 });
+    // one member of each list that every search term reaches by its name (made-up, marked as stand-ins), each reporting
+    // inside every window asked (from yesterday to tomorrow): some with no English name, no sector or no size
+    const REACH: Array<[string, string, string | null, string | null, number, number | null]> = [
+      ["SP500", "STZA", null, "Industrials", 50, 5e10], ["NDX", "STZB", "Toyota Electronics 2330 Holdings NDX", "Information Technology", 60, 6e10], ["NK225", "9901.T", "Toyota Electronics 2330 NK225", "Electric Appliances", 7000, 7e12],
+      ["TOPIX", "9902.T", null, null, 800, 8e11], ["KOSPI200", "990001.KS", "Toyota Electronics 2330 KOSPI200", "Electronics", 90000, 9e12], ["HSI", "9903.HK", null, "Industrials", 30, null], ["SSE180", "609901.SS", "Toyota Electronics 2330 SSE180", null, 10, 1e11]];
+    const reachName = (idx: string) => `Toyota Electronics 2330 (stand-in, ${idx})`;
     // the seven lists' rows, and TWSE's (made-up figures in the dataset's shape: 公司簡稱, 英文簡稱 and 產業別 as IDX-4a-2 maps them)
     const SEVEN = {
       constituents: [con("NK225", "7203.T", "TOYOTA MOTOR", "Toyota Motor", "Automobiles"), con("TOPIX", "7203.T", "トヨタ自動車", "Toyota Motor", "Transportation Equipment"), con("TOPIX", "5838.T", "楽天銀行", "Rakuten Bank", "Banks"),
-        con("SP500", "AAPL", "Apple Inc.", null, "Information Technology"), con("NDX", "AAPL", "Apple Inc.", null, "Information Technology"), con("KOSPI200", "005930.KS", "삼성전자", "Samsung Electronics", "Electronics"),
-        con("HSI", "0700.HK", "騰訊控股", "Tencent Holdings", "Information Technology"), con("SSE180", "600519.SS", "贵州茅台", "Kweichow Moutai", "Consumer Staples")],
+        con("SP500", "AAPL", "Apple Inc.", null, "Information Technology"), con("NDX", "AAPL", "Apple Inc.", null, "Information Technology"), con("NDX", "ASML", "ASML Holding N.V.", null, null), con("KOSPI200", "005930.KS", "삼성전자", "Samsung Electronics", "Electronics"),
+        con("HSI", "0700.HK", "騰訊控股", "Tencent Holdings", "Information Technology"), con("SSE180", "600519.SS", "贵州茅台", "Kweichow Moutai", "Consumer Staples"),
+        ...REACH.map(([idx, symbol, en, sector]) => con(idx, symbol, reachName(idx), en, sector))],
       constituent_stats: [stat("NK225", "7203.T", "Toyota Motor", "Automobiles", 3000, 4.5e13, "2026-12-15T06:00:00Z"), stat("TOPIX", "7203.T", "Toyota Motor", "Transportation Equipment", 3000, 4.5e13, "2026-12-15T06:00:00Z"), stat("TOPIX", "5838.T", "Rakuten Bank", "Banks", 6000, 9e11, null),
-        stat("SP500", "AAPL", "Apple Inc.", "Information Technology", 230, 3.5e12, "2026-12-09T21:00:00Z"), stat("NDX", "AAPL", "Apple Inc.", "Information Technology", 230, 3.5e12, "2026-12-09T21:00:00Z"), stat("KOSPI200", "005930.KS", "Samsung Electronics", "Electronics", 60000, 4e17, "2026-12-10T00:00:00Z"),
-        stat("HSI", "0700.HK", "Tencent Holdings", "Information Technology", 400, 3.8e12, null), stat("SSE180", "600519.SS", "Kweichow Moutai", "Consumer Staples", 1500, 1.9e12, null)],
+        stat("SP500", "AAPL", "Apple Inc.", "Information Technology", 230, 3.5e12, "2026-12-09T21:00:00Z"), stat("NDX", "AAPL", "Apple Inc.", "Information Technology", 230, 3.5e12, "2026-12-09T21:00:00Z"), stat("NDX", "ASML", "ASML Holding N.V.", null, 700, null, "2027-01-27T06:00:00Z"),
+        stat("KOSPI200", "005930.KS", "Samsung Electronics", "Electronics", 60000, 4e17, "2026-12-10T00:00:00Z"), stat("HSI", "0700.HK", "Tencent Holdings", "Information Technology", 400, 3.8e12, "2027-01-20T04:00:00Z"), stat("SSE180", "600519.SS", "Kweichow Moutai", "Consumer Staples", 1500, 1.9e12, "2026-12-07T02:00:00Z"),
+        ...REACH.map(([idx, symbol, en, sector, close, mcap]) => stat(idx, symbol, en ?? reachName(idx), sector, close, mcap, "2026-12-08T09:00:00Z"))],
     };
     const TWSE = {
       constituents: [con("TWSE", "2330.TW", "台積電", "TSMC", "半導體業"), con("TWSE", "2308.TW", "台達電", "Delta Electronics", "電子零組件業"), con("TWSE", "2317.TW", "鴻海", "Hon Hai", "其他電子業")],
-      constituent_stats: [stat("TWSE", "2330.TW", "TSMC", "半導體業", 1000, 2.6e13, "2026-12-10T05:00:00Z"), stat("TWSE", "2308.TW", "Delta Electronics", "電子零組件業", 350, 9e11, "2026-12-09T08:00:00Z"), stat("TWSE", "2317.TW", "Hon Hai", "其他電子業", 200, 2.8e12, null)],
+      constituent_stats: [stat("TWSE", "2330.TW", "TSMC", "半導體業", 1000, 2.6e13, "2026-12-10T05:00:00Z"), stat("TWSE", "2308.TW", "Delta Electronics", "電子零組件業", 350, 9e11, "2026-12-09T08:00:00Z"), stat("TWSE", "2317.TW", "Hon Hai", "其他電子業", 200, 2.8e12, "2026-12-08T06:00:00Z")],
     };
     const T0 = Date.parse("2026-12-08T01:00:00Z") / 1000, mins = Array.from({ length: 209 }, (_, i) => T0 + i * 60);
-    const path = (from: number, to: number) => ({ timestamp: mins, close: mins.map((_, i) => Math.round((from + (to - from) * i / (mins.length - 1)) * 100) / 100), previousClose: from, chartPreviousClose: from, dataGranularity: 60 });
-    const ASKS: Array<[string, string]> = [["search Electronics", "action=search&q=Electronics"], ["search 2330", "action=search&q=2330"], ["search Toyota", "action=search&q=Toyota"], ["earnings", "action=earnings&days=21"], ["watch_list", "action=watch_list"],
-      ["asset 2330.TW", "action=asset&symbol=2330.TW&lite=1"], ["asset 7203.T", "action=asset&symbol=7203.T&lite=1"], ["stock 2330.TW", "action=stock&symbol=2330.TW"], ["stock AAPL", "action=stock&symbol=AAPL"]];
+    const T0_NY = Date.parse("2026-12-08T14:30:00Z") / 1000, minsNY = Array.from({ length: 89 }, (_, i) => T0_NY + i * 60);
+    const path = (from: number, to: number, ts = mins) => ({ timestamp: ts, close: ts.map((_, i) => Math.round((from + (to - from) * i / (ts.length - 1)) * 100) / 100), previousClose: from, chartPreviousClose: from, dataGranularity: 60 });
+    const quote = (price: number, prev: number, currency: string, longName: string, fullExchangeName: string, age: number, marketCap: number) => ({ regularMarketPrice: price, regularMarketPreviousClose: prev, currency, quoteType: "EQUITY", longName, fullExchangeName, regularMarketTime: Date.parse(AT) / 1000 - age, marketCap, regularMarketVolume: 1e7 });
+    // a watched member of each list; each list's members on the card and the stock page
+    const WATCHED: Array<[string, string | null]> = [["2330.TW", WATCHED_AS], ["5838.T", "Rakuten Bank (as watched)"], ["AAPL", "Apple"], ["7203.T", null], ["ASML", "ASML (as watched)"], ["005930.KS", "Samsung (as watched)"], ["0700.HK", "Tencent (as watched)"], ["600519.SS", null]];
+    const PAGES = ["2330.TW", "7203.T", "AAPL", "ASML", "005930.KS", "0700.HK", "600519.SS"];
+    const ASKS: Array<[string, string]> = [["search Electronics", "action=search&q=Electronics"], ["search 2330", "action=search&q=2330"], ["search Toyota", "action=search&q=Toyota"],
+      ["earnings", "action=earnings&days=21"], ["earnings 1", "action=earnings&days=1"], ["earnings 60", "action=earnings&days=60"], ["watch_list", "action=watch_list"],
+      ...PAGES.map((s): [string, string] => [`asset ${s}`, `action=asset&symbol=${s}&lite=1`]), ...PAGES.map((s): [string, string] => [`stock ${s}`, `action=stock&symbol=${s}`])];
+    const PACK = { table: [{ symbol: "^N225" }], us: { top: [{ symbol: "MU" }], bottom: [], big: [] }, jp: { top: [], bottom: [{ symbol: "5838.T" }], big: [] } };
     const worldOf = (withTwse: boolean) => ({
-      at: AT, user: USER, asks: ASKS,
+      at: AT, atNY: AT_NY, user: USER, asks: ASKS, pack: PACK, columns: SP_COLS,
       tables: {
         constituents: [...(withTwse ? TWSE.constituents : []), ...SEVEN.constituents],
         constituent_stats: [...(withTwse ? TWSE.constituent_stats : []), ...SEVEN.constituent_stats],
         accounts: [{ email: USER, status: "active", role: "user", must_change: false, tokens_after: "2026-01-01T00:00:00Z" }],
-        watchlists: [{ user_id: USER, symbol: "2330.TW", name: WATCHED_AS, added_at: "2026-12-01T00:00:00Z" }, { user_id: USER, symbol: "5838.T", name: "Rakuten Bank", added_at: "2026-12-02T00:00:00Z" }, { user_id: USER, symbol: "AAPL", name: "Apple", added_at: "2026-12-03T00:00:00Z" }],
-        instruments: [{ symbol: "^GSPC", name: "S&P 500", cls: "Equities", active: true, ord: 1 }, { symbol: "^N225", name: "Nikkei 225", cls: "Equities", active: true, ord: 2 }],
+        watchlists: WATCHED.map(([symbol, name], i) => ({ user_id: USER, symbol, name, added_at: new Date(Date.parse("2026-12-01T00:00:00Z") + i * 86400e3).toISOString() })),
+        // the home indices of the card's chart (assets.ts homeIndex), as MARKET lists them
+        instruments: ([["^GSPC", "S&P 500"], ["^N225", "Nikkei 225"], ["^KS11", "KOSPI"], ["^HSI", "Hang Seng"], ["000001.SS", "Shanghai Composite"]] as Array<[string, string]>).map(([symbol, name], i) => ({ symbol, name, cls: "Equities", active: true, ord: i + 1 })),
         quotes_latest: ([["USDJPY=X", 150], ["KRW=X", 1400], ["HKD=X", 7.8], ["CNY=X", 7.2], ["EURUSD=X", 1.08], ["GBPUSD=X", 1.27]] as Array<[string, number]>).map(([symbol, price]) => ({ symbol, price })),
         sessions_cal: [{ market: "TSE", d: "2026-12-31" }, { market: "TSE", d: "2027-01-01" }],
         alerts: [],
       },
       quotes: {
-        "2330.TW": { regularMarketPrice: 1000, regularMarketPreviousClose: 1090, currency: "TWD", quoteType: "EQUITY", longName: "Taiwan Semiconductor Manufacturing Company Limited", fullExchangeName: "Taiwan", regularMarketTime: Date.parse(AT) / 1000 - 1200, marketCap: 2.6e13, regularMarketVolume: 2e7 },
-        "7203.T": { regularMarketPrice: 3000, regularMarketPreviousClose: 2990, currency: "JPY", quoteType: "EQUITY", longName: "Toyota Motor Corporation", fullExchangeName: "Tokyo", regularMarketTime: Date.parse(AT) / 1000 - 1200, marketCap: 4.5e13, regularMarketVolume: 1e7 },
-        AAPL: { regularMarketPrice: 230, regularMarketPreviousClose: 228, currency: "USD", quoteType: "EQUITY", longName: "Apple Inc.", fullExchangeName: "NasdaqGS", regularMarketTime: Date.parse(AT) / 1000 - 40000, marketCap: 3.5e12, regularMarketVolume: 5e7 },
+        "2330.TW": quote(1000, 1090, "TWD", "Taiwan Semiconductor Manufacturing Company Limited", "Taiwan", 1200, 2.6e13),
+        "7203.T": quote(3000, 2990, "JPY", "Toyota Motor Corporation", "Tokyo", 1200, 4.5e13),
+        AAPL: quote(230, 228, "USD", "Apple Inc.", "NasdaqGS", 40000, 3.5e12),
+        ASML: quote(700, 705, "USD", "ASML Holding N.V.", "NasdaqGS", 40000, 2.8e11),
+        "005930.KS": quote(55000, 60000, "KRW", "Samsung Electronics Co., Ltd.", "KSE", 1200, 3.7e17),
+        "0700.HK": quote(368, 400, "HKD", "Tencent Holdings Limited", "HKSE", 1800, 3.5e12),
+        "600519.SS": quote(1380, 1500, "CNY", "Kweichow Moutai Co., Ltd.", "Shanghai", 3600, 1.7e12),
       },
-      bars: { "2330.TW": path(1090, 1000), "5838.T": path(6000, 5520), "7203.T": path(2990, 3000) },
+      bars: { "2330.TW": path(1090, 1000), "5838.T": path(6000, 5520), "7203.T": path(2990, 3000), "005930.KS": path(60000, 55000), "0700.HK": path(400, 368), "600519.SS": path(1500, 1380) },
+      barsNY: { AAPL: path(228, 230, minsNY), ASML: path(705, 645, minsNY) },
     });
-    type SpSeen = { status: number | null; err: string; out: Record<string, { status?: number; threw?: string; body?: Record<string, unknown> } & Record<string, unknown>>; rec: Array<{ db?: string; fetch?: string; ops?: unknown[][] }>; said: string[]; odd: string[]; alerts: Array<Record<string, unknown>> };
+    type SpReq = { mark?: string; method?: string; path?: string; q?: Array<[string, string]> };
+    type SpSeen = { status: number | null; err: string; out: Record<string, { status?: number; threw?: string; body?: Record<string, unknown> } & Record<string, unknown>>; rec: SpReq[]; said: string[]; odd: string[]; alerts: Array<Record<string, unknown>> };
     const spRoot = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, ""), spJobs = fileURLToPath(new URL("../jobs/", import.meta.url)), spTmp = mkdtempSync(joinPath(tmpdir(), "orrery-spill-"));
     const runSp = (name: string, world: ReturnType<typeof worldOf>): SpSeen => {
       const dir = joinPath(spTmp, name); mkdirSync(dir);
       writeFileSync(joinPath(dir, "world.json"), JSON.stringify(world));
-      const r = spawnSync(process.execPath, ["--require", joinPath(spTmp, "pre.cjs"), "--import", "tsx", joinPath(spTmp, "program.mjs")], { cwd: spJobs, encoding: "utf8", timeout: 120e3, env: { ...process.env, SP_WORLD: joinPath(dir, "world.json"), SP_STUBS: spTmp, SP_SEEN: joinPath(dir, "seen.json"), SP_ROOT: spRoot } });
+      const r = spawnSync(process.execPath, ["--require", joinPath(spTmp, "pre.cjs"), "--import", "tsx", joinPath(spTmp, "program.mjs")], { cwd: spJobs, encoding: "utf8", timeout: 180e3, env: { ...process.env, SP_WORLD: joinPath(dir, "world.json"), SP_STUBS: spTmp, SP_SEEN: joinPath(dir, "seen.json"), SP_ROOT: spRoot } });
       try { return { status: r.status, err: (r.stderr || "").slice(0, 1500), ...(JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string) as Omit<SpSeen, "status" | "err">) }; }
       catch { return { status: r.status, err: (r.stderr || "").slice(0, 1500), out: {}, rec: [], said: [], odd: [], alerts: [] }; }
     };
     let withW: SpSeen, sevenW: SpSeen;
     try {
-      writeFileSync(joinPath(spTmp, "pre.cjs"), SP_PRE); writeFileSync(joinPath(spTmp, "program.mjs"), SP_PROGRAM);
-      writeFileSync(joinPath(spTmp, "supabase.cjs"), "module.exports = { createClient: () => globalThis.__spDb };\n"); writeFileSync(joinPath(spTmp, "empty.cjs"), "module.exports = {};\n");
+      writeFileSync(joinPath(spTmp, "pre.cjs"), SP_PRE); writeFileSync(joinPath(spTmp, "program.mjs"), SP_PROGRAM); writeFileSync(joinPath(spTmp, "empty.cjs"), "module.exports = {};\n");
       withW = runSp("with-twse", worldOf(true)); sevenW = runSp("seven", worldOf(false));
     } finally { rmSync(spTmp, { recursive: true, force: true }); }
     const answers = (w: SpSeen) => JSON.stringify({ out: w.out, alerts: w.alerts });
     const spSha = (w: SpSeen) => createHash("sha256").update(answers(w)).digest("hex");
-    const askedOk = (w: SpSeen) => ASKS.every(([k]) => w.out[k]?.status === 200) && !!w.out.loadUniverse && !("threw" in w.out.loadUniverse) && !!w.out.scan && !("threw" in w.out.scan);
-    ck(`the world ran both ways (the seven lists; the same with three TWSE rows), each to its end with no network, every reader answering (${ASKS.length} routes asked through the api's own handler, loadUniverse, the minute scan), and every filter the readers sent is one the stand-in applies (${[withW, sevenW].map((w) => `${w.status}: ${w.rec.length} requests and queries, ${w.odd.length} filters not known`).join("; ")})`,
-      [withW, sevenW].every((w) => w.status === 0 && w.said.every((x) => x === "connect") && w.odd.length === 0 && askedOk(w)), [withW, sevenW].map((w) => ({ status: w.status, err: w.err, said: w.said, odd: w.odd, out: Object.fromEntries(Object.entries(w.out).filter(([, v]) => v?.status !== 200).map(([k, v]) => [k, JSON.stringify(v).slice(0, 200)])) })));
-    // each reader on the database with TWSE's rows: no TWSE row in its answer, and the answer it gives without them
-    const same = (k: string) => JSON.stringify(withW.out[k]) === JSON.stringify(sevenW.out[k]);
+    const READERS = ["loadUniverse", ...ASKS.map(([k]) => k), "scan", "scan NY", "tags morning_note.ts", "tags weekly_strategy.ts"];
+    const askedOk = (w: SpSeen) => ASKS.every(([k]) => w.out[k]?.status === 200) && READERS.filter((k) => !ASKS.some(([a]) => a === k)).every((k) => !!w.out[k] && !("threw" in (w.out[k] as object)));
+    ck(`the world ran both ways (the seven lists; the same with three TWSE rows), each to its end with no network, every reader answering (${ASKS.length} routes asked through the api's own handler, loadUniverse, the minute scan at 04:30 and 16:00 UTC, the two notes' name tags), and every parameter the readers sent is one the stand-in PostgREST applies (${[withW, sevenW].map((w) => `${w.status}: ${w.rec.filter((x) => !x.mark).length} requests, ${w.odd.length} not known`).join("; ")})`,
+      [withW, sevenW].every((w) => w.status === 0 && w.said.every((x) => x === "connect") && w.odd.length === 0 && askedOk(w)), [withW, sevenW].map((w) => ({ status: w.status, err: w.err, said: w.said, odd: w.odd, out: Object.fromEntries(Object.entries(w.out).filter(([k, v]) => ASKS.some(([a]) => a === k) ? v?.status !== 200 : !v || "threw" in v).map(([k, v]) => [k, JSON.stringify(v).slice(0, 200)])) })));
+    // the world reaches every list in every reader that can return it (measured on the seven lists' answers)
     type Row = Record<string, unknown>;
     const rowsOf = (w: SpSeen, k: string): Row[] => ((w.out[k]?.body as { rows?: Row[] } | undefined)?.rows) ?? [];
+    const missingOf = (got: Iterable<string>, want = LISTS) => { const s = new Set(got); return want.filter((l) => !s.has(l)); };
+    const listOf = new Map<string, string[]>(); for (const c of SEVEN.constituents) listOf.set(c.symbol, [...(listOf.get(c.symbol) ?? []), c.idx]);
+    const nameOf = new Map(SEVEN.constituents.map((c) => [c.symbol, c.name_en ?? c.name]));
+    const alertNamed = (w: SpSeen) => w.alerts.filter((a) => nameOf.get(String(a.symbol)) === a.name && WATCHED.some(([s, n]) => s === a.symbol && n !== a.name)).flatMap((a) => listOf.get(String(a.symbol)) ?? []);
+    const reach: Array<[string, string[], string[]]> = [
+      ...["search Electronics", "search 2330", "search Toyota"].map((k): [string, string[], string[]] => [k, missingOf(rowsOf(sevenW, k).map((r) => String(r.note).split(" · ")[0])), LISTS]),
+      ...["earnings 1", "earnings", "earnings 60"].map((k): [string, string[], string[]] => [k, missingOf(rowsOf(sevenW, k).flatMap((r) => r.indices as string[])), LISTS]),
+      ["watch_list", missingOf(rowsOf(sevenW, "watch_list").flatMap((r) => listOf.get(String(r.symbol)) ?? [])), LISTS],
+      ["the card", missingOf(PAGES.flatMap((s) => ((sevenW.out[`asset ${s}`]?.body as { indices?: string[] } | undefined)?.indices) ?? [])), LISTS],
+      ["the stock page", missingOf(PAGES.flatMap((s) => ((sevenW.out[`stock ${s}`]?.body as { indices?: string[] } | undefined)?.indices) ?? [])), LISTS],
+      ["loadUniverse", missingOf(((sevenW.out.loadUniverse?.companies as Array<{ idxs: string[] }> | undefined) ?? []).flatMap((c) => c.idxs)), LISTS],
+      // a watched stock's alert names it from its list only where neither scan already lists it (NK225 at 04:30, SP500 at 16:00)
+      ["the alerts' names", missingOf(alertNamed(sevenW), ["NDX", "TOPIX", "KOSPI200", "HSI", "SSE180"]), ["NDX", "TOPIX", "KOSPI200", "HSI", "SSE180"]],
+    ];
+    const nulls = (["sector", "name_en"] as const).map((c) => SEVEN.constituents.filter((r) => r[c] === null).length).concat(["sector", "mcap"].map((c) => SEVEN.constituent_stats.filter((r) => (r as Row)[c] === null).length));
+    const twice = [...listOf].filter(([, l]) => l.length > 1).map(([s, l]) => `${s} ${l.join("+")}`);
+    ck(`the seven lists' world gives every reader rows of every list it can return (${reach.map(([k, miss, want]) => `${k} ${want.length - miss.length}/${want.length}`).join(", ")}), with no sector, no English name and no size somewhere (members ${nulls[0]}, ${nulls[1]}; statistics ${nulls[2]}, ${nulls[3]}) and names in two lists (${twice.join(", ")})`,
+      reach.every(([, miss]) => miss.length === 0) && nulls.every((n) => n > 0) && twice.length >= 2, reach.filter(([, miss]) => miss.length).map(([k, miss]) => `${k}: no ${miss.join(", ")}`));
+    // each reader on the database with TWSE's rows: no TWSE row in its answer, and the answer it gives without them
+    const same = (k: string) => JSON.stringify(withW.out[k]) === JSON.stringify(sevenW.out[k]);
     const search = ["search Electronics", "search 2330", "search Toyota"].map((k) => ({ k, notes: rowsOf(withW, k).map((r) => r.note) }));
     ck(`search: no constituent row of TWSE's (${search.map((s) => `"${s.k.slice(7)}": ${JSON.stringify(s.notes)}`).join("; ")}), each answer as without TWSE's rows`,
       search.every((s) => s.notes.every((n) => !/^TWSE\b/.test(String(n)))) && search.every((s) => same(s.k)), search);
-    const earn = rowsOf(withW, "earnings").map((r) => `${r.symbol} ${(r.indices as string[]).join("+")}`);
-    ck(`the results calendar (NEWS): no TWSE row (${earn.join(", ")}), the answer as without TWSE's rows`, rowsOf(withW, "earnings").every((r) => !(r.indices as string[]).includes("TWSE")) && rowsOf(withW, "earnings").length > 0 && same("earnings"), earn);
+    const earnKeys = ["earnings 1", "earnings", "earnings 60"], earn = earnKeys.map((k) => `${k.replace(/^earnings$/, "earnings 21")}: ${rowsOf(withW, k).map((r) => `${r.symbol} ${(r.indices as string[]).join("+")}`).join(", ")}`);
+    ck(`the results calendar (NEWS), from yesterday to 1, 21 and 60 days ahead: no TWSE row (${earn.join("; ")}), each answer as without TWSE's rows`, earnKeys.every((k) => rowsOf(withW, k).every((r) => !(r.indices as string[]).includes("TWSE")) && rowsOf(withW, k).length > 0 && same(k)), earn);
     const tw = (w: SpSeen) => rowsOf(w, "watch_list").find((r) => r.symbol === "2330.TW") ?? null;
     ck(`WATCHLIST: a watched Taiwan stock is its quote as before, in its unit (${JSON.stringify(tw(withW) && { name: tw(withW)!.name, ccy: tw(withW)!.ccy, asOfKind: tw(withW)!.asOfKind, sector: tw(withW)!.sector })}), not a row of TWSE's statistics; the whole answer as without TWSE's rows`,
       tw(withW)?.ccy === "TWD" && tw(withW)?.asOfKind === "print" && same("watch_list"), { with: tw(withW), without: tw(sevenW) });
     const lists = (k: string) => { const b = withW.out[k]?.body as { indices?: string[]; sector?: string | null } | undefined; return { indices: b?.indices ?? null, sector: b?.sector ?? null }; };
-    ck(`the stock page and its card: 2330.TW is on none of the Monitor's lists and has no sector from TWSE's list (page ${JSON.stringify(lists("stock 2330.TW"))}, card ${JSON.stringify(lists("asset 2330.TW"))}); Toyota's and Apple's lists as before; each answer as without TWSE's rows`,
+    ck(`the stock page and its card: 2330.TW is on none of the Monitor's lists and has no sector from TWSE's list (page ${JSON.stringify(lists("stock 2330.TW"))}, card ${JSON.stringify(lists("asset 2330.TW"))}); Toyota's, Apple's and ASML's lists as before (${["asset 7203.T", "stock AAPL", "asset ASML"].map((k) => `${k} ${JSON.stringify(lists(k).indices)}`).join(", ")}); each answer as without TWSE's rows`,
       JSON.stringify(lists("stock 2330.TW")) === JSON.stringify({ indices: [], sector: null }) && JSON.stringify(lists("asset 2330.TW")) === JSON.stringify({ indices: [], sector: null })
-        && JSON.stringify(lists("asset 7203.T").indices) === JSON.stringify(["NK225", "TOPIX"]) && JSON.stringify(lists("stock AAPL").indices) === JSON.stringify(["SP500", "NDX"]) && ["stock 2330.TW", "asset 2330.TW", "asset 7203.T", "stock AAPL"].every(same));
+        && JSON.stringify(lists("asset 7203.T").indices) === JSON.stringify(["NK225", "TOPIX"]) && JSON.stringify(lists("stock AAPL").indices) === JSON.stringify(["SP500", "NDX"]) && JSON.stringify(lists("asset ASML").indices) === JSON.stringify(["NDX"])
+        && PAGES.flatMap((s) => [`asset ${s}`, `stock ${s}`]).every(same));
     const uni = ((withW.out.loadUniverse?.companies as Array<{ symbol: string; idxs: string[] }> | undefined) ?? []).map((c) => `${c.symbol} ${c.idxs.join("+")}`);
-    ck(`the news alerts' companies (loadUniverse, also the results calendar's rates and the names of NEWS' tickers): no TWSE company (${uni.join(", ")}), as without TWSE's rows`, uni.length === 6 && uni.every((c) => !/TWSE/.test(c)) && same("loadUniverse"), uni);
+    ck(`the news alerts' companies (loadUniverse, also the results calendar's rates and the names of NEWS' tickers): no TWSE company (${uni.join(", ")}), as without TWSE's rows`, uni.length === new Set(SEVEN.constituent_stats.map((s) => s.symbol)).size && uni.every((c) => !/TWSE/.test(c)) && same("loadUniverse"), uni);
     const al = (w: SpSeen) => w.alerts.map((a) => `${a.symbol}: ${a.name} (${a.msg})`);
-    ck(`a watched Taiwan stock's alert keeps the name it has today, the one it was watched under (${al(withW).join("; ")}); a watched TOPIX name keeps its list's English name; the alerts as without TWSE's rows (A-5)`,
-      withW.alerts.find((a) => a.symbol === "2330.TW")?.name === WATCHED_AS && withW.alerts.find((a) => a.symbol === "5838.T")?.name === "Rakuten Bank" && JSON.stringify(withW.alerts) === JSON.stringify(sevenW.alerts) && same("scan"), { with: al(withW), without: al(sevenW) });
+    ck(`a watched Taiwan stock's alert keeps the name it has today, the one it was watched under (${al(withW).join("; ")}); a watched TOPIX name keeps its list's English name, not the one it was watched under; the alerts as without TWSE's rows (A-5)`,
+      withW.alerts.find((a) => a.symbol === "2330.TW")?.name === WATCHED_AS && withW.alerts.find((a) => a.symbol === "5838.T")?.name === "Rakuten Bank" && JSON.stringify(withW.alerts) === JSON.stringify(sevenW.alerts) && same("scan") && same("scan NY"), { with: al(withW), without: al(sevenW) });
     // the seven lists alone: every reader's answer is main's, byte for byte, and TWSE's rows change none of them
-    ck(`on the seven lists every reader answers as main 28c66f4 does, byte for byte (sha256 ${spSha(sevenW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}), and with TWSE's rows the same (${spSha(withW).slice(0, 16)})`, spSha(sevenW) === MAIN_SHA && spSha(withW) === MAIN_SHA);
+    ck(`on the seven lists every reader answers as main 28c66f4 does, byte for byte (sha256 ${spSha(sevenW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}), and with TWSE's rows the same (${spSha(withW).slice(0, 16)})`, spSha(sevenW) === MAIN_SHA && spSha(withW) === MAIN_SHA,
+      { seven: spSha(sevenW), with: spSha(withW), differ: Object.keys(sevenW.out).filter((k) => !same(k)) });
+    // each reader's requests, as sent, in order (the database's and Yahoo's): with the one parameter idx=neq.TWSE taken
+    // out of each database request that has it, the list main sends, of the same length, in both worlds. A filter added to
+    // a read, a read added or dropped, or a request moved fails here even where the answer does not change
+    const sent = (w: SpSeen) => { const by = new Map<string, string[]>(); let k = "(before the first reader)", cut = 0;
+      for (const r of w.rec) {
+        if (r.mark) { k = r.mark; if (!by.has(k)) by.set(k, []); continue; }
+        const q = [...(r.q ?? [])], i = r.path!.startsWith("/rest/v1/") ? q.findIndex(([a, b]) => a === "idx" && b === "neq.TWSE") : -1;
+        if (i >= 0) { q.splice(i, 1); cut++; }
+        if (!by.has(k)) by.set(k, []);
+        by.get(k)!.push(`${r.method} ${r.path}?${q.map(([a, b]) => `${a}=${b}`).join("&")}`);
+      }
+      return { by, cut }; };
+    const reqTable = (w: SpSeen) => Object.fromEntries([...sent(w).by].map(([k, xs]) => [k, [xs.length, createHash("sha256").update(xs.join("\n")).digest("hex").slice(0, 16)] as [number, string]]));
+    const total = (t: Record<string, [number, string]>) => Object.values(t).reduce((a, [n]) => a + n, 0);
+    for (const [name, w] of [["the seven lists", sevenW], ["the seven lists and TWSE's rows", withW]] as Array<[string, SpSeen]>) {
+      const t = reqTable(w), off = [...new Set([...Object.keys(MAIN_REQ), ...Object.keys(t)])].filter((k) => JSON.stringify(t[k]) !== JSON.stringify(MAIN_REQ[k]));
+      ck(`${name}: every reader sends main's requests, in main's order, once idx=neq.TWSE is taken out (${total(t)} requests, main's ${total(MAIN_REQ)}; ${Object.keys(t).length} readers, main's ${Object.keys(MAIN_REQ).length}; ${sent(w).cut} carried idx=neq.TWSE; ${off.length} readers differ${off.length ? `: ${off.map((k) => `${k} ${JSON.stringify(t[k] ?? null)}, main's ${JSON.stringify(MAIN_REQ[k] ?? null)}`).join("; ")}` : ""})`,
+        off.length === 0 && JSON.stringify(Object.keys(t)) === JSON.stringify(Object.keys(MAIN_REQ)), { measured: t, sent: Object.fromEntries(off.map((k) => [k, sent(w).by.get(k) ?? []])) });
+    }
     // every read of the two tables in the world names its lists (eq or in on idx) or leaves TWSE's out; the one that does
     // neither is linesFor's sizes (alerts.ts), which skips a list with no currency in newsalerts.ts CCY (TWSE has none)
-    const reads = withW.rec.filter((x) => x.db === "constituents" || x.db === "constituent_stats").map((x) => ({ table: x.db!, sel: String(x.ops![0][1]), f: x.ops!.slice(1).filter((o) => o[1] === "idx").map((o) => `${o[0]} ${JSON.stringify(o[2])}`) }));
-    const loose = reads.filter((r) => !r.f.some((f) => /^(eq|in) /.test(f) || f === 'neq "TWSE"') && !(r.table === "constituent_stats" && r.sel === "idx,symbol,mcap"));
+    const reads = withW.rec.filter((x) => x.method === "GET" && (x.path === "/rest/v1/constituents" || x.path === "/rest/v1/constituent_stats")).map((x) => ({ table: x.path!.slice(9), sel: x.q!.find(([k]) => k === "select")?.[1] ?? "*", f: x.q!.filter(([k]) => k === "idx").map(([, v]) => v) }));
+    const loose = reads.filter((r) => !r.f.some((f) => /^(eq|in)\./.test(f) || f === "neq.TWSE") && !(r.table === "constituent_stats" && r.sel === "idx,symbol,mcap"));
     ck(`every read of constituents and constituent_stats in the world names its lists or leaves TWSE's out (${reads.length} reads, ${loose.length} that do neither${loose.length ? `: ${loose.map((r) => `${r.table} ${r.sel}`).join("; ")}` : ""}; alerts.ts linesFor's sizes skip a list with no currency)`, reads.length > 10 && loose.length === 0, loose);
 
     // the notes' name tags (jobs/morning_note.ts, jobs/weekly_strategy.ts knownSymbols): the function as written in each
     // job, run on a stand-in client (the jobs call a model, so they are not run here); a tag to a TWSE-only symbol stays
-    // plain text until IDX-10, as it is today
+    // plain text until IDX-10, as it is today. (The same functions run on jobs/'s supabase-js in the world above, where
+    // their answers and requests are held to main's.)
     const ts = createRequire(new URL("../jobs/package.json", import.meta.url))("typescript") as typeof import("typescript");
     const sbOf = (tables: Record<string, Row[]>, odd: string[]) => ({ from: (table: string) => {
       let rows = [...(tables[table] ?? [])], lo = 0, hi = Infinity;
@@ -8033,14 +8183,13 @@ try { out.scan = await A.scanStockAlerts(new Date(), {}, false); } catch (e) { o
         then: (res: (v: unknown) => unknown, rej?: (e: unknown) => unknown) => Promise.resolve({ data: rows.slice(lo, hi + 1), error: null }).then(res, rej) });
       return new Proxy(q, { get: (t, k) => (typeof k === "symbol" || k in t ? t[k as string] : () => { odd.push(`${table} ${k}`); return q; }) });
     } });
-    const pack = { table: [{ symbol: "^N225" }], us: { top: [{ symbol: "MU" }], bottom: [], big: [] }, jp: { top: [], bottom: [{ symbol: "5838.T" }], big: [] } };
     const tags = async (file: string, withTwse: boolean): Promise<string[] | string> => {
       const src = readText(new URL(`../jobs/${file}`, import.meta.url), "utf8"), sf = ts.createSourceFile(file, src, ts.ScriptTarget.ES2022, true);
       const fn = sf.statements.find((s) => ts.isFunctionDeclaration(s) && s.name?.text === "knownSymbols");
       if (!fn) return "no knownSymbols";
       const js = ts.transpileModule(fn.getText(sf), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText, odd: string[] = [];
       const known = new Function("selectAll", `${js}\nreturn knownSymbols;`)(selectAll) as (sb: unknown, p: unknown) => Promise<Iterable<string>>;
-      const got = [...await known(sbOf({ instruments: [{ symbol: "USDJPY=X" }], constituents: [...(withTwse ? TWSE.constituents : []), ...SEVEN.constituents] }, odd), pack)].sort();
+      const got = [...await known(sbOf({ instruments: [{ symbol: "USDJPY=X" }], constituents: [...(withTwse ? TWSE.constituents : []), ...SEVEN.constituents] }, odd), PACK)].sort();
       return odd.length ? `filters not known: ${odd.join(", ")}` : got;
     };
     const want = [...new Set(["^N225", "MU", "5838.T", "USDJPY=X", ...SEVEN.constituents.map((c) => c.symbol)])].sort();
