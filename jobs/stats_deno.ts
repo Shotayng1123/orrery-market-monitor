@@ -1,6 +1,6 @@
 // Runs the constituent statistics (and optionally money flow) for one or more indices with Deno, outside the
 // Edge Function's time limits. Same code as the `daily` function; used by GitHub Actions for TOPIX (1,600+
-// names) and as a manual fallback for any index.
+// names) and TWSE's listed companies (about 1,092, since IDX-4a-2) and as a manual fallback for any index.
 //   deno run -A jobs/stats_deno.ts TOPIX            statistics (5y closes, breadth history, quotes)
 //   deno run -A jobs/stats_deno.ts TOPIX --mflow    net money flow from minute bars as well
 // Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in the environment.

@@ -325,7 +325,7 @@ async function curve(country: string, ago: string | null) {
 // ---------- index statistics (EQUITIES pages) ----------
 interface StatRow { symbol: string; name: string; sector: string | null; weight: number | null; d: string; close: number; prev: number | null; pct1d: number | null; pct1w: number | null; pct1m: number | null; pct3m: number | null; pct12m: number | null; dma50: number | null; dma200: number | null; hi52: number | null; lo52: number | null; mcap: number | null; volume: number | null; adv3m: number | null; turnover: number | null; adv_turnover: number | null; quote_at: string | null; pct6m: number | null; pct36m: number | null; industry: string | null; mf_up: number | null; mf_down: number | null; mf_net: number | null; mf_d: string | null; mf_at: string | null }
 /** The exchange whose calendar dates a list's sessions. */
-const LIST_TZ: Record<string, string> = { SP500: "America/New_York", NDX: "America/New_York", NK225: "Asia/Tokyo", TOPIX: "Asia/Tokyo", KOSPI200: "Asia/Seoul", HSI: "Asia/Hong_Kong", SSE180: "Asia/Shanghai" };
+const LIST_TZ: Record<string, string> = { SP500: "America/New_York", NDX: "America/New_York", NK225: "Asia/Tokyo", TOPIX: "Asia/Tokyo", KOSPI200: "Asia/Seoul", HSI: "Asia/Hong_Kong", SSE180: "Asia/Shanghai", TWSE: "Asia/Taipei" };
 async function indexStats(idx: string) {
   const COLS = "symbol,name,sector,industry,weight,d,close,prev,pct1d,pct1w,pct1m,pct3m,pct6m,pct12m,pct36m,dma50,dma200,hi52,lo52,mcap,volume,adv3m,turnover,adv_turnover,quote_at,mf_up,mf_down,mf_net,mf_d,mf_at";
   // the quote's own price is kept since migration 20261119000001, and the limit chip's columns since 20261124000001; a

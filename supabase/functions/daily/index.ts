@@ -12,7 +12,8 @@ import { FX_SOURCE_HOURLY, fxClosesFromHourly, isFxPair, spikeThreshold, suspect
 import { loadHolidays, saveTableSnapshot } from "../_shared/table.ts";
 import { history } from "../_shared/history.ts";
 import { chart, newTally, profiles, quotes, spark, tallyFailure, tallyTail, type Profile, type QuoteRow } from "../_shared/yahoo.ts";
-import { fetchHsi, fetchKospi200, fetchNikkei225, fetchSp500, fetchSse180, fetchTopix, type IndexId } from "../_shared/constituents.ts";
+import { fetchHsi, fetchKospi200, fetchNikkei225, fetchSp500, fetchSse180, fetchTopix, fetchTwse, TwseRefusal, type Constituent, type IndexId } from "../_shared/constituents.ts";
+import { membersOf } from "../_shared/members.ts";
 import { fetchBoc, fetchBoe, fetchBundesbank, fetchEcb } from "../_shared/curves.ts";
 import { computeIndexStats, computeMoneyFlow, loadShortVolume, refreshQuotes } from "../_shared/istats.ts";
 import { loadMarginTotals, loadShortPositions, loadShortRatio } from "../_shared/jpx.ts";
@@ -75,15 +76,24 @@ async function constituents(reqUrl: string): Promise<string> {
   const spSector = new Map((spRows ?? []).map((r) => [r.symbol, r.gics_sector as string | null]));
   const ndx = () => fetchNasdaq100(() => null);
   const only = new URL(reqUrl).searchParams.get("idx");
-  const all = [["SP500", fetchSp500], ["NK225", fetchNikkei225], ["NDX", ndx], ["TOPIX", fetchTopix], ["KOSPI200", fetchKospi200], ["HSI", fetchHsi], ["SSE180", fetchSse180]] as const;
+  // TWSE's listed companies (IDX-4a-2): robots.txt first, then the list (constituents.ts fetchTwse); it reports the rows
+  // its dataset held beside the rows kept
+  const twseRead = { read: 0, other: 0 };
+  const twse = async (): Promise<Constituent[]> => { const t = await fetchTwse(); Object.assign(twseRead, { read: t.read, other: t.other }); return t.rows; };
+  const all = [["SP500", fetchSp500], ["NK225", fetchNikkei225], ["NDX", ndx], ["TOPIX", fetchTopix], ["KOSPI200", fetchKospi200], ["HSI", fetchHsi], ["SSE180", fetchSse180], ["TWSE", twse]] as const;
   for (const [name, fn] of all.filter(([n]) => !only || n === only)) {
+    // where TWSE's list stands: read, then written (a fault of the database's is told apart from one of the read)
+    let stage: "read" | "write" = "read";
     try {
       const rows = [...new Map((await fn()).map((r) => [r.symbol, r])).values()];   // one row per symbol (lists can repeat a code)
+      stage = "write";
       // the source scheme goes to sector_local; `sector` is written only where it is official GICS (S&P 500, and
-      // Nasdaq-100 names the S&P 500 covers) so the Yahoo-derived GICS sector of the other names survives the refresh
+      // Nasdaq-100 names the S&P 500 covers) so the Yahoo-derived GICS sector of the other names survives the refresh.
+      // `name_en` only from TWSE's list, and only where its 英文簡稱 is not empty (A-6): the other lists' rows carry no such
+      // key, so the English names the sectors job wrote stay
       const payload = rows.map((r) => {
         const official = name === "SP500" ? r.sector : name === "NDX" ? spSector.get(r.symbol) ?? null : null;
-        return { idx: r.idx, symbol: r.symbol, name: r.name, weight: r.weight, as_of: r.as_of, sector_local: r.sector, ...(official ? { sector: official, gics_sector: official, gics_source: "GICS (S&P 500 list)" } : {}) };
+        return { idx: r.idx, symbol: r.symbol, name: r.name, weight: r.weight, as_of: r.as_of, sector_local: r.sector, ...(official ? { sector: official, gics_sector: official, gics_source: "GICS (S&P 500 list)" } : {}), ...(name === "TWSE" && r.name_en ? { name_en: r.name_en } : {}) };
       });
       for (const part of chunk(payload, 500)) { const { error } = await db.from("constituents").upsert(part, { onConflict: "idx,symbol" }); if (error) throw new Error(error.message); }
       // drop names that left the index
@@ -92,9 +102,17 @@ async function constituents(reqUrl: string): Promise<string> {
       const keepSet = new Set(keep);
       const gone = existing.map((e) => e.symbol).filter((s) => !keepSet.has(s));
       if (gone.length) await db.from("constituents").delete().eq("idx", name).in("symbol", gone);
-      parts.push(`${name} ${rows.length} (as of ${rows[0]?.as_of}${gone.length ? `, ${gone.length} removed` : ""})`);
+      const got = name === "TWSE" ? ` of ${twseRead.read} rows (${twseRead.other} other codes left out)` : "";
+      parts.push(`${name} ${rows.length}${got} (as of ${rows[0]?.as_of}${gone.length ? `, ${gone.length} removed` : ""})`);
       await sourceOk(`constituents:${name}`);
-    } catch (e) { parts.push(`${name} ERR ${e instanceof Error ? e.message : e}`); await sourceErr(`constituents:${name}`, e); }
+    } catch (e) {
+      if (name !== "TWSE") { parts.push(`${name} ERR ${e instanceof Error ? e.message : e}`); await sourceErr(`constituents:${name}`, e); continue; }
+      // TWSE's note: fixed words only (A's Q4), never the database's, a runtime's or a parser's message, and the date of
+      // the list kept (membersOf never throws); the same words in source_status
+      const why = e instanceof TwseRefusal ? e.note : stage === "write" ? "the database refused the rows" : "the list could not be read";
+      const kept = await membersOf(db, "TWSE"), note = `${why}; ${kept?.asOf ? `list of ${kept.asOf} kept` : "no list kept yet"}`;
+      parts.push(`${name} ERR ${note}`); await sourceErr(`constituents:${name}`, note);
+    }
   }
   return parts.join("; ");
 }
@@ -108,7 +126,8 @@ const GICS_MAP: Record<string, string> = {
 };
 async function sectorsJob(limit: number, only: string | null): Promise<string> {
   let q = db.from("constituents").select("idx,symbol,name,gics_sector,name_en").or("gics_sector.is.null,name_en.is.null").order("idx").order("symbol").limit(Math.min(800, Math.max(1, limit)));
-  if (only) q = q.eq("idx", only);
+  // TWSE's list has a run of its own (`idx=TWSE`, monitor-sectors-twse, C-4): the shared run leaves its rows out
+  if (only) q = q.eq("idx", only); else q = q.neq("idx", "TWSE");
   const { data, error } = await q;
   if (error) throw new Error(error.message);
   const rows = (data ?? []) as Array<{ idx: string; symbol: string; name: string; gics_sector: string | null; name_en: string | null }>;

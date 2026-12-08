@@ -91,7 +91,7 @@ export interface StatLike {
 }
 /** The lists in the order that gives a name in two of them its name and sector: the order of INDEX_IDS in
  *  constituents.ts (not imported: that file loads the workbook reader), each market's flagship index first. */
-export const NAME_ORDER = ["SP500", "NK225", "NDX", "TOPIX", "KOSPI200", "HSI", "SSE180"];
+export const NAME_ORDER = ["SP500", "NK225", "NDX", "TOPIX", "KOSPI200", "HSI", "SSE180", "TWSE"];
 /** Of a name's rows in two lists (the Nikkei 225 and TOPIX, the S&P 500 and the Nasdaq-100): the figures of the one
  *  with the newest booked close, then the newest quote (each list's quotes are read at its own minutes, the Nikkei
  *  225's every 10 and TOPIX's every 20), and the name and sector of the one whose list comes first in NAME_ORDER, so
