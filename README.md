@@ -1686,10 +1686,11 @@ on EQUITIES, such as the Nikkei 225, keeps opening there). On a computer every i
 opens it (the name a teal link, the whole row a pointer, a chart tile's title a link); on a phone, "Open … page".
 
 `#asset/<symbol>/data` opens an index's instrument page, from the link on its EQUITIES page (IDX-1a-3, since
-2026-12-01): "‹symbol› · KEY DATA · EVENTS · NEWS ↗" after the symbol in the index panel's head on a computer, "‹symbol› ·
-Key data, events, news ›" as the index section's head on a phone, one link whose tap area is 44 px tall. That address is
-never sent on to EQUITIES; `#asset/%5EN225`, the address of before, still is. The strip beside INDEX on a computer, and
-SCREENER's count line on a phone, add how many of the list's members have a price: "‹N› of ‹M› Nikkei 225 members priced"
+2026-12-08). The link's words start with the symbol, and it stands in place of the plain symbol after the head's title:
+in the index panel's head on a computer "‹symbol› · KEY DATA · EVENTS · NEWS ↗", in the index section's head on a phone
+"‹symbol› · Key data, events, news ›", one link whose tap area is 44 px tall. That address is never sent on to
+EQUITIES; `#asset/%5EN225`, the address of before, still is. The strip beside INDEX on a computer, and SCREENER's
+count line on a phone, add how many of the list's members have a price: "‹N› of ‹M› Nikkei 225 members priced"
 (the rows of `index_stats` with a close or a quote, of `members.n`; none from a server without `members`). A member Yahoo
 Finance gives no daily closes for is not in those rows: the statistics job leaves it out and deletes its row of before
 (`_shared/istats.ts`). While the owner's question on a head's height is open, the link and the count are drawn only where

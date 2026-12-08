@@ -97,7 +97,7 @@ function judge(id, s, phone, { mustLink = false, mustCount = false, members = tr
       if (!C.shown && C.withIt <= C.live + 0.5 && !C.cutWith) bad.push("count left out though it fits");
       const want = new RegExp(`^${phone ? "· " : ""}[\\d,]+ of [\\d,]+ ${LIST[id].replace(/[&]/g, "\\$&")} members priced$`);
       if (!want.test(C.text ?? "")) bad.push(`count "${C.text}"`);
-      if (!phone && !/^Members with a price from Yahoo Finance, of the list's \d+$/.test(C.tip ?? "")) bad.push(`count tooltip "${C.tip}"`);
+      if (!phone && !/^Members with a price from Yahoo Finance, of the list's [\d,]+$/.test(C.tip ?? "")) bad.push(`count tooltip "${C.tip}"`);
       if (mustCount && !C.shown) bad.push("count not shown where the room is plain");
     }
   } else if (C && C.shown) bad.push("a count without `members`");
