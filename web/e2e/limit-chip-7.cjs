@@ -9,7 +9,7 @@
 //       the stock page's (ストップ高, the print in SGT and JST, the limits from the base's close of 20 Nov, JPX's credit,
 //       the delay); on Buy the one amber line in A's words, on Short none; the order still sized on the print (1,050
 //       shares: 1,000 placed at 3,487.0) and SEND still offered; the ticket's last price and the stock page's the same
-//       (the ledger's P24-I3), at the limit and off it
+//       (the ledger's P24-I3), at the limit and off it; SEND on Buy accepted, the line at the foot, after what was accepted
 //   [8b] at LIMIT DOWN (om_mock_lim = "down"): the chip ▼ LIMIT DOWN after 2,487.0; Short warns in A's words and Buy
 //       does not; Sell cannot be chosen (a book with no position), so its line is sim/logic.test.ts [L6]'s
 //   [8c] the next print off the limit (11:01 JST, the print of 10:41): no chip and no line; after the close (16:00 JST)
@@ -19,13 +19,20 @@
 //       reads "1" to the stand-in feed and the stand-in store alone): no chip and no line, every word else the same; a
 //       stand-in server of before L-6 (om_mock_pf_lim = "0": no `lim` in the ticket's answer): no chip and no line; the
 //       switch plainly off: the ticket of before, at the stand-in's own 2,987.0
-//   [8e] the line's height with and without the chip (hidden for the measure): one more line at most, nothing of the
-//       line cut or outside the ticket, no sideways scroll, on a computer at 1440x900 and 1280x720 (AUTO and XL), in the
-//       phone layout on iPhone 13 and at 320 px, and in the Home Screen frame at 390x844 and 320x568; each in the page's
-//       own faces, with every letter 0.5 px wider, and with every face DejaVu Sans (a wrap must hold in any face: the
-//       heights are printed, and only "one more line at most" is asked)
+//   [8e] the line's height with and without the chip (hidden for the measure): no more line on a computer, on iPhone 13
+//       and in the 390 frame (the designer's 35.7 and 43.4 px stay), one more at most at 320 px (the designer's
+//       allowance); nothing of the line cut or outside the ticket, no sideways scroll, on a computer at 1440x900 and
+//       1280x720 (AUTO and XL), in the phone layout on iPhone 13 and at 320 px, and in the Home Screen frame at 390x844
+//       and 320x568; each in the page's own faces, with every letter 0.5 px wider, and with every face DejaVu Sans (a wrap
+//       must hold in any face: the heights are printed)
 //   [8f] a phone (iPhone 13): the chip takes a tap and opens its card; the reach its style sheet gives it covers neither
 //       the name box, LOOK UP nor a side's button
+//   [8g] A's line at the ticket's foot (the L-6 check's LV-1: above SEND it pushed SEND and, with wider letters, the size
+//       field out of a computer's first view where the live site shows them whole; between SEND and the note, the
+//       note): the line stands after SEND and the note under it, and the size field, SEND and the note stand where they
+//       stand without it (the line hidden for the measure), as the ticket opens and once sized, at 1440x900 XL, 1366x768
+//       L and XL, 1280x720 M and L, on iPhone 13 and in the 320 frame, and on Short at LIMIT DOWN at 1280x720 L; each in
+//       the page's own faces, with every letter 0.5 px wider, and in DejaVu Sans
 // It must pass as installed and GitHub's way (letters on whole px).
 // Run from web/:  node e2e/run.cjs limit-chip-7   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -111,6 +118,10 @@ const spaced = (p, px) => p.evaluate((x) => { const all = [...document.body.quer
     await pick(p, "short");
     const short = await p.evaluate(TK);
     ck(`Short at LIMIT UP: no line (${j(short.warn)}), the chip stays, sized the same ("${short.qty}")`, short.warn === null && short.chip?.side === "up" && short.qty === "→ Short 1,000 shares (100-share lots)" && short.left === buy.left, short);
+    // SEND on Buy: accepted as before, and the line stays at the ticket's foot, after what was accepted and the note
+    await pick(p, "buy"); await p.click("#pf-t-send"); await p.waitForSelector("#pf-t-done", { timeout: 15000 }); await settle(p, 200);
+    const sent = await p.evaluate(() => { const d = document.getElementById("pf-t-done"), n = document.getElementById("pf-t-note"), w = document.getElementById("pf-t-limit"); return { acc: d ? d.innerText.replace(/\s+/g, " ").trim() : null, warn: w ? w.innerText.replace(/\s+/g, " ").trim() : null, under: !!d && !!n && !!w && n.getBoundingClientRect().top >= d.getBoundingClientRect().bottom - 0.5 && w.getBoundingClientRect().top >= n.getBoundingClientRect().bottom - 0.5 }; });
+    ck(`SEND on Buy at LIMIT UP is accepted ("${(sent.acc ?? "").slice(0, 60)}…") and A's line stays at the ticket's foot, after what was accepted and the note (${sent.under})`, /^Accepted 24 Nov 2026 09:5\d:\d\d SGT \(10:5\d:\d\d JST\) · working/.test(sent.acc ?? "") && /Buy 1,000 7203\.T · sized on 3,487\.0 JPY/.test(sent.acc ?? "") && sent.warn === WARN("UP", "3,487.0", "24 Nov 09:30", "buy") && sent.under, sent);
     const page = await stockPrice(p);
     ck(`the ledger's P24-I3: the ticket's last price and the stock page's are the same (${num(page.px)} on the stock page, its chip ${page.chip}; ${(/^last ([\d,.]+) JPY/.exec(buy.line ?? "") ?? [])[1]} on the ticket)`, num(page.px) === 3487 && page.chip === "up" && /^last 3,487\.0 JPY /.test(buy.line ?? ""), { page, line: buy.line });
     ck("no error on the page", errs.length === 0, errs);
@@ -162,7 +173,7 @@ const spaced = (p, px) => p.evaluate((x) => { const all = [...document.body.quer
     for (const o of [on, feed, old, plain]) await o.ctx.close();
   }
 
-  console.log("\n[8e] the line with the chip: one more line at most, nothing cut, in the page's faces, wider letters and DejaVu Sans");
+  console.log("\n[8e] the line with the chip: no more line (one at most at 320 px), nothing cut, in the page's faces, wider letters and DejaVu Sans");
   {
     const where = [
       ["1440x900", C1, {}], ["1440x900 XL", C1, { prefs: { size: "XL", compact: false, v: 2 } }], ["1280x720", { viewport: { width: 1280, height: 720 } }, {}], ["1280x720 XL", { viewport: { width: 1280, height: 720 } }, { prefs: { size: "XL", compact: false, v: 2 } }],
@@ -180,12 +191,43 @@ const spaced = (p, px) => p.evaluate((x) => { const all = [...document.body.quer
         const wo = await p.evaluate(BOX); await st.evaluate((e) => e.remove()); await settle(p, 120);
         const lines = (h, lh) => Math.round(h / lh), more1 = lines(w.h, w.lh) - lines(wo.h, wo.lh), warn = await p.evaluate(() => { const e = document.getElementById("pf-t-limit"); if (!e) return null; const q = e.getBoundingClientRect(), T = document.getElementById("pf-ticket").getBoundingClientRect(); const send = document.getElementById("pf-t-send")?.getBoundingClientRect(); return { whole: e.scrollWidth <= e.clientWidth + 0.5 && q.left >= T.left - 0.5 && q.right <= T.right + 0.5, h: q.height, lines: Math.round(q.height / parseFloat(getComputedStyle(e).lineHeight)), send: send ? Math.round(send.bottom + scrollY) : null, vh: innerHeight }; });
         rows.push(`${name}, ${face}: ${Math.round(wo.h * 10) / 10} -> ${Math.round(w.h * 10) / 10} px (${more1 >= 0 ? "+" : ""}${more1} line); A's line ${warn ? `${Math.round(warn.h * 10) / 10} px, ${warn.lines} lines; SEND's foot at ${warn.send} px of a ${warn.vh}-px window` : "none"}`);
-        ck(`${name}, ${face}: the "last …" line ${Math.round(wo.h * 10) / 10} px without the chip, ${Math.round(w.h * 10) / 10} with it (${more1 >= 0 ? "+" : ""}${more1} line of ${w.lh} px); its words and the chip inside it and the ticket, nothing scrolled, no sideways scroll; A's line whole`,
-          more1 >= 0 && more1 <= 1 && w.inside && w.chipIn === true && w.scroll <= 0.5 && w.sideways <= 0 && wo.inside && !!warn && warn.whole && errs.length === 0, { w, wo, warn, errs });
+        ck(`${name}, ${face}: the "last …" line ${Math.round(wo.h * 10) / 10} px without the chip, ${Math.round(w.h * 10) / 10} with it (${more1 >= 0 ? "+" : ""}${more1} line of ${w.lh} px; ${/^(frame )?320/.test(name) ? "one more at most at 320 px" : "none more"}); its words and the chip inside it and the ticket, nothing scrolled, no sideways scroll; A's line whole`,
+          (more1 === 0 || (/^(frame )?320/.test(name) && more1 === 1)) && w.inside && w.chipIn === true && w.scroll <= 0.5 && w.sideways <= 0 && wo.inside && !!warn && warn.whole && errs.length === 0, { w, wo, warn, errs });
       }
       await ctx.close();
     }
     console.log(`    measured: ${rows.join(" · ")}`);
+  }
+
+  console.log("\n[8g] A's line at the ticket's foot: the size field, SEND and the note where they stand without it, in the page's faces, wider letters and DejaVu Sans");
+  {
+    const at = (w, h, size) => [{ viewport: { width: w, height: h } }, { prefs: { size, compact: false, v: 2 } }];
+    const where = [
+      ["1440x900 XL", ...at(1440, 900, "XL")], ["1366x768 L", ...at(1366, 768, "L")], ["1366x768 XL", ...at(1366, 768, "XL")], ["1280x720 M", ...at(1280, 720, "M")], ["1280x720 L", ...at(1280, 720, "L")],
+      ["iPhone 13", devices["iPhone 13"], {}], ["frame 320x568", { ...devices["iPhone SE"], viewport: { width: 320, height: 568 } }, { home: true }],
+      ["1280x720 L, Short at LIMIT DOWN", ...at(1280, 720, "L"), "down"],
+    ];
+    // tops and feet against the form's own top (the page or the drawer may scroll); the line hidden for the second measure
+    const POS = () => { const f = document.querySelector(".pf-ticket-form").getBoundingClientRect(), of = (id) => { const e = document.getElementById(id); if (!e) return null; const r = e.getBoundingClientRect(); return { top: r.top - f.top, foot: r.bottom - f.top, h: r.height }; }; return { send: of("pf-t-send"), val: of("pf-t-value"), note: of("pf-t-note"), lim: of("pf-t-limit") }; };
+    // letters 0.5 px wider on the elements not yet widened (so that what typing adds is widened once too)
+    const widen = (p) => p.evaluate(() => { const all = [...document.body.querySelectorAll("*")].filter((e) => e.style && !e.hasAttribute("data-wide")), was = all.map((e) => parseFloat(getComputedStyle(e).letterSpacing) || 0); all.forEach((e, i) => { e.style.setProperty("letter-spacing", (was[i] + 0.5) + "px", "important"); e.setAttribute("data-wide", ""); }); });
+    const r1 = (x) => Math.round(x * 10) / 10;
+    for (const [name, dev, more, down] of where) for (const face of ["own", "+0.5 px", "DejaVu"]) {
+      const { ctx, p, errs } = await open(b, dev, { ...more, ...(down ? { ls: { om_mock_lim: "down" } } : {}) });
+      await ticket(p, "7203.T", down ? "short" : "buy");
+      if (face === "DejaVu") { await p.addStyleTag({ content: DEJAVU }); await settle(p); }
+      const said = [];
+      for (const state of ["opened", "sized"]) {
+        if (state === "sized") await size(p, "1,050");
+        if (face === "+0.5 px") { await widen(p); await settle(p, 120); }
+        const w = await p.evaluate(POS), st = await p.addStyleTag({ content: "#pf-t-limit{display:none!important}" }); await settle(p, 120);
+        const wo = await p.evaluate(POS); await st.evaluate((e) => e.remove()); await settle(p, 120);
+        const m = w.send && wo.send && w.val && wo.val && w.note && wo.note ? { send: { dy: w.send.top - wo.send.top }, val: { dy: w.val.top - wo.val.top }, note: { dy: w.note.top - wo.note.top } } : null;
+        said.push(`${state}: A's line ${w.lim ? `${r1(w.lim.h)} px, ${r1(w.lim.top - (w.note?.foot ?? NaN))} px under the note's foot` : "none"}; the size field ${m ? r1(m.val.dy) : "?"} px, SEND ${m ? r1(m.send.dy) : "?"} px and the note ${m ? r1(m.note.dy) : "?"} px from where they stand without it`);
+        ck(`${name}, ${face}, ${said[said.length - 1]}`, !!w.lim && !!m && w.note.top >= w.send.foot - 0.5 && w.lim.top >= w.note.foot - 0.5 && Math.abs(m.send.dy) <= 0.5 && Math.abs(m.val.dy) <= 0.5 && Math.abs(m.note.dy) <= 0.5 && errs.length === 0, { w, wo, errs });
+      }
+      await ctx.close();
+    }
   }
 
   console.log("\n[8f] a phone (iPhone 13): the chip opens its card, its reach over no control of the ticket");

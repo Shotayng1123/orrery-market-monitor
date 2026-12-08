@@ -32,9 +32,13 @@
 // 1-minute bar").
 // LIMIT (L-6, 8 Dec 2026; PM A's spec §4.4, the designer's §3.5): while the print is at its daily limit (the server's
 // `print.lim`, by the stock page's rule) the "last …" line carries the stock page's chip after the price, with its card
-// (a tap on a phone), and under it PM A's one amber line on a buy or a cover at LIMIT UP, a sale or a short at LIMIT
-// DOWN (lib/pf/size.ts limitWarning). The ticket warns and never refuses: SEND and the size are as before. Behind the
-// chip's switch (lib/limit.ts useLimitChip), as every limit chip; a server of before sends no `lim`.
+// (a tap on a phone), and PM A's one amber line on a buy or a cover at LIMIT UP, a sale or a short at LIMIT DOWN
+// (lib/pf/size.ts limitWarning) stands at the ticket's foot, after SEND (or the order it accepted) and the note under it:
+// drawn above SEND it pushed SEND and, with wider letters, the size field out of a computer's first view where the
+// ticket without it shows them whole (the L-6 check's LV-1), and drawn between SEND and the note it pushed the note out
+// where the live site shows it whole (the fix round's own measure); at the foot nothing the ticket showed before moves.
+// The ticket warns and never refuses: SEND and the size are as before.
+// Behind the chip's switch (lib/limit.ts useLimitChip), as every limit chip; a server of before sends no `lim`.
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Section } from "../PhoneKit";
 import { Drawer, flash, href } from "./shared";
@@ -181,7 +185,6 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
           <div><b>{inst.name ?? a.symbol}</b> · {VENUE[inst.venue]}{inst.market ? ` · ${MARKET[inst.market]}` : ""} · lot {grp(inst.lot)} {inst.lot === 1 ? "share" : "shares"}</div>
           <div id="pf-t-print">{print ? <>last {priceWords(inst.ccy, print.price)} {inst.ccy}{pxLim ? <> <LimitChip lim={pxLim} tap={phone} baseDay={limBaseDay(pxLim)} /></> : null} · {timeSgt(print.at)} SGT · {ageWords(age ?? print.ageMin)} old · {print.source}</> : <>last price: – (none read)</>}</div>
           {print?.tooOld && <div className="warn" id="pf-t-old">{print.why}</div>}
-          {limitWarning(side, pxLim) && <div className="warn" id="pf-t-limit">{limitWarning(side, pxLim)}</div>}
           <div className="m">position: none (nothing fills yet)</div>
           {takes && <div className={a.adtv && a.adtv.state !== "ok" ? "warn" : undefined} id="pf-t-adtv">{a.adtv ? adtvLine(a.adtv) : ADTV_NOT_ON_SERVER}</div>}
         </div>
@@ -241,6 +244,7 @@ export function Ticket({ book, phone, init }: { book: BookFull; phone: boolean; 
         </div>
       ) : null}
       {a && <p className={phone ? "mp-note pf-t-note" : "pf-mut pf-t-note"} id="pf-t-note">{takes ? SEND_NOTE : a.note ?? TICKET_NOTE}</p>}
+      {limitWarning(side, pxLim) && <div className="pf-t-lines warn" id="pf-t-limit">{limitWarning(side, pxLim)}</div>}
     </div>
   );
   const title = `${book.name} (${book.kind} · ${book.base})`;
