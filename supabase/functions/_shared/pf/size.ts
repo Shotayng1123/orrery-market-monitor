@@ -7,7 +7,7 @@
 // print when the ticket is filled in, with its time, its age and its source; the arrival price of a placed order is
 // P-2.2's and P-2.5's.
 import type { Base, Kind } from "./types.ts";
-import { FEED_DELAY_MIN, VENUE_NAME, venueNow, type Holidays, type Venue } from "./calendar.ts";
+import { FEED_DELAY_MIN, VENUE_NAME, timeSgt, venueNow, type Holidays, type Venue } from "./calendar.ts";
 
 export type Side = "buy" | "sell" | "short" | "cover";
 export const SIDES: Side[] = ["buy", "sell", "short", "cover"];
@@ -24,8 +24,26 @@ export const SIZE_BYS: SizeBy[] = ["base", "local", "pct", "bps", "weight", "act
 export const LOT: Record<Venue, number> = { TSE: 100, NYSE: 1 };
 export const VENUE_CCY: Record<Venue, Base> = { TSE: "JPY", NYSE: "USD" };
 
-/** The quote the ticket sizes on, as the server reads it (Yahoo Finance's, through the Monitor). */
-export interface TicketQuote { symbol: string; name: string | null; price: number | null; at: string | null; currency: string | null; exchange: string | null; quoteType: string | null; source: string }
+/** The quote the ticket sizes on, as the server reads it (Yahoo Finance's, through the Monitor). Since L-6 the server
+ *  keeps the quote's day high and low and the previous close with it, which the limit rule reads (`ticketPrint` in
+ *  rules/limitrow.ts); the ticket's answer does not send them. */
+export interface TicketQuote { symbol: string; name: string | null; price: number | null; at: string | null; currency: string | null; exchange: string | null; quoteType: string | null; source: string; high?: number | null; low?: number | null; prevClose?: number | null }
+
+/** The print's daily limit (L-6), as the stock page's `lim` (rules/limitrow.ts `Lim`): sent on the ticket's print only
+ *  while a Tokyo print is at its limit. */
+export interface PrintLim { side: "up" | "down"; price: number; base: number; width: number; at: string | null; closed: boolean }
+const LIM_NOUN: Record<Side, string> = { buy: "buy", sell: "sale", short: "short", cover: "cover" };
+const tenths = (n: number): string => { const [i, f] = n.toFixed(1).split("."); return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}.${f}`; };
+/** PM A's one amber line (A/limit-chip-spec.md §4.4): on a buy or a cover while the print is at LIMIT UP, on a sale or a
+ *  short while it is at LIMIT DOWN, the sides the paper book's fill rule fills nothing on while a Tokyo bar is locked at
+ *  that limit (fills.ts). None once the print's session is over (`closed`): the next session has limits of its own. The
+ *  ticket warns and never refuses: the order is sized on the print as before. */
+export function limitWarning(side: Side, lim: PrintLim | null | undefined): string | null {
+  if (!lim || lim.closed) return null;
+  const up = lim.side === "up";
+  if (!(up ? side === "buy" || side === "cover" : side === "sell" || side === "short")) return null;
+  return `At LIMIT ${up ? "UP" : "DOWN"} ${tenths(lim.price)} JPY (${timeSgt(lim.at ?? "")} SGT print): while the price stays locked there, a paper ${LIM_NOUN[side]} does not fill (the paper book's fill rule).`;
+}
 
 /** A symbol's venue in this version: a ".T" name is Tokyo's; a ticker with no suffix (letters, digits, a class after
  *  "-") is New York's; anything else is listed elsewhere. */

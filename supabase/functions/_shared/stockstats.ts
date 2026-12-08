@@ -4,6 +4,9 @@
 //
 // A bar is one trading day: `t` is the day in Unix seconds at 00:00 UTC, `c` the close. Prices are as the feed
 // gives them: adjusted for splits, not for dividends, so every change here is a price change, not a total return.
+// KEY DATA's average daily volume and value (60d) are the one exception: keyVolume below, by the order ticket's rule.
+import { adtvOf, ADTV_SESSIONS, sessionOf, sessionsBefore } from "./pf/adtv.ts";
+import type { Holidays, Venue } from "./pf/calendar.ts";
 export interface Bar { t: number; c: number; h?: number | null; l?: number | null; v?: number | null }
 
 const DAY = 86400;
@@ -117,11 +120,51 @@ export function betaCorr(own: Bar[], bench: Bar[], n: number): { beta: number | 
 }
 
 /** Average daily volume (shares) and average daily value traded (volume times the close, in the stock's
- *  currency) over the `n` sessions before the latest bar: the latest may be a day still in progress. */
+ *  currency) of the `n` most recent days with a trade before the latest bar: the latest may be a day still in
+ *  progress, and a day with no volume is skipped (one further back is taken). KEY DATA's 20-day figures, and its
+ *  60-day ones for a name listed outside Tokyo and New York; a Tokyo or New York name's 60-day ones: keyVolume. */
 export function avgTurnover(bars: Bar[], n: number): { shares: number | null; value: number | null; days: number } {
   const done = bars.slice(0, -1).filter((b) => b.v != null && b.v > 0).slice(-n);
   if (done.length < n) return { shares: null, value: null, days: done.length };
   return { shares: mean(done.map((b) => b.v as number)), value: mean(done.map((b) => (b.v as number) * b.c)), days: done.length };
+}
+
+/** A daily bar of a read as the order ticket's reader hands it (pfbars.ts barsOf): its day in the exchange's own
+ *  calendar, its close and its volume as the feed gave them (none: null). */
+export interface ReadBar { d: string; c: number | null; v: number | null }
+/** KEY DATA's average daily volume and value (60d), with what the page says of them. */
+export type KeyVolume =
+  | { rule: "x3"; state: "ok" | "short"; shares: number | null; value: number | null; session: string; from: string; to: string; last: string | null; sessions: number; window: number; zero: number; gaps: number; pending: string | null }
+  | { rule: "x3"; state: "calendar" | "unread"; shares: null; value: null };
+/** KEY DATA's avg daily volume (60d) of a Tokyo or New York name, and so its "Volume today · % of" line and the short
+ *  interest's days of it: ONE FIGURE BY ONE RULE, the order ticket's (A7: PM A's ruling of 8 Dec 2026 on the ledger's
+ *  P24-I3; the plan's X-3, l.1566–1567). It is ./pf/adtv.ts adtvOf, for the session an order sent now would first work
+ *  in (./pf/adtv.ts sessionOf), over the read as the ticket's reader hands it (./pfbars.ts barsOf: the feed's newest bar
+ *  left out and named), with the holiday rows the ticket reads: the mean volume of the exchange's 60 sessions before
+ *  that session; a session with no volume counts 0; one missing from the feed is left out and counted; one that is
+ *  still the feed's newest bar is not counted yet (after a close, until the next session prints: 59 of 60); 20 to 59
+ *  sessions give their mean with the count, under 20 none. Before A7 the page took avgTurnover above, which dropped the
+ *  last bar and skipped days with no volume, and the two lines differed in four cases (A's ruling, sim/logic.test.ts
+ *  [BQ]). The value (60d) is over the same sessions: each one's volume times its close (one with no volume, 0); none
+ *  where a counted session with volume has no close. `last`: the latest session counted. No account's stored figure is
+ *  read here (the ticket's "one figure a session" is each account's own): in a session both work the same 60 bars. */
+export function keyVolume(venue: Venue, now: Date, read: { rows: ReadBar[]; newest: string | null } | null, hol: Holidays): KeyVolume {
+  const session = sessionOf(venue, now, hol), days = session ? sessionsBefore(venue, session, ADTV_SESSIONS, hol) : null;
+  if (!session || !days) return { rule: "x3", state: "calendar", shares: null, value: null };
+  if (!read) return { rule: "x3", state: "unread", shares: null, value: null };
+  const a = adtvOf(venue, session, read.rows.map((b) => ({ d: b.d, v: b.v })), hol, { newest: read.newest });
+  if (!a) return { rule: "x3", state: "calendar", shares: null, value: null };
+  const by = new Map<string, ReadBar>();
+  for (const b of read.rows) if (!by.has(b.d)) by.set(b.d, b);
+  let sum = 0, n = 0, last: string | null = null, priced = true;
+  for (const d of days) {
+    const b = by.get(d), v = b?.v;
+    if (typeof v !== "number" || !Number.isFinite(v) || v < 0) continue;   // adtvOf's own test: missing, or still the newest
+    n++; last = d;
+    if (v > 0) { if (typeof b!.c === "number" && Number.isFinite(b!.c)) sum += v * b!.c; else priced = false; }
+  }
+  const value = a.state === "ok" && priced && n === a.sessions && n > 0 ? sum / n : null;
+  return { rule: "x3", state: a.state, shares: a.shares, value, session: a.session, from: a.from, to: a.to, last, sessions: a.sessions, window: a.window, zero: a.zero, gaps: a.gaps, pending: a.pending };
 }
 
 /** The largest fall from a high to a later low within the last `months` months, in per cent (a negative

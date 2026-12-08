@@ -170,7 +170,7 @@ export interface StockPage {
   vol: { m1: number | null; m3: number | null; m12: number | null };
   beta: Array<{ beta: number | null; corr: number | null; days: number }>;
   drawdown: { pct: number | null; from: string | null; to: string | null };
-  turnover: { d20: { shares: number | null; value: number | null }; d60: { shares: number | null; value: number | null } };
+  turnover: { d20: { shares: number | null; value: number | null }; d60: Volume60 };
   shares: { outstanding: number | null; diluted: number | null; dilutedNote: string | null; treasury: number | null; float: number | null; asOf: string | null; source: string | null };
   short: ShortData | null;
   moves: { eligible: boolean; rule?: MoveRule; sizes?: MoveSizes; rows: MoveRow[] };   // eligible: 1tn yen / 10bn US dollars and above
@@ -181,6 +181,41 @@ export interface StockPage {
   /** The limit chip's fields (since 24 Nov 2026, slice L-2; drawn since L-3 behind its switch, lib/limit.ts): `limits`
    *  for a placed Tokyo name every day, `lim` while the page's own print is at its daily limit. */
   limits?: Limits; lim?: Lim;
+}
+
+/** KEY DATA's 60-day average daily volume and value as the server sends them. Since A7 (8 Dec 2026) a Tokyo or New
+ *  York name's carry `rule` "x3": the order ticket's rule (supabase/functions/_shared/stockstats.ts keyVolume), with
+ *  its counts and sessions; without `rule` (a server of before, or a name listed elsewhere) the old one: the 60 most
+ *  recent days with a trade before the latest bar. */
+export interface Volume60 {
+  shares: number | null; value: number | null;
+  rule?: "x3"; state?: "ok" | "short" | "calendar" | "unread";
+  session?: string; from?: string; to?: string; last?: string | null; sessions?: number; window?: number; zero?: number; gaps?: number; pending?: string | null;
+}
+/** What KEY DATA says of its average daily volume and value, in its tooltips on a computer and its card on a phone
+ *  (A7: PM A's ruling of 8 Dec 2026 on the ledger's P24-I3). By the order ticket's rule: how many of the exchange's
+ *  60 sessions the figure is the mean of, the last of the window and, where it is not the last, the last counted, the
+ *  session not counted yet after a close (the ticket's words: "25 Nov not counted yet (the feed's newest bar)"), the
+ *  sessions not in the feed, and that a session with no volume counts 0 (how many, where there are: the ticket's "3 with
+ *  no volume"); under 20 sessions why there is none, with the same counts. By the old rule A's words for it. `d20`:
+ *  the 20-day lines, which keep the old rule. */
+export function volumeWords(v: Volume60): { volume: string; value: string; d20: string; d20value: string } {
+  const d20 = "Average daily volume of the 20 most recent days with a trade before the latest bar; a day with no trade is skipped";
+  const d20value = "Average daily value traded over the same 20 days: each day's volume times its close";
+  if (v.rule !== "x3") return { volume: "Average daily volume of the 60 most recent days with a trade before the latest bar; a day with no trade is skipped", value: "Average daily value traded over the same 60 days: each day's volume times its close", d20, d20value };
+  const value = "Average daily value traded over the same sessions: each session's volume times its close";
+  if (v.state === "calendar") return { volume: "Not worked out: the holiday calendar is not held for the exchange's 60 sessions", value, d20, d20value };
+  if (v.state === "unread" || v.sessions == null || v.window == null || !v.to) return { volume: "Not worked out: the name's daily bars could not be read", value, d20, d20value };
+  const of = v.sessions === v.window ? `the exchange's ${v.window}` : `${v.sessions} of the exchange's ${v.window}`;
+  // what the ticket's line names beside its count, in either state: the session not counted yet after a close and the
+  // sessions not in the feed; with those counted they make the exchange's 60 (A7-W1, B1: under 20 the words said "11 of
+  // the exchange's 60 to 24 Nov 2026 are in the feed" and left out 24 Nov, which is in the feed and not counted yet)
+  const rest = [v.pending ? `${fmtDayMon(v.pending)} not counted yet (the feed's newest bar)` : "", v.gaps ? `${v.gaps} not in the feed` : ""].filter(Boolean);
+  const lastOne = v.last && v.last !== v.to ? fmtDayMon(v.last) : null;
+  if (v.state === "short") return { volume: [`Fewer than 20 sessions, so no average: ${of} to ${fmtDate(v.to)} counted${lastOne ? `, the last ${lastOne}` : ""}`, ...rest, ...(v.zero ? [`${v.zero} with no volume, each counted 0`] : [])].join("; "), value, d20, d20value };
+  const parts = [`Average daily volume of ${of} sessions to ${fmtDate(v.to)}${lastOne ? `, the last counted ${lastOne}` : ""}`, ...rest];
+  parts.push(v.zero ? `${v.zero} with no volume, each counted 0` : "a session with no volume counts 0");
+  return { volume: parts.join("; "), value, d20, d20value };
 }
 
 const MINUS = "−";
