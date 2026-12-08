@@ -4,11 +4,14 @@
 // (all three checked in sim/logic.test.ts); this file only fetches, caches and puts the parts together.
 import { db } from "./db.ts";
 import { fetchText } from "./http.ts";
-import { keyStats, quotes, type KeyStats } from "./yahoo.ts";
-import { benchmarksFor, dailyBars, limitFactsFor, quoteFor } from "./assets.ts";
+import { keyStats, quotes, type ChartSeries, type KeyStats } from "./yahoo.ts";
+import { barsFromRead, benchmarksFor, dailyBars, dailyRead, limitFactsFor, quoteFor } from "./assets.ts";
 import { LIMIT_LISTS, pagePrint, rowLimitState, stockLimitFields } from "./rules/limitrow.ts";
 import { FEED_DAYS, feedFor, pageOrQuote, type StockFeed } from "./pagefeed.ts";
-import { avgTurnover, betaCorr, maxDrawdown, perfRows, range52w, realisedVol, type Bar } from "./stockstats.ts";
+import { avgTurnover, betaCorr, keyVolume, maxDrawdown, perfRows, range52w, realisedVol, type Bar } from "./stockstats.ts";
+import { barsOf } from "./pfbars.ts";
+import { venueOfSymbol } from "./pf/size.ts";
+import type { Holidays } from "./pf/calendar.ts";
 import { justReported, resultsDateToWatch, valuation, type Fin, type FinLine } from "./fin.ts";
 import { yahooFin, yahooFinTypes } from "./finsrc.ts";
 import { edinetStatements } from "./edinet.ts";
@@ -121,25 +124,35 @@ async function movesFor(symbol: string, q: { name: string | null; exchange: stri
 // checks and live-check run them too; the reviewer's R2B-03) ----
 export { FEED_ALERTS, FEED_DAYS, FEED_NEWS, type StockFeed } from "./pagefeed.ts";
 
-export async function stockPage(symbol: string) {
+/** `holidays`: the holiday rows the order ticket reads (api/index.ts heldHolidays), for KEY DATA's 60-day volume of a
+ *  Tokyo or New York name (A7, stockstats.ts keyVolume); without them, or where they cannot be read, that figure is
+ *  not worked out, as the ticket says of a name whose 60 sessions the calendar does not reach. */
+export async function stockPage(symbol: string, o: { holidays?: () => Promise<Holidays> } = {}) {
   if (!symbol) throw new Error("symbol required");
   // a Monitor instrument has its own page (a yield read from an official curve has no quote to ask for), and so does
   // a plain quote that is not a stock: an index, a pair, a future, a coin (pagefeed.ts pageOrQuote)
   const first = await pageOrQuote({ db, dailyBars, quote: (s: string) => quotes([s]).then((x) => x[s] ?? null), quoteFor }, symbol);
   if ("instrument" in first) return first.instrument;
   const q = first.stock;
-  const benchmarks = benchmarksFor(symbol), jp = /\.T$/.test(symbol), equity = q.quoteType === "EQUITY";
-  const [{ data: con }, own, benches, fin, ks, feed, lf] = await Promise.all([
+  const benchmarks = benchmarksFor(symbol), jp = /\.T$/.test(symbol), equity = q.quoteType === "EQUITY", venue = venueOfSymbol(symbol);
+  const [{ data: con }, read, benches, fin, ks, feed, lf, hol] = await Promise.all([
     db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).limit(5),
-    soft(dailyBars(symbol), [] as Bar[], "price history"),
+    soft(dailyRead(symbol), null as ChartSeries | null, "price history"),
     Promise.all(benchmarks.map((b) => soft(dailyBars(b.symbol), [] as Bar[], `${b.name} history`))),
     equity ? finFor(symbol, q.currency, jp ? edinetStatements : undefined, q.earningsAt) : Promise.resolve({ fin: null, note: "Statements are available for equities only." }),
     equity ? soft(keyStats(symbol), null as KeyStats | null, "key statistics") : Promise.resolve(null),
     soft(feedFor(db, symbol), { days: FEED_DAYS, news: [], alerts: [], error: "the headlines and alerts could not be read" } as StockFeed, "news and alerts"),
     jp ? limitFactsFor(symbol) : Promise.resolve(null),
+    venue && o.holidays ? soft(o.holidays(), { through: null } as Holidays, "holiday rows") : Promise.resolve({ through: null } as Holidays),
   ]);
+  const own = read ? barsFromRead(read) : [];
   const member = (con ?? []).find((c) => c.sector) ?? (con ?? [])[0] ?? null;
-  const d20 = avgTurnover(own, 20), d60 = avgTurnover(own, 60);
+  // KEY DATA's average daily volume and value: the 20-day figures by the old rule (stockstats.ts avgTurnover); the
+  // 60-day ones of a Tokyo or New York name by the order ticket's rule over the same read (A7: keyVolume; `rule`,
+  // `state`, the counts and the sessions say which and how, for the page's words: a page of before reads shares and
+  // value alone), and of a name listed elsewhere, which no ticket takes, by the old rule (no `rule`)
+  const d20 = avgTurnover(own, 20);
+  const d60 = venue ? keyVolume(venue, new Date(), read ? barsOf(read, venue) : null, hol) : avgTurnover(own, 60);
   const moves = equity ? await soft(movesFor(symbol, q, member?.sector ?? null, own, benchmarks.length ? { name: benchmarks[0].name, bars: benches[0] } : null), { eligible: false, rule: "classic" as MoveRule, rows: [] as MoveOut[] }, "big moves") : { eligible: false, rule: "classic" as MoveRule, rows: [] as MoveOut[] };
 
   // short interest: Japan = the positions of 0.5% and above reported to the exchange; elsewhere the exchange-reported
@@ -196,7 +209,7 @@ export async function stockPage(symbol: string) {
     benchmarks, perf: perfRows(own, benches, q.price, q.prevClose), range: range52w(own, q.price),
     vol: { m1: realisedVol(own, 21), m3: realisedVol(own, 63), m12: realisedVol(own, 252) },
     beta: benches.map((b) => betaCorr(own, b, 252)), drawdown: maxDrawdown(own, 12),
-    turnover: { d20: { shares: d20.shares, value: d20.value }, d60: { shares: d60.shares, value: d60.value } },
+    turnover: { d20: { shares: d20.shares, value: d20.value }, d60 },
     shares, short, moves,
     earningsAt: q.earningsAt ? new Date(q.earningsAt * 1000).toISOString() : null, earningsEst: q.earningsEst ?? null,
     val, fin: f, finNote: fin.note,

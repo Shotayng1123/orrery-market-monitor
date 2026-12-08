@@ -3,7 +3,7 @@
 // page has already stored for the name, otherwise Yahoo; EDINET DB itself is asked only by the stock page,
 // edinet.ts), and a 12-month line relative to the home index.
 import { db } from "./db.ts";
-import { chart, quotes } from "./yahoo.ts";
+import { chart, quotes, type ChartSeries } from "./yahoo.ts";
 import { fetchText } from "./http.ts";
 import type { Bar } from "./stockstats.ts";
 import type { Fin } from "./fin.ts";
@@ -27,15 +27,22 @@ const memo = async <T>(key: string, ttlMs: number, f: () => Promise<T>): Promise
   const hit = mem.get(key); if (hit && Date.now() - hit.at < ttlMs) return hit.v as T;
   const v = await f(); mem.set(key, { at: Date.now(), v }); return v;
 };
+/** Ten years of daily bars from Yahoo as the chart reader gives them, one fetch per symbol per ten minutes: the read
+ *  dailyBars makes its bars of, and that the stock page also hands, as it is, to the order ticket's reader of bars
+ *  (pfbars.ts barsOf) for KEY DATA's 60-day volume (A7, stockstats.ts keyVolume). */
+export async function dailyRead(symbol: string): Promise<ChartSeries> {
+  return memo(`bars:1d:${symbol}`, 10 * 60e3, () => chart(symbol, "10y", "1d"));
+}
+/** A read's daily bars (close, high, low, volume), each on its day at 00:00 UTC; a day with no close is left out. */
+export function barsFromRead(c: ChartSeries): Bar[] {
+  const out: Bar[] = [];
+  for (let i = 0; i < c.timestamp.length; i++) { const close = c.close[i]; if (close != null) out.push({ t: Math.floor(c.timestamp[i] / 86400) * 86400, c: close, h: c.high[i], l: c.low[i], v: c.volume[i] }); }
+  return out;
+}
 /** Ten years of daily bars from Yahoo (close, high, low, volume), one fetch per symbol per ten minutes. Prices
  *  are adjusted for splits, not for dividends. The chart and the stock page's figures both read from this. */
 export async function dailyBars(symbol: string): Promise<Bar[]> {
-  return memo(`bars:1d:${symbol}`, 10 * 60e3, async () => {
-    const c = await chart(symbol, "10y", "1d");
-    const out: Bar[] = [];
-    for (let i = 0; i < c.timestamp.length; i++) { const close = c.close[i]; if (close != null) out.push({ t: Math.floor(c.timestamp[i] / 86400) * 86400, c: close, h: c.high[i], l: c.low[i], v: c.volume[i] }); }
-    return out;
-  });
+  return barsFromRead(await dailyRead(symbol));
 }
 
 /** Yahoo-backed series in the same shape as the instrument series (1D one-minute, 1W/1M hourly, 3M+ daily). */
