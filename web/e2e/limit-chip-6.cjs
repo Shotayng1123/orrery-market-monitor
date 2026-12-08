@@ -37,6 +37,7 @@
 // It must pass as installed and GitHub's way (letters on whole px).
 // Run from web/:  node e2e/run.cjs limit-chip-6   (the runner starts the server this needs)
 const { chromium, devices } = require("playwright");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
 const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST
@@ -45,6 +46,7 @@ const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST
 // `names`: names put in by symbol (`om_mock_names`, lib/mockStock.ts), which the stand-in's limit alert takes ([8e])
 async function open(b, opts, { on = true, feed = true, prefs = null, query = "", home = false, names = null } = {}) {
   const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
+  await keepFaces(ctx);
   await ctx.addInitScript(([at, on, feed, prefs, home, names]) => {
     // a window's error event too, which a page error does not report ("ResizeObserver loop completed with undelivered
     // notifications": a measure inside the observer's call that changes what it observes)
