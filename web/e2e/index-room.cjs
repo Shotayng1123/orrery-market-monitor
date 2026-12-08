@@ -13,6 +13,7 @@
 // Run from web/:  node e2e/run.cjs index-room   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium } = require("playwright");
 const { IDS, DEJAVU, FACE, spaced, state, show, judge, brief } = require("./ixroom.cjs");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 1500)}`); };
 const SIZES = [[1440, 900], [1366, 768], [1280, 720]].flatMap(([w, h]) => ["AUTO", "S", "M", "L", "XL"].flatMap((size) => [false, true].map((compact) => ({ w, h, size, compact }))));
@@ -21,6 +22,7 @@ const MORE = [{ w: 1440, h: 900, size: "AUTO", compact: false, live: true }, { w
 
 async function one(b, c) {
   const ctx = await b.newContext({ viewport: { width: c.w, height: c.h } });
+  await keepFaces(ctx);
   await ctx.addInitScript(([pr, live, members]) => { try { localStorage.setItem("om_prefs", JSON.stringify(pr)); if (live) localStorage.setItem("om_mock_live", "1"); if (!members) localStorage.setItem("om_mock_members", "0"); } catch {} }, [{ size: c.size, compact: c.compact, v: 2 }, !!c.live, c.members !== false]);
   if (c.wide === "dejavu") await ctx.addInitScript(FACE, DEJAVU);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));

@@ -7617,59 +7617,120 @@ for (const s of W.steps) {
   // next deploy; [AL] holds
   // logic-tests' paths to every file this file does read). logic-tests runs both files.
 
-  console.log("\n[CI4] the browser checks' fresh contexts take the page's faces from Google once per suite, not once per context (CI-4, 8 Dec 2026: pull request #92's test-2)");
+  console.log("\n[CI4] the browser checks' fresh contexts take the page's faces from Google once per suite's process, not once per context (CI-4, 8 Dec 2026: pull request #92's test-2)");
   {
     // web/e2e/limit-chip.cjs's open() timed out at 30 s on page.goto(…, networkidle) on GitHub's runner while the suite
     // ran alone there; on the engineer's machine a page's own work took 1.3 to 7.4 s in every case measured, and a face
     // file held 31 s gave that very error. The only requests of those pages that leave the runner are Google's faces,
     // fetched again by every fresh context (72 style sheets and 494 face files while one run of limit-chip-5 opened its
     // 72 pages).
-    // web/e2e/faces.cjs answers the second and later fetches of a suite's process from the first; limit-chip.cjs (and
-    // limit-chip-2 to -5, which run it) gives every fresh context it opens to it before the context's first page.
+    // web/e2e/faces.cjs answers a request to Google's two font hosts from what the suite's process already received for
+    // the same key (a face file by its address; a style sheet by the browser's user agent and its address), and a
+    // request made while the first of its key is still open waits for that one; limit-chip.cjs (and limit-chip-2 to -5,
+    // which run it), limit-chip-6.cjs, index-room.cjs and phone-equities.cjs give it every fresh context they make,
+    // before the context's first page (round 2 of CI-4: a face asked by another device, and contexts opened at once,
+    // still left the process; the check of round 1).
     // Here the helper runs in a Node of its own (it is a file of the browser checks, not of this one's imports: [AB]),
-    // against stand-ins of a Playwright context, request, response and route.
+    // against stand-ins of a Playwright context, page, request, response and route.
     const helper = fileURLToPath(new URL("../web/e2e/faces.cjs", import.meta.url));
     let source = "";
     try { source = readText(helper, "utf8"); } catch { /* no helper: the checks below say so */ }
     const DRIVER = `
       const { keepFaces, HOSTS, stats } = require(process.argv[1]);
       const UA = { mac: "Mozilla/5.0 (X11; Linux x86_64) Chrome/153", phone: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari" };
-      const ctxOf = () => { const c = { on: {}, routes: [] }; return { c, ctx: { on(e, f) { (c.on[e] ??= []).push(f); }, async route(re, f) { c.routes.push([re, f]); } } }; };
-      const req = (url, ua) => ({ url: () => url, headers: () => ({ "user-agent": ua }) });
-      const ask = async (c, url, ua) => { const r = c.routes.find(([re]) => re.test(url)); if (!r) return "not routed"; let got = "none";
-        await r[1]({ request: () => req(url, ua), fulfill: async (o) => { got = { fulfilled: o }; }, fallback: async () => { got = "fallback"; } }); return got; };
-      const answer = async (c, url, ua, status, headers, body) => { for (const f of c.on.response ?? []) f({ request: () => req(url, ua), status: () => status, headers: () => headers, body: async () => body }); await new Promise((r) => setTimeout(r, 0)); };
+      const tick = () => new Promise((r) => setTimeout(r, 5));
+      const emitter = () => { const on = {}; return { on, add(e, f) { (on[e] = on[e] || []).push(f); }, emit(e, x) { const l = on[e] || []; if (e === "close") on[e] = []; for (const f of l.slice()) f(x); } }; };
+      const context = async () => { const ev = emitter(), routes = []; const ctx = { on: (e, f) => ev.add(e, f), once: (e, f) => ev.add(e, f), route: async (re, f) => { routes.push([re, f]); } };
+        await keepFaces(ctx); return { ctx, ev, routes, listens: Object.fromEntries(Object.entries(ev.on).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, v.length])) }; };
+      const page = () => { const ev = emitter(); return { ev, on: (e, f) => ev.add(e, f), once: (e, f) => ev.add(e, f) }; };
+      const req = (url, ua, pg) => ({ url: () => url, headers: () => (ua ? { "user-agent": ua } : {}), frame: () => ({ page: () => pg }) });
+      // a request through the context's route: how it ended ("went on": route.fallback; "answered": route.fulfill;
+      // "pending" while the handler waits; "left": the handler ended and did neither)
+      const ask = (c, q, throws) => { const r = c.routes.find(([re]) => re.test(q.url())); const got = { how: r ? "pending" : "not routed" }; if (!r) return got;
+        const route = { request: () => q,
+          fulfill: async (o) => { if (throws) throw new Error("Target page, context or browser has been closed"); got.how = "answered"; got.status = o.status; got.headers = o.headers; got.body = Buffer.from(o.body).toString(); },
+          fallback: async () => { got.how = "went on"; } };
+        got.done = Promise.resolve().then(() => r[1](route)).then(() => { if (got.how === "pending") got.how = "left"; }, (e) => { got.how = "threw: " + e.message; }); return got; };
+      const answer = (c, q, status, headers, body) => c.ev.emit("response", { request: () => q, status: () => status, headers: () => headers, body: typeof body === "function" ? body : async () => Buffer.from(body) });
+      const hows = (l) => l.map((g) => g.how).join(",");
+      const CSS = (n) => "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@" + n, WOFF = (n) => "https://fonts.gstatic.com/s/ibmplexmono/v19/" + n + ".woff2", PAGE = "http://localhost:5179/orrery-market-monitor/src/main.tsx";
       (async () => {
-        const CSS = "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400", WOFF = "https://fonts.gstatic.com/s/ibmplexmono/v19/a.woff2", PAGE = "http://localhost:5179/orrery-market-monitor/src/main.tsx";
-        const one = ctxOf(); await keepFaces(one.ctx);
-        const first = await ask(one.c, CSS, UA.mac), page = await ask(one.c, PAGE, UA.mac);
-        await answer(one.c, CSS, UA.mac, 200, { "content-type": "text/css; charset=utf-8", "content-encoding": "br", "Content-Length": "999", "access-control-allow-origin": "*" }, Buffer.from("@font-face{}"));
-        await answer(one.c, WOFF, UA.mac, 503, { "content-type": "text/html" }, Buffer.from("busy"));
-        const two = ctxOf(); await keepFaces(two.ctx);
-        const again = await ask(two.c, CSS, UA.mac), other = await ask(two.c, CSS, UA.phone), failed = await ask(two.c, WOFF, UA.mac);
-        console.log(JSON.stringify({ hosts: [CSS, WOFF, PAGE, "https://fonts.googleapis.com.evil.example/x", "http://fonts.gstatic.com/x"].map((u) => HOSTS.test(u)), routes: [one.c.routes.length, two.c.routes.length], listens: [(one.c.on.response ?? []).length],
-          first, page, again: again === "fallback" || typeof again === "string" ? again : { status: again.fulfilled.status, headers: again.fulfilled.headers, body: again.fulfilled.body.toString() }, other, failed, stats }));
-      })().catch((e) => { console.log(JSON.stringify({ error: String(e) })); });`;
+        const out = {};
+        const c1 = await context(), p1 = page(), c2 = await context(), p2 = page();
+        out.hosts = [CSS(1), WOFF("a"), PAGE, "https://fonts.googleapis.com.evil.example/x", "http://fonts.gstatic.com/x"].map((u) => HOSTS.test(u));
+        out.routes = [c1.routes.length, c2.routes.length]; out.listens = c1.listens;
+        out.page = ask(c1, req(PAGE, UA.mac, p1)).how;
+        // (1) a sheet by its browser, a face by its address
+        const s1 = req(CSS(400), UA.mac, p1), f1 = req(WOFF("a"), UA.mac, p1), first = [ask(c1, s1), ask(c1, f1)]; await tick(); out.first = hows(first);
+        answer(c1, s1, 200, { "content-type": "text/css; charset=utf-8", "content-encoding": "br", "Content-Length": "999", "access-control-allow-origin": "*" }, "@font-face{a}");
+        answer(c1, f1, 200, { "content-type": "font/woff2", "access-control-allow-origin": "*" }, "wOF2a"); await tick();
+        const same = ask(c2, req(CSS(400), UA.mac, p2)), other = ask(c2, req(CSS(400), UA.phone, p2)), face = ask(c2, req(WOFF("a"), UA.phone, p2)); await tick();
+        out.same = same.how === "answered" ? { status: same.status, headers: same.headers, body: same.body } : same.how; out.other = other.how; out.face = face.how === "answered" ? face.body : face.how;
+        const n1 = req(CSS(500), null, p1); const nu = [ask(c1, n1)]; await tick(); answer(c1, n1, 200, { "content-type": "text/css" }, "@font-face{n}"); await tick(); nu.push(ask(c2, req(CSS(500), null, p2))); await tick(); out.noUa = hows(nu);
+        // (2) requests of one key made while its first is open: one fetch, the rest wait and are answered from it
+        const cs = [c1, c2, await context(), await context()], ps = cs.map(() => page());
+        const w0 = { ...stats }, fq = cs.map((c, i) => req(WOFF("b"), i % 2 ? UA.phone : UA.mac, ps[i])), fw = fq.map((q, i) => ask(cs[i], q));
+        const sq = cs.map((c, i) => req(CSS(600), i === 3 ? UA.phone : UA.mac, ps[i])), sw = sq.map((q, i) => ask(cs[i], q)); await tick();
+        out.atOnceBefore = [hows(fw), hows(sw)];
+        answer(cs[0], fq[0], 200, { "content-type": "font/woff2" }, "wOF2b"); answer(cs[0], sq[0], 200, { "content-type": "text/css" }, "@font-face{b}"); await tick();
+        out.atOnceAfter = [hows(fw), hows(sw), fw.slice(1).map((g) => g.body).join(","), sw.slice(1, 3).map((g) => g.body).join(",")];
+        out.atOnceStats = Object.fromEntries(Object.keys(stats).map((k) => [k, stats[k] - w0[k]]));
+        // (3) a first fetch that ends without an answer to keep: each request that waited goes on by itself, and the next
+        // one is a first fetch again
+        out.failures = {};
+        for (const [name, end] of [["503", (c, q) => answer(c, q, 503, { "content-type": "text/html" }, "busy")], ["failed", (c, q) => c.ev.emit("requestfailed", q)],
+            ["body lost", (c, q) => answer(c, q, 200, { "content-type": "font/woff2" }, async () => { throw new Error("closed"); })],
+            ["its page closed", (c, q, pg) => pg.ev.emit("close")], ["its context closed", (c) => c.ev.emit("close")]]) {
+          const k0 = { ...stats }, own = await context(), op = page(), url = WOFF("x-" + name.replace(/ /g, "-")), oq = req(url, UA.mac, op);
+          const got = [ask(own, oq), ask(c1, req(url, UA.mac, p1)), ask(c2, req(url, UA.phone, p2))]; await tick(); const before = hows(got);
+          end(own, oq, op); await tick(); const after = hows(got);
+          const next = ask(c1, req(url, UA.mac, p1)); await tick();
+          out.failures[name] = { before, after, next: next.how, kept: stats.kept - k0.kept, dropped: stats.dropped - k0.dropped };
+        }
+        // (4) an answer that cannot be given: its request goes on, unless its context has closed
+        const t1 = ask(c2, req(WOFF("a"), UA.mac, p2), true), c5 = await context(); c5.ev.emit("close"); const t2 = ask(c5, req(WOFF("a"), UA.mac, page()), true); await tick();
+        out.thrown = [t1.how, t2.how];
+        out.stats = { ...stats };
+        console.log(JSON.stringify(out));
+      })().catch((e) => { console.log(JSON.stringify({ error: String(e && e.stack || e) })); });`;
     let out: Record<string, unknown> = { error: "the helper did not run" };
     if (source) {
       const r = spawnSync(process.execPath, ["-e", DRIVER, helper], { encoding: "utf8", timeout: 30e3 });
       try { out = JSON.parse((r.stdout || "").trim().split("\n").at(-1) ?? ""); } catch { out = { error: `no answer (status ${r.status}): ${(r.stderr || "").split("\n").slice(0, 3).join(" ")}` }; }
     }
+    const j = (x: unknown) => JSON.stringify(x);
     ck("web/e2e/faces.cjs is there and needs nothing but Node's own modules (it is loaded by suites, never by this file)", source !== "" && [...source.matchAll(/require\("([^"]+)"\)/g)].every((m) => builtinModules.includes(m[1].replace(/^node:/, ""))), source ? [...source.matchAll(/require\("([^"]+)"\)/g)].map((m) => m[1]) : "absent");
-    const ag = out.again as { status?: number; headers?: Record<string, string>; body?: string } | string | undefined;
-    ck(`keepFaces routes Google's two font hosts over https and nothing else (${JSON.stringify(out.hosts)}), and listens for their answers in each context it is given (${JSON.stringify(out.routes)} routes, ${JSON.stringify(out.listens)} listener)`,
-      JSON.stringify(out.hosts) === "[true,true,false,false,false]" && JSON.stringify(out.routes) === "[1,1]" && JSON.stringify(out.listens) === "[1]", out);
-    ck(`a face's first fetch in a process goes on as before (${JSON.stringify(out.first)}), and the page's own requests are not routed (${JSON.stringify(out.page)})`, out.first === "fallback" && out.page === "not routed", out);
-    ck(`a fresh context's second fetch of the same address by the same browser is answered from the first: status ${typeof ag === "object" ? ag.status : ag}, the same body, every header kept but the transfer's own (content-encoding, content-length) (${typeof ag === "object" ? Object.keys(ag.headers ?? {}).join(", ") : ""})`,
-      typeof ag === "object" && ag.status === 200 && ag.body === "@font-face{}" && JSON.stringify(ag.headers) === JSON.stringify({ "content-type": "text/css; charset=utf-8", "access-control-allow-origin": "*" }), out);
-    ck(`another browser (a phone's user agent: Google answers by it) fetches its own (${JSON.stringify(out.other)}), and an answer that was not 200 is never kept (${JSON.stringify(out.failed)}); ${JSON.stringify(out.stats)}`,
-      out.other === "fallback" && out.failed === "fallback" && JSON.stringify(out.stats) === JSON.stringify({ kept: 1, answered: 1, passed: 3 }), out);
-    // limit-chip.cjs (limit-chip-2 to -5 run it): every fresh context it opens is given to keepFaces before its first page
-    let lc = "";
-    try { lc = readText(new URL("../web/e2e/limit-chip.cjs", import.meta.url), "utf8"); } catch { /* the check says so */ }
-    const sites = [...lc.matchAll(/const ctx = await b\.newContext\([^\n]*\);\n([^\n]*)/g)].map((m) => ({ next: m[1].trim().slice(0, 60), kept: /^await keepFaces\(ctx\);/.test(m[1].trim()) }));
-    ck(`web/e2e/limit-chip.cjs requires ./faces.cjs and gives each of the ${sites.length} fresh contexts it makes to keepFaces on the next line, before its first page (${sites.filter((s) => s.kept).length} of ${sites.length}); no other newContext there`,
-      /const \{ keepFaces \} = require\("\.\/faces\.cjs"\);/.test(lc) && sites.length >= 2 && sites.every((s) => s.kept) && (lc.match(/newContext\(/g) ?? []).length === sites.length, sites);
+    ck(`keepFaces routes Google's two font hosts over https and nothing else (${j(out.hosts)}; one route in each context it is given: ${j(out.routes)}), and listens in each for the answers, the failed requests and the context's close (${j(out.listens)})`,
+      j(out.hosts) === "[true,true,false,false,false]" && j(out.routes) === "[1,1]" && j(out.listens) === j({ close: 1, requestfailed: 1, response: 1 }), out);
+    ck(`a key's first request in a process goes on as it would without keepFaces (${j(out.first)}); the page's own requests never reach keepFaces's handler (${j(out.page)}), though Playwright stops each of them in the browser, and keeps none in the browser's cache, once the context has a route (faces.cjs says so)`,
+      out.first === "went on,went on" && out.page === "not routed", out);
+    const sm = out.same as { status?: number; headers?: Record<string, string>; body?: string } | string | undefined;
+    ck(`a fresh context's request of a sheet the same browser fetched is answered from that answer: status ${typeof sm === "object" ? sm.status : sm}, the same body, every header kept but the transfer's own (content-encoding, content-length) (${typeof sm === "object" ? Object.keys(sm.headers ?? {}).join(", ") : ""})`,
+      typeof sm === "object" && sm.status === 200 && sm.body === "@font-face{a}" && j(sm.headers) === j({ "content-type": "text/css; charset=utf-8", "access-control-allow-origin": "*" }), out);
+    ck(`a face file is kept by its address alone: a phone's request of the face a computer's context fetched is answered from it (${j(out.face)})`, out.face === "wOF2a", out);
+    ck(`a style sheet is kept by its browser's user agent and its address: a phone's request of the computer's sheet goes on as its own first fetch (${j(out.other)}), and a sheet whose user agent is not known is never kept, each request going on (${j(out.noUa)})`,
+      out.other === "went on" && out.noUa === "went on,went on", out);
+    const ab = (out.atOnceBefore ?? []) as string[], aa = (out.atOnceAfter ?? []) as string[];
+    ck(`requests of one key made at once in four contexts make one fetch: a face asked by two computers and two phones ${j(ab[0])}, then ${j(aa[0])} with the first's body (${aa[2]}); a sheet asked by three computers and a phone ${j(ab[1])} (one fetch for each browser), then ${j(aa[1])}; ${j(out.atOnceStats)}`,
+      ab[0] === "went on,pending,pending,pending" && aa[0] === "went on,answered,answered,answered" && aa[2] === "wOF2b,wOF2b,wOF2b"
+      && ab[1] === "went on,pending,pending,went on" && aa[1] === "went on,answered,answered,went on" && aa[3] === "@font-face{b},@font-face{b}"
+      && j(out.atOnceStats) === j({ fetched: 3, waited: 5, answered: 5, kept: 2, dropped: 0, alone: 0, fulfilErrors: 0 }), out);
+    const fl = (out.failures ?? {}) as Record<string, { before: string; after: string; next: string; kept: number; dropped: number }>;
+    const FAIL = ["503", "failed", "body lost", "its page closed", "its context closed"];
+    ck(`a first fetch that ends with no answer to keep (${FAIL.join(", ")}) keeps nothing: each request that waited for it goes on by itself, none is answered, and the next request is a first fetch again (${FAIL.map((n) => `${n}: ${fl[n] ? `${fl[n].before} -> ${fl[n].after}, next ${fl[n].next}` : "?"}`).join("; ")})`,
+      FAIL.every((n) => fl[n] && fl[n].before === "went on,pending,pending" && fl[n].after === "went on,went on,went on" && fl[n].next === "went on" && fl[n].kept === 0 && fl[n].dropped === 1), out);
+    ck(`an answer that cannot be given (route.fulfill throws) lets its request go on (${j((out.thrown as string[] | undefined)?.[0])}), unless its context has closed (${j((out.thrown as string[] | undefined)?.[1])}); ${j(out.stats)}`,
+      j(out.thrown) === j(["went on", "left"]) && j(out.stats) === j({ fetched: 16, waited: 15, answered: 7, kept: 4, dropped: 5, alone: 12, fulfilErrors: 2 }), out);
+    // the four suites that open fresh contexts at once: each fresh context is given to keepFaces right after it is made,
+    // before its first page; none opens a page on the browser itself (a context keepFaces is not given)
+    const SUITES = ["limit-chip.cjs", "limit-chip-6.cjs", "index-room.cjs", "phone-equities.cjs"];
+    const seen = SUITES.map((f) => {
+      let s = ""; try { s = readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8"); } catch { /* the check says so */ }
+      const made = (s.match(/\b(?:b|browser)\.newContext\(/g) ?? []).length, given = (s.match(/\bctx = await (?:b|browser)\.newContext\([^;\n]*\);\s*await keepFaces\(ctx\);/g) ?? []).length;
+      return { f, made, given, req: /^const \{ keepFaces \} = require\("\.\/faces\.cjs"\);/m.test(s), pages: (s.match(/\b(?:b|browser)\.newPage\(/g) ?? []).length };
+    });
+    ck(`web/e2e/limit-chip.cjs (limit-chip-2 to -5 run it), limit-chip-6.cjs, index-room.cjs and phone-equities.cjs require ./faces.cjs and give every fresh context they make to keepFaces right after it is made (${seen.map((x) => `${x.f} ${x.given} of ${x.made}`).join(", ")}); none opens a page on the browser itself`,
+      seen.every((x) => x.req && x.made >= 1 && x.given === x.made && x.pages === 0), seen);
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
