@@ -90,6 +90,7 @@
 // L3-T, 30 Nov 2026): split so that each stays well inside them, as e2e/header-sizes.cjs is.
 // Run from web/:  node e2e/run.cjs limit-chip limit-chip-2 limit-chip-3 limit-chip-4   (the runner starts the server this needs)
 const { chromium, devices } = require("playwright");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const PART = ({ 2: 2, 3: 3, 4: 4, 5: 5 })[process.env.LIMIT_CHIP_PART] ?? 1;
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
@@ -108,6 +109,7 @@ const j = (x) => JSON.stringify(x);
 // lists takes too ([7f]: a long name at the limit)
 async function open(b, opts, { at = AT, on = true, prefs = null, hash = "#asset/7203.T", home = false, feed = false, names = null } = {}) {
   const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
+  await keepFaces(ctx);
   await ctx.addInitScript(([at, on, prefs, home, feed, names]) => {
     try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", home ? "preview" : "0"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); if (names) localStorage.setItem("om_mock_names", JSON.stringify(names)); } catch {}
     if (feed) { const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === "om_limit" && /\/src\/lib\/mock\.ts/.test(new Error().stack || "") ? "1" : get.call(this, k); }; }
@@ -680,6 +682,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
       }
       for (const [what, opts] of [["a computer", C1440], ["the phone layout", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }]]) {
         const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
+        await keepFaces(ctx);
         await ctx.addInitScript((at) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); localStorage.setItem("om_limit", "1"); localStorage.setItem("om_mock_watch", JSON.stringify(["7203.T", "NVDA", "1306.T", "6758.T"].map((symbol) => ({ symbol, name: null })))); } catch {} }, AT);
         const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
         await p.goto(MOCK + "#watch", { waitUntil: "networkidle" }); await p.waitForTimeout(700);

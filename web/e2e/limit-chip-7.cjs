@@ -36,6 +36,7 @@
 // It must pass as installed and GitHub's way (letters on whole px).
 // Run from web/:  node e2e/run.cjs limit-chip-7   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
 const AT = "2026-11-24T01:50:00Z";        // Tue 24 Nov 09:50 SGT, 10:50 JST: the print of 10:30 JST, at the limit since 10:12
@@ -53,6 +54,7 @@ const WARN = (word, px, when, noun) => `At LIMIT ${word} ${px} JPY (${when} SGT 
 // found by their place in the call's stack), as the server sends every account the same answers
 async function open(b, opts, { at = AT, on = true, feed = false, ls = {}, prefs = null, home = false } = {}) {
   const ctx = await b.newContext({ ...opts, deviceScaleFactor: 1 });
+  await keepFaces(ctx);
   await ctx.addInitScript(([at, on, feed, ls, prefs, home]) => {
     try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "preview"); localStorage.setItem("om_limit", on ? "1" : "0"); if (prefs) localStorage.setItem("om_prefs", JSON.stringify(prefs)); for (const [k, v] of Object.entries(ls)) localStorage.setItem(k, v); } catch {}
     if (feed) { const get = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === "om_limit" && /\/src\/lib\/mock(Pf)?\.ts/.test(new Error().stack || "") ? "1" : get.call(this, k); }; }
