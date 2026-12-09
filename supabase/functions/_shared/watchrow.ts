@@ -109,6 +109,27 @@ export function newestStats<T extends Pick<StatLike, "idx" | "symbol" | "name" |
   for (const [s, r] of by) { const n = named.get(s) as T; if (n !== r) by.set(s, { ...r, name: n.name, sector: n.sector }); }
   return by;
 }
+/** Lists in NAME_ORDER, a list not in it after them all and such lists by name: the order a name's lists are read out in. */
+export const byListOrder = (a: string, b: string): number => {
+  const rank = (idx: string) => { const i = NAME_ORDER.indexOf(idx); return i < 0 ? NAME_ORDER.length : i; };
+  return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
+};
+/** A name's rows in two lists as one (TIE-1, 9 Dec 2026): the row of the list that comes first in NAME_ORDER, which
+ *  gives it its name (and on the results calendar its sector, size and date, with Yahoo's conf./est. mark on it), as
+ *  WATCHLIST names it (newestStats), with its lists once each in NAME_ORDER: "NK225, TOPIX", "SP500, NDX". One entry a
+ *  name, at the place of that row among `rows` (so the calendar's answer keeps the order of its dates). Until 9 Dec
+ *  2026 the results calendar and the news alerts' companies took the first row the database returned, ordered by
+ *  symbol (the calendar: by date, then symbol), and its lists in that order. */
+export function oneRowPerName<T extends { idx: string; symbol: string }>(rows: readonly T[]): Array<{ row: T; idxs: string[] }> {
+  const by = new Map<string, { row: T; at: number; idxs: string[] }>();
+  rows.forEach((r, at) => {
+    const e = by.get(r.symbol);
+    if (!e) { by.set(r.symbol, { row: r, at, idxs: [r.idx] }); return; }
+    if (byListOrder(r.idx, e.row.idx) < 0) { e.row = r; e.at = at; }
+    if (!e.idxs.includes(r.idx)) e.idxs.push(r.idx);
+  });
+  return [...by.values()].sort((a, b) => a.at - b.at).map(({ row, idxs }) => ({ row, idxs: idxs.sort(byListOrder) }));
+}
 /** The watchlist's row for an index member (W-1, PM A's finding 1.3a, 24 Nov 2026; until then always its booked close).
  *  While its quote printed on a later session than its booked close it is at that quote, as EQUITIES reads the same row
  *  (intraday.ts freshQuote, one row at a time): the quote's time, its 1D against the quote's previous close, its

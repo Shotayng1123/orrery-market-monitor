@@ -24,7 +24,7 @@ import { CAUSE_SYSTEM, causeQuestion, readCause, type MoveCtx } from "../supabas
 import { ALERTS, COMPANY, FIRST, HELP, PHILOSOPHY, PHONE, TABS, TOUR, TOUR_ALT, TOUR_LINK, WELCOME_SUBJECT, welcomeMail } from "../supabase/functions/_shared/welcome.ts";
 import { FEED_LATE_MIN, OWN_SHORT_MIN, barDayEnd, barSettled, feedState, fxTrading, silence, stoppedBeforeClose, weekFirstPrint, type Print } from "../supabase/functions/_shared/feedhealth.ts";
 import { OWN_FRESH_MIN, RELAY_BEAT_MAX_S, RELAY_CRON, RELAY_JOBS, RELAY_LATE_MIN, RELAY_OK_RUN, RELAY_WAIT_MIN, beatFresh, cronDue, current, newerOnly, reading, relayAct, relayJobsDue, usable, type RelayView } from "../supabase/functions/_shared/relay.ts";
-import { CBOE_YIELDS, closeDay, isYieldQuote, isYieldRow, NAME_ORDER, newestStats, sourceName, watchRowFromQuote, watchRowFromStat, watchRowFromTable, watchRowWithLim, type QuoteLike } from "../supabase/functions/_shared/watchrow.ts";
+import { byListOrder, CBOE_YIELDS, closeDay, isYieldQuote, isYieldRow, NAME_ORDER, newestStats, oneRowPerName, sourceName, watchRowFromQuote, watchRowFromStat, watchRowFromTable, watchRowWithLim, type QuoteLike } from "../supabase/functions/_shared/watchrow.ts";
 import { alertFigWord, alertHeadline, sigmaNoteLine } from "../web/src/lib/alertline.ts";
 import { asOfCell, asOfLine, asOfOf, asOfTitle, rowAsOfTitle, rowSource, tileStamp } from "../web/src/lib/time.ts";
 import { finBack, finFit, finRest } from "../web/src/lib/finscroll.ts";
@@ -1133,7 +1133,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // and builds the row through watchRowWithLim, which is this mapping with `lim` from the same row ([AP]); since IDX-4a-1
     // (8 Dec 2026) the read leaves out TWSE's rows, which no screen shows until IDX-10 ([SP])
     ck("W-1: the route reads the quote's columns where the database has them (else the closes, as index_stats does), the newest row of each name, and builds a member's row with this mapping, dated by its list's exchange",
-      /selectCols<StatLike & LimitStat>\(\(cols\) => db\.from\("constituent_stats"\)\.select\(cols\)\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\), \[COLS \+ ",prev,volume,q_price,q_prev,q_time," \+ LIMIT_COLS\.join\(","\), COLS \+ ",q_price,q_prev,q_time", COLS\]\),\n/.test(api)
+      /selectCols<StatLike & LimitStat>\(\(cols\) => db\.from\("constituent_stats"\)\.select\(cols\)\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\)\.order\("idx"\), \[COLS \+ ",prev,volume,q_price,q_prev,q_time," \+ LIMIT_COLS\.join\(","\), COLS \+ ",q_price,q_prev,q_time", COLS\]\),\n/.test(api)
         && /const sBy = newestStats\(stats\);/.test(api) && /if \(s\) return watchRowWithLim\(s, CCY\[s\.idx\] \?\? null, \(iso\) => localDate\(LIST_TZ\[s\.idx\] \?\? "UTC", Date\.parse\(iso\) \/ 1000\), lc\);/.test(api)
         && /export function watchRowWithLim\([^\n]*?\) \{\n  const row = watchRowFromStat\(s, ccy, sessionDate\);\n  return withLim\(row, /.test(readText(new URL("../supabase/functions/_shared/watchrow.ts", import.meta.url), "utf8")));
   }
@@ -8066,11 +8066,20 @@ for (const s of W.steps) {
     // rule (rule "x3", state "unread" here: the world's Yahoo has no daily chart); the page of a name listed elsewhere
     // gives the old rule's whole answer, its count of days with it ("days": 0). Every other answer and request is as on
     // 28c66f4. L-6 (#94) changes no reader of the world: its one new read is the paper ticket's, by a Tokyo symbol.)
+    // TIE-1 (9 Dec 2026) changes the order clause of one request in each of five readers, and nothing else: the list last,
+    // so where a page of 1,000 ends between a name's two rows each still comes back once (loadUniverse's read of
+    // constituent_stats, order=symbol.asc to
+    // symbol.asc,idx.asc; the results calendar's, in "earnings", "earnings 1" and "earnings 60", earnings_at.asc,symbol.asc
+    // to earnings_at.asc,symbol.asc,idx.asc; WATCHLIST's, in "watch_list", symbol.asc to symbol.asc,idx.asc). Their pins
+    // below are this tree's, measured on 9 Dec 2026 (C/TIE1); with that one clause put back, each list hashes to main's
+    // pin as it was (loadUniverse b64c628f7d105795, earnings 7d5409d5bc44ebd2, earnings 1 5a73040cc2d33193, earnings 60
+    // f5a718b38725ff4f, watch_list da1383c7c1d22c38). The answers stay main's, byte for byte (MAIN_SHA unchanged): the
+    // world's twins are stored with the list first in NAME_ORDER first, as the calendar and the companies now take them.
     const MAIN_SHA = "d00d1e81a86d5b55b7e1f10425837d75c439d6ae81dc2d93b5df9ef169ca27dc";
     const MAIN_REQ: Record<string, [number, string]> = {
-      "import": [0, "e3b0c44298fc1c14"], "loadUniverse": [2, "b64c628f7d105795"], "search Electronics": [4, "05269100b0e8529f"], "search 2330": [3, "8bf5d4a1d92c2cb8"],
-      "search Toyota": [3, "89e9a4183631ba2a"], "earnings": [1, "7d5409d5bc44ebd2"], "earnings 1": [1, "5a73040cc2d33193"], "earnings 60": [1, "f5a718b38725ff4f"],
-      "watch_list": [7, "da1383c7c1d22c38"], "asset 2330.TW": [10, "0b970354cd08447b"], "asset 7203.T": [12, "beb3c29aad15ad02"], "asset AAPL": [10, "c100208882c508eb"],
+      "import": [0, "e3b0c44298fc1c14"], "loadUniverse": [2, "6636d1f22a471f7a"], "search Electronics": [4, "05269100b0e8529f"], "search 2330": [3, "8bf5d4a1d92c2cb8"],
+      "search Toyota": [3, "89e9a4183631ba2a"], "earnings": [1, "a5cebcdc85c4fe77"], "earnings 1": [1, "15bc32e066f15432"], "earnings 60": [1, "58c60226ddb0cd8d"],
+      "watch_list": [7, "c6499a2b9321199f"], "asset 2330.TW": [10, "0b970354cd08447b"], "asset 7203.T": [12, "beb3c29aad15ad02"], "asset AAPL": [10, "c100208882c508eb"],
       "asset ASML": [10, "84543a4d0b34fc34"], "asset 005930.KS": [9, "91fb06aaf8497c72"], "asset 0700.HK": [9, "79ccc9d8e809e36d"], "asset 600519.SS": [9, "d62539c3daafb185"],
       "stock 2330.TW": [14, "0109592100b45054"], "stock 7203.T": [21, "a402fec983b64537"], "stock AAPL": [17, "3639c8f0dbac17b3"], "stock ASML": [17, "21197932c8a1c1c8"],
       "stock 005930.KS": [16, "ea3a84ce7b6971c6"], "stock 0700.HK": [16, "fb7ff2083c3d946c"], "stock 600519.SS": [16, "128a4091884db151"], "scan": [12, "4a18f97ce7055840"],
@@ -9512,6 +9521,95 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const WANT = ["pf-verdicts-forms.cjs", "phone-portfolio.cjs", "portfolio-accounts.cjs", "portfolio.cjs"];
     ck(`every read of #pf-made after a wait for #pf-overview waits for its words first (3 s at most), or reads at set times (${reads.map((r) => `${r.at} ${r.waits != null ? `waits ${r.waits} ms` : r.timed ? "timed" : "reads at once"}`).join(", ")})`,
       WANT.every((f) => reads.some((r) => r.at.startsWith(`${f}:`))) && reads.every((r) => (r.waits != null && r.waits > 0 && r.waits <= 3000) || (r.waits == null && r.timed)), reads);
+  }
+
+  console.log("\n[TIE] TIE-1 (9 Dec 2026; PM A's rulings for IDX-4a-2, Q1): every read of the server and the jobs that pages a table (selectAll, selectCols, a loop of range()) orders it by a unique key, or reads only columns its order fixes, or is named here with what a tie can cost it and why that is not fixed here");
+  {
+    // A page is LIMIT and OFFSET on the read's order. Where that order is not unique, rows that tie can straddle a page
+    // boundary and come back one twice and the other not at all: Postgres's sort is not stable, and the first page's
+    // bounded sort and the next page's full one order a tie differently (sim/sql/tie-order.test.cjs shows it on PGlite).
+    // So each pager's order, with the columns its eq filters fix, must hold a key of its table (the first primary key the
+    // migrations give it), or the pager must read only columns its order and filters fix (then the rows that tie are the
+    // same in every column read, and a row read twice in place of its twin loses nothing). The one pager that is neither
+    // is named with its reason; a name that no longer matches a pager, or matches one that has become unique, fails too.
+    const migDir = new URL("../supabase/migrations/", import.meta.url), keys = new Map<string, string[]>();
+    for (const f of (listDir(migDir) as string[]).filter((x) => x.endsWith(".sql")).sort()) {
+      for (const m of (readText(new URL(f, migDir), "utf8") as string).matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_0-9]+)\s*\(([\s\S]*?)\n\);/g)) {
+        if (keys.has(m[1])) continue;
+        const pk = /primary key \(([^)]+)\)/.exec(m[2])?.[1].split(",").map((c) => c.trim()) ?? (/^\s*([a-z_0-9]+)\s[^\n]*\bprimary key\b/m.exec(m[2])?.slice(1, 2));
+        if (pk) keys.set(m[1], pk);
+      }
+    }
+    // an argument as written: from `start` to the comma or the closing parenthesis that ends it
+    const argAt = (src: string, start: number): string => {
+      let d = 0, q = "";
+      for (let i = start; i < src.length; i++) {
+        const c = src[i];
+        if (q) { if (c === "\\") i++; else if (c === q) q = ""; continue; }
+        if (c === '"' || c === "'" || c === "`") q = c;
+        else if ("([{".includes(c)) d++;
+        else if (")]}".includes(c)) { if (d === 0) return src.slice(start, i); d--; }
+        else if (c === "," && d === 0) return src.slice(start, i);
+      }
+      return "";
+    };
+    type Pager = { at: string; table: string; select: string; eq: string[]; order: string[]; unique: boolean; keyOnly: boolean };
+    const pagers: Pager[] = [];
+    const take = (file: string, text: string, index: number, chain: string) => {
+      const table = /\.from\("([a-z_0-9]+)"\)/.exec(chain)?.[1];
+      if (!table) return;   // selectCols' own selectAll pages the builder it is handed
+      const sel = /\.select\(("([^"]*)"|[A-Za-z_]\w*)/.exec(chain), select = sel ? sel[2] ?? `(${sel[1]})` : "*";
+      const eq = [...chain.matchAll(/\.eq\("(\w+)"/g)].map((m) => m[1]), order = [...chain.matchAll(/\.order\("(\w+)"/g)].map((m) => m[1]);
+      const pk = keys.get(table), fixed = new Set([...eq, ...order]);
+      pagers.push({ at: `${file}:${text.slice(0, index).split("\n").length}`, table, select, eq, order, unique: !!pk && pk.every((c) => fixed.has(c)), keyOnly: !!sel?.[2] && select.split(",").every((c) => fixed.has(c.trim())) });
+    };
+    const walkTs = (u: URL, rel: string): void => {
+      for (const f of (listDir(u, { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        if (f.name === "node_modules") continue;
+        const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u);
+        if (f.isDirectory()) { walkTs(at, `${rel}${f.name}/`); continue; }
+        if (!/\.ts$/.test(f.name)) continue;
+        const text = readText(at, "utf8") as string, file = `${rel}${f.name}`;
+        // a pager with its type argument or without one, its builder on the same line or the next; a range() read whose
+        // chain runs over more than one line (to its .range(, with no other .from( or ; between)
+        for (const m of text.matchAll(/\bselect(?:All|Cols)(?:<[^\n]*?>)?\(\s*\((?:cols)?\)\s*=>\s*/g)) take(file, text, m.index!, argAt(text, m.index! + m[0].length));
+        for (const m of text.matchAll(/\.from\("[a-z_0-9]+"\)(?:(?!\.from\()[^;])*?\.range\(/g)) take(file, text, m.index!, m[0]);
+      }
+    };
+    walkTs(new URL("../supabase/functions/", import.meta.url), "supabase/functions/"); walkTs(new URL("../jobs/", import.meta.url), "jobs/");
+    const named: Record<string, string> = {
+      // alerts.ts watchedStocks: the stocks on anyone's watchlist. The rows that tie are one symbol's, one per account
+      // that watches it, so a straddle can read one twice in place of another and still keep the symbol, the set it
+      // builds. Its name is the first name that is not null among those rows: read in one page it is found if any row
+      // has one, but a straddle that reads a row twice in place of the one row with a name loses it, and the alert of a
+      // stock in none of the lists then names it by its symbol (scanStockAlerts takes a listed stock's name from constituents).
+      // That needs more than 1,000 watchlist rows in all, and a fix (order by symbol and
+      // then account) changes requests that [SP] and the relay pin: not fixed here, a slice of its own (TIE-1's ledger)
+      "supabase/functions/_shared/alerts.ts watchlists symbol,name": "rows that tie share the symbol, the set it builds; its name, the first not null, can be lost across a page (more than 1,000 rows; not fixed: a slice of its own)",
+    };
+    const id = (p: Pager) => `${p.at.replace(/:\d+$/, "")} ${p.table} ${p.select}`;
+    const loose = pagers.filter((p) => !p.unique && !p.keyOnly), unnamed = loose.filter((p) => !named[id(p)]), stale = Object.keys(named).filter((k) => !loose.some((p) => id(p) === k));
+    const line = (p: Pager) => `${p.at} ${p.table} (${p.select}) by ${p.order.join(", ") || "no order"}${p.eq.length ? ` where ${p.eq.join(", ")} =` : ""}`;
+    ck(`${pagers.length} pagers in supabase/functions and jobs (41 wanted: a pager added or lost is counted here first): ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
+      pagers.length === 41 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
+    // the three readers of PM A's ruling, by name: the results calendar, the news alerts' companies, WATCHLIST
+    const reader = (file: string, sel: string) => pagers.find((p) => p.at.startsWith(file + ":") && p.table === "constituent_stats" && p.select === sel);
+    const three: Array<[string, Pager | undefined, string]> = [
+      ["the results calendar (api/index.ts earnings)", reader("supabase/functions/api/index.ts", "idx,symbol,name,sector,mcap,earnings_at,earnings_est"), "earnings_at,symbol,idx"],
+      ["the news alerts' companies (newsalerts.ts loadUniverse)", reader("supabase/functions/_shared/newsalerts.ts", "idx,symbol,name,mcap"), "symbol,idx"],
+      ["WATCHLIST (api/index.ts watchList)", pagers.find((p) => p.at.startsWith("supabase/functions/api/index.ts:") && p.table === "constituent_stats" && p.select === "(cols)" && !p.eq.length), "symbol,idx"],
+    ];
+    ck(`the readers of a name in two lists order by its list last: ${three.map(([k, p, want]) => `${k} by ${p ? p.order.join(", ") : "not found"} (${want.replace(/,/g, ", ")} wanted)`).join("; ")}`, three.every(([, p, want]) => p?.order.join() === want && p.unique), three.map(([k, p]) => [k, p ? line(p) : null]));
+    // oneRowPerName (watchrow.ts), which the results calendar and the news alerts' companies take a name in two lists by:
+    // the row of the list first in NAME_ORDER, at that row's own place among the rows read, so the calendar's answer
+    // stays in the order of its dates when that row is read after the other (a Tokyo name whose TOPIX row has the earlier
+    // date), with its lists once each in NAME_ORDER, a list not in it after them by name
+    const R = (symbol: string, idx: string, at: string) => ({ symbol, idx, at });
+    const one = oneRowPerName([R("T1.T", "TOPIX", "16 Dec"), R("B", "SP500", "16 Dec, later"), R("T1.T", "NK225", "17 Dec"), R("U", "NDX", "17 Dec"), R("U", "SP500", "17 Dec"), R("T1.T", "NK225", "17 Dec, again"), R("X", "ZZZ", "18 Dec"), R("X", "AAA", "18 Dec"), R("X", "NDX", "18 Dec")]);
+    const said1 = one.map(({ row, idxs }) => `${row.symbol} ${row.idx} at ${row.at} (${idxs.join(", ")})`);
+    ck(`a name in two lists is one row, its list first in NAME_ORDER, at that row's place: ${said1.join("; ")}`,
+      JSON.stringify(said1) === JSON.stringify(["B SP500 at 16 Dec, later (SP500)", "T1.T NK225 at 17 Dec (NK225, TOPIX)", "U SP500 at 17 Dec (SP500, NDX)", "X NDX at 18 Dec (NDX, AAA, ZZZ)"])
+        && ["SP500", "NK225", "NDX", "TOPIX"].every((x, i, a) => i === 0 || byListOrder(a[i - 1], x) < 0) && byListOrder("TWSE", "AAA") < 0 && byListOrder("AAA", "ZZZ") < 0, said1);
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
