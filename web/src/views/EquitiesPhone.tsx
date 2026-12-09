@@ -12,11 +12,11 @@ import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { DRIVERS, indexName, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, PERIOD, SIGMA_WINDOW, standInNote, TAB, VS_200D } from "../lib/labels";
+import { DRIVERS, indexName, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, SIGMA_WINDOW, standInNote, TAB, VS_200D } from "../lib/labels";
 import { PhoneStandIn } from "../components/StandIn";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
-import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
+import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
 import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
@@ -59,7 +59,7 @@ function Breadth({ s, hist }: { s: IndexStats; hist: BreadthRow[] }) {
         <thead><tr><th>{PERIOD}</th><th>Above 50D</th><th>Above 200D</th><th>Highs / lows</th></tr></thead>
         <tbody>{rows.map((c) => <tr key={c.label} title={c.then ? `session ${fmtDate(c.then.d)}` : undefined}><td>{c.label}</td><td>{c.then ? pc(c.then.above50, c.then.n) : "–"}</td><td>{c.then ? pc(c.then.above200, c.then.n) : "–"}</td><td>{c.then ? `${c.then.new_hi} / ${c.then.new_lo}` : "–"}</td></tr>)}</tbody>
       </table>
-      <p className="mp-note in" id="br-members">{PAST_MEMBERS(b.n, false)}</p>
+      <p className="mp-note in" id="br-members">{pastMembers(b.n, false, s.idx)}</p>
     </>
   );
 }

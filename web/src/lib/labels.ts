@@ -109,8 +109,21 @@ export function weightTip(idx: string): string | undefined {
   if (idx === "NK225") return "Nikkei's published weights, Nikkei 225 weights file";
   return undefined;
 }
+/** What a list's rows are called in the breadth and cap words, and what a company leaves (I4b-W1): "members" and "the
+ *  index", as live; TWSE's list, which stands in for TAIEX's members, "companies" and "the list", never "members" or "the
+ *  index" beside TAIEX (D-R6 outside the count; C/idx-workorder.md §0.1: TAIEX's members are not said to be these). */
+const rowsOf = (idx: string): { rows: string; left: string } => (idx === "TWSE" ? { rows: "companies", left: "the list" } : { rows: "members", left: "the index" });
 /** "Mkt cap %"'s tooltip: `t` the time of the quotes the caps come from. */
-export const mcapShareTip = (t: string | null): string => `Each sector's share of the members' market caps from Yahoo Finance's quotes${t ? ` of ${t}` : ""}`;
+export const mcapShareTip = (t: string | null, idx = ""): string => `Each sector's share of the ${idx === "TWSE" ? "companies'" : "members'"} market caps from Yahoo Finance's quotes${t ? ` of ${t}` : ""}`;
+/** What the start-of-window figures and the three-year chart count. The server's breadth_history is recomputed each day
+ *  for every past date over the list as of that day's run, so the past is today's rows: a company that has left the list
+ *  is missing (and, on an index's own list, one that joined later counts from before it joined). Said where they show. */
+export const pastMembers = (n: number, chart: boolean, idx = ""): string => { const w = rowsOf(idx); return `${chart ? "Window start and the three-year chart" : "Start of each window"}: today's ${n} ${w.rows} on each past day; a company that has left ${w.left} is not in ${chart ? "them" : "it"}.`; };
+/** The three-year breadth chart's caption on a computer, and its tooltip. */
+export const breadthCaption = (n: number, idx = ""): string => `Breadth over three years, daily · today's ${n} ${rowsOf(idx).rows}`;
+export const breadthTip = (idx = ""): string => (idx === "TWSE" ? "Each day counted over TWSE's listed companies as of today: a company that has left the list is not in the line" : "Each day counted over the index's members as of today: a company that has left the index is not in the line, and one that joined later counts from before it joined");
+/** The tooltips of the breadth table's "Above 50D, window start" and "Above 200D, window start". */
+export const aboveStartTip = (n: number, days: 50 | 200, idx = ""): string => `Share of today's ${n} ${rowsOf(idx).rows} above their ${days}-day average at the start of the window${days === 50 ? " (1D = latest session)" : ""}`;
 /** SCREENER's "Mkt cap" head (W-12, the designer's ruling of 1 Dec 2026): which currency Yahoo's cap is in has not been
  *  established, so the column has no unit, and the unit SCREENER's line gives turnover and net flow is not its. */
 export const MKT_CAP_TIP = "Yahoo Finance's market cap. Its currency is not known here, so this column shows no unit.";

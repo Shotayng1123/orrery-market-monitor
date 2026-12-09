@@ -13,7 +13,9 @@
 //   Each line names, page by page, the form drawn (long, short, line, or – left out) and the room measured in px.
 //   - The switch: everyone else's ^TWII opens #asset/%5ETWII and the INDEX picker offers main's pages; nothing of TWSE's
 //     list reaches a screen. The preview account (here the local copy's om_idx = "1") gets #equities/taiex: ^TWII and
-//     its drivers, every panel, the words with and without `members`, the count naming the list, KEY DATA.
+//     its drivers, every panel, the words with and without `members`, the count naming the list, KEY DATA; and (since
+//     I4b-W1) beside TAIEX "members" only in the designer's three phrases and TWSE's list never "the index", in the
+//     words drawn, the forms not drawn, tooltips and labels, on a computer (FULL and COMPACT) and a phone.
 // Run from web/:  node e2e/run.cjs standin-words   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { MAIN_LABELS, HOME, DEJAVU, FACE, spaced, state, show, judge } = require("./ixroom.cjs");
@@ -35,6 +37,18 @@ const noteOk = (id, t, members = true) => (id === "taiex" ? (members ? TAIEX_NOT
 const longOk = (id, t, members = true) => !!t && t.startsWith("On this page ") && noteOk(id, t.slice(13).replace(/^[a-z]/, (c) => c.toUpperCase()), members);
 // the words §0.1 forbids on any screen: a licence, "personal use" on TWSE's line, an eligibility rule, "members" for TWSE's
 const FORBID = /OGDL|Open Government Data|政府資料開放|licen[cs]|eligib|TWSE (constituents|names)|of [\d,]+ TWSE listed companies members|\d+ of \d+ members priced/i;
+// beside TAIEX, "members" only in the designer's three phrases (§2.3, §2.4: the sentence's "TAIEX's members, whose count
+// is not read here", the members line "members: TWSE Open Data…", the phone's "for the index's members ›"), and TWSE's list
+// never "the index" (I4b-W1: D-R6 outside the count, §0.1): in the words drawn, the forms not drawn, tooltips and labels
+const MEMBERS_OK = /TAIEX's members, whose count is not read here|\bmembers: TWSE Open Data\b|for the index's members ›/g;
+const listWordsBad = (ws) => [...new Set(ws.flatMap((t) => { const s = t.replace(MEMBERS_OK, "‹ok›"), out = []; for (const m of s.matchAll(/\bmembers?\b|\b(left|over|joined) the index\b/gi)) out.push(s.slice(Math.max(0, m.index - 60), m.index + 30).replace(/\s+/g, " ").trim()); return out; }))];
+// every word of the page: the text drawn, each text node (a form not drawn too) and every tooltip, label and alt text
+const allWords = (p) => p.evaluate(() => {
+  const out = [document.body.innerText], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.parentElement && /^(SCRIPT|STYLE|NOSCRIPT)$/.test(n.parentElement.tagName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT) });
+  for (let n = w.nextNode(); n; n = w.nextNode()) out.push(n.nodeValue);
+  for (const e of document.querySelectorAll("[title],[aria-label],[placeholder],[alt]")) for (const a of ["title", "aria-label", "placeholder", "alt"]) { const v = e.getAttribute(a); if (v) out.push(v); }
+  return out;
+});
 // nothing of TWSE's list with the switch off
 const TWSE_LIST = /TWSE Open Data|TWSE listed companies|TWSE's list|Formosa Stand-in|TAIEX's members/;
 // TAIEX's drivers as a phone's rows name them (lib/short.ts): ^SOX, TWD=X, NQ=F and ^KS11
@@ -187,8 +201,8 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
     ck(`a page whose members are its own draws no STAND-IN words or badge (${plain.map(([id, n]) => `${id} ${n}`).join(", ")})`, plain.every(([, n]) => n === 0) && errs.length === 0, { plain, errs }); await ctx.close();
     const x = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: "AUTO", compact: false, v: 2 }, members: false });
     await x.p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await ready(x.p, false); await setIdx(x.p, true); await show(x.p, "taiex", false);
-    const s0 = await x.p.evaluate(stripIn), cnt0 = await x.p.evaluate(() => { const c = document.querySelector(".ix-cnt"); return c && c.getClientRects().length ? c.textContent : null; }), ml0 = await x.p.locator("#eq-members-src").innerText().catch(() => null);
-    ck(`TAIEX's page with a server from before IDX-1a-1 (no \`members\`): the sentence "${s0.longText}" (${formOf(s0)}), no count (${cnt0}), the members line "${ml0}"`, stripBad("taiex", s0, { must: true, members: false }).length === 0 && cnt0 === null && ml0 === "members: TWSE Open Data, listed companies" && x.errs.length === 0, { bad: stripBad("taiex", s0, { members: false }), cnt0, ml0, errs: x.errs }); await x.ctx.close();
+    const s0 = await x.p.evaluate(stripIn), cnt0 = await x.p.evaluate(() => { const c = document.querySelector(".ix-cnt"); return c && c.getClientRects().length ? c.textContent : null; }), ml0 = await x.p.locator("#eq-members-src").innerText().catch(() => null), lw0 = listWordsBad(await allWords(x.p));
+    ck(`TAIEX's page with a server from before IDX-1a-1 (no \`members\`): the sentence "${s0.longText}" (${formOf(s0)}), no count (${cnt0}), the members line "${ml0}"; "members" only in the designer's phrases and no "the index" for TWSE's list (${lw0.join("; ") || "none"})`, stripBad("taiex", s0, { must: true, members: false }).length === 0 && cnt0 === null && ml0 === "members: TWSE Open Data, listed companies" && lw0.length === 0 && x.errs.length === 0, { bad: stripBad("taiex", s0, { members: false }), cnt0, ml0, lw0, errs: x.errs }); await x.ctx.close();
   }
 
   // ---------- a phone: the head's second line ----------
@@ -298,7 +312,8 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
         return { title: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? null, head01: head("eq-index"), drivers, panels, kd: kd?.getAttribute("href") ?? null, kdText: T(kd), count: T(document.querySelector(".ix-cnt:not(.ix-no)")), countTip: document.querySelector(".ix-cnt")?.getAttribute("title") ?? null,
           members: T(document.querySelector("#eq-members-src")), flow: head("eq-flow"), screener: head("eq-screener"), badge: [...document.querySelectorAll("#grid .panel .badge.proxy")].find((x) => x.textContent === "STAND-IN")?.getAttribute("title") ?? null };
       }, phone);
-      const txt = await bodyText(p), bad = FORBID.exec(txt);
+      const txt = await bodyText(p), bad = FORBID.exec(txt), lw = listWordsBad(await allWords(p));
+      ck(`${where}: TAIEX's page says "members" only in the designer's three phrases and never calls TWSE's list "the index", in the words drawn, the forms not drawn, tooltips and labels (${lw.join("; ") || "none"})`, lw.length === 0, lw);
       if (phone) {
         const s = await p.evaluate(phoneIn);
         ck(`${where}: #equities/taiex is TAIEX's page (${v.secs.join(" · ")}); drivers ${v.drivers.join(", ")}; "${v.kdText}" → ${v.kd}; SCREENER "${v.note}" and its head "${v.members}"; STAND-IN ${s.shown ? "line" : "badge"} "${v.badge}"; no licence, eligibility or "members" words (${bad ? bad[0] : "none"})`,

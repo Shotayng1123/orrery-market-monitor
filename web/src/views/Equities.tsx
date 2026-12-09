@@ -18,7 +18,7 @@ import { useApi } from "../lib/useApi";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
-import { DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, PERIOD, sectorsTip, standInLong, standInNote, standInShort, VS_200D, VS_50D, weightTip } from "../lib/labels";
+import { aboveStartTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, standInLong, standInNote, standInShort, VS_200D, VS_50D, weightTip } from "../lib/labels";
 import { StripStandIn } from "../components/StandIn";
 import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
@@ -119,20 +119,16 @@ function BreadthTable({ s, hist }: { s: IndexStats; hist: BreadthRow[] }) {
           <tr><td className="l">Names down</td>{cols.map((c) => <td key={c.label} className="num dn">{pc(c.down, c.n)}</td>)}</tr>
           <tr><td className="l">Median move</td>{cols.map((c) => <td key={c.label} className={`num ${signCls(c.median, 1)}`}>{fmtPct(c.median, 1)}</td>)}</tr>
           <tr><td className="l">Average move</td>{cols.map((c) => <td key={c.label} className={`num ${signCls(c.mean, 1)}`}>{fmtPct(c.mean, 1)}</td>)}</tr>
-          <tr className="sep"><td className="l" title={`Share of today's ${b.n} members above their 50-day average at the start of the window (1D = latest session)`}>Above 50D, window start</td>{cols.map((c) => <td key={c.label} className="num">{c.then ? pc(c.then.above50, c.then.n) : "–"}</td>)}</tr>
-          <tr><td className="l" title={`Share of today's ${b.n} members above their 200-day average at the start of the window`}>Above 200D, window start</td>{cols.map((c) => <td key={c.label} className="num">{c.then ? pc(c.then.above200, c.then.n) : "–"}</td>)}</tr>
+          <tr className="sep"><td className="l" title={aboveStartTip(b.n, 50, s.idx)}>Above 50D, window start</td>{cols.map((c) => <td key={c.label} className="num">{c.then ? pc(c.then.above50, c.then.n) : "–"}</td>)}</tr>
+          <tr><td className="l" title={aboveStartTip(b.n, 200, s.idx)}>Above 200D, window start</td>{cols.map((c) => <td key={c.label} className="num">{c.then ? pc(c.then.above200, c.then.n) : "–"}</td>)}</tr>
           <tr><td className="l">52W highs / lows, window start</td>{cols.map((c) => <td key={c.label} className="num mut">{c.then ? `${c.then.new_hi} / ${c.then.new_lo}` : "–"}</td>)}</tr>
           <tr><td className="l mut">Session</td>{cols.map((c) => <td key={c.label} className="num mut" style={{ fontSize: 9.5 }}>{fmtDate(c.then?.d)}</td>)}</tr>
         </tbody>
       </table>
-      <div className="brnote mut" id="br-members">{PAST_MEMBERS(b.n, true)}</div>
+      <div className="brnote mut" id="br-members">{pastMembers(b.n, true, s.idx)}</div>
     </>
   );
 }
-/** What the start-of-window figures and the three-year chart count. The server's breadth_history is recomputed each
- *  day for every past date over the index's members as of that day's run, so the past is today's members: a company
- *  that has left the index is missing, and one that joined later counts from before it joined. Said where they show. */
-export const PAST_MEMBERS = (n: number, chart: boolean) => `${chart ? "Window start and the three-year chart" : "Start of each window"}: today's ${n} members on each past day; a company that has left the index is not in ${chart ? "them" : "it"}.`;
 
 // ---- flow by sector: turnover against the three-month pattern, plus the day's net money flow ----
 function SectorFlow({ s, onSector }: { s: IndexStats; onSector: (sector: string) => void }) {
@@ -175,7 +171,7 @@ function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) =>
   // each weight column says what it is (F-1, the designer's §2.2): Nikkei's published weights, or each sector's share of
   // the caps in Nasdaq's list (its head keeps "Wt %" while the owner's Q2 is open), and Yahoo's caps; the weights with no
   // date, as live: the list's date is not theirs (B-1 of the check of IDX-1a-2)
-  const wTip = weightTip(s.idx), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null);
+  const wTip = weightTip(s.idx), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx);
   return (
     <table className="secT">
       <thead><tr><th className="l">Sector</th><th>N</th>{hasW && <th title={wTip}>Wt %</th>}{hasM && <th title={mTip}>{MKT_CAP} %</th>}<th>1D</th><th>1W</th><th>1M</th><th>3M</th><th>12M</th><th title="Share of the sector's names above their 200-day average">&gt;200D</th></tr></thead>
@@ -443,7 +439,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
-        {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title="Each day counted over the index's members as of today: a company that has left the index is not in the line, and one that joined later counts from before it joined">Breadth over three years, daily · today's {s.breadth?.n ?? s.rows.length} members</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}
+        {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title={breadthTip(s.idx)}>{breadthCaption(s.breadth?.n ?? s.rows.length, s.idx)}</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}
       </Panel>
       <Panel no="07" title="SHORT INTEREST" span={12} k="eq-short" auxShort={jp ? <SrcParts parts={["JPX", <PersonalUse key="pu" />]} /> : s?.shorts ? <SrcParts parts={["FINRA", fmtDate(s.shorts.d)]} /> : undefined} aux={jp ? <span id="eq-short-src">JPX short-selling ratio (空売り集計) · short-position reports (空売り残高報告) · margin balances (信用取引現在高) · <PersonalUse /></span> : s?.shorts ? <>FINRA consolidated short-sale volume · {fmtDate(s.shorts.d)}</> : ""}>
         {jp ? <JpShortPanel idx={ix.stats} /> : s?.shorts ? (
