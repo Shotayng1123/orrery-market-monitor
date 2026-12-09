@@ -9514,6 +9514,80 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       WANT.every((f) => reads.some((r) => r.at.startsWith(`${f}:`))) && reads.every((r) => (r.waits != null && r.waits > 0 && r.waits <= 3000) || (r.waits == null && r.timed)), reads);
   }
 
+  console.log("\n[TIE] TIE-1 (9 Dec 2026; PM A's rulings for IDX-4a-2, Q1): every read of the server and the jobs that pages a table (selectAll, selectCols, a loop of range()) orders it by a unique key, or reads only columns its order fixes, or is named here with the reason a tie cannot cost it a row");
+  {
+    // A page is LIMIT and OFFSET on the read's order. Where that order is not unique, rows that tie can straddle a page
+    // boundary and come back one twice and the other not at all: Postgres's sort is not stable, and the first page's
+    // bounded sort and the next page's full one order a tie differently (sim/sql/tie-order.test.cjs shows it on PGlite).
+    // So each pager's order, with the columns its eq filters fix, must hold a key of its table (the first primary key the
+    // migrations give it), or the pager must read only columns its order and filters fix (then the rows that tie are the
+    // same in every column read, and a row read twice in place of its twin loses nothing). The one pager that is neither
+    // is named with its reason; a name that no longer matches a pager, or matches one that has become unique, fails too.
+    const migDir = new URL("../supabase/migrations/", import.meta.url), keys = new Map<string, string[]>();
+    for (const f of (listDir(migDir) as string[]).filter((x) => x.endsWith(".sql")).sort()) {
+      for (const m of (readText(new URL(f, migDir), "utf8") as string).matchAll(/create table (?:if not exists )?(?:public\.)?([a-z_0-9]+)\s*\(([\s\S]*?)\n\);/g)) {
+        if (keys.has(m[1])) continue;
+        const pk = /primary key \(([^)]+)\)/.exec(m[2])?.[1].split(",").map((c) => c.trim()) ?? (/^\s*([a-z_0-9]+)\s[^\n]*\bprimary key\b/m.exec(m[2])?.slice(1, 2));
+        if (pk) keys.set(m[1], pk);
+      }
+    }
+    // an argument as written: from `start` to the comma or the closing parenthesis that ends it
+    const argAt = (src: string, start: number): string => {
+      let d = 0, q = "";
+      for (let i = start; i < src.length; i++) {
+        const c = src[i];
+        if (q) { if (c === "\\") i++; else if (c === q) q = ""; continue; }
+        if (c === '"' || c === "'" || c === "`") q = c;
+        else if ("([{".includes(c)) d++;
+        else if (")]}".includes(c)) { if (d === 0) return src.slice(start, i); d--; }
+        else if (c === "," && d === 0) return src.slice(start, i);
+      }
+      return "";
+    };
+    type Pager = { at: string; table: string; select: string; eq: string[]; order: string[]; unique: boolean; keyOnly: boolean };
+    const pagers: Pager[] = [];
+    const take = (file: string, text: string, index: number, chain: string) => {
+      const table = /\.from\("([a-z_0-9]+)"\)/.exec(chain)?.[1];
+      if (!table) return;   // selectCols' own selectAll pages the builder it is handed
+      const sel = /\.select\(("([^"]*)"|[A-Za-z_]\w*)/.exec(chain), select = sel ? sel[2] ?? `(${sel[1]})` : "*";
+      const eq = [...chain.matchAll(/\.eq\("(\w+)"/g)].map((m) => m[1]), order = [...chain.matchAll(/\.order\("(\w+)"/g)].map((m) => m[1]);
+      const pk = keys.get(table), fixed = new Set([...eq, ...order]);
+      pagers.push({ at: `${file}:${text.slice(0, index).split("\n").length}`, table, select, eq, order, unique: !!pk && pk.every((c) => fixed.has(c)), keyOnly: !!sel?.[2] && select.split(",").every((c) => fixed.has(c.trim())) });
+    };
+    const walkTs = (u: URL, rel: string): void => {
+      for (const f of (listDir(u, { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        if (f.name === "node_modules") continue;
+        const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u);
+        if (f.isDirectory()) { walkTs(at, `${rel}${f.name}/`); continue; }
+        if (!/\.ts$/.test(f.name)) continue;
+        const text = readText(at, "utf8") as string, file = `${rel}${f.name}`;
+        for (const m of text.matchAll(/\bselect(?:All|Cols)<[^\n]*?>\(\s*\((?:cols)?\)\s*=>\s*/g)) take(file, text, m.index!, argAt(text, m.index! + m[0].length));
+        for (const m of text.matchAll(/\.from\("[a-z_0-9]+"\)[^\n]*?\.range\(/g)) take(file, text, m.index!, m[0]);
+      }
+    };
+    walkTs(new URL("../supabase/functions/", import.meta.url), "supabase/functions/"); walkTs(new URL("../jobs/", import.meta.url), "jobs/");
+    const named: Record<string, string> = {
+      // alerts.ts watchedStocks: the stocks on anyone's watchlist. The rows that tie are one symbol's, one per account
+      // that watches it, so a straddle can read one twice in place of another and still keep the symbol, which is all
+      // the scan needs; the name it gives the stock is the first one met, which is any of them within one page too
+      // (not a fault of the pages, and to fix it would rename a watched stock's alert on screen: a slice of its own)
+      "supabase/functions/_shared/alerts.ts watchlists symbol,name": "rows that tie share the symbol, the set it builds; the name is the first met, as within one page",
+    };
+    const id = (p: Pager) => `${p.at.replace(/:\d+$/, "")} ${p.table} ${p.select}`;
+    const loose = pagers.filter((p) => !p.unique && !p.keyOnly), unnamed = loose.filter((p) => !named[id(p)]), stale = Object.keys(named).filter((k) => !loose.some((p) => id(p) === k));
+    const line = (p: Pager) => `${p.at} ${p.table} (${p.select}) by ${p.order.join(", ") || "no order"}${p.eq.length ? ` where ${p.eq.join(", ")} =` : ""}`;
+    ck(`${pagers.length} pagers in supabase/functions and jobs: ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
+      pagers.length >= 40 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
+    // the three readers of PM A's ruling, by name: the results calendar, the news alerts' companies, WATCHLIST
+    const reader = (file: string, sel: string) => pagers.find((p) => p.at.startsWith(file + ":") && p.table === "constituent_stats" && p.select === sel);
+    const three: Array<[string, Pager | undefined, string]> = [
+      ["the results calendar (api/index.ts earnings)", reader("supabase/functions/api/index.ts", "idx,symbol,name,sector,mcap,earnings_at,earnings_est"), "earnings_at,symbol,idx"],
+      ["the news alerts' companies (newsalerts.ts loadUniverse)", reader("supabase/functions/_shared/newsalerts.ts", "idx,symbol,name,mcap"), "symbol,idx"],
+      ["WATCHLIST (api/index.ts watchList)", pagers.find((p) => p.at.startsWith("supabase/functions/api/index.ts:") && p.table === "constituent_stats" && p.select === "(cols)" && !p.eq.length), "symbol,idx"],
+    ];
+    ck(`the readers of a name in two lists order by its list last: ${three.map(([k, p, want]) => `${k} by ${p ? p.order.join(", ") : "not found"} (${want.replace(/,/g, ", ")} wanted)`).join("; ")}`, three.every(([, p, want]) => p?.order.join() === want && p.unique), three.map(([k, p]) => [k, p ? line(p) : null]));
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {
