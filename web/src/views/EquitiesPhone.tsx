@@ -12,7 +12,7 @@ import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { DRIVERS, indexName, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
+import { DRIVERS, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
 import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
@@ -176,8 +176,10 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   // the movers were still the day before's)
   // the sticky head keeps the list's id ("SP500 names") while the owner's Q1 is open (the designer's ruling of 1 Dec
   // 2026: names there make the head one line taller on some pages); every other head, line and tooltip names the list
-  // (TWSE's list, which no page of live draws, by its name: "TWSE listed companies", never "names" beside TAIEX)
-  const listWords = s ? (s.idx === "TWSE" ? indexName(s.idx) : `${s.idx} names`) : "";
+  // TWSE's list (TAIEX's page, behind its switch) keeps its id there too, "TWSE", with no "names" after it (C/idx-workorder.md
+  // §3.5, A-10): its name, "TWSE listed companies", drew TAIEX's head one line taller than any page of live's at most
+  // phone widths (the layout check of 9 Dec 2026, I4b4-L1)
+  const listWords = s ? (s.idx === "TWSE" ? s.idx : `${s.idx} names`) : "";
   const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{listWords} · 1D at {fmtStamp(s.live.asOf)}</> : `${listWords} · closes of ${fmtDate(s.asOf)}`) : "";
   return (
     <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}

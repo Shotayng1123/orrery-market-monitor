@@ -6903,6 +6903,17 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
     ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
       wordsLeft.length === 0 && compDir.length === 0 && siCss.length === 0 && wordsUsed.length === 0 && phSub && eqBadge && eqUses >= 6 && holdLeft.length === 0 && /<div className="c12">\{toggle\}<PeriodBar [^>]*\/>\{s && <PricedCount [^>]*\/>\}<\/div>/.test(eqCode), { wordsLeft, compDir, siCss, wordsUsed, phSub, eqBadge, eqUses, holdLeft });
+    // I4b4-L1 (the layout re-check of 9 Dec 2026): TAIEX's line under EQUITIES' title on a phone keeps the list's id, as
+    // every page's does there while the owner's Q1 is open (the designer's ruling of 1 Dec 2026), with no "names" after it
+    // (C/idx-workorder.md §3.5, A-10): "TWSE · closes of ‹d›", "TWSE · 1D at ‹t›". Its name there ("TWSE listed
+    // companies") drew TAIEX's head a line taller than every page of live's at most phone widths; standin-words holds the
+    // height, this the words. Every other list's as live: "‹id› names"
+    const phNoCmt = phCode.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+    const listW = /const listWords = s \? \(s\.idx === "TWSE" \? s\.idx : `\$\{s\.idx\} names`\) : "";/.test(phNoCmt);
+    const ofUses = phNoCmt.includes("{listWords} · 1D at {fmtStamp(s.live.asOf)}") && phNoCmt.includes("`${listWords} · closes of ${fmtDate(s.asOf)}`") && (phNoCmt.match(/listWords/g) ?? []).length === 3;
+    const asTw = listW ? (["TWSE", "KOSPI200", "SP500"] as const).map((idx) => `${idx === "TWSE" ? idx : `${idx} names`} · closes of 9 Dec 2026`) : [];
+    ck(`I4b4-L1: TAIEX's line under EQUITIES' title on a phone keeps the list's id with no "names" after it, as every page's keeps its id there (${listW}; both forms built on it: ${ofUses}): ${asTw.map((x) => `"${x}"`).join(", ")}; never its name or "TWSE names" there (${/indexName\(s\.idx\)|TWSE listed companies|TWSE names/.test(phNoCmt) ? "found" : "none"})`,
+      listW && ofUses && !/indexName\(s\.idx\)|TWSE listed companies|TWSE names/.test(phNoCmt), { listW, ofUses });
     ck(`the count beside TAIEX names the list, never "members" (D-R6): "${w?.count}", its tooltip "${w?.tipTw}"; the other lists' as before ("${w?.countNk}", "${w?.tipNk}")`,
       !!w && w.count === "1,090 of 1,092 TWSE listed companies priced" && w.tipTw === "Companies with a price from Yahoo Finance, of the list's 1,092" && w.countNk === "224 of 225 Nikkei 225 members priced" && w.tipNk === "Members with a price from Yahoo Finance, of the list's 225" && !/members/i.test(`${w.count} ${w.tipTw}`), w);
     const tws = MEMBERS_SOURCE["TWSE" as keyof typeof MEMBERS_SOURCE] as { personal: boolean } | undefined;

@@ -11,7 +11,12 @@
 //     browser's tab and the Home Screen app's frame (and the classic layout, a computer's panels, at 390 and 320),
 //     closed and INTRADAY, some also in DejaVu Sans and with letters 0.5 px wider: no words, one badge after the as-of
 //     words under EQUITIES' title with the sentence as its tooltip, and the head as tall as with live's as-of line (the
-//     as-of words and that badge, built in its place as main's EquitiesPhone.tsx builds it).
+//     as-of words and that badge, built in its place as main's EquitiesPhone.tsx builds it). The strip holds live's
+//     picks, σ legend and count and no other words.
+//   - TAIEX's phone head (it has no page on main): no taller than the tallest of main's pages in the same layout and
+//     state, at the four widths above and at every whole px from 320 to 430 (main's seven as-of lines built in its
+//     place), in the tab and the frame, closed and INTRADAY, in the page's faces, DejaVu Sans and letters 0.5 px wider
+//     (the layout check of 9 Dec 2026, I4b4-L1: "TWSE listed companies" there drew it a line taller).
 //   Each line names, page by page, the badges and heights measured.
 //   - SHORT INTEREST: the reason where no per-name short data is read, and the figures where they are.
 //   - The switch: everyone else's ^TWII opens #asset/%5ETWII and the INDEX picker offers main's pages; nothing of TWSE's
@@ -63,7 +68,11 @@ function compIn() {
   const all = [...document.querySelectorAll("#grid .badge")].filter((b) => b.textContent === "STAND-IN"), inPanels = all.filter((b) => b.closest(".panel"));
   const base = { els, said, badges: inPanels.map((b) => b.getAttribute("title")), drawnBadges: inPanels.filter((b) => b.getClientRects().length > 0).length, outside: all.length - inPanels.length, ox };
   if (!strip) return { none: true, ...base };
-  return { ...base, stripText: strip.innerText.replace(/\s+/g, " ").trim(), strip: Math.round(strip.getBoundingClientRect().height * 10) / 10 };
+  // live's strip holds the picks (INDEX, PERIOD, the σ window), the σ legend and the count, and no other words: any
+  // other text in it, drawn or not, in any words (the layout re-check's F2 of 9 Dec 2026: a regex for STAND-IN alone
+  // would pass "Another list ›")
+  const rest = strip.cloneNode(true); rest.querySelectorAll(".pick, .legend, .ix-cnt").forEach((e) => e.remove());
+  return { ...base, stripText: strip.innerText.replace(/\s+/g, " ").trim(), stripExtra: rest.textContent.replace(/\s+/g, " ").trim(), strip: Math.round(strip.getBoundingClientRect().height * 10) / 10 };
 }
 // ---- in the page: a phone's sticky head, against live's form ----
 // Live's as-of line under EQUITIES' title (main's EquitiesPhone.tsx): INTRADAY's badge where the market is open, the
@@ -83,6 +92,9 @@ function phoneIn(note) {
   const kids = [...asof.childNodes], live = asof.querySelector(":scope > .badge.live"), words = kids.filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.nodeValue).join("");
   const b = document.createElement("span"); b.className = "badge proxy"; b.title = note; b.textContent = "STAND-IN";
   asof.replaceChildren(...(live ? [live.cloneNode(true)] : []), document.createTextNode(words), b);
+  // (with letters 0.5 px wider, `spaced` has widened every element of the page: the badge built here is widened the same
+  // way, as the page's own is, so that the two lines are drawn in the same letters)
+  if (document.querySelector("[data-sp]")) b.style.setProperty("letter-spacing", ((parseFloat(getComputedStyle(b).letterSpacing) || 0) + 0.5) + "px", "important");
   const main = H(), mainFirst = first(), mainText = T(asof);
   asof.replaceChildren(...kids);
   return { n: sb.length, drawnB: sb.filter((x) => x.getClientRects().length > 0).length, last: sb.length > 0 && asof.lastChild === sb[sb.length - 1], tip: sb[0]?.getAttribute("title") ?? null,
@@ -96,6 +108,7 @@ function compBad(id, s) {
   if (s.none) return [...bad, `no strip (${JSON.stringify(s).slice(0, 200)})`];
   // live's strip: nothing of STAND-IN on it
   if (/STAND-IN|stand in/i.test(s.stripText)) bad.push(`the strip says "${s.stripText}"`);
+  if (s.stripExtra) bad.push(`the strip holds words beside live's picks, legend and count: "${s.stripExtra.slice(0, 120)}"`);
   if (s.outside) bad.push(`${s.outside} STAND-IN badge(s) outside the panels' heads`);
   // live's badge in the panels' heads, its tooltip the page's sentence
   if (!s.drawnBadges || !s.badges.every((t) => t === NOTE[id])) bad.push(`panel badges: ${s.drawnBadges} drawn of ${s.badges.length}, tooltips ${JSON.stringify([...new Set(s.badges)])}`);
@@ -114,6 +127,30 @@ function phoneBad(id, s) {
   if (s.text !== s.mainText) bad.push(`as-of line "${s.text}", live's "${s.mainText}"`);
   if (s.ox > 0) bad.push(`${s.ox} px sideways`);
   return bad;
+}
+// ---- in the page: TAIEX's sticky head against the tallest of main's seven (I4b4-L1) ----
+// TAIEX has no page on main, so its head may be no taller than the tallest head main draws in the same layout and
+// state: main's as-of line of each of its seven pages (main's EquitiesPhone.tsx: INTRADAY's badge where the market is
+// open, "‹list id› names · ‹closes of d | 1D at t›", and STAND-IN's badge on its three stand-in pages) is built in the
+// as-of line's place, in the same task, with this page's own date (as drawn, and a long one), the head measured with
+// each, and the page's own nodes put back. TAIEX's own words are measured with the long date too. A form that wraps
+// on any phone is caught at every width the scan below passes through, in any face.
+const MAIN_FORMS = [["TOPIX", false], ["NK225", false], ["SP500", false], ["NDX", true], ["KOSPI200", true], ["HSI", false], ["SSE180", true]];
+async function taiexHeadIn(forms) {
+  // (two frames after the window's new width, as the page draws it, then the measures in one task)
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const r1 = (x) => Math.round(x * 10) / 10, head = document.querySelector(".mp-head"), asof = head?.querySelector(".mp-asof");
+  if (!head || !asof) return null;
+  const H = () => r1(head.getBoundingClientRect().height);
+  const kids = [...asof.childNodes], live = asof.querySelector(":scope > .badge.live"), sb = [...asof.querySelectorAll(":scope > .badge")].find((x) => x.textContent === "STAND-IN");
+  const words = kids.filter((n) => n.nodeType === Node.TEXT_NODE).map((n) => n.nodeValue).join(""), m = /^(.*) · (closes of .+|1D at .+)$/.exec(words);
+  if (!m || !sb) { return { words, bad: `no as-of words or no STAND-IN badge ("${words}")` }; }
+  const LONG = live ? "1D at 28 Nov 23:59 SGT" : "closes of 28 Nov 2026";
+  const put = (w, badge) => { asof.replaceChildren(...(live ? [live.cloneNode(true)] : []), document.createTextNode(w), ...(badge ? [sb.cloneNode(true)] : [])); return H(); };
+  const drawn = H(), own = put(`${m[1]} · ${LONG}`, true), mains = forms.map(([id, badge]) => [id, put(`${id} names · ${m[2]}`, badge), put(`${id} names · ${LONG}`, badge)]);
+  asof.replaceChildren(...kids);
+  const max = Math.max(...mains.map((x) => x[1])), maxLong = Math.max(...mains.map((x) => x[2]));
+  return { words, drawn, own, max, maxLong, top: mains.filter((x) => x[1] === max).map((x) => x[0]).join("/"), back: H() };
 }
 const compLine = (rows) => rows.map(([id, s]) => `${id} ${s.none ? "?" : `${s.els || s.said.length ? "WORDS" : "–"}(strip ${s.strip} px, ${s.drawnBadges} badge${s.drawnBadges === 1 ? "" : "s"} drawn)`}`).join(" ");
 const phoneLine = (rows) => rows.map(([id, s]) => `${id} ${s.none ? "?" : `${s.els || s.said.length ? "WORDS" : "–"}(${s.drawnB} badge${s.drawnB === 1 ? "" : "s"}; head ${s.drawn}, live's ${s.main})`}`).join(" ");
@@ -186,11 +223,45 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
         await p.goto(MOCK + "#equities/ixic", { waitUntil: "networkidle" }); await ready(p, phone);
         const rows = await visit(p, phone, r.wide, phone ? phoneIn : compIn);
         const bad = rows.flatMap(([id, s]) => (phone ? phoneBad(id, s) : compBad(id, s)).map((x) => `${id}: ${x}`));
+        // TAIEX's head no taller than the tallest of main's three stand-in pages as drawn here (each as main draws it,
+        // held above), in the same layout and state (I4b4-L1; the scan below holds it against all seven at every width)
+        const tx = rows.find(([id]) => id === "taiex")?.[1], peers = rows.filter(([id]) => id !== "taiex").map(([, s]) => s.drawn ?? 0);
+        if (phone && (!tx || tx.none || tx.drawn > Math.max(...peers) + 0.5)) bad.push(`taiex: head ${tx?.drawn} px, the tallest of main's stand-in pages ${Math.max(...peers)} px`);
         return { rows, bad, errs, phone };
       } finally { await ctx.close(); }
     });
     runs.forEach((r, i) => { const x = out[i], where = `${r.n}${r.live ? ", INTRADAY" : r.wide ? "" : ", closed"}${r.wide === "dejavu" ? ", DejaVu Sans" : r.wide === "spaced" ? ", letters 0.5 px wider" : ""}`;
       ck(`${where}: by page ${x.phone === false ? `(the panels, as a computer's: STAND-IN in words or –; strip px, badges drawn) ${compLine(x.rows)}` : `(STAND-IN in words or –; live's badges in the as-of line; head px drawn and with live's as-of line) ${phoneLine(x.rows)}`}`, x.bad.length === 0 && x.errs.length === 0 && x.rows.length === PAGES.length, { bad: x.bad, errs: x.errs }); });
+  }
+
+  // ---------- TAIEX's phone head, at every width from 320 to 430 px (I4b4-L1) ----------
+  // TAIEX's page (the preview account) has no page on main: its sticky head may be no taller than the tallest of
+  // main's seven in the same layout and state. At each whole px from 320 to 430, in a browser's tab and the Home
+  // Screen app's frame, closed and INTRADAY, in the page's faces, in DejaVu Sans and with letters 0.5 px wider, the
+  // head as drawn, and TAIEX's own words with a long date, against main's seven as-of lines built in their place
+  console.log("\n[a phone: TAIEX's sticky head no taller than the tallest of main's seven pages' (their as-of lines built in its place), at every width from 320 to 430 px]");
+  { const ts = Date.now();
+    const PH = { viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent };
+    const scans = ["tab", "frame"].flatMap((l) => [false, true].flatMap((live) => [null, "dejavu", "spaced"].map((wide) => ({ l, live, wide }))));
+    const out = await pool(scans, 4, async (c) => {
+      const { ctx, p, errs } = await ctxFor(b, PH, { live: c.live, wide: c.wide, frame: c.l === "frame", v2: "1" });
+      try {
+        await ctx.addInitScript(() => { try { localStorage.setItem("om_idx", "1"); } catch {} }); await p.goto(MOCK + "#equities/taiex", { waitUntil: "networkidle" }); await ready(p, true);
+        if (c.wide === "spaced") { await spaced(p); await p.waitForTimeout(250); }
+        const over = [], at = {}; let n = 0, words = null;
+        for (let w = 320; w <= 430; w++) {
+          await p.setViewportSize({ width: w, height: 932 });
+          const s = await p.evaluate(taiexHeadIn, MAIN_FORMS); n++; words = s?.words ?? words;
+          if (!s || s.bad || s.drawn > s.max + 0.5 || s.own > s.maxLong + 0.5 || Math.abs(s.back - s.drawn) > 0.5) over.push(`${w}: ${!s ? "no head" : s.bad ?? `drawn ${s.drawn} (main's tallest ${s.max}, ${s.top}); with a long date ${s.own} (main's ${s.maxLong})`}`);
+          if (s && !s.bad && [320, 390, 393, 430].includes(w)) at[w] = `${s.drawn}/${s.max}`;
+        }
+        return { n, over, at, words, errs };
+      } finally { await ctx.close(); }
+    });
+    scans.forEach((c, i) => { const r = out[i], where = `${c.l}, ${c.live ? "INTRADAY" : "closed"}${c.wide === "dejavu" ? ", DejaVu Sans" : c.wide === "spaced" ? ", letters 0.5 px wider" : ""}`;
+      ck(`TAIEX's head (${where}; "${r.words}"), ${r.n} widths: no taller than main's tallest at any (head/main's tallest px: ${Object.entries(r.at ?? {}).map(([w, v]) => `${w} ${v}`).join(", ")}; ${r.over?.length ?? "?"} taller${r.over?.length ? `: ${r.over.slice(0, 6).join("; ")}${r.over.length > 6 ? " …" : ""}` : ""})`,
+        !!r.n && r.n === 111 && r.over.length === 0 && r.errs.length === 0, { over: r.over?.slice(0, 20), bad: r.bad, errs: r.errs }); });
+    console.log(`  (the scan: ${Math.round((Date.now() - ts) / 1000)} s)`);
   }
 
   // ---------- SHORT INTEREST: the reason where no per-name short data is read (D-R12), the figures where it is ----------

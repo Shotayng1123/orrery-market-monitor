@@ -80,8 +80,10 @@ function inPage(phone) {
   const head = document.querySelector('.panel[data-k="eq-index"] > .phead'), kd = head?.querySelector(".ix-kd"), strip = document.querySelector("#grid > .c12:not(.panel)"), cnt = strip?.querySelector(".ix-cnt");
   return { term: document.body.classList.contains("term"), title: head?.querySelector(".t")?.textContent ?? null, link: part(kd, head, [head?.querySelector(".aux"), head?.querySelector(".t")], () => room(head)),
     count: part(cnt, strip, [strip, cnt], () => { const c = cnt.getBoundingClientRect(), s = strip.getBoundingClientRect(); return Math.round((s.right - parseFloat(getComputedStyle(strip).paddingRight) - c.right) * 10) / 10; }),
-    // the strip: live's, with nothing of STAND-IN on it (the words IDX-4b first drew there, "#eq-standin")
-    si: { words: !!strip?.querySelector("#eq-standin, .ix-si") || /STAND-IN|stand in/i.test(strip?.innerText ?? ""), text: strip?.innerText.replace(/\s+/g, " ").trim() ?? null },
+    // the strip: live's, with nothing of STAND-IN on it (the words IDX-4b first drew there, "#eq-standin"), and no
+    // words in any form beside live's picks, σ legend and count (the layout re-check's F2 of 9 Dec 2026)
+    si: { words: !!strip?.querySelector("#eq-standin, .ix-si") || /STAND-IN|stand in/i.test(strip?.innerText ?? ""), text: strip?.innerText.replace(/\s+/g, " ").trim() ?? null,
+      extra: strip ? (() => { const r = strip.cloneNode(true); r.querySelectorAll(".pick, .legend, .ix-cnt").forEach((e) => e.remove()); return r.textContent.replace(/\s+/g, " ").trim(); })() : null },
     ox: document.documentElement.scrollWidth - innerWidth };
 }
 const state = (p, phone) => p.evaluate(inPage, phone);
@@ -128,7 +130,7 @@ function judge(id, s, phone, { mustLink = false, mustCount = false, members = tr
   // layout) nothing, as live
   const S = s.si;
   if (!S) bad.push("STAND-IN not read");
-  else if (!phone) { if (S.words) bad.push(`STAND-IN on the strip ("${S.text}"), where live has none`); }
+  else if (!phone) { if (S.words) bad.push(`STAND-IN on the strip ("${S.text}"), where live has none`); if (S.extra) bad.push(`words on the strip beside live's picks, legend and count: "${S.extra.slice(0, 120)}"`); }
   else {
     if (S.words) bad.push("STAND-IN in words in the head, where live has its badge");
     if (STAND.has(id) ? S.n !== 1 || S.drawn !== 1 || !S.last || S.tip !== NOTE[id] : S.n !== 0) bad.push(`STAND-IN badges in the as-of line: ${S.n} (${S.drawn} drawn${S.n ? `, the line's last ${S.last}, tooltip "${S.tip}"` : ""})${STAND.has(id) ? "" : " on a page whose members are its own"}`);
