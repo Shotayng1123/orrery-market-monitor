@@ -19,6 +19,7 @@
 //                                     keep fixed states, which at most hours contradict the lines beside them)
 //   om_mock_ndx = "1"                 MARKETS' table also has the Nasdaq 100's row (^NDX), as the live table does: its link
 //                                     opens #asset/%5ENDX, or #equities/ndx where that page is shown (lib/indices.ts)
+//   om_mock_twii = "1"                the same for TAIEX's row (^TWII): #asset/%5ETWII, or #equities/taiex where shown
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
 import { mockNameSet, mockStock } from "./mockStock";
@@ -57,6 +58,13 @@ const MASTER: Array<Pick<TableRow, "symbol" | "name" | "cls" | "group" | "market
   // page before it had a row (the fallback's, MASTER[0]'s 0.013), so its realised volatility is the same
   { symbol: "^NDX", name: "Nasdaq 100", cls: "Equities", group: "equity", market: "NYSE", currency: "USD", decimals: 2, order: 42, base: 25412, vol: 0.013, marketTab: false, chart: false },
   { symbol: "^VXN", name: "VXN (Nasdaq 100 volatility)", cls: "Volatility", group: "equity", market: "NYSE", currency: "USD", decimals: 2, order: 58, base: 27.4, vol: 0.06, marketTab: false, chart: false },
+  // TAIEX's EQUITIES page (IDX-4b) draws the index and its drivers from the table: ^TWII and TWD=X, as the live table
+  // carries them (…000002, …000018). Kept off the stand-in MARKETS, as ^NDX is, so that the rows the other checks count stay
+  // (MARKETS' TAIEX row with `om_mock_twii`, above)
+  { symbol: "^TWII", name: "TAIEX", cls: "Equities", group: "equity", market: "TWSE", currency: "TWD", decimals: 2, order: 11, base: 27480, vol: 0.012, marketTab: false, chart: false },
+  { symbol: "TWD=X", name: "USD/TWD", cls: "Currency", group: "fx", market: "FX", currency: "TWD", decimals: 3, order: 27, base: 31.42, vol: 0.004, marketTab: false, chart: false },
+  // and the Nasdaq 100 E-mini (…000002), a driver of TAIEX's and NASDAQ 100's pages, kept off MARKETS as the S&P 500 E-mini is
+  { symbol: "NQ=F", name: "Nasdaq 100 E-mini", cls: "Futures", group: "equity", market: "CME", currency: "USD", decimals: 2, order: 20, base: 25480, vol: 0.013, marketTab: false, chart: false },
   { symbol: "USDJPY=X", name: "USD/JPY", cls: "Currency", group: "fx", market: "FX", currency: "JPY", decimals: 3, order: 21, base: 158.4, vol: 0.005 },
   { symbol: "EURUSD=X", name: "EUR/USD", cls: "Currency", group: "fx", market: "FX", currency: "USD", decimals: 4, order: 22, base: 1.1143, vol: 0.004 },
   { symbol: "DX-Y.NYB", name: "US Dollar Index (DXY)", cls: "Currency", group: "fx", market: "NYSE", currency: "USD", decimals: 3, order: 29, base: 102.28, vol: 0.004 },
@@ -201,7 +209,7 @@ const MOCK_LAST_SIGMA: Record<string, number> = { "USDJPY=X": -2.2 };
  *  the stand-in contract never runs past it, whatever the date) and the day its record starts. */
 export const MOCK_CONTRACTS: Record<string, { contract: string; expiresIn: number; since: number }> = {
   "GC=F": { contract: GOLD_TO, expiresIn: GOLD_EXPIRES_IN, since: 60 }, "CL=F": { contract: "CLF27.NYM", expiresIn: 31, since: 25 }, "NKD=F": { contract: "NKDZ26.CME", expiresIn: 21, since: 40 },
-  "ES=F": { contract: "ESZ26.CME", expiresIn: 28, since: 40 },
+  "ES=F": { contract: "ESZ26.CME", expiresIn: 28, since: 40 }, "NQ=F": { contract: "NQZ26.CME", expiresIn: 28, since: 40 },
 };
 const inDays = (n: number): string => new Date(Date.now() + n * 86400e3).toISOString().slice(0, 10);
 /** σ of the 63 daily changes into points `to - 62` … `to` (in per cent for a price, points for a yield), as the server. */
@@ -349,8 +357,9 @@ function limSeries(symbol: string, range: string, pts: Array<{ t: number; v: num
 }
 
 const ndxOnMarkets = (): boolean => { try { return localStorage.getItem("om_mock_ndx") === "1"; } catch { return false; } };
+const twiiOnMarkets = (): boolean => { try { return localStorage.getItem("om_mock_twii") === "1"; } catch { return false; } };
 export function mockTable(): { rows: TableRow[]; asOf: string } {
-  const atClock = clockSet(), now = Date.now(), ndxRow = ndxOnMarkets();
+  const atClock = clockSet(), now = Date.now(), ndxRow = ndxOnMarkets(), twiiRow = twiiOnMarkets();
   const rows: TableRow[] = MASTER.map((m) => {
     const s = dailySeries(m.symbol, 800), L = s.length - 1;
     const last = m.base;
@@ -389,7 +398,7 @@ export function mockTable(): { rows: TableRow[]; asOf: string } {
     // as the server's table (table.ts): a print's own time; an official yield, which has no quote, stamped with the
     // date it was published for at midnight UTC ("<date>T00:00:00Z": a date, no time of day; the reviewer's R2B-01)
     const lastAt = pr ? pr.lastAt : source === "yahoo" ? new Date().toISOString() : `${iso(L)}T00:00:00Z`;
-    return { ...m, ...(ndxRow && m.symbol === "^NDX" ? { marketTab: true } : {}), proxyFor: m.proxyFor, last, lastAt, source, live: pr ? pr.live : source === "yahoo" && (m.market === "FX" || m.market === "CME"), closes, closeDates, pct,
+    return { ...m, ...((ndxRow && m.symbol === "^NDX") || (twiiRow && m.symbol === "^TWII") ? { marketTab: true } : {}), proxyFor: m.proxyFor, last, lastAt, source, live: pr ? pr.live : source === "yahoo" && (m.market === "FX" || m.market === "CME"), closes, closeDates, pct,
       z1m: sd > 0 ? (last - mu) / sd : null, pos52: hi > lo ? ((last - lo) / (hi - lo)) * 100 : null, vs200: rate ? last - m200 : (last / m200 - 1) * 100,
       z1d, sd1d: sdz, zFrom, zTo, zN: 63, ls,
       contract: fut?.contract ?? null, roll: roll ? { d: roll.d, from: roll.from, to: roll.to, step: roll.step } : null };
@@ -650,8 +659,11 @@ export function mockAction(action: string, params: Record<string, string | numbe
     case "index_stats": {
       const idx = String(params?.idx ?? "SP500"); const r = rng(seedOf(idx));
       const sectors = idx === "NK225" ? ["Technology", "Financials", "Consumer Goods", "Materials", "Capital Goods/Others", "Transportation and Utilities", "Information and Communications"] : ["Information Technology", "Financials", "Health Care", "Industrials", "Consumer Discretionary", "Communication Services", "Consumer Staples", "Energy", "Utilities", "Real Estate", "Materials"];
-      const n = idx === "NK225" ? 225 : idx === "NDX" ? 100 : 503;
-      const rows = Array.from({ length: n }, (_, i) => { const close = 20 + r() * 400; const p1 = (r() - 0.5) * 9; const mcap = (idx === "NK225" ? 2e11 : 1.5e10) * Math.exp(r() * 5); const adv3m = (mcap / close) * (0.002 + r() * 0.008); const volume = adv3m * (0.4 + r() * 1.4); return { symbol: idx === "NK225" ? `${1300 + i * 37}.T` : `T${i}`, name: ["Toyota Motor", "Sony Group", "Keyence", "Mitsubishi UFJ", "Tokyo Electron", "Hitachi", "Nintendo", "Recruit", "Fast Retailing", "SoftBank Group"][i % 10] + (i >= 10 ? ` ${nameTag(Math.floor(i / 10))}` : ""), sector: sectors[i % sectors.length], industry: ["Auto Manufacturers", "Consumer Electronics", "Scientific Instruments", "Banks", "Semiconductor Equipment"][i % 5], weight: idx === "NK225" ? r() * 3 : null, d: new Date().toISOString().slice(0, 10), close, prev: close / (1 + p1 / 100), pct1d: p1, pct1w: (r() - 0.5) * 14, pct1m: (r() - 0.5) * 24, pct3m: (r() - 0.5) * 40, pct12m: (r() - 0.3) * 80, dma50: close * (0.9 + r() * 0.2), dma200: close * (0.85 + r() * 0.3), hi52: close * (1 + r() * 0.3), lo52: close * (0.6 + r() * 0.35), mcap, volume, adv3m, turnover: volume * close, adv_turnover: adv3m * close, pct6m: (r() - 0.5) * 50, pct36m: (r() - 0.3) * 120, mf_up: volume * close * (0.3 + r() * 0.4), mf_down: 0, mf_net: 0, mf_d: new Date().toISOString().slice(0, 10), shortRatio: idx === "NK225" ? 0.002 + r() * 0.05 : 0.3 + r() * 0.4 }; }).map((x) => ({ ...x, mf_down: x.turnover - x.mf_up, mf_net: 2 * x.mf_up - x.turnover })).map((x, i) => (idx === "NK225" && i === 0 ? limStat(x) : x));
+      // TWSE's list (TAIEX's stand-in, IDX-4b): 40 made-up companies with `.TW` codes, the list holding one more than are
+      // priced ("40 of 41 TWSE listed companies priced"), some without a sector yet ("Other", as the server groups them)
+      const twse = idx === "TWSE";
+      const n = idx === "NK225" ? 225 : idx === "NDX" ? 100 : twse ? 40 : 503;
+      const rows = Array.from({ length: n }, (_, i) => { const close = 20 + r() * 400; const p1 = (r() - 0.5) * 9; const mcap = (idx === "NK225" ? 2e11 : 1.5e10) * Math.exp(r() * 5); const adv3m = (mcap / close) * (0.002 + r() * 0.008); const volume = adv3m * (0.4 + r() * 1.4); return { symbol: idx === "NK225" ? `${1300 + i * 37}.T` : twse ? `${1101 + i * 53}.TW` : `T${i}`, name: twse ? `Formosa Stand-in ${["Semiconductor", "Electronics", "Financial", "Plastics", "Steel", "Telecom", "Cement", "Shipping"][i % 8]}${i >= 8 ? ` ${nameTag(Math.floor(i / 8))}` : ""}` : ["Toyota Motor", "Sony Group", "Keyence", "Mitsubishi UFJ", "Tokyo Electron", "Hitachi", "Nintendo", "Recruit", "Fast Retailing", "SoftBank Group"][i % 10] + (i >= 10 ? ` ${nameTag(Math.floor(i / 10))}` : ""), sector: twse && i % 9 === 8 ? "Other" : sectors[i % sectors.length], industry: ["Auto Manufacturers", "Consumer Electronics", "Scientific Instruments", "Banks", "Semiconductor Equipment"][i % 5], weight: idx === "NK225" ? r() * 3 : null, d: new Date().toISOString().slice(0, 10), close, prev: close / (1 + p1 / 100), pct1d: p1, pct1w: (r() - 0.5) * 14, pct1m: (r() - 0.5) * 24, pct3m: (r() - 0.5) * 40, pct12m: (r() - 0.3) * 80, dma50: close * (0.9 + r() * 0.2), dma200: close * (0.85 + r() * 0.3), hi52: close * (1 + r() * 0.3), lo52: close * (0.6 + r() * 0.35), mcap, volume, adv3m, turnover: volume * close, adv_turnover: adv3m * close, pct6m: (r() - 0.5) * 50, pct36m: (r() - 0.3) * 120, mf_up: volume * close * (0.3 + r() * 0.4), mf_down: 0, mf_net: 0, mf_d: new Date().toISOString().slice(0, 10), shortRatio: idx === "NK225" ? 0.002 + r() * 0.05 : 0.3 + r() * 0.4 }; }).map((x) => ({ ...x, mf_down: x.turnover - x.mf_up, mf_net: 2 * x.mf_up - x.turnover })).map((x, i) => (idx === "NK225" && i === 0 ? limStat(x) : x));
       const sorted = [...rows].sort((a, b) => b.pct1d - a.pct1d);
       const by = new Map<string, typeof rows>(); for (const x of rows) by.set(x.sector, [...(by.get(x.sector) ?? []), x]);
       const avg = (xs: typeof rows, k: "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m") => xs.reduce((a, x) => a + x[k], 0) / xs.length;
@@ -668,9 +680,11 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const pulled = new Date().toISOString();
       const flowAt = ((): { quoteAt?: string; mfAt?: string; mfD?: string } => { try { const v: unknown = JSON.parse(localStorage.getItem("om_mock_flow") ?? "null"); return v && typeof v === "object" ? v : {}; } catch { return {}; } })();
       return { idx, asOf: new Date(Date.now() - (liveNow ? 86400e3 : 0)).toISOString().slice(0, 10), live: liveNow ? { asOf: new Date(Date.now() - 7 * 60e3).toISOString(), n } : null, quoteAt: flowAt.quoteAt ?? pulled, mfAt: flowAt.mfAt ?? flowAt.quoteAt ?? pulled, mfD: flowAt.mfD ?? new Date().toISOString().slice(0, 10), rows, breadth: { n, adv: rows.filter((x) => x.pct1d > 0).length, dec: rows.filter((x) => x.pct1d < 0).length, above50: rows.filter((x) => x.close > x.dma50).length, above200: rows.filter((x) => x.close > x.dma200).length, newHi: 7, newLo: 12, over2: rows.filter((x) => x.pct1d >= 2).length, under2: rows.filter((x) => x.pct1d <= -2).length },
-        ...(noMembers ? {} : { members: { n, asOf: new Date(Date.now() - 6 * 86400e3).toISOString().slice(0, 10) } }),
+        ...(noMembers ? {} : { members: { n: twse ? n + 1 : n, asOf: new Date(Date.now() - 6 * 86400e3).toISOString().slice(0, 10) } }),
         sectors: [...by.entries()].map(([sector, xs]) => ({ sector, n: xs.length, weight: idx === "NK225" || idx === "NDX" ? xs.reduce((a, x) => a + (x.weight ?? 0), 0) : null, pct1d: avg(xs, "pct1d"), pct1w: avg(xs, "pct1w"), pct1m: avg(xs, "pct1m"), pct3m: avg(xs, "pct3m"), pct12m: avg(xs, "pct12m"), above200: xs.filter((x) => x.close > x.dma200).length, mcapShare: (sum(xs, "mcap") / totM) * 100, turnover: sum(xs, "turnover"), turnoverShare: (sum(xs, "turnover") / totT) * 100, flow: sum(xs, "turnover") / sum(xs, "adv_turnover"), mfNet: sum(xs, "mf_net"), mfUp: sum(xs, "mf_up"), mfDown: sum(xs, "mf_down") })).sort((a, b) => b.pct1d - a.pct1d),
-        movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts: idx === "NK225" ? null : { d: new Date().toISOString().slice(0, 10), avgRatio: 0.47, history: Array.from({ length: 240 }, (_, i) => ({ d: new Date(Date.now() - (240 - i) * 86400e3).toISOString().slice(0, 10), v: 0.42 + r() * 0.1 })), top: [...rows].sort((a, b) => (b.shortRatio ?? 0) - (a.shortRatio ?? 0)).slice(0, 15).map((x) => ({ symbol: x.symbol, name: x.name, ratio: x.shortRatio ?? 0 })) } };
+        // short data as the server sends it (api/index.ts indexStats): FINRA's for the two US lists only; the Tokyo lists'
+        // come from jp_shorts, and the other lists have none (SHORT INTEREST says why, IDX-4b)
+        movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts: idx !== "SP500" && idx !== "NDX" ? null : { d: new Date().toISOString().slice(0, 10), avgRatio: 0.47, history: Array.from({ length: 240 }, (_, i) => ({ d: new Date(Date.now() - (240 - i) * 86400e3).toISOString().slice(0, 10), v: 0.42 + r() * 0.1 })), top: [...rows].sort((a, b) => (b.shortRatio ?? 0) - (a.shortRatio ?? 0)).slice(0, 15).map((x) => ({ symbol: x.symbol, name: x.name, ratio: x.shortRatio ?? 0 })) } };
     }
     case "search": {   // a part of a symbol or of a name, whatever its case; nothing for nothing typed (as the server)
       const term = String(params?.q ?? "").trim().toLowerCase();
@@ -708,7 +722,7 @@ export function mockAction(action: string, params: Record<string, string | numbe
       return { idx: String(params?.idx ?? "NK225"), market, sectorsAsOf: day(1), sectors, positions: { asOf: day(1), names: 96, covered: 225, avgRatio: 0.011, top, history: Array.from({ length: 45 }, (_, i) => ({ d: day(45 - i), v: 0.009 + r() * 0.004 })), namesHistory: [] }, margin: [{ d: day(3), sellShares: 820000, sellValue: 1950000, buyShares: 3900000, buyValue: 5300000 }, { d: day(10), sellShares: 790000, sellValue: 1880000, buyShares: 3700000, buyValue: 5100000 }] };
     }
     case "breadth_history": {
-      const idx = String(params?.idx ?? "SP500"); const r = rng(seedOf(idx + "bh")); const n = idx === "NK225" ? 225 : idx === "NDX" ? 100 : 503;
+      const idx = String(params?.idx ?? "SP500"); const r = rng(seedOf(idx + "bh")); const n = idx === "NK225" ? 225 : idx === "NDX" ? 100 : idx === "TWSE" ? 40 : 503;
       const rows: Array<{ d: string; n: number; adv: number; dec: number; above50: number; above200: number; new_hi: number; new_lo: number }> = [];
       let a200 = 0.55, a50 = 0.5;
       for (let i = 1100; i >= 0; i--) { const d = new Date(Date.now() - i * 86400e3); if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue; a200 = Math.min(0.95, Math.max(0.1, a200 + (r() - 0.5) * 0.04)); a50 = Math.min(0.95, Math.max(0.05, a50 + (r() - 0.5) * 0.1)); const adv = Math.round(n * (0.2 + r() * 0.6)); rows.push({ d: d.toISOString().slice(0, 10), n, adv, dec: n - adv - Math.round(r() * 8), above50: Math.round(n * a50), above200: Math.round(n * a200), new_hi: Math.round(r() * 25), new_lo: Math.round(r() * 20) }); }

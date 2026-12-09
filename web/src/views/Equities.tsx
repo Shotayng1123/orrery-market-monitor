@@ -18,7 +18,8 @@ import { useApi } from "../lib/useApi";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
-import { DRIVERS, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
+import { DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, PERIOD, sectorsTip, standInLong, standInNote, standInShort, VS_200D, VS_50D, weightTip } from "../lib/labels";
+import { StripStandIn } from "../components/StandIn";
 import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
 import { RANGE_52W } from "./Market";
@@ -73,7 +74,10 @@ const flowShort = (ccy: string, turnover: string, net: string, badge: ReactNode)
   if (badge && xs.length) xs[xs.length - 1] = <>{xs[xs.length - 1]}{badge}</>;
   return xs;
 };
-export const CCY: Record<string, string> = { SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" };
+// TWSE's list (TAIEX's stand-in, IDX-4b): TWD. Drawn only on TAIEX's page, which is behind its switch until slice 11, whose
+// gate holds three weekdays of IDX-4a-2's runs with every priced `.TW` quote in TWD (C/idx-workorder.md §6.2 (c), A-8,
+// D-R10). The server's alert currency table (newsalerts.ts) is not this one and does not carry TWSE (ledger I4a2-N3)
+export const CCY: Record<string, string> = { SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY", TWSE: "TWD" };
 const UP_RGB = "63,208,126", DN_RGB = "255,77,66";
 const shade = (v: number | null | undefined, full = 6) => (v == null || v === 0 ? undefined : `rgba(${v > 0 ? UP_RGB : DN_RGB},${(Math.min(1, Math.abs(v) / full) * 0.55).toFixed(3)})`);
 const flowShade = (v: number | null | undefined, full = 3) => (v == null || v === 0 ? undefined : v > 0 ? `rgba(31,209,193,${(Math.min(1, v / full) * 0.5).toFixed(3)})` : `rgba(138,135,126,${(Math.min(1, -v / full) * 0.4).toFixed(3)})`);
@@ -366,15 +370,19 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={onSub} />
     </div>
   );
-  const standIn = ix.statsNote ? <span className="badge proxy" title={ix.statsNote}>STAND-IN</span> : null;
+  // the STAND-IN sentence (the designer's §2.3): TAIEX's names the list's count and date where the answer gives them
+  const note = ix.statsNote ? standInNote(ix.stats, ix.statsNote, s?.members, membersDate(s).d) : "";
+  const standIn = note ? <span className="badge proxy" title={note}>STAND-IN</span> : null;
   // the whole line of the statistics' heads, and FLOW BY SECTOR's below, keep live's words, the list's id ("NDX
   // constituents", "NDX · USD"), while the owner decides (L-B1 of the check of IDX-1a-2): a name there made the head one
   // line taller in the scrolling layout on some pages, and a whole table row left the first view; in the one-screen
   // layout a longer whole line can only fall to a shorter form sooner. Every tooltip and SCREENER's members line name
-  // the list
+  // the list. TWSE's list, which no page of live draws, is named here too ("TWSE listed companies": no "constituents"
+  // beside TAIEX)
+  const listWords = s ? (s.idx === "TWSE" ? indexName(s.idx) : `${s.idx} constituents`) : "";
   const statsAux = s ? (s.live
-    ? <><span className="badge live lead" id="eq-live" title={`The market is open: the 1D figures (movers, breadth, sectors, heat map) are today's moves so far, from quotes pulled every ten to twenty minutes. Changes over longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span><span className="nb">{s.idx} constituents</span> · <span className="nb">1D at {fmtStamp(s.live.asOf)}</span> · <span className="nb">longer periods at the close of {fmtDate(s.asOf)}</span>{standIn}</>
-    : <>{s.idx} constituents · closes of {fmtDate(s.asOf)}{standIn}</>) : "";
+    ? <><span className="badge live lead" id="eq-live" title={`The market is open: the 1D figures (movers, breadth, sectors, heat map) are today's moves so far, from quotes pulled every ten to twenty minutes. Changes over longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span><span className="nb">{listWords}</span> · <span className="nb">1D at {fmtStamp(s.live.asOf)}</span> · <span className="nb">longer periods at the close of {fmtDate(s.asOf)}</span>{standIn}</>
+    : <>{listWords} · closes of {fmtDate(s.asOf)}{standIn}</>) : "";
   // the source lines' short forms for the one-screen layout (the designer's B.0.3): the state (INTRADAY, STAND-IN) and
   // every as-of of the figures stay; what the rows are and how they are weighted go
   const statsShort: ReactNode[] = s ? (s.live
@@ -422,7 +430,8 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   return (
     <>
       {/* the strip: the count after the period controls (IDX-1a-3, the designer's §2.4), only where it costs no height */}
-      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>
+      {/* and STAND-IN in words after it (IDX-4b, D-R7), long or short, only where it costs no height */}
+      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}{note && <StripStandIn long={standInLong(note)} short={standInShort(ix.stats)} />}</div>
       {/* KEY DATA · EVENTS · NEWS after the symbol (IDX-1a-3, C-1): the index's own instrument page, where it costs no height */}
       <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
         {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <Empty title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</Empty>}
@@ -431,7 +440,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
         {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <Empty title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</Empty>}
       </Panel>
       <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} /> : noStats}</Panel>
-      <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
+      <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
         {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title="Each day counted over the index's members as of today: a company that has left the index is not in the line, and one that joined later counts from before it joined">Breadth over three years, daily · today's {s.breadth?.n ?? s.rows.length} members</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}
@@ -450,7 +459,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
               <table className="secT"><thead><tr><th className="l">Name</th><th title="Short-sale volume as a share of the day's volume (FINRA)">Short vol %</th></tr></thead><tbody>{s.shorts.top.slice(0, 10).map((x) => <tr key={x.symbol}><td className="l"><Name r={x} /></td><td className="num">{(x.ratio * 100).toFixed(0)}%</td></tr>)}</tbody></table>
             </div>
           </div>
-        ) : <Empty title={us ? "No short-volume data" : "No short data for this market"}>{us ? "The FINRA job runs after the US close." : "Public per-name short data is not available for this exchange."}</Empty>}
+        ) : <Empty title={us ? "No short-volume data" : NO_SHORT_TITLE}>{us ? "The FINRA job runs after the US close." : NO_SHORT_TEXT}</Empty>}
       </Panel>
       <Panel no="08" title="HEAT MAP" span={12} k="eq-heat" auxShort={s ? <SrcParts parts={[...statsShort, "colour 1D %"]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, "colour 1D %"]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(false), "colour 1D %"]} /> : undefined} aux={s ? <>{statsAux} · GICS sectors · colour = 1D % · size = {hasMcap ? MKT_CAP.toLowerCase() : s.rows.some((r) => r.weight != null) ? (ix.stats === "NDX" ? "cap share in Nasdaq's list" : "index weight") : "equal"}</> : ""}>{s ? <HeatMap s={s} rows={merged} /> : noStats}</Panel>
       <Panel no="09" title="SCREENER" span={12} k="eq-screener" auxShort={s ? <SrcParts parts={[...statsShort, ...scrTail(mDate.dm)]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, ...scrTail(mDate.dm)]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(true), ...scrTail(mDate.dm)]} /> : undefined} aux={s ? <>{statsAux}{scrUnit ? ` · ${scrUnit}` : ""}{mSrc && <> · <span id="eq-members-src">{membersLine(ix.stats, mDate.d)}{mSrc.personal && <> · <PersonalUse /></>}</span></>}</> : ""}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Panel>

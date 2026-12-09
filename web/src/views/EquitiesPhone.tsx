@@ -12,7 +12,8 @@ import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { DRIVERS, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
+import { DRIVERS, indexName, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, PERIOD, SIGMA_WINDOW, standInNote, TAB, VS_200D } from "../lib/labels";
+import { PhoneStandIn } from "../components/StandIn";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
 import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
@@ -176,9 +177,13 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   // the movers were still the day before's)
   // the sticky head keeps the list's id ("SP500 names") while the owner's Q1 is open (the designer's ruling of 1 Dec
   // 2026: names there make the head one line taller on some pages); every other head, line and tooltip names the list
-  const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{s.idx} names · 1D at {fmtStamp(s.live.asOf)}</> : `${s.idx} names · closes of ${fmtDate(s.asOf)}`) : "";
+  // (TWSE's list, which no page of live draws, by its name: "TWSE listed companies", never "names" beside TAIEX)
+  const listWords = s ? (s.idx === "TWSE" ? indexName(s.idx) : `${s.idx} names`) : "";
+  const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{listWords} · 1D at {fmtStamp(s.live.asOf)}</> : `${listWords} · closes of ${fmtDate(s.asOf)}`) : "";
   return (
-    <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
+    // STAND-IN in words (IDX-4b, D-R7): a second line of the as-of line, where it costs the sticky head no height; else
+    // live's badge after the as-of words. Its sheet holds the sentence and the members line (with the list's date)
+    <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <PhoneStandIn note={standInNote(ix.stats, ix.statsNote, s?.members, membersDate(s).d)} members={MEMBERS_SOURCE[ix.stats] ? membersCard(ix.stats, membersDate(s).d) : ""} />}</>}
       right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
       <div className="mp-picks top">
         <Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} />
@@ -213,7 +218,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
               <div className="mp-sub">Highest short-volume share</div>
               <table className="mp-t left"><thead><tr><th>Name</th><th>Short vol %</th></tr></thead><tbody>{s.shorts.top.slice(0, 10).map((x) => <tr key={x.symbol} onClick={() => openAsset(x.symbol)}><td>{x.name}</td><td>{(x.ratio * 100).toFixed(0)}%</td></tr>)}</tbody></table>
             </>
-          ) : <Empty title={us ? "No short-volume data" : "No short data for this market"}>{us ? "The FINRA job runs after the US close." : "Public per-name short data is not available for this exchange."}</Empty>}
+          ) : <Empty title={us ? "No short-volume data" : NO_SHORT_TITLE}>{us ? "The FINRA job runs after the US close." : NO_SHORT_TEXT}</Empty>}
         </div>
       </Section>
       <Section title="Movers · 1D" card={false}>

@@ -11,21 +11,28 @@ import { KEY_DATA_LINK, KEY_DATA_PHONE, keyDataTip, pricedLine, pricedOf, priced
  *  box or the part changes size (a ResizeObserver: the window, the text size, the layout, letters drawn wider) and once
  *  the faces have loaded, in the next frame (never inside the observer's own call), never on a timer.
  *  `box`: the line the part sits on; `cuts`: the boxes a word could be cut in (a head's grey words, its title). */
-function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLElement) => HTMLElement | null, cuts: (el: HTMLElement) => Array<Element | null | undefined>, dep: string): void {
+export function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLElement) => HTMLElement | null, cuts: (el: HTMLElement) => Array<Element | null | undefined>, dep: string): void {
   useLayoutEffect(() => {
     const el = part.current, b = el ? box(el) : null;
     if (!el || !b) return;
     const cut = () => cuts(el).some((e) => !!e && e.scrollWidth > e.clientWidth + 0.5);
     const measure = () => {
+      // a part of lower rank on the same line (the strip's STAND-IN words, IDX-4b: `ix-later`) is left out while this
+      // one is measured, so that it never takes this one's room; it measures again after (components/StandIn.tsx)
+      const later = [...b.querySelectorAll<HTMLElement>(".ix-later:not(.ix-no)")].filter((x) => x !== el);
+      later.forEach((x) => x.classList.add("ix-no"));
       el.classList.add("ix-no"); const without = b.getBoundingClientRect().height;
       el.classList.remove("ix-no"); const withIt = b.getBoundingClientRect().height;
       el.classList.toggle("ix-no", !(withIt <= without + 0.5 && !cut()));
+      later.forEach((x) => x.classList.remove("ix-no"));
     };
     measure();
     let raf = 0, live = true;
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (live) measure(); }); };
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
-    ro?.observe(b); const a = el.querySelector<HTMLElement>(".ix-a") ?? el; if (a !== b) ro?.observe(a);
+    // the part's own words too (the link, or the phone's STAND-IN line's `.si-t`, a flex item that grows with them):
+    // letters drawn wider can cut them without the box changing height, and a part drawn `display: contents` has no box
+    ro?.observe(b); const a = el.querySelector<HTMLElement>(".ix-a, .si-t") ?? el; if (a !== b) ro?.observe(a);
     const fonts = document.fonts; fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);
     return () => { live = false; cancelAnimationFrame(raf); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,5 +57,5 @@ export function KeyDataLink({ symbol, name, phone = false }: { symbol: string; n
 export function PricedCount({ idx, rows, members, phone = false }: { idx: string; rows: ReadonlyArray<{ close: number | null }>; members: { n: number } | null | undefined; phone?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null), c = pricedOf(rows, members), text = c ? pricedLine(idx, c.n, c.m) : "";
   useNoHeight(ref, (el) => el.parentElement, (el) => [el.parentElement], text);
-  return c ? <span className="ix-cnt" ref={ref} title={pricedTip(c.m)}>{phone ? ` · ${text}` : text}</span> : null;
+  return c ? <span className="ix-cnt" ref={ref} title={pricedTip(c.m, idx)}>{phone ? ` · ${text}` : text}</span> : null;
 }

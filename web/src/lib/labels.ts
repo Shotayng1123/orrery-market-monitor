@@ -45,7 +45,7 @@ export const NOT_USED_TEXT = "Not used, by the owner's decision of 21 Nov 2026: 
  *  "members: ‹publisher›". `personal`: the line ends "· personal use" (JPX and Nikkei, the owner's P4 of 20 Nov 2026;
  *  Nasdaq's lists, 24 Nov 2026), never on Wikipedia's or China Securities Index's. `full`: the phone card's sentence where
  *  it is not the line itself (the Tokyo lists', as before). */
-export interface MembersSource { line: string; tail: string; dated: "read" | "of" | null; short: string; personal: boolean; full?: string }
+export interface MembersSource { line: string; tail: string; dated: "read" | "of" | "dated" | null; short: string; personal: boolean; full?: string }
 const NOT_THE_PUBLISHERS = " (not the index publisher's)";
 export const MEMBERS_SOURCE: Record<string, MembersSource> = {
   TOPIX: { line: "members: JPX, list of TSE-listed issues (東証上場銘柄一覧)", tail: "", dated: "of", short: "members: JPX", personal: true, full: "TOPIX's members and their sectors: JPX, list of TSE-listed issues (東証上場銘柄一覧)." },
@@ -55,6 +55,9 @@ export const MEMBERS_SOURCE: Record<string, MembersSource> = {
   KOSPI200: { line: "members: Korean Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Korean Wikipedia", personal: false },
   HSI: { line: "members: Wikipedia's list", tail: NOT_THE_PUBLISHERS, dated: "read", short: "members: Wikipedia", personal: false },
   SSE180: { line: "members: China Securities Index's file", tail: "", dated: "of", short: "members: China Securities Index", personal: false },
+  // TAIEX's stand-in (IDX-4b, the designer's §2.4 W-7; C/idx-workorder.md §0.1): the publisher and the dataset, dated by
+  // its own 出表日期; no licence word (the licence page was not read) and no "personal use" (no owner's decision gives it)
+  TWSE: { line: "members: TWSE Open Data, listed companies", tail: "", dated: "dated", short: "members: TWSE Open Data", personal: false },
 };
 /** The lists whose publishers a stock's line credits after its memberships (Asset.tsx, MembersBy; WD-6 of the final
  *  review of pull request #50): the Tokyo lists' files. Nasdaq's list of the Nasdaq 100's members, "SP500, NDX (Nasdaq ·
@@ -77,7 +80,7 @@ export function membersByTip(indices: readonly string[]): string {
  *  publisher's)". Without "· personal use", which the page draws as a control of its own. */
 export function membersLine(idx: string, d: string | null): string {
   const m = MEMBERS_SOURCE[idx];
-  return m ? `${m.line}${d && m.dated ? (m.dated === "read" ? `, read ${d}` : ` of ${d}`) : ""}${m.tail}` : "";
+  return m ? `${m.line}${d && m.dated ? (m.dated === "read" ? `, read ${d}` : m.dated === "dated" ? `, dated ${d}` : ` of ${d}`) : ""}${m.tail}` : "";
 }
 /** Every short form's part: the publisher and the date as a cell writes it ("members: Wikipedia, 24 Nov"); the
  *  publisher alone where the line claims no date (`dated` null). */
@@ -171,7 +174,7 @@ const BANKS: Record<string, string> = { FED: "Fed", ECB: "ECB", BOJ: "BoJ", BOE:
 export const bankName = (code: string): string => BANKS[code.toUpperCase()] ?? code;
 
 /** The index lists by the names the Monitor uses for them. */
-const INDEX_NAMES: Record<string, string> = { NK225: "Nikkei 225", TOPIX: "TOPIX", SP500: "S&P 500", NDX: "Nasdaq 100", KOSPI200: "KOSPI 200", HSI: "Hang Seng", SSE180: "SSE 180" };
+const INDEX_NAMES: Record<string, string> = { NK225: "Nikkei 225", TOPIX: "TOPIX", SP500: "S&P 500", NDX: "Nasdaq 100", KOSPI200: "KOSPI 200", HSI: "Hang Seng", SSE180: "SSE 180", TWSE: "TWSE listed companies" };
 export const indexName = (code: string): string => INDEX_NAMES[code] ?? code;
 /** An EQUITIES page's link to its index's own instrument page, KEY DATA, EVENTS and NEWS (IDX-1a-3, C-1; the designer's
  *  §2.5): after the symbol in panel 01's head on a computer, "^N225 · KEY DATA · EVENTS · NEWS ↗", and as the index
@@ -191,9 +194,31 @@ export function pricedOf(rows: ReadonlyArray<{ close: number | null }>, members:
   return n <= members.n ? { n, m: members.n } : null;
 }
 const count = (x: number): string => x.toLocaleString("en-US");
-/** "224 of 225 Nikkei 225 members priced": the list is named, never the page's index (D-R6). */
-export const pricedLine = (idx: string, n: number, m: number): string => `${count(n)} of ${count(m)} ${indexName(idx)} members priced`;
-export const pricedTip = (m: number): string => `Members with a price from Yahoo Finance, of the list's ${count(m)}`;
+/** What the list's rows are called beside a count (the designer's §2.4): "Nikkei 225 members"; TWSE's list, which stands in
+ *  for TAIEX's members, "TWSE listed companies", never "members" beside TAIEX (D-R6). */
+const listRows = (idx: string): string => (idx === "TWSE" ? indexName(idx) : `${indexName(idx)} members`);
+/** "224 of 225 Nikkei 225 members priced", "1,090 of 1,092 TWSE listed companies priced": the list is named, never the
+ *  page's index (D-R6). */
+export const pricedLine = (idx: string, n: number, m: number): string => `${count(n)} of ${count(m)} ${listRows(idx)} priced`;
+export const pricedTip = (m: number, idx = ""): string => `${idx === "TWSE" ? "Companies" : "Members"} with a price from Yahoo Finance, of the list's ${count(m)}`;
+/** STAND-IN in words (IDX-4b, the designer's §2.3 and D-R7; W-6): the sentence of a page whose members are another list's.
+ *  TAIEX's names the count the Monitor holds, M = `members.n`, and the dataset's own date; a server from before IDX-1a-1
+ *  (no `members`) gives neither, and the sentence starts "Companies from TWSE's list …". No eligibility clause and no
+ *  licence word (C/idx-workorder.md §0.1). The other pages' sentences are their `statsNote` (lib/indices.ts). */
+export function standInNote(stats: string, note: string, members: { n: number; asOf: string | null } | null | undefined, date: string | null): string {
+  if (stats !== "TWSE") return note;
+  const m = members && members.n > 0 ? members.n : null;
+  return `${m ? `${count(m)} companies` : "Companies"} from TWSE's list of listed companies (TWSE Open Data${m && date ? `, dated ${date}` : ""}) stand in for TAIEX's members, whose count is not read here.`;
+}
+/** The computer strip's two forms (the designer's §2.3): the long one where it fits whole, "On this page" + the sentence;
+ *  else the short one, with the long one as its tooltip. */
+export const standInLong = (note: string): string => (note ? `On this page ${/^[A-Z][a-z]/.test(note) ? note[0].toLowerCase() + note.slice(1) : note}` : "");
+export const standInShort = (stats: string): string => `${listRows(stats)} stand in for the index's`;
+/** The phone's second line of the head's as-of line (D-R7, W-8): the same words on every page, a button that opens the
+ *  sheet "Stand-in" with the sentence and the members line. */
+export const STAND_IN_PHONE = "for the index's members ›", STAND_IN_SHEET = "Stand-in";
+/** SHORT INTEREST where the Monitor reads no per-name short data for the list's exchange (the designer's §2.5, D-R12). */
+export const NO_SHORT_TITLE = "No short data read for this market", NO_SHORT_TEXT = "The Monitor reads no per-name short-selling source for this exchange.";
 /** What a listed name is, by where it is listed: "Tokyo stock", "US stock" … (the designer's I-2 (e) words). */
 export function stockKind(symbol: string): string {
   const s = symbol.toUpperCase();
