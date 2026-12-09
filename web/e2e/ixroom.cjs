@@ -11,9 +11,9 @@
 //     page decides by measuring the room, never by a table of widths;
 //   - the room left on the line with the part shown (px), for the report.
 // Since IDX-4b also STAND-IN in words on the stand-in pages (NASDAQ COMP, KOSPI, SHANGHAI COMP; TAIEX behind its
-// switch): on the strip (a computer, and the classic layout) and as a second line of the phone head's as-of line, by
-// the same rule: drawn, never taller than without it and nothing cut; on a phone, left out only where it would cost
-// height or cut a word. Its forms and their room are e2e/standin-words.cjs's.
+// switch), as a second line of the phone head's as-of line, by the same rule: drawn, never taller than without it and
+// nothing cut; left out only where it would cost height or cut a word. On the strip (a computer, and the classic
+// layout) none, as live (the layout check of 9 Dec 2026, I4b2-L1: rule 16). Its room is e2e/standin-words.cjs's.
 const IDS = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"];
 // the pages whose members are another list's (STAND-IN), TAIEX's behind its switch
 const STAND = new Set(["ixic", "kospi", "sse", "taiex"]);
@@ -110,9 +110,11 @@ function judge(id, s, phone, { mustLink = false, mustCount = false, members = tr
       if (mustCount && !C.shown) bad.push("count not shown where the room is plain");
     }
   } else if (C && C.shown) bad.push("a count without `members`");
-  // STAND-IN in words (IDX-4b): on the stand-in pages only, never taller than without it, nothing cut
+  // STAND-IN in words (IDX-4b): on a phone's head on the stand-in pages only, never taller than without it, nothing
+  // cut; never on the strip (a computer, and the classic layout), as live
   const S = s.si;
-  if (STAND.has(id) !== !!S) bad.push(STAND.has(id) ? "no STAND-IN words" : "STAND-IN words on a page whose members are its own");
+  if (!phone) { if (S) bad.push(`STAND-IN words on the strip (${S.shown ? `drawn, "${S.drawn}"` : "left out"}), where live has none`); }
+  else if (STAND.has(id) !== !!S) bad.push(STAND.has(id) ? "no STAND-IN words" : "STAND-IN words on a page whose members are its own");
   else if (S) {
     if (S.h > S.live + 0.5) bad.push(`STAND-IN words: ${S.h} px drawn, ${S.live} px without them`);
     if (S.shown && (S.withIt > S.live + 0.5 || S.cutWith)) bad.push(`STAND-IN words shown though they cost ${Math.round((S.withIt - S.live) * 10) / 10} px or cut`);

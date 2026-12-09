@@ -183,7 +183,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   return (
     // STAND-IN in words (IDX-4b, D-R7): a second line of the as-of line, where it costs the sticky head no height; else
     // live's badge after the as-of words. Its sheet holds the sentence and the members line (with the list's date)
-    <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <PhoneStandIn note={standInNote(ix.stats, ix.statsNote, s?.members, membersDate(s).d)} members={MEMBERS_SOURCE[ix.stats] ? membersCard(ix.stats, membersDate(s).d) : ""} />}</>}
+    <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <PhoneStandIn note={standInNote(ix.stats, ix.statsNote, s?.members, membersDate(s).d)} members={MEMBERS_SOURCE[ix.stats] ? membersCard(ix.stats, membersDate(s).d) : ""} at={s ? (s.live ? `INTRADAY|${listWords}|${s.live.asOf}` : `${listWords}|${s.asOf}`) : "loading"} />}</>}
       right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
       <div className="mp-picks top">
         <Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} />

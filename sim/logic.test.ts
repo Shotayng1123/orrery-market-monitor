@@ -6871,13 +6871,12 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     type Fn = (...a: never[]) => string;
     const f = (k: string) => (typeof W[k] === "function" ? (W[k] as Fn) : null);
     const note = f("standInNote") as ((stats: string, note: string, members: { n: number; asOf: string | null } | null | undefined, date: string | null) => string) | null;
-    const lng = f("standInLong") as ((n: string) => string) | null, sht = f("standInShort") as ((s: string) => string) | null, line = f("pricedLine") as ((i: string, n: number, m: number) => string) | null;
+    const line = f("pricedLine") as ((i: string, n: number, m: number) => string) | null;
     const tip = f("pricedTip") as ((m: number, i?: string) => string) | null, ml = f("membersLine") as ((i: string, d: string | null) => string) | null, ms = f("membersShort") as ((i: string, d: string | null) => string) | null, nm = f("indexName") as ((i: string) => string) | null;
     const ix = (id: string) => EQ_INDICES.find((i) => i.id === (id as never)) as { stats: string; statsNote: string } | undefined;
-    const w = note && lng && sht && line && tip && ml && ms && nm ? {
+    const w = note && line && tip && ml && ms && nm ? {
       twse: note("TWSE", NOTE0, { n: 1092, asOf: "2026-11-29" }, "29 Nov 2026"), twse0: note("TWSE", NOTE0, undefined, null), twseNoDate: note("TWSE", NOTE0, { n: 1092, asOf: null }, null),
       twse41: note("TWSE", NOTE0, { n: 41, asOf: "2026-12-03" }, "3 Dec 2026"), twse12k: note("TWSE", NOTE0, { n: 12345, asOf: "2026-12-08" }, "8 Dec 2026"), twseZero: note("TWSE", NOTE0, { n: 0, asOf: "2026-12-08" }, "8 Dec 2026"), kospi: note("KOSPI200", ix("kospi")?.statsNote ?? "", { n: 200, asOf: "2026-12-01" }, "1 Dec 2026"),
-      long: lng(ix("ixic")?.statsNote ?? ""), longTw: lng(note("TWSE", NOTE0, { n: 1092, asOf: "2026-11-29" }, "29 Nov 2026")), shorts: ["NDX", "KOSPI200", "SSE180", "TWSE"].map((x) => sht(x)),
       count: line("TWSE", 1090, 1092), countNk: line("NK225", 224, 225), tipTw: tip(1092, "TWSE"), tipNk: tip(225, "NK225"), line: ml("TWSE", "29 Nov 2026"), line0: ml("TWSE", null), short: ms("TWSE", "29 Nov"), name: nm("TWSE"),
     } : null;
     const TW = "1,092 companies from TWSE's list of listed companies (TWSE Open Data, dated 29 Nov 2026) stand in for TAIEX's members, whose count is not read here.";
@@ -6897,8 +6896,12 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const leftover = viewCode.match(/today's \$\{[^}]*\} members|today's \{[^}]*\} members|left the index|over the index's members/g) ?? [];
     ck(`I4b-W1: beside TAIEX the breadth and cap words name TWSE's list's rows "companies" and what they leave "the list" (${bw ? `"${bw.TWSE.cap}", "${bw.TWSE.chart}", "${bw.TWSE.tip}", "${bw.TWSE.mcap.slice(0, 50)}…"` : "no such functions"}), never "members" or "the index"; every other list's as live; both pages draw them by these functions with the list's id (${drawnBy.filter(Boolean).length} of 6) and no such words of their own (${leftover.join("; ") || "none"})`,
       !!bw && JSON.stringify(bw.TWSE) === JSON.stringify(TWW) && Object.values(bw.TWSE).every((t) => !/\bmembers?\b|the index/.test(t)) && ["KOSPI200", "NDX", "SSE180", "NK225"].every((k) => JSON.stringify(bw[k]) === JSON.stringify(LIVE)) && drawnBy.every(Boolean) && leftover.length === 0, { bw, drawnBy, leftover });
-    ck(`the computer strip's two forms: long "${w?.long}", short ${JSON.stringify(w?.shorts)} (the long one its tooltip)`,
-      !!w && w.long === "On this page the Nasdaq 100's members stand in for the Nasdaq Composite's, whose count is not read here." && w.longTw === `On this page ${TW}` && JSON.stringify(w.shorts) === JSON.stringify(["Nasdaq 100 members stand in for the index's", "KOSPI 200 members stand in for the index's", "SSE 180 members stand in for the index's", "TWSE listed companies stand in for the index's"]), w);
+    // the computer says STAND-IN with live's badge only (the layout check of 9 Dec 2026, I4b2-L1; rule 16): the strip's
+    // two forms are gone from the words, and no file of the page draws words on the strip
+    const stripForms = ["standInLong", "standInShort"].filter((k) => k in W);
+    const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, siCode = readText(new URL("../web/src/components/StandIn.tsx", import.meta.url), "utf8") as string;
+    ck(`the computer's strip says no STAND-IN words (I4b2-L1, rule 16): lib/labels.ts exports no strip forms (${stripForms.join(", ") || "none"}), components/StandIn.tsx no StripStandIn, and EQUITIES' strip is the period controls and the count only, as live`,
+      stripForms.length === 0 && !/export function StripStandIn/.test(siCode) && !/StripStandIn/.test(eqCode) && /<div className="c12">\{toggle\}<PeriodBar [^>]*\/>\{s && <PricedCount [^>]*\/>\}<\/div>/.test(eqCode), { stripForms });
     ck(`the count beside TAIEX names the list, never "members" (D-R6): "${w?.count}", its tooltip "${w?.tipTw}"; the other lists' as before ("${w?.countNk}", "${w?.tipNk}")`,
       !!w && w.count === "1,090 of 1,092 TWSE listed companies priced" && w.tipTw === "Companies with a price from Yahoo Finance, of the list's 1,092" && w.countNk === "224 of 225 Nikkei 225 members priced" && w.tipNk === "Members with a price from Yahoo Finance, of the list's 225" && !/members/i.test(`${w.count} ${w.tipTw}`), w);
     const tws = MEMBERS_SOURCE["TWSE" as keyof typeof MEMBERS_SOURCE] as { personal: boolean } | undefined;

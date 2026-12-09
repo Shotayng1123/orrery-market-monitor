@@ -223,12 +223,10 @@ export function standInNote(stats: string, note: string, members: { n: number; a
   const m = members && members.n > 0 ? members.n : null;
   return `${m ? `${count(m)} companies` : "Companies"} from TWSE's list of listed companies (TWSE Open Data${m && date ? `, dated ${date}` : ""}) stand in for TAIEX's members, whose count is not read here.`;
 }
-/** The computer strip's two forms (the designer's §2.3): the long one where it fits whole, "On this page" + the sentence;
- *  else the short one, with the long one as its tooltip. */
-export const standInLong = (note: string): string => (note ? `On this page ${/^[A-Z][a-z]/.test(note) ? note[0].toLowerCase() + note.slice(1) : note}` : "");
-export const standInShort = (stats: string): string => `${listRows(stats)} stand in for the index's`;
 /** The phone's second line of the head's as-of line (D-R7, W-8): the same words on every page, a button that opens the
- *  sheet "Stand-in" with the sentence and the members line. */
+ *  sheet "Stand-in" with the sentence and the members line. A computer says STAND-IN with live's badge only, its tooltip
+ *  the sentence: the strip's words drew it a line taller than live's for a frame after a change of its room (the layout
+ *  check of 9 Dec 2026, I4b2-L1), so they went back to live's behaviour (rule 16). */
 export const STAND_IN_PHONE = "for the index's members ›", STAND_IN_SHEET = "Stand-in";
 /** SHORT INTEREST where the Monitor reads no per-name short data for the list's exchange (the designer's §2.5, D-R12). */
 export const NO_SHORT_TITLE = "No short data read for this market", NO_SHORT_TEXT = "The Monitor reads no per-name short-selling source for this exchange.";

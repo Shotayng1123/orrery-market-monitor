@@ -18,8 +18,7 @@ import { useApi } from "../lib/useApi";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
-import { aboveStartTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, standInLong, standInNote, standInShort, VS_200D, VS_50D, weightTip } from "../lib/labels";
-import { StripStandIn } from "../components/StandIn";
+import { aboveStartTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, standInNote, VS_200D, VS_50D, weightTip } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
 import { RANGE_52W } from "./Market";
@@ -426,8 +425,8 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   return (
     <>
       {/* the strip: the count after the period controls (IDX-1a-3, the designer's §2.4), only where it costs no height */}
-      {/* and STAND-IN in words after it (IDX-4b, D-R7), long or short, only where it costs no height */}
-      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}{note && <StripStandIn long={standInLong(note)} short={standInShort(ix.stats)} />}</div>
+      {/* STAND-IN is not said in words here (IDX-4b's layout check, I4b2-L1, rule 16): the panels' badges say it, as on live */}
+      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>
       {/* KEY DATA · EVENTS · NEWS after the symbol (IDX-1a-3, C-1): the index's own instrument page, where it costs no height */}
       <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
         {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <Empty title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</Empty>}

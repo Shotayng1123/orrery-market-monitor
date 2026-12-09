@@ -1,17 +1,21 @@
 // IDX-4b (C/idx-workorder.md §3.5; the designer's §2.3, §2.4 and §2.5; W-6, W-7, W-8, D-R6, D-R7, D-R12): STAND-IN in
 // words on the pages whose members are another list's (NASDAQ COMP, KOSPI and SHANGHAI COMP for everyone; TAIEX behind
 // its switch), SHORT INTEREST's reason where no per-name short data is read, and TAIEX's page itself.
-//   - A computer: on the strip after the period controls and the count, the long form ("On this page the KOSPI 200's
-//     members stand in for the KOSPI's, …") where it fits whole, else the short form ("KOSPI 200 members stand in for
-//     the index's") with the long one as its tooltip, else nothing. The owner's Q1 is open, so the strip is never
-//     taller than main's (29, 27, 15 or 13 px) and no panel moves: checked at 1440x900, 1366x768 and 1280x720, text
-//     AUTO, S, M, L and XL, FULL and COMPACT; INTRADAY; with every face DejaVu Sans and with every letter 0.5 px wider;
-//     and in every frame drawn while the count arrives after the words were measured without it (the answer held).
+//   - A computer: no words on the strip, live's strip (since the layout check of 9 Dec 2026, I4b2-L1: the words drawn
+//     after the count made the strip a line taller than main's for a frame or more after each change that resized its
+//     room, the text size, COMPACT, the window, letters drawn wider, the picks; the second blocking finding on that
+//     part, so it went back to live's behaviour, rule 16); live's badge in the panels' heads, its tooltip the sentence.
+//     Checked at 1440x900, 1366x768 and 1280x720, text AUTO, S, M, L and XL, FULL and COMPACT; INTRADAY; with every
+//     face DejaVu Sans and with every letter 0.5 px wider; and in every frame drawn (an observer told after each
+//     frame's layout, before its paint, and a read after each paint) while the count's answer comes late and while the
+//     text size, COMPACT, the window, the letters and the picks change: never a strip taller than without the words.
 //   - A phone: a second line of the sticky head's as-of line, the badge and "for the index's members ›", which opens
 //     the sheet "Stand-in"; left out wherever it would make the head taller than main's or cut a word (live's badge
 //     stays): in a browser's tab at 430, 390 and 320, in the Home Screen app's frame at 393 and 320, and in the classic
-//     layout (the computer's strip) at 390 and 320; closed and INTRADAY, DejaVu Sans and letters 0.5 px wider.
-//   Each line names, page by page, the form drawn (long, short, line, or – left out) and the room measured in px.
+//     layout (the computer's strip, no words) at 390 and 320; closed and INTRADAY, DejaVu Sans and letters 0.5 px
+//     wider; and in every frame drawn (I4b2-L2) as the window widens from 320 to 393, 390 and 430 px and narrows back,
+//     in the tab and the frame, and as the statistics' answer comes late and changes the as-of words.
+//   Each line names, page by page, what is drawn (line, or – left out) and the room measured in px.
 //   - The switch: everyone else's ^TWII opens #asset/%5ETWII and the INDEX picker offers main's pages; nothing of TWSE's
 //     list reaches a screen. The preview account (here the local copy's om_idx = "1") gets #equities/taiex: ^TWII and
 //     its drivers, every panel, the words with and without `members`, the count naming the list, KEY DATA; and (since
@@ -33,9 +37,7 @@ const DATE = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
 // TAIEX's sentence: M = members.n and the list's date (W-6); without `members`, "Companies from TWSE's list …"
 const TAIEX_NOTE = new RegExp(`^41 companies from TWSE's list of listed companies \\(TWSE Open Data, dated ${DATE}\\) stand in for TAIEX's members, whose count is not read here\\.$`);
 const TAIEX_NOTE0 = "Companies from TWSE's list of listed companies (TWSE Open Data) stand in for TAIEX's members, whose count is not read here.";
-const SHORT = { ixic: "Nasdaq 100 members stand in for the index's", kospi: "KOSPI 200 members stand in for the index's", sse: "SSE 180 members stand in for the index's", taiex: "TWSE listed companies stand in for the index's" };
 const noteOk = (id, t, members = true) => (id === "taiex" ? (members ? TAIEX_NOTE.test(t ?? "") : t === TAIEX_NOTE0) : t === NOTE[id]);
-const longOk = (id, t, members = true) => !!t && t.startsWith("On this page ") && noteOk(id, t.slice(13).replace(/^[a-z]/, (c) => c.toUpperCase()), members);
 // the words §0.1 forbids on any screen: a licence, "personal use" on TWSE's line, an eligibility rule, "members" for TWSE's
 const FORBID = /OGDL|Open Government Data|政府資料開放|licen[cs]|eligib|TWSE (constituents|names)|of [\d,]+ TWSE listed companies members|\d+ of \d+ members priced/i;
 // beside TAIEX, "members" only in the designer's three phrases (§2.3, §2.4: the sentence's "TAIEX's members, whose count
@@ -55,32 +57,66 @@ const TWSE_LIST = /TWSE Open Data|TWSE listed companies|TWSE's list|Formosa Stan
 // TAIEX's drivers as a phone's rows name them (lib/short.ts): ^SOX, TWD=X, NQ=F and ^KS11
 const PHONE_DRIVERS = ["SOX", "USD/TWD", "NDX fut", "KOSPI"];
 
-// ---- in the page: the strip's STAND-IN (a computer, and the classic layout on a phone) ----
+// ---- in the page: the strip (a computer, and the classic layout on a phone): live's, with no STAND-IN words ----
 function stripIn() {
-  const strip = document.querySelector("#grid > .c12:not(.panel)"), si = strip?.querySelector("#eq-standin"), cnt = strip?.querySelector(".ix-cnt");
+  const strip = document.querySelector("#grid > .c12:not(.panel)"), si = strip?.querySelector("#eq-standin");
   const badges = [...document.querySelectorAll("#grid .panel .badge.proxy")].filter((b) => b.textContent === "STAND-IN").map((b) => b.getAttribute("title"));
   const ox = document.documentElement.scrollWidth - innerWidth;
-  if (!strip || !si) return { none: true, si: !!si, badges, ox };
+  if (!strip) return { none: true, badges, ox };
   const H = () => Math.round(strip.getBoundingClientRect().height * 10) / 10;
-  const cut = () => strip.scrollWidth > strip.clientWidth + 0.5 || si.scrollWidth > si.clientWidth + 0.5;
-  const tops = () => [...document.querySelectorAll("#grid > .panel")].map((p) => p.getBoundingClientRect().top);
-  const was = { no: si.classList.contains("ix-no"), sh: si.classList.contains("sh"), cnt: cnt?.classList.contains("ix-no") }, drawn = H(), drawnTops = tops();
-  const set = (no, sh) => { si.classList.toggle("ix-no", no); si.classList.toggle("sh", sh); };
-  set(true, false); const out = H(), outTops = tops();
-  cnt?.classList.add("ix-no"); const main = H(); cnt?.classList.toggle("ix-no", !!was.cnt);
-  // the room for the words: the strip's inner right less the right of what is drawn before them and the gap
-  const cs = getComputedStyle(strip), innerRight = strip.getBoundingClientRect().right - parseFloat(cs.paddingRight);
-  set(false, false);
-  const prev = [...strip.children].filter((c) => c !== si && c.getClientRects().length > 0 && !(c.compareDocumentPosition(si) & Node.DOCUMENT_POSITION_PRECEDING));
-  const prevRight = Math.max(...prev.map((c) => c.getBoundingClientRect().right), strip.getBoundingClientRect().left + parseFloat(cs.paddingLeft));
-  const room = Math.round((innerRight - prevRight - (parseFloat(cs.columnGap) || 0)) * 10) / 10;
-  const hLong = H(), cutLong = cut(), needLong = Math.round(si.scrollWidth * 10) / 10, longText = si.querySelector(".si-long")?.textContent ?? null;
-  set(false, true); const hShort = H(), cutShort = cut(), needShort = Math.round(si.scrollWidth * 10) / 10, shortText = si.querySelector(".si-short")?.textContent ?? null;
-  set(was.no, was.sh);
-  const form = si.dataset.form ?? null, shown = !was.no;
-  return { form, shown, sh: was.sh, drawn, out, main, hLong, hShort, cutLong, cutShort, room, needLong, needShort, longText, shortText, tip: si.getAttribute("title"), badge: si.querySelector(".badge")?.textContent ?? null,
-    words: shown ? si.innerText.replace(/\s+/g, " ").trim() : null, moved: drawnTops.length !== outTops.length || drawnTops.some((t, i) => Math.abs(t - outTops[i]) > 0.5), badges, term: document.body.classList.contains("term"), ox };
+  const drawn = H(), shown = !!si && si.getClientRects().length > 0, words = shown ? si.innerText.replace(/\s+/g, " ").trim() : null;
+  // the strip without any words of a STAND-IN part (main's strip: the picks and the count as drawn), in this task
+  let out = drawn; if (si) { const was = si.style.display; si.style.display = "none"; out = H(); si.style.display = was; }
+  return { si: !!si, shown, words, text: strip.innerText.replace(/\s+/g, " ").trim(), drawn, out, badges, term: document.body.classList.contains("term"), ox };
 }
+// ---- in the page, from the first frame: the strip, or the phone's head, as drawn in every frame (I4b2-L1, I4b2-L2) ----
+// An observer of a 1-px element resized in each frame's animation callback is told in every frame after its layout and
+// before its paint (made before the page's own observers, so told first: the page measures in its animation callbacks,
+// before layout, or after a later one); a message posted from each animation callback is read after that frame's paint.
+// Each read: the height drawn, whether STAND-IN words are drawn, and the height with them left out ("out", in the same
+// task, so nothing is drawn or observed), and on a phone whether the line would fit ("fits": no taller, nothing cut).
+// A read after a paint is of that paint only while the window has the size the frame was drawn at: a window resized
+// between a paint and that read (setViewportSize's change arrives as a task of its own) is laid out by the read itself
+// at the new size before any frame draws it, its resize event and its measure still to come. Such a read is kept,
+// marked `moved`, and judged by nothing; the next frame's reads are of what is drawn at the new size (seen on the
+// fixed page: a read at 430 px, of a frame painted at 320, laid out the line's 320-px decision; the frame after, the
+// first drawn at 430 px, had the line left out before its paint: C/I4b3/probe/frame393.cjs)
+function frames() {
+  const r1 = (x) => Math.round(x * 10) / 10, rec = (window.__fr = []), sizeAt = {};
+  const read = (k, fr) => {
+    const strip = document.querySelector("#grid > .c12:not(.panel)"), head = document.querySelector(".mp .mp-head");
+    const o = { k, t: Math.round(performance.now()), w: innerWidth }, size = `${innerWidth}x${innerHeight}`;
+    if (k === "pre") sizeAt[fr] = size; else if (sizeAt[fr] !== undefined && sizeAt[fr] !== size) o.moved = true;
+    if (strip) {
+      const si = strip.querySelector("#eq-standin"), H = () => r1(strip.getBoundingClientRect().height);
+      o.h = H(); o.words = !!si && si.getClientRects().length > 0; o.page = document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? null;
+      if (o.words) { const was = si.style.display; si.style.display = "none"; o.out = H(); si.style.display = was; } else o.out = o.h;
+    } else if (head) {
+      const ph = head.querySelector(".si-ph"), H = () => r1(head.getBoundingClientRect().height); if (!ph) return;
+      const line = ph.querySelector(".si-line"), asof = head.querySelector(".mp-asof"), cut = () => [asof, line].some((e) => !!e && e.scrollWidth > e.clientWidth + 0.5);
+      const was = ph.classList.contains("ix-no"); o.h = H(); o.words = !was; o.page = document.querySelector(".mp-sec > h2 > span")?.textContent ?? null; o.asof = (asof?.firstChild?.textContent ?? "").slice(0, 24);
+      ph.classList.add("ix-no"); o.out = H(); ph.classList.remove("ix-no"); const withIt = H(), cutWith = cut(); ph.classList.toggle("ix-no", was);
+      o.fits = withIt <= o.out + 0.5 && !cutWith;
+    } else return;
+    rec.push(o);
+  };
+  let f = 0, tick = null;
+  const pf = new ResizeObserver(() => read("pre", f));
+  const mc = new MessageChannel(); mc.port1.onmessage = (e) => read("post", e.data);
+  const loop = () => { f++;
+    if (!tick && document.body) { tick = document.createElement("div"); tick.style.cssText = "position:fixed;left:-20px;top:0;height:1px;width:1px;visibility:hidden;pointer-events:none"; document.body.appendChild(tick); pf.observe(tick); }
+    if (tick) { if (!tick.isConnected) document.body.appendChild(tick); tick.style.width = (f % 2 ? 2 : 1) + "px"; }
+    mc.port2.postMessage(f); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+}
+// the frames read since `t0` (performance.now() in the page), and those drawn taller than with the words left out
+const framesSince = (p, t0) => p.evaluate((t0) => (window.__fr ?? []).filter((r) => r.t >= t0), t0);
+const nowIn = (p) => p.evaluate(() => performance.now());
+// after a change: its 700 ms, and then, where the page drew fewer frames in that time (a page or COMPACT drawn anew),
+// until five frames have been read before their paint and five after (at most 5 s more; fewer still fail the check)
+const settle = async (p, t0) => { await p.waitForTimeout(700); await p.waitForFunction((t0) => { const f = (window.__fr ?? []).filter((r) => r.t >= t0); return f.filter((r) => r.k === "pre").length >= 5 && f.filter((r) => r.k === "post").length >= 5; }, t0, { timeout: 5000 }).catch(() => undefined); };
+const tallerOf = (fr) => fr.filter((r) => !r.moved && r.words && r.h > r.out + 0.5);
+const spells = (xs) => { const out = []; for (const r of xs) { const l = out[out.length - 1]; if (l && l.h === r.h && l.out === r.out && r.t - l.to <= 120) { l.to = r.t; l.n++; } else out.push({ h: r.h, out: r.out, w: r.w, page: r.page, from: r.t, to: r.t, n: 1 }); } return out.map((x) => `${x.h} px where ${x.out} px without the words (${x.page}, ${x.w} px wide), ${x.n} read(s) over ${x.to - x.from} ms`); };
 // ---- in the page: the phone head's line ----
 function phoneIn() {
   const head = document.querySelector(".mp-head"), asof = head?.querySelector(".mp-asof"), ph = head?.querySelector(".si-ph"), line = ph?.querySelector(".si-line"), badge = ph?.querySelector(".si-badge");
@@ -105,25 +141,15 @@ function phoneIn() {
 }
 
 // the verdicts
-function stripBad(id, s, { must = false, members = true } = {}) {
+function stripBad(id, s, { members = true } = {}) {
   const bad = [];
-  if (s.none) return [`no STAND-IN on the strip (${JSON.stringify(s)})`];
-  if (s.drawn > s.main + 0.5) bad.push(`strip ${s.drawn} px drawn, main's ${s.main} px`);
+  if (s.none) return [`no strip (${JSON.stringify(s)})`];
+  // live's strip: no STAND-IN part on it, drawn or left out, and none of its words
+  if (s.si) bad.push(`STAND-IN words on the strip${s.shown ? ` drawn, "${s.words}"` : " (left out)"}`);
+  if (/stand in|STAND-IN/i.test(s.text)) bad.push(`the strip says "${s.text}"`);
   if (s.drawn > s.out + 0.5) bad.push(`strip ${s.drawn} px drawn, ${s.out} px without the words`);
-  if (s.moved) bad.push("a panel moved");
-  const fitsLong = s.hLong <= s.out + 0.5 && !s.cutLong, fitsShort = s.hShort <= s.out + 0.5 && !s.cutShort;
-  const want = fitsLong ? "long" : fitsShort ? "short" : "none";
-  if (s.form !== want) bad.push(`form ${s.form}, the room says ${want} (long ${s.hLong}/${s.out} px${s.cutLong ? " cut" : ""}, short ${s.hShort} px${s.cutShort ? " cut" : ""})`);
-  if (s.shown !== (s.form !== "none")) bad.push(`drawn ${s.shown} for form ${s.form}`);
-  if (s.badge !== "STAND-IN") bad.push(`badge "${s.badge}"`);
-  if (!longOk(id, s.longText, members)) bad.push(`long form "${s.longText}"`);
-  if (s.shortText !== SHORT[id]) bad.push(`short form "${s.shortText}"`);
-  if (s.form === "short" && s.tip !== s.longText) bad.push(`short form's tooltip "${s.tip}"`);
-  if (s.form === "long" && s.words !== `STAND-IN ${s.longText}`) bad.push(`drawn "${s.words}"`);
-  if (s.form === "short" && s.words !== `STAND-IN ${s.shortText}`) bad.push(`drawn "${s.words}"`);
   // live's badge stays in the panels' heads, its tooltip the sentence
   if (!s.badges.length || !s.badges.every((t) => noteOk(id, t, members))) bad.push(`panel badges ${JSON.stringify(s.badges)}`);
-  if (must && s.form === "none") bad.push("no words where the room is plain");
   if (s.ox > 0) bad.push(`${s.ox} px sideways`);
   return bad;
 }
@@ -146,8 +172,7 @@ function phoneBad(id, s, { members = true } = {}) {
   if (s.ox > 0) bad.push(`${s.ox} px sideways`);
   return bad;
 }
-const formOf = (s) => (s.none ? "?" : s.form === "long" ? "long" : s.form === "short" ? "short" : "–");
-const stripLine = (rows) => rows.map(([id, s]) => `${id} ${formOf(s)}(room ${s.room}, long ${s.needLong}, short ${s.needShort})`).join(" ");
+const stripLine = (rows) => rows.map(([id, s]) => `${id} ${s.none ? "?" : `${s.si ? (s.shown ? "WORDS" : "part") : "–"}(strip ${s.drawn} px, ${s.badges.length} badge${s.badges.length === 1 ? "" : "s"})`}`).join(" ");
 const phoneLine = (rows) => rows.map(([id, s]) => `${id} ${s.none ? "?" : s.shown ? "line" : "–"}(head ${s.drawn}, main's ${s.live}, with the line ${s.withIt}${s.cutWith ? " cut" : ""}; line ${s.need} of ${s.room})`).join(" ");
 
 // the switch, per page and at once (lib/indices.ts asks it at each look): "0" off, "1" the preview account
@@ -177,7 +202,7 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
 
 (async () => { const b = await chromium.launch(); const t0 = Date.now();
   // ---------- a computer: the strip ----------
-  console.log("\n[a computer: STAND-IN in words on the strip, long where it fits whole, else short, else left out; the strip never taller than main's and no panel moved (the owner's Q1 open)]");
+  console.log("\n[a computer: live's strip, with no STAND-IN words (left out since the layout check of 9 Dec 2026, rule 16), never taller than without them; live's badge in the panels' heads, its tooltip the sentence]");
   {
     const SIZES = [[1440, 900], [1366, 768], [1280, 720]].flatMap(([w, h]) => ["AUTO", "S", "M", "L", "XL"].flatMap((size) => [false, true].map((compact) => ({ w, h, size, compact }))));
     const MORE = [{ w: 1440, h: 900, size: "AUTO", compact: false, live: true }, { w: 1440, h: 900, size: "AUTO", compact: true, live: true }, { w: 1280, h: 720, size: "XL", compact: false, live: true }, { w: 1280, h: 720, size: "XL", compact: true, live: true },
@@ -187,13 +212,13 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       const { ctx, p, errs } = await ctxFor(b, { viewport: { width: c.w, height: c.h } }, { prefs: { size: c.size, compact: c.compact, v: 2 }, live: c.live, wide: c.wide });
       try {
         await p.goto(MOCK + "#equities/ixic", { waitUntil: "networkidle" }); await ready(p, false);
-        const rows = await visit(p, false, c.wide, stripIn), must = c.w === 1440 && c.size === "AUTO" && !c.live && !c.wide;
-        const bad = rows.flatMap(([id, s]) => stripBad(id, s, { must }).map((x) => `${id}: ${x}`));
-        return { rows, bad, errs, main: [...new Set(rows.map(([, s]) => s.main))] };
+        const rows = await visit(p, false, c.wide, stripIn);
+        const bad = rows.flatMap(([id, s]) => stripBad(id, s).map((x) => `${id}: ${x}`));
+        return { rows, bad, errs, main: [...new Set(rows.map(([, s]) => s.out))] };
       } finally { await ctx.close(); }
     });
     all.forEach((c, i) => { const r = out[i], where = `${c.w}x${c.h} ${c.size} ${c.compact ? "COMPACT" : "FULL"}${c.live ? ", INTRADAY" : ""}${c.wide === "dejavu" ? ", DejaVu Sans" : c.wide === "spaced" ? ", letters 0.5 px wider" : ""}`;
-      ck(`${where}: strip ${r.main?.join("/") ?? "?"} px as main's; by page (form; the room right of the count and the words' widths, px) ${stripLine(r.rows)}`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === PAGES.length, { bad: r.bad, errs: r.errs }); });
+      ck(`${where}: the strip ${r.main?.join("/") ?? "?"} px, live's, with no STAND-IN words; by page (words on the strip, or –; the badges in the panels' heads) ${stripLine(r.rows)}`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === PAGES.length, { bad: r.bad, errs: r.errs }); });
     // a page that is no stand-in draws no words; TAIEX's without `members`: "Companies from TWSE's list …", no count
     const { ctx, p, errs } = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: "AUTO", compact: false, v: 2 } });
     await p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await ready(p, false);
@@ -203,41 +228,54 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
     const x = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: "AUTO", compact: false, v: 2 }, members: false });
     await x.p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await ready(x.p, false); await setIdx(x.p, true); await show(x.p, "taiex", false);
     const s0 = await x.p.evaluate(stripIn), cnt0 = await x.p.evaluate(() => { const c = document.querySelector(".ix-cnt"); return c && c.getClientRects().length ? c.textContent : null; }), ml0 = await x.p.locator("#eq-members-src").innerText().catch(() => null), lw0 = listWordsBad(await allWords(x.p));
-    ck(`TAIEX's page with a server from before IDX-1a-1 (no \`members\`): the sentence "${s0.longText}" (${formOf(s0)}), no count (${cnt0}), the members line "${ml0}"; "members" only in the designer's phrases and no "the index" for TWSE's list (${lw0.join("; ") || "none"})`, stripBad("taiex", s0, { must: true, members: false }).length === 0 && cnt0 === null && ml0 === "members: TWSE Open Data, listed companies" && lw0.length === 0 && x.errs.length === 0, { bad: stripBad("taiex", s0, { members: false }), cnt0, ml0, lw0, errs: x.errs }); await x.ctx.close();
-    // the count arriving after the words were measured without it, as a real server's answer can (here the mock's
-    // `om_mock_hold`, let go on cue once the words are drawn long): the words are measured again in the same task as
-    // the count (components/IndexLink.tsx), so no frame draws the strip taller (which moves every panel below it), even
-    // for one frame. A ResizeObserver on the strip sees every drawing that changes its size (told at each frame's layout).
-    for (const c of [{ size: "M", id: "ixic" }, { size: "AUTO", id: "ixic" }, { size: "AUTO", id: "sse" }]) {
-      const { ctx, p, errs } = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: c.size, compact: false, v: 2 } });
-      const where = `1440x900 ${c.size} FULL, ${c.id}`;
+    ck(`TAIEX's page with a server from before IDX-1a-1 (no \`members\`): the badge's sentence "${s0.badges?.[0]}", no words on the strip (${stripLine([["taiex", s0]])}), no count (${cnt0}), the members line "${ml0}"; "members" only in the designer's phrases and no "the index" for TWSE's list (${lw0.join("; ") || "none"})`, stripBad("taiex", s0, { members: false }).length === 0 && cnt0 === null && ml0 === "members: TWSE Open Data, listed companies" && lw0.length === 0 && x.errs.length === 0, { bad: stripBad("taiex", s0, { members: false }), cnt0, ml0, lw0, errs: x.errs }); await x.ctx.close();
+    // In every frame drawn while the strip's room changes without the page drawing its words again (I4b2-L1 of the
+    // layout check of 9 Dec 2026): the count's answer after the first drawing (the mock's `om_mock_hold`, let go on cue),
+    // the pages, the window, the text size, COMPACT, letters drawn wider, and at 1,280 x 720 with text L on SHANGHAI COMP
+    // the picks narrowed (1D, σ 1M), the page left and opened again, and the picks widened (12M, σ 12M). Each frame is
+    // read before its paint and after it (frames() above); none may draw STAND-IN words on the strip, and none a strip
+    // taller than without them. e883751's words, decided again only in the frame after such a change, drew the strip a
+    // line taller (48.6 px where main's is 30 at text M) for one frame or more at each of them
+    const size = (p, k) => p.evaluate((k) => { const sel = document.querySelector("#sz-ctl select"); if (!sel) return "no text size"; sel.value = k; sel.dispatchEvent(new Event("change", { bubbles: true })); return "ok"; }, k);
+    const compact = (p) => p.evaluate(() => { const c = document.querySelector("#cmp-ctl"); if (!c) return "no COMPACT"; c.click(); return "ok"; });
+    const pick = (p, label, value) => p.evaluate(([label, value]) => { const strip = document.querySelector("#grid > .c12:not(.panel)"), pk = [...(strip?.querySelectorAll(".pick") ?? [])].find((x) => x.querySelector(".lbl")?.textContent?.trim().toLowerCase() === label.toLowerCase()), sel = pk?.querySelector("select"); if (!sel) return `no ${label}`; sel.value = value; sel.dispatchEvent(new Event("change", { bubbles: true })); return "ok"; }, [label, value]);
+    const page = (p, id) => p.evaluate((id) => { location.hash = `equities/${id}`; return "ok"; }, id);
+    const seqs = [
+      { where: "1440x900 AUTO FULL", w: 1440, h: 900, size: "AUTO", start: "ixic", hold: true, steps: [
+        ["page KOSPI", (p) => page(p, "kospi")], ["page SHANGHAI COMP", (p) => page(p, "sse")], ["page NASDAQ COMP", (p) => page(p, "ixic")],
+        ["window 1366x768", (p) => p.setViewportSize({ width: 1366, height: 768 })], ["window 1280x720", (p) => p.setViewportSize({ width: 1280, height: 720 })], ["window 1440x900", (p) => p.setViewportSize({ width: 1440, height: 900 })],
+        ...["S", "M", "L", "XL", "AUTO"].map((k) => [`text ${k}`, (p) => size(p, k)]), ["COMPACT on", (p) => compact(p)], ["COMPACT off", (p) => compact(p)], ["letters 0.5 px wider", (p) => spaced(p)]] },
+      { where: "1280x720 L FULL", w: 1280, h: 720, size: "L", start: "sse", steps: [
+        ["period 1D", (p) => pick(p, "Period", "1D")], ["σ 1M", (p) => pick(p, "σ window", "m1")], ["page KOSPI (picks narrow)", (p) => page(p, "kospi")], ["page SHANGHAI COMP (picks narrow)", (p) => page(p, "sse")],
+        ["period 12M", (p) => pick(p, "Period", "12M")], ["σ 12M", (p) => pick(p, "σ window", "m12")]] },
+    ];
+    // (the two sequences side by side, each in its own context, their checks printed in order: the suite's time stays
+    // inside the runner's six minutes a suite with the other suites running beside it)
+    const seqOut = await pool(seqs, 2, async (q) => {
+      const res = [], { ctx, p, errs } = await ctxFor(b, { viewport: { width: q.w, height: q.h } }, { prefs: { size: q.size, compact: false, v: 2 } });
       try {
-        await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_hold", "index_stats"); } catch {} });
-        await p.goto(MOCK + `#equities/${c.id}`, { waitUntil: "networkidle" });
-        await p.waitForSelector("#eq-standin[data-form]", { timeout: 15000 }).catch(() => undefined);
-        await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
-        const before = await p.evaluate(() => { const strip = document.querySelector("#grid > .c12:not(.panel)"), si = strip?.querySelector("#eq-standin");
-          if (!strip || !si) return null;
-          const drawn = window.__drawn = [], t0 = performance.now();
-          const at = { h: Math.round(strip.getBoundingClientRect().height * 10) / 10, form: si.dataset.form ?? null, count: !!strip.querySelector(".ix-cnt"), table: !!document.querySelector("#grid .panel[data-k='eq-screener'] table"), cue: typeof window.__omLetGo === "function" };
-          new ResizeObserver(() => drawn.push({ t: Math.round(performance.now() - t0), h: Math.round(strip.getBoundingClientRect().height * 10) / 10, form: si.dataset.form ?? null, count: !!strip.querySelector(".ix-cnt:not(.ix-no)") })).observe(strip);
-          return at; });
-        await p.waitForTimeout(100);   // the observer's first word: the strip as drawn before the answer
-        await p.evaluate(() => window.__omLetGo?.());
-        await p.waitForSelector("#grid .panel[data-k='eq-screener'] table", { timeout: 8000 }).catch(() => undefined);
-        await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);
-        const s = await p.evaluate(stripIn), drawn = await p.evaluate(() => window.__drawn), cnt = await p.evaluate(() => document.querySelector("#grid > .c12:not(.panel) .ix-cnt:not(.ix-no)")?.textContent ?? null);
-        const bad = before ? stripBad(c.id, s, { must: true }) : ["no STAND-IN on the strip before the answer"];
-        if (before && (before.form !== "long" || before.count || before.table || !before.cue)) bad.push(`not the sequence asked for: before the answer the words ${before.form}, the count ${before.count ? "drawn" : "none"}, the table ${before.table ? "drawn" : "none"}, the cue ${before.cue}`);
-        if (!s.none && s.hLong <= s.out + 0.5 && !s.cutLong) bad.push(`not the sequence asked for: with the count the long form fits too (room ${s.room}, long ${s.needLong})`);
-        if (!cnt) bad.push("the count not drawn after the answer");
-        // each drawing: never taller than the strip without the words, nor than before the answer
-        const taller = (drawn ?? []).map((d, i, a) => ({ ...d, ms: i + 1 < a.length ? a[i + 1].t - d.t : null })).filter((d) => d.h > s.out + 0.5 || (before && d.h > before.h + 0.5));
-        if (!drawn?.length) bad.push("the observer saw no drawing");
-        for (const d of taller) bad.push(`drawn ${d.h} px (${s.out} px without the words, ${before?.h} px before the answer), the words ${d.form}, the count ${d.count ? "drawn" : "none"}, at ${d.t} ms, ${d.ms == null ? "to the end" : `for ${d.ms} ms`}`);
-        ck(`${where}: the count arriving after the words were measured long without it (the answer held, then let go): the words ${before?.form} → ${formOf(s)}, the count "${cnt}"; the strip in every drawing ${[...new Set((drawn ?? []).map((d) => d.h))].join(", ")} px (${s.out} px without the words, ${before?.h} px before the answer)`, bad.length === 0 && errs.length === 0, { bad, errs, drawn });
-      } catch (e) { ck(`${where}: the count arriving after the words were measured long without it`, false, String(e && e.message || e).split("\n")[0]); } finally { await ctx.close(); }
-    }
+        await ctx.addInitScript(frames);
+        if (q.hold) await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_hold", "index_stats"); } catch {} });
+        await p.goto(MOCK + `#equities/${q.start}`, { waitUntil: "networkidle" });
+        const steps = [];
+        if (q.hold) steps.push(["the count's answer after the first drawing", async (p) => { await p.waitForSelector("#grid > .c12:not(.panel) .pick", { timeout: 15000 }).catch(() => undefined); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300); return p.evaluate(() => (typeof window.__omLetGo === "function" && !document.querySelector("#grid > .c12:not(.panel) .ix-cnt") ? (window.__omLetGo(), "ok") : "not held")); }]);
+        else { await ready(p, false); }
+        for (const [name, fn] of [...steps, ...q.steps]) {
+          const t0 = await nowIn(p), r = await fn(p);
+          await settle(p, t0);
+          if (/^page/.test(name) || /answer/.test(name)) await p.waitForSelector("#grid .panel[data-k='eq-screener'] table", { timeout: 8000 }).catch(() => undefined);
+          const fr = await framesSince(p, t0), s = await p.evaluate(stripIn), id = { "NASDAQ COMP": "ixic", KOSPI: "kospi", "SHANGHAI COMP": "sse" }[fr[fr.length - 1]?.page] ?? q.start;
+          const bad = [...(r === "ok" || r === undefined ? [] : [`${name}: ${r}`]), ...stripBad(id, s)];
+          const words = fr.filter((x) => x.words), taller = tallerOf(fr), pre = fr.filter((x) => x.k === "pre").length, post = fr.length - pre;
+          if (pre < 5 || post < 5) bad.push(`too few frames read (${pre} before paint, ${post} after)`);
+          if (words.length) bad.push(`STAND-IN words drawn on the strip in ${words.length} of ${fr.length} reads`);
+          for (const t of spells(taller)) bad.push(`drawn ${t}`);
+          res.push([`${q.where} → ${name}: in each of the ${pre} frames read before their paint and ${post} after, the strip ${[...new Set(fr.map((x) => x.h))].join("/")} px, live's, no STAND-IN words, never taller than without them (${taller.length} taller); settled ${s.drawn} px on ${fr[fr.length - 1]?.page ?? "?"}`, bad.length === 0 && errs.length === 0, { bad: bad.slice(0, 8), errs: [...errs] }]);
+        }
+      } catch (e) { res.push([`${q.where}: the strip in every frame drawn`, false, String(e && e.message || e).split("\n")[0]]); } finally { await ctx.close(); }
+      return res;
+    });
+    seqOut.forEach((res, i) => (Array.isArray(res) ? res : [[`${seqs[i].where}: the strip in every frame drawn`, false, res]]).forEach(([n, ok, d]) => ck(n, ok, d)));
   }
 
   // ---------- a phone: the head's second line ----------
@@ -273,6 +311,61 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       ck(`${id} at 320: the line opens the sheet "${sh.t}" with "${sh.note}" and "${sh.members}"; Back closes it (${afterBack.hash}) and so does ✕ (${afterX.hash})`, sh.t === "Stand-in" && noteOk(id, sh.note) && want.test(sh.members ?? "") && !afterBack.open && afterBack.hash === hash && !afterX.open && afterX.hash === hash && errs.length === 0, { sh, afterBack, afterX, hash, errs });
       await ctx.close();
     }
+    // In every frame drawn as the window changes width (I4b2-L2 of the layout check of 9 Dec 2026): at 320 px the line is
+    // drawn where the as-of words wrap anyway; widened to 393, 390 or 430 they fit on one line, and the line drawn there
+    // makes the head a line taller (124.3 px where main's is 104.1). e883751 decided again only in the frame after the
+    // widening, so that frame was drawn with the line (73 to 169 ms here). Now the page decides in the frame that first
+    // draws the new width, before its layout. Each frame is read before its paint and after it (frames() above): none
+    // may draw the head taller than with the line left out (live's form, the badge)
+    const W = { 430: 932, 393: 852, 390: 844, 320: 568 };
+    const widen = async (lay) => {
+      const res = [], { ctx, p, errs } = await ctxFor(b, PH(320, 568), { frame: lay === "frame", v2: "1" });
+      try {
+        await ctx.addInitScript(frames);
+        await p.goto(MOCK + "#equities/ixic", { waitUntil: "networkidle" }); await ready(p, true);
+        const steps = [["393 px", 393], ["320 px", 320], ["430 px", 430], ["KOSPI", "kospi"], ["320 px", 320], ["390 px", 390], ["SHANGHAI COMP", "sse"], ["320 px", 320], ["430 px", 430]];
+        for (const [name, x] of steps) {
+          const t0 = await nowIn(p);
+          if (typeof x === "number") await p.setViewportSize({ width: x, height: W[x] }); else await show(p, x, true);
+          await settle(p, t0);
+          const fr = await framesSince(p, t0), s = await p.evaluate(phoneIn), page = fr[fr.length - 1]?.page, id = { "NASDAQ COMP": "ixic", KOSPI: "kospi", "SHANGHAI COMP": "sse" }[page] ?? "ixic";
+          const taller = tallerOf(fr), pre = fr.filter((r) => r.k === "pre").length, post = fr.length - pre, bad = phoneBad(id, s);
+          if (pre < 5 || post < 5) bad.push(`too few frames read (${pre} before paint, ${post} after)`);
+          for (const t of spells(taller)) bad.push(`drawn ${t}`);
+          res.push([`${lay} ${name === "KOSPI" || name === "SHANGHAI COMP" ? `page ${name}` : `window ${name} wide`}: in each of the ${pre} frames read before their paint and ${post} after (${fr.filter((r) => r.moved).length} of them read after the window moved, of no painted frame), the head ${[...new Set(fr.filter((r) => !r.moved).map((r) => r.h))].join("/")} px, never taller than with the line left out (${taller.length} taller); settled on ${page}: line ${s.shown ? "drawn" : "left out"} (head ${s.drawn} px, main's form ${s.live} px)`, bad.length === 0 && errs.length === 0, { bad: bad.slice(0, 8), errs: [...errs] }]);
+        }
+      } catch (e) { res.push([`${lay}: the head in every frame as the window changes width`, false, String(e && e.message || e).split("\n")[0]]); } finally { await ctx.close(); }
+      return res;
+    };
+    // The statistics' answer after the head was first drawn (the mock's `om_mock_hold`, let go on cue): "loading…" there,
+    // then the as-of words, which wrap at 320 px (and with INTRADAY at 390). The line is decided again in the drawing
+    // that brings the new as-of words (they are in its measure's key: components/StandIn.tsx), so no frame draws it left
+    // out where it now fits, nor drawn where it would make the head taller (e883751 left it out for a frame or more)
+    const late = async (c) => {
+      const res = [], { ctx, p, errs } = await ctxFor(b, c.o, { frame: !!c.frame, live: !!c.live, v2: "1" });
+      try {
+        await ctx.addInitScript(frames); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_hold", "index_stats"); } catch {} });
+        await p.goto(MOCK + `#equities/${c.id}`, { waitUntil: "networkidle" }); await p.waitForSelector(".mp-head .si-ph", { timeout: 15000 }).catch(() => undefined);
+        await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+        const before = await p.evaluate(() => ({ asof: document.querySelector(".mp-head .mp-asof")?.firstChild?.textContent ?? null, cue: typeof window.__omLetGo === "function" }));
+        const t0 = await nowIn(p); await p.evaluate(() => window.__omLetGo?.());
+        await p.waitForSelector(".mp-note.first", { timeout: 8000 }).catch(() => undefined); await p.waitForTimeout(700);
+        const fr = (await framesSince(p, t0)).filter((r) => !/^loading/.test(r.asof ?? "")), s = await p.evaluate(phoneIn);
+        const bad = phoneBad(c.id, s), out = fr.filter((r) => !r.moved && !r.words && r.fits), taller = tallerOf(fr);
+        if (before.asof !== "loading…" || !before.cue) bad.push(`not the sequence asked for: before the answer "${before.asof}", cue ${before.cue}`);
+        if (!s.shown) bad.push("not the sequence asked for: the line is not drawn once the answer is in");
+        if (fr.length < 5) bad.push(`too few frames read after the answer (${fr.length})`);
+        if (out.length) bad.push(`the line left out though it fits in ${out.length} read(s) after the answer, the first at ${out[0].t - t0} ms after the cue (head ${out[0].h} px, "${out[0].asof}…")`);
+        for (const t of spells(taller)) bad.push(`drawn ${t}`);
+        res.push([`${c.n}, ${c.id}: the statistics' answer after the head was drawn ("${before.asof}" → "${fr[fr.length - 1]?.asof ?? "?"}…"): in each of the ${fr.length} frames read since, the line drawn where it fits and left out where it would cost height (${out.length} left out though it fits, ${taller.length} taller); settled: line ${s.shown ? "drawn" : "left out"}, head ${s.drawn} px, main's form ${s.live} px`, bad.length === 0 && errs.length === 0, { bad: bad.slice(0, 8), errs: [...errs] }]);
+      } catch (e) { res.push([`${c.n}: the statistics' answer after the head was drawn`, false, String(e && e.message || e).split("\n")[0]]); } finally { await ctx.close(); }
+      return res;
+    };
+    // (the five side by side, four at a time, each in its own context, their checks printed in order: the suite's time
+    // stays inside the runner's six minutes a suite with the other suites running beside it)
+    const jobs = [...["tab", "frame"].map((lay) => ({ n: lay, run: () => widen(lay) })), ...[{ n: "tab 320", o: PH(320, 568), id: "kospi" }, { n: "frame 320", o: PH(320, 568), id: "ixic", frame: true }, { n: "tab 390, INTRADAY", o: PH(390, 844), id: "sse", live: true }].map((c) => ({ n: c.n, run: () => late(c) }))];
+    const jobOut = await pool(jobs, 4, (j) => j.run());
+    jobOut.forEach((res, i) => (Array.isArray(res) ? res : [[`${jobs[i].n}: the head in every frame`, false, res]]).forEach(([n, ok, d]) => ck(n, ok, d)));
   }
 
   // ---------- SHORT INTEREST: the reason where no per-name short data is read (D-R12), the figures where it is ----------
@@ -295,8 +388,13 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
   };
   const figsOk = (id, s) => !!s && s.empty === null && s.kind === FIGS[id] && s.value !== null && s.rows > 0 && (s.head ?? "").includes(FIGS[id]);
   console.log("\n[SHORT INTEREST: the reason where no per-name short data is read (KOSPI, HANG SENG, SHANGHAI COMP, TAIEX), and the figures where they are (FINRA's on S&P 500, NASDAQ COMP and NASDAQ 100; JPX's on NIKKEI 225 and TOPIX), on both layouts]");
-  for (const [where, opts, phone] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]]) {
+  // (the two side by side, each in its own context, their checks printed in order: the suite's time stays inside the
+  // runner's six minutes a suite with the other suites running beside it)
+  const SI = [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]];
+  const siOut = await pool(SI, 2, async ([where, opts, phone]) => {
+    const res = [], ck = (n, ok, d) => res.push([n, ok, d]);
     const { ctx, p, errs } = await ctxFor(b, opts, { prefs: phone ? null : { size: "AUTO", compact: false, v: 2 }, v2: phone ? "1" : null });
+    try {
     await p.goto(MOCK + "#equities/kospi", { waitUntil: "networkidle" }); await ready(p, phone);
     const got = [];
     for (const id of ["kospi", "hsi", "sse", "taiex", ...Object.keys(FIGS)]) {
@@ -312,14 +410,19 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       reason.every(([, s]) => !!s && s.empty === W && s.kind === null) && !/Public per-name short data is not available|No short data for this market/.test(txt) && errs.length === 0, { reason, errs });
     ck(`${where}: the figures where they are read: ${figs.map(([id, s]) => `${id} ${s ? (s.empty !== null ? `"${s.empty}"` : `${s.kind} ${s.value}%, ${s.rows} rows, head "${(s.head ?? "").replace(/^(\d+ )?SHORT INTEREST /i, "").slice(0, 48)}"`) : "no box"}`).join("; ")}`,
       figs.every(([id, s]) => figsOk(id, s)) && errs.length === 0, { bad: figs.filter(([id, s]) => !figsOk(id, s)), errs });
-    await ctx.close();
-  }
+    } catch (e) { res.push([`${where}: SHORT INTEREST's reason and figures`, false, String(e && e.message || e).split("\n")[0]]); } finally { await ctx.close(); }
+    return res;
+  });
+  siOut.forEach((res, i) => (Array.isArray(res) ? res : [[`${SI[i][0]}: SHORT INTEREST's reason and figures`, false, res]]).forEach(([n, ok, d]) => ck(n, ok, d)));
 
   // ---------- the switch ----------
-  for (const on of [false, true]) {
-    console.log(`\n[TAIEX's page: ${on ? "the preview account (the local copy's om_idx = \"1\")" : "everyone else (the switch off, as on main: an account outside the preview list, or nobody signed in)"}]`);
-    for (const [where, opts, phone] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["computer 1440x900 COMPACT", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]]) {
+  // (the six side by side, three at a time, each in its own context, their checks printed in order under their heads:
+  // the suite's time stays inside the runner's six minutes a suite with the other suites running beside it)
+  const SW = [false, true].flatMap((on) => [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["computer 1440x900 COMPACT", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]].map(([where, opts, phone]) => ({ on, where, opts, phone })));
+  const swOut = await pool(SW, 3, async ({ on, where, opts, phone }) => {
+    const res = [], ck = (n, ok, d) => res.push([n, ok, d]);
       const compact = /COMPACT/.test(where), { ctx, p, errs } = await ctxFor(b, opts, { prefs: phone ? null : { size: "AUTO", compact, v: 2 }, v2: phone ? "1" : null });
+    try {
       await ctx.addInitScript((on) => { try { localStorage.setItem("om_idx", on ? "1" : "0"); } catch {} }, on);
       // MARKETS' TAIEX row (om_mock_twii, as the live table has it)
       await p.goto(MOCK + (phone ? "?phone=new" : "") + "#market", { waitUntil: "networkidle" }); await p.waitForSelector(phone ? ".mp-row" : "table.mkt tbody tr.click", { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(500);
@@ -353,7 +456,7 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
         const seen = [];
         for (const h of ["equities/taiex", "equities/topix", "equities/nk225", "equities/spx", "equities/ixic", "equities/kospi", "equities/hsi", "equities/sse", "market", "asset/%5ETWII", "asset/%5ETWII/data"]) { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(900); const t = await bodyText(p); const m = TWSE_LIST.exec(t) ?? FORBID.exec(t); if (m) seen.push(`${h}: "${m[0]}"`); }
         ck(`${where}: #equities/taiex opens the default page, as an unknown id does (${eq.t}); nothing of TWSE's list on any of 11 screens (${seen.join("; ") || "none"})`, eq.t === "NIKKEI 225" && seen.length === 0 && errs.length === 0, { eq, seen, errs });
-        await ctx.close(); continue;
+        return res;
       }
       // the preview account: TAIEX's page
       const v = await p.evaluate((phone) => {
@@ -382,13 +485,17 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
         const s = await p.evaluate(stripIn), ix = await state(p, false), ixBad = judge("taiex", ix, false, { mustLink: true, mustCount: true });
         ck(`${where}: #equities/taiex is TAIEX's page ("${v.head01}"); drivers ${v.drivers.join(", ")}; ${v.panels.map(([k, ok]) => `${k.slice(3)} ${ok ? "drawn" : "MISSING"}`).join(", ")}`,
           eq.hash === "#equities/taiex" && v.title === "TAIEX" && JSON.stringify(v.drivers) === JSON.stringify(["^SOX", "TWD=X", "NQ=F", "^KS11"]) && v.panels.every(([, ok]) => ok) && errs.length === 0, { v, errs });
-        ck(`${where}: "${v.kdText}" → ${v.kd}; the count "${v.count}" ("${v.countTip}"); the members line "${v.members}"; FLOW "${(v.flow ?? "").slice(0, 80)}"; the strip's words ${formOf(s)} ("${s.words}"); the badge "${v.badge}"; no licence, eligibility or "members" words (${bad ? bad[0] : "none"})`,
+        ck(`${where}: "${v.kdText}" → ${v.kd}; the count "${v.count}" ("${v.countTip}"); the members line "${v.members}"; FLOW "${(v.flow ?? "").slice(0, 80)}"; no words on the strip (${stripLine([["taiex", s]])}); the badge "${v.badge}"; no licence, eligibility or "members" words (${bad ? bad[0] : "none"})`,
           v.kd === "#asset/%5ETWII/data" && v.kdText === "^TWII · KEY DATA · EVENTS · NEWS ↗" && v.count === "40 of 41 TWSE listed companies priced" && v.countTip === "Companies with a price from Yahoo Finance, of the list's 41"
-          && new RegExp(`^members: TWSE Open Data, listed companies, dated ${DATE}$`).test(v.members ?? "") && /TWD/.test(v.flow ?? "") && (compact || /TWSE listed companies · TWD/.test(v.flow ?? "")) && !/TWSE( ·| constituents| names)/.test(`${v.flow} ${v.screener}`) && /TWSE listed companies · closes of/.test(v.screener ?? "") && noteOk("taiex", v.badge) && stripBad("taiex", s, { must: true }).length === 0 && ixBad.length === 0 && !bad,
+          && new RegExp(`^members: TWSE Open Data, listed companies, dated ${DATE}$`).test(v.members ?? "") && /TWD/.test(v.flow ?? "") && (compact || /TWSE listed companies · TWD/.test(v.flow ?? "")) && !/TWSE( ·| constituents| names)/.test(`${v.flow} ${v.screener}`) && /TWSE listed companies · closes of/.test(v.screener ?? "") && noteOk("taiex", v.badge) && stripBad("taiex", s).length === 0 && ixBad.length === 0 && !bad,
           { v, s: stripBad("taiex", s), ix: ixBad, bad: bad?.[0] });
       }
-      await ctx.close();
-    }
+    } catch (e) { res.push([`${where}: TAIEX's page (${on ? "the preview account" : "everyone else"})`, false, String(e && e.message || e).split("\n")[0]]); } finally { await ctx.close(); }
+    return res;
+  });
+  for (const on of [false, true]) {
+    console.log(`\n[TAIEX's page: ${on ? "the preview account (the local copy's om_idx = \"1\")" : "everyone else (the switch off, as on main: an account outside the preview list, or nobody signed in)"}]`);
+    SW.forEach((j, i) => { if (j.on === on) (Array.isArray(swOut[i]) ? swOut[i] : [[`${j.where}: TAIEX's page`, false, swOut[i]]]).forEach(([n, ok, d]) => ck(n, ok, d)); });
   }
   console.log(`\n  (${Math.round((Date.now() - t0) / 1000)} s)`);
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();
