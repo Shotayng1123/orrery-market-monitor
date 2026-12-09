@@ -240,19 +240,43 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
     }
   }
 
-  // ---------- SHORT INTEREST's reason (D-R12) ----------
-  console.log("\n[SHORT INTEREST where no per-name short data is read (KOSPI, HANG SENG, SHANGHAI COMP, TAIEX), on both layouts]");
+  // ---------- SHORT INTEREST: the reason where no per-name short data is read (D-R12), the figures where it is ----------
+  // "No page loses short data", held both ways (the words re-check's F2 of IDX-4b): the server sends FINRA's short-sale
+  // volume for the two US lists, SP500 and NDX (api/index.ts indexStats), and the Tokyo pages read JPX's files
+  // (jp_shorts); the local copy's mock answers the same (lib/mock.ts). So S&P 500, NASDAQ COMP and NASDAQ 100 (both on
+  // NDX's list; NASDAQ 100 behind the switch) draw FINRA's figures, NIKKEI 225 and TOPIX JPX's, each with its source in
+  // the head, and none of them a reason or live's "No short-volume data" in their place
+  const FIGS = { spx: "FINRA", ixic: "FINRA", ndx: "FINRA", nk225: "JPX", topix: "JPX" };
+  const shortIn = (phone) => {
+    const T = (e) => (e ? e.innerText.replace(/\s+/g, " ").trim() : null);
+    const box = phone ? [...document.querySelectorAll(".mp-sec")].find((s) => /^Short interest/.test(s.querySelector("h2 > span")?.textContent ?? "")) : document.querySelector('.panel[data-k="eq-short"]');
+    if (!box) return null;
+    const head = T(phone ? box.querySelector("h2") : box.querySelector(".phead")), e = box.querySelector(".empty"), all = T(box) ?? "";
+    const kind = /short-volume share/i.test(all) ? "FINRA" : /short-selling share/i.test(all) ? "JPX" : null;
+    // (the computer's heads are in capitals: innerText gives "SHORT-SELLING SHARE · 8 DEC 2026 43.0%")
+    const value = (kind === "FINRA" ? /short-volume share\s*(\d+\.\d)%/i : /short-selling share · [^%]*?(\d+\.\d)%/i).exec(all)?.[1] ?? null;
+    const rows = [...box.querySelectorAll("tbody tr")].filter((r) => [...r.cells].some((c) => /\d%$/.test(T(c) ?? ""))).length;
+    return { empty: e ? T(e) : null, head, kind, value, rows };
+  };
+  const figsOk = (id, s) => !!s && s.empty === null && s.kind === FIGS[id] && s.value !== null && s.rows > 0 && (s.head ?? "").includes(FIGS[id]);
+  console.log("\n[SHORT INTEREST: the reason where no per-name short data is read (KOSPI, HANG SENG, SHANGHAI COMP, TAIEX), and the figures where they are (FINRA's on S&P 500, NASDAQ COMP and NASDAQ 100; JPX's on NIKKEI 225 and TOPIX), on both layouts]");
   for (const [where, opts, phone] of [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]]) {
     const { ctx, p, errs } = await ctxFor(b, opts, { prefs: phone ? null : { size: "AUTO", compact: false, v: 2 }, v2: phone ? "1" : null });
     await p.goto(MOCK + "#equities/kospi", { waitUntil: "networkidle" }); await ready(p, phone);
     const got = [];
-    for (const id of ["kospi", "hsi", "sse", "taiex", "spx", "topix"]) {
-      await setIdx(p, id === "taiex"); await show(p, id, phone);
-      got.push([id, await p.evaluate((phone) => { const box = phone ? [...document.querySelectorAll(".mp-sec")].find((s) => /^Short interest/.test(s.querySelector("h2 > span")?.textContent ?? "")) : document.querySelector('.panel[data-k="eq-short"]'); const e = box?.querySelector(".empty"); return e ? e.innerText.replace(/\s+/g, " ").trim() : (box ? "(figures)" : null); }, phone)]);
+    for (const id of ["kospi", "hsi", "sse", "taiex", ...Object.keys(FIGS)]) {
+      await setIdx(p, id === "taiex" || id === "ndx"); await show(p, id, phone);
+      // (JPX's panel asks jp_shorts on its own: its figures, or an empty state other than its "Loading …", within 8 s)
+      let s = null;
+      for (let i = 0; i < 40; i++) { s = await p.evaluate(shortIn, phone); if (s && (s.kind !== null || (s.empty !== null && !/^Loading/.test(s.empty)))) break; await p.waitForTimeout(200); }
+      got.push([id, s]);
     }
     const W = "No short data read for this market The Monitor reads no per-name short-selling source for this exchange.";
-    const txt = await bodyText(p);
-    ck(`${where}: ${got.map(([id, t]) => `${id} "${t}"`).join("; ")}`, got.slice(0, 4).every(([, t]) => t === W) && got.slice(4).every(([, t]) => t !== W && t !== null) && !/Public per-name short data is not available|No short data for this market/.test(txt) && errs.length === 0, { got, errs });
+    const txt = await bodyText(p), reason = got.filter(([id]) => !FIGS[id]), figs = got.filter(([id]) => FIGS[id]);
+    ck(`${where}: the reason where no per-name short data is read: ${reason.map(([id, s]) => `${id} "${s?.empty ?? (s ? `(figures: ${s.kind})` : null)}"`).join("; ")}`,
+      reason.every(([, s]) => !!s && s.empty === W && s.kind === null) && !/Public per-name short data is not available|No short data for this market/.test(txt) && errs.length === 0, { reason, errs });
+    ck(`${where}: the figures where they are read: ${figs.map(([id, s]) => `${id} ${s ? (s.empty !== null ? `"${s.empty}"` : `${s.kind} ${s.value}%, ${s.rows} rows, head "${(s.head ?? "").replace(/^(\d+ )?SHORT INTEREST /i, "").slice(0, 48)}"`) : "no box"}`).join("; ")}`,
+      figs.every(([id, s]) => figsOk(id, s)) && errs.length === 0, { bad: figs.filter(([id, s]) => !figsOk(id, s)), errs });
     await ctx.close();
   }
 
