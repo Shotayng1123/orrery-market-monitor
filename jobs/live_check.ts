@@ -52,7 +52,7 @@ const named = (s: string | null | undefined): string => (s && s.length <= 48 && 
 // never " (here …", which the code writes after no message (LC-F1). After a head that is a message ("failed: …", "gave up
 // after …: …"), nothing: jobs/relay_deno.ts writes nothing after it (l.119, l.120). No detail prints nothing (LC-N1).
 // A head is the code's own only for the job and the outcome that write it (LC-F1b): a job's failure is mostly a raw
-// message (tick/index.ts l.66, daily/index.ts l.67, stats_deno.ts l.31, relay_deno.ts l.61), and a message can begin with
+// message (tick/index.ts l.66, daily/index.ts l.67, stats_deno.ts l.57, relay_deno.ts l.61), and a message can begin with
 // any head's words. So each head names its writers: the relay's (job "relay", relay_deno.ts l.123, l.136; "dry: …" never
 // reaches job_runs), the minute job's ("tick", tick/index.ts l.40, l.51, l.61, all ok), the daily jobs' stand-down (the
 // relay's jobs under "daily:", daily/index.ts l.39), the list jobs' ("‹list›: …" when ok, "spark|quotes: Yahoo answered

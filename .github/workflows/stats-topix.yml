@@ -1,36 +1,64 @@
 name: stats-topix
 # TOPIX has ~1,600 names: too many for one Edge Function call, so its daily statistics and net money flow run
 # here with Deno (same code as the `daily` function). Due at 07:40 UTC = 16:40 JST, after the Tokyo close.
-# GitHub starts this repository's scheduled runs hours late (8 to 10 hours for this one, 9-13 Nov 2026), so the run
-# is requested at 02:10 UTC (a job may last six hours at most) and its first step waits until 07:40 UTC; a run
-# that starts later goes at once.
+# GitHub starts this repository's scheduled runs hours late (8 to 10 hours for this one, 9-13 Nov 2026), and on some
+# days not at all: of the 17 weekdays 16 Nov-8 Dec 2026, 2 Dec had no run, 3 Dec's only run started at 00:21 UTC and
+# was cancelled at the six-hour limit while it waited, and 4 Dec's failed after its wait (GitHub's run times). So:
+#   - the run is asked for three times each weekday (02:10, 06:10 and 10:10 UTC; a job may last six hours at most);
+#   - its first step waits until 07:40 UTC; a run that starts later goes at once, and one that starts so early that the
+#     wait alone would last 6 h or more (the job's limit, so it could never reach the work: 3 Dec's 00:21 start waited six
+#     hours and was cancelled) stops at once with a fixed note, leaving the day to a later run. A start after 01:40 UTC
+#     waits as before ST-1, and one so soon after 01:40 that its wait and the rest of the job together pass six hours
+#     may still be cancelled at the limit, as before. The job's time outside the wait was 24 to 79 s in the 15
+#     scheduled runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20
+#     then); TWSE's part (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;
+#   - a scheduled run passes --if-missing: for each list in turn, a part job_runs logs as done since the day's 07:40 UTC
+#     (stats-actions:<list>, mflow-actions:<list>; a holiday counts as a weekday) is not done again
+#     (jobs/lib/statsrun.ts), so a later run works only on the parts an earlier one did not get through (on all of
+#     them when it cannot read job_runs);
+#   - scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both do a part;
+#     GitHub keeps one run waiting behind the running one and cancels an older waiting one, which the newer one stands
+#     for;
+#   - a run started by hand (workflow_dispatch) has a concurrency group of its own (its run id), no wait and no
+#     --if-missing: it goes at once and does both parts of each list it names, as before ST-1.
 # --node-modules-dir=none: jobs/package.json would otherwise make Deno look for npm packages in node_modules.
 # Since IDX-4a-2 (9 Dec 2026) TWSE's listed companies run here too, after TOPIX, by the same path: about 1,092 names,
-# too many for one Edge Function call. Taipei closes at 05:30 UTC, before the run's first step ends.
+# too many for one Edge Function call. Taipei closes at 05:30 UTC, before a scheduled run works (07:40 UTC at the
+# earliest); a run started by hand goes at once, even while Taipei trades.
 on:
   schedule:
     - cron: "10 2 * * 1-5"
+    - cron: "10 6 * * 1-5"
+    - cron: "10 10 * * 1-5"
   workflow_dispatch:
     inputs:
       indices:
         description: "Space-separated index ids (TOPIX NK225 SP500 NDX KOSPI200 HSI SSE180 TWSE)"
         default: "TOPIX TWSE"
+concurrency:
+  group: stats-topix-${{ github.event_name == 'schedule' && 'schedule' || github.run_id }}
+  cancel-in-progress: false
 jobs:
   stats:
     runs-on: ubuntu-latest
     timeout-minutes: 360
     steps:
       - name: Wait until 07:40 UTC
+        id: wait
         if: github.event_name == 'schedule'
         run: |
           now=$(date -u +%s); target=$(date -u -d "today 07:40" +%s)
+          if [ $((target - now)) -ge 21600 ]; then echo "too early: the wait until 07:40 UTC would last 6 h or more, the job's limit, so the statistics are left to a later run"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi
           if [ "$now" -lt "$target" ]; then echo "waiting $((target - now)) s"; sleep $((target - now)); fi
       - uses: actions/checkout@v4
+        if: steps.wait.outputs.go != 'false'
       - uses: denoland/setup-deno@v2
+        if: steps.wait.outputs.go != 'false'
         with:
           deno-version: v2.x
       - name: Statistics and money flow
+        if: steps.wait.outputs.go != 'false'
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: deno run -A --node-modules-dir=none jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow
+        run: deno run -A --node-modules-dir=none jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}
