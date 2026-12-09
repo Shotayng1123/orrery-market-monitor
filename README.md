@@ -1010,7 +1010,11 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   answers equal on a database with the file and on one without it; the same as a role that may make roles and as one
   that may not). The fill engine's own file and its check are held out of the repository: the file stopped at the
   deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of
-  the API can book a fill.
+  the API can book a fill. And since 9 Dec 2026 (TIE-1, `tie-order.test.cjs`) the market table as its migrations make
+  it, with names in the Nikkei 225 and TOPIX across a page of 1,000 rows and Postgres's unstable sort forcing the
+  fault, read by the results calendar, the news alerts' companies and WATCHLIST as written: each row once, a name's
+  lists all there and in `NAME_ORDER`, its name (and on the calendar its sector, size and date, with Yahoo's conf./est.
+  mark on it) its first list's.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1122,8 +1126,37 @@ weekdays since IDX-4a-2; on no screen of everyone's yet, EQUITIES included, and 
 for the preview account only): NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's
 page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.
 So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has
-today. On the seven lists each answers as it did, with the same requests but for that one filter. `sim/logic.test.ts`
+today. On the seven lists each answers as it did, with the same requests but for that one filter (since TIE-1 below,
+three of them also order by the list last, and the results calendar and the news alerts' companies take a name in two
+lists from its first list in `NAME_ORDER`). `sim/logic.test.ts`
 [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.
+
+**A name in two lists, read whole** (since 9 Dec 2026, TIE-1). The readers that take every list's rows in pages of
+1,000 order them by a unique key, the list last: NEWS › Results calendar by results date, symbol and list; the news
+alerts' companies (and with them the names of NEWS' tickers) and WATCHLIST by symbol and list. So where a page ends
+between a name's two rows, each still comes back once (a row written, moved by a new value of its order or deleted
+between the reads of two pages can still be missed or read twice: no order prevents that). Until then they ordered by
+date and symbol, or by symbol alone, and a name in two lists (the Nikkei 225 and TOPIX) whose two rows fell either
+side of a page's end could come back as one row twice and the other not at all: its lists then lacked one, and NEWS'
+ticker chips could lose the Nikkei 225's one-word name with its row (a headline that called the company by that word
+alone then got no chip for it). The results calendar's row for such a name now takes its name, sector, market cap and
+date (with Yahoo's conf./est. mark on it) from its row in the first of its lists in `NAME_ORDER` (the S&P 500, the
+Nikkei 225, the Nasdaq-100, TOPIX, …), as WATCHLIST names it: the Nikkei 225's before TOPIX's, the S&P 500's before
+the Nasdaq-100's (until then the row read first: the earlier date, and on one date whichever row the database returned
+first), and with that size whether it passes the USD 10bn+ filter. Its tooltip lists the lists in that order, "NK225,
+TOPIX" and "SP500, NDX", and the publishers it credits after them in the same order, "(Nikkei, JPX · personal use)"
+(until then in the order read). The news alerts' companies and the names on NEWS' ticker chips take the name the same
+way, and a company's size there is the larger of its rows', as before; so where a name's two rows are named
+differently, the headlines that match it, the news alerts they raise and its chips follow the first list's name.
+Nothing else on a screen changes. WATCHLIST reads the rows it read before (a watchlist's rows, 400 at most, are one
+page) and names a name as before; only where a name's two rows hold the same close date and the same quote time, or
+none, are its figures now those of the row whose list comes first in alphabetical order (NDX's, NK225's), where they
+were whichever row the database returned first. `sim/sql/tie-order.test.cjs` shows the fault and the fix on PGlite.
+`sim/logic.test.ts` [TIE] holds every reader of the server and the jobs that pages a table to a unique order, or to
+reading only the columns its order fixes, or names it with what a tie can cost it (on 9 Dec 2026 one is named: the
+watched stocks the alerts read in `alerts.ts`, where, across a page of more than 1,000 watchlist rows, a watched stock
+in none of the lists can lose its name and its alert then names it by its symbol; not fixed here, a slice of its own).
+`sim/readme.test.ts` [TIE] holds this paragraph to the code.
 
 **TWSE's listed companies, read and priced** (since 9 Dec 2026, IDX-4a-2; server only, nothing on screen changed until IDX-4b).
 The constituents job (`monitor-constituents`, 00:40 UTC every day) reads the list `TWSE` from TWSE Open Data: the rows
@@ -1152,13 +1185,21 @@ request, 100 a quote request; the schedules in `20261208000001_idx_twse.sql`), f
 
 | Read | Requests a weekday |
 |---|---|
-| statistics (`stats-topix`): 55 spark requests and 11 quote requests | 66 |
-| money flow (`stats-topix --mflow`): 11 quote requests | 11 |
+| statistics (`stats-topix`, the run that does TWSE's part): 55 spark requests and 11 quote requests | 66 |
+| money flow (`stats-topix --mflow`, the same run): 11 quote requests | 11 |
 | flow (`monitor-flow-twse`): 15 runs × 11 quote requests | 165 |
 | **Yahoo, total** | **242** |
 | Yahoo's cookie and crumb: 2 each time a run holds none younger than 25 minutes (each flow run; `stats-topix` each 25 minutes) | at most 30, and 2 for each 25 minutes of TWSE's part of `stats-topix` |
 | profiles and names (`monitor-sectors-twse`, every day): a profile request for each name without a sector and a quote request for each 100 without an English name, of 400 names at most, and its cookie and crumb | at most 406 a day until every name has a sector (about three days), then at most 3 while a name has no English name |
 | TWSE (`monitor-constituents`, every day): robots.txt, then the list | 2 |
+
+`stats-topix` is asked for three times each weekday (since ST-1), and the table counts each of its parts once: a later
+scheduled run that weekday asks Yahoo nothing for a part of TWSE's that `job_runs` logs as gone through since 07:40 UTC.
+A part that failed is not logged so, and a later scheduled run that weekday that gets to its work asks for it again,
+from its start; a scheduled run that cannot read `job_runs`, and a run started by hand, ask for both parts whatever was
+logged. Such a weekday asks for more: each such run asks again for the parts it does, 66 and 11 requests for both, as
+the table counts them.
+
 
 Yahoo's coverage of all 1,092 names is not known: of 100 asked on 30 Nov 2026, 100 were priced and 99 had a market cap.
 
@@ -1199,6 +1240,29 @@ its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the st
 ("SP500: …"). A failed or stood-down run of those three, and every run of `daily:sectors`, names none: their 429s are
 summed under "no list named". The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a
 detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.
+
+**TOPIX's and TWSE's statistics on GitHub** (since 9 Dec 2026). A scheduled run of `stats-topix` works out the
+statistics and money flow of TOPIX, then of TWSE's listed companies (since IDX-4a-2), on GitHub not before 07:40 UTC
+(16:40 in Tokyo, after the close; Taipei closes at 05:30 UTC); a run started by hand (Actions › stats-topix › Run
+workflow) goes at once, does both parts of each list it names (`TOPIX TWSE` unless others are typed) and does not read
+`job_runs`. GitHub starts this repository's scheduled runs hours late and on some days not at all (of the weekdays from
+16 Nov to 8 Dec 2026, three had no TOPIX statistics), so the run is asked for three times each weekday, at 02:10, 06:10
+and 10:10 UTC. Scheduled runs go one at a time: while one runs, the next is held, and a newer one takes the held one's
+place, which GitHub marks as cancelled (grey in the Actions list). A scheduled run that starts so early that its wait
+for 07:40 UTC would last 6 h or more, the job's limit, stops at once with a fixed note and leaves the day to a later run
+(3 Dec's run, which started at 00:21 UTC, waited six hours and was cancelled at the limit). Any other scheduled run
+first reads `job_runs` for each list in turn: a part of that list (`stats-actions:‹list›`, `mflow-actions:‹list›`) that
+went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words. So a later run
+asks Yahoo nothing for a list whose two parts went through, and does again only a part that failed or that no run
+reached; a run that cannot read `job_runs` says "‹list›: today's runs could not be read, so the work is done again" and
+does both parts of that list. A holiday in Tokyo or Taipei counts as a weekday: its first run works the statistics out
+again, as every run on a holiday did before, and the later ones do not. A list that fails prints, on the line after
+"‹list›: failed", "‹list›: cause: " and the cause in fixed words alone: "Yahoo answered 429", "Yahoo answered with an
+error", "no answer in time", "a database write failed" or "other" (a read the database refused is "other"); the message
+itself still goes to `job_runs` only, and the next list is still worked out (the run then ends as failed). A missed day
+is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth history
+again. `sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.
+
 
 ### When a closed market opens (since 2026-11-21)
 

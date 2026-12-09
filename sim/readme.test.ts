@@ -7,10 +7,12 @@
 // three sentences of the two READMEs that the logic file still held to the code are held here too (the "personal use"
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
-// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts), so jobs/ alone installed is enough; and it runs
-// web/e2e/run.cjs --list, which needs only Node's own modules and starts nothing (CI-3).
+// nothing (jobs/probes/lib.ts, web/src/lib/labels.ts; [ST] loads jobs/lib/statsrun.ts, which imports nothing
+// either), so jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
+// and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
@@ -1013,22 +1015,23 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
   const S = [
     "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies, read daily and priced on weekdays since IDX-4a-2; on no screen of everyone's yet, EQUITIES included, and since IDX-4b on TAIEX's EQUITIES page for the preview account only):",
     "NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.",
-    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter.",
+    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter (since TIE-1 below, three of them also order by the list last, and the results calendar and the news alerts' companies take a name in two lists from its first list in `NAME_ORDER`).",
     "`sim/logic.test.ts` [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.",
   ];
   const said = S.map((s) => flat.includes(s));
   // each reader the sentences name, as written: its whole query, from the table to the end of the chain, leaves TWSE's
   // rows out and asks nothing else (a filter added after another, as after search's .or( or the calendar's .gte(, fails
   // here too), and the readers that name their lists are as before. A second read of a reader is no change to a chain:
-  // sim/logic.test.ts [SP] holds each reader's requests, their count included, to main's
+  // sim/logic.test.ts [SP] holds each reader's requests, their count included, to main's. Since TIE-1 (9 Dec 2026) three
+  // of them, the results calendar, WATCHLIST and the news alerts' companies, end their order with the list (section [TIE])
   const N = 'neq\\("idx", "TWSE"\\)';
   const code: Array<[string, boolean]> = [
-    ["the results calendar", new RegExp(`selectAll<EarnRow>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,sector,mcap,earnings_at,earnings_est"\\)\\.${N}\\.gte\\("earnings_at", from\\)\\.lte\\("earnings_at", to\\)\\.order\\("earnings_at"\\)\\.order\\("symbol"\\)\\);\\n`).test(api)],
+    ["the results calendar", new RegExp(`selectAll<EarnRow>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,sector,mcap,earnings_at,earnings_est"\\)\\.${N}\\.gte\\("earnings_at", from\\)\\.lte\\("earnings_at", to\\)\\.order\\("earnings_at"\\)\\.order\\("symbol"\\)\\.order\\("idx"\\)\\);\\n`).test(api)],
     ["search", new RegExp(`\\n    db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en,sector,idx"\\)\\.${N}\\.or\\("symbol\\.ilike\\." \\+ like \\+ ",name\\.ilike\\." \\+ like \\+ ",name_en\\.ilike\\." \\+ like\\)\\.limit\\(12\\),\\n`).test(api)],
-    ["WATCHLIST", new RegExp(`selectCols<StatLike & LimitStat>\\(\\(cols\\) => db\\.from\\("constituent_stats"\\)\\.select\\(cols\\)\\.in\\("symbol", syms\\)\\.${N}\\.order\\("symbol"\\), \\[`).test(api)],
+    ["WATCHLIST", new RegExp(`selectCols<StatLike & LimitStat>\\(\\(cols\\) => db\\.from\\("constituent_stats"\\)\\.select\\(cols\\)\\.in\\("symbol", syms\\)\\.${N}\\.order\\("symbol"\\)\\.order\\("idx"\\), \\[`).test(api)],
     ["the stock page's card", new RegExp(`const \\{ data: con \\} = await db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\);`).test(api)],
     ["the stock page", new RegExp(`\\n    db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\),`).test(stock)],
-    ["the news alerts' companies", new RegExp(`selectAll<\\{ idx: string; symbol: string; name: string; mcap: number \\| null \\}>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,mcap"\\)\\.${N}\\.order\\("symbol"\\)\\);\\n`).test(news) && /^export const CCY: Record<string, keyof Fx \| "USD"> = \{ SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" \};$/m.test(news)],
+    ["the news alerts' companies", new RegExp(`selectAll<\\{ idx: string; symbol: string; name: string; mcap: number \\| null \\}>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,mcap"\\)\\.${N}\\.order\\("symbol"\\)\\.order\\("idx"\\)\\);\\n`).test(news) && /^export const CCY: Record<string, keyof Fx \| "USD"> = \{ SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" \};$/m.test(news)],
     ["a watched stock's alert name", new RegExp(`const \\{ data: named \\} = await db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en"\\)\\.in\\("symbol", extra\\.map\\(\\(w\\) => w\\.symbol\\)\\)\\.${N};\\n`).test(alerts) && /^const WIDE_MARKET: Record<string, MarketId> = \{ TOPIX: "TSE", NDX: "NYSE", KOSPI200: "KRX", HSI: "HKEX", SSE180: "SSE" \};$/m.test(alerts)],
     ["the Morning Note's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\)\\.map\\(\\(r\\) => r\\.symbol\\)\\);\\n`).test(note)],
     ["the Weekly Strategy's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\) out\\.add\\(r\\.symbol\\);\\n`).test(weekly)],
@@ -1043,8 +1046,71 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
   const consts = src("supabase/functions/_shared/constituents.ts"), twAddr = [...new Set(consts.match(/https?:\/\/[^\s"'`]*twse\.com\.tw[^\s"'`]*/g) ?? [])];
   ck(`README: the list kept off the screens, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and one job reads TWSE's open data (${readers.length} file${readers.length === 1 ? "" : "s"} outside jobs/probes/ name twse.com.tw${readers.length ? `: ${readers.join(", ")}` : ""}; its addresses ${twAddr.join(" ") || "none"})`,
     said.every(Boolean) && JSON.stringify(readers) === JSON.stringify(["supabase/functions/_shared/constituents.ts"]) && JSON.stringify(twAddr) === JSON.stringify(["https://openapi.twse.com.tw/robots.txt", "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"]), { missing: S.filter((_, i) => !said[i]), readers, twAddr });
-  ck(`the code: each reader the README names leaves TWSE's rows out, its whole query as before but for that filter (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
+  ck(`the code: each reader the README names leaves TWSE's rows out, its whole query as before but for that filter and, in three, the list last in its order (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
     code.every(([, v]) => v) && n === 9 && logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet"), code.filter(([, v]) => !v).map(([k]) => k));
+}
+
+console.log("\n[TIE] TIE-1 (9 Dec 2026): what README.md says of a name in two lists, read whole, held to the code, sim/sql/tie-order.test.cjs and sim/logic.test.ts [TIE]");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const api = src("supabase/functions/api/index.ts"), news = src("supabase/functions/_shared/newsalerts.ts"), row = src("supabase/functions/_shared/watchrow.ts");
+  const logic = src("sim/logic.test.ts"), sql = src("sim/sql/package.json"), tie = src("sim/sql/tie-order.test.cjs");
+  const S = [
+    "**A name in two lists, read whole** (since 9 Dec 2026, TIE-1). The readers that take every list's rows in pages of 1,000 order them by a unique key, the list last: NEWS › Results calendar by results date, symbol and list; the news alerts' companies (and with them the names of NEWS' tickers) and WATCHLIST by symbol and list. So where a page ends between a name's two rows, each still comes back once (a row written, moved by a new value of its order or deleted between the reads of two pages can still be missed or read twice: no order prevents that).",
+    "Until then they ordered by date and symbol, or by symbol alone, and a name in two lists (the Nikkei 225 and TOPIX) whose two rows fell either side of a page's end could come back as one row twice and the other not at all: its lists then lacked one, and NEWS' ticker chips could lose the Nikkei 225's one-word name with its row (a headline that called the company by that word alone then got no chip for it).",
+    "The results calendar's row for such a name now takes its name, sector, market cap and date (with Yahoo's conf./est. mark on it) from its row in the first of its lists in `NAME_ORDER` (the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX, …), as WATCHLIST names it: the Nikkei 225's before TOPIX's, the S&P 500's before the Nasdaq-100's (until then the row read first: the earlier date, and on one date whichever row the database returned first), and with that size whether it passes the USD 10bn+ filter.",
+    "Its tooltip lists the lists in that order, \"NK225, TOPIX\" and \"SP500, NDX\", and the publishers it credits after them in the same order, \"(Nikkei, JPX · personal use)\" (until then in the order read).",
+    "The news alerts' companies and the names on NEWS' ticker chips take the name the same way, and a company's size there is the larger of its rows', as before; so where a name's two rows are named differently, the headlines that match it, the news alerts they raise and its chips follow the first list's name.",
+    "Nothing else on a screen changes. WATCHLIST reads the rows it read before (a watchlist's rows, 400 at most, are one page) and names a name as before; only where a name's two rows hold the same close date and the same quote time, or none, are its figures now those of the row whose list comes first in alphabetical order (NDX's, NK225's), where they were whichever row the database returned first.",
+    // the checks' paragraph (sim/sql) and supabase/README.md's WATCHLIST, on the same change
+    "read by the results calendar, the news alerts' companies and WATCHLIST as written: each row once, a name's lists all there and in `NAME_ORDER`, its name (and on the calendar its sector, size and date, with Yahoo's conf./est. mark on it) its first list's.",
+  ];
+  const supa = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const supaS = "since TIE-1, 9 Dec 2026, it reads them by symbol and then list, a unique order, so where a page of 1,000 ends between a name's two rows each still comes back once; a watchlist's rows, 400 at most, are one page, so it reads the rows it read before, and only where a name's two rows hold the same close date and the same quote time, or none, are its figures now those of the row whose list comes first in alphabetical order (NDX's, NK225's), where they were whichever row the database returned first).";
+  const said = S.map((s) => flat.includes(s));
+  // the code the sentences describe: the three orders (their whole chains are [SP]'s), the calendar and the companies
+  // taking a name's row and lists by NAME_ORDER, NAME_ORDER in the order the sentence gives, and the two checks run
+  const fn = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i)); };
+  const earn = fn(api, "async function earnings(days: number) {"), uni = fn(news, "export async function loadUniverse(");
+  const facts: Array<[string, boolean]> = [
+    ["the calendar by results date, symbol and list", /\.order\("earnings_at"\)\.order\("symbol"\)\.order\("idx"\)\);/.test(earn)],
+    ["its row and lists by NAME_ORDER, Yahoo's mark the row's", /oneRowPerName\(rows\)\.map\(\(\{ row: r, idxs \}\) =>/.test(earn) && /indices: idxs, mcapUsd, at: r\.earnings_at, estimate: r\.earnings_est \?\? null \};/.test(earn)],
+    ["WATCHLIST's figures: the newest close, then quote, the first read on a tie", /if \(!o \|\| r\.d > o\.d \|\| \(r\.d === o\.d && \(r\.q_time \?\? ""\) > \(o\.q_time \?\? ""\)\)\) by\.set\(r\.symbol, r\);/.test(row)],
+    ["the companies by symbol and list", /\.order\("symbol"\)\.order\("idx"\)\);/.test(uni)],
+    ["their name and lists by NAME_ORDER, the larger size", /oneRowPerName\(rows\)\.map\(/.test(uni) && /name: r\.name, short: shortName\(r\.name\), mcapUsd: size\.get\(r\.symbol\) \?\? null, idxs/.test(uni)],
+    ["WATCHLIST by symbol and list", /\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\)\.order\("idx"\), \[/.test(api)],
+    ["NAME_ORDER: the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX first", /export const NAME_ORDER = \["SP500", "NK225", "NDX", "TOPIX", /.test(row)],
+    ["the database check run by npm test", /&& node --experimental-strip-types tie-order\.test\.cjs"/.test(sql) && tie.includes("NAME_ORDER")],
+    ["sim/logic.test.ts [TIE]", logic.includes("[TIE] TIE-1 (9 Dec 2026")],
+  ];
+  ck(`README: a name in two lists, read whole, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and supabase/README.md's WATCHLIST (${supa.includes(supaS)}); the code (${facts.map(([k, v]) => `${k} ${v}`).join("; ")})`,
+    said.every(Boolean) && supa.includes(supaS) && facts.every(([, v]) => v), { missing: S.filter((_, i) => !said[i]), supa: supa.includes(supaS), code: facts.filter(([, v]) => !v).map(([k]) => k) });
+
+  // What a unique order does, in every word written about it (the screens check of TIE-1's first build, B1): it does not
+  // stop a page of 1,000 from ending between a name's two rows; it makes each of them come back once when one does. So
+  // no README, no file of the server or the jobs and no check claims that the order keeps the two rows on one page (its
+  // lines read as one, comment marks taken out). And where the code and the checks name what the calendar's row takes from
+  // the row of its first list, they name Yahoo's mark with the name, sector, size and date (B2)
+  const flatSrc = (t: string) => t.replace(/\n\s*(?:\/\/+|\*+(?!\/)|#)?[ \t]*/g, " ").replace(/\s+/g, " ");
+  const files: string[] = ["README.md", "supabase/README.md"];
+  const walk = (rel: string): void => {
+    for (const f of (readDir(new URL(`../${rel}`, import.meta.url), { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>)) {
+      if (f.name === "node_modules") continue;
+      if (f.isDirectory()) walk(`${rel}${f.name}/`); else if (/\.(ts|tsx|cjs|mjs|js|md)$/.test(f.name)) files.push(`${rel}${f.name}`);
+    }
+  };
+  walk("supabase/functions/"); walk("jobs/"); walk("sim/");
+  const cannot = new RegExp(["(?:cannot|can't|can not|could not|no page(?: boundary)? can) (?:split|straddle)", "cannot be (?:split|straddled)"].join("|"), "gi");
+  const said2 = files.flatMap((f) => { const t = flatSrc(src(f)); return [...t.matchAll(cannot)].map((m) => `${f}: "…${t.slice(Math.max(0, m.index! - 60), m.index! + 60).trim()}…"`); });
+  const tieHead = tie.slice(0, tie.indexOf("const { PGlite }")), mark = "conf./est. mark";
+  const named: Array<[string, boolean]> = [
+    ["watchrow.ts oneRowPerName", flatSrc(row).includes("which gives it its name (and on the results calendar its sector, size and date, with Yahoo's conf./est. mark on it)")],
+    ["api/index.ts earnings", flatSrc(earn).includes("its name, sector, size and date (with Yahoo's conf./est. mark on it) are its row's in the list first in NAME_ORDER")],
+    ["tie-order.test.cjs", flatSrc(tieHead).includes(`its name, sector, market cap and date (with Yahoo's ${mark} on it) from the first of them`)],
+  ];
+  ck(`no word says a unique order stops a page from splitting a name's two rows (${files.length} files read: ${said2.length} say so${said2.length ? ": " + said2.join("; ") : ""}); the calendar row's Yahoo mark named with its name, sector, size and date (${named.map(([k, v]) => `${k} ${v}`).join("; ")})`,
+    files.length >= 150 && said2.length === 0 && named.every(([, v]) => v), { said2, named: named.filter(([, v]) => !v).map(([k]) => k) });
 }
 
 console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md say of TWSE's listed companies, read daily and priced, held to the code, the migration and sim/logic.test.ts [TW]; the requests a weekday worked out from the code");
@@ -1096,7 +1162,7 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
   // Taipei's dates, the TWD count, the sectors run: README.md's words held to istats.ts and daily/index.ts
   ck(`README: "A close of a \`.TW\` stock is dated by Taipei's day, and so is its money flow", and each flow detail counts the priced quotes in TWD: istats.ts dates .TW by Asia/Taipei (${/\.TW\$\/\.test\(symbol\) \? localDate\("Asia\/Taipei"/.test(istats)}) and writes the clause for TWSE alone (${/if \(idx !== "TWSE"\) return "";/.test(istats)}); the shared sectors run leaves TWSE's rows out (${/else q = q\.neq\("idx", "TWSE"\);/.test(daily)})`,
     flat.includes("A close of a `.TW` stock is dated by Taipei's day, and so is its money flow.") && flat.includes('each detail with how many of the priced quotes are in TWD ("1090 of 1090 in TWD")') && /\.TW\$\/\.test\(symbol\) \? localDate\("Asia\/Taipei"/.test(istats) && /if \(idx !== "TWSE"\) return "";/.test(istats) && /else q = q\.neq\("idx", "TWSE"\);/.test(daily)
-      && flat.includes("`stats-topix` works out its statistics and money flow after TOPIX's") && /\|\| 'TOPIX TWSE' \}\} --mflow$/m.test(wf) && /default: "TOPIX TWSE"/.test(wf));
+      && flat.includes("`stats-topix` works out its statistics and money flow after TOPIX's") && /\|\| 'TOPIX TWSE' \}\} --mflow\$\{\{ github\.event_name == 'schedule' && ' --if-missing' \|\| '' \}\}$/m.test(wf) && /default: "TOPIX TWSE"/.test(wf));
   // (d) the requests a weekday, worked out from the code: the batch sizes of yahoo.ts, the flow's schedule, 1,092 names
   const batchOf = (f: string): number => num(/for \(let i = 0; i < symbols\.length; i \+= (\d+)\) \{\n {4}const batch = symbols\.slice\(i, i \+ \d+\);/, yahoo.slice(yahoo.indexOf(`export async function ${f}(`)));
   const sparkN = batchOf("spark"), quoteN = batchOf("quotes");
@@ -1105,7 +1171,7 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
   const N = 1092, sLimit = num(/limit=(\d+)/, argOf("monitor-sectors-twse")), ceil = (a: number, b: number) => Math.ceil(a / b);
   const stats = ceil(N, sparkN) + ceil(N, quoteN), mflow = ceil(N, quoteN), flow = runs * ceil(N, quoteN), total = stats + mflow + flow, crumbs = 2 * runs, prof = sLimit + 2 + ceil(sLimit, quoteN);
   const D = [
-    `| statistics (\`stats-topix\`): ${ceil(N, sparkN)} spark requests and ${ceil(N, quoteN)} quote requests | ${stats} |`, `| money flow (\`stats-topix --mflow\`): ${mflow} quote requests | ${mflow} |`,
+    `| statistics (\`stats-topix\`, the run that does TWSE's part): ${ceil(N, sparkN)} spark requests and ${ceil(N, quoteN)} quote requests | ${stats} |`, `| money flow (\`stats-topix --mflow\`, the same run): ${mflow} quote requests | ${mflow} |`,
     `| flow (\`monitor-flow-twse\`): ${runs} runs × ${ceil(N, quoteN)} quote requests | ${flow} |`, `| **Yahoo, total** | **${total}** |`,
     `| Yahoo's cookie and crumb: 2 each time a run holds none younger than 25 minutes (each flow run; \`stats-topix\` each 25 minutes) | at most ${crumbs}, and 2 for each 25 minutes of TWSE's part of \`stats-topix\` |`,
     `| profiles and names (\`monitor-sectors-twse\`, every day): a profile request for each name without a sector and a quote request for each 100 without an English name, of ${sLimit} names at most, and its cookie and crumb | at most ${prof} a day until every name has a sector (about three days), then at most 3 while a name has no English name |`,
@@ -1205,6 +1271,128 @@ console.log("\n[I4b] IDX-4b (9 Dec 2026, C/idx-workorder.md §3.5): the README's
   const unq = said.filter((x) => !x.ok);
   ck(`no sentence of README.md, supabase/README.md or web/src's strings says no screen shows TWSE's list unless it says everyone's (I4br-W1; ${texts.length} files read): ${said.map((x) => `${x.f} "${x.at.slice(0, 40)}…" ${x.ok ? "everyone's" : "UNQUALIFIED"}`).join("; ") || "none"}`,
     unq.length === 0 && said.length > 0 && texts.length > 100 && texts.every(([, t]) => t.length > 0), { unqualified: unq });
+}
+
+console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's statistics on GitHub (since the merge with IDX-4a-2) is what stats-topix.yml, jobs/stats_deno.ts and jobs/lib/statsrun.ts do, and what the workflow's and statsrun.ts's comments say of it");
+{
+  const flat = (t: string) => t.replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const main = flat(src("README.md")), wf = src(".github/workflows/stats-topix.yml"), job = src("jobs/stats_deno.ts"), istats = src("supabase/functions/_shared/istats.ts");
+  const from = main.indexOf("**TOPIX's and TWSE's statistics on GitHub**"), para = from >= 0 ? main.slice(from, main.indexOf("### When a closed market opens", from)) : "";
+  // statsrun.ts imports nothing: loaded here as it is, to put the README's cases to it
+  let SR: { DUE_UTC_MIN: number; dayStart: (ms: number) => number; causeOf: (e: unknown) => string; CAUSES: readonly string[] } | null = null;
+  try { SR = createRequire(import.meta.url)("../jobs/lib/statsrun.ts"); } catch { /* the checks say so */ }
+  const day = (at: string) => (SR ? new Date(SR.dayStart(Date.parse(at))).toISOString() : "");
+  // the merge with IDX-4a-2 (8 Dec 2026): the run names TOPIX, then TWSE, unless others are typed, and the job works the
+  // named lists in turn, reading job_runs for each list's two parts inside its loop; a failed list does not end the loop
+  // (no break: the catch logs it, sets the exit code and the next list goes on); Tokyo closes at 15:30 there (06:30 UTC)
+  // and Taipei at 13:30 there (05:30 UTC) in the session table, so 07:40 UTC is 70 and 130 minutes after them
+  const sess = src("supabase/functions/_shared/sessions.ts"), loop = job.indexOf("for (const idx of idxs) {");
+  const perList = loop > 0 && job.indexOf("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") > loop && job.includes('const idxs = (args.length ? args : ["TOPIX"]) as IndexId[];')
+    && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow") && /^ {8}default: "TOPIX TWSE"$/m.test(wf);
+  const goesOn = loop > 0 && !/\bbreak\b|\breturn\b/.test(job.slice(loop)) && /await logRun\(job, false, msg, t0\);\n {4}Deno\.exitCode = 1;\n {2}\}\n\}\s*$/.test(job);
+  const at = (iso: string, tz: string) => { try { return new Date(iso).toLocaleTimeString("en-GB", { timeZone: tz, hour12: false }); } catch { return ""; } };
+  const closes = sess.includes('{ id: "TSE", name: "Tokyo", tz: "Asia/Tokyo", sessions: [[hm(9), hm(11, 30)], [hm(12, 30), hm(15, 30)]]') && sess.includes('{ id: "TWSE", name: "Taipei", tz: "Asia/Taipei", sessions: [[hm(9), hm(13, 30)]]')
+    && at("2026-12-08T06:30:00Z", "Asia/Tokyo") === "15:30:00" && at("2026-12-08T05:30:00Z", "Asia/Taipei") === "13:30:00" && !!SR && SR.DUE_UTC_MIN - (6 * 60 + 30) === 70 && SR.DUE_UTC_MIN - (5 * 60 + 30) === 130;
+  // a part left out: the run asks Yahoo nothing for a list whose two parts are logged (it goes on to the next list before
+  // any work); a read of job_runs that fails or throws gives null, said in fixed words, and both parts are done
+  const skip = job.includes("if (!stats && !mflow) { console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`); continue; }")
+    && job.indexOf("continue; }") < job.indexOf("await computeIndexStats(");
+  const unread = job.includes("if (done === null) console.log(`${idx}: today's runs could not be read, so the work is done again`);") && job.includes("return error ? null : new Set(") && job.includes("} catch { return null; }")
+    && job.includes("const stats = !mflowOnly && !done?.has(`stats-actions:${idx}`), mflow = wantFlow && !done?.has(`mflow-actions:${idx}`);");
+  // a part is logged as gone through only after its own work; a failure is logged not ok under the part's name
+  const okAfter = job.indexOf("const detail = await computeIndexStats(idx, ") >= 0 && job.indexOf("await logRun(job, true, detail, t0);") > job.indexOf("const detail = await computeIndexStats(idx, ")
+    && job.includes("if (mflow) { const d2 = await computeMoneyFlow(idx, (s) => console.log(\"  \" + s)); console.log(`mflow ${d2}`); await logRun(job, true, d2, t0); }") && job.includes("await logRun(job, false, msg, t0);");
+  // (1) a scheduled run not before 07:40 UTC; a run started by hand at once, both parts, no read of job_runs (fix round,
+  // ST1-B2: the sentence said "not before 07:40" of every run); asked for three times each weekday at the README's hours
+  const crons = [...wf.matchAll(/^ {4}- cron: "([^"]+)"$/gm)].map((m) => m[1]), hours = crons.map((c) => /^(\d+) (\d+) \* \* 1-5$/.exec(c)).map((m) => (m ? `${m[2].padStart(2, "0")}:${m[1].padStart(2, "0")}` : "?"));
+  const due = !!SR && SR.DUE_UTC_MIN === 7 * 60 + 40 && wf.includes('target=$(date -u -d "today 07:40" +%s)') && /^ {4}timeout-minutes: 360$/m.test(wf);
+  // by hand: the workflow is named stats-topix and has workflow_dispatch (TOPIX TWSE by default, since IDX-4a-2); the wait is on a scheduled run
+  // only; the run line passes --mflow always and --if-missing on a scheduled run only (so a hand run does both parts and
+  // reads nothing of job_runs); a hand run's concurrency group is its own run id, so nothing holds it
+  const byHand = /^name: stats-topix$/m.test(wf) && /^ {2}workflow_dispatch:\n {4}inputs:\n {6}indices:\n {8}description: [^\n]+\n {8}default: "TOPIX TWSE"$/m.test(wf)
+    && /- name: Wait until 07:40 UTC\n {8}id: wait\n {8}if: github\.event_name == 'schedule'\n/.test(wf) && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}")
+    && /^ {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}$/m.test(wf) && job.includes("const since = dayStart(Date.now()), done = ifMissing ? await doneSince(");
+  const timesSaid = para.includes("A scheduled run of `stats-topix` works out the statistics and money flow of TOPIX, then of TWSE's listed companies (since IDX-4a-2), on GitHub not before 07:40 UTC (16:40 in Tokyo, after the close; Taipei closes at 05:30 UTC); a run started by hand (Actions › stats-topix › Run workflow) goes at once, does both parts of each list it names (`TOPIX TWSE` unless others are typed) and does not read `job_runs`.")
+    && !para.includes("works out TOPIX's statistics and money flow on GitHub") && !main.includes("**TOPIX's statistics on GitHub**") && perList && closes
+    && para.includes("of the weekdays from 16 Nov to 8 Dec 2026, three had no TOPIX statistics") && para.includes(`so the run is asked for three times each weekday, at ${hours.slice(0, -1).join(", ")} and ${hours[hours.length - 1]} UTC.`);
+  ck(`README: a scheduled run not before 07:40 UTC works out TOPIX, then TWSE's listed companies (Taipei's close 05:30 UTC); a run started by hand at once with both parts of each list it names (TOPIX TWSE unless typed) and no read of job_runs; asked for three times each weekday at the workflow's hours (${hours.join(", ")}; words ${timesSaid}, code ${due}, by hand ${byHand}, lists in turn ${perList}, closes ${closes})`, timesSaid && due && byHand && crons.length === 3, { crons });
+  // (2) what a scheduled run reads first, the parts by name, since the last weekday's 07:40 UTC, a holiday a weekday
+  const read = /db\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", new Date\(since\)\.toISOString\(\)\)/.test(job)
+    && job.includes("doneSince([`stats-actions:${idx}`, `mflow-actions:${idx}`], since)") && job.includes("const since = dayStart(Date.now()), done = ifMissing ?")
+    && wf.includes("jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow${{ github.event_name == 'schedule' && ' --if-missing' || '' }}");
+  // each part left out is said (fix round: money flow done and the statistics not was left out without a word)
+  const fixed = job.includes("console.log(`${idx}: already written since ${new Date(since).toISOString()}: nothing to do`)") && job.includes("console.log(`${idx}: statistics already written since ${new Date(since).toISOString()}: money flow only`)")
+    && job.includes("else if (!mflow && wantFlow) console.log(`${idx}: money flow already written since ${new Date(since).toISOString()}: statistics only`)");
+  const days = [day("2026-12-08T13:08:12Z"), day("2026-12-05T10:00:00Z"), day("2026-12-07T05:00:00Z"), day("2026-11-23T10:41:10Z"), day("2026-11-23T13:00:00Z")];
+  const daysOk = JSON.stringify(days) === JSON.stringify(["2026-12-08T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-12-04T07:40:00.000Z", "2026-11-23T07:40:00.000Z", "2026-11-23T07:40:00.000Z"]) && !!SR && SR.dayStart.length === 1;
+  const readSaid = para.includes("Any other scheduled run first reads `job_runs` for each list in turn: a part of that list (`stats-actions:‹list›`, `mflow-actions:‹list›`) that went through since the last weekday's 07:40 UTC is not done again, and the run says so in fixed words.")
+    && para.includes("So a later run asks Yahoo nothing for a list whose two parts went through, and does again only a part that failed or that no run reached; a run that cannot read `job_runs` says \"‹list›: today's runs could not be read, so the work is done again\" and does both parts of that list.")
+    && para.includes("A holiday in Tokyo or Taipei counts as a weekday: its first run works the statistics out again, as every run on a holiday did before, and the later ones do not.")
+    && !para.includes("(`stats-actions:TOPIX`, `mflow-actions:TOPIX`)") && !para.includes("A Tokyo holiday counts as a weekday");
+  ck(`README: a scheduled run first reads job_runs for each list in turn, for its two parts done since the last weekday's 07:40 UTC (the same day for every list: dayStart takes the time alone), asks Yahoo nothing for a list whose two parts went through, does both when job_runs cannot be read, and a holiday in Tokyo or Taipei is a weekday (words ${readSaid}, code ${read && fixed}, per list ${perList}, skip ${skip}, unread ${unread}, logged after the work ${okAfter}, days ${days.map((d) => d.slice(0, 16)).join(", ")})`, readSaid && read && fixed && perList && skip && unread && okAfter && daysOk, { days });
+  // (3) a start whose wait would last 6 h or more, the job's limit, stops at once with a fixed note (fix round, ST1-B1:
+  // the stop was at 5 h 30 min, and the words said such a start used to be cancelled, which was false from 01:41:19 to
+  // 02:09:59 UTC; sim/logic.test.ts [ST] runs the step against live's on those starts)
+  const early = wf.includes('if [ $((target - now)) -ge 21600 ]; then echo "too early: the wait until 07:40 UTC would last 6 h or more, the job\'s limit, so the statistics are left to a later run"; echo "go=false" >> "$GITHUB_OUTPUT"; exit 0; fi')
+    && (wf.match(/^ {8}if: steps\.wait\.outputs\.go != 'false'$/gm) ?? []).length === 3 && /^ {4}timeout-minutes: 360$/m.test(wf) && 21600 === 360 * 60;
+  const earlySaid = para.includes("A scheduled run that starts so early that its wait for 07:40 UTC would last 6 h or more, the job's limit, stops at once with a fixed note and leaves the day to a later run (3 Dec's run, which started at 00:21 UTC, waited six hours and was cancelled at the limit).")
+    && !/5 h 30 min|used to be cancelled/.test(para) && !/5 h 30 min|19800|19,800/.test(wf);
+  ck(`README: a start whose wait would last 6 h or more, the job's limit, stops at once with a fixed note (words ${earlySaid}, code ${early})`, earlySaid && early);
+  // (4) a failure's cause in fixed words, the five of statsrun.ts in its order; the message to job_runs only
+  const quoted = /the cause in fixed words alone: ((?:"[^"]+", )*"[^"]+" or "[^"]+") \(a read the database refused is "other"\); the message itself still goes to `job_runs` only, and the next list is still worked out \(the run then ends as failed\)\./.exec(para)?.[1] ?? "";
+  const listed = [...quoted.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const cause = /console\.error\(`\$\{idx\}: failed`\);\n {4}console\.error\(`\$\{idx\}: cause: \$\{causeOf\(e\)\}`\);\n {4}await logRun\(job, false, msg, t0\);/.test(job)
+    && !!SR && JSON.stringify(listed) === JSON.stringify(SR.CAUSES) && SR.causeOf(new Error("permission denied for table constituents")) === "other" && SR.causeOf(new Error("constituent_stats: permission denied")) === "a database write failed";
+  const causeSaid = para.includes("A list that fails prints, on the line after \"‹list›: failed\", \"‹list›: cause: \" and the cause in fixed words alone:");
+  ck(`README: a list that fails prints its cause on the next line in fixed words, the ${listed.length} statsrun.ts names in its order (${listed.join("; ")}), a refused read "other", and the next list still goes on, the run ending as failed (words ${causeSaid}, code ${cause}, goes on ${goesOn})`, causeSaid && cause && goesOn, { listed });
+  // (5) a missed day filled by the next run that goes through: the newest close and the whole three-year breadth history
+  const fill = /const sinceBreadth = new Date\(Date\.now\(\) - 3\.1 \* 365\.25 \* 86400e3\)/.test(istats) && /for \(const part of chunk\(bh, 1000\)\) \{ const \{ error: be \} = await db\.from\("breadth_history"\)\.upsert\(part, \{ onConflict: "idx,d" \}\)/.test(istats);
+  const fillSaid = para.includes("A missed day is filled by the next run that goes through: it books the newest close and writes the whole three-year breadth history again.")
+    && para.includes("`sim/logic.test.ts` [ST] and `sim/readme.test.ts` [ST] hold these sentences.") && src("sim/logic.test.ts").includes("[ST] ST-1 (8 Dec 2026)");
+  ck(`README: a missed day is filled by the next run that goes through, the breadth history written whole (words ${fillSaid}, code ${fill})`, fillSaid && fill);
+  // (6) scheduled runs one at a time, a newer held run taking an older one's place, which GitHub shows as cancelled
+  const oneAtATime = /^concurrency:\n {2}group: stats-topix-\$\{\{ github\.event_name == 'schedule' && 'schedule' \|\| github\.run_id \}\}\n {2}cancel-in-progress: false$/m.test(wf);
+  const oneSaid = para.includes("Scheduled runs go one at a time: while one runs, the next is held, and a newer one takes the held one's place, which GitHub marks as cancelled (grey in the Actions list).");
+  ck(`README: scheduled runs go one at a time, a newer held run taking the held one's place, shown as cancelled (words ${oneSaid}, code ${oneAtATime})`, oneSaid && oneAtATime);
+  // (7) the merge with IDX-4a-2 (8 Dec 2026): the table of the requests TWSE's list adds counts each part of stats-topix
+  // once (55 + 11 and 11 for 1,092 names: [TW] (d) works them out from yahoo.ts); the sentence after it says when a
+  // weekday asks for more, as the code does it: three scheduled runs, a later one leaving out a part logged as gone
+  // through (logged only after the part's work), a failed part logged not ok and done again from its start by the next
+  // scheduled run that gets to its work, a run that cannot read job_runs or started by hand doing both parts
+  const rows = main.includes("| statistics (`stats-topix`, the run that does TWSE's part): 55 spark requests and 11 quote requests | 66 |") && main.includes("| money flow (`stats-topix --mflow`, the same run): 11 quote requests | 11 |")
+    && !main.includes("| statistics (`stats-topix`): ") && !main.includes("| money flow (`stats-topix --mflow`): ");
+  const after = main.includes("`stats-topix` is asked for three times each weekday (since ST-1), and the table counts each of its parts once: a later scheduled run that weekday asks Yahoo nothing for a part of TWSE's that `job_runs` logs as gone through since 07:40 UTC. A part that failed is not logged so, and a later scheduled run that weekday that gets to its work asks for it again, from its start; a scheduled run that cannot read `job_runs`, and a run started by hand, ask for both parts whatever was logged. Such a weekday asks for more: each such run asks again for the parts it does, 66 and 11 requests for both, as the table counts them.")
+    && main.indexOf("| TWSE (`monitor-constituents`, every day): robots.txt, then the list |") < main.indexOf("`stats-topix` is asked for three times each weekday (since ST-1)");
+  const fresh = /const detail = await computeIndexStats\(idx, \(s\) => console\.log\("  " \+ s\)\);/.test(job) && /await computeMoneyFlow\(idx, \(s\) => console\.log\("  " \+ s\)\)/.test(job);
+  ck(`README: the table of TWSE's requests counts each part of stats-topix once (the run that does TWSE's part, the same run for money flow), and the sentence after it says when a weekday asks for more, as the code does (words ${rows && after}, three runs ${crons.length === 3}, per list ${perList}, skip ${skip}, logged after the work ${okAfter}, unread ${unread}, by hand ${byHand}, a part done from its start ${fresh})`,
+    rows && after && crons.length === 3 && perList && skip && okAfter && unread && byHand && fresh);
+  // (8) the workflow's own comments, held as README's are: TWSE's part is in the scheduled run, so the edge before which a
+  // start after 01:40 UTC may still be cancelled (the wait stops at 6 h alone, the job's limit 360 minutes, so a start a
+  // little after 01:40 waits under 6 h and its work comes on top) is not the 01:41:20 of TOPIX alone; each list's parts
+  // read in turn; a hand run both parts of each list it names; Taipei's close before a scheduled run's work
+  const wfSaid = flat(wf.slice(0, wf.indexOf("\non:")).split("\n").map((l) => l.replace(/^#\s*/, "")).join(" "));
+  const W = [
+    "A start after 01:40 UTC waits as before ST-1, and one so soon after 01:40 that its wait and the rest of the job together pass six hours may still be cancelled at the limit, as before.",
+    "The job's time outside the wait was 24 to 79 s in the 15 scheduled runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;",
+    "a scheduled run passes --if-missing: for each list in turn, a part job_runs logs as done since the day's 07:40 UTC (stats-actions:<list>, mflow-actions:<list>; a holiday counts as a weekday) is not done again (jobs/lib/statsrun.ts), so a later run works only on the parts an earlier one did not get through (on all of them when it cannot read job_runs);",
+    "scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both do a part;",
+    "--if-missing: it goes at once and does both parts of each list it names, as before ST-1.",
+    "Taipei closes at 05:30 UTC, before a scheduled run works (07:40 UTC at the earliest); a run started by hand goes at once, even while Taipei trades."];
+  const wfGone = ["one that starts before about 01:41:20 may still be cancelled", "so a later run works only when an earlier one did not", "do not both work;", "it goes at once and does both parts, as before", "before the run's first step ends", "(a Tokyo holiday counts as a weekday)"].filter((s) => wfSaid.includes(s));
+  const edge = early && Date.parse("2026-12-08T07:40:00Z") - 21600e3 === Date.parse("2026-12-08T01:40:00Z") && Date.parse("2026-12-08T01:40:00Z") + 80e3 === Date.parse("2026-12-08T01:41:20Z");
+  ck(`stats-topix.yml's comments: TWSE's part moves the edge of a start that may still be cancelled later than TOPIX's 01:41:20 (07:40 less 6 h, plus 80 s: ${edge}), parts read per list, a hand run both parts of each list it names, Taipei's close before 07:40 (${W.filter((w) => !wfSaid.includes(w)).length} of ${W.length} sentences missing, ${wfGone.length} old ones left; per list ${perList}, unread ${unread}, by hand ${byHand}, closes ${closes})`,
+    W.every((w) => wfSaid.includes(w)) && wfGone.length === 0 && edge && perList && unread && byHand && closes && due, { missing: W.filter((w) => !wfSaid.includes(w)), wfGone });
+  // (9) statsrun.ts's own comments: the read per list, the two closes, one day of work for every list (dayStart takes the
+  // time alone) and a holiday of either market a weekday
+  const srSaid = flat(src("jobs/lib/statsrun.ts").split("\n").map((l) => l.replace(/^\s*(?:\/\/|\/\*\*|\*\/|\*)\s?/, "").replace(/\s*\*\/\s*$/, "")).join(" "));
+  const S = [
+    "each scheduled run first reads job_runs for each list in turn (TOPIX, then TWSE's listed companies since IDX-4a-2): a part of that list already done since the day's 07:40 UTC is not done again.",
+    "The earliest the work may start: 07:40 UTC, 16:40 in Tokyo, an hour and ten minutes after Tokyo's close (two hours and ten minutes after Taipei's, 05:30 UTC).",
+    "The start of the day of work a run at `nowMs` belongs to: the latest 07:40 UTC on a Monday to Friday at or before it, the same for every list. A holiday of a list's market (Tokyo's for TOPIX, Taipei's for TWSE's list) counts as a weekday like any other: its first run works that list's statistics out again (no new close is booked; the quotes are read again), as every run on a holiday did before, and the later runs that day do not."];
+  const srGone = ["reads job_runs: a part already done", "an hour and ten minutes after the close.", "A Tokyo holiday counts as a weekday"].filter((s) => srSaid.includes(s));
+  ck(`jobs/lib/statsrun.ts's comments: job_runs read for each list in turn, 07:40 UTC 70 minutes after Tokyo's close and 130 after Taipei's, the same day of work for every list, a holiday of either market a weekday (${S.filter((s) => !srSaid.includes(s)).length} of ${S.length} sentences missing, ${srGone.length} old ones left; per list ${perList}, closes ${closes}, one parameter ${!!SR && SR.dayStart.length === 1}, days ${daysOk})`,
+    S.every((s) => srSaid.includes(s)) && srGone.length === 0 && perList && closes && daysOk, { missing: S.filter((s) => !srSaid.includes(s)), srGone });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

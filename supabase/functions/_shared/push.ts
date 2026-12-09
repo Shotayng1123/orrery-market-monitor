@@ -50,8 +50,8 @@ export async function pushNewAlerts(now: Date, limits: boolean = LIMIT_ALERTS): 
   const subs = await selectAll<Sub>(() => db.from("push_subs").select("id,user_id,endpoint,p256dh,auth,scope,fails,kinds,sigma_line").order("id"));
   if (!subs.length) return `, push: ${alerts.length} alerts, no devices`;
   const mineUsers = [...new Set(subs.filter((s) => s.scope === "mine").map((s) => s.user_id))];
-  const watch = new Map<string, Set<string>>();
-  if (mineUsers.length) for (const w of await selectAll<{ user_id: string; symbol: string }>(() => db.from("watchlists").select("user_id,symbol").in("user_id", mineUsers).order("symbol"))) { if (!watch.has(w.user_id)) watch.set(w.user_id, new Set()); watch.get(w.user_id)!.add(w.symbol); }
+  const watch = new Map<string, Set<string>>();   // by symbol and then account, a unique order across pages (TIE-1)
+  if (mineUsers.length) for (const w of await selectAll<{ user_id: string; symbol: string }>(() => db.from("watchlists").select("user_id,symbol").in("user_id", mineUsers).order("symbol").order("user_id"))) { if (!watch.has(w.user_id)) watch.set(w.user_id, new Set()); watch.get(w.user_id)!.add(w.symbol); }
   const jobs: Array<{ sub: Sub; note: Note }> = [];
   for (const s of subs) for (const note of notesFor(alerts, { scope: s.scope, kinds: s.kinds, sigmaLine: s.sigma_line }, watch.get(s.user_id) ?? new Set())) jobs.push({ sub: s, note });
   let sent = 0, failed = 0; const ok = new Set<number>(), gone = new Set<number>(), bad = new Map<number, number>();
