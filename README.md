@@ -1033,7 +1033,7 @@ README's checks are in no deploy's gate.
 | Policy rates | ECB, Bank of England and HKMA data feeds (`daily?job=policy`); Fed target range from the New York Fed's EFFR data (`jobs/fed.ts`, GitHub Actions). FRED supplied the earlier Fed history but refuses connections from GitHub's runners and the edge runtime |
 | Economic calendar | FXStreet calendar API (consensus, previous, actual); ForexFactory weekly JSON as the fallback |
 | News | RSS from publishers only: WSJ Markets, FT Markets, Nikkei Asia, CNBC (Markets, World, Asia), MarketWatch, Japan Times |
-| Constituents | S&P 500 and Hang Seng: Wikipedia's lists; KOSPI 200: Korean Wikipedia's list; Nasdaq-100: Nasdaq's list (personal use); SSE 180: China Securities Index's file; Nikkei 225, with its weights: Nikkei Inc.'s weights file (personal use); TOPIX, with its sectors: JPX's list of TSE-listed issues, 東証上場銘柄一覧 (personal use) |
+| Constituents | S&P 500 and Hang Seng: Wikipedia's lists; KOSPI 200: Korean Wikipedia's list; Nasdaq-100: Nasdaq's list (personal use); SSE 180: China Securities Index's file; Nikkei 225, with its weights: Nikkei Inc.'s weights file (personal use); TOPIX, with its sectors: JPX's list of TSE-listed issues, 東証上場銘柄一覧 (personal use); TWSE's listed companies: TWSE Open Data (`t187ap03_L`), read daily with the owner's go-ahead of 24 Nov 2026; its licence page was not read; a STAND-IN for TAIEX's members |
 | Japan short selling | JPX: the short-selling ratio (空売り集計), the short-position reports (空売り残高報告) and the margin balances (信用取引現在高) (personal use) |
 
 TOPIX has no Yahoo ticker: the `1306.T` ETF stands in for TOPIX (badge PROXY); its prices, intraday and daily, are Yahoo Finance's, and no JPX value of the index is read.
@@ -1090,12 +1090,49 @@ Nasdaq 100's own weights, which are not read; the head keeps "Wt %" until the ow
 credits only the Tokyo lists' publishers, as before.
 
 **A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that
-take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies; no job of the Monitor reads it
-yet): NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's
+take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies, read daily and priced on
+weekdays since IDX-4a-2; on no screen yet, EQUITIES included): NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's
 page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.
 So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has
 today. On the seven lists each answers as it did, with the same requests but for that one filter. `sim/logic.test.ts`
 [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.
+
+**TWSE's listed companies, read and priced** (since 9 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
+The constituents job (`monitor-constituents`, 00:40 UTC every day) reads the list `TWSE` from TWSE Open Data: the rows
+whose 公司代號 is four digits, as `‹code›.TW` (about 1,092 of 1,098 rows on 29 Nov 2026; the others are left out and
+counted), named by 公司簡稱, with 英文簡稱 as the English name where it is not empty, 產業別 kept as the exchange's own code
+(`sector_local`, not shown), no weight, and the dataset's own date (出表日期). The daily read asks
+`openapi.twse.com.tw/robots.txt` first and follows no redirect. robots.txt is read by RFC 9309 for every reader and for
+each product the Monitor's User-Agent names: a 4xx other than 429 is no file; a 429, a 5xx, a redirect, no answer in 15 s,
+a file that is not text, a rule that disallows the list and a Crawl-delay over 30 s each mean no read that day. The
+list is asked once, 3 s later (or the Crawl-delay's), and refused when it answers anything but a 2xx, is not JSON rows,
+holds fewer than 1,038 four-digit codes or more than one date. A refusal keeps the rows of the day before, and the job's
+detail says why in fixed words and which list is kept ("TWSE ERR the list answered 301; list of 2026-11-29 kept"); a read
+says "TWSE 1092 of 1098 rows (6 other codes left out) (as of 2026-11-29)". On weekdays the list's quotes are pulled 15
+times while Taipei trades (`monitor-flow-twse`), each detail with how many of the priced quotes are in TWD ("1090 of 1090
+in TWD"); `stats-topix` works out its statistics and money flow after TOPIX's; a run of its own names its sectors and
+English names from Yahoo after the shared one (`monitor-sectors-twse`), and the shared run leaves its rows out. A close
+of a `.TW` stock is dated by Taipei's day, and so is its money flow. TWSE's list raises no alert of its own, and its rows
+are not on NEWS, WATCHLIST, search or the stock page yet; a watched Taiwan stock is alerted as before, under the name it
+had. Its two jobs count in DATA HEALTH as every list job does; a refused read is a note in the constituents job's detail
+and its run stays ok. The live check's part `marks` leaves the list out; its part `equities` prints the list's counts and
+times as for any list. `sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds
+these sentences and the table below to the code.
+
+The requests TWSE's list adds, worked out from the code (the batch sizes in `_shared/yahoo.ts`: 20 names a spark
+request, 100 a quote request; the schedules in `20261208000001_idx_twse.sql`), for 1,092 names:
+
+| Read | Requests a weekday |
+|---|---|
+| statistics (`stats-topix`): 55 spark requests and 11 quote requests | 66 |
+| money flow (`stats-topix --mflow`): 11 quote requests | 11 |
+| flow (`monitor-flow-twse`): 15 runs × 11 quote requests | 165 |
+| **Yahoo, total** | **242** |
+| Yahoo's cookie and crumb: 2 each time a run holds none younger than 25 minutes (each flow run; `stats-topix` each 25 minutes) | at most 30, and 2 for each 25 minutes of TWSE's part of `stats-topix` |
+| profiles and names (`monitor-sectors-twse`, every day): a profile request for each name without a sector and a quote request for each 100 without an English name, of 400 names at most, and its cookie and crumb | at most 406 a day until every name has a sector (about three days), then at most 3 while a name has no English name |
+| TWSE (`monitor-constituents`, every day): robots.txt, then the list | 2 |
+
+Yahoo's coverage of all 1,092 names is not known: of 100 asked on 30 Nov 2026, 100 were priced and 99 had a market cap.
 
 **Yahoo's 429s in the list jobs' lines** (since 30 Nov 2026). Each run of a list job counts Yahoo's 429 answers ("too
 many requests") as they come, one for each answer, and its detail line in `job_runs` ends with the count, ", Yahoo 429s

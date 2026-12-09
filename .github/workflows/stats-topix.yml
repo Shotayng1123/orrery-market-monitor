@@ -5,14 +5,16 @@ name: stats-topix
 # is requested at 02:10 UTC (a job may last six hours at most) and its first step waits until 07:40 UTC; a run
 # that starts later goes at once.
 # --node-modules-dir=none: jobs/package.json would otherwise make Deno look for npm packages in node_modules.
+# Since IDX-4a-2 (9 Dec 2026) TWSE's listed companies run here too, after TOPIX, by the same path: about 1,092 names,
+# too many for one Edge Function call. Taipei closes at 05:30 UTC, before the run's first step ends.
 on:
   schedule:
     - cron: "10 2 * * 1-5"
   workflow_dispatch:
     inputs:
       indices:
-        description: "Space-separated index ids (TOPIX NK225 SP500 NDX KOSPI200 HSI SSE180)"
-        default: "TOPIX"
+        description: "Space-separated index ids (TOPIX NK225 SP500 NDX KOSPI200 HSI SSE180 TWSE)"
+        default: "TOPIX TWSE"
 jobs:
   stats:
     runs-on: ubuntu-latest
@@ -31,4 +33,4 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: deno run -A --node-modules-dir=none jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX' }} --mflow
+        run: deno run -A --node-modules-dir=none jobs/stats_deno.ts ${{ github.event.inputs.indices || 'TOPIX TWSE' }} --mflow

@@ -99,6 +99,8 @@ export const RELAY_CRON: ReadonlyArray<{ name: string; cron: string; job: RelayJ
   { name: "monitor-mflow-ndx", cron: "48 16,18,21 * * 1-5", job: "mflow", idx: "NDX" },
   { name: "monitor-flow-topix-close", cron: "3 7 * * 1-5", job: "flow", idx: "TOPIX" },
   { name: "monitor-flow-kospi200-close", cron: "7 7 * * 1-5", job: "flow", idx: "KOSPI200" },
+  // TWSE's listed companies (IDX-4a-2, migration 20261208000001): Taipei trades 01:00-05:30 UTC, twenty minutes behind
+  { name: "monitor-flow-twse", cron: "11,31,51 1-5 * * 1-5", job: "flow", idx: "TWSE" },
 ];
 
 function fieldDue(field: string, v: number): boolean {

@@ -1042,7 +1042,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const lines = [...fn.matchAll(/cron\.schedule\('([^']+)',\s*'([^']+)',\s*\$c\$select monitor_call\('daily', 'job=([a-z0-9]+)(?:&idx=([A-Z0-9]+))?[^']*'\)\$c\$\)/g)].map((m) => ({ name: m[1], cron: m[2], job: m[3], idx: m[4] }));
     const wanted = lines.filter((l) => (RELAY_JOBS as readonly string[]).includes(l.job)), key = (l: { name: string; cron: string; job: string; idx?: string }) => `${l.name}|${l.cron}|${l.job}|${l.idx ?? ""}`;
     const missing = wanted.filter((l) => !RELAY_CRON.some((r) => key(r) === key(l))).map(key), extra = RELAY_CRON.filter((r) => !wanted.some((l) => key(l) === key(r))).map(key);
-    ck(`the relay's timetable is the database's own (${newest}): every flow, statistics and history line, the same minutes, none more (${wanted.length} lines)`, lines.length > 40 && wanted.length === 24 && missing.length === 0 && extra.length === 0, { missing, extra });
+    ck(`the relay's timetable is the database's own (${newest}): every flow, statistics and history line, the same minutes, none more (${wanted.length} lines)`, lines.length > 40 && wanted.length === 25 && missing.length === 0 && extra.length === 0, { missing, extra });
     ck("the server's `daily` function stands down for exactly the jobs the relay runs, and the tick asks for the relay through the database, also when its pull fails outright (asked first, the failure reported after)", /RELAY_JOBS\.includes\(job as RelayJob\)/.test(readText(new URL("../supabase/functions/daily/index.ts", import.meta.url), "utf8")) && RELAY_JOBS.join() === "flow,mflow,stats,history" && /db\.rpc\("feed_relay_kick"\)/.test(readText(new URL("../supabase/functions/tick/index.ts", import.meta.url), "utf8")) && /pullErr = e;[\s\S]*feed_relay_kick[\s\S]*if \(pullErr\) throw/.test(readText(new URL("../supabase/functions/tick/index.ts", import.meta.url), "utf8")) && /YAHOO_RETRIES/.test(readText(new URL("../.github/workflows/feed-relay.yml", import.meta.url), "utf8")));
   }
 
@@ -7530,7 +7530,7 @@ globalThis.fetch = async (input, init) => {
     // pages of 1,000 (the stand-in, as Supabase, answers 1,000 rows at most): 2,143 rows, read in four requests (the last one empty)
     ck(`it reads in pages of 1,000 until a page comes back empty, so a row past the second page is counted (${reqs.map((r) => `${r.query.offset}+${r.n}`).join(", ")}): "2143 runs read", and 2 Dec's 4 429s, which only the third page holds`,
       JSON.stringify(reqs.map((r) => [r.query.offset, r.query.limit, r.n])) === JSON.stringify([["0", "1000", 1000], ["1000", "1000", 1000], ["2000", "1000", 143], ["2143", "1000", 0]])
-        && outQ.includes("  2143 runs read (4 requests of at most 1000 rows) of the 39 jobs whose runs carry the count, from 2026-11-24 00:00 UTC (15 UTC days, today's so far); 6 of those jobs ran")
+        && outQ.includes("  2143 runs read (4 requests of at most 1000 rows) of the 44 jobs whose runs carry the count, from 2026-11-24 00:00 UTC (15 UTC days, today's so far); 6 of those jobs ran")
         && outQ.includes("    2026-12-02 Wed: 2102 runs, 2101 with a count, 4 429s in all, 4 at most in one run, 0 failed"), outQ.slice(0, 6));
     // what it prints, line by line: each job's weekdays (a weekend day only with a run), its last five full weekdays with counts; each list's
     const FLOW = ["  daily:flow",
@@ -7553,6 +7553,8 @@ globalThis.fetch = async (input, init) => {
       "    NK225: only 4 full weekdays with counts: 2026-11-30 0, 2026-12-01 4, 2026-12-03 2, 2026-12-07 1; the largest 4",
       "    SP500: only 3 full weekdays with counts: 2026-11-30 1 (1 run without a count), 2026-12-01 0, 2026-12-03 2 (1 run without a count); the largest 2", "    SSE180: no run names it in these days",
       "    TOPIX: the last five full weekdays with counts: 2026-12-01 5, 2026-12-02 4, 2026-12-03 2, 2026-12-04 0, 2026-12-07 1; the largest 5",
+      // TWSE's list since IDX-4a-2 (its flow runs in the relay, so its runs' 429s are counted as each list's; 5 jobs more: 44)
+      "    TWSE: no run names it in these days",
       "    no list named (every run of daily:sectors; a failed or stood-down run of daily:stats, daily:flow or daily:mflow): only 3 full weekdays with counts: 2026-12-01 3, 2026-12-03 2 (2 runs without a count), 2026-12-07 2 (1 run without a count); the largest 3"];
     const block = (lines: string[]): boolean => { const i = outQ.indexOf(lines[0]); return i >= 0 && lines.every((l, k) => outQ[i + k] === l); };
     const blocks = { FLOW, SECTORS, STATS, LISTS_OUT }, offB = Object.entries(blocks).filter(([, b]) => !block(b)).map(([k]) => k);
@@ -8246,8 +8248,10 @@ for (const file of ["morning_note.ts", "weekly_strategy.ts"]) {
         ...REACH.map(([idx, symbol, en, sector, close, mcap]) => stat(idx, symbol, en ?? reachName(idx), sector, close, mcap, "2026-12-08T09:00:00Z"))],
     };
     const TWSE = {
-      constituents: [con("TWSE", "2330.TW", "台積電", "TSMC", "半導體業"), con("TWSE", "2308.TW", "台達電", "Delta Electronics", "電子零組件業"), con("TWSE", "2317.TW", "鴻海", "Hon Hai", "其他電子業")],
-      constituent_stats: [stat("TWSE", "2330.TW", "TSMC", "半導體業", 1000, 2.6e13, "2026-12-10T05:00:00Z"), stat("TWSE", "2308.TW", "Delta Electronics", "電子零組件業", 350, 9e11, "2026-12-09T08:00:00Z"), stat("TWSE", "2317.TW", "Hon Hai", "其他電子業", 200, 2.8e12, "2026-12-08T06:00:00Z")],
+      // in the shape fetchTwse writes (IDX-4a-2): 產業別's code in sector_local, no sector until the sectors run gives a
+      // GICS name (2330.TW's here), an English name where 英文簡稱 has one (2317.TW's empty)
+      constituents: [{ ...con("TWSE", "2330.TW", "台積電", "TSMC", "Information Technology"), sector_local: "24", gics_sector: "Information Technology" }, { ...con("TWSE", "2308.TW", "台達電", "Delta Electronics", null), sector_local: "28" }, { ...con("TWSE", "2317.TW", "鴻海", null, null), sector_local: "31" }],
+      constituent_stats: [stat("TWSE", "2330.TW", "TSMC", "Information Technology", 1000, 2.6e13, "2026-12-10T05:00:00Z"), stat("TWSE", "2308.TW", "Delta Electronics", null, 350, 9e11, "2026-12-09T08:00:00Z"), stat("TWSE", "2317.TW", "鴻海", null, 200, 2.8e12, "2026-12-08T06:00:00Z")],
     };
     const T0 = Date.parse("2026-12-08T01:00:00Z") / 1000, mins = Array.from({ length: 209 }, (_, i) => T0 + i * 60);
     const T0_NY = Date.parse("2026-12-08T14:30:00Z") / 1000, minsNY = Array.from({ length: 89 }, (_, i) => T0_NY + i * 60);
@@ -8371,7 +8375,10 @@ for (const file of ["morning_note.ts", "weekly_strategy.ts"]) {
     // reader fails, in both worlds (a second one in the same request is left in it and fails the check below). Measured on
     // 8 Dec 2026 (C/I4a/r3) by running this section on the slice's head merged onto e128591, with this constant empty, and
     // reading what its failed checks printed; it is this tree's own count (main sends none), so a change to the readers'
-    // filters changes it here too.
+    // filters changes it here too. On IDX-4a-2 merged with that head (a554b8f, 8 Dec 2026, C/I4a2m) it passes as it stands:
+    // the 26 are every request of this world that carries the filter. IDX-4a-2's two new carriers, the sectors job's shared
+    // run and the live check's part "marks", are no readers of this world; [TW] counts their requests and holds the filter
+    // in the code file by file.
     const NEQ_REQ: Record<string, number> = {
       "loadUniverse": 1, "search Electronics": 1, "search 2330": 1, "search Toyota": 1, "earnings": 1, "earnings 1": 1, "earnings 60": 1,
       "watch_list": 1, "asset 2330.TW": 1, "asset 7203.T": 1, "asset AAPL": 1, "asset ASML": 1, "asset 005930.KS": 1, "asset 0700.HK": 1,
@@ -8421,6 +8428,457 @@ for (const file of ["morning_note.ts", "weekly_strategy.ts"]) {
       ck(`${file.replace(/\.ts$/, "")}'s name tags: no TWSE symbol among the symbols a tag may point at (${Array.isArray(a) ? `${a.length}: ${a.filter((s) => /\.TW$/.test(s)).length} of TWSE's` : a}), the same set as without TWSE's rows and as main's`,
         Array.isArray(a) && Array.isArray(b) && JSON.stringify(a) === JSON.stringify(b) && JSON.stringify([...new Set(b)].sort()) === JSON.stringify(want), { a, b });
     }
+  }
+
+  console.log("\n[TW] IDX-4a-2, TWSE's listed companies read daily and priced, on no screen yet (C/idx-workorder.md §3.4; A's rulings of 8 Dec 2026): robots.txt first and obeyed, no redirect followed, a refusal in fixed words with the list of the day before kept, Taipei's dates, the TWD count, TWSE's own sectors run and flow schedule; the daily jobs run in a stand-in world");
+  {
+    // (1) The robots.txt parser of the job: _shared/robots.ts is a copy of the probe's (jobs/probes/ix_terms.ts imports
+    // nothing, and ix_sox and ix_giw read its text, so it cannot import a shared file: A's Q5, 1), held here text for text
+    // and run on the probes' cases
+    const ixSrc = readText(new URL("../jobs/probes/ix_terms.ts", import.meta.url), "utf8") as string;
+    let rbSrc = ""; try { rbSrc = readText(new URL("../supabase/functions/_shared/robots.ts", import.meta.url), "utf8") as string; } catch { /* not there before IDX-4a-2 */ }
+    const cut = (src: string, start: string, end: string): string => { const i = src.indexOf(start); if (i < 0) return ""; const j = src.indexOf(end, i); return j < 0 ? "" : src.slice(i, j + end.length); };
+    const PIECES: Array<[string, string]> = [["export interface Robots ", "\n"], ["export function robotsRules(", "\n}\n"], ["const matches = ", "\n};\n"], ["export function robotsAllows(", "\n}\n"], ["export type RobotsFate = ", "\n"], ["export const robotsFate = ", "\n"]];
+    const pieceDiff = PIECES.filter(([a, b]) => { const x = cut(ixSrc, a, b); return x === "" || x !== cut(rbSrc, a, b); }).map(([a]) => a.trim());
+    type RobotsMod = { robotsRules: (t: string, token?: string) => { rules: Array<{ allow: boolean; path: string }>; delay: number | null }; robotsAllows: (r: Array<{ allow: boolean; path: string }>, p: string) => boolean; robotsFate: (s: number | null) => string };
+    let rb: RobotsMod | null = null; try { rb = (await import("../supabase/functions/_shared/robots.ts")) as unknown as RobotsMod; } catch { rb = null; }
+    // the probes' own group cases (the reference parser's ID_LineSyntax_Groups and _OtherRules, as [IX] runs them on ix_terms)
+    const GROUPS = "allow: /foo/bar/\n\nuser-agent: FooBot\ndisallow: /\nallow: /x/\nuser-agent: BarBot\ndisallow: /\nallow: /y/\n\n\nallow: /w/\nuser-agent: BazBot\n\nuser-agent: FooBot\nallow: /z/\ndisallow: /\n";
+    const OTHER_1 = "User-agent: BarBot\nSitemap: https://foo.bar/sitemap\nUser-agent: *\nDisallow: /\n", OTHER_2 = "User-agent: FooBot\nInvalid-Unknown-Line: unknown\nUser-agent: *\nDisallow: /\n";
+    const rbCases: Array<[string, string, string, boolean]> = [
+      [GROUPS, "FooBot", "/x/b", true], [GROUPS, "FooBot", "/z/d", true], [GROUPS, "FooBot", "/y/c", false], [GROUPS, "BarBot", "/y/c", true], [GROUPS, "BarBot", "/w/a", true], [GROUPS, "BarBot", "/z/d", false], [GROUPS, "BazBot", "/z/d", true],
+      [GROUPS, "FooBot", "/foo/bar/", false], [GROUPS, "BarBot", "/foo/bar/", false], [GROUPS, "BazBot", "/foo/bar/", false], [OTHER_1, "FooBot", "/", false], [OTHER_1, "BarBot", "/", false], [OTHER_2, "FooBot", "/", false], [OTHER_2, "BarBot", "/", false],
+      ["User-agent: *\nAllow: /z\nUser-agent: Googlebot\nDisallow: /\n", "terms-research-probe", "/legal", true],
+      // and the job's own reader and path: a pattern with * and $, a longer Allow, a comment holding U+2028, a group for Chrome
+      ["User-agent: *\nDisallow: /v1/*_L$\n", "*", "/v1/opendata/t187ap03_L", false], ["User-agent: *\nDisallow: /v1/\nAllow: /v1/opendata/\n", "*", "/v1/opendata/t187ap03_L", true],
+      ["User-agent: * # all readers\nDisallow: /v1/opendata/\n", "*", "/v1/opendata/t187ap03_L", false], ["User-agent: *\nAllow: /\n\nUser-agent: Chrome\nDisallow: /v1/\n", "chrome", "/v1/opendata/t187ap03_L", false],
+    ];
+    const rbWrong = rbCases.filter(([t, who, p, want]) => { try { return !rb || rb.robotsAllows(rb.robotsRules(t, who).rules, p) !== want; } catch { return true; } }).map(([, who, p, want]) => `${who} ${p}: ${want ? "allowed" : "disallowed"} expected`);
+    const fates: Array<[number | null, string]> = [[200, "file"], [204, "file"], [301, "disallow"], [404, "none"], [403, "none"], [429, "disallow"], [500, "disallow"], [503, "disallow"], [null, "disallow"]];
+    const fateWrong = fates.filter(([s, f]) => { try { return !rb || rb.robotsFate(s) !== f; } catch { return true; } });
+    ck(`the job's robots.txt reader (_shared/robots.ts) is the probes' (jobs/probes/ix_terms.ts), function for function (${PIECES.length - pieceDiff.length} of ${PIECES.length} the same text${pieceDiff.length ? `; not: ${pieceDiff.join(", ")}` : ""}), imports nothing, and reads the probes' ${rbCases.length} group cases (the job's own path among them) and ${fates.length} answers as RFC 9309 says (${rbWrong.length + fateWrong.length} read otherwise); the probe file still imports nothing`,
+      rbSrc !== "" && pieceDiff.length === 0 && !/^\s*import\s/m.test(rbSrc) && !/\bfetch\(/.test(rbSrc) && !!rb && rbWrong.length === 0 && fateWrong.length === 0 && !/^\s*import\s/m.test(ixSrc), { pieceDiff, rbWrong, fateWrong });
+
+    // (2) the list's id, its place in the name order and in the relay's timetable (A-3)
+    const consts = readText(new URL("../supabase/functions/_shared/constituents.ts", import.meta.url), "utf8") as string, ids = /export const INDEX_IDS: IndexId\[\] = \[([^\]]*)\]/.exec(consts)?.[1].replace(/[\s"]/g, "").split(",") ?? [];
+    const twCron = RELAY_CRON.filter((c) => c.idx === "TWSE");
+    ck(`the list's id is TWSE, last of INDEX_IDS (${ids.join(" ")}) and of NAME_ORDER, which stays equal to it; the relay runs its flow at the database's minutes (${twCron.map((c) => `${c.name} "${c.cron}" ${c.job}`).join("; ") || "none"}), and no sectors job (the relay runs none)`,
+      ids.at(-1) === "TWSE" && ids.length === 8 && JSON.stringify(ids) === JSON.stringify(NAME_ORDER) && twCron.length === 1 && twCron[0].name === "monitor-flow-twse" && twCron[0].cron === "11,31,51 1-5 * * 1-5" && twCron[0].job === "flow" && !RELAY_CRON.some((c) => /sectors/.test(c.name)), { ids, NAME_ORDER, twCron });
+
+    // (3) The daily jobs in a stand-in world: supabase/functions/daily/index.ts through its own handler, as pg_cron asks it,
+    // run as the server runs it, in a process of its own (Node with tsx; a file loaded first stands in for Deno, the clock,
+    // the network, PostgREST over the two list tables with their columns, Yahoo, the seven other lists' sources and TWSE's
+    // two addresses, and xlsx, whose workbooks here are JSON rows). Each step sets what TWSE answers and runs one job.
+    const UA_SRV = /export const BROWSER_UA = "([^"]+)"/.exec(readText(new URL("../supabase/functions/_shared/http.ts", import.meta.url), "utf8") as string)?.[1] ?? "";
+    const TW_PRE = String.raw`// sim/logic.test.ts [TW]: the stand-in world of the daily jobs, loaded first
+const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
+const W = JSON.parse(fs.readFileSync(process.env.TW_WORLD, "utf8")), STUBS = process.env.TW_STUBS;
+const SUPA = require.resolve("@supabase/supabase-js", { paths: [process.cwd()] });
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(spec.startsWith("npm:@supabase/supabase-js@") ? SUPA : spec.startsWith("npm:xlsx@") ? STUBS + "/xlsx.cjs" : STUBS + "/empty.cjs").href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+const said = [], odd = [], web = [], writes = [], waits = [];
+let cur = { k: "(load)" };
+const refuse = (what) => function () { said.push(what); throw new Error("network denied in the stand-in world"); };
+net.Socket.prototype.connect = refuse("connect"); net.connect = net.createConnection = refuse("connect"); tls.connect = refuse("tls"); dns.lookup = refuse("dns"); dns.promises.lookup = refuse("dns");
+const RealDate = Date; const clock = RealDate.parse(W.at);
+class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
+globalThis.Date = StandInDate;
+// a wait of a second or more is noted and passes at once (the job's 3 s between TWSE's two requests among them)
+const realSet = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => { if (ms >= 1000) { waits.push({ k: cur.k, ms }); return realSet(f, 0, ...a); } return realSet(f, ms, ...a); };
+globalThis.__twServes = [];
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", CRON_SECRET: "standin-cron", MONITOR_TOKEN_SECRET: "standin-secret-of-the-world" })[k] }, serve: (h) => { globalThis.__twServes.push(typeof h === "function" ? h : h.handler); } };
+const COLS = W.columns, T = {};
+let runSeq = 0;
+const norm = (t, r) => { if (t === "job_runs" && r.at == null) r = { ...r, at: new RealDate(clock + (++runSeq) * 1000).toISOString() }; if (!COLS[t]) return { ...r }; for (const k of Object.keys(r)) if (!COLS[t].includes(k)) odd.push("the world's " + t + " has no column " + k); return Object.fromEntries(COLS[t].map((c) => [c, r[c] ?? null])); };
+globalThis.__twLoad = (t, rows) => { T[t] = rows.map((r) => norm(t, r)); };
+for (const [t, rows] of Object.entries(W.tables)) globalThis.__twLoad(t, rows);
+globalThis.__twT = T; globalThis.__twStep = (s) => { cur = s; };
+const splitTop = (s) => { const out = []; let d = 0, c = "", qd = false; for (const ch of s) { if (ch === '"') qd = !qd; if (!qd && ch === "(") d++; if (!qd && ch === ")") d--; if (!qd && d === 0 && ch === ",") { out.push(c); c = ""; } else c += ch; } if (c) out.push(c); return out; };
+const listOf = (s) => { if (!(s.startsWith("(") && s.endsWith(")"))) { odd.push("list " + s); return []; } return splitTop(s.slice(1, -1)).map((x) => /^".*"$/.test(x) ? x.slice(1, -1) : x); };
+const isTs = (x) => typeof x === "string" && /^\d{4}-\d\d-\d\dT/.test(x);
+const cmp = (a, b) => { if (typeof a === "number") return a - Number(b); if (typeof a === "boolean") return Number(a) - Number(b === true || b === "true"); if (isTs(a) && isTs(b)) return RealDate.parse(a) - RealDate.parse(b); const x = String(a), y = String(b); return x < y ? -1 : x > y ? 1 : 0; };
+const likeRe = (p) => new RegExp("^" + String(p).split(/[%*]/).map((x) => x.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&")).join(".*") + "$", "s");
+const has = (r, c) => r[c] !== null && r[c] !== undefined;
+function cond(col, expr) {
+  let neg = false; if (expr.startsWith("not.")) { neg = true; expr = expr.slice(4); }
+  const dot = expr.indexOf("."), op = expr.slice(0, dot), v = expr.slice(dot + 1);
+  let f;
+  if (op === "eq") f = (r) => has(r, col) && cmp(r[col], v) === 0;
+  else if (op === "neq") f = (r) => has(r, col) && cmp(r[col], v) !== 0;
+  else if (op === "gt") f = (r) => has(r, col) && cmp(r[col], v) > 0;
+  else if (op === "gte") f = (r) => has(r, col) && cmp(r[col], v) >= 0;
+  else if (op === "lt") f = (r) => has(r, col) && cmp(r[col], v) < 0;
+  else if (op === "lte") f = (r) => has(r, col) && cmp(r[col], v) <= 0;
+  else if (op === "like") f = (r) => has(r, col) && likeRe(v).test(String(r[col]));
+  else if (op === "is" && ["null", "true", "false"].includes(v)) { const want = v === "null" ? null : v === "true"; f = (r) => (r[col] ?? null) === want; }
+  else if (op === "in") { const vals = listOf(v); f = (r) => has(r, col) && vals.some((x) => cmp(r[col], x) === 0); }
+  else { odd.push("operator " + col + "=" + expr); f = () => true; }
+  return neg ? (op === "is" ? (r) => !f(r) : (r) => has(r, col) && !f(r)) : f;
+}
+function group(kind, body) { const parts = listOf(body).map((p) => { const dot = p.indexOf("."); return cond(p.slice(0, dot), p.slice(dot + 1)); }); return kind === "or" ? (r) => parts.some((g) => g(r)) : (r) => parts.every((g) => g(r)); }
+const answer = (status, body, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+async function rest(u, init) {
+  const method = String(init.method || "GET").toUpperCase(), h = new Headers(init.headers || {}), prefer = h.get("prefer") || "", accept = h.get("accept") || "";
+  const m = /^\/rest\/v1\/(rpc\/)?([a-z_0-9]+)$/.exec(u.pathname);
+  if (!m) { odd.push("path " + u.pathname); return answer(404, { message: "not found" }); }
+  if (m[1]) { writes.push({ k: cur.k, method: "RPC", table: m[2], q: [] }); return m[2] === "fn_sync_sectors" ? answer(200, 0) : (odd.push("rpc " + m[2]), answer(200, null)); }
+  const table = m[2], rows = T[table] || (T[table] = []), cols = COLS[table];
+  const where = [], sel = [], ord = []; let limit = Infinity, offset = 0;
+  for (const [k, v] of u.searchParams) {
+    if (k === "select") { for (const c of v.split(",")) sel.push(c); }
+    else if (k === "columns" || k === "on_conflict") continue;
+    else if (k === "order") for (const o of splitTop(v)) { const [c, ...mm] = o.split("."); ord.push({ c, desc: mm.includes("desc"), nf: mm.includes("nullsfirst") ? true : mm.includes("nullslast") ? false : mm.includes("desc") }); }
+    else if (k === "limit") limit = Number(v); else if (k === "offset") offset = Number(v);
+    else if (k === "or" || k === "and") where.push(group(k, v));
+    else where.push(cond(k, v));
+  }
+  const unknown = cols ? [...sel, ...ord.map((o) => o.c)].filter((c) => c !== "*" && !cols.includes(c)) : [];
+  if (unknown.length) return answer(400, { code: "42703", message: "column " + table + "." + unknown[0] + " does not exist" });
+  const hit = rows.filter((r) => where.every((g) => g(r)));
+  if (method === "GET" || method === "HEAD") {
+    // each read with the rows it gave, by list (I4am-N1: TWSE's own runs read TWSE's rows)
+    const seen = { k: cur.k, method, table, q: [...u.searchParams], got: 0, gotIdx: [] }; writes.push(seen);
+    let out = hit.slice();
+    if (ord.length) out.sort((x, y) => { for (const o of ord) { const a = x[o.c] ?? null, b = y[o.c] ?? null; if (a === null && b === null) continue; if (a === null) return o.nf ? -1 : 1; if (b === null) return o.nf ? 1 : -1; const c = cmp(a, b); if (c) return o.desc ? -c : c; } return 0; });
+    out = out.slice(offset, limit === Infinity ? undefined : offset + limit);
+    seen.got = out.length; seen.gotIdx = [...new Set(out.map((r) => r.idx).filter(Boolean))].sort();
+    const pick = (r) => (sel.length === 0 || sel.includes("*") ? { ...r } : Object.fromEntries(sel.map((c) => [c, r[c] ?? null])));
+    const headers = /count=(exact|planned|estimated)/.test(prefer) ? { "content-range": (out.length ? offset + "-" + (offset + out.length - 1) : "*") + "/" + hit.length } : {};
+    if (accept.includes("vnd.pgrst.object")) { if (out.length !== 1) return answer(406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" }); return answer(200, pick(out[0]), headers); }
+    return method === "HEAD" ? new Response(null, { status: 200, headers }) : answer(200, out.map(pick), headers);
+  }
+  let body = null; try { body = init.body ? JSON.parse(init.body) : null; } catch { odd.push("body " + table); }
+  const list = [].concat(body || []);
+  // what each write carried: its rows' lists, and of each list's rows the sets of keys (TWSE's payload, A-6)
+  const keys = {}; for (const r of list) { const s = Object.keys(r).sort().join(","); (keys[r.idx || "-"] = keys[r.idx || "-"] || {})[s] = ((keys[r.idx || "-"] || {})[s] || 0) + 1; }
+  writes.push({ k: cur.k, method, table, q: [...u.searchParams], n: list.length, idxs: [...new Set(list.map((r) => r.idx).filter(Boolean))], keys });
+  if (cur.refuse && table === "constituents" && method === "POST" && list.some((r) => r.idx === "TWSE")) return answer(400, { code: "23514", message: 'new row for relation "constituents" violates check constraint "constituents_idx_check" ZqTWSEXs', details: "Failing row contains (TWSE, ZqTWSEXs)" });
+  if (method === "POST") {
+    const ks = (u.searchParams.get("on_conflict") || "").split(",").filter(Boolean), merge = /resolution=merge-duplicates/.test(prefer);
+    const at = new Map(); if (ks.length) rows.forEach((x, i) => at.set(ks.map((k) => x[k]).join("|"), i));
+    for (const r of list) { const i = ks.length ? at.get(ks.map((k) => r[k]).join("|")) : undefined; if (i !== undefined) { if (merge) Object.assign(rows[i], r); } else { rows.push(norm(table, r)); if (ks.length) at.set(ks.map((k) => r[k]).join("|"), rows.length - 1); } }
+    return new Response(null, { status: 201 });
+  }
+  if (method === "PATCH") { for (const r of hit) Object.assign(r, body); return new Response(null, { status: 204 }); }
+  if (method === "DELETE") { for (const r of hit) rows.splice(rows.indexOf(r), 1); return new Response(null, { status: 204 }); }
+  odd.push("method " + method); return answer(405, { message: "method" });
+}
+const say = (status, type, body, extra = {}) => new Response(body, { status, headers: { ...(type ? { "content-type": type } : {}), ...extra } });
+globalThis.fetch = async (input, init = {}) => {
+  const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (input && typeof input === "object" && !(input instanceof URL) && init.method === undefined) init = { method: input.method, headers: input.headers, body: init.body };
+  const u = new URL(raw);
+  if (u.hostname === "standin.invalid") return rest(u, init);
+  const h = new Headers(init.headers || {});
+  if (/(^|\.)yahoo\.com$/.test(u.hostname)) {
+    const syms = (u.searchParams.get("symbols") || decodeURIComponent((/\/quoteSummary\/([^/?]+)/.exec(u.pathname) || [])[1] || "")).split(",").filter(Boolean);
+    web.push({ k: cur.k, host: u.hostname, path: u.pathname.replace(/\/quoteSummary\/.*$/, "/quoteSummary"), syms });
+    if (u.hostname === "fc.yahoo.com") return say(404, "text/html", "", { "set-cookie": "A3=standin; Path=/" });
+    if (u.pathname.includes("/v1/test/getcrumb")) return say(200, "text/plain", "standin-crumb");
+    if (u.pathname.includes("/v7/finance/quote")) return say(200, "application/json", JSON.stringify({ quoteResponse: { result: syms.filter((s) => W.quotes[s]).map((s) => ({ symbol: s, ...W.quotes[s] })) } }));
+    if (u.pathname.includes("/v8/finance/spark")) { const o = {}; for (const s of syms) if (W.spark[s]) o[s] = W.spark[s]; return say(200, "application/json", JSON.stringify(o)); }
+    if (u.pathname.includes("/v10/finance/quoteSummary/")) return say(200, "application/json", JSON.stringify({ quoteSummary: { result: [{ assetProfile: { sector: "Technology", industry: "Semiconductors" } }] } }));
+    return say(404, "text/plain", "not found");
+  }
+  web.push({ k: cur.k, url: u.href, redirect: init.redirect || "follow", ua: h.get("user-agent") });
+  const a = u.hostname === "openapi.twse.com.tw" ? (cur.twse || {})[u.href] : W.web[u.origin + u.pathname];
+  if (!a) return say(404, "text/plain", "not here");
+  if (a.timeout) throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+  return new Response(a.b64 ? Buffer.from(a.body, "base64") : a.body, { status: a.status, headers: { ...(a.type ? { "content-type": a.type } : {}), ...(a.location ? { location: a.location } : {}) } });
+};
+globalThis.__twOut = {};
+process.on("exit", (code) => { fs.writeFileSync(process.env.TW_SEEN, JSON.stringify({ out: globalThis.__twOut, said, odd, web, writes, waits, code })); });
+`;
+    const TW_PROGRAM = String.raw`// sim/logic.test.ts [TW]: the daily function of the tree at TW_ROOT, asked step by step as pg_cron asks it
+import { readFileSync } from "node:fs";
+const W = JSON.parse(readFileSync(process.env.TW_WORLD, "utf8")), root = process.env.TW_ROOT, out = globalThis.__twOut, T = globalThis.__twT;
+await import(root + "/supabase/functions/daily/index.ts");
+await import(root + "/supabase/functions/api/index.ts");
+const [daily, api] = globalThis.__twServes, { signToken } = await import(root + "/supabase/functions/_shared/auth.ts"), tok = await signToken(W.user, 3600);
+// DATA HEALTH as the page reads it (api ?action=health), and its tooltip's words for the daily jobs as App.tsx writes them
+const health = async () => { try { const r = await api(new Request("https://standin.invalid/functions/v1/api?action=health", { headers: { authorization: "Bearer " + tok } })); const b = await r.json(); return { status: r.status, daily: b.daily, tip: b.daily ? "daily " + (b.daily.ok ? "ok" : b.daily.note ?? "late") : null, src: (b.sources || []).filter((x) => /TWSE/.test(x.name)) }; } catch (e) { return { threw: String(e).slice(0, 300) }; } };
+const twse = () => JSON.stringify(T.constituents.filter((r) => r.idx === "TWSE").sort((a, b) => (a.symbol < b.symbol ? -1 : 1)));
+for (const s of W.steps) {
+  globalThis.__twStep(s);
+  for (const [t, rows] of Object.entries(s.tables || {})) globalThis.__twLoad(t, rows);
+  if (s.twseBefore) globalThis.__twLoad("constituents", T.constituents.filter((r) => r.idx !== "TWSE").concat(s.twseBefore));
+  const before = twse();
+  let ans;
+  try { const r = await daily(new Request("https://standin.invalid/functions/v1/daily?" + s.qs, { headers: { "x-cron-secret": "standin-cron" } })); ans = { status: r.status, body: await r.json() }; }
+  catch (e) { ans = { threw: String(e).slice(0, 300) }; }
+  const runs = (T.job_runs || []);
+  out[s.k] = { ans, run: runs[runs.length - 1] || null, src: (T.source_status || []).find((r) => r.name === "constituents:TWSE") || null, twseSame: before === twse(),
+    twse: s.dump ? JSON.parse(twse()) : undefined, health: s.health ? await health() : undefined, stats: s.stats ? (T.constituent_stats || []).filter((r) => s.stats.includes(r.symbol)).map((r) => ({ idx: r.idx, symbol: r.symbol, d: r.d, mf_d: r.mf_d })) : undefined };
+  (T.source_status || []).splice(0);
+}
+`;
+    // the world: Tue 8 Dec 2026, 04:30 UTC
+    const TW_AT = "2026-12-08T04:30:00Z", Z = "ZqTWSEXs";
+    const TW_COLS = {
+      constituents: ["idx", "symbol", "name", "sector", "weight", "as_of", "sector_local", "gics_sector", "gics_industry", "gics_source", "name_en"],
+      constituent_stats: ["idx", "symbol", "name", "sector", "weight", "d", "close", "prev", "pct1d", "pct1w", "pct1m", "pct3m", "pct12m", "dma50", "dma200", "hi52", "lo52", "updated_at", "mcap", "volume", "adv3m", "turnover", "adv_turnover", "quote_at",
+        "pct6m", "pct36m", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "industry", "earnings_at", "earnings_est", "q_price", "q_prev", "q_time", "q_high", "q_low", "prev_vol", "prev2_vol", "prev_qt", "lim_run", "lim_d"],
+    };
+    // TWSE's dataset in its shape (made-up companies; 1,092 four-digit codes and six of another shape, an empty and a
+    // blank 英文簡稱 among them), and the seven other lists' sources, each a little over its parser's floor
+    const IND = Array.from({ length: 32 }, (_, k) => String(k + 1).padStart(2, "0")).concat("91");
+    const OTHER_CODES = ["12345", "ABCD", "", " ", " 1234", "9999A"];
+    const twRow = (code: string, i: number, date = "1151129") => ({ "出表日期": date, "公司代號": code, "公司名稱": `測試股份有限公司${i}`, "公司簡稱": `測試${i}`, "外國企業註冊地國": "－ ", "產業別": IND[i % IND.length], "住址": "台北市", "營利事業統一編號": String(10000000 + i), "英文簡稱": i % 97 === 5 ? "" : i % 211 === 7 ? "   " : `Stand-in Co ${i}` });
+    const twList = (n4 = 1092, date2 = false) => [...Array.from({ length: n4 }, (_, i) => twRow(String(1101 + i), i, date2 && i === 500 ? "1151130" : "1151129")), ...OTHER_CODES.map((c, k) => twRow(c, 5000 + k))];
+    const FULL = twList(), enOf = new Map(FULL.map((r) => [`${r["公司代號"]}.TW`, r["英文簡稱"].trim()]));
+    const L = (i: number) => String.fromCharCode(65 + (i % 26)) + String.fromCharCode(65 + (Math.floor(i / 26) % 26));
+    const json = (rows: unknown[][]) => ({ status: 200, type: "application/vnd.ms-excel", body: Buffer.from(JSON.stringify(rows)).toString("base64"), b64: true });
+    const WEB: Record<string, { status: number; type: string; body: string; b64?: boolean }> = {
+      "https://en.wikipedia.org/wiki/List_of_S%26P_500_companies": { status: 200, type: "text/html", body: `<table class="wikitable" id="constituents"><tr><th>Symbol</th><th>Security</th><th>GICS Sector</th></tr>${Array.from({ length: 481 }, (_, i) => `<tr><td>SP${L(i)}</td><td>Stand-in SP ${i}</td><td>Industrials</td></tr>`).join("")}</table>` },
+      "https://api.nasdaq.com/api/quote/list-type/nasdaq100": { status: 200, type: "application/json", body: JSON.stringify({ data: { data: { rows: Array.from({ length: 91 }, (_, i) => ({ symbol: `NQ${L(i)}`, companyName: `Stand-in NQ ${i} Common Stock`, marketCap: "1,000,000", sector: "Technology" })) } } }) },
+      "https://indexes.nikkei.co.jp/nkave/archives/file/nikkei_stock_average_weight_en.csv": { status: 200, type: "text/csv", body: ["Date,Code,Company Name,Sector,Industry,Weight", ...Array.from({ length: 201 }, (_, i) => `2026/12/07,${3000 + i},Stand-in NK ${i},Technology,Electric Machinery,0.5%`)].join("\n") },
+      "https://www.jpx.co.jp/markets/statistics-equities/misc/01.html": { status: 200, type: "text/html", body: `<a href="/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls">data</a>` },
+      "https://www.jpx.co.jp/markets/statistics-equities/misc/tvdivq0000001vg2-att/data_j.xls": json([["日付", "コード", "銘柄名", "市場・商品区分", "33業種区分", "17業種区分", "規模区分"], ...Array.from({ length: 1201 }, (_, i) => [20261205, String(5000 + i), `スタンドイン${i}`, "プライム（内国株式）", "情報・通信業", "情報通信・サービスその他", "TOPIX Small 1"])]),
+      "https://ko.wikipedia.org/wiki/KOSPI_200": { status: 200, type: "text/html", body: `<table>${Array.from({ length: 181 }, (_, i) => `<tr><td>대역 ${i}</td><td>${100000 + i}</td><td>산업재</td></tr>`).join("")}</table>` },
+      "https://en.wikipedia.org/wiki/Hang_Seng_Index": { status: 200, type: "text/html", body: `<table><tr><th>Ticker</th><th>Name</th><th>Sub-index</th></tr>${Array.from({ length: 61 }, (_, i) => `<tr><td>SEHK: ${i + 1}</td><td>Stand-in HK ${i}</td><td>Finance</td></tr>`).join("")}</table>` },
+      "https://oss-ch.csindex.com.cn/static/html/csindex/public/uploads/file/autofile/cons/000010cons.xls": json([["日期Date", "成份券代码Constituent Code", "成份券名称Constituent Name", "成份券英文名称Constituent Name(Eng)"], ...Array.from({ length: 151 }, (_, i) => [20261204, String(600000 + i), `替身${i}`, `Stand-in SS ${i}`])]),
+    };
+    const SEVEN_PARTS = ["SP500 481 (as of 2026-12-08)", "NK225 201 (as of 2026-12-07)", "NDX 91 (as of 2026-12-08)", "TOPIX 1201 (as of 2026-12-05)", "KOSPI200 181 (as of 2026-12-08)", "HSI 61 (as of 2026-12-08)", "SSE180 151 (as of 2026-12-04)"];
+    // TWSE's rows of the day before (the list of 4 Dec 2026): two still listed, one gone
+    const conRow = (idx: string, symbol: string, name: string, name_en: string | null, extra: Record<string, unknown> = {}) => ({ idx, symbol, name, name_en, sector: null, sector_local: "24", weight: null, as_of: "2026-12-04", gics_sector: null, gics_industry: null, gics_source: null, ...extra });
+    const DAY_BEFORE = [conRow("TWSE", "1101.TW", "前日一", "Day Before One"), conRow("TWSE", "1102.TW", "前日二", null), conRow("TWSE", "9998.TW", "前日三", "Day Before Three")];
+    type TwAns = { status?: number; type?: string; body?: string; location?: string; timeout?: true };
+    const ROBOTS = "https://openapi.twse.com.tw/robots.txt", LIST = "https://openapi.twse.com.tw/v1/opendata/t187ap03_L";
+    const NOFILE: TwAns = { status: 404, type: "text/html", body: `<html><body>${Z} not found</body></html>` }, LISTED: TwAns = { status: 200, type: "application/json", body: JSON.stringify(FULL) };
+    const txt = (body: string): TwAns => ({ status: 200, type: "text/plain; charset=utf-8", body });
+    // [name, robots.txt's answer, the list's answer, the note, and: a database that refuses TWSE's rows; no rows kept]
+    const READS: Array<[string, TwAns, TwAns | null, string]> = [
+      ["robots.txt 404 (no file): read", NOFILE, LISTED, ""],
+      ["robots.txt allows it, Crawl-delay 5", txt("User-agent: *\nDisallow: /v1/exchangeReport/\nCrawl-delay: 5\n\nUser-agent: Googlebot\nDisallow: /\n"), LISTED, ""],
+    ];
+    const REFUSALS: Array<[string, TwAns, TwAns | null, string, { refuse?: true; none?: true }?]> = [
+      ["robots.txt 500", { status: 500, type: "text/html", body: `<html>${Z}</html>` }, null, "robots.txt does not allow the read (answer 500)"],
+      ["robots.txt 429", { status: 429, type: "text/plain", body: `slow down ${Z}` }, null, "robots.txt does not allow the read (answer 429)"],
+      ["robots.txt gives no answer", { timeout: true }, null, "robots.txt does not allow the read (no answer)"],
+      ["robots.txt is an HTML page", { status: 200, type: "text/html", body: `<!DOCTYPE html><html><title>${Z}</title></html>` }, null, "robots.txt does not allow the read (not a text file)"],
+      ["robots.txt is an HTML page sent as text", txt(`<html><body>User-agent: *\nAllow: /\n${Z}</body></html>`), null, "robots.txt does not allow the read (not a text file)"],
+      // a 2xx that is not text/plain, its body allowing every reader and holding no HTML: refused by its type alone (I4a2-F2b)
+      ["robots.txt is sent as application/octet-stream", { status: 200, type: "application/octet-stream", body: "User-agent: *\nAllow: /" }, null, "robots.txt does not allow the read (not a text file)"],
+      ["robots.txt is sent as application/json", { status: 200, type: "application/json", body: "User-agent: *\nAllow: /" }, null, "robots.txt does not allow the read (not a text file)"],
+      ["robots.txt disallows /v1/ in a group for Chrome", txt(`User-agent: *\nAllow: /\n\nUser-agent: Chrome\nDisallow: /v1/\n# ${Z}\n`), null, "robots.txt does not allow the read (a rule)"],
+      ["robots.txt disallows the dataset for every reader", txt("User-agent: *\nDisallow: /v1/opendata/t187ap03_L\n"), null, "robots.txt does not allow the read (a rule)"],
+      ["robots.txt asks for 31 s between requests", txt("User-agent: *\nAllow: /\nCrawl-delay: 31\n"), null, "robots.txt does not allow the read (a rule)"],
+      ["robots.txt redirects", { status: 301, type: "text/html", body: Z, location: `https://www.twse.com.tw/robots.txt?${Z}` }, null, "robots.txt does not allow the read (a redirect)"],
+      ["the list redirects (301)", NOFILE, { status: 301, type: "text/html", body: Z, location: `https://www.twse.com.tw/zh/${Z}` }, "the list answered 301"],
+      ["the list answers 500", NOFILE, { status: 500, type: "text/html", body: `<html>${Z}</html>` }, "the list answered 500"],
+      ["the list gives no answer", NOFILE, { timeout: true }, "the list gave no answer in 30 s"],
+      ["the list is an HTML page", NOFILE, { status: 200, type: "text/html", body: `<!doctype html><title>${Z}</title>` }, "the list is not JSON rows"],
+      ["the list is JSON, not rows", NOFILE, { status: 200, type: "application/json", body: JSON.stringify({ message: Z }) }, "the list is not JSON rows"],
+      ["1,037 four-digit codes", NOFILE, { status: 200, type: "application/json", body: JSON.stringify(twList(1037)) }, "1037 rows with a four-digit code, under 1,038"],
+      ["two values of 出表日期", NOFILE, { status: 200, type: "application/json", body: JSON.stringify(twList(1092, true)) }, "出表日期 is not one date"],
+      ["the database refuses the rows (a server of now on a database of before: rule S)", NOFILE, LISTED, "the database refused the rows", { refuse: true }],
+      ["robots.txt 500 before any list is kept", { status: 500, type: "text/html", body: Z }, null, "robots.txt does not allow the read (answer 500)", { none: true }],
+    ];
+    const twseAns = (r: TwAns, l: TwAns | null) => ({ [ROBOTS]: r, ...(l ? { [LIST]: l } : {}) });
+    const steps: Array<Record<string, unknown>> = [
+      ...READS.map(([k, r, l]) => ({ k, qs: "job=constituents", twse: twseAns(r, l), twseBefore: DAY_BEFORE, dump: true })),
+      ...REFUSALS.map(([k, r, l, , o]) => ({ k, qs: "job=constituents", twse: twseAns(r, l), twseBefore: o?.none ? [] : DAY_BEFORE, refuse: !!o?.refuse })),
+      // the list alone (idx=TWSE), as a run by hand asks it
+      { k: "TWSE alone", qs: "job=constituents&idx=TWSE", twse: twseAns(NOFILE, LISTED), twseBefore: DAY_BEFORE },
+    ];
+    // sectors: the shared run and TWSE's own (C-4); a member of NK225 and two of TWSE's with no sector yet
+    const SECT = [conRow("NK225", "7203.T", "TOYOTA MOTOR", "Toyota Motor", { sector_local: "Automobiles", as_of: "2026-12-07" }), conRow("TWSE", "2330.TW", "台積電", "TSMC"), conRow("TWSE", "2317.TW", "鴻海", null, { sector_local: "31" })];
+    steps.push({ k: "sectors, the shared run", qs: "job=sectors&limit=400", tables: { constituents: SECT } }, { k: "sectors, TWSE's run", qs: "job=sectors&idx=TWSE&limit=400", dump: true });
+    // statistics and flow: a .TW close stamped 16:30 UTC is the next Taipei day, one at 01:00 UTC the same day; an S&P 500
+    // close at 16:30 UTC keeps its UTC date; flow's mf_d by Taipei's date; the TWD count
+    const ts = (iso: string) => Date.parse(iso) / 1000;
+    const bars = (stamps: string[], c0: number) => ({ timestamp: stamps.map(ts), close: stamps.map((_, i) => c0 + i), previousClose: c0, chartPreviousClose: c0, dataGranularity: 86400 });
+    const SPARK = { "2330.TW": bars(["2026-12-03T01:00:00Z", "2026-12-04T01:00:00Z", "2026-12-07T16:30:00Z"], 1000), "2317.TW": bars(["2026-12-03T01:00:00Z", "2026-12-04T01:00:00Z", "2026-12-08T01:00:00Z"], 200), STZA: bars(["2026-12-03T16:30:00Z", "2026-12-04T16:30:00Z", "2026-12-07T16:30:00Z"], 50) };
+    const yq = (price: number, currency: string, at: string) => ({ regularMarketPrice: price, regularMarketPreviousClose: price * 0.98, regularMarketDayHigh: price * 1.01, regularMarketDayLow: price * 0.97, regularMarketVolume: 1e6, averageDailyVolume3Month: 1e6, currency, quoteType: "EQUITY", longName: `Stand-in ${currency}`, regularMarketTime: ts(at), marketCap: 1e12 });
+    const QUOTES = { "2330.TW": yq(1010, "TWD", "2026-12-07T16:30:00Z"), "2317.TW": yq(210, "TWD", "2026-12-08T04:10:00Z"), "2308.TW": yq(350, "TWD", "2026-12-08T04:10:00Z"), "2454.TW": yq(40, "USD", "2026-12-08T04:10:00Z"), STZA: yq(52, "USD", "2026-12-07T20:59:00Z"), "7203.T": yq(3000, "JPY", "2026-12-08T04:10:00Z") };
+    const st = (idx: string, symbol: string, close: number) => ({ idx, symbol, name: symbol, sector: null, d: "2026-12-07", close });
+    steps.push(
+      // with the statistics row of a name that has left TWSE's list (9998.TW): the run reads the list's rows back and removes it
+      { k: "statistics, TWSE", qs: "job=stats&idx=TWSE", tables: { constituents: [conRow("TWSE", "2330.TW", "台積電", "TSMC"), conRow("TWSE", "2317.TW", "鴻海", "Hon Hai"), conRow("SP500", "STZA", "Stand-in A", null, { as_of: "2026-12-07" })], constituent_stats: [st("TWSE", "9998.TW", 300)] }, stats: ["2330.TW", "2317.TW", "9998.TW"] },
+      { k: "statistics, SP500", qs: "job=stats&idx=SP500", stats: ["STZA"] },
+      { k: "flow, TWSE", qs: "job=flow&idx=TWSE", tables: { constituent_stats: [st("TWSE", "2330.TW", 1000), st("TWSE", "2317.TW", 200), st("TWSE", "2308.TW", 350), st("TWSE", "2454.TW", 40), st("SP500", "STZA", 50)] }, stats: ["2330.TW", "2317.TW"] },
+      { k: "flow, SP500", qs: "job=flow&idx=SP500" });
+    const TW_USER = "pm@standin.invalid";
+    for (const s of steps) if (s.qs === "job=constituents") s.health = true;
+    const twWorld = { at: TW_AT, user: TW_USER, columns: TW_COLS, tables: { constituents: [], constituent_stats: [], job_runs: [], source_status: [], snapshots: [], accounts: [{ email: TW_USER, status: "active", role: "user", must_change: false, tokens_after: "2026-01-01T00:00:00Z" }] }, web: WEB, quotes: QUOTES, spark: SPARK, steps };
+    type TwOut = { ans?: { status?: number; body?: { ok?: boolean; detail?: string; error?: string } }; run?: { job: string; ok: boolean; detail: string } | null; health?: { status?: number; daily?: { ok: boolean; note: string }; tip?: string | null; src?: Array<{ name: string; lastError: string | null }>; threw?: string }; src?: { last_error?: string } | null; twseSame?: boolean; twse?: Array<Record<string, unknown>>; stats?: Array<{ idx: string; symbol: string; d: string; mf_d: string | null }> };
+    type TwSeen = { status: number | null; err: string; out: Record<string, TwOut>; said: string[]; odd: string[]; web: Array<{ k: string; url?: string; host?: string; path?: string; syms?: string[]; redirect?: string; ua?: string }>; writes: Array<{ k: string; method: string; table: string; q: Array<[string, string]>; n?: number; idxs?: string[]; keys?: Record<string, Record<string, number>>; got?: number; gotIdx?: string[] }>; waits: Array<{ k: string; ms: number }> };
+    const twTmp = mkdtempSync(joinPath(tmpdir(), "orrery-twse-")), twRoot = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, ""), twJobs = fileURLToPath(new URL("../jobs/", import.meta.url));
+    const runTw = (name: string, world: unknown, main: string, env: Record<string, string> = {}): TwSeen & { stdout: string } => {
+      const dir = joinPath(twTmp, name); mkdirSync(dir);
+      writeFileSync(joinPath(dir, "world.json"), JSON.stringify(world));
+      const r = spawnSync(process.execPath, ["--require", joinPath(twTmp, "pre.cjs"), "--import", "tsx", main], { cwd: twJobs, encoding: "utf8", timeout: 240e3, maxBuffer: 64 * 1024 * 1024, env: { ...process.env, TW_WORLD: joinPath(dir, "world.json"), TW_STUBS: twTmp, TW_SEEN: joinPath(dir, "seen.json"), TW_ROOT: twRoot, ...env } });
+      try { return { status: r.status, err: (r.stderr || "").slice(0, 1500), stdout: r.stdout || "", ...(JSON.parse(readFileSync(joinPath(dir, "seen.json"), "utf8") as string) as Omit<TwSeen, "status" | "err">) }; }
+      catch { return { status: r.status, err: (r.stderr || "").slice(0, 1500), stdout: r.stdout || "", out: {}, said: [], odd: [], web: [], writes: [], waits: [] }; }
+    };
+    let tw: TwSeen & { stdout: string }, lcWith: TwSeen & { stdout: string }, lcWithout: TwSeen & { stdout: string }, lcEq: TwSeen & { stdout: string };
+    // (4) the live check's parts "relay" and "marks" (jobs/live_check.ts, as GitHub runs it) in the same stand-in, with and
+    // without TWSE's statistics rows, a watched Taiwan stock among the watchlists' names (A's Q2), and the relay's flow
+    // lines of TWSE and of the Nikkei 225 (A's Q5, 4); and its part "equities" alone (A's Q3)
+    const lcStats = (withTwse: boolean) => [...(withTwse ? [{ ...st("TWSE", "2330.TW", 1000), earnings_at: "2026-12-10T05:00:00Z", earnings_est: true, quote_at: "2026-12-08T04:11:00Z" }, { ...st("TWSE", "2317.TW", 200), quote_at: "2026-12-08T04:11:00Z" }] : []),
+      { ...st("NK225", "7203.T", 3000), earnings_at: "2026-12-15T06:00:00Z", earnings_est: false, quote_at: "2026-12-08T04:10:00Z" }, { ...st("SP500", "STZA", 50), quote_at: "2026-12-07T21:00:00Z" }];
+    const lcRuns = [{ job: "relay:flow:TWSE", at: "2026-12-08T04:11:30Z", ok: true, detail: "TWSE: 1090 of 1092 quoted, 1090 of 1090 in TWD, alerts 0, Yahoo 429s 0", ms: 9000 }, { job: "relay:flow:NK225", at: "2026-12-08T04:10:30Z", ok: true, detail: "NK225: 225 of 225 quoted, alerts 0, Yahoo 429s 0", ms: 8000 }];
+    const lcWorld = (withTwse: boolean) => ({ at: TW_AT, columns: TW_COLS, tables: { constituent_stats: lcStats(withTwse), watchlists: [{ symbol: "2330.TW" }, { symbol: "7203.T" }, { symbol: "ZZZZ" }], job_runs: lcRuns, snapshots: [], bars_intraday: [] }, web: {}, quotes: QUOTES, spark: {}, steps: [] });
+    // and its part "equities" alone (A's Q3, I4a2-F2a), in a world whose rows carry their companies' names (TWSE's in the
+    // English or the Chinese that the statistics run writes), each with a quote, so that the part prints its sample lines
+    const EQ_NAMES: Record<string, string> = { "2330.TW": "TSMC", "2317.TW": "鴻海", "7203.T": "TOYOTA MOTOR", STZA: "Stand-in A Corp" };
+    const eqRow = (idx: string, symbol: string, close: number, q_price: number, q_time: string, quote_at: string) => ({ ...st(idx, symbol, close), name: EQ_NAMES[symbol], q_price, q_prev: close, q_time, quote_at });
+    const lcEqWorld = { at: TW_AT, columns: TW_COLS, tables: { constituent_stats: [eqRow("TWSE", "2330.TW", 1000, 1010, "2026-12-08T04:10:00Z", "2026-12-08T04:11:00Z"), eqRow("TWSE", "2317.TW", 200, 210, "2026-12-08T04:10:00Z", "2026-12-08T04:11:00Z"),
+      eqRow("NK225", "7203.T", 3000, 3030, "2026-12-08T04:10:00Z", "2026-12-08T04:10:30Z"), eqRow("SP500", "STZA", 50, 52, "2026-12-07T20:59:00Z", "2026-12-07T21:00:00Z")], job_runs: [], snapshots: [] }, web: {}, quotes: {}, spark: {}, steps: [] };
+    try {
+      writeFileSync(joinPath(twTmp, "pre.cjs"), TW_PRE); writeFileSync(joinPath(twTmp, "program.mjs"), TW_PROGRAM); writeFileSync(joinPath(twTmp, "empty.cjs"), "module.exports = {};\n");
+      writeFileSync(joinPath(twTmp, "xlsx.cjs"), "// a stand-in for xlsx: the world's workbooks are JSON rows\nexports.read = (bytes) => ({ SheetNames: ['s'], Sheets: { s: JSON.parse(Buffer.from(bytes).toString('utf8')) } });\nexports.utils = { sheet_to_json: (sheet) => sheet };\n");
+      tw = runTw("daily", twWorld, joinPath(twTmp, "program.mjs"));
+      const live = fileURLToPath(new URL("../jobs/live_check.ts", import.meta.url)), lcEnv = { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", LIVE_CHECK_ONLY: "relay,marks" };
+      lcWith = runTw("live-with", lcWorld(true), live, lcEnv); lcWithout = runTw("live-without", lcWorld(false), live, lcEnv);
+      lcEq = runTw("live-equities", lcEqWorld, live, { ...lcEnv, LIVE_CHECK_ONLY: "equities" });
+    } finally { rmSync(twTmp, { recursive: true, force: true }); }
+    const O = (k: string): TwOut => tw.out[k] ?? {};
+    const detail = (k: string): string => O(k).ans?.body?.detail ?? O(k).ans?.body?.error ?? "";
+    const parts = (k: string): string[] => detail(k).split("; ").filter((p) => !/^(SP500|NK225|NDX|TOPIX|KOSPI200|HSI|SSE180) /.test(p) || true);
+    const twPart = (k: string): string => detail(k).split(/; (?=(?:SP500|NK225|NDX|TOPIX|KOSPI200|HSI|SSE180|TWSE) )/).find((p) => p.startsWith("TWSE ")) ?? "";
+    const others = (k: string): string[] => detail(k).split(/; (?=(?:SP500|NK225|NDX|TOPIX|KOSPI200|HSI|SSE180|TWSE) )/).filter((p) => !p.startsWith("TWSE "));
+    void parts;
+    ck(`the world ran to its end with no network (${tw.status}; ${Object.keys(tw.out).length} of ${steps.length} steps; ${tw.writes.length} requests to the stand-in database, ${tw.web.length} to the stand-in sources and Yahoo; ${tw.odd.length} parameters not known)`,
+      tw.status === 0 && tw.said.every((x) => x === "connect") && tw.odd.length === 0 && steps.every((s) => !!tw.out[s.k as string]?.ans && !("threw" in (tw.out[s.k as string].ans as object))), { status: tw.status, err: tw.err.slice(0, 600), odd: tw.odd.slice(0, 5), said: tw.said.slice(0, 3) });
+
+    // a read: robots.txt first, then the list, 3 s apart (or the Crawl-delay), redirect "manual", the Monitor's User-Agent
+    const reqs = (k: string) => tw.web.filter((w) => w.k === k && w.url);
+    const twReqs = (k: string) => reqs(k).filter((w) => /twse\.com\.tw/.test(w.url!));
+    const PART_READ = "TWSE 1092 of 1098 rows (6 other codes left out) (as of 2026-11-29, 1 removed)";
+    for (const [k, , , ] of READS) {
+      const rows = O(k).twse ?? [], bad = rows.filter((r) => !/^\d{4}\.TW$/.test(String(r.symbol)));
+      const enWrong = rows.filter((r) => (enOf.get(String(r.symbol)) || null) !== (r.name_en ?? null));
+      const firstListed = rows.find((r) => r.symbol === "1101.TW"), src = FULL[0];
+      const wait = tw.waits.filter((w) => w.k === k).map((w) => w.ms);
+      ck(`a read (${k}): the part is "${twPart(k)}"; ${rows.length} rows of TWSE's, each <code>.TW of four digits (${bad.length} not), dated 2026-11-29, named by 公司簡稱 with 產業別 in sector_local, no sector and no weight, the English name exactly where 英文簡稱 is not empty (${enWrong.length} otherwise), the row that left gone; asked robots.txt then the list (${twReqs(k).map((w) => `${w.url!.replace("https://openapi.twse.com.tw", "")} ${w.redirect}`).join(", ")}), each with the Monitor's User-Agent, ${wait.join(", ")} ms apart; the run ok`,
+        twPart(k) === PART_READ && O(k).run?.ok === true && O(k).run?.job === "daily:constituents" && rows.length === 1092 && bad.length === 0 && enWrong.length === 0 && rows.every((r) => r.as_of === "2026-11-29" && r.weight === null && r.sector === null && /^\d\d$/.test(String(r.sector_local)) && /^測試\d+$/.test(String(r.name)))
+          && firstListed?.name === src["公司簡稱"] && firstListed?.sector_local === src["產業別"] && !rows.some((r) => r.symbol === "9998.TW")
+          && JSON.stringify(twReqs(k).map((w) => [w.url, w.redirect, w.ua === UA_SRV])) === JSON.stringify([[ROBOTS, "manual", true], [LIST, "manual", true]]) && JSON.stringify(wait) === JSON.stringify([k.includes("Crawl-delay 5") ? 5000 : 3000]),
+        { part: twPart(k), run: O(k).run, n: rows.length, bad: bad.slice(0, 3), enWrong: enWrong.slice(0, 3), reqs: twReqs(k), wait });
+    }
+    // the payload (A-6): TWSE's rows carry name_en only where 英文簡稱 is not empty; the seven other lists' none at all
+    const posts = tw.writes.filter((w) => w.k === READS[0][0] && w.table === "constituents" && w.method === "POST");
+    const keySets = (idx: string) => posts.flatMap((w) => Object.entries(w.keys?.[idx] ?? {})) as Array<[string, number]>;
+    const twKeys = keySets("TWSE"), withEn = twKeys.filter(([s]) => s.split(",").includes("name_en")).reduce((a, [, n]) => a + n, 0), noEn = twKeys.filter(([s]) => !s.split(",").includes("name_en")).reduce((a, [, n]) => a + n, 0);
+    const wantNoEn = [...enOf.values()].filter((e, i) => i < 1092 && e === "").length;
+    const sevenEn = ["SP500", "NK225", "NDX", "TOPIX", "KOSPI200", "HSI", "SSE180"].filter((idx) => keySets(idx).some(([s]) => s.split(",").includes("name_en")));
+    ck(`the payload: TWSE's rows carry name_en where 英文簡稱 is not empty (${withEn}) and no such key where it is empty or blank (${noEn}, the fixture's ${wantNoEn}), and no sector key; the seven other lists' rows carry no name_en key (${sevenEn.length ? `${sevenEn.join(", ")} do` : "none does"}), so the English names the sectors job wrote stay (A-6)`,
+      withEn === 1092 - wantNoEn && noEn === wantNoEn && wantNoEn > 0 && twKeys.every(([s]) => !s.split(",").includes("sector")) && sevenEn.length === 0 && ["SP500", "NK225", "NDX", "TOPIX", "KOSPI200", "HSI", "SSE180"].every((idx) => keySets(idx).length > 0), { twKeys, sevenEn });
+    // each refusal: the run ok with a note in fixed words, the list of the day before kept untouched, the seven other
+    // lists' parts byte-equal to the parts of a run without TWSE, nothing of an answer in the note
+    const twWrites = (k: string) => tw.writes.filter((w) => w.k === k && w.table === "constituents" && w.method !== "GET" && w.method !== "HEAD" && ((w.idxs ?? []).includes("TWSE") || w.q.some(([a, b]) => a === "idx" && b === "eq.TWSE")) && !(w.method === "POST" && false));
+    const refWrong: string[] = [];
+    for (const [k, r, l, note, o] of REFUSALS) {
+      const want = `TWSE ERR ${note}; ${o?.none ? "no list kept yet" : "list of 2026-12-04 kept"}`, got = twPart(k), src = O(k).src?.last_error ?? "";
+      const leaks = [got, src].filter((x) => /ZqTWSEXs|http|openapi|twse\.com|constraint|Failing|Unexpected token|JSON\.parse|TimeoutError|aborted/i.test(x));
+      const asked = twReqs(k).map((w) => w.url), wantAsked = l ? [ROBOTS, LIST] : [ROBOTS];
+      const touched = twWrites(k).filter((w) => !(o?.refuse && w.method === "POST"));
+      const fails = [got !== want && `part "${got}"`, O(k).run?.ok !== true && "run not ok", src !== `${note}; ${o?.none ? "no list kept yet" : "list of 2026-12-04 kept"}` && `source_status "${src}"`, JSON.stringify(others(k)) !== JSON.stringify(SEVEN_PARTS) && `others ${JSON.stringify(others(k))}`,
+        O(k).twseSame !== true && "TWSE's rows changed", touched.length > 0 && `${touched.length} writes to TWSE's rows`, leaks.length > 0 && `leak ${leaks.join(" | ")}`, JSON.stringify(asked) !== JSON.stringify(wantAsked) && `asked ${asked.join(" ")}`,
+        reqs(k).some((w) => !/^https:\/\/openapi\.twse\.com\.tw\/(robots\.txt|v1\/opendata\/t187ap03_L)$/.test(w.url!) && !Object.keys(WEB).includes(w.url!)) && "an address no list names"].filter(Boolean) as string[];
+      if (fails.length) refWrong.push(`${k}: ${fails.join("; ")}`);
+    }
+    ck(`${REFUSALS.length} refusals (robots.txt 500, 429, no answer, an HTML page, a file that allows every reader sent as octet-stream or JSON, a rule for Chrome or every reader, a Crawl-delay over 30 s, a redirect; the list 301, 500, no answer, not JSON rows, 1,037 codes, two dates; the database refusing the rows; no list kept yet): each run ok, "TWSE ERR " and its note in fixed words ending with the list kept ("${twPart(REFUSALS[0][0])}"), the same words in source_status, no address, body or message in either, no request after a redirect, TWSE's rows of the day before untouched, and the seven other lists' parts as in a run without TWSE (${refWrong.length} otherwise)`,
+      refWrong.length === 0, refWrong);
+    // DATA HEALTH (the page's ?action=health and its tooltip): a refused read leaves the constituents run ok, so the
+    // tooltip says "daily ok" as after a read; the note is in source_status, which the tooltip does not show
+    const hRead = O(READS[0][0]).health, hRef = REFUSALS.map(([k]) => [k, O(k).health] as const), hBad = hRef.filter(([, h]) => !(h?.status === 200 && h.daily?.ok === true && h.tip === "daily ok" && /^daily:constituents: /.test(h.daily?.note ?? "") && (h.daily?.note ?? "").includes("; TWSE ERR ") && h.src?.length === 1 && h.src[0].name === "constituents:TWSE" && !!h.src[0].lastError)).map(([k]) => k);
+    ck(`DATA HEALTH, measured: after a read its tooltip says "${hRead?.tip}"; after each of the ${REFUSALS.length} refusals "${hRef[0][1]?.tip}" too (${hRef.length - hBad.length} of ${hRef.length}), the newest daily run being daily:constituents, ok, its detail with "TWSE ERR …"; the note is in source_status (constituents:TWSE), which the tooltip does not show`,
+      hRead?.status === 200 && hRead.tip === "daily ok" && hBad.length === 0, { hRead, bad: hBad.slice(0, 3), first: hRef[0][1] });
+    ck(`the seven other lists' parts in the reads are those of a run without TWSE, byte for byte (${others(READS[0][0]).join("; ")}), and the list alone (idx=TWSE) gives TWSE's part alone ("${detail("TWSE alone")}")`,
+      READS.every(([k]) => JSON.stringify(others(k)) === JSON.stringify(SEVEN_PARTS)) && detail("TWSE alone") === PART_READ, { reads: READS.map(([k]) => others(k)), alone: detail("TWSE alone") });
+    // sectors (C-4): the shared run leaves TWSE's rows out; TWSE's own run takes them alone
+    const sectReq = (k: string) => tw.writes.filter((w) => w.k === k && w.table === "constituents" && w.method === "GET").map((w) => w.q.filter(([a]) => a === "idx").map(([a, b]) => `${a}=${b}`).join("&"));
+    const prof = (k: string) => tw.web.filter((w) => w.k === k && w.path === "/v10/finance/quoteSummary").flatMap((w) => w.syms ?? []);
+    const after = O("sectors, TWSE's run").twse ?? [];
+    ck(`sectors: the shared run asks for every list's rows but TWSE's (${sectReq("sectors, the shared run").join(" ")}; Yahoo's profiles of ${prof("sectors, the shared run").join(" ") || "none"}), and TWSE's rows stay as they were; TWSE's run (job=sectors&idx=TWSE) takes its rows alone (${sectReq("sectors, TWSE's run").join(" ")}; profiles of ${prof("sectors, TWSE's run").join(" ")}) and sets their sectors (${after.map((r) => `${r.symbol} ${r.gics_sector}, ${r.name_en}`).join("; ")})`,
+      JSON.stringify(sectReq("sectors, the shared run")) === JSON.stringify(["idx=neq.TWSE"]) && JSON.stringify(prof("sectors, the shared run")) === JSON.stringify(["7203.T"]) && O("sectors, the shared run").twseSame === true && /^1 rows checked: 1 sectors, 0 names set/.test(detail("sectors, the shared run"))
+        && JSON.stringify(sectReq("sectors, TWSE's run")) === JSON.stringify(["idx=eq.TWSE"]) && JSON.stringify(prof("sectors, TWSE's run").sort()) === JSON.stringify(["2317.TW", "2330.TW"]) && after.length === 2 && after.every((r) => r.gics_sector === "Information Technology" && r.sector === "Information Technology"),
+      { shared: [sectReq("sectors, the shared run"), prof("sectors, the shared run"), detail("sectors, the shared run")], twse: [sectReq("sectors, TWSE's run"), prof("sectors, TWSE's run"), after] });
+    // Taipei's dates (C-3): a close and a quote
+    const dOf = (k: string, s: string) => O(k).stats?.find((r) => r.symbol === s);
+    ck(`a .TW close stamped 16:30 UTC is booked on the next Taipei day and one stamped 01:00 UTC on the same day (2330.TW ${dOf("statistics, TWSE", "2330.TW")?.d}, 2317.TW ${dOf("statistics, TWSE", "2317.TW")?.d}); an S&P 500 close stamped 16:30 UTC keeps its UTC date (${dOf("statistics, SP500", "STZA")?.d}); the runs' details "${detail("statistics, TWSE")}", "${detail("statistics, SP500")}"`,
+      dOf("statistics, TWSE", "2330.TW")?.d === "2026-12-08" && dOf("statistics, TWSE", "2317.TW")?.d === "2026-12-08" && dOf("statistics, SP500", "STZA")?.d === "2026-12-07" && /^TWSE: 2 names, 2 quoted, /.test(detail("statistics, TWSE")) && /^SP500: 1 names, 1 quoted, /.test(detail("statistics, SP500")),
+      { twse: O("statistics, TWSE").stats, sp: O("statistics, SP500").stats });
+    ck(`flow: a .TW quote printed at 16:30 UTC gives its money flow Taipei's date (mf_d ${dOf("flow, TWSE", "2330.TW")?.mf_d}; 2317.TW at 04:10 UTC ${dOf("flow, TWSE", "2317.TW")?.mf_d}); TWSE's detail counts the priced quotes in TWD ("${detail("flow, TWSE")}"); the S&P 500's has no such clause ("${detail("flow, SP500")}")`,
+      dOf("flow, TWSE", "2330.TW")?.mf_d === "2026-12-08" && dOf("flow, TWSE", "2317.TW")?.mf_d === "2026-12-08" && detail("flow, TWSE") === "TWSE: 4 of 4 quoted, 3 of 4 in TWD, alerts 0, Yahoo 429s 0" && detail("flow, SP500") === "SP500: 1 of 1 quoted, alerts 0, Yahoo 429s 0",
+      { twse: [detail("flow, TWSE"), O("flow, TWSE").stats], sp: detail("flow, SP500") });
+
+    // the live check: part "marks" sends the same requests and prints the same lines with TWSE's rows as without (Q2);
+    // part "relay" prints TWSE's flow line whole, and the Nikkei 225's as before (Q5, 4)
+    const quoteReqs = (w: TwSeen) => w.web.filter((x) => x.path === "/v7/finance/quote").map((x) => (x.syms ?? []).join(","));
+    const marksOut = (w: TwSeen & { stdout: string }) => w.stdout.split("\n== ").find((s) => s.startsWith("results dates' marks")) ?? "";
+    const relayOut = (w: TwSeen & { stdout: string }) => w.stdout.split("\n").filter((l) => / relay:flow:/.test(l)).map((l) => l.trim());
+    ck(`the live check's part "marks" with TWSE's rows and a watched Taiwan stock asks Yahoo what it asks without them (${quoteReqs(lcWith).length} quote requests: ${quoteReqs(lcWith).join(" | ")}; without: ${quoteReqs(lcWithout).join(" | ")}) and prints the same lines (${marksOut(lcWith) === marksOut(lcWithout) && marksOut(lcWith) !== "" ? "the same" : "not the same"}), so no list of TWSE's is asked or counted until IDX-10`,
+      lcWith.status === 0 && lcWithout.status === 0 && quoteReqs(lcWith).length >= 1 && JSON.stringify(quoteReqs(lcWith)) === JSON.stringify(quoteReqs(lcWithout)) && marksOut(lcWith) !== "" && marksOut(lcWith) === marksOut(lcWithout) && !/TWSE/.test(marksOut(lcWith)),
+      { with: [lcWith.status, quoteReqs(lcWith), marksOut(lcWith).slice(0, 900), lcWith.err.slice(0, 400)], without: [lcWithout.status, quoteReqs(lcWithout), marksOut(lcWithout).slice(0, 900)] });
+    ck(`the live check's part "relay" prints TWSE's flow line whole, its TWD count among the clauses (${relayOut(lcWith).join(" / ")}), and the Nikkei 225's as before`,
+      relayOut(lcWith).some((l) => l.endsWith("relay:flow:TWSE ok: TWSE: 1090 of 1092 quoted, 1090 of 1090 in TWD, alerts 0, Yahoo 429s 0")) && relayOut(lcWith).some((l) => l.endsWith("relay:flow:NK225 ok: NK225: 225 of 225 quoted, alerts 0, Yahoo 429s 0")), relayOut(lcWith));
+
+    // I4a2-F2a (A's Q3): part "equities" prints TWSE's line in a public log, so it selects no name column and its lines carry
+    // no company name: the list's id, counts, symbols, prices and times only
+    const eqReads = lcEq.writes.filter((w) => w.table === "constituent_stats" && w.method === "GET");
+    const eqCols = [...new Set(eqReads.flatMap((w) => w.q.filter(([a]) => a === "select").flatMap(([, b]) => b.split(","))))];
+    const eqOut = lcEq.stdout.split("\n== ").find((x) => x.startsWith("EQUITIES: the lists")) ?? "", eqNamed = Object.values(EQ_NAMES).filter((n) => eqOut.includes(n));
+    const eqLine = (start: string) => (eqOut.split("\n").find((l) => l.startsWith(start)) ?? "").trim();
+    ck(`the live check's part "equities" (a public log) selects no name column (${eqReads.length} read${eqReads.length === 1 ? "" : "s"} of constituent_stats, of ${eqCols.join(",") || "nothing"}) and prints no company name (${eqNamed.length} of the world's ${Object.keys(EQ_NAMES).length}${eqNamed.length ? `: ${eqNamed.join(", ")}` : ""}): "${eqLine("  TWSE: ")}"; "${eqLine("      2330.TW: ")}" (I4a2-F2a)`,
+      lcEq.status === 0 && eqReads.length >= 1 && eqCols.length > 0 && !eqCols.some((c) => /name|^\*$/i.test(c)) && eqNamed.length === 0 && /^ {2}TWSE: 2 names, closes of 2026-12-07; .*; 2 with a quote, /m.test(eqOut)
+        && /^ {6}2330\.TW: 1010 against 1000 \(1\.00%\), printed 2026-12-08 04:10 UTC, pulled 2026-12-08 04:11 UTC$/m.test(eqOut) && /^ {2}NK225: 1 names, /m.test(eqOut) && /^ {2}SP500: 1 names, /m.test(eqOut),
+      { status: lcEq.status, err: lcEq.err.slice(0, 400), eqCols, eqNamed, eqOut: eqOut.slice(0, 1200) });
+
+    // I4a2-F2b: a 2xx robots.txt that is not text/plain is refused by its type, whatever it holds: these two allow every
+    // reader and hold no HTML, so the job's HTML sniff alone would ask for the list
+    const F2B = REFUSALS.map(([k]) => k).filter((k) => /^robots\.txt is sent as application\//.test(k));
+    const f2bOff = F2B.filter((k) => twPart(k) !== "TWSE ERR robots.txt does not allow the read (not a text file); list of 2026-12-04 kept" || JSON.stringify(twReqs(k).map((w) => w.url)) !== JSON.stringify([ROBOTS]) || O(k).twseSame !== true || O(k).run?.ok !== true);
+    ck(`robots.txt answered 200 as ${F2B.map((k) => k.replace("robots.txt is sent as ", "")).join(" and as ")}, "User-agent: *\\nAllow: /": refused as not a text file, the list of 2026-12-04 kept, the list never asked (${F2B.map((k) => `${twReqs(k).length} request${twReqs(k).length === 1 ? "" : "s"}, "${twPart(k)}"`).join("; ")}) (I4a2-F2b)`,
+      F2B.length === 2 && f2bOff.length === 0, f2bOff.map((k) => [k, twPart(k), twReqs(k).map((w) => w.url), O(k).twseSame]));
+
+    // I4am-N1: TWSE's own runs (the list alone, its statistics, flow and sectors) ask for TWSE's rows by idx=eq.TWSE, never
+    // with idx=neq.TWSE, and each such read gets TWSE's rows. The filter that keeps TWSE's list off the screens belongs on
+    // the readers of every list at once; in a read of TWSE's own runs (keyRows in istats.ts, say) it would empty that read
+    // with no other sign. Here the statistics run meets the row of a name that left the list: it stays unless keyRows reads it
+    const carriesNeq = (q: Array<[string, string]>) => q.some(([a, b]) => (a === "idx" && /^(neq\.TWSE|not\.eq\.TWSE|not\.in\.\(.*\bTWSE\b.*\))$/.test(b)) || /\bidx\.(neq|not\.eq)\.TWSE\b/.test(b));
+    const OWN = ["TWSE alone", "statistics, TWSE", "flow, TWSE", "sectors, TWSE's run"];
+    const ownOf = (k: string) => { const rq = tw.writes.filter((w) => w.k === k), eqR = rq.filter((w) => w.method === "GET" && w.q.some(([a, b]) => a === "idx" && b === "eq.TWSE"));
+      return { neq: rq.filter((w) => carriesNeq(w.q)).length, eq: eqR.length, empty: eqR.filter((w) => !((w.got ?? 0) > 0 && JSON.stringify(w.gotIdx) === '["TWSE"]')).map((w) => `${w.table}?${w.q.map(([a, b]) => `${a}=${b}`).join("&")}: ${w.got} rows (${(w.gotIdx ?? []).join(",")})`) }; };
+    const own = OWN.map((k) => [k, ownOf(k)] as const), staleKept = (O("statistics, TWSE").stats ?? []).some((r) => r.symbol === "9998.TW");
+    ck(`TWSE's own runs ask for TWSE's rows by idx=eq.TWSE and send no idx=neq.TWSE (${own.map(([k, o]) => `${k}: ${o.eq} reads, ${o.eq - o.empty.length} with TWSE's rows, ${o.neq} with neq.TWSE`).join("; ")}), and the statistics run removes the row of a name that left the list (9998.TW ${staleKept ? "kept" : "removed"}: "${detail("statistics, TWSE")}") (I4am-N1)`,
+      own.every(([, o]) => o.eq > 0 && o.neq === 0 && o.empty.length === 0) && !staleKept && /, 1 removed, Yahoo 429s 0$/.test(detail("statistics, TWSE")), Object.fromEntries(own));
+
+    // Every request this tree sends with idx=neq.TWSE, counted. [SP]'s readers send 26 (its NEQ_REQ). IDX-4a-2 adds two
+    // carriers that are no reader of [SP]'s world, the sectors job's shared run (daily/index.ts sectorsJob) and the live
+    // check's part "marks"; these stand-ins run both, and TWSE's own runs carry none (above). Pinned by run and step: one
+    // more, one fewer or one moved fails. Measured on 8 Dec 2026 (C/I4a2m) on IDX-4a-2 merged with IDX-4a-1's merge round
+    // (a554b8f), by running this section with this constant empty and reading what its failed check printed.
+    const TW_NEQ: Record<string, number> = {
+      "daily: sectors, the shared run": 1, "live check, relay and marks, with TWSE's rows": 1, "live check, relay and marks, without them": 1
+    };
+    const twNeq: Record<string, number> = {};
+    for (const [run, w] of [["daily", tw], ["live check, relay and marks, with TWSE's rows", lcWith], ["live check, relay and marks, without them", lcWithout], ["live check, equities", lcEq]] as Array<[string, TwSeen]>)
+      for (const x of w.writes) if (carriesNeq(x.q)) { const key = x.k === "(load)" ? run : `${run}: ${x.k}`; twNeq[key] = (twNeq[key] ?? 0) + 1; }
+    const sumOf = (o: Record<string, number>) => Object.values(o).reduce((a, n) => a + n, 0);
+    ck(`${sumOf(twNeq)} requests in these stand-ins carry idx=neq.TWSE, as pinned (${sumOf(TW_NEQ)}, by run: ${Object.entries(twNeq).map(([k, n]) => `${k} ${n}`).join("; ") || "none"}); with [SP]'s 26 (NEQ_REQ) every request the tree sends with the filter is counted`,
+      JSON.stringify(twNeq) === JSON.stringify(TW_NEQ), { measured: twNeq });
+    // and the filter in the code, file by file (supabase/functions/, jobs/): each one is sent by a reader of [SP]'s world or
+    // of this one, so one added in any other file (istats.ts, say) fails here even where no answer changes.
+    // Measured with the requests above (C/I4a2m): api/index.ts 4 (search, the results calendar, WATCHLIST, the card), one in
+    // each of stock.ts, alerts.ts, newsalerts.ts, morning_note.ts and weekly_strategy.ts ([SP]), daily/index.ts and
+    // live_check.ts (here)
+    const NEQ_SITES: Record<string, number> = {
+      "supabase/functions/_shared/alerts.ts": 1, "supabase/functions/_shared/newsalerts.ts": 1, "supabase/functions/_shared/stock.ts": 1, "supabase/functions/api/index.ts": 4,
+      "supabase/functions/daily/index.ts": 1, "jobs/live_check.ts": 1, "jobs/morning_note.ts": 1, "jobs/weekly_strategy.ts": 1
+    };
+    const NEQ_SRC = /\.neq\(\s*["'`]idx["'`]\s*,\s*["'`]TWSE["'`]\s*\)|\bidx\.(?:neq|not\.eq)\.TWSE\b|["'`]neq\.TWSE["'`]/g, sites: Record<string, number> = {};
+    const walk = (u: URL, rel: string): void => {
+      for (const f of (listDir(u, { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+        if (f.name === "node_modules") continue;
+        const at = new URL(f.name + (f.isDirectory() ? "/" : ""), u);
+        if (f.isDirectory()) walk(at, `${rel}${f.name}/`); else if (/\.[cm]?[jt]sx?$/.test(f.name)) { const n = ((readText(at, "utf8") as string).match(NEQ_SRC) ?? []).length; if (n) sites[`${rel}${f.name}`] = n; }
+      }
+    };
+    walk(new URL("../supabase/functions/", import.meta.url), "supabase/functions/"); walk(new URL("../jobs/", import.meta.url), "jobs/");
+    ck(`the filter idx=neq.TWSE in the code, file by file: ${sumOf(sites)} in ${Object.keys(sites).length} files, as pinned (${sumOf(NEQ_SITES)}: ${Object.entries(sites).map(([f, n]) => `${f.replace(/^supabase\/functions\//, "")} ${n}`).join(", ")}), each sent by a reader of [SP]'s world or of this one`,
+      JSON.stringify(sites) === JSON.stringify(NEQ_SITES), { measured: sites });
   }
 
   // [AK], what the READMEs say, is in sim/readme.test.ts since 23 Nov 2026: this file stops a deploy of the server or the
