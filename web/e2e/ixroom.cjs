@@ -10,13 +10,21 @@
 //     where it is drawn; "‹shown› of ‹N› names"), and only where showing it would have cost height or cut a word: the
 //     page decides by measuring the room, never by a table of widths;
 //   - the room left on the line with the part shown (px), for the report.
-// Since IDX-4b also STAND-IN in words on the stand-in pages (NASDAQ COMP, KOSPI, SHANGHAI COMP; TAIEX behind its
-// switch), as a second line of the phone head's as-of line, by the same rule: drawn, never taller than without it and
-// nothing cut; left out only where it would cost height or cut a word. On the strip (a computer, and the classic
-// layout) none, as live (the layout check of 9 Dec 2026, I4b2-L1: rule 16). Its room is e2e/standin-words.cjs's.
+// Since IDX-4b also STAND-IN, which stays live's badge on both layouts (the words IDX-4b first drew made a head or the
+// strip a line taller than live's for a frame; its layout checks of 9 Dec 2026, rule 16): on a phone, on the stand-in
+// pages (NASDAQ COMP, KOSPI, SHANGHAI COMP; TAIEX behind its switch), one badge after the as-of words under EQUITIES'
+// title, its tooltip the page's sentence, and no words; none on the other pages; nothing on the strip (a computer, and
+// the classic layout), as live. e2e/standin-words.cjs holds the rest (the panels' badges, every size).
 const IDS = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"];
 // the pages whose members are another list's (STAND-IN), TAIEX's behind its switch
 const STAND = new Set(["ixic", "kospi", "sse", "taiex"]);
+// their sentences, the badge's tooltip (lib/indices.ts statsNote)
+const NOTE = {
+  ixic: "The Nasdaq 100's members stand in for the Nasdaq Composite's, whose count is not read here.",
+  kospi: "The KOSPI 200's members stand in for the KOSPI's, whose count is not read here.",
+  sse: "The SSE 180's members stand in for the Shanghai Composite's, whose count is not read here.",
+  taiex: "Companies from TWSE's list of listed companies (TWSE Open Data) stand in for TAIEX's members, whose count is not read here.",
+};
 const MAIN_LABELS = ["TOPIX", "NIKKEI 225", "S&P 500", "NASDAQ COMP", "KOSPI", "HANG SENG", "SHANGHAI COMP"];
 // (TAIEX's page, behind its switch since IDX-4b: TWSE's list, whose rows are "TWSE listed companies", never "members")
 const LIST = { topix: "TOPIX", nk225: "Nikkei 225", spx: "S&P 500", ixic: "Nasdaq 100", kospi: "KOSPI 200", hsi: "Hang Seng", sse: "SSE 180", ndx: "Nasdaq 100", taiex: "TWSE listed companies" };
@@ -61,14 +69,19 @@ function inPage(phone) {
     const a = kd?.querySelector("a"), r = a?.getBoundingClientRect();
     // the link's tap area: the points 21 px above and below the middle of its words open it
     const tap = a && r && r.width > 0 ? [-21, 0, 21].every((dy) => { const x = r.left + r.width / 2, y = r.top + r.height / 2 + dy, hit = document.elementFromPoint(x, y); return !!hit && (hit === a || a.contains(hit)); }) : null;
-    const head = document.querySelector(".mp-head"), ph = head?.querySelector(".si-ph");
-    return { title: h2?.querySelector("span")?.textContent ?? null, link: part(kd, h2, [h2?.querySelector(".aux"), h2?.firstElementChild], () => room(h2)), count: part(cnt, note, [note], null), si: ph ? part(ph, head, [head.querySelector(".mp-asof"), ph.querySelector(".si-line")], null) : null, tap, tapH: r ? Math.round(r.height) : null,
+    // STAND-IN in the sticky head: its badges in the as-of line (live's: one, the line's last, drawn, the sentence its
+    // tooltip), and any words (the line IDX-4b first drew there, ".si-ph": "STAND-IN for the index's members ›")
+    const head = document.querySelector(".mp-head"), asof = head?.querySelector(".mp-asof"), sb = asof ? [...asof.querySelectorAll(".badge")].filter((x) => x.textContent === "STAND-IN") : [];
+    const si = { n: sb.length, drawn: sb.filter((x) => x.getClientRects().length > 0).length, last: !!asof && sb.length > 0 && asof.lastChild === sb[sb.length - 1], tip: sb[0]?.getAttribute("title") ?? null,
+      words: !!head?.querySelector(".si-ph, .si-line, #eq-standin-line") || /for the index's members|whose count is not read here/.test(head?.innerText ?? "") };
+    return { title: h2?.querySelector("span")?.textContent ?? null, link: part(kd, h2, [h2?.querySelector(".aux"), h2?.firstElementChild], () => room(h2)), count: part(cnt, note, [note], null), si, tap, tapH: r ? Math.round(r.height) : null,
       noteLines: note ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight)) : null, ox: document.documentElement.scrollWidth - innerWidth };
   }
   const head = document.querySelector('.panel[data-k="eq-index"] > .phead'), kd = head?.querySelector(".ix-kd"), strip = document.querySelector("#grid > .c12:not(.panel)"), cnt = strip?.querySelector(".ix-cnt");
   return { term: document.body.classList.contains("term"), title: head?.querySelector(".t")?.textContent ?? null, link: part(kd, head, [head?.querySelector(".aux"), head?.querySelector(".t")], () => room(head)),
     count: part(cnt, strip, [strip, cnt], () => { const c = cnt.getBoundingClientRect(), s = strip.getBoundingClientRect(); return Math.round((s.right - parseFloat(getComputedStyle(strip).paddingRight) - c.right) * 10) / 10; }),
-    si: strip?.querySelector("#eq-standin") ? part(strip.querySelector("#eq-standin"), strip, [strip, strip.querySelector("#eq-standin")], null) : null,
+    // the strip: live's, with nothing of STAND-IN on it (the words IDX-4b first drew there, "#eq-standin")
+    si: { words: !!strip?.querySelector("#eq-standin, .ix-si") || /STAND-IN|stand in/i.test(strip?.innerText ?? ""), text: strip?.innerText.replace(/\s+/g, " ").trim() ?? null },
     ox: document.documentElement.scrollWidth - innerWidth };
 }
 const state = (p, phone) => p.evaluate(inPage, phone);
@@ -110,21 +123,21 @@ function judge(id, s, phone, { mustLink = false, mustCount = false, members = tr
       if (mustCount && !C.shown) bad.push("count not shown where the room is plain");
     }
   } else if (C && C.shown) bad.push("a count without `members`");
-  // STAND-IN in words (IDX-4b): on a phone's head on the stand-in pages only, never taller than without it, nothing
-  // cut; never on the strip (a computer, and the classic layout), as live
+  // STAND-IN (IDX-4b): live's badge, never words. On a phone, on the stand-in pages, one badge after the as-of words,
+  // drawn, the page's sentence its tooltip, and none on the other pages; on the strip (a computer, and the classic
+  // layout) nothing, as live
   const S = s.si;
-  if (!phone) { if (S) bad.push(`STAND-IN words on the strip (${S.shown ? `drawn, "${S.drawn}"` : "left out"}), where live has none`); }
-  else if (STAND.has(id) !== !!S) bad.push(STAND.has(id) ? "no STAND-IN words" : "STAND-IN words on a page whose members are its own");
-  else if (S) {
-    if (S.h > S.live + 0.5) bad.push(`STAND-IN words: ${S.h} px drawn, ${S.live} px without them`);
-    if (S.shown && (S.withIt > S.live + 0.5 || S.cutWith)) bad.push(`STAND-IN words shown though they cost ${Math.round((S.withIt - S.live) * 10) / 10} px or cut`);
-    if (phone && !S.shown && S.withIt <= S.live + 0.5 && !S.cutWith) bad.push("STAND-IN line left out though it fits");
+  if (!S) bad.push("STAND-IN not read");
+  else if (!phone) { if (S.words) bad.push(`STAND-IN on the strip ("${S.text}"), where live has none`); }
+  else {
+    if (S.words) bad.push("STAND-IN in words in the head, where live has its badge");
+    if (STAND.has(id) ? S.n !== 1 || S.drawn !== 1 || !S.last || S.tip !== NOTE[id] : S.n !== 0) bad.push(`STAND-IN badges in the as-of line: ${S.n} (${S.drawn} drawn${S.n ? `, the line's last ${S.last}, tooltip "${S.tip}"` : ""})${STAND.has(id) ? "" : " on a page whose members are its own"}`);
   }
   if (s.ox > 0) bad.push(`${s.ox} px sideways`);
   return bad;
 }
 // one line of the report: each page, + where the part is shown, – where it is left out, with the room left in px
 const one = (x) => (x ? `${x.shown ? "+" : "–"}${x.spare != null ? `(${x.spare})` : ""}` : "?");
-const brief = (rows) => rows.map(([id, s]) => `${id} ${one(s.link)}/${one(s.count)}${s.si ? `/${s.si.shown ? "+" : "–"}` : ""}`).join(" ");
+const brief = (rows) => rows.map(([id, s]) => `${id} ${one(s.link)}/${one(s.count)}${s.si && s.si.n ? "/STAND-IN" : ""}`).join(" ");
 
-module.exports = { IDS, MAIN_LABELS, LIST, SYMBOL, LABEL, HOME, DEJAVU, FACE, spaced, state, show, judge, brief };
+module.exports = { IDS, MAIN_LABELS, LIST, SYMBOL, LABEL, NOTE, HOME, DEJAVU, FACE, spaced, state, show, judge, brief };

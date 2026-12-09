@@ -18,7 +18,7 @@ import { useApi } from "../lib/useApi";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
-import { aboveStartTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, standInNote, VS_200D, VS_50D, weightTip } from "../lib/labels";
+import { aboveStartTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
 import { RANGE_52W } from "./Market";
@@ -365,9 +365,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={onSub} />
     </div>
   );
-  // the STAND-IN sentence (the designer's §2.3): TAIEX's names the list's count and date where the answer gives them
-  const note = ix.statsNote ? standInNote(ix.stats, ix.statsNote, s?.members, membersDate(s).d) : "";
-  const standIn = note ? <span className="badge proxy" title={note}>STAND-IN</span> : null;
+  const standIn = ix.statsNote ? <span className="badge proxy" title={ix.statsNote}>STAND-IN</span> : null;
   // the whole line of the statistics' heads, and FLOW BY SECTOR's below, keep live's words, the list's id ("NDX
   // constituents", "NDX · USD"), while the owner decides (L-B1 of the check of IDX-1a-2): a name there made the head one
   // line taller in the scrolling layout on some pages, and a whole table row left the first view; in the one-screen
@@ -425,7 +423,6 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   return (
     <>
       {/* the strip: the count after the period controls (IDX-1a-3, the designer's §2.4), only where it costs no height */}
-      {/* STAND-IN is not said in words here (IDX-4b's layout check, I4b2-L1, rule 16): the panels' badges say it, as on live */}
       <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>
       {/* KEY DATA · EVENTS · NEWS after the symbol (IDX-1a-3, C-1): the index's own instrument page, where it costs no height */}
       <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>

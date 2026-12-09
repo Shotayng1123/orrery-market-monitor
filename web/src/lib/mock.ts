@@ -22,9 +22,6 @@
 //   om_mock_twii = "1"                the same for TAIEX's row (^TWII): #asset/%5ETWII, or #equities/taiex where shown
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
-//   om_mock_hold = "a,b"              those actions' answers held until the page's `__omLetGo()` is called: an answer
-//                                     that comes late, on cue, as a real server's can (e2e/standin-words.cjs: the
-//                                     count arriving after the STAND-IN words were measured without it)
 import { mockNameSet, mockStock } from "./mockStock";
 import { mockInstrument, rowFromBars } from "./mockInstr";
 import standin from "./standin.json";
@@ -466,15 +463,6 @@ function noteOf(d: string | null): Note {
   return { ...S.noteBody, id: row?.id ?? 1, d: day, title: row?.title ?? S.notes[0].title, generatedAt: row?.generatedAt ?? `${day}T23:05:00Z`, kind: "daily" } as unknown as Note;
 }
 const reportOf = (id: number): Report => { const S = SI(); return { ...(S.reports.find((r) => r.id === id) ?? S.reports[0]), ...S.reportBody } as unknown as Report; };
-
-/** `om_mock_hold` = "a,b": a promise that settles when the page's `__omLetGo()` is called, for those actions (one cue
- *  per page load: answers asked after it come at once); null for the others. */
-let cue: Promise<void> | null = null;
-export function mockHeld(action: string): Promise<void> | null {
-  let on = false; try { on = (localStorage.getItem("om_mock_hold") ?? "").split(",").map((s) => s.trim()).includes(action); } catch { /* no storage */ }
-  if (!on) return null;
-  return (cue ??= new Promise<void>((r) => { (window as unknown as { __omLetGo?: () => void }).__omLetGo = r; }));
-}
 
 /** `?mock=empty`: every tab as the server answers when its tables are empty. */
 const emptyMode = (): boolean => { try { return new URLSearchParams(location.search).get("mock") === "empty"; } catch { return false; } };

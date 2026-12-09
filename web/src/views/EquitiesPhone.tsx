@@ -12,8 +12,7 @@ import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { DRIVERS, indexName, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, SIGMA_WINDOW, standInNote, TAB, VS_200D } from "../lib/labels";
-import { PhoneStandIn } from "../components/StandIn";
+import { DRIVERS, indexName, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
 import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
@@ -181,9 +180,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const listWords = s ? (s.idx === "TWSE" ? indexName(s.idx) : `${s.idx} names`) : "";
   const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{listWords} · 1D at {fmtStamp(s.live.asOf)}</> : `${listWords} · closes of ${fmtDate(s.asOf)}`) : "";
   return (
-    // STAND-IN in words (IDX-4b, D-R7): a second line of the as-of line, where it costs the sticky head no height; else
-    // live's badge after the as-of words. Its sheet holds the sentence and the members line (with the list's date)
-    <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <PhoneStandIn note={standInNote(ix.stats, ix.statsNote, s?.members, membersDate(s).d)} members={MEMBERS_SOURCE[ix.stats] ? membersCard(ix.stats, membersDate(s).d) : ""} at={s ? (s.live ? `INTRADAY|${listWords}|${s.live.asOf}` : `${listWords}|${s.asOf}`) : "loading"} />}</>}
+    <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
       right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
       <div className="mp-picks top">
         <Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} />

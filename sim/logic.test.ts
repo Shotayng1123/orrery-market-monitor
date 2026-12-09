@@ -2428,8 +2428,8 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       // it is (the designer's §2.2 and §2.3, and the ruling of 1 Dec 2026 on W-12 and on Q2's hold: "Wt %" stays)
       const notes = Object.fromEntries(EQ_INDICES.filter((i) => i.statsNote).map((i) => [i.id, i.statsNote as string]));
       const st = eqWords.sectorsTip as ((i: string) => string) | undefined, wt = eqWords.weightTip as ((i: string) => string | undefined) | undefined, mt = eqWords.mcapShareTip as ((t: string | null) => string) | undefined;
-      // TAIEX's (IDX-4b) is the designer's sentence without members (§2.3): the page writes M and the date in where the
-      // answer gives them (standInNote, held in [I4b]); "TWSE" names the exchange there, as the designer's words do
+      // TAIEX's (IDX-4b) is the designer's sentence without members (§2.3), the STAND-IN badge's tooltip as the others'
+      // (held in [I4b]); "TWSE" names the exchange there, as the designer's words do
       ck(`D-I2: the STAND-IN notes say "whose count is not read here" (${Object.keys(notes).join(", ")}), with no "~3,000"-like count and no list id`, JSON.stringify(notes) === JSON.stringify({ ixic: "The Nasdaq 100's members stand in for the Nasdaq Composite's, whose count is not read here.", kospi: "The KOSPI 200's members stand in for the KOSPI's, whose count is not read here.", sse: "The SSE 180's members stand in for the Shanghai Composite's, whose count is not read here.", taiex: "Companies from TWSE's list of listed companies (TWSE Open Data) stand in for TAIEX's members, whose count is not read here." }) && Object.values(notes).every((t) => !/~\d,\d{3}/.test(t) && !/(?<![\^\w])(SP500|NK225|NDX|KOSPI200|HSI|SSE180)\b/.test(t)), notes);
       ck("F-1, D-R11, W-12: SECTOR PERFORMANCE's tooltip by list, the weight heads' tooltips (NASDAQ COMP's \"Wt %\" is a share of the caps in Nasdaq's list; NIKKEI 225's Nikkei's own), \"Mkt cap %\"'s and SCREENER's \"Mkt cap\" in the designer's words",
         !!st && !!wt && !!mt && st("SP500") === "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance)." && st("NDX") === "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list."
@@ -6846,7 +6846,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         && words.link === "KEY DATA · EVENTS · NEWS ↗" && words.phone === "Key data, events, news ›" && words.kt === "Open Nikkei 225's own page: key data, events and news" && !/dash|not on this page/i.test(`${words.tip} ${words.nk}`), words);
   }
 
-  console.log("\n[I4b] IDX-4b (C/idx-workorder.md §3.5): TAIEX's EQUITIES page behind the switch (pageHash(\"^TWII\") is main's for everyone else, the page for the preview account); its words (W-6, W-7, the count, D-R6); STAND-IN in words on the three stand-in pages and SHORT INTEREST's reason (the designer's §2.3 and §2.5); no licence word, no \"personal use\" and no eligibility clause on TWSE's line (§0.1); and index_stats dating TWSE's rows by Taipei's day (ledger I4a2m-F2)");
+  console.log("\n[I4b] IDX-4b (C/idx-workorder.md §3.5): TAIEX's EQUITIES page behind the switch (pageHash(\"^TWII\") is main's for everyone else, the page for the preview account); its words (W-7, the count, D-R6); STAND-IN as live's badge on both layouts, in no words (rule 16), and SHORT INTEREST's reason (the designer's §2.5); no licence word, no \"personal use\" and no eligibility clause on TWSE's line (§0.1); and index_stats dating TWSE's rows by Taipei's day (ledger I4a2m-F2)");
   {
     const X = eqIdx as unknown as Record<string, unknown>, W = eqWords as unknown as Record<string, unknown>;
     const ph = X.pageHash as (s: string) => string, setPv = X.setIndexPreview as ((f: () => boolean) => void) | undefined, pages = X.indexPages as (() => ReadonlyArray<{ id: string }>) | undefined;
@@ -6867,22 +6867,14 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const NOTE0 = "Companies from TWSE's list of listed companies (TWSE Open Data) stand in for TAIEX's members, whose count is not read here.";
     ck(`TAIEX's entry is appended last, after NASDAQ 100 (INDICES[1] stays nk225): ${JSON.stringify(tx)}; its list TWSE, its note the sentence of a server from before IDX-1a-1, its drivers ^SOX, TWD=X, NQ=F and ^KS11`,
       !!tx && EQ_INDICES[EQ_INDICES.length - 1] === (tx as unknown) && EQ_INDICES[7]?.id === "ndx" && EQ_INDICES[1].id === "nk225" && tx.label === "TAIEX" && tx.symbol === "^TWII" && tx.stats === "TWSE" && tx.statsNote === NOTE0 && tx.support.join() === "^SOX,TWD=X,NQ=F,^KS11", tx);
-    // the words (the designer's §2.3, §2.4, §2.5; W-6, W-7, D-R6, D-R12)
+    // the words (the designer's §2.4, §2.5; W-7, D-R6, D-R12)
     type Fn = (...a: never[]) => string;
     const f = (k: string) => (typeof W[k] === "function" ? (W[k] as Fn) : null);
-    const note = f("standInNote") as ((stats: string, note: string, members: { n: number; asOf: string | null } | null | undefined, date: string | null) => string) | null;
     const line = f("pricedLine") as ((i: string, n: number, m: number) => string) | null;
     const tip = f("pricedTip") as ((m: number, i?: string) => string) | null, ml = f("membersLine") as ((i: string, d: string | null) => string) | null, ms = f("membersShort") as ((i: string, d: string | null) => string) | null, nm = f("indexName") as ((i: string) => string) | null;
-    const ix = (id: string) => EQ_INDICES.find((i) => i.id === (id as never)) as { stats: string; statsNote: string } | undefined;
-    const w = note && line && tip && ml && ms && nm ? {
-      twse: note("TWSE", NOTE0, { n: 1092, asOf: "2026-11-29" }, "29 Nov 2026"), twse0: note("TWSE", NOTE0, undefined, null), twseNoDate: note("TWSE", NOTE0, { n: 1092, asOf: null }, null),
-      twse41: note("TWSE", NOTE0, { n: 41, asOf: "2026-12-03" }, "3 Dec 2026"), twse12k: note("TWSE", NOTE0, { n: 12345, asOf: "2026-12-08" }, "8 Dec 2026"), twseZero: note("TWSE", NOTE0, { n: 0, asOf: "2026-12-08" }, "8 Dec 2026"), kospi: note("KOSPI200", ix("kospi")?.statsNote ?? "", { n: 200, asOf: "2026-12-01" }, "1 Dec 2026"),
+    const w = line && tip && ml && ms && nm ? {
       count: line("TWSE", 1090, 1092), countNk: line("NK225", 224, 225), tipTw: tip(1092, "TWSE"), tipNk: tip(225, "NK225"), line: ml("TWSE", "29 Nov 2026"), line0: ml("TWSE", null), short: ms("TWSE", "29 Nov"), name: nm("TWSE"),
     } : null;
-    const TW = "1,092 companies from TWSE's list of listed companies (TWSE Open Data, dated 29 Nov 2026) stand in for TAIEX's members, whose count is not read here.";
-    ck(`W-6, TAIEX's sentence with M = members.n and the dataset's date: "${w?.twse}"; M is the answer's own count at any size ("${w?.twse41?.slice(0, 40)}…", "${w?.twse12k?.slice(0, 40)}…"), none for a count of 0; with a server from before IDX-1a-1: "${w?.twse0}"; the other pages' sentences are their notes ("${w?.kospi}")`,
-      !!w && w.twse === TW && w.twse0 === NOTE0 && w.twseNoDate === "1,092 companies from TWSE's list of listed companies (TWSE Open Data) stand in for TAIEX's members, whose count is not read here." && w.kospi === ix("kospi")?.statsNote
-        && w.twse41 === "41 companies from TWSE's list of listed companies (TWSE Open Data, dated 3 Dec 2026) stand in for TAIEX's members, whose count is not read here." && w.twse12k === "12,345 companies from TWSE's list of listed companies (TWSE Open Data, dated 8 Dec 2026) stand in for TAIEX's members, whose count is not read here." && w.twseZero === NOTE0, w);
     // I4b-W1: the breadth and cap words beside TAIEX name TWSE's list's rows "companies" and what they leave "the list",
     // never "members" or "the index" (D-R6 outside the count; §0.1: TAIEX's members are not said to be these companies);
     // every other list's words as live. The two pages draw them by these functions, with the list's id
@@ -6896,19 +6888,28 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const leftover = viewCode.match(/today's \$\{[^}]*\} members|today's \{[^}]*\} members|left the index|over the index's members/g) ?? [];
     ck(`I4b-W1: beside TAIEX the breadth and cap words name TWSE's list's rows "companies" and what they leave "the list" (${bw ? `"${bw.TWSE.cap}", "${bw.TWSE.chart}", "${bw.TWSE.tip}", "${bw.TWSE.mcap.slice(0, 50)}…"` : "no such functions"}), never "members" or "the index"; every other list's as live; both pages draw them by these functions with the list's id (${drawnBy.filter(Boolean).length} of 6) and no such words of their own (${leftover.join("; ") || "none"})`,
       !!bw && JSON.stringify(bw.TWSE) === JSON.stringify(TWW) && Object.values(bw.TWSE).every((t) => !/\bmembers?\b|the index/.test(t)) && ["KOSPI200", "NDX", "SSE180", "NK225"].every((k) => JSON.stringify(bw[k]) === JSON.stringify(LIVE)) && drawnBy.every(Boolean) && leftover.length === 0, { bw, drawnBy, leftover });
-    // the computer says STAND-IN with live's badge only (the layout check of 9 Dec 2026, I4b2-L1; rule 16): the strip's
-    // two forms are gone from the words, and no file of the page draws words on the strip
-    const stripForms = ["standInLong", "standInShort"].filter((k) => k in W);
-    const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, siCode = readText(new URL("../web/src/components/StandIn.tsx", import.meta.url), "utf8") as string;
-    ck(`the computer's strip says no STAND-IN words (I4b2-L1, rule 16): lib/labels.ts exports no strip forms (${stripForms.join(", ") || "none"}), components/StandIn.tsx no StripStandIn, and EQUITIES' strip is the period controls and the count only, as live`,
-      stripForms.length === 0 && !/export function StripStandIn/.test(siCode) && !/StripStandIn/.test(eqCode) && /<div className="c12">\{toggle\}<PeriodBar [^>]*\/>\{s && <PricedCount [^>]*\/>\}<\/div>/.test(eqCode), { stripForms });
+    // STAND-IN is live's badge on both layouts and in no words (rule 16: the computer's strip, I4b2-L1, and the phone's
+    // line under the head, I4b3; the third finding on the part): the words' exports are gone from lib/labels.ts, the
+    // component and the styles that drew them from the tree, and the badge is main's: after the as-of words in the
+    // phone's sticky head and in the computer's panels' heads, its tooltip the index's statsNote (TAIEX's the sentence
+    // above, with no count and no date, on both layouts)
+    const wordsLeft = ["standInNote", "standInLong", "standInShort", "STAND_IN_PHONE", "STAND_IN_SHEET"].filter((k) => k in W);
+    const compDir = (listDir(new URL("../web/src/components/", import.meta.url)) as unknown as string[]).filter((n) => /^StandIn\./.test(n));
+    const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, phCode = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
+    const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string, mockCode = readText(new URL("../web/src/lib/mock.ts", import.meta.url), "utf8") as string;
+    const BADGE = '<span className="badge proxy" title={ix.statsNote}>STAND-IN</span>';
+    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
+    const eqUses = (eqCode.match(/\{standIn\}|, standIn\)/g) ?? []).length, wordsUsed = [...`${eqCode}\n${phCode}`.matchAll(/StandIn\b|standInNote|STAND_IN_\w+|si-(?:line|ph|badge)|PhoneStandIn|StripStandIn/g)].map((m) => m[0]);
+    const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
+    ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
+      wordsLeft.length === 0 && compDir.length === 0 && siCss.length === 0 && wordsUsed.length === 0 && phSub && eqBadge && eqUses >= 6 && holdLeft.length === 0 && /<div className="c12">\{toggle\}<PeriodBar [^>]*\/>\{s && <PricedCount [^>]*\/>\}<\/div>/.test(eqCode), { wordsLeft, compDir, siCss, wordsUsed, phSub, eqBadge, eqUses, holdLeft });
     ck(`the count beside TAIEX names the list, never "members" (D-R6): "${w?.count}", its tooltip "${w?.tipTw}"; the other lists' as before ("${w?.countNk}", "${w?.tipNk}")`,
       !!w && w.count === "1,090 of 1,092 TWSE listed companies priced" && w.tipTw === "Companies with a price from Yahoo Finance, of the list's 1,092" && w.countNk === "224 of 225 Nikkei 225 members priced" && w.tipNk === "Members with a price from Yahoo Finance, of the list's 225" && !/members/i.test(`${w.count} ${w.tipTw}`), w);
     const tws = MEMBERS_SOURCE["TWSE" as keyof typeof MEMBERS_SOURCE] as { personal: boolean } | undefined;
     ck(`W-7, TWSE's members line: "${w?.line}" (with no date: "${w?.line0}"), its short form "${w?.short}", no "personal use"; the list's name "${w?.name}", with no "constituents" or "names" after it`,
       !!w && !!tws && w.line === "members: TWSE Open Data, listed companies, dated 29 Nov 2026" && w.line0 === "members: TWSE Open Data, listed companies" && w.short === "members: TWSE Open Data, 29 Nov" && tws.personal === false && w.name === "TWSE listed companies", { w, tws });
-    ck(`SHORT INTEREST where no per-name short data is read (D-R12): "${W.NO_SHORT_TITLE}" / "${W.NO_SHORT_TEXT}"; the phone's line "STAND-IN ${W.STAND_IN_PHONE}", its sheet "${W.STAND_IN_SHEET}"`,
-      W.NO_SHORT_TITLE === "No short data read for this market" && W.NO_SHORT_TEXT === "The Monitor reads no per-name short-selling source for this exchange." && W.STAND_IN_PHONE === "for the index's members ›" && W.STAND_IN_SHEET === "Stand-in");
+    ck(`SHORT INTEREST where no per-name short data is read (D-R12): "${W.NO_SHORT_TITLE}" / "${W.NO_SHORT_TEXT}"`,
+      W.NO_SHORT_TITLE === "No short data read for this market" && W.NO_SHORT_TEXT === "The Monitor reads no per-name short-selling source for this exchange.");
     // §0.1: what TAIEX's words may and may not say. The built files are the code's strings, not its comments: each file
     // that draws TAIEX's or TWSE's words, its comments left out, holds no licence word, no "personal use" and no
     // eligibility clause near TWSE, TAIEX or its page; the built site itself is searched the same way by e2e/local-copy.cjs
@@ -6919,7 +6920,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const near = (t: string, re: RegExp, span = 240): string[] => { const out: string[] = []; for (const m of t.matchAll(/TWSE|TAIEX/g)) { const win = t.slice(Math.max(0, (m.index ?? 0) - span), (m.index ?? 0) + span); const hit = re.exec(win); if (hit) out.push(`${hit[0]} near ${m[0]}`); } return [...new Set(out)]; };
     const scan = FILES.map((rel) => { let t = ""; try { t = code(readText(new URL(rel, import.meta.url), "utf8") as string); } catch { /* not there */ } return { rel, has: /TWSE Open Data/.test(t), bad: [...new Set([...(t.match(/OGDL|Open Government Data|政府資料開放/gi) ?? []), ...near(t, /licen[cs]|personal use|full-delivery|suspended|eligib/i)])] }; });
     ck(`§0.1 (README (c)): the words TAIEX's page draws credit "TWSE Open Data" (${scan.filter((x) => x.has).map((x) => x.rel.split("/").pop()).join(", ")}) and none of the ${scan.length} files of the code the page is built from (web/src) holds "OGDL", "Open Government Data", or a licence word, "personal use" or an eligibility clause near TWSE or TAIEX, comments left out (${scan.flatMap((x) => x.bad.map((b) => `${x.rel.split("/").pop()}: ${b}`)).join("; ") || "none"})`,
-      scan.length > 100 && ["indices.ts", "labels.ts", "StandIn.tsx", "IndexLink.tsx", "Equities.tsx", "EquitiesPhone.tsx", "Help.tsx", "mock.ts"].every((b) => scan.some((x) => x.rel.endsWith(`/${b}`))) && scan.some((x) => x.has && /labels\.ts$/.test(x.rel)) && scan.every((x) => x.bad.length === 0), scan.filter((x) => x.bad.length));
+      scan.length > 100 && ["indices.ts", "labels.ts", "IndexLink.tsx", "Equities.tsx", "EquitiesPhone.tsx", "Help.tsx", "mock.ts"].every((b) => scan.some((x) => x.rel.endsWith(`/${b}`))) && scan.some((x) => x.has && /labels\.ts$/.test(x.rel)) && scan.every((x) => x.bad.length === 0), scan.filter((x) => x.bad.length));
     // ledger I4a2m-F2: index_stats dates a list's rows by its exchange's day (LIST_TZ). TWSE's by Taipei's: a quote stamped
     // 16:30 UTC on 9 Dec is 00:30 on 10 Dec in Taipei, a session after the close booked for 9 Dec, so the row is today's
     // at that quote; by UTC's day (the line lost: "?? \"UTC\"") it is the booked close's own day and the list is not live

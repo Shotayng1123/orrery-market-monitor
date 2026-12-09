@@ -115,7 +115,7 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
     const out = new Array(runs.length); let next = 0;
     await Promise.all([0, 1, 2].map(async () => { for (let i = next++; i < runs.length; i = next++) out[i] = await one(runs[i]).catch((e) => ({ rows: [], bad: [String(e && e.message || e).split("\n")[0]], errs: [] })); }));
     runs.forEach((r, i) => { const where = `${r.n}${r.live ? ", INTRADAY" : r.wide ? "" : ", closed"}${r.wide === "dejavu" ? ", DejaVu Sans" : r.wide === "spaced" ? ", letters 0.5 px wider" : ""}`, x = out[i];
-      ck(`${where}: link/count(/STAND-IN line) by page (+ shown, – left out; the room left in px) ${brief(x.rows)}`, x.bad.length === 0 && x.errs.length === 0 && x.rows.length === IDS.length, { bad: x.bad, errs: x.errs }); });
+      ck(`${where}: link/count(/STAND-IN badge) by page (+ shown, – left out; the room left in px) ${brief(x.rows)}`, x.bad.length === 0 && x.errs.length === 0 && x.rows.length === IDS.length, { bad: x.bad, errs: x.errs }); });
   }
   { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx); await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_members", "0"); } catch {} }); const p = await ctx.newPage();
     await p.goto(MOCK + "?phone=new#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-note.first"); await p.waitForTimeout(500);

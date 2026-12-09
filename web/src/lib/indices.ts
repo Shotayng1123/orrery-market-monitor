@@ -15,9 +15,8 @@ export const INDICES = [
   { id: "sse", label: "SHANGHAI COMP", symbol: "000001.SS", stats: "SSE180", statsNote: "The SSE 180's members stand in for the Shanghai Composite's, whose count is not read here.", support: ["^HSI", "CNH=X", "HG=F", "^GSPC"] },
   { id: "ndx", label: "NASDAQ 100", symbol: "^NDX", stats: "NDX", statsNote: "", support: ["NQ=F", "^VXN", "^TNX", "^SOX"] },
   // TAIEX (IDX-4b, C/idx-workorder.md §3.5): TWSE's listed companies (the list `TWSE`, read daily since IDX-4a-2) stand in
-  // for its members; behind the switch below. Its note is the sentence without the count and the date, as a server
-  // from before IDX-1a-1 (no `members`) has it: the page writes M and the dataset's date where the answer gives them
-  // (lib/labels.ts standInNote). Drivers: SOX, the Taiwan dollar, the Nasdaq 100 future and the KOSPI
+  // for its members; behind the switch below. Its note, the STAND-IN badge's tooltip, names no count and no date.
+  // Drivers: SOX, the Taiwan dollar, the Nasdaq 100 future and the KOSPI
   { id: "taiex", label: "TAIEX", symbol: "^TWII", stats: "TWSE", statsNote: "Companies from TWSE's list of listed companies (TWSE Open Data) stand in for TAIEX's members, whose count is not read here.", support: ["^SOX", "TWD=X", "NQ=F", "^KS11"] },
 ] as const;
 export type IndexId = (typeof INDICES)[number]["id"];

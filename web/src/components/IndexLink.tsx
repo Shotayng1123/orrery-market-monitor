@@ -8,12 +8,10 @@ import { KEY_DATA_LINK, KEY_DATA_PHONE, keyDataTip, pricedLine, pricedOf, priced
  *  carries `ix-no` (tokens.css). Decided by measuring the room this browser draws, as L-4's fix 3 did for the phone
  *  SCREENER's Limit pick (components/LimitChip.tsx useFitsLine), never by a table of widths: the line's box is measured
  *  with the part left out and with it shown, in the same drawing, before the page is painted; measured again when the
- *  box or the part changes size (a ResizeObserver: the text size, the layout, letters drawn wider) and once the faces
- *  have loaded, in the next frame (never inside the observer's own call), and when the window changes size, in the
- *  frame that first draws it (I4b2-L2); never on a timer. Since IDX-4b also the phone's STAND-IN line
- *  (components/StandIn.tsx). `box`: the line the part sits on; `cuts`: the boxes a word could be cut in (a head's grey
- *  words, its title). */
-export function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLElement) => HTMLElement | null, cuts: (el: HTMLElement) => Array<Element | null | undefined>, dep: string): void {
+ *  box or the part changes size (a ResizeObserver: the window, the text size, the layout, letters drawn wider) and once
+ *  the faces have loaded, in the next frame (never inside the observer's own call), never on a timer.
+ *  `box`: the line the part sits on; `cuts`: the boxes a word could be cut in (a head's grey words, its title). */
+function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLElement) => HTMLElement | null, cuts: (el: HTMLElement) => Array<Element | null | undefined>, dep: string): void {
   useLayoutEffect(() => {
     const el = part.current, b = el ? box(el) : null;
     if (!el || !b) return;
@@ -27,18 +25,9 @@ export function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLE
     let raf = 0, live = true;
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (live) measure(); }); };
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
-    // the part's own words too (the link, or the phone's STAND-IN line's `.si-t`, a flex item that grows with them):
-    // letters drawn wider can cut them without the box changing height, and a part drawn `display: contents` has no box
-    ro?.observe(b); const a = el.querySelector<HTMLElement>(".ix-a, .si-t") ?? el; if (a !== b) ro?.observe(a);
-    // a window of a new size (a phone turned, a window widened): its resize event comes in the frame that first draws
-    // it, before that frame's animation callbacks and its layout, so the measure asked there is taken in that frame,
-    // after every other resize handler (the text size's AUTO scale among them), and nothing is painted with the old
-    // width's decision. The observer above is told only after that layout, so its measure is a frame late: the phone's
-    // STAND-IN line, drawn at 320 px where the as-of words wrap anyway, was painted at 393 and 430 px for a frame, the
-    // head a line taller than live's (I4b2-L2 of the layout check of 9 Dec 2026)
-    window.addEventListener("resize", later);
+    ro?.observe(b); const a = el.querySelector<HTMLElement>(".ix-a") ?? el; if (a !== b) ro?.observe(a);
     const fonts = document.fonts; fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);
-    return () => { live = false; cancelAnimationFrame(raf); ro?.disconnect(); window.removeEventListener("resize", later); fonts?.removeEventListener?.("loadingdone", later); };
+    return () => { live = false; cancelAnimationFrame(raf); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dep]);
 }

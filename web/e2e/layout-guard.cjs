@@ -48,8 +48,8 @@ const ONLY = process.env.GUARD_SCREENS ? process.env.GUARD_SCREENS.split(",").fi
 // GUARD_EXPECT (JSON, screen → selector): a screen's measure counts only where that selector is drawn and no "No such
 // paper portfolio", "loading…", unreadable list or failed tab is on screen (layout-guard-portfolio; PC-9, 22 Nov 2026)
 const EXPECT = process.env.GUARD_EXPECT ? JSON.parse(process.env.GUARD_EXPECT) : null;
-// (and since IDX-4b SHANGHAI COMP's EQUITIES page, a STAND-IN page: its words under the phone's title, with their tap
-// area, none on a computer's strip, and SHORT INTEREST's empty panel)
+// (and since IDX-4b SHANGHAI COMP's EQUITIES page, a STAND-IN page: live's badge after the phone's as-of words and in
+// a computer's panel heads, and SHORT INTEREST's empty panel with its reason)
 const SCREENS = ONLY ?? ["market", "news", "research", "equities", "equities/sse", "rates", "watch", "asset/NVDA", "asset/7203.T"];
 const SIZES = [
   { code: "C1", label: "1440x900", ctx: { viewport: { width: 1440, height: 900 } }, prefs: { size: "AUTO", compact: false, v: 2 } },
