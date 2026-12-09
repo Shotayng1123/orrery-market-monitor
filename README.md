@@ -1083,7 +1083,7 @@ members stand in for the Shanghai Composite's"), never its id, except where a na
 live's, which keeps the id while the owner decides: the whole lines of SECTOR PERFORMANCE, FLOW BY SECTOR, MOVERS,
 MARKET BREADTH, HEAT MAP and SCREENER ("NDX constituents · closes of 24 Nov 2026", "NDX · USD · turnover …"), and on a
 phone the line under EQUITIES' title ("SP500 names"). A stock's line names its lists by their ids, as before ("SP500,
-NDX"). The STAND-IN notes say the members of the narrower list stand in for the index's, "whose count is not read
+NDX"). The STAND-IN notes say another list's members stand in for the index's, "whose count is not read
 here". The weight column's tooltip says what the weights are, with no date (the list's date is not theirs): on the
 Nikkei 225 Nikkei's published weights, on NASDAQ COMP each sector's share of the market caps in Nasdaq's list (not the
 Nasdaq 100's own weights, which are not read; the head keeps "Wt %" until the owner decides on "Cap %"). A stock's line
@@ -1098,15 +1098,17 @@ they are a second line under EQUITIES' title, "STAND-IN for the index's members 
 with the sentence and the list's members line. While the owner's question on height is open, each is drawn only where
 it makes neither the strip nor the phone's head taller and cuts no word, as the page measures it in the reader's own
 letters; where neither fits, the badge alone stays, as before. `e2e/standin-words.cjs` and `e2e/phone-equities.cjs`
-hold this, at every window and text size, in both layouts and in other letters. SHORT INTEREST, where no per-name
+hold this on a computer at 1,440 x 900, 1,366 x 768 and 1,280 x 720 with text AUTO, S, M, L and XL, scrolling and
+one-screen, and on phones 430, 393, 390 and 320 px wide (a browser's tab, the Home Screen app and the classic layout),
+some of these also in DejaVu Sans and with letters 0.5 px wider. SHORT INTEREST, where no per-name
 short data is read (KOSPI, HANG SENG, SHANGHAI COMP and TAIEX), says "No short data read for this market" and "The
 Monitor reads no per-name short-selling source for this exchange." TAIEX's page draws ^TWII with ^SOX, TWD=X, NQ=F and
 ^KS11 beside it, counts "‹N› of ‹M› TWSE listed companies priced", and says "‹M› companies from TWSE's list of listed
 companies (TWSE Open Data, dated ‹d›) stand in for TAIEX's members, whose count is not read here." Its sectors are
 Yahoo's, mapped to GICS names; TWSE's own industry codes are kept but not shown, their names not read. Its source line
-credits TWSE Open Data and claims no licence: neither the files the page is built from nor the site as published hold
-"OGDL", "Open Government Data", or a licence word, "personal use" or an eligibility clause near TWSE or TAIEX
-(`sim/logic.test.ts` [I4b] and `e2e/local-copy.cjs`). `sim/readme.test.ts` [I4b] holds these sentences to the code.
+credits TWSE Open Data and claims no licence: neither the code the page is built from (its comments left out) nor the
+site as published hold "OGDL", "Open Government Data", or a licence word, "personal use" or an eligibility clause near
+TWSE or TAIEX (`sim/logic.test.ts` [I4b] and `e2e/local-copy.cjs`). `sim/readme.test.ts` [I4b] holds these sentences to the code.
 
 **A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that
 take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies, read daily and priced on
@@ -1327,9 +1329,10 @@ the fourth then asks Yahoo through the probe helpers, as its entry says):
   it), else NOT READ; then the requests made out of 14. It imports no file of the repository, since the helpers of
   `jobs/probes/lib.ts` print what they read; its one import is unpdf's, for the PDF, pinned at 2.2.1 (since IDX-0e2;
   the version its checks read PDFs with). Its rules for `robots.txt` are exported, and `ix_sox` reads its own by them.
-  Tried again on 9 Dec 2026 (run 48193627405, IDX-4c): `data.gov.tw`'s `robots.txt` answered 500 again (complete
-  disallow: neither licence page was asked), `openapi.twse.com.tw`'s answered 404 (no file) and `swagger.json` 200, with
-  no `info.license` and no operation naming the licence, in 10 of 14 requests: TAIEX NOT READ, so nothing changed.
+  Tried again for IDX-4c on 30 Nov 2026 (run 46488139714) and on 9 Dec 2026 (run 48193627405), with the same answers
+  both times: `data.gov.tw`'s `robots.txt` answered 500 again (complete disallow: neither licence page was asked),
+  `openapi.twse.com.tw`'s answered 404 (no file) and `swagger.json` 200, with no `info.license` and no operation naming
+  the licence, in 10 of 14 requests: TAIEX NOT READ, so nothing changed.
 - `ix_sox` (IDX-0e2; run with runtime `deno`): SOX's members from Nasdaq's own list, released by the owner on 24 Nov 2026
   after `ix_terms`' run held `nasdaq.com/legal`: Nasdaq's lists are read for personal use (the Nasdaq-100 kept as the
   Monitor reads it, SOX from Nasdaq; Invesco's holdings are not used), and the log's first lines state that release. It asks these 3
