@@ -1025,6 +1025,9 @@ What the Monitor does about it:
   the first of its lists in a fixed order (`NAME_ORDER`, that of `INDEX_IDS`: the S&P 500, the Nikkei 225, the
   Nasdaq-100, TOPIX, …), so that they do not change with whichever list's quotes were read last (`newestStats`; the
   route took the first row the database returned, ordered by symbol alone, until W-1's check; since TIE-1, 9 Dec 2026,
-  it reads them by symbol and then list, a unique order that a page of 1,000 cannot split a name's two rows across,
-  and a watchlist's 400 rows at most are one page, so nothing it shows changed). A database without the
+  it reads them by symbol and then list, a unique order, so where a page of 1,000 ends between a name's two rows each
+  still comes back once; a watchlist's rows, 400 at most, are one page, so it reads the rows it read before, and only
+  where a name's two rows hold the same close date and the same quote time, or none, are its figures now those of the
+  row whose list comes first in alphabetical order (NDX's, NK225's), where they were whichever row the database
+  returned first). A database without the
   quote's columns is read at the closes, as `index_stats` is; a page of any age reads such a row as it reads any print.

@@ -115,10 +115,11 @@ export const byListOrder = (a: string, b: string): number => {
   return rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0);
 };
 /** A name's rows in two lists as one (TIE-1, 9 Dec 2026): the row of the list that comes first in NAME_ORDER, which
- *  gives it its name (and on the results calendar its sector, size and date), as WATCHLIST names it (newestStats), with
- *  its lists once each in NAME_ORDER: "NK225, TOPIX", "SP500, NDX". One entry a name, in the order of those rows among
- *  `rows`. Until 9 Dec 2026 the results calendar and the news alerts' companies took the first row the database
- *  returned, ordered by symbol (the calendar: by date, then symbol), and its lists in that order. */
+ *  gives it its name (and on the results calendar its sector, size and date, with Yahoo's conf./est. mark on it), as
+ *  WATCHLIST names it (newestStats), with its lists once each in NAME_ORDER: "NK225, TOPIX", "SP500, NDX". One entry a
+ *  name, at the place of that row among `rows` (so the calendar's answer keeps the order of its dates). Until 9 Dec
+ *  2026 the results calendar and the news alerts' companies took the first row the database returned, ordered by
+ *  symbol (the calendar: by date, then symbol), and its lists in that order. */
 export function oneRowPerName<T extends { idx: string; symbol: string }>(rows: readonly T[]): Array<{ row: T; idxs: string[] }> {
   const by = new Map<string, { row: T; at: number; idxs: string[] }>();
   rows.forEach((r, at) => {

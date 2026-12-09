@@ -129,8 +129,9 @@ export async function loadUniverse(): Promise<{ companies: Company[]; fx: Fx }> 
   const need = (s: string) => { const v = px.get(s); if (!v || !(v > 0)) throw new Error(`news alerts: no quote for ${s}`); return v; };
   const fx: Fx = { JPY: need("USDJPY=X"), KRW: need("KRW=X"), HKD: need("HKD=X"), CNY: need("CNY=X"), EURUSD: need("EURUSD=X"), GBPUSD: need("GBPUSD=X") };
   // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by symbol and then list, a unique order,
-  // so a name's two rows (the Nikkei 225's and TOPIX's) cannot straddle a page of 1,000 and come back one twice and the
-  // other not at all, as they could by symbol alone, losing the list and the name read from it (TIE-1, 9 Dec 2026)
+  // so where a page of 1,000 ends between a name's two rows (the Nikkei 225's and TOPIX's) each still comes back once,
+  // not one twice and the other not at all, as they could by symbol alone, losing the list and the name read from it
+  // (TIE-1, 9 Dec 2026)
   const rows = await selectAll<{ idx: string; symbol: string; name: string; mcap: number | null }>(() => db.from("constituent_stats").select("idx,symbol,name,mcap").neq("idx", "TWSE").order("symbol").order("idx"));
   const size = new Map<string, number | null>();   // a name's larger size of its lists' rows, as before
   for (const r of rows) {
@@ -149,7 +150,8 @@ export async function loadUniverse(): Promise<{ companies: Company[]; fx: Fx }> 
 export async function scanNewsAlerts(now: Date = new Date(), hours = 3, dry = false): Promise<{ scanned: number; raised: Array<NewsAlert & { d: string; url: string; source: string; at: string }> }> {
   const { companies, fx } = await loadUniverse();
   const since = new Date(now.getTime() - hours * 3600e3).toISOString();
-  // by time and then id, a unique order, so two headlines of one second cannot straddle a page (TIE-1, 9 Dec 2026)
+  // by time and then id, a unique order, so where a page ends between two headlines of one second, each still comes
+  // back once (TIE-1, 9 Dec 2026)
   const items = await selectAll<{ id: number; title: string; url: string; source: string; published_at: string }>(() => db.from("news_items").select("id,title,url,source,published_at").gte("published_at", since).order("published_at").order("id"));
   const raised: Array<NewsAlert & { d: string; url: string; source: string; at: string }> = [];
   for (const it of items) for (const a of classifyHeadline(it.id, it.title, companies, fx)) raised.push({ ...a, d: it.published_at.slice(0, 10), url: it.url, source: it.source, at: it.published_at });

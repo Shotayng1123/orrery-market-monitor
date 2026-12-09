@@ -140,7 +140,7 @@ async function main(): Promise<void> {
 
   await part("jobs", "jobs that ran in the last 48 hours: the last run of each, and failures in the last 24", async () => {
     // the minute job alone writes 1,440 rows a day, so the two days are read in pages, by time and then id, a unique
-    // order that no page boundary can split two runs of one moment across (TIE-1, 9 Dec 2026)
+    // order, so where a page ends between two runs of one moment, each still comes back once (TIE-1, 9 Dec 2026)
     const rows: Array<{ job: string; at: string; ok: boolean; detail: string | null; ms: number | null }> = [];
     for (let from = 0; from < 8000; from += 1000) { const page = must(await sb.from("job_runs").select("job,at,ok,detail,ms").gte("at", new Date(now - 48 * 3600e3).toISOString()).order("at", { ascending: false }).order("id", { ascending: false }).range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
     const by = new Map<string, typeof rows>();

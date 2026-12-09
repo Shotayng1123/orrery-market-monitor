@@ -1011,7 +1011,7 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
   const S = [
     "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies, read daily and priced on weekdays since IDX-4a-2; on no screen yet, EQUITIES included):",
     "NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.",
-    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter (and, since TIE-1 below, the list last in the order of three of them).",
+    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter (since TIE-1 below, three of them also order by the list last, and the results calendar and the news alerts' companies take a name in two lists from its first list in `NAME_ORDER`).",
     "`sim/logic.test.ts` [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.",
   ];
   const said = S.map((s) => flat.includes(s));
@@ -1053,11 +1053,17 @@ console.log("\n[TIE] TIE-1 (9 Dec 2026): what README.md says of a name in two li
   const api = src("supabase/functions/api/index.ts"), news = src("supabase/functions/_shared/newsalerts.ts"), row = src("supabase/functions/_shared/watchrow.ts");
   const logic = src("sim/logic.test.ts"), sql = src("sim/sql/package.json"), tie = src("sim/sql/tie-order.test.cjs");
   const S = [
-    "**A name in two lists, read whole** (since 9 Dec 2026, TIE-1). The readers that take every list's rows in pages of 1,000 order them by a unique key, the list last: NEWS › Results calendar by results date, symbol and list; the news alerts' companies (and with them the names of NEWS' tickers) and WATCHLIST by symbol and list.",
-    "The results calendar's row for such a name now takes its name, sector, market cap and date from its row in the first of its lists in `NAME_ORDER` (the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX, …), as WATCHLIST names it: the Nikkei 225's before TOPIX's, the S&P 500's before the Nasdaq-100's (until then the row read first: the earlier date, and on one date whichever row the database returned first), and with that size whether it passes the USD 10bn+ filter.",
+    "**A name in two lists, read whole** (since 9 Dec 2026, TIE-1). The readers that take every list's rows in pages of 1,000 order them by a unique key, the list last: NEWS › Results calendar by results date, symbol and list; the news alerts' companies (and with them the names of NEWS' tickers) and WATCHLIST by symbol and list. So where a page ends between a name's two rows, each still comes back once (a row written, moved by a new value of its order or deleted between the reads of two pages can still be missed or read twice: no order prevents that).",
+    "Until then they ordered by date and symbol, or by symbol alone, and a name in two lists (the Nikkei 225 and TOPIX) whose two rows fell either side of a page's end could come back as one row twice and the other not at all: its lists then lacked one, and NEWS' ticker chips could lose the Nikkei 225's one-word name with its row (a headline that called the company by that word alone then got no chip for it).",
+    "The results calendar's row for such a name now takes its name, sector, market cap and date (with Yahoo's conf./est. mark on it) from its row in the first of its lists in `NAME_ORDER` (the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX, …), as WATCHLIST names it: the Nikkei 225's before TOPIX's, the S&P 500's before the Nasdaq-100's (until then the row read first: the earlier date, and on one date whichever row the database returned first), and with that size whether it passes the USD 10bn+ filter.",
     "Its tooltip lists the lists in that order, \"NK225, TOPIX\" and \"SP500, NDX\", and the publishers it credits after them in the same order, \"(Nikkei, JPX · personal use)\" (until then in the order read).",
-    "The news alerts' companies and the names on NEWS' ticker chips take the name the same way, and a company's size there is the larger of its rows', as before. Nothing else on a screen changes, WATCHLIST included.",
+    "The news alerts' companies and the names on NEWS' ticker chips take the name the same way, and a company's size there is the larger of its rows', as before; so where a name's two rows are named differently, the headlines that match it, the news alerts they raise and its chips follow the first list's name.",
+    "Nothing else on a screen changes. WATCHLIST reads the rows it read before (a watchlist's rows, 400 at most, are one page) and names a name as before; only where a name's two rows hold the same close date and the same quote time, or none, are its figures now those of the row whose list comes first in alphabetical order (NDX's, NK225's), where they were whichever row the database returned first.",
+    // the checks' paragraph (sim/sql) and supabase/README.md's WATCHLIST, on the same change
+    "read by the results calendar, the news alerts' companies and WATCHLIST as written: each row once, a name's lists all there and in `NAME_ORDER`, its name (and on the calendar its sector, size and date, with Yahoo's conf./est. mark on it) its first list's.",
   ];
+  const supa = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const supaS = "since TIE-1, 9 Dec 2026, it reads them by symbol and then list, a unique order, so where a page of 1,000 ends between a name's two rows each still comes back once; a watchlist's rows, 400 at most, are one page, so it reads the rows it read before, and only where a name's two rows hold the same close date and the same quote time, or none, are its figures now those of the row whose list comes first in alphabetical order (NDX's, NK225's), where they were whichever row the database returned first).";
   const said = S.map((s) => flat.includes(s));
   // the code the sentences describe: the three orders (their whole chains are [SP]'s), the calendar and the companies
   // taking a name's row and lists by NAME_ORDER, NAME_ORDER in the order the sentence gives, and the two checks run
@@ -1065,7 +1071,8 @@ console.log("\n[TIE] TIE-1 (9 Dec 2026): what README.md says of a name in two li
   const earn = fn(api, "async function earnings(days: number) {"), uni = fn(news, "export async function loadUniverse(");
   const facts: Array<[string, boolean]> = [
     ["the calendar by results date, symbol and list", /\.order\("earnings_at"\)\.order\("symbol"\)\.order\("idx"\)\);/.test(earn)],
-    ["its row and lists by NAME_ORDER", /oneRowPerName\(rows\)\.map\(\(\{ row: r, idxs \}\) =>/.test(earn) && /indices: idxs, mcapUsd, at: r\.earnings_at,/.test(earn)],
+    ["its row and lists by NAME_ORDER, Yahoo's mark the row's", /oneRowPerName\(rows\)\.map\(\(\{ row: r, idxs \}\) =>/.test(earn) && /indices: idxs, mcapUsd, at: r\.earnings_at, estimate: r\.earnings_est \?\? null \};/.test(earn)],
+    ["WATCHLIST's figures: the newest close, then quote, the first read on a tie", /if \(!o \|\| r\.d > o\.d \|\| \(r\.d === o\.d && \(r\.q_time \?\? ""\) > \(o\.q_time \?\? ""\)\)\) by\.set\(r\.symbol, r\);/.test(row)],
     ["the companies by symbol and list", /\.order\("symbol"\)\.order\("idx"\)\);/.test(uni)],
     ["their name and lists by NAME_ORDER, the larger size", /oneRowPerName\(rows\)\.map\(/.test(uni) && /name: r\.name, short: shortName\(r\.name\), mcapUsd: size\.get\(r\.symbol\) \?\? null, idxs/.test(uni)],
     ["WATCHLIST by symbol and list", /\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\)\.order\("idx"\), \[/.test(api)],
@@ -1073,8 +1080,33 @@ console.log("\n[TIE] TIE-1 (9 Dec 2026): what README.md says of a name in two li
     ["the database check run by npm test", /&& node --experimental-strip-types tie-order\.test\.cjs"/.test(sql) && tie.includes("NAME_ORDER")],
     ["sim/logic.test.ts [TIE]", logic.includes("[TIE] TIE-1 (9 Dec 2026")],
   ];
-  ck(`README: a name in two lists, read whole, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}); the code (${facts.map(([k, v]) => `${k} ${v}`).join("; ")})`,
-    said.every(Boolean) && facts.every(([, v]) => v), { missing: S.filter((_, i) => !said[i]), code: facts.filter(([, v]) => !v).map(([k]) => k) });
+  ck(`README: a name in two lists, read whole, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and supabase/README.md's WATCHLIST (${supa.includes(supaS)}); the code (${facts.map(([k, v]) => `${k} ${v}`).join("; ")})`,
+    said.every(Boolean) && supa.includes(supaS) && facts.every(([, v]) => v), { missing: S.filter((_, i) => !said[i]), supa: supa.includes(supaS), code: facts.filter(([, v]) => !v).map(([k]) => k) });
+
+  // What a unique order does, in every word written about it (the screens check of TIE-1's first build, B1): it does not
+  // stop a page of 1,000 from ending between a name's two rows; it makes each of them come back once when one does. So
+  // no README, no file of the server or the jobs and no check claims that the order keeps the two rows on one page (its
+  // lines read as one, comment marks taken out). And where the code and the checks name what the calendar's row takes from
+  // the row of its first list, they name Yahoo's mark with the name, sector, size and date (B2)
+  const flatSrc = (t: string) => t.replace(/\n\s*(?:\/\/+|\*+(?!\/)|#)?[ \t]*/g, " ").replace(/\s+/g, " ");
+  const files: string[] = ["README.md", "supabase/README.md"];
+  const walk = (rel: string): void => {
+    for (const f of (readDir(new URL(`../${rel}`, import.meta.url), { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory: () => boolean }>)) {
+      if (f.name === "node_modules") continue;
+      if (f.isDirectory()) walk(`${rel}${f.name}/`); else if (/\.(ts|tsx|cjs|mjs|js|md)$/.test(f.name)) files.push(`${rel}${f.name}`);
+    }
+  };
+  walk("supabase/functions/"); walk("jobs/"); walk("sim/");
+  const cannot = new RegExp(["(?:cannot|can't|can not|could not|no page(?: boundary)? can) (?:split|straddle)", "cannot be (?:split|straddled)"].join("|"), "gi");
+  const said2 = files.flatMap((f) => { const t = flatSrc(src(f)); return [...t.matchAll(cannot)].map((m) => `${f}: "…${t.slice(Math.max(0, m.index! - 60), m.index! + 60).trim()}…"`); });
+  const tieHead = tie.slice(0, tie.indexOf("const { PGlite }")), mark = "conf./est. mark";
+  const named: Array<[string, boolean]> = [
+    ["watchrow.ts oneRowPerName", flatSrc(row).includes("which gives it its name (and on the results calendar its sector, size and date, with Yahoo's conf./est. mark on it)")],
+    ["api/index.ts earnings", flatSrc(earn).includes("its name, sector, size and date (with Yahoo's conf./est. mark on it) are its row's in the list first in NAME_ORDER")],
+    ["tie-order.test.cjs", flatSrc(tieHead).includes(`its name, sector, market cap and date (with Yahoo's ${mark} on it) from the first of them`)],
+  ];
+  ck(`no word says a unique order stops a page from splitting a name's two rows (${files.length} files read: ${said2.length} say so${said2.length ? ": " + said2.join("; ") : ""}); the calendar row's Yahoo mark named with its name, sector, size and date (${named.map(([k, v]) => `${k} ${v}`).join("; ")})`,
+    files.length >= 150 && said2.length === 0 && named.every(([, v]) => v), { said2, named: named.filter(([, v]) => !v).map(([k]) => k) });
 }
 
 console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md say of TWSE's listed companies, read daily and priced, held to the code, the migration and sim/logic.test.ts [TW]; the requests a weekday worked out from the code");

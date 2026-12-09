@@ -391,7 +391,8 @@ async function indexStats(idx: string) {
   if (idx === "SP500" || idx === "NDX") {
     const { data: lastD } = await db.from("short_volume").select("d").order("d", { ascending: false }).limit(1).maybeSingle();
     if (lastD) {
-      // by symbol, the day's key, so no page of 1,000 reads a row twice or misses one (TIE-1, 9 Dec 2026; until then in no order)
+      // by symbol, the day's key, a unique order, so wherever a page of 1,000 ends each row still comes back once (TIE-1,
+      // 9 Dec 2026; until then in no order)
       const sv = await selectAll<{ symbol: string; ratio: number }>(() => db.from("short_volume").select("symbol,ratio").eq("d", lastD.d).order("symbol"));
       const byS = new Map(sv.map((x) => [x.symbol, x.ratio]));
       const inIdx = rows.filter((r) => byS.has(r.symbol)).map((r) => ({ symbol: r.symbol, name: r.name, ratio: byS.get(r.symbol)! }));
@@ -522,14 +523,14 @@ interface EarnRow { idx: string; symbol: string; name: string; sector: string | 
 /** Index constituents reporting from yesterday to `days` ahead, each once, with its market cap in USD. */
 async function earnings(days: number) {
   const from = new Date(Date.now() - 86400e3).toISOString(), to = new Date(Date.now() + days * 86400e3).toISOString();
-  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by a unique order, the list last, so a
-  // name's two rows (the Nikkei 225's and TOPIX's) cannot straddle a page of 1,000 and come back one twice and the
-  // other not at all, as they could by date and symbol alone (TIE-1, 9 Dec 2026)
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by a unique order, the list last, so
+  // where a page of 1,000 ends between a name's two rows (the Nikkei 225's and TOPIX's) each still comes back once, not
+  // one twice and the other not at all, as they could by date and symbol alone (TIE-1, 9 Dec 2026)
   const rows = await selectAll<EarnRow>(() => db.from("constituent_stats").select("idx,symbol,name,sector,mcap,earnings_at,earnings_est").neq("idx", "TWSE").gte("earnings_at", from).lte("earnings_at", to).order("earnings_at").order("symbol").order("idx"));
   const fx = await loadUniverse().then((u) => u.fx).catch(() => null);
-  // a name in two lists is one row: its name, sector, size and date are its row's in the list first in NAME_ORDER, as
-  // WATCHLIST names it, and its lists read in that order, "NK225, TOPIX" (TIE-1; until then the first row read, by
-  // date and then symbol, and the lists in the order read)
+  // a name in two lists is one row: its name, sector, size and date (with Yahoo's conf./est. mark on it) are its row's
+  // in the list first in NAME_ORDER, as WATCHLIST names it, and its lists read in that order, "NK225, TOPIX" (TIE-1;
+  // until then the first row read, by date and then symbol, and the lists in the order read)
   const out = oneRowPerName(rows).map(({ row: r, idxs }) => {
     const ccy = CCY[r.idx];
     const mcapUsd = r.mcap == null || !ccy ? null : ccy === "USD" ? r.mcap : fx ? r.mcap / fx[ccy] : null;
@@ -561,9 +562,11 @@ async function watchList(userId: string) {
   // database from before either has none of their columns, and then the rows are read with the columns it has: at their
   // closes without the quote's, as they always were (as indexStats does), and with no `lim` without the chip's
   const COLS = "idx,symbol,name,sector,d,close,pct1d,pct1w,pct1m,pct3m,pct12m,dma50,dma200,hi52,lo52,mcap,earnings_at,earnings_est";
-  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by symbol and then list, a unique order
-  // that a page of 1,000 cannot split a name's two rows across (TIE-1, 9 Dec 2026: a watchlist of 200 names reads at
-  // most 400 rows, one page, so this changed nothing a watchlist shows)
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by symbol and then list, a unique order,
+  // so where a page of 1,000 ends between a name's two rows each still comes back once (TIE-1, 9 Dec 2026: a watchlist
+  // of 200 names reads at most 400 rows, one page, so it reads the rows it read before; only where a name's two rows
+  // hold the same close date and quote time, or none, does newestStats now take the figures of the row first in this
+  // order, its list first in alphabetical order, where it took whichever row the database returned first)
   const [{ data: snap }, read] = await Promise.all([
     db.from("snapshots").select("payload").eq("key", "table").maybeSingle(),
     selectCols<StatLike & LimitStat>((cols) => db.from("constituent_stats").select(cols).in("symbol", syms).neq("idx", "TWSE").order("symbol").order("idx"), [COLS + ",prev,volume,q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]),

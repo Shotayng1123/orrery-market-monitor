@@ -13,9 +13,9 @@
 //     every twin, so a headline that names one by its one-word alias (ALIAS_INDICES) still finds it;
 //   - the results calendar (api/index.ts earnings, the function as the file writes it, run with the server's own
 //     helpers; api/index.ts cannot load whole under Node): each company once, its lists in NAME_ORDER ("NK225, TOPIX",
-//     "SP500, NDX" in the row's tooltip), its name, sector, market cap and date from the first of them, whichever twin
-//     the database returns first (a Tokyo twin whose TOPIX row has the earlier date; a US twin whose Nasdaq-100 row
-//     sorts first);
+//     "SP500, NDX" in the row's tooltip), its name, sector, market cap and date (with Yahoo's conf./est. mark on it)
+//     from the first of them, whichever twin the database returns first (a Tokyo twin whose TOPIX row has the earlier
+//     date; a US twin whose Nasdaq-100 row sorts first), and the answer in the order of those dates;
 //   - WATCHLIST's read (api/index.ts watchList, its selectCols as written), asked for every name: more than the 200 a
 //     watchlist holds, which keep its read under one page on live, so that its order is held across a boundary too.
 // The stand-in client turns supabase-js's chain into the SQL PostgREST runs (json_agg over the ordered, limited select)
@@ -81,12 +81,15 @@ const pad = (n) => String(n).padStart(4, "0");
 // `n` rows: one each for most symbols (filler: TOPIX two in three, NK225 the rest), twin pairs at `at` (the positions of
 // their first row in the order symbol, idx); stored list by list, `first` list's rows first; then two more pairs, which
 // sort after them by symbol and by date: a Tokyo pair whose TOPIX row has the earlier results date (so it comes first
-// however the rows are ordered), and a US pair on one date whose Nasdaq-100 row sorts before its S&P 500 row by list.
-// A twin's two rows differ in every figure a reader takes from one of them, so the one it took shows.
-const D1 = "2026-12-16T06:00:00Z", D2 = "2026-12-17T06:00:00Z", D3 = "2026-12-17T21:00:00Z";
+// however the rows are ordered), and a US pair on one date whose Nasdaq-100 row sorts before its S&P 500 row by list;
+// and a name in TOPIX alone whose date falls between the Tokyo pair's two, so the answer's order shows which of the
+// pair's rows placed it. A twin's two rows differ in every figure a reader takes from one of them, so the one it took
+// shows.
+const D1 = "2026-12-16T06:00:00Z", D1B = "2026-12-16T18:00:00Z", D2 = "2026-12-17T06:00:00Z", D3 = "2026-12-17T21:00:00Z";
 const EXTRA = [
   { idx: "TOPIX", symbol: "T9001.T", name: "ヴァルデン重工", sector: "Machinery", mcap: 2.9e12, earnings_at: D1, earnings_est: false },
   { idx: "NK225", symbol: "T9001.T", name: "Valden Heavy Industries", sector: "Industrials", mcap: 3e12, earnings_at: D2, earnings_est: true },
+  { idx: "TOPIX", symbol: "T9002.T", name: "Orvane Chemical", sector: "Chemicals", mcap: 1.5e12, earnings_at: D1B, earnings_est: false },
   { idx: "NDX", symbol: "UZZZ", name: "Uzzle Systems (the Nasdaq-100's row)", sector: "Technology", mcap: 2.1e12, earnings_at: D3, earnings_est: false },
   { idx: "SP500", symbol: "UZZZ", name: "Uzzle Systems Inc.", sector: "Information Technology", mcap: 2e12, earnings_at: D3, earnings_est: true },
 ];
@@ -217,8 +220,12 @@ const argAt = (src, start) => {
     const tip = (r) => r ? `${r.name} (${r.symbol}) · ${r.indices.join(", ")}` : "missing";
     const tokyo = [...w.world.twins.map((t) => ({ s: t.symbol, name: `${t.alias} Motor Corporation`, sector: "Automobiles", usd: 4.5e12 / 150, at: T0, est: true })), { s: "T9001.T", name: "Valden Heavy Industries", sector: "Industrials", usd: 3e12 / 150, at: D2, est: true }];
     const sameAt = (a, b) => !!a && Date.parse(a) === Date.parse(b);
-    ck(`world ${w.name}: a Tokyo twin's row is the Nikkei 225 row's, its name, sector, size and date, whichever twin comes first (T9001.T's TOPIX row has the earlier date), and its lists read "NK225, TOPIX" (${tokyo.map((t) => tip(bySym.get(t.s))).join("; ")})`,
+    ck(`world ${w.name}: a Tokyo twin's row is the Nikkei 225 row's, its name, sector, size and date with Yahoo's mark on it, whichever twin comes first (T9001.T's TOPIX row has the earlier date), and its lists read "NK225, TOPIX" (${tokyo.map((t) => tip(bySym.get(t.s))).join("; ")})`,
       tokyo.every((t) => { const r = bySym.get(t.s); return r && r.name === t.name && r.sector === t.sector && r.mcapUsd === t.usd && sameAt(r.at, t.at) && r.estimate === t.est && JSON.stringify(r.indices) === '["NK225","TOPIX"]'; }), tokyo.map((t) => bySym.get(t.s) ?? null));
+    // the answer in the order of its rows' dates: T9001.T at its Nikkei 225 row's date, after T9002.T's, though its
+    // TOPIX row, read first, is dated before it (the page sorts by day again, but not within one time)
+    const ats = rows.map((r) => Date.parse(r.at)), inOrder = ats.every((t, i) => i === 0 || ats[i - 1] <= t);
+    ck(`world ${w.name}: the answer in the order of its dates (${rows.slice(-3).map((r) => `${r.symbol} ${r.at.slice(5, 16)}`).join(", ")} last)`, !threw && inOrder && rows.length > 3, rows.slice(-4).map((r) => [r.symbol, r.at]));
     const us = bySym.get("UZZZ");
     ck(`world ${w.name}: a US twin's row is the S&P 500 row's, though the Nasdaq-100's sorts first by list, and its lists read "SP500, NDX" (${tip(us)}, ${us?.sector}, USD ${us ? us.mcapUsd / 1e9 : "–"}bn)`,
       !!us && us.name === "Uzzle Systems Inc." && us.sector === "Information Technology" && us.mcapUsd === 2e12 && us.estimate === true && JSON.stringify(us.indices) === '["SP500","NDX"]', us ?? null);

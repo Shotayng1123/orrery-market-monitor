@@ -24,7 +24,7 @@ import { CAUSE_SYSTEM, causeQuestion, readCause, type MoveCtx } from "../supabas
 import { ALERTS, COMPANY, FIRST, HELP, PHILOSOPHY, PHONE, TABS, TOUR, TOUR_ALT, TOUR_LINK, WELCOME_SUBJECT, welcomeMail } from "../supabase/functions/_shared/welcome.ts";
 import { FEED_LATE_MIN, OWN_SHORT_MIN, barDayEnd, barSettled, feedState, fxTrading, silence, stoppedBeforeClose, weekFirstPrint, type Print } from "../supabase/functions/_shared/feedhealth.ts";
 import { OWN_FRESH_MIN, RELAY_BEAT_MAX_S, RELAY_CRON, RELAY_JOBS, RELAY_LATE_MIN, RELAY_OK_RUN, RELAY_WAIT_MIN, beatFresh, cronDue, current, newerOnly, reading, relayAct, relayJobsDue, usable, type RelayView } from "../supabase/functions/_shared/relay.ts";
-import { CBOE_YIELDS, closeDay, isYieldQuote, isYieldRow, NAME_ORDER, newestStats, sourceName, watchRowFromQuote, watchRowFromStat, watchRowFromTable, watchRowWithLim, type QuoteLike } from "../supabase/functions/_shared/watchrow.ts";
+import { byListOrder, CBOE_YIELDS, closeDay, isYieldQuote, isYieldRow, NAME_ORDER, newestStats, oneRowPerName, sourceName, watchRowFromQuote, watchRowFromStat, watchRowFromTable, watchRowWithLim, type QuoteLike } from "../supabase/functions/_shared/watchrow.ts";
 import { alertFigWord, alertHeadline, sigmaNoteLine } from "../web/src/lib/alertline.ts";
 import { asOfCell, asOfLine, asOfOf, asOfTitle, rowAsOfTitle, rowSource, tileStamp } from "../web/src/lib/time.ts";
 import { finBack, finFit, finRest } from "../web/src/lib/finscroll.ts";
@@ -8067,7 +8067,8 @@ for (const s of W.steps) {
     // gives the old rule's whole answer, its count of days with it ("days": 0). Every other answer and request is as on
     // 28c66f4. L-6 (#94) changes no reader of the world: its one new read is the paper ticket's, by a Tokyo symbol.)
     // TIE-1 (9 Dec 2026) changes the order clause of one request in each of five readers, and nothing else: the list last,
-    // so a page of 1,000 cannot split a name's two rows (loadUniverse's read of constituent_stats, order=symbol.asc to
+    // so where a page of 1,000 ends between a name's two rows each still comes back once (loadUniverse's read of
+    // constituent_stats, order=symbol.asc to
     // symbol.asc,idx.asc; the results calendar's, in "earnings", "earnings 1" and "earnings 60", earnings_at.asc,symbol.asc
     // to earnings_at.asc,symbol.asc,idx.asc; WATCHLIST's, in "watch_list", symbol.asc to symbol.asc,idx.asc). Their pins
     // below are this tree's, measured on 9 Dec 2026 (C/TIE1); with that one clause put back, each list hashes to main's
@@ -9569,23 +9570,27 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         if (f.isDirectory()) { walkTs(at, `${rel}${f.name}/`); continue; }
         if (!/\.ts$/.test(f.name)) continue;
         const text = readText(at, "utf8") as string, file = `${rel}${f.name}`;
-        for (const m of text.matchAll(/\bselect(?:All|Cols)<[^\n]*?>\(\s*\((?:cols)?\)\s*=>\s*/g)) take(file, text, m.index!, argAt(text, m.index! + m[0].length));
-        for (const m of text.matchAll(/\.from\("[a-z_0-9]+"\)[^\n]*?\.range\(/g)) take(file, text, m.index!, m[0]);
+        // a pager with its type argument or without one, its builder on the same line or the next; a range() read whose
+        // chain runs over more than one line (to its .range(, with no other .from( or ; between)
+        for (const m of text.matchAll(/\bselect(?:All|Cols)(?:<[^\n]*?>)?\(\s*\((?:cols)?\)\s*=>\s*/g)) take(file, text, m.index!, argAt(text, m.index! + m[0].length));
+        for (const m of text.matchAll(/\.from\("[a-z_0-9]+"\)(?:(?!\.from\()[^;])*?\.range\(/g)) take(file, text, m.index!, m[0]);
       }
     };
     walkTs(new URL("../supabase/functions/", import.meta.url), "supabase/functions/"); walkTs(new URL("../jobs/", import.meta.url), "jobs/");
     const named: Record<string, string> = {
       // alerts.ts watchedStocks: the stocks on anyone's watchlist. The rows that tie are one symbol's, one per account
-      // that watches it, so a straddle can read one twice in place of another and still keep the symbol, which is all
-      // the scan needs; the name it gives the stock is the first one met, which is any of them within one page too
-      // (not a fault of the pages, and to fix it would rename a watched stock's alert on screen: a slice of its own)
-      "supabase/functions/_shared/alerts.ts watchlists symbol,name": "rows that tie share the symbol, the set it builds; the name is the first met, as within one page",
+      // that watches it, so a straddle can read one twice in place of another and still keep the symbol, the set it
+      // builds. Its name is the first name that is not null among those rows: read in one page it is found if any row
+      // has one, but a straddle that reads a row twice in place of the one row with a name loses it, and the alert then
+      // names the stock by its symbol. That needs more than 1,000 watchlist rows in all, and a fix (order by symbol and
+      // then account) changes requests that [SP] and the relay pin: not fixed here, a slice of its own (TIE-1's ledger)
+      "supabase/functions/_shared/alerts.ts watchlists symbol,name": "rows that tie share the symbol, the set it builds; its name, the first not null, can be lost across a page (more than 1,000 rows; not fixed: a slice of its own)",
     };
     const id = (p: Pager) => `${p.at.replace(/:\d+$/, "")} ${p.table} ${p.select}`;
     const loose = pagers.filter((p) => !p.unique && !p.keyOnly), unnamed = loose.filter((p) => !named[id(p)]), stale = Object.keys(named).filter((k) => !loose.some((p) => id(p) === k));
     const line = (p: Pager) => `${p.at} ${p.table} (${p.select}) by ${p.order.join(", ") || "no order"}${p.eq.length ? ` where ${p.eq.join(", ")} =` : ""}`;
-    ck(`${pagers.length} pagers in supabase/functions and jobs: ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
-      pagers.length >= 40 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
+    ck(`${pagers.length} pagers in supabase/functions and jobs (41 wanted: a pager added or lost is counted here first): ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
+      pagers.length === 41 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
     // the three readers of PM A's ruling, by name: the results calendar, the news alerts' companies, WATCHLIST
     const reader = (file: string, sel: string) => pagers.find((p) => p.at.startsWith(file + ":") && p.table === "constituent_stats" && p.select === sel);
     const three: Array<[string, Pager | undefined, string]> = [
@@ -9594,6 +9599,16 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       ["WATCHLIST (api/index.ts watchList)", pagers.find((p) => p.at.startsWith("supabase/functions/api/index.ts:") && p.table === "constituent_stats" && p.select === "(cols)" && !p.eq.length), "symbol,idx"],
     ];
     ck(`the readers of a name in two lists order by its list last: ${three.map(([k, p, want]) => `${k} by ${p ? p.order.join(", ") : "not found"} (${want.replace(/,/g, ", ")} wanted)`).join("; ")}`, three.every(([, p, want]) => p?.order.join() === want && p.unique), three.map(([k, p]) => [k, p ? line(p) : null]));
+    // oneRowPerName (watchrow.ts), which the results calendar and the news alerts' companies take a name in two lists by:
+    // the row of the list first in NAME_ORDER, at that row's own place among the rows read, so the calendar's answer
+    // stays in the order of its dates when that row is read after the other (a Tokyo name whose TOPIX row has the earlier
+    // date), with its lists once each in NAME_ORDER, a list not in it after them by name
+    const R = (symbol: string, idx: string, at: string) => ({ symbol, idx, at });
+    const one = oneRowPerName([R("T1.T", "TOPIX", "16 Dec"), R("B", "SP500", "16 Dec, later"), R("T1.T", "NK225", "17 Dec"), R("U", "NDX", "17 Dec"), R("U", "SP500", "17 Dec"), R("T1.T", "NK225", "17 Dec, again"), R("X", "ZZZ", "18 Dec"), R("X", "AAA", "18 Dec"), R("X", "NDX", "18 Dec")]);
+    const said1 = one.map(({ row, idxs }) => `${row.symbol} ${row.idx} at ${row.at} (${idxs.join(", ")})`);
+    ck(`a name in two lists is one row, its list first in NAME_ORDER, at that row's place: ${said1.join("; ")}`,
+      JSON.stringify(said1) === JSON.stringify(["B SP500 at 16 Dec, later (SP500)", "T1.T NK225 at 17 Dec (NK225, TOPIX)", "U SP500 at 17 Dec (SP500, NDX)", "X NDX at 18 Dec (NDX, AAA, ZZZ)"])
+        && ["SP500", "NK225", "NDX", "TOPIX"].every((x, i, a) => i === 0 || byListOrder(a[i - 1], x) < 0) && byListOrder("TWSE", "AAA") < 0 && byListOrder("AAA", "ZZZ") < 0, said1);
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
