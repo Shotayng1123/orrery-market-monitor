@@ -9523,7 +9523,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       WANT.every((f) => reads.some((r) => r.at.startsWith(`${f}:`))) && reads.every((r) => (r.waits != null && r.waits > 0 && r.waits <= 3000) || (r.waits == null && r.timed)), reads);
   }
 
-  console.log("\n[TIE] TIE-1 (9 Dec 2026; PM A's rulings for IDX-4a-2, Q1): every read of the server and the jobs that pages a table (selectAll, selectCols, a loop of range()) orders it by a unique key, or reads only columns its order fixes, or is named here with the reason a tie cannot cost it a row");
+  console.log("\n[TIE] TIE-1 (9 Dec 2026; PM A's rulings for IDX-4a-2, Q1): every read of the server and the jobs that pages a table (selectAll, selectCols, a loop of range()) orders it by a unique key, or reads only columns its order fixes, or is named here with what a tie can cost it and why that is not fixed here");
   {
     // A page is LIMIT and OFFSET on the read's order. Where that order is not unique, rows that tie can straddle a page
     // boundary and come back one twice and the other not at all: Postgres's sort is not stable, and the first page's
@@ -9581,8 +9581,9 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       // alerts.ts watchedStocks: the stocks on anyone's watchlist. The rows that tie are one symbol's, one per account
       // that watches it, so a straddle can read one twice in place of another and still keep the symbol, the set it
       // builds. Its name is the first name that is not null among those rows: read in one page it is found if any row
-      // has one, but a straddle that reads a row twice in place of the one row with a name loses it, and the alert then
-      // names the stock by its symbol. That needs more than 1,000 watchlist rows in all, and a fix (order by symbol and
+      // has one, but a straddle that reads a row twice in place of the one row with a name loses it, and the alert of a
+      // stock in none of the lists then names it by its symbol (scanStockAlerts takes a listed stock's name from constituents).
+      // That needs more than 1,000 watchlist rows in all, and a fix (order by symbol and
       // then account) changes requests that [SP] and the relay pin: not fixed here, a slice of its own (TIE-1's ledger)
       "supabase/functions/_shared/alerts.ts watchlists symbol,name": "rows that tie share the symbol, the set it builds; its name, the first not null, can be lost across a page (more than 1,000 rows; not fixed: a slice of its own)",
     };

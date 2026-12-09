@@ -1123,8 +1123,11 @@ differently, the headlines that match it, the news alerts they raise and its chi
 Nothing else on a screen changes. WATCHLIST reads the rows it read before (a watchlist's rows, 400 at most, are one
 page) and names a name as before; only where a name's two rows hold the same close date and the same quote time, or
 none, are its figures now those of the row whose list comes first in alphabetical order (NDX's, NK225's), where they
-were whichever row the database returned first. `sim/sql/tie-order.test.cjs` shows the fault and the fix on PGlite,
-`sim/logic.test.ts` [TIE] holds every reader of the server and the jobs that pages a table to a unique order, and
+were whichever row the database returned first. `sim/sql/tie-order.test.cjs` shows the fault and the fix on PGlite.
+`sim/logic.test.ts` [TIE] holds every reader of the server and the jobs that pages a table to a unique order, or to
+reading only the columns its order fixes, or names it with what a tie can cost it (on 9 Dec 2026 one is named: the
+watched stocks the alerts read in `alerts.ts`, where, across a page of more than 1,000 watchlist rows, a watched stock
+in none of the lists can lose its name and its alert then names it by its symbol; not fixed here, a slice of its own).
 `sim/readme.test.ts` [TIE] holds this paragraph to the code.
 
 **TWSE's listed companies, read and priced** (since 9 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
