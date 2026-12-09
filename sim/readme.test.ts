@@ -1276,20 +1276,31 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's
     rows && after && crons.length === 3 && perList && skip && okAfter && unread && byHand && fresh);
   // (8) the workflow's own comments, held as README's are: TWSE's part is in the scheduled run, so the edge before which a
   // start after 01:40 UTC may still be cancelled (the wait stops at 6 h alone, the job's limit 360 minutes, so a start a
-  // little after 01:40 waits under 6 h and its work comes on top) is not the 01:41:20 of TOPIX alone; each list's parts
-  // read in turn; a hand run both parts of each list it names; Taipei's close before a scheduled run's work
+  // little after 01:40 waits under 6 h and its work comes on top) is not the 01:41:20 of TOPIX alone but later by TWSE's
+  // part, as measured on GitHub; each list's parts read in turn; a hand run both parts of each list it names; Taipei's
+  // close before a scheduled run's work
   const wfSaid = flat(wf.slice(0, wf.indexOf("\non:")).split("\n").map((l) => l.replace(/^#\s*/, "")).join(" "));
   const W = [
     "A start after 01:40 UTC waits as before ST-1, and one so soon after 01:40 that its wait and the rest of the job together pass six hours may still be cancelled at the limit, as before.",
-    "The job's time outside the wait was 24 to 79 s in the 15 scheduled runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;",
+    "The job's time outside the wait was 24 to 79 s in the 15 scheduled runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part (since IDX-4a-2) adds its own time, which moves that edge later by as much: on GitHub it took 23 s in one hand run of TWSE alone (9 Dec 2026, run 48199469389, its step \"Statistics and money flow\"; to about 01:41:43) and 33 s in the first scheduled run of both lists (9 Dec 2026, run 48327632873, from TOPIX's last line in its log to TWSE's; to about 01:41:53), whose time outside the wait, 93 s, is above the 24 to 79 s of TOPIX alone, as a run of both lists;",
     "a scheduled run passes --if-missing: for each list in turn, a part job_runs logs as done since the day's 07:40 UTC (stats-actions:<list>, mflow-actions:<list>; a holiday counts as a weekday) is not done again (jobs/lib/statsrun.ts), so a later run works only on the parts an earlier one did not get through (on all of them when it cannot read job_runs);",
     "scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both do a part;",
     "--if-missing: it goes at once and does both parts of each list it names, as before ST-1.",
     "Taipei closes at 05:30 UTC, before a scheduled run works (07:40 UTC at the earliest); a run started by hand goes at once, even while Taipei trades."];
-  const wfGone = ["one that starts before about 01:41:20 may still be cancelled", "so a later run works only when an earlier one did not", "do not both work;", "it goes at once and does both parts, as before", "before the run's first step ends", "(a Tokyo holiday counts as a weekday)"].filter((s) => wfSaid.includes(s));
+  const wfGone = ["one that starts before about 01:41:20 may still be cancelled", "so a later run works only when an earlier one did not", "do not both work;", "it goes at once and does both parts, as before", "before the run's first step ends", "(a Tokyo holiday counts as a weekday)", "not yet measured"].filter((s) => wfSaid.includes(s));
   const edge = early && Date.parse("2026-12-08T07:40:00Z") - 21600e3 === Date.parse("2026-12-08T01:40:00Z") && Date.parse("2026-12-08T01:40:00Z") + 80e3 === Date.parse("2026-12-08T01:41:20Z");
-  ck(`stats-topix.yml's comments: TWSE's part moves the edge of a start that may still be cancelled later than TOPIX's 01:41:20 (07:40 less 6 h, plus 80 s: ${edge}), parts read per list, a hand run both parts of each list it names, Taipei's close before 07:40 (${W.filter((w) => !wfSaid.includes(w)).length} of ${W.length} sentences missing, ${wfGone.length} old ones left; per list ${perList}, unread ${unread}, by hand ${byHand}, closes ${closes})`,
-    W.every((w) => wfSaid.includes(w)) && wfGone.length === 0 && edge && perList && unread && byHand && closes && due, { missing: W.filter((w) => !wfSaid.includes(w)), wfGone });
+  // TWSE's part as GitHub measured it on 9 Dec 2026 (its run, job and step times and the job's log, read with gh api): the
+  // hand run 48199469389 of TWSE alone, step "Statistics and money flow" 00:49:50 to 00:50:13; the first scheduled run of
+  // both lists, 48327632873, TOPIX's last line ("mflow TOPIX") at 14:45:46.4046 and TWSE's ("mflow TWSE") at 14:46:19.3095
+  // in its log, its job 14:44:54 to 14:46:28 and its wait step 14:44:55 to 14:44:56 (it started after 07:40: no wait).
+  // Each moves the edge (07:40 less 6 h, plus 80 s) later by as much
+  const secs = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 1e3;
+  const hand = secs("2026-12-09T00:49:50Z", "2026-12-09T00:50:13Z"), both = Math.round(secs("2026-12-09T14:45:46.404Z", "2026-12-09T14:46:19.309Z"));
+  const bothOut = secs("2026-12-09T14:44:54Z", "2026-12-09T14:46:28Z") - secs("2026-12-09T14:44:55Z", "2026-12-09T14:44:56Z");
+  const moved = hand === 23 && both === 33 && bothOut === 93 && bothOut > 79
+    && Date.parse("2026-12-08T01:41:20Z") + hand * 1e3 === Date.parse("2026-12-08T01:41:43Z") && Date.parse("2026-12-08T01:41:20Z") + both * 1e3 === Date.parse("2026-12-08T01:41:53Z");
+  ck(`stats-topix.yml's comments: TWSE's part moves the edge of a start that may still be cancelled later than TOPIX's 01:41:20 (07:40 less 6 h, plus 80 s: ${edge}), by ${hand} s (one hand run of TWSE alone) and ${both} s (the first scheduled run of both lists, ${bothOut} s outside the wait) as measured on GitHub on 9 Dec 2026, to 01:41:43 and 01:41:53 (${moved}), parts read per list, a hand run both parts of each list it names, Taipei's close before 07:40 (${W.filter((w) => !wfSaid.includes(w)).length} of ${W.length} sentences missing, ${wfGone.length} old ones left; per list ${perList}, unread ${unread}, by hand ${byHand}, closes ${closes})`,
+    W.every((w) => wfSaid.includes(w)) && wfGone.length === 0 && edge && moved && perList && unread && byHand && closes && due, { missing: W.filter((w) => !wfSaid.includes(w)), wfGone });
   // (9) statsrun.ts's own comments: the read per list, the two closes, one day of work for every list (dayStart takes the
   // time alone) and a holiday of either market a weekday
   const srSaid = flat(src("jobs/lib/statsrun.ts").split("\n").map((l) => l.replace(/^\s*(?:\/\/|\/\*\*|\*\/|\*)\s?/, "").replace(/\s*\*\/\s*$/, "")).join(" "));
