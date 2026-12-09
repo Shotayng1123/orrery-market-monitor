@@ -1217,7 +1217,7 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's
   const wfSaid = flat(wf.slice(0, wf.indexOf("\non:")).split("\n").map((l) => l.replace(/^#\s*/, "")).join(" "));
   const W = [
     "A start after 01:40 UTC waits as before ST-1, and one so soon after 01:40 that its wait and the rest of the job together pass six hours may still be cancelled at the limit, as before.",
-    "The job's time outside the wait was 24 to 79 s in the 15 runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;",
+    "The job's time outside the wait was 24 to 79 s in the 15 scheduled runs of 16 Nov-8 Dec 2026 that worked or failed, all of TOPIX alone (so starts before about 01:41:20 then); TWSE's part (since IDX-4a-2) adds a time not yet measured on GitHub, which moves that edge later by as much;",
     "a scheduled run passes --if-missing: for each list in turn, a part job_runs logs as done since the day's 07:40 UTC (stats-actions:<list>, mflow-actions:<list>; a holiday counts as a weekday) is not done again (jobs/lib/statsrun.ts), so a later run works only on the parts an earlier one did not get through (on all of them when it cannot read job_runs);",
     "scheduled runs go one at a time (concurrency), so two runs that waited for the same 07:40 do not both do a part;",
     "--if-missing: it goes at once and does both parts of each list it names, as before ST-1.",

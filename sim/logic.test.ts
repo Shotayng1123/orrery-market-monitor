@@ -9182,7 +9182,7 @@ for (const s of W.steps) {
     // the wait step, run in bash with GitHub's flags on a stand-in clock: `date` is the real one at the world's moment,
     // `sleep` notes how long it was asked to wait and returns at once. Live's step (main c0b65bf, before ST-1) runs on the
     // same starts. The job's limit is six hours from its start, and GitHub's job and step times put its time outside the
-    // wait at 24 to 79 s (the 15 runs of 16 Nov to 8 Dec 2026 that worked or failed): on live a wait of up to 21,521 s
+    // wait at 24 to 79 s (the 15 scheduled runs of 16 Nov to 8 Dec 2026 that worked or failed): on live a wait of up to 21,521 s
     // ended in time to do the work, and one a little longer might. So here every start whose wait is shorter than six
     // hours waits exactly as live's step does, and none that could finish is cut; only a wait of 6 h or more, which never
     // reaches the work (3 Dec's 00:21 start waited 21,611 s and was cancelled), stops at once. (Fix round, ST1-B1: a stop
@@ -9484,6 +9484,34 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     ck(`ST-1 adds no migration: the newest of the ${migs.length} is still IDX-4a-2's (${migs.at(-1)}), and the read of --if-missing asks for job_runs' job, ok and at, made by the first (${/create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)})`,
       migs.at(-1) === "20261208000001_idx_twse.sql" && /create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)
         && /\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", /.test(deno), migs.slice(-2));
+  }
+
+  console.log("\n[CI6] a browser check reads a new book's status (#pf-made) only once its words are there, or at set times (CI-6, 8 Dec 2026: pull request #96's test-3)");
+  {
+    // web/src/components/pf/Book.tsx draws the Overview's status empty and sets its words a frame later (so that a screen
+    // reader hears them arrive). portfolio-accounts.cjs read it right after the Overview appeared: both tries of GitHub's
+    // run 48145020061 read "", and an init script that runs every frame's callbacks 200 ms late gives that very record
+    // here. So each read of the status that follows a wait for #pf-overview, in the same context, first waits for its
+    // words (a wait of its own, bounded by 3 s at most, well inside the six seconds the book is new for, whose end leaves
+    // an empty status to fail the check), or reads at set times after the Overview appeared (pf-verdicts-forms.cjs's [4],
+    // which times the six seconds)
+    const dir = new URL("../web/e2e/", import.meta.url);
+    const WAIT = /await p\.waitForFunction\(\(\) => !!document\.querySelector\('#pf-made\[role="status"\]'\)\?\.textContent, null, \{ timeout: (\d+) \}\)/;
+    const reads = (listDir(dir) as string[]).filter((f) => f.endsWith(".cjs")).sort().flatMap((f) => {
+      const s = readText(new URL(f, dir), "utf8"), out: Array<{ at: string; waits: number | null; timed: boolean }> = [];
+      for (const m of s.matchAll(/document\.querySelector\(('#pf-made[^']*'|"#pf-made[^"]*")\)/g)) {
+        const before = s.slice(0, m.index);
+        if (/waitForFunction\(\(\) => !!$/.test(before)) continue;   // the wait itself
+        const w = before.lastIndexOf('waitForSelector("#pf-overview"'), between = w < 0 ? "" : before.slice(w);
+        if (w < 0 || /\.close\(\)/.test(between)) continue;   // not after an Overview appeared in this context
+        const wait = WAIT.exec(between);
+        out.push({ at: `${f}:${before.split("\n").length}`, waits: wait ? Number(wait[1]) : null, timed: /await p\.waitForTimeout\(/.test(between) });
+      }
+      return out;
+    });
+    const WANT = ["pf-verdicts-forms.cjs", "phone-portfolio.cjs", "portfolio-accounts.cjs", "portfolio.cjs"];
+    ck(`every read of #pf-made after a wait for #pf-overview waits for its words first (3 s at most), or reads at set times (${reads.map((r) => `${r.at} ${r.waits != null ? `waits ${r.waits} ms` : r.timed ? "timed" : "reads at once"}`).join(", ")})`,
+      WANT.every((f) => reads.some((r) => r.at.startsWith(`${f}:`))) && reads.every((r) => (r.waits != null && r.waits > 0 && r.waits <= 3000) || (r.waits == null && r.timed)), reads);
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]

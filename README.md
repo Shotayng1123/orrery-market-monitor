@@ -1097,7 +1097,7 @@ So until index slice IDX-10 no row of that list reaches them, and a watched Taiw
 today. On the seven lists each answers as it did, with the same requests but for that one filter. `sim/logic.test.ts`
 [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.
 
-**TWSE's listed companies, read and priced** (since 8 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
+**TWSE's listed companies, read and priced** (since 9 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
 The constituents job (`monitor-constituents`, 00:40 UTC every day) reads the list `TWSE` from TWSE Open Data: the rows
 whose 公司代號 is four digits, as `‹code›.TW` (about 1,092 of 1,098 rows on 29 Nov 2026; the others are left out and
 counted), named by 公司簡稱, with 英文簡稱 as the English name where it is not empty, 產業別 kept as the exchange's own code
@@ -1180,7 +1180,7 @@ its job's name, or, for `daily:stats`, `daily:flow` and `daily:mflow`, by the st
 summed under "no list named". The part prints fixed words, the jobs' and lists' names, UTC dates and numbers, never a
 detail. `sim/logic.test.ts` [LQ] and `sim/readme.test.ts` [LQ] hold these sentences.
 
-**TOPIX's and TWSE's statistics on GitHub** (since 8 Dec 2026). A scheduled run of `stats-topix` works out the
+**TOPIX's and TWSE's statistics on GitHub** (since 9 Dec 2026). A scheduled run of `stats-topix` works out the
 statistics and money flow of TOPIX, then of TWSE's listed companies (since IDX-4a-2), on GitHub not before 07:40 UTC
 (16:40 in Tokyo, after the close; Taipei closes at 05:30 UTC); a run started by hand (Actions › stats-topix › Run
 workflow) goes at once, does both parts of each list it names (`TOPIX TWSE` unless others are typed) and does not read

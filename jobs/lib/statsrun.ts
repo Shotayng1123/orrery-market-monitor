@@ -1,4 +1,4 @@
-// stats-topix's scheduled runs (ST-1, 8 Dec 2026): when today's work counts as done, and the cause of a failure in
+// stats-topix's scheduled runs (ST-1, 9 Dec 2026): when today's work counts as done, and the cause of a failure in
 // fixed words. Pure, no imports: jobs/stats_deno.ts uses it under Deno, sim/logic.test.ts ([ST]) under Node.
 //
 // Why: GitHub starts this repository's scheduled runs hours late and on some days not at all. Of the 17 weekdays from
