@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, apiConfigured, getToken, tokenId } from "./api";
 import { keepGet, keepKey, keepSet } from "./keep";
 import { BACK_EVENT, keptShown } from "./net";
-import { mockAction } from "./mock";
+import { mockAction, mockHeld } from "./mock";
 import { held } from "./hold";
 
 /** `keptAt`: set when `data` is not a fresh answer but what this screen last received (lib/keep.ts), with the
@@ -30,8 +30,8 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   useEffect(() => {
     if (!action) return;
     if (DEV_MOCK) {
-      // as with real answers: nothing is put on screen while the opening plays
-      let on = true; const put = () => { if (on) set({ data: mockAction(action, params) as T, error: null, loading: false, keptAt: null }); }, w = held();
+      // as with real answers: nothing is put on screen while the opening plays (nor, `om_mock_hold`, before its cue)
+      let on = true; const put = () => { if (on) set({ data: mockAction(action, params) as T, error: null, loading: false, keptAt: null }); }, w = held() ?? mockHeld(action);
       if (w) void w.then(put); else put();
       return () => { on = false; };
     }

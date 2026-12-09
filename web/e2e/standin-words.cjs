@@ -5,7 +5,8 @@
 //     members stand in for the KOSPI's, …") where it fits whole, else the short form ("KOSPI 200 members stand in for
 //     the index's") with the long one as its tooltip, else nothing. The owner's Q1 is open, so the strip is never
 //     taller than main's (29, 27, 15 or 13 px) and no panel moves: checked at 1440x900, 1366x768 and 1280x720, text
-//     AUTO, S, M, L and XL, FULL and COMPACT; INTRADAY; with every face DejaVu Sans and with every letter 0.5 px wider.
+//     AUTO, S, M, L and XL, FULL and COMPACT; INTRADAY; with every face DejaVu Sans and with every letter 0.5 px wider;
+//     and in every frame drawn while the count arrives after the words were measured without it (the answer held).
 //   - A phone: a second line of the sticky head's as-of line, the badge and "for the index's members ›", which opens
 //     the sheet "Stand-in"; left out wherever it would make the head taller than main's or cut a word (live's badge
 //     stays): in a browser's tab at 430, 390 and 320, in the Home Screen app's frame at 393 and 320, and in the classic
@@ -203,6 +204,40 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
     await x.p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await ready(x.p, false); await setIdx(x.p, true); await show(x.p, "taiex", false);
     const s0 = await x.p.evaluate(stripIn), cnt0 = await x.p.evaluate(() => { const c = document.querySelector(".ix-cnt"); return c && c.getClientRects().length ? c.textContent : null; }), ml0 = await x.p.locator("#eq-members-src").innerText().catch(() => null), lw0 = listWordsBad(await allWords(x.p));
     ck(`TAIEX's page with a server from before IDX-1a-1 (no \`members\`): the sentence "${s0.longText}" (${formOf(s0)}), no count (${cnt0}), the members line "${ml0}"; "members" only in the designer's phrases and no "the index" for TWSE's list (${lw0.join("; ") || "none"})`, stripBad("taiex", s0, { must: true, members: false }).length === 0 && cnt0 === null && ml0 === "members: TWSE Open Data, listed companies" && lw0.length === 0 && x.errs.length === 0, { bad: stripBad("taiex", s0, { members: false }), cnt0, ml0, lw0, errs: x.errs }); await x.ctx.close();
+    // the count arriving after the words were measured without it, as a real server's answer can (here the mock's
+    // `om_mock_hold`, let go on cue once the words are drawn long): the words are measured again in the same task as
+    // the count (components/IndexLink.tsx), so no frame draws the strip taller (which moves every panel below it), even
+    // for one frame. A ResizeObserver on the strip sees every drawing that changes its size (told at each frame's layout).
+    for (const c of [{ size: "M", id: "ixic" }, { size: "AUTO", id: "ixic" }, { size: "AUTO", id: "sse" }]) {
+      const { ctx, p, errs } = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: c.size, compact: false, v: 2 } });
+      const where = `1440x900 ${c.size} FULL, ${c.id}`;
+      try {
+        await ctx.addInitScript(() => { try { localStorage.setItem("om_mock_hold", "index_stats"); } catch {} });
+        await p.goto(MOCK + `#equities/${c.id}`, { waitUntil: "networkidle" });
+        await p.waitForSelector("#eq-standin[data-form]", { timeout: 15000 }).catch(() => undefined);
+        await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(300);
+        const before = await p.evaluate(() => { const strip = document.querySelector("#grid > .c12:not(.panel)"), si = strip?.querySelector("#eq-standin");
+          if (!strip || !si) return null;
+          const drawn = window.__drawn = [], t0 = performance.now();
+          const at = { h: Math.round(strip.getBoundingClientRect().height * 10) / 10, form: si.dataset.form ?? null, count: !!strip.querySelector(".ix-cnt"), table: !!document.querySelector("#grid .panel[data-k='eq-screener'] table"), cue: typeof window.__omLetGo === "function" };
+          new ResizeObserver(() => drawn.push({ t: Math.round(performance.now() - t0), h: Math.round(strip.getBoundingClientRect().height * 10) / 10, form: si.dataset.form ?? null, count: !!strip.querySelector(".ix-cnt:not(.ix-no)") })).observe(strip);
+          return at; });
+        await p.waitForTimeout(100);   // the observer's first word: the strip as drawn before the answer
+        await p.evaluate(() => window.__omLetGo?.());
+        await p.waitForSelector("#grid .panel[data-k='eq-screener'] table", { timeout: 8000 }).catch(() => undefined);
+        await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);
+        const s = await p.evaluate(stripIn), drawn = await p.evaluate(() => window.__drawn), cnt = await p.evaluate(() => document.querySelector("#grid > .c12:not(.panel) .ix-cnt:not(.ix-no)")?.textContent ?? null);
+        const bad = before ? stripBad(c.id, s, { must: true }) : ["no STAND-IN on the strip before the answer"];
+        if (before && (before.form !== "long" || before.count || before.table || !before.cue)) bad.push(`not the sequence asked for: before the answer the words ${before.form}, the count ${before.count ? "drawn" : "none"}, the table ${before.table ? "drawn" : "none"}, the cue ${before.cue}`);
+        if (!s.none && s.hLong <= s.out + 0.5 && !s.cutLong) bad.push(`not the sequence asked for: with the count the long form fits too (room ${s.room}, long ${s.needLong})`);
+        if (!cnt) bad.push("the count not drawn after the answer");
+        // each drawing: never taller than the strip without the words, nor than before the answer
+        const taller = (drawn ?? []).map((d, i, a) => ({ ...d, ms: i + 1 < a.length ? a[i + 1].t - d.t : null })).filter((d) => d.h > s.out + 0.5 || (before && d.h > before.h + 0.5));
+        if (!drawn?.length) bad.push("the observer saw no drawing");
+        for (const d of taller) bad.push(`drawn ${d.h} px (${s.out} px without the words, ${before?.h} px before the answer), the words ${d.form}, the count ${d.count ? "drawn" : "none"}, at ${d.t} ms, ${d.ms == null ? "to the end" : `for ${d.ms} ms`}`);
+        ck(`${where}: the count arriving after the words were measured long without it (the answer held, then let go): the words ${before?.form} → ${formOf(s)}, the count "${cnt}"; the strip in every drawing ${[...new Set((drawn ?? []).map((d) => d.h))].join(", ")} px (${s.out} px without the words, ${before?.h} px before the answer)`, bad.length === 0 && errs.length === 0, { bad, errs, drawn });
+      } catch (e) { ck(`${where}: the count arriving after the words were measured long without it`, false, String(e && e.message || e).split("\n")[0]); } finally { await ctx.close(); }
+    }
   }
 
   // ---------- a phone: the head's second line ----------

@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Sheet } from "./Sheet";
-import { useNoHeight } from "./IndexLink";
+import { MEASURE_AGAIN, useNoHeight } from "./IndexLink";
 import { STAND_IN_PHONE, STAND_IN_SHEET } from "../lib/labels";
 
 /** STAND-IN in words (IDX-4b, C/idx-workorder.md §3.5; the designer's §2.3, D-R7, W-6 and W-8), on a page whose members
@@ -15,8 +15,10 @@ import { STAND_IN_PHONE, STAND_IN_SHEET } from "../lib/labels";
  *  the KOSPI 200's members stand in for the KOSPI's, whose count is not read here.") where it fits whole, else the short
  *  form ("KOSPI 200 members stand in for the index's") with the long one as its tooltip, else nothing: the strip keeps
  *  its height (29, 27, 15 or 13 px). The count comes first (`ix-later`: it is left out while the count is measured).
- *  Measured before the page is painted, again when the strip or the words change size (a ResizeObserver: the window,
- *  the text size, the layout, letters drawn wider) and once the faces have loaded, in the next frame; never on a timer. */
+ *  Measured before the page is painted; again at once whenever the count is measured (components/IndexLink.tsx: drawn
+ *  when its answer comes, after these words were measured); and when the strip or the words change size (a
+ *  ResizeObserver: the window, the text size, the layout, letters drawn wider) and once the faces have loaded, in the
+ *  next frame; never on a timer. */
 export function StripStandIn({ long, short }: { long: string; short: string }) {
   const ref = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
@@ -33,12 +35,14 @@ export function StripStandIn({ long, short }: { long: string; short: string }) {
       el.dataset.form = form;
     };
     measure();
+    // the count measured (drawn when its answer comes, after these words; left out; gone): again at once, in its task
+    el.addEventListener(MEASURE_AGAIN, measure);
     let raf = 0, live = true;
     const later = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { if (live) measure(); }); };
     const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(later);
     ro?.observe(strip); el.querySelectorAll(".si-w").forEach((w) => ro?.observe(w));
     const fonts = document.fonts; fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);
-    return () => { live = false; cancelAnimationFrame(raf); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
+    return () => { live = false; cancelAnimationFrame(raf); el.removeEventListener(MEASURE_AGAIN, measure); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
   }, [long, short]);
   return <span className="ix-si ix-later ix-no" ref={ref} id="eq-standin"><span className="badge proxy">STAND-IN</span><span className="si-w si-long">{long}</span><span className="si-w si-short">{short}</span></span>;
 }

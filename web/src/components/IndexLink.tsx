@@ -2,6 +2,12 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { dataHash } from "../lib/indices";
 import { KEY_DATA_LINK, KEY_DATA_PHONE, keyDataTip, pricedLine, pricedOf, pricedTip } from "../lib/labels";
 
+/** The event `useNoHeight` sends a part of lower rank (`ix-later`) whenever a part before it on its line has been
+ *  measured (when it is drawn, and again on each change): the later part measures again in the same task, so no frame
+ *  is drawn with its decision taken beside the other part's old state (I4b-strip: STAND-IN's long form, measured
+ *  before the count's answer came, drawn for a frame or more beside the count, the strip 48.6 px where main's is 30). */
+export const MEASURE_AGAIN = "ix-measure";
+
 /** IDX-1a-3 (C/idx-workorder.md §3.3; the designer's §2.4 and §2.5): two parts every EQUITIES page gains, each shown
  *  only where it costs its line no height and cuts no word, while the owner's Q1 is open (rule 17: "The KEY DATA link
  *  adds 8 px to one section head at 320 px"). Where it would, it is left out and the line is live's, exactly: the part
@@ -16,6 +22,9 @@ export function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLE
     const el = part.current, b = el ? box(el) : null;
     if (!el || !b) return;
     const cut = () => cuts(el).some((e) => !!e && e.scrollWidth > e.clientWidth + 0.5);
+    // each part of lower rank on the line, drawn or left out, decides again beside this one's state, there and then
+    const tell = () => b.querySelectorAll(".ix-later").forEach((x) => { if (x !== el) x.dispatchEvent(new Event(MEASURE_AGAIN)); });
+    const first = !el.classList.contains("ix-later");
     const measure = () => {
       // a part of lower rank on the same line (the strip's STAND-IN words, IDX-4b: `ix-later`) is left out while this
       // one is measured, so that it never takes this one's room; it measures again after (components/StandIn.tsx)
@@ -25,6 +34,7 @@ export function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLE
       el.classList.remove("ix-no"); const withIt = b.getBoundingClientRect().height;
       el.classList.toggle("ix-no", !(withIt <= without + 0.5 && !cut()));
       later.forEach((x) => x.classList.remove("ix-no"));
+      if (first) tell();
     };
     measure();
     let raf = 0, live = true;
@@ -34,7 +44,11 @@ export function useNoHeight(part: RefObject<HTMLElement | null>, box: (el: HTMLE
     // letters drawn wider can cut them without the box changing height, and a part drawn `display: contents` has no box
     ro?.observe(b); const a = el.querySelector<HTMLElement>(".ix-a, .si-t") ?? el; if (a !== b) ro?.observe(a);
     const fonts = document.fonts; fonts?.addEventListener?.("loadingdone", later); void fonts?.ready.then(later);
-    return () => { live = false; cancelAnimationFrame(raf); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later); };
+    return () => {
+      live = false; cancelAnimationFrame(raf); ro?.disconnect(); fonts?.removeEventListener?.("loadingdone", later);
+      // going (the count of an answer with no rows) or about to be measured again: the parts after it decide without it
+      if (first && b.querySelector(".ix-later")) { el.classList.add("ix-no"); tell(); }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dep]);
 }
