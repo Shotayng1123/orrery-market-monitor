@@ -206,7 +206,7 @@ export async function loadShortVolume(back?: number): Promise<string> {
     const ymd = day.toISOString().slice(0, 10), tag = ymd.replace(/-/g, "");
     let text: string;
     try { text = await fetchText(`https://cdn.finra.org/equity/regsho/daily/CNMSshvol${tag}.txt`, {}, 60000); } catch { if (back) return `FINRA: no file for ${ymd}`; continue; }
-    const cons = await selectAll<{ symbol: string; idx: string }>(() => db.from("constituents").select("symbol,idx").in("idx", ["SP500", "NDX"]).order("symbol"));
+    const cons = await selectAll<{ symbol: string; idx: string }>(() => db.from("constituents").select("symbol,idx").in("idx", ["SP500", "NDX"]).order("symbol").order("idx"));   // the list last: a unique order (TIE-1)
     const want = new Map<string, string[]>();   // FINRA symbol (BRK.B) -> indices
     for (const c of cons) { const k = c.symbol.replace(/-/g, "."); want.set(k, [...(want.get(k) ?? []), c.idx]); }
     const rows: Array<Record<string, unknown>> = [];

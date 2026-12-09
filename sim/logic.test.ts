@@ -1133,7 +1133,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // and builds the row through watchRowWithLim, which is this mapping with `lim` from the same row ([AP]); since IDX-4a-1
     // (8 Dec 2026) the read leaves out TWSE's rows, which no screen shows until IDX-10 ([SP])
     ck("W-1: the route reads the quote's columns where the database has them (else the closes, as index_stats does), the newest row of each name, and builds a member's row with this mapping, dated by its list's exchange",
-      /selectCols<StatLike & LimitStat>\(\(cols\) => db\.from\("constituent_stats"\)\.select\(cols\)\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\), \[COLS \+ ",prev,volume,q_price,q_prev,q_time," \+ LIMIT_COLS\.join\(","\), COLS \+ ",q_price,q_prev,q_time", COLS\]\),\n/.test(api)
+      /selectCols<StatLike & LimitStat>\(\(cols\) => db\.from\("constituent_stats"\)\.select\(cols\)\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\)\.order\("idx"\), \[COLS \+ ",prev,volume,q_price,q_prev,q_time," \+ LIMIT_COLS\.join\(","\), COLS \+ ",q_price,q_prev,q_time", COLS\]\),\n/.test(api)
         && /const sBy = newestStats\(stats\);/.test(api) && /if \(s\) return watchRowWithLim\(s, CCY\[s\.idx\] \?\? null, \(iso\) => localDate\(LIST_TZ\[s\.idx\] \?\? "UTC", Date\.parse\(iso\) \/ 1000\), lc\);/.test(api)
         && /export function watchRowWithLim\([^\n]*?\) \{\n  const row = watchRowFromStat\(s, ccy, sessionDate\);\n  return withLim\(row, /.test(readText(new URL("../supabase/functions/_shared/watchrow.ts", import.meta.url), "utf8")));
   }
@@ -8066,11 +8066,19 @@ for (const s of W.steps) {
     // rule (rule "x3", state "unread" here: the world's Yahoo has no daily chart); the page of a name listed elsewhere
     // gives the old rule's whole answer, its count of days with it ("days": 0). Every other answer and request is as on
     // 28c66f4. L-6 (#94) changes no reader of the world: its one new read is the paper ticket's, by a Tokyo symbol.)
+    // TIE-1 (9 Dec 2026) changes the order clause of one request in each of five readers, and nothing else: the list last,
+    // so a page of 1,000 cannot split a name's two rows (loadUniverse's read of constituent_stats, order=symbol.asc to
+    // symbol.asc,idx.asc; the results calendar's, in "earnings", "earnings 1" and "earnings 60", earnings_at.asc,symbol.asc
+    // to earnings_at.asc,symbol.asc,idx.asc; WATCHLIST's, in "watch_list", symbol.asc to symbol.asc,idx.asc). Their pins
+    // below are this tree's, measured on 9 Dec 2026 (C/TIE1); with that one clause put back, each list hashes to main's
+    // pin as it was (loadUniverse b64c628f7d105795, earnings 7d5409d5bc44ebd2, earnings 1 5a73040cc2d33193, earnings 60
+    // f5a718b38725ff4f, watch_list da1383c7c1d22c38). The answers stay main's, byte for byte (MAIN_SHA unchanged): the
+    // world's twins are stored with the list first in NAME_ORDER first, as the calendar and the companies now take them.
     const MAIN_SHA = "d00d1e81a86d5b55b7e1f10425837d75c439d6ae81dc2d93b5df9ef169ca27dc";
     const MAIN_REQ: Record<string, [number, string]> = {
-      "import": [0, "e3b0c44298fc1c14"], "loadUniverse": [2, "b64c628f7d105795"], "search Electronics": [4, "05269100b0e8529f"], "search 2330": [3, "8bf5d4a1d92c2cb8"],
-      "search Toyota": [3, "89e9a4183631ba2a"], "earnings": [1, "7d5409d5bc44ebd2"], "earnings 1": [1, "5a73040cc2d33193"], "earnings 60": [1, "f5a718b38725ff4f"],
-      "watch_list": [7, "da1383c7c1d22c38"], "asset 2330.TW": [10, "0b970354cd08447b"], "asset 7203.T": [12, "beb3c29aad15ad02"], "asset AAPL": [10, "c100208882c508eb"],
+      "import": [0, "e3b0c44298fc1c14"], "loadUniverse": [2, "6636d1f22a471f7a"], "search Electronics": [4, "05269100b0e8529f"], "search 2330": [3, "8bf5d4a1d92c2cb8"],
+      "search Toyota": [3, "89e9a4183631ba2a"], "earnings": [1, "a5cebcdc85c4fe77"], "earnings 1": [1, "15bc32e066f15432"], "earnings 60": [1, "58c60226ddb0cd8d"],
+      "watch_list": [7, "c6499a2b9321199f"], "asset 2330.TW": [10, "0b970354cd08447b"], "asset 7203.T": [12, "beb3c29aad15ad02"], "asset AAPL": [10, "c100208882c508eb"],
       "asset ASML": [10, "84543a4d0b34fc34"], "asset 005930.KS": [9, "91fb06aaf8497c72"], "asset 0700.HK": [9, "79ccc9d8e809e36d"], "asset 600519.SS": [9, "d62539c3daafb185"],
       "stock 2330.TW": [14, "0109592100b45054"], "stock 7203.T": [21, "a402fec983b64537"], "stock AAPL": [17, "3639c8f0dbac17b3"], "stock ASML": [17, "21197932c8a1c1c8"],
       "stock 005930.KS": [16, "ea3a84ce7b6971c6"], "stock 0700.HK": [16, "fb7ff2083c3d946c"], "stock 600519.SS": [16, "128a4091884db151"], "scan": [12, "4a18f97ce7055840"],

@@ -1010,7 +1010,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   answers equal on a database with the file and on one without it; the same as a role that may make roles and as one
   that may not). The fill engine's own file and its check are held out of the repository: the file stopped at the
   deploy of 1 Dec 2026 on its own guard, was never applied, and returns as a slice of its own; until then no role of
-  the API can book a fill.
+  the API can book a fill. And since 9 Dec 2026 (TIE-1, `tie-order.test.cjs`) the market table as its migrations make
+  it, with names in the Nikkei 225 and TOPIX across a page of 1,000 rows and Postgres's unstable sort forcing the
+  fault, read by the results calendar, the news alerts' companies and WATCHLIST as written: each row once, a name's
+  lists all there and in `NAME_ORDER`, its name (and on the calendar its sector, size and date) its first list's.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.
@@ -1094,8 +1097,26 @@ take the rows of every list at once leave out the list `TWSE` (TWSE's listed com
 weekdays since IDX-4a-2; on no screen yet, EQUITIES included): NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's
 page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.
 So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has
-today. On the seven lists each answers as it did, with the same requests but for that one filter. `sim/logic.test.ts`
+today. On the seven lists each answers as it did, with the same requests but for that one filter (and, since TIE-1
+below, the list last in the order of three of them). `sim/logic.test.ts`
 [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.
+
+**A name in two lists, read whole** (since 9 Dec 2026, TIE-1). The readers that take every list's rows in pages of
+1,000 order them by a unique key, the list last: NEWS › Results calendar by results date, symbol and list; the news
+alerts' companies (and with them the names of NEWS' tickers) and WATCHLIST by symbol and list. Until then they ordered
+by date and symbol, or by symbol alone, and a name in two lists (the Nikkei 225 and TOPIX) whose two rows fell either
+side of a page's end could come back as one row twice and the other not at all: its lists then lacked one, and the news
+alerts could lose the Nikkei 225's one-word name with its row. The results calendar's row for such a name now takes its
+name, sector, market cap and date from its row in the first of its lists in `NAME_ORDER` (the S&P 500, the Nikkei 225,
+the Nasdaq-100, TOPIX, …), as WATCHLIST names it: the Nikkei 225's before TOPIX's, the S&P 500's before the
+Nasdaq-100's (until then the row read first: the earlier date, and on one date whichever row the database returned
+first), and with that size whether it passes the USD 10bn+ filter. Its tooltip lists the lists in that order, "NK225,
+TOPIX" and "SP500, NDX", and the publishers it credits after them in the same order, "(Nikkei, JPX · personal use)"
+(until then in the order read). The news alerts' companies and the names on NEWS' ticker chips take the name the same
+way, and a company's size there is the larger of its rows', as before. Nothing else on a screen changes, WATCHLIST
+included. `sim/sql/tie-order.test.cjs` shows the fault and the fix on PGlite, `sim/logic.test.ts` [TIE] holds every
+reader of the server and the jobs that pages a table to a unique order, and `sim/readme.test.ts` [TIE] holds this
+paragraph to the code.
 
 **TWSE's listed companies, read and priced** (since 9 Dec 2026, IDX-4a-2; server only, nothing on screen changes).
 The constituents job (`monitor-constituents`, 00:40 UTC every day) reads the list `TWSE` from TWSE Open Data: the rows

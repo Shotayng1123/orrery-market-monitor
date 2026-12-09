@@ -139,9 +139,10 @@ async function main(): Promise<void> {
   console.log(`live check at ${utc(new Date(now).toISOString())}`);
 
   await part("jobs", "jobs that ran in the last 48 hours: the last run of each, and failures in the last 24", async () => {
-    // the minute job alone writes 1,440 rows a day, so the two days are read in pages
+    // the minute job alone writes 1,440 rows a day, so the two days are read in pages, by time and then id, a unique
+    // order that no page boundary can split two runs of one moment across (TIE-1, 9 Dec 2026)
     const rows: Array<{ job: string; at: string; ok: boolean; detail: string | null; ms: number | null }> = [];
-    for (let from = 0; from < 8000; from += 1000) { const page = must(await sb.from("job_runs").select("job,at,ok,detail,ms").gte("at", new Date(now - 48 * 3600e3).toISOString()).order("at", { ascending: false }).range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
+    for (let from = 0; from < 8000; from += 1000) { const page = must(await sb.from("job_runs").select("job,at,ok,detail,ms").gte("at", new Date(now - 48 * 3600e3).toISOString()).order("at", { ascending: false }).order("id", { ascending: false }).range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
     const by = new Map<string, typeof rows>();
     for (const r of rows) { const a = by.get(r.job) ?? []; a.push(r); by.set(r.job, a); }
     for (const [job, rs] of [...by].sort()) {
@@ -272,7 +273,7 @@ async function main(): Promise<void> {
       const per = (ccy: string): number | null => (ccy === "USD" ? 1 : fx.find((q) => q.symbol === PAIR[ccy])?.price ?? null);
       const large = new Map<string, string>();
       for (let from = 0; from < 20000; from += 1000) {
-        const page = must(await sb.from("constituent_stats").select("idx,symbol,mcap").order("symbol").range(from, from + 999)) as Array<{ idx: string; symbol: string; mcap: number | null }>;
+        const page = must(await sb.from("constituent_stats").select("idx,symbol,mcap").order("symbol").order("idx").range(from, from + 999)) as Array<{ idx: string; symbol: string; mcap: number | null }>;
         for (const r of page) { const ccy = CCY[r.idx], m = r.mcap; if (!ccy || m == null || !(m > 0)) continue; const rate = per(ccy); if (ccy === "JPY" ? m >= 1e12 : rate != null && rate > 0 && m / rate >= 1e10) large.set(r.symbol, ccy); }
         if (page.length < 1000) break;
       }
@@ -294,7 +295,7 @@ async function main(): Promise<void> {
 
   await part("edinet", "EDINET DB: stored answers and today's allowance", async () => {
     const rows: Array<{ key: string; fetched_at: string; payload: { used?: number } | null }> = [];
-    for (let from = 0; ; from += 1000) { const page = must(await sb.from("asset_cache").select("key,fetched_at,payload->used").like("key", "edb:%").range(from, from + 999)) as unknown as Array<{ key: string; fetched_at: string; used?: number }>; rows.push(...page.map((r) => ({ key: r.key, fetched_at: r.fetched_at, payload: { used: r.used } }))); if (page.length < 1000) break; }
+    for (let from = 0; ; from += 1000) { const page = must(await sb.from("asset_cache").select("key,fetched_at,payload->used").like("key", "edb:%").order("key").range(from, from + 999)) as unknown as Array<{ key: string; fetched_at: string; used?: number }>; rows.push(...page.map((r) => ({ key: r.key, fetched_at: r.fetched_at, payload: { used: r.used } }))); if (page.length < 1000) break; }
     const kind = (k: string) => k.split(":")[1];
     console.log(`  stored: ${["id", "earn", "fin", "qs"].map((k) => `${rows.filter((r) => kind(r.key) === k).length} ${k}`).join(", ")} (id = company code, earn = 決算短信, fin = annual statements, qs = single quarters)`);
     const budget = rows.filter((r) => kind(r.key) === "budget").sort((a, b) => b.key.localeCompare(a.key)).slice(0, 4);

@@ -16,7 +16,7 @@ import { pushState, pushSubscribe, pushTest, pushUnsubscribe } from "../_shared/
 import { stockPage } from "../_shared/stock.ts";
 import { liveRows } from "../_shared/intraday.ts";
 import { membersOf } from "../_shared/members.ts";
-import { newestStats, watchRowFromQuote, watchRowFromTable, watchRowWithLim, type StatLike, type TableLike } from "../_shared/watchrow.ts";
+import { newestStats, oneRowPerName, watchRowFromQuote, watchRowFromTable, watchRowWithLim, type StatLike, type TableLike } from "../_shared/watchrow.ts";
 import { EARLY_CLOSES, HOLIDAY_SOURCES, localDate, type Holidays } from "../_shared/sessions.ts";
 import { feedState } from "../_shared/feedhealth.ts";
 import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
@@ -391,7 +391,8 @@ async function indexStats(idx: string) {
   if (idx === "SP500" || idx === "NDX") {
     const { data: lastD } = await db.from("short_volume").select("d").order("d", { ascending: false }).limit(1).maybeSingle();
     if (lastD) {
-      const sv = await selectAll<{ symbol: string; ratio: number }>(() => db.from("short_volume").select("symbol,ratio").eq("d", lastD.d));
+      // by symbol, the day's key, so no page of 1,000 reads a row twice or misses one (TIE-1, 9 Dec 2026; until then in no order)
+      const sv = await selectAll<{ symbol: string; ratio: number }>(() => db.from("short_volume").select("symbol,ratio").eq("d", lastD.d).order("symbol"));
       const byS = new Map(sv.map((x) => [x.symbol, x.ratio]));
       const inIdx = rows.filter((r) => byS.has(r.symbol)).map((r) => ({ symbol: r.symbol, name: r.name, ratio: byS.get(r.symbol)! }));
       const { data: hist } = await db.from("short_agg").select("d,value,n").eq("idx", idx).eq("metric", "finra_avg_ratio").gte("d", new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10)).order("d").limit(1000);
@@ -521,21 +522,23 @@ interface EarnRow { idx: string; symbol: string; name: string; sector: string | 
 /** Index constituents reporting from yesterday to `days` ahead, each once, with its market cap in USD. */
 async function earnings(days: number) {
   const from = new Date(Date.now() - 86400e3).toISOString(), to = new Date(Date.now() + days * 86400e3).toISOString();
-  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1)
-  const rows = await selectAll<EarnRow>(() => db.from("constituent_stats").select("idx,symbol,name,sector,mcap,earnings_at,earnings_est").neq("idx", "TWSE").gte("earnings_at", from).lte("earnings_at", to).order("earnings_at").order("symbol"));
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by a unique order, the list last, so a
+  // name's two rows (the Nikkei 225's and TOPIX's) cannot straddle a page of 1,000 and come back one twice and the
+  // other not at all, as they could by date and symbol alone (TIE-1, 9 Dec 2026)
+  const rows = await selectAll<EarnRow>(() => db.from("constituent_stats").select("idx,symbol,name,sector,mcap,earnings_at,earnings_est").neq("idx", "TWSE").gte("earnings_at", from).lte("earnings_at", to).order("earnings_at").order("symbol").order("idx"));
   const fx = await loadUniverse().then((u) => u.fx).catch(() => null);
-  const seen = new Map<string, { symbol: string; name: string; sector: string | null; indices: string[]; mcapUsd: number | null; at: string; estimate: boolean | null }>();
-  for (const r of rows) {
-    const e = seen.get(r.symbol);
-    if (e) { if (!e.indices.includes(r.idx)) e.indices.push(r.idx); continue; }
+  // a name in two lists is one row: its name, sector, size and date are its row's in the list first in NAME_ORDER, as
+  // WATCHLIST names it, and its lists read in that order, "NK225, TOPIX" (TIE-1; until then the first row read, by
+  // date and then symbol, and the lists in the order read)
+  const out = oneRowPerName(rows).map(({ row: r, idxs }) => {
     const ccy = CCY[r.idx];
     const mcapUsd = r.mcap == null || !ccy ? null : ccy === "USD" ? r.mcap : fx ? r.mcap / fx[ccy] : null;
     // Yahoo's flag as Yahoo gives it: null where it gives none (the reviewer's F4; before 20 Nov 2026 a missing flag was
     // sent as false, which a page now writes as "conf."). A page from before reads null as false did, as no mark
-    seen.set(r.symbol, { symbol: r.symbol, name: r.name, sector: r.sector, indices: [r.idx], mcapUsd, at: r.earnings_at, estimate: r.earnings_est ?? null });
-  }
+    return { symbol: r.symbol, name: r.name, sector: r.sector, indices: idxs, mcapUsd, at: r.earnings_at, estimate: r.earnings_est ?? null };
+  });
   // `estimateAsGiven` tells a page that false is Yahoo's own "confirmed" (web/src/lib/results.ts calendarFlag)
-  return { rows: [...seen.values()], source: "Yahoo Finance earnings dates; an estimated date has not been confirmed by the company", estimateAsGiven: true };
+  return { rows: out, source: "Yahoo Finance earnings dates; an estimated date has not been confirmed by the company", estimateAsGiven: true };
 }
 
 // ---------- watchlist ----------
@@ -558,10 +561,12 @@ async function watchList(userId: string) {
   // database from before either has none of their columns, and then the rows are read with the columns it has: at their
   // closes without the quote's, as they always were (as indexStats does), and with no `lim` without the chip's
   const COLS = "idx,symbol,name,sector,d,close,pct1d,pct1w,pct1m,pct3m,pct12m,dma50,dma200,hi52,lo52,mcap,earnings_at,earnings_est";
-  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1)
+  // every list's rows but TWSE's, which no screen shows until IDX-10 (IDX-4a-1); by symbol and then list, a unique order
+  // that a page of 1,000 cannot split a name's two rows across (TIE-1, 9 Dec 2026: a watchlist of 200 names reads at
+  // most 400 rows, one page, so this changed nothing a watchlist shows)
   const [{ data: snap }, read] = await Promise.all([
     db.from("snapshots").select("payload").eq("key", "table").maybeSingle(),
-    selectCols<StatLike & LimitStat>((cols) => db.from("constituent_stats").select(cols).in("symbol", syms).neq("idx", "TWSE").order("symbol"), [COLS + ",prev,volume,q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]),
+    selectCols<StatLike & LimitStat>((cols) => db.from("constituent_stats").select(cols).in("symbol", syms).neq("idx", "TWSE").order("symbol").order("idx"), [COLS + ",prev,volume,q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]),
   ]);
   const { rows: stats, set }: { rows: Array<StatLike & LimitStat>; set: number } = read;
   // the limit chip (L-2): the Tokyo lists' names and the TSE's holiday rows, where the database has the chip's columns

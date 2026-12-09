@@ -1011,22 +1011,23 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
   const S = [
     "**A list kept off the screens** (since 8 Dec 2026, IDX-4a-1). The readers behind these screens, notes and alerts that take the rows of every list at once leave out the list `TWSE` (TWSE's listed companies, read daily and priced on weekdays since IDX-4a-2; on no screen yet, EQUITIES included):",
     "NEWS › Results calendar, the news alerts' companies and the names of NEWS' tickers, search, WATCHLIST, a stock's page and its card, the name of a watched stock's alert, and the name tags of the Morning Note and the Weekly Strategy.",
-    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter.",
+    "So until index slice IDX-10 no row of that list reaches them, and a watched Taiwan stock's alert keeps the name it has today. On the seven lists each answers as it did, with the same requests but for that one filter (and, since TIE-1 below, the list last in the order of three of them).",
     "`sim/logic.test.ts` [SP] measures it in a stand-in world, and `sim/readme.test.ts` [SP] holds these sentences to the code.",
   ];
   const said = S.map((s) => flat.includes(s));
   // each reader the sentences name, as written: its whole query, from the table to the end of the chain, leaves TWSE's
   // rows out and asks nothing else (a filter added after another, as after search's .or( or the calendar's .gte(, fails
   // here too), and the readers that name their lists are as before. A second read of a reader is no change to a chain:
-  // sim/logic.test.ts [SP] holds each reader's requests, their count included, to main's
+  // sim/logic.test.ts [SP] holds each reader's requests, their count included, to main's. Since TIE-1 (9 Dec 2026) three
+  // of them, the results calendar, WATCHLIST and the news alerts' companies, end their order with the list (section [TIE])
   const N = 'neq\\("idx", "TWSE"\\)';
   const code: Array<[string, boolean]> = [
-    ["the results calendar", new RegExp(`selectAll<EarnRow>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,sector,mcap,earnings_at,earnings_est"\\)\\.${N}\\.gte\\("earnings_at", from\\)\\.lte\\("earnings_at", to\\)\\.order\\("earnings_at"\\)\\.order\\("symbol"\\)\\);\\n`).test(api)],
+    ["the results calendar", new RegExp(`selectAll<EarnRow>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,sector,mcap,earnings_at,earnings_est"\\)\\.${N}\\.gte\\("earnings_at", from\\)\\.lte\\("earnings_at", to\\)\\.order\\("earnings_at"\\)\\.order\\("symbol"\\)\\.order\\("idx"\\)\\);\\n`).test(api)],
     ["search", new RegExp(`\\n    db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en,sector,idx"\\)\\.${N}\\.or\\("symbol\\.ilike\\." \\+ like \\+ ",name\\.ilike\\." \\+ like \\+ ",name_en\\.ilike\\." \\+ like\\)\\.limit\\(12\\),\\n`).test(api)],
-    ["WATCHLIST", new RegExp(`selectCols<StatLike & LimitStat>\\(\\(cols\\) => db\\.from\\("constituent_stats"\\)\\.select\\(cols\\)\\.in\\("symbol", syms\\)\\.${N}\\.order\\("symbol"\\), \\[`).test(api)],
+    ["WATCHLIST", new RegExp(`selectCols<StatLike & LimitStat>\\(\\(cols\\) => db\\.from\\("constituent_stats"\\)\\.select\\(cols\\)\\.in\\("symbol", syms\\)\\.${N}\\.order\\("symbol"\\)\\.order\\("idx"\\), \\[`).test(api)],
     ["the stock page's card", new RegExp(`const \\{ data: con \\} = await db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\);`).test(api)],
     ["the stock page", new RegExp(`\\n    db\\.from\\("constituents"\\)\\.select\\("idx,sector,gics_industry,gics_source"\\)\\.eq\\("symbol", symbol\\)\\.${N}\\.limit\\(5\\),`).test(stock)],
-    ["the news alerts' companies", new RegExp(`selectAll<\\{ idx: string; symbol: string; name: string; mcap: number \\| null \\}>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,mcap"\\)\\.${N}\\.order\\("symbol"\\)\\);\\n`).test(news) && /^export const CCY: Record<string, keyof Fx \| "USD"> = \{ SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" \};$/m.test(news)],
+    ["the news alerts' companies", new RegExp(`selectAll<\\{ idx: string; symbol: string; name: string; mcap: number \\| null \\}>\\(\\(\\) => db\\.from\\("constituent_stats"\\)\\.select\\("idx,symbol,name,mcap"\\)\\.${N}\\.order\\("symbol"\\)\\.order\\("idx"\\)\\);\\n`).test(news) && /^export const CCY: Record<string, keyof Fx \| "USD"> = \{ SP500: "USD", NDX: "USD", NK225: "JPY", TOPIX: "JPY", KOSPI200: "KRW", HSI: "HKD", SSE180: "CNY" \};$/m.test(news)],
     ["a watched stock's alert name", new RegExp(`const \\{ data: named \\} = await db\\.from\\("constituents"\\)\\.select\\("symbol,name,name_en"\\)\\.in\\("symbol", extra\\.map\\(\\(w\\) => w\\.symbol\\)\\)\\.${N};\\n`).test(alerts) && /^const WIDE_MARKET: Record<string, MarketId> = \{ TOPIX: "TSE", NDX: "NYSE", KOSPI200: "KRX", HSI: "HKEX", SSE180: "SSE" \};$/m.test(alerts)],
     ["the Morning Note's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\)\\.map\\(\\(r\\) => r\\.symbol\\)\\);\\n`).test(note)],
     ["the Weekly Strategy's name tags", new RegExp(`selectAll<\\{ symbol: string \\}>\\(\\(\\) => sb\\.from\\("constituents"\\)\\.select\\("symbol"\\)\\.${N}\\.order\\("symbol"\\)\\)\\) out\\.add\\(r\\.symbol\\);\\n`).test(weekly)],
@@ -1041,8 +1042,39 @@ console.log("\n[SP] IDX-4a-1 (8 Dec 2026): what README.md says of the list kept 
   const consts = src("supabase/functions/_shared/constituents.ts"), twAddr = [...new Set(consts.match(/https?:\/\/[^\s"'`]*twse\.com\.tw[^\s"'`]*/g) ?? [])];
   ck(`README: the list kept off the screens, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and one job reads TWSE's open data (${readers.length} file${readers.length === 1 ? "" : "s"} outside jobs/probes/ name twse.com.tw${readers.length ? `: ${readers.join(", ")}` : ""}; its addresses ${twAddr.join(" ") || "none"})`,
     said.every(Boolean) && JSON.stringify(readers) === JSON.stringify(["supabase/functions/_shared/constituents.ts"]) && JSON.stringify(twAddr) === JSON.stringify(["https://openapi.twse.com.tw/robots.txt", "https://openapi.twse.com.tw/v1/opendata/t187ap03_L"]), { missing: S.filter((_, i) => !said[i]), readers, twAddr });
-  ck(`the code: each reader the README names leaves TWSE's rows out, its whole query as before but for that filter (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
+  ck(`the code: each reader the README names leaves TWSE's rows out, its whole query as before but for that filter and, in three, the list last in its order (${code.map(([k, v]) => `${k} ${v}`).join("; ")}; ${n} such filters in all), news alerts' currencies and the wide lists' alerts as before; and sim/logic.test.ts [SP] measures them (${logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet")})`,
     code.every(([, v]) => v) && n === 9 && logic.includes("[SP] IDX-4a-1, TWSE's list on no screen yet"), code.filter(([, v]) => !v).map(([k]) => k));
+}
+
+console.log("\n[TIE] TIE-1 (9 Dec 2026): what README.md says of a name in two lists, read whole, held to the code, sim/sql/tie-order.test.cjs and sim/logic.test.ts [TIE]");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const api = src("supabase/functions/api/index.ts"), news = src("supabase/functions/_shared/newsalerts.ts"), row = src("supabase/functions/_shared/watchrow.ts");
+  const logic = src("sim/logic.test.ts"), sql = src("sim/sql/package.json"), tie = src("sim/sql/tie-order.test.cjs");
+  const S = [
+    "**A name in two lists, read whole** (since 9 Dec 2026, TIE-1). The readers that take every list's rows in pages of 1,000 order them by a unique key, the list last: NEWS › Results calendar by results date, symbol and list; the news alerts' companies (and with them the names of NEWS' tickers) and WATCHLIST by symbol and list.",
+    "The results calendar's row for such a name now takes its name, sector, market cap and date from its row in the first of its lists in `NAME_ORDER` (the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX, …), as WATCHLIST names it: the Nikkei 225's before TOPIX's, the S&P 500's before the Nasdaq-100's (until then the row read first: the earlier date, and on one date whichever row the database returned first), and with that size whether it passes the USD 10bn+ filter.",
+    "Its tooltip lists the lists in that order, \"NK225, TOPIX\" and \"SP500, NDX\", and the publishers it credits after them in the same order, \"(Nikkei, JPX · personal use)\" (until then in the order read).",
+    "The news alerts' companies and the names on NEWS' ticker chips take the name the same way, and a company's size there is the larger of its rows', as before. Nothing else on a screen changes, WATCHLIST included.",
+  ];
+  const said = S.map((s) => flat.includes(s));
+  // the code the sentences describe: the three orders (their whole chains are [SP]'s), the calendar and the companies
+  // taking a name's row and lists by NAME_ORDER, NAME_ORDER in the order the sentence gives, and the two checks run
+  const fn = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i)); };
+  const earn = fn(api, "async function earnings(days: number) {"), uni = fn(news, "export async function loadUniverse(");
+  const facts: Array<[string, boolean]> = [
+    ["the calendar by results date, symbol and list", /\.order\("earnings_at"\)\.order\("symbol"\)\.order\("idx"\)\);/.test(earn)],
+    ["its row and lists by NAME_ORDER", /oneRowPerName\(rows\)\.map\(\(\{ row: r, idxs \}\) =>/.test(earn) && /indices: idxs, mcapUsd, at: r\.earnings_at,/.test(earn)],
+    ["the companies by symbol and list", /\.order\("symbol"\)\.order\("idx"\)\);/.test(uni)],
+    ["their name and lists by NAME_ORDER, the larger size", /oneRowPerName\(rows\)\.map\(/.test(uni) && /name: r\.name, short: shortName\(r\.name\), mcapUsd: size\.get\(r\.symbol\) \?\? null, idxs/.test(uni)],
+    ["WATCHLIST by symbol and list", /\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\)\.order\("idx"\), \[/.test(api)],
+    ["NAME_ORDER: the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX first", /export const NAME_ORDER = \["SP500", "NK225", "NDX", "TOPIX", /.test(row)],
+    ["the database check run by npm test", /&& node --experimental-strip-types tie-order\.test\.cjs"/.test(sql) && tie.includes("NAME_ORDER")],
+    ["sim/logic.test.ts [TIE]", logic.includes("[TIE] TIE-1 (9 Dec 2026")],
+  ];
+  ck(`README: a name in two lists, read whole, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}); the code (${facts.map(([k, v]) => `${k} ${v}`).join("; ")})`,
+    said.every(Boolean) && facts.every(([, v]) => v), { missing: S.filter((_, i) => !said[i]), code: facts.filter(([, v]) => !v).map(([k]) => k) });
 }
 
 console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md say of TWSE's listed companies, read daily and priced, held to the code, the migration and sim/logic.test.ts [TW]; the requests a weekday worked out from the code");
