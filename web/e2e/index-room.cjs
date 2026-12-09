@@ -49,7 +49,7 @@ async function one(b, c) {
   all.forEach((c, i) => {
     const r = out[i], where = `${c.w}x${c.h} ${c.size} ${c.compact ? "COMPACT" : "FULL"}${r.term === null ? "" : r.term ? " (one-screen)" : " (scrolling)"}${c.live ? ", INTRADAY" : ""}${c.wide === "dejavu" ? ", DejaVu Sans" : c.wide === "spaced" ? ", letters 0.5 px wider" : ""}`;
     if (c.members === false) ck(`${where}, a server from before IDX-1a-1 (no \`members\`): no count on the strip, the link as everywhere: ${brief(r.rows)}`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === 2 && r.rows.every(([, s]) => !s.count), { bad: r.bad, errs: r.errs });
-    else ck(`${where}: link/count by page (+ shown, – left out; the room left on the line in px) ${brief(r.rows)}`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === IDS.length, { bad: r.bad, errs: r.errs });
+    else ck(`${where}: link/count(/STAND-IN words) by page (+ shown, – left out; the room left on the line in px) ${brief(r.rows)}`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === IDS.length, { bad: r.bad, errs: r.errs });
   });
   console.log(`\n  (${all.length} layouts in ${Math.round((Date.now() - t0) / 1000)} s)`);
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

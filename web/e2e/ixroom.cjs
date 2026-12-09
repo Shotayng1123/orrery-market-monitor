@@ -10,11 +10,18 @@
 //     where it is drawn; "‹shown› of ‹N› names"), and only where showing it would have cost height or cut a word: the
 //     page decides by measuring the room, never by a table of widths;
 //   - the room left on the line with the part shown (px), for the report.
+// Since IDX-4b also STAND-IN in words on the stand-in pages (NASDAQ COMP, KOSPI, SHANGHAI COMP; TAIEX behind its
+// switch): on the strip (a computer, and the classic layout) and as a second line of the phone head's as-of line, by
+// the same rule: drawn, never taller than without it and nothing cut; on a phone, left out only where it would cost
+// height or cut a word. Its forms and their room are e2e/standin-words.cjs's.
 const IDS = ["topix", "nk225", "spx", "ixic", "kospi", "hsi", "sse"];
+// the pages whose members are another list's (STAND-IN), TAIEX's behind its switch
+const STAND = new Set(["ixic", "kospi", "sse", "taiex"]);
 const MAIN_LABELS = ["TOPIX", "NIKKEI 225", "S&P 500", "NASDAQ COMP", "KOSPI", "HANG SENG", "SHANGHAI COMP"];
-const LIST = { topix: "TOPIX", nk225: "Nikkei 225", spx: "S&P 500", ixic: "Nasdaq 100", kospi: "KOSPI 200", hsi: "Hang Seng", sse: "SSE 180", ndx: "Nasdaq 100" };
-const SYMBOL = { topix: "1306.T", nk225: "^N225", spx: "^GSPC", ixic: "^IXIC", kospi: "^KS11", hsi: "^HSI", sse: "000001.SS", ndx: "^NDX" };
-const LABEL = { topix: "TOPIX", nk225: "NIKKEI 225", spx: "S&P 500", ixic: "NASDAQ COMP", kospi: "KOSPI", hsi: "HANG SENG", sse: "SHANGHAI COMP", ndx: "NASDAQ 100" };
+// (TAIEX's page, behind its switch since IDX-4b: TWSE's list, whose rows are "TWSE listed companies", never "members")
+const LIST = { topix: "TOPIX", nk225: "Nikkei 225", spx: "S&P 500", ixic: "Nasdaq 100", kospi: "KOSPI 200", hsi: "Hang Seng", sse: "SSE 180", ndx: "Nasdaq 100", taiex: "TWSE listed companies" };
+const SYMBOL = { topix: "1306.T", nk225: "^N225", spx: "^GSPC", ixic: "^IXIC", kospi: "^KS11", hsi: "^HSI", sse: "000001.SS", ndx: "^NDX", taiex: "^TWII" };
+const LABEL = { topix: "TOPIX", nk225: "NIKKEI 225", spx: "S&P 500", ixic: "NASDAQ COMP", kospi: "KOSPI", hsi: "HANG SENG", sse: "SHANGHAI COMP", ndx: "NASDAQ 100", taiex: "TAIEX" };
 // as the Home Screen app opens the site (e2e/phone-frame.cjs, e2e/local-copy.cjs)
 const HOME = () => { Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true }); const mm = window.matchMedia.bind(window);
   window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; };
@@ -54,12 +61,14 @@ function inPage(phone) {
     const a = kd?.querySelector("a"), r = a?.getBoundingClientRect();
     // the link's tap area: the points 21 px above and below the middle of its words open it
     const tap = a && r && r.width > 0 ? [-21, 0, 21].every((dy) => { const x = r.left + r.width / 2, y = r.top + r.height / 2 + dy, hit = document.elementFromPoint(x, y); return !!hit && (hit === a || a.contains(hit)); }) : null;
-    return { title: h2?.querySelector("span")?.textContent ?? null, link: part(kd, h2, [h2?.querySelector(".aux"), h2?.firstElementChild], () => room(h2)), count: part(cnt, note, [note], null), tap, tapH: r ? Math.round(r.height) : null,
+    const head = document.querySelector(".mp-head"), ph = head?.querySelector(".si-ph");
+    return { title: h2?.querySelector("span")?.textContent ?? null, link: part(kd, h2, [h2?.querySelector(".aux"), h2?.firstElementChild], () => room(h2)), count: part(cnt, note, [note], null), si: ph ? part(ph, head, [head.querySelector(".mp-asof"), ph.querySelector(".si-line")], null) : null, tap, tapH: r ? Math.round(r.height) : null,
       noteLines: note ? Math.round(note.getBoundingClientRect().height / parseFloat(getComputedStyle(note).lineHeight)) : null, ox: document.documentElement.scrollWidth - innerWidth };
   }
   const head = document.querySelector('.panel[data-k="eq-index"] > .phead'), kd = head?.querySelector(".ix-kd"), strip = document.querySelector("#grid > .c12:not(.panel)"), cnt = strip?.querySelector(".ix-cnt");
   return { term: document.body.classList.contains("term"), title: head?.querySelector(".t")?.textContent ?? null, link: part(kd, head, [head?.querySelector(".aux"), head?.querySelector(".t")], () => room(head)),
     count: part(cnt, strip, [strip, cnt], () => { const c = cnt.getBoundingClientRect(), s = strip.getBoundingClientRect(); return Math.round((s.right - parseFloat(getComputedStyle(strip).paddingRight) - c.right) * 10) / 10; }),
+    si: strip?.querySelector("#eq-standin") ? part(strip.querySelector("#eq-standin"), strip, [strip, strip.querySelector("#eq-standin")], null) : null,
     ox: document.documentElement.scrollWidth - innerWidth };
 }
 const state = (p, phone) => p.evaluate(inPage, phone);
@@ -95,17 +104,25 @@ function judge(id, s, phone, { mustLink = false, mustCount = false, members = tr
       if (C.h > C.live + 0.5) bad.push(`count's box ${C.h} px drawn, ${C.live} px in live's form`);
       if (C.shown && (C.withIt > C.live + 0.5 || C.cutWith)) bad.push(`count shown though it costs ${Math.round((C.withIt - C.live) * 10) / 10} px or cuts`);
       if (!C.shown && C.withIt <= C.live + 0.5 && !C.cutWith) bad.push("count left out though it fits");
-      const want = new RegExp(`^${phone ? "· " : ""}[\\d,]+ of [\\d,]+ ${LIST[id].replace(/[&]/g, "\\$&")} members priced$`);
+      const want = new RegExp(`^${phone ? "· " : ""}[\\d,]+ of [\\d,]+ ${LIST[id].replace(/[&]/g, "\\$&")}${id === "taiex" ? "" : " members"} priced$`);
       if (!want.test(C.text ?? "")) bad.push(`count "${C.text}"`);
-      if (!phone && !/^Members with a price from Yahoo Finance, of the list's [\d,]+$/.test(C.tip ?? "")) bad.push(`count tooltip "${C.tip}"`);
+      if (!phone && !new RegExp(`^${id === "taiex" ? "Companies" : "Members"} with a price from Yahoo Finance, of the list's [\\d,]+$`).test(C.tip ?? "")) bad.push(`count tooltip "${C.tip}"`);
       if (mustCount && !C.shown) bad.push("count not shown where the room is plain");
     }
   } else if (C && C.shown) bad.push("a count without `members`");
+  // STAND-IN in words (IDX-4b): on the stand-in pages only, never taller than without it, nothing cut
+  const S = s.si;
+  if (STAND.has(id) !== !!S) bad.push(STAND.has(id) ? "no STAND-IN words" : "STAND-IN words on a page whose members are its own");
+  else if (S) {
+    if (S.h > S.live + 0.5) bad.push(`STAND-IN words: ${S.h} px drawn, ${S.live} px without them`);
+    if (S.shown && (S.withIt > S.live + 0.5 || S.cutWith)) bad.push(`STAND-IN words shown though they cost ${Math.round((S.withIt - S.live) * 10) / 10} px or cut`);
+    if (phone && !S.shown && S.withIt <= S.live + 0.5 && !S.cutWith) bad.push("STAND-IN line left out though it fits");
+  }
   if (s.ox > 0) bad.push(`${s.ox} px sideways`);
   return bad;
 }
 // one line of the report: each page, + where the part is shown, – where it is left out, with the room left in px
 const one = (x) => (x ? `${x.shown ? "+" : "–"}${x.spare != null ? `(${x.spare})` : ""}` : "?");
-const brief = (rows) => rows.map(([id, s]) => `${id} ${one(s.link)}/${one(s.count)}`).join(" ");
+const brief = (rows) => rows.map(([id, s]) => `${id} ${one(s.link)}/${one(s.count)}${s.si ? `/${s.si.shown ? "+" : "–"}` : ""}`).join(" ");
 
 module.exports = { IDS, MAIN_LABELS, LIST, SYMBOL, LABEL, HOME, DEJAVU, FACE, spaced, state, show, judge, brief };

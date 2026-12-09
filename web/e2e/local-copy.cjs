@@ -18,6 +18,9 @@
 // the preview; nobody signed in, a browser's tab and a computer do not.
 // NASDAQ 100's EQUITIES page (IDX-1a-3) is behind a switch of its own: on the built site the account in the preview list
 // is sent from #asset/%5ENDX to it and its INDEX picker offers eight pages; every other account's stays, with seven.
+// Since IDX-4b TAIEX's page is behind the same switch (#asset/%5ETWII, nine pages), and the built site's script holds
+// TWSE's credit, "TWSE Open Data", and no licence word, "personal use" or eligibility clause near TWSE or TAIEX
+// (C/idx-workorder.md §0.1: the licence page was not read), nor the local copy's TWSE list or its MARKETS row's key.
 // Run from web/:  node e2e/run.cjs local-copy   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const fs = require("fs"), path = require("path");
 const { S } = require("./standin.cjs"); const { routes } = require("./harness.cjs");
@@ -185,8 +188,15 @@ const calRows = (p, phone) => p.evaluate((phone) => phone
     // alert's KIOXIA (lib/standin.json); and since slice 9 the local copy's key for the paper book's state (lib/paper.ts)
     const marks = [H120, T110, LONG, JP, ZEW, "om_mock_watch", "Nippon Stand-in Heavy Industries", "σ of 63 daily changes to the last close", "GCG27.CMX", "GCZ26.CMX", "NKDZ26.CME", "om_mock_now", "2027-03-22",
       "Tokyo L/S", "Global long/short on a yen base", "Autos into results", "Short side trimmed ahead", "stand-in failure", "second@mock.local", "om_mock_pf",
-      "Nippon Stand-in", "om_mock_names", "preview@mock.local", "KIOXIA", "om_paper", "om_idx", "om_mock_ndx"].filter((s) => js.includes(s));
+      "Nippon Stand-in", "om_mock_names", "preview@mock.local", "KIOXIA", "om_paper", "om_idx", "om_mock_ndx", "Formosa Stand-in", "om_mock_twii"].filter((s) => js.includes(s));
     ck(`the site as published (a production build) carries none of the stand-in rows (${js.length} characters of script searched)`, js.length > 100000 && marks.length === 0, marks);
+    // §0.1 of the index pages' work order (IDX-4b): what TAIEX's words may claim. Every "TWSE" and "TAIEX" of the script
+    // with the 240 characters each side of it: no licence word, no "personal use", no eligibility clause; and nowhere
+    // "OGDL" or "Open Government Data"
+    const near = [...js.matchAll(/TWSE|TAIEX/g)].flatMap((m) => { const w = js.slice(Math.max(0, m.index - 240), m.index + 240), hit = /licen[cs]|personal use|eligib|full-delivery|suspended/i.exec(w); return hit ? [`${hit[0]} near ${m[0]}: …${w.slice(Math.max(0, hit.index - 60), hit.index + 40)}…`] : []; });
+    const anywhere = js.match(/OGDL|Open Government Data|政府資料開放/gi) ?? [];
+    ck(`the site as published credits TWSE's list as "TWSE Open Data" (${js.split("TWSE Open Data").length - 1} times) and claims no licence: ${(js.match(/TWSE|TAIEX/g) ?? []).length} mentions of TWSE or TAIEX, none with a licence word, "personal use" or an eligibility clause within 240 characters (${near.length}), and no "OGDL" or "Open Government Data" (${anywhere.length})`,
+      js.includes("TWSE Open Data") && near.length === 0 && anywhere.length === 0, { near: [...new Set(near)].slice(0, 5), anywhere });
     // ---- the paper portfolio: the page's switch, and the preview the server grants an account (slice 9) ----
     // Every build carries the screens as a file of their own, asked for only where the page draws the paper book: the
     // switch on, or the server's `me` saying `paperPreview` for the account signed in (lib/paper.ts). Each account is
@@ -245,7 +255,11 @@ const calRows = (p, phone) => p.evaluate((phone) => phone
           await p.evaluate(() => { location.hash = "equities/ndx"; }); await p.waitForTimeout(1200);
           const e1 = await p.evaluate((phone) => ({ view: document.querySelector("#grid")?.dataset.view ?? null, labels: [...(document.querySelector(phone ? ".mp-head .pick select" : "#grid > .c12 .pick select")?.options ?? [])].map((o) => o.textContent) }), phone);
           const ix = !!me.paperPreview, seven = ["TOPIX", "NIKKEI 225", "S&P 500", "NASDAQ COMP", "KOSPI", "HANG SENG", "SHANGHAI COMP"];
-          ck(`the built site on a ${name}, an account ${who}: #asset/%5ENDX ${ix ? "is sent on to #equities/ndx" : "stays on the instrument page"} (${a1.hash}); the INDEX picker offers ${e1.labels.length} pages (${e1.labels.join(" · ")})`, (ix ? a1.hash === "#equities/ndx" && a1.view === "equities" : a1.hash === "#asset/%5ENDX" && a1.view === "asset") && e1.view === "equities" && JSON.stringify(e1.labels) === JSON.stringify(ix ? [...seven, "NASDAQ 100"] : seven) && errs.length === 0, { a1, e1, errs });
+          // and TAIEX's (IDX-4b): #asset/%5ETWII, as #asset/%5ENDX
+          await p.evaluate(() => { location.hash = "asset/%5ETWII"; }); await p.waitForTimeout(1200);
+          const a2 = await p.evaluate(() => ({ hash: location.hash, view: document.querySelector("#grid")?.dataset.view ?? null }));
+          await p.evaluate(() => { location.hash = "equities/ndx"; }); await p.waitForTimeout(1200);
+          ck(`the built site on a ${name}, an account ${who}: #asset/%5ENDX ${ix ? "is sent on to #equities/ndx" : "stays on the instrument page"} (${a1.hash}), #asset/%5ETWII ${ix ? "to #equities/taiex" : "too"} (${a2.hash}); the INDEX picker offers ${e1.labels.length} pages (${e1.labels.join(" · ")})`, (ix ? a1.hash === "#equities/ndx" && a1.view === "equities" && a2.hash === "#equities/taiex" && a2.view === "equities" : a1.hash === "#asset/%5ENDX" && a1.view === "asset" && a2.hash === "#asset/%5ETWII" && a2.view === "asset") && e1.view === "equities" && JSON.stringify(e1.labels) === JSON.stringify(ix ? [...seven, "NASDAQ 100", "TAIEX"] : seven) && errs.length === 0, { a1, a2, e1, errs });
         }
         await ctx.close();
       }
