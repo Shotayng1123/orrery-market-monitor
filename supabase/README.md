@@ -178,8 +178,9 @@ site ("A stock alert at a daily limit", below).
   part `marks` (`jobs/lib/marks.ts`; A-37's done-when, line 2): for each list, the stored dates since the migration in
   four shapes (a date with the flag true, with the flag false, with no flag, no date), the rows pulled before it
   apart, then the watchlists' names (every account's together) and up to 100 members a list asked now by the same
-  request (not TWSE's list, which no screen shows yet: its rows are left out of this part, and a watched Taiwan stock
-  is asked now as a name on no list); counts only. A list where no date carries a flag of either kind says so in capitals.
+  request (not TWSE's list, which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to
+  the preview account: its rows are left out of this part, and a watched Taiwan stock is asked now as a name on no
+  list); counts only. A list where no date carries a flag of either kind says so in capitals.
 - **σ alerts** (`alerts.kind` 'sigma', with `sigma` and `note`): the tick scans the table every minute
   (`scanSigmaAlerts`) for every currency, yield, commodity, volatility index, future and coin at 2σ or beyond; one row
   per instrument and session (a currency pair's FX day; a future's CME trade date, so an evening's move from 18:00 New
@@ -854,9 +855,10 @@ Browsers already signed in stay signed in (tokens are signed with `MONITOR_TOKEN
 - **Actions › live-check › Run workflow** (`jobs/live_check.ts`, added 2026-11-19): a read-only report on the live
   database, with no laptop and no sign-in. It prints when each job last ran and what failed, sources that are
   failing, when the market table's own quotes last printed against when they were pulled, each EQUITIES list's
-  booked closes and today's quotes, and TWSE's list, which no screen shows yet (counts, times, and three of its
-  symbols with their prices), the alerts of the last 48 hours, the reasons for big moves and their cost,
-  and the EDINET DB allowance used. Market data and counts only: no email address, no watchlist.
+  booked closes and today's quotes, and TWSE's list (counts, times, and three of its symbols with their prices),
+  which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to the preview account,
+  the alerts of the last 48 hours, the reasons for big moves and their cost, and the EDINET DB allowance used.
+  Market data and counts only: no email address, no watchlist.
   With `only` = `stock` (added 2026-11-20; deploy-server runs it after each deploy, read-only, a failure a warning) it runs the server's own reads for an
   instrument's page and a stock's NEWS (`_shared/pagefeed.ts`) against the live tables, for USDJPY=X, ^TNX, JGB10Y and
   7203.T: whether `instrument` is there, its units, source and as-of, whether the market table has the row, the

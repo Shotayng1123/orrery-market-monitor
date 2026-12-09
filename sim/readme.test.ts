@@ -1084,8 +1084,9 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
       && /name: "monitor-flow-twse", cron: "11,31,51 1-5 \* \* 1-5", job: "flow", idx: "TWSE"/.test(relay), { has: supa.includes(B), nSched, newest: migs.at(-1) });
   // the live check's two parts, as supabase/README.md and README.md say them
   const marks = live.slice(live.indexOf('part("marks"'), live.indexOf('part("', live.indexOf('part("marks"') + 5));
-  const M1 = "request (not TWSE's list, which no screen shows yet: its rows are left out of this part, and a watched Taiwan stock is asked now as a name on no list); counts only.";
-  const M2 = "booked closes and today's quotes, and TWSE's list, which no screen shows yet (counts, times, and three of its symbols with their prices), the alerts";
+  // (I4br-W1: TAIEX's EQUITIES page has shown TWSE's list to the preview account since IDX-4b: no screen of everyone's)
+  const M1 = "request (not TWSE's list, which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to the preview account: its rows are left out of this part, and a watched Taiwan stock is asked now as a name on no list); counts only.";
+  const M2 = "booked closes and today's quotes, and TWSE's list (counts, times, and three of its symbols with their prices), which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to the preview account, the alerts";
   ck(`supabase/README.md: the live check's part marks leaves TWSE's list out (the code: ${(marks.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length} such filter) and its part equities prints it as any list; README.md says so, and that a flow detail counts its quotes in TWD (the live check's words list has the clause: ${live.includes("in TWD")})`,
     supa.includes(M1) && supa.includes(M2) && (marks.match(/\.neq\("idx", "TWSE"\)/g) ?? []).length === 1 && flat.includes("The live check's part `marks` leaves the list out; its part `equities` prints the list's counts and times as for any list.") && live.includes("in TWD"), { M1: supa.includes(M1), M2: supa.includes(M2) });
   // Taipei's dates, the TWD count, the sectors run: README.md's words held to istats.ts and daily/index.ts
@@ -1163,6 +1164,24 @@ console.log("\n[I4b] IDX-4b (9 Dec 2026, C/idx-workorder.md §3.5): the README's
   const H = '["STAND-IN", "Another list\'s members stand in for an index\'s own, which the Monitor does not read: the Nasdaq 100\'s for the Nasdaq Composite, the KOSPI 200\'s for the KOSPI and the SSE 180\'s for the Shanghai Composite. Where there is room, the page says so in words beside INDEX on a computer and under its title on a phone (tap it for the whole sentence); it names the list\'s source and date."]';
   const row = /\["STAND-IN", "[^"]*"\]/.exec(help)?.[0] ?? "";
   ck(`Help's STAND-IN row names the three pages only, NASDAQ COMP, KOSPI and SHANGHAI COMP (TAIEX's clause comes with its switch, slice 11): "${row.slice(14, 120)}…"`, row === H && !/TAIEX|TWSE|Taiwan/.test(row), { row });
+  // I4br-W1 (the words re-check of 9 Dec 2026): TAIEX's EQUITIES page has shown TWSE's list to the preview account
+  // since IDX-4b, so no sentence may say that no screen shows it ("which no screen shows yet", "no screen shows", "on
+  // no screen", "shown on no screen", "not on any screen", "nowhere on screen", "shown nowhere", "not shown anywhere")
+  // unless it says everyone's screens: "no screen of everyone's …" or "no screen shows the list to everyone …". Both
+  // READMEs, and every string web/src draws (its code with the comments left out, as sim/logic.test.ts [I4b] reads
+  // it); a sentence is about the list where it names TWSE, Taiwan, TAIEX or "the list" (the paper book's "no screen
+  // that shows one account's book to another" and the preview's "no screens' file" are not)
+  const NO_SCREEN = /\bno screens?\b|\bnot (?:shown |drawn )?on any screens?\b|\bnowhere on (?:the )?screens?\b|\b(?:shown|drawn) nowhere\b|\bnot (?:shown|drawn) anywhere\b/gi;
+  const everyones = (t: string): boolean => /^no screens? of everyone's\b/i.test(t) || /^no screens? shows? (?:it|the list|TWSE's list) to everyone\b/i.test(t);
+  const sentence = (t: string, i: number): string => { const before = t.slice(Math.max(0, i - 300), i), after = t.slice(i, i + 200), b = [...before.matchAll(/[.!?] (?=[A-Z*`"(])/g)].pop(), e = /[.!?] (?=[A-Z*`"(])/.exec(after); return before.slice(b ? b.index + 2 : 0) + (e ? after.slice(0, e.index + 1) : after); };
+  const ofList = /TWSE|Taiwan|TAIEX|\.TW\b|\bthe list\b/i;
+  const strip = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+  const webNamed = (d: string): Array<[string, string]> => readdirSync(new URL(`../web/src/${d}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? webNamed(`${d}${e.name}/`) : /\.(ts|tsx)$/.test(e.name) ? [[`web/src/${d}${e.name}`, strip(src(`web/src/${d}${e.name}`))] as [string, string]] : []));
+  const texts: Array<[string, string]> = [["README.md", src("README.md")], ["supabase/README.md", src("supabase/README.md")], ...webNamed("")];
+  const said = texts.flatMap(([f, t]) => { const ft = t.replace(/\s+/g, " "); return [...ft.matchAll(NO_SCREEN)].filter((m) => ofList.test(sentence(ft, m.index))).map((m) => ({ f, at: ft.slice(m.index, m.index + 70), ok: everyones(ft.slice(m.index)) })); });
+  const unq = said.filter((x) => !x.ok);
+  ck(`no sentence of README.md, supabase/README.md or web/src's strings says no screen shows TWSE's list unless it says everyone's (I4br-W1; ${texts.length} files read): ${said.map((x) => `${x.f} "${x.at.slice(0, 40)}…" ${x.ok ? "everyone's" : "UNQUALIFIED"}`).join("; ") || "none"}`,
+    unq.length === 0 && said.length > 0 && texts.length > 100 && texts.every(([, t]) => t.length > 0), { unqualified: unq });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
