@@ -8728,10 +8728,13 @@ for (const s of W.steps) {
 `;
     // the world: Tue 8 Dec 2026, 04:30 UTC
     const TW_AT = "2026-12-08T04:30:00Z", Z = "ZqTWSEXs";
+    // the database as its migrations now make it: since 20261210000001 (IDX-2σa) constituent_stats holds each member's σ,
+    // which the statistics job writes
     const TW_COLS = {
       constituents: ["idx", "symbol", "name", "sector", "weight", "as_of", "sector_local", "gics_sector", "gics_industry", "gics_source", "name_en"],
       constituent_stats: ["idx", "symbol", "name", "sector", "weight", "d", "close", "prev", "pct1d", "pct1w", "pct1m", "pct3m", "pct12m", "dma50", "dma200", "hi52", "lo52", "updated_at", "mcap", "volume", "adv3m", "turnover", "adv_turnover", "quote_at",
-        "pct6m", "pct36m", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "industry", "earnings_at", "earnings_est", "q_price", "q_prev", "q_time", "q_high", "q_low", "prev_vol", "prev2_vol", "prev_qt", "lim_run", "lim_d"],
+        "pct6m", "pct36m", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "industry", "earnings_at", "earnings_est", "q_price", "q_prev", "q_time", "q_high", "q_low", "prev_vol", "prev2_vol", "prev_qt", "lim_run", "lim_d",
+        "sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"],
     };
     // TWSE's dataset in its shape (made-up companies; 1,092 four-digit codes and six of another shape, an empty and a
     // blank 英文簡稱 among them), and the seven other lists' sources, each a little over its parser's floor

@@ -182,11 +182,12 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   const B0 = await databaseBefore();
   W.pg = B0.pg;
   ck(`every earlier file applies on the stand-in in order (${names.filter((f) => f < FILE).length - B0.failed.length} of ${names.filter((f) => f < FILE).length}${B0.failed.length ? "; not: " + B0.failed.join(", ") : ""})`, B0.failed.length === 0, B0.failed);
-  const refused = await W.pg.query(`select ${SIG.join(", ")} from constituent_stats`).then(() => null, (e) => e.message);
-  ck(`before the file a read of the σ columns is refused (${refused})`, typeof refused === "string" && /does not exist/.test(refused));
+  // the log prints fixed words and Postgres's code, never a message (job logs are public)
+  const refused = await W.pg.query(`select ${SIG.join(", ")} from constituent_stats`).then(() => null, (e) => ({ code: e.code, gone: /does not exist/.test(String(e.message)) }));
+  ck(`before the file a read of the σ columns is refused (${refused ? `${refused.code}, no such column: ${refused.gone}` : "answered"})`, !!refused && refused.code === "42703" && refused.gone);
   await W.pg.exec(`insert into constituent_stats (idx, symbol, name, d, close, prev, pct1d, q_price, q_prev, q_time) values ('SP500', 'OLD1', 'Old row', '2026-12-08', 101.5, 100, 1.5, 102, 101.5, '2026-12-09T15:00:00Z'), ('TOPIX', 'OLD2.T', 'Old row', '2026-12-09', 2000, 1990, 0.5, null, null, null)`);
   const rowsBefore = (await W.pg.query("select * from constituent_stats order by idx, symbol")).rows;
-  let twice = true; try { await W.pg.exec(sql); await W.pg.exec(sql); } catch (e) { twice = e.message; }
+  let twice = true; try { await W.pg.exec(sql); await W.pg.exec(sql); } catch (e) { twice = "refused, " + (e.code ?? "no code"); }
   const cols = (await W.pg.query(`select column_name, data_type, is_nullable, column_default from information_schema.columns where table_name = 'constituent_stats' and column_name = any($1) order by column_name`, [SIG])).rows;
   const type = Object.fromEntries(cols.map((c) => [c.column_name, c.data_type]));
   ck(`the file applies, and again without an error (${twice === true ? "both runs" : twice})`, sql !== "" && twice === true, twice);
@@ -308,4 +309,4 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`));
   process.exit(fail ? 1 : 0);
-})().catch((e) => { console.log("✗ the checks stopped: " + String(e && e.stack).slice(0, 800)); process.exit(1); });
+})().catch((e) => { console.log("✗ the checks stopped (" + (e && e.name || "error") + "; MSIG_DEBUG=1 prints the stack here, never on GitHub)"); if (process.env.MSIG_DEBUG === "1") console.error(e && e.stack); fs.rmSync(tmp, { recursive: true, force: true }); process.exit(1); });

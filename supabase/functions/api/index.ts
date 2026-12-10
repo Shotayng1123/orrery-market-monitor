@@ -20,7 +20,7 @@ import { newestStats, oneRowPerName, watchRowFromQuote, watchRowFromTable, watch
 import { EARLY_CLOSES, HOLIDAY_SOURCES, localDate, type Holidays } from "../_shared/sessions.ts";
 import { feedState } from "../_shared/feedhealth.ts";
 import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
-import { LISTED_ALERTS } from "../_shared/sigma.ts";
+import { LISTED_ALERTS, MEMBER_SIGMA_COLS } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
@@ -346,11 +346,14 @@ interface StatRow { symbol: string; name: string; sector: string | null; weight:
 const LIST_TZ: Record<string, string> = { SP500: "America/New_York", NDX: "America/New_York", NK225: "Asia/Tokyo", TOPIX: "Asia/Tokyo", KOSPI200: "Asia/Seoul", HSI: "Asia/Hong_Kong", SSE180: "Asia/Shanghai", TWSE: "Asia/Taipei" };
 async function indexStats(idx: string) {
   const COLS = "symbol,name,sector,industry,weight,d,close,prev,pct1d,pct1w,pct1m,pct3m,pct6m,pct12m,pct36m,dma50,dma200,hi52,lo52,mcap,volume,adv3m,turnover,adv_turnover,quote_at,mf_up,mf_down,mf_net,mf_d,mf_at";
-  // the quote's own price is kept since migration 20261119000001, and the limit chip's columns since 20261124000001; a
-  // database from before either has no such columns, and then the tab reads from what it has as it always did
+  // the quote's own price is kept since migration 20261119000001, the limit chip's columns since 20261124000001, and
+  // each member's σ since 20261210000001 (IDX-2σa: sd63, n63, from63, to63 and the same four with x, under
+  // fn_table_stats' names, sent on every row as new fields that a page of before does not read); a database from before
+  // any of them has no such columns, and then the tab reads from what it has as it always did (sets 1 to 3)
   // `members` (IDX-1a-1): the list's own count and date from `constituents` (_shared/members.ts), read beside the
   // statistics; a new field, which a page of before does not read
-  const [{ rows: booked, set }, members] = await Promise.all([selectCols<StatRow & LimitStat>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), [COLS + ",q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]), membersOf(db, idx)]);
+  const LIM = COLS + ",q_price,q_prev,q_time," + LIMIT_COLS.join(",");
+  const [{ rows: booked, set }, members] = await Promise.all([selectCols<StatRow & LimitStat>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), [LIM + "," + MEMBER_SIGMA_COLS.join(","), LIM, COLS + ",q_price,q_prev,q_time", COLS]), membersOf(db, idx)]);
   if (!booked.length) return { idx, asOf: null, live: null, rows: [], breadth: null, sectors: [], movers: { top: [], bottom: [] }, shorts: null, members };
   const asOf = booked.map((r) => r.d).sort().pop() ?? null;
   // while the market is open: today's prices and today's moves (intraday.ts)
@@ -359,7 +362,7 @@ async function indexStats(idx: string) {
   // the limit chip (L-2): a Tokyo list's row carries `lim` only while the print it shows (its quote, where liveRows put it
   // at its quote, else its booked close) is at its daily limit (_shared/rules/limitrow.ts); the chip's own columns are
   // not sent. A page of before reads no such field.
-  const hol = set === 0 && LIMIT_LISTS.includes(idx) ? await tseHolidays().catch(() => null) : null;
+  const hol = set <= 1 && LIMIT_LISTS.includes(idx) ? await tseHolidays().catch(() => null) : null;   // sets 0 and 1 hold the chip's columns
   const lc: LimitCtx | null = hol ? { members: new Set(booked.map((r) => r.symbol)), holidays: hol, now: new Date() } : null;
   const rows = today.map((r, i) => { const st = lc ? rowLimitState(booked[i], r.symbol, r !== booked[i] ? quotePrint(booked[i]) : closePrint(booked[i]), lc) : null; return withLim(withoutLimitCols(r), st); });
   const n = rows.length;
