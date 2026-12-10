@@ -19,6 +19,7 @@
 const { chromium } = require("playwright");
 const fs = require("fs"), path = require("path");
 const { routes } = require("./harness.cjs");
+const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4; here since OFF-1: below)
 const MOCK = "http://localhost:5179/orrery-market-monitor/", STANDIN = "http://localhost:5181/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 1800)}`); };
 const NOW = "2026-11-21T09:00:00Z", DEC = "2026-12-15T02:00:00Z", MORNING = "2026-11-23T23:10:00Z";
@@ -41,7 +42,13 @@ const CAP = "You have 5 open paper portfolios, the most an account may hold. Del
 
 async function open(b, { size = "C1", clock = NOW, ls = {}, compact = false, vw, vh } = {}) {
   const [w, h, text] = SIZES[size];
+  // Every page here is opened by go(), which waits for no request to be open (networkidle) within 30 s. In pull request
+  // #101's run 48410824028 (test-installed, 9 Dec 2026) that wait ran out at the 18th fresh context (C3, text XL), 69 s
+  // into the try; the only requests of these pages that leave the runner are Google's faces, and one face file held
+  // 31 s there gives that very error, the held file the one request still open (OFF-1, 10 Dec 2026). keepFaces asks
+  // Google once per key in this process instead of once per context (e2e/faces.cjs).
   const ctx = await b.newContext({ viewport: { width: vw || w, height: vh || h }, deviceScaleFactor: 1 });
+  await keepFaces(ctx);
   await ctx.addInitScript(([at, prefs, more]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_prefs", JSON.stringify(prefs)); for (const [k, v] of Object.entries(more)) if (localStorage.getItem(k) == null) localStorage.setItem(k, v); } catch {} }, [clock, { size: text, compact, v: 2 }, ls]);
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
   return { ctx, p, errs };

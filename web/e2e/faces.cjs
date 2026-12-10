@@ -1,7 +1,7 @@
 // The page's faces fetched from Google once per suite's process, not once per fresh context (CI-4, 8 Dec 2026). Not a
 // suite: a helper of limit-chip.cjs (and limit-chip-2 to -5, which run it), limit-chip-6.cjs, index-room.cjs,
-// phone-equities.cjs, key-volume.cjs and limit-chip-7.cjs, which give it every fresh context they make, before the
-// context's first page.
+// phone-equities.cjs, key-volume.cjs, limit-chip-7.cjs and portfolio.cjs (since OFF-1, 10 Dec 2026), which give it
+// every fresh context they make, before the context's first page.
 //
 // Why. The page takes IBM Plex Mono, IBM Plex Sans JP and Cormorant Garamond from Google (web/index.html): a style sheet
 // from fonts.googleapis.com, which the page's scripts wait for, and 4 to 14 face files from fonts.gstatic.com as the

@@ -728,6 +728,22 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   data and the bar are on screen, and judges each check by the page's own record of when each thing happened (its
   bounds, and what they were measured on, are in the suite): there it passed 30 runs of 30, and each of eight faults
   planted in the page's rule failed it.
+  `portfolio` failed its first try in `test-installed` of #101's run 48410824028 (9 Dec 2026) with a `TimeoutError` at
+  `go` (line 50 of `web/e2e/portfolio.cjs` then), called for its 18th fresh context (C3, text XL, `#portfolio/all`):
+  `page.goto` waits there for the network to rest (`networkidle`: no request open for 500 ms) for at most Playwright's
+  30 s. The try ended 69 s after it began (21:47:20 to 21:48:29 by the job's stamps), beside `header-wide`, which
+  draws one page at a time; the second try passed its 86 checks in 145 s. On the engineer's machine on 10 Dec, beside
+  `header-wide`, main's suite passed six runs of six (158 s on four cores, 174 to 181 s on two, both placements), a
+  page loading in at most 2.7 s, that goto starting 42 to 54 s in, its 262 or 263 requests to Google's font hosts
+  answered in 6 to 742 ms; on GitHub's runner those are the only requests that leave it. A face file held 31 s at that
+  context gave the very error at the very line, 72 s into the try, the held file the one request open. That a request
+  to Google was held so on GitHub is an estimate: the job's log cannot show it. Since OFF-1 the suite gives every
+  fresh context to `keepFaces` (`web/e2e/faces.cjs`, as CI-4's suites do), which asks Google for each face once in the
+  process (19 to 21 requests in a run, 241 to 243 answered from what the process holds); the logic checks (section
+  [CI4]) hold that, and fail on main's `portfolio.cjs`. Beside `header-wide` it passed 13 runs of 13 (154 to 158 s on
+  four cores, 167 to 200 s on two, both placements; 167 s and 173 s against main's 174 s and 177 s, one after the
+  other), also with a face held 31 s at that context (154 s: nothing was asked of Google there); held at the first
+  context it fails as before, at its first page, as the first request of each face still goes to Google.
   Needs Playwright's browser once: `npx playwright install chromium`.
 - **Logic checks** (`sim/logic.test.ts`): exchange sessions (the page's and the server's copies give the same
   state for every market, and when a closed market next opens: across each change of clocks, a Friday close, a
