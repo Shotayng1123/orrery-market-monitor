@@ -1106,9 +1106,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   mark on it) its first list's. And since 10 Dec 2026 (IDX-2σa, `member-sigma.test.cjs`) each index member's σ: every
   migration file applied in order and the σ file twice, adding eight columns and changing no row; the statistics job's
   and EQUITIES' route's own code run against it, each member's two windows `sigmaStats` on the closes the job pulled
-  (booked after a close, and at their quotes during a session), at 59, 60 and 61 changes, with too few closes and for
-  a Taipei name dated by its session; on the new database no request to Yahoo or to the database that the job of
-  before did not make; and rule S three ways.
+  (booked after a close, and at their quotes during a session), at 59, 60 and 61 changes, with too few closes, for a
+  Taipei name dated by its session and for a list of 1,201 names written in three parts of 500 rows; on the new
+  database no request to Yahoo or to the database that the job of before did not make, and a write it refuses for any
+  reason but a missing column stops the job as before; and rule S three ways.
   `cd sim/sql && npm ci && npm test`.
 
 The `deploy-web` workflow runs the browser and logic checks before it publishes: a failing check stops the publish.

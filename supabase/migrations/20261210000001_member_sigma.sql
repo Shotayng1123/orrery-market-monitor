@@ -7,7 +7,7 @@
 -- file the job writes every other column. Adds columns only; applies twice.
 alter table constituent_stats add column if not exists sd63    double precision;   -- σ of the daily changes (%) of the 63 sessions ending at d (sample deviation)
 alter table constituent_stats add column if not exists n63     integer;            -- the changes counted in it (fewer than 60: no σ to measure with, sigma.ts usableSd)
-alter table constituent_stats add column if not exists from63  date;               -- the window's first close (none with fewer than 63 changes)
+alter table constituent_stats add column if not exists from63  date;               -- the window's first close (none where the job holds fewer than 64 closes)
 alter table constituent_stats add column if not exists to63    date;               -- its last close: d when the job wrote it
 alter table constituent_stats add column if not exists sd63x   double precision;   -- the same for the 63 sessions ending at the close before d
 alter table constituent_stats add column if not exists n63x    integer;

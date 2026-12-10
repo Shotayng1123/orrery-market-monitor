@@ -11,10 +11,14 @@
 //     changes ending at the newest close; the 63 ending at the close before it), through a day: booked after the close
 //     of 9 Dec, quoted during 10 Dec's session (the route's rows at their quotes), booked after the close of 10 Dec;
 //     at the edge of SIGMA_MIN (59, 60 and 61 changes) and with too few closes; a Taipei member's windows dated by its
-//     Taipei session (istats.ts closeDay); no request more to Yahoo or to the database than the job of before made;
+//     Taipei session (istats.ts closeDay); a list of 1,201 names, which the job writes in three parts of 500 rows, each
+//     row with its σ; no request more to Yahoo or to the database than the job of before made; a write the new database
+//     refuses for another reason than a missing column stops the job as before (istats.ts throws "constituent_stats: …",
+//     which jobs/stats_deno.ts names in fixed words), with no write again without the σ and no word of σ columns;
 //   - rule S (flow/flow.md §2.4): the server of before (main 244276c), statement by statement as its code asks, on the
 //     new database; the new server on the new database; the new server on the database of before, which still writes
-//     every other column and answers in words, never with the database's own message.
+//     every other column, for one write more in all (not one more for each part of 500 rows), and answers in words,
+//     never with the database's own message.
 // From sim/sql:  npm test
 const { PGlite } = require("@electric-sql/pglite");
 const fs = require("fs"), path = require("path"), os = require("os"), url = require("url"), Module = require("node:module");
@@ -32,7 +36,7 @@ globalThis.Date = StandInDate;
 const at = (iso) => { clock = RealDate.parse(iso); };
 
 // ---- the stand-in supabase-js client: the chain becomes PostgREST's SQL on the database in use ----
-const W = { pg: null, sent: [], cols: new Map() };
+const W = { pg: null, sent: [], cols: new Map(), code: null };   // code: Postgres's code of the last statement refused
 const ident = (c) => { const s = String(c).trim(); if (!/^[a-z_][a-z_0-9]*$/.test(s)) throw new Error("stand-in: not a column: " + s); return s; };
 const lit = (v) => (v === null ? "null" : typeof v === "number" || typeof v === "boolean" ? String(v) : "'" + String(v).replace(/'/g, "''") + "'");
 function from(table) {
@@ -77,7 +81,7 @@ async function run(st) {
     const inner = `select ${cols} from ${st.table}${where(st)}${st.order.length ? " order by " + st.order.join(", ") : ""}${st.limit != null ? " limit " + st.limit : ""}${st.offset ? " offset " + st.offset : ""}`;
     const rows = (await W.pg.query(`select coalesce(json_agg(t), '[]'::json) as rows from (${inner}) t`)).rows[0].rows;
     return { data: st.one ? rows[0] ?? null : rows, error: null };
-  } catch (e) { return { data: null, error: { code: e.code, message: String(e.message) } }; }
+  } catch (e) { W.code = e.code ?? null; return { data: null, error: { code: e.code, message: String(e.message) } }; }
 }
 const client = { from, rpc: (fn) => { W.sent.push({ table: "rpc:" + fn, verb: "rpc", cols: "" }); return Promise.resolve({ data: [], error: null }); } };
 
@@ -109,10 +113,14 @@ function seriesOf(seed, len, end, kind, gap = -1) {
 const booked = (x) => x.filter((b) => b.c != null).map((b) => ({ d: b.d, close: b.c }));
 const US = [["AAA", 1, 300, 150], ["E59", 2, 60], ["E60", 3, 61], ["E61", 4, 62], ["TWO", 5, 2], ["ONE", 6, 1]];   // and ZERO, a name Yahoo does not know
 const TW = [["2330.TW", 7, 300], ["2317.TW", 8, 80]], TK = [["7203.T", 9, 300]];
-function setWorld(end, phase) {
+// a list of more than 500 names: the job writes a list in parts of 500 rows (istats.ts upsertStats), as TOPIX's 1,600 and
+// more and TWSE's about 1,092 go on live in 4 and 3 parts. 1,201 stand-in New York names (3 parts) under NDX's name, a list
+// no other check here books, with 2 to 300 closes each and Yahoo's gap in every fiftieth
+const BIG = Array.from({ length: 1201 }, (_, k) => ["B" + String(k + 1).padStart(4, "0"), 100 + k, 2 + ((k * 37) % 299), k % 50 === 7 ? 20 : -1]);
+function setWorld(end, phase, more = []) {
   Y.series = {}; Y.quote = {};
   const put = (list, kind) => { for (const [s, seed, len, gap] of list) Y.series[s] = seriesOf(seed, len, end, kind, gap ?? -1); };
-  put(US, "us"); put(TW, "tw"); put(TK, "tk");
+  put(US, "us"); put(TW, "tw"); put(TK, "tk"); put(more, "us");
   for (const [s, x] of Object.entries(Y.series)) {
     const ks = booked(x), c0 = ks.at(-1)?.close, c1 = ks.at(-2)?.close ?? c0;
     // after a close the quote is that close; during 10 Dec's session it is 1.2% above 9 Dec's close
@@ -245,6 +253,23 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   const kept = US.filter(([, , len]) => len >= 2).every(([s]) => JSON.stringify(sigOf(stored(N.rowsFlow, s))) === JSON.stringify(sigOf(stored(N.rows9, s))));
   ck(`the flow job's quotes during 10 Dec's session (refreshQuotes: ${N.flow.result}) leave every stored σ as the job booked it`, kept && /^SP500: 5 of 5 quoted/.test(N.flow.result));
 
+  // the list of 1,201 booked after 10 Dec's close on a database: its constituents first, then the statistics job; the
+  // job's writes to constituent_stats counted
+  async function bigRun(pg) {
+    W.pg = pg;
+    await pg.query("insert into constituents (idx, symbol, name, name_en, sector, weight, as_of) select 'NDX', s, 'Name ' || s, 'Name ' || s, 'Stand-in', null, '2026-12-01' from json_array_elements_text($1::json) s on conflict do nothing", [JSON.stringify(BIG.map(([s]) => s))]);
+    at("2026-12-10T22:50:00Z"); setWorld("2026-12-10", "closed", BIG);
+    const s = W.sent.length, result = await istats.computeIndexStats("NDX");
+    return { result, ups: W.sent.slice(s).filter((x) => x.table === "constituent_stats" && x.verb === "upsert").length, rows: await rowsOf("NDX") };
+  }
+  const PART = 500, parts = Math.ceil(BIG.length / PART);
+  console.log("\n[a list of more than 500 names on the new database: written in parts of 500 rows, every row with its σ]");
+  const NB = await bigRun(NEW);
+  const offB = BIG.map(([s, seed, len, gap]) => ({ s, got: sigOf(stored(NB.rows, s)), want: wantOf([seed, len], "2026-12-10", "us", gap) })).filter((x) => !same(x.got, x.want));
+  const sdPart = Array.from({ length: parts }, (_, p) => NB.rows.slice(p * PART, (p + 1) * PART).filter((r) => r.sd63 != null).length);
+  ck(`a list of ${BIG.length} names, ${NB.rows.length} rows booked, goes to the database in ${NB.ups} writes (${parts} parts of at most ${PART}), and every row's eight fields are sigmaStats on its closes (${BIG.length - offB.length} of ${BIG.length}; rows with a σ in each part: ${sdPart.join(", ")}); its detail says nothing of σ columns (${!NB.result.includes("σ not stored")})`,
+    NB.rows.length === BIG.length && NB.ups === parts && offB.length === 0 && sdPart.every((n) => n > 0) && !NB.result.includes("σ not stored"), offB.slice(0, 4).map((x) => ({ s: x.s, got: fmt(x.got), want: fmt(x.want) })));
+
   console.log("\n[no new request: what each run asked of Yahoo and of the database]");
   const yahooSrc = fs.readFileSync(path.join(FN, "_shared", "yahoo.ts"), "utf8"), sparkN = Number(/symbols\.length; i \+= (\d+)\) \{\n\s*const batch = symbols\.slice\(i, i \+ \1\);\n\s*const j = \(await getJson\(`\/v8\/finance\/spark/.exec(yahooSrc)?.[1] ?? NaN), quoteN = 100;
   const want = (names, quoted) => Math.ceil(names / sparkN) + Math.ceil(quoted / quoteN);
@@ -272,14 +297,18 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
     !!ac && keysOld.every((k) => k in ac) && SIG.every((k) => k in ac) && Object.keys(rc).join(",") === "idx,asOf,live,quoteAt,mfAt,mfD,breadth,sectors,movers,shorts,rows,members");
 
   console.log("\n[rule S: the new server on the database of before (every file but this one)]");
-  const B1 = await databaseBefore(), O = await day(B1.pg);
+  const B1 = await databaseBefore(), O = await day(B1.pg), OB = await bigRun(B1.pg);
   const tailRe = /, Yahoo 429s \d+$/;
   const detailNew = N.booked10.result, detailOld = O.booked10.result;
   ck(`the statistics job goes through and says in words that no σ was stored, never with the database's own message: "${detailOld}" (on the new database "${detailNew}")`,
     detailOld === detailNew.replace(tailRe, "") + ", σ not stored: the database has no σ columns" + detailNew.match(tailRe)?.[0] && !/could not find|does not exist|schema cache|PGRST/i.test(detailOld) && O.twse.result.includes("σ not stored") && O.topix.result.includes("σ not stored"), { detailOld, detailNew });
   const diff = (a, b) => a.length === b.length && a.every((r, i) => JSON.stringify(strip(r)) === JSON.stringify(strip(b[i])));
-  ck(`it writes every other column as on the new database, row for row (after 9 Dec's booking ${diff(O.rows9, N.rows9)}, the session's quotes ${diff(O.rowsFlow, N.rowsFlow)}, 10 Dec's booking ${diff(O.rows10, N.rows10)}, Taipei's ${diff(O.rowsTw, N.rowsTw)}: ${O.rows10.length} and ${O.rowsTw.length} rows), and asks the database once more for each part of 500 rows (${O.booked10.db.filter((x) => x === "constituent_stats upsert").length} writes for 1)`,
-    diff(O.rows9, N.rows9) && diff(O.rowsFlow, N.rowsFlow) && diff(O.rows10, N.rows10) && diff(O.rowsTw, N.rowsTw) && O.rows10.length === 5 && O.rows10.every((r) => SIG.every((c) => !(c in r))) && O.booked10.db.filter((x) => x === "constituent_stats upsert").length === 2 && O.booked10.yahoo.length === N.booked10.yahoo.length);
+  // istats.ts upsertStats: the σ refused once, the parts after it go without it; so a database from before the file costs
+  // one write more in all, whatever the number of parts
+  const ups1 = (x) => x.db.filter((d) => d === "constituent_stats upsert").length;
+  ck(`it writes every other column as on the new database, row for row (after 9 Dec's booking ${diff(O.rows9, N.rows9)}, the session's quotes ${diff(O.rowsFlow, N.rowsFlow)}, 10 Dec's booking ${diff(O.rows10, N.rows10)}, Taipei's ${diff(O.rowsTw, N.rowsTw)}, the list of ${BIG.length} ${diff(OB.rows, NB.rows)}: ${O.rows10.length}, ${O.rowsTw.length} and ${OB.rows.length} rows), and asks the database for one write more in all, not one more for each part of ${PART} rows (${ups1(O.booked10)} writes for 1 part, against ${ups1(N.booked10)} on the new database; ${OB.ups} for the ${parts} parts of ${BIG.length} rows, against ${NB.ups})`,
+    diff(O.rows9, N.rows9) && diff(O.rowsFlow, N.rowsFlow) && diff(O.rows10, N.rows10) && diff(O.rowsTw, N.rowsTw) && O.rows10.length === 5 && O.rows10.every((r) => SIG.every((c) => !(c in r))) && ups1(O.booked10) === 2 && ups1(N.booked10) === 1 && O.booked10.yahoo.length === N.booked10.yahoo.length
+      && diff(OB.rows, NB.rows) && OB.rows.length === BIG.length && OB.rows.every((r) => SIG.every((c) => !(c in r))) && parts === 3 && NB.ups === parts && OB.ups === parts + 1 && OB.result.includes("σ not stored"));
   const plain = (ans) => JSON.stringify(ans, (k, v) => (SIG.includes(k) ? undefined : v));
   ck(`EQUITIES' route answers as on the new database without the eight fields (during the session ${plain(O.routeOpen.result) === plain(ro)}, after the close ${plain(O.routeClosed.result) === plain(rc)}, TOPIX ${plain(O.routeTopix.result) === plain(N.routeTopix.result)}); no row carries one (${(O.routeClosed.result?.rows ?? []).filter((r) => SIG.some((c) => c in r)).length})`,
     !!O.routeClosed.result?.rows?.length && plain(O.routeOpen.result) === plain(ro) && plain(O.routeClosed.result) === plain(rc) && plain(O.routeTopix.result) === plain(N.routeTopix.result) && (O.routeClosed.result.rows).every((r) => SIG.every((c) => !(c in r))));
@@ -305,6 +334,32 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   const after = await rowsOf("SP500");
   ck(`its write (the job's keys of before, ${OLD_KEYS0.length}, which are the new job's ${newKeys.length} but the eight: ${JSON.stringify(OLD_KEYS) === JSON.stringify(OLD_KEYS0)}) is taken on the new database (${oldWrite.error ? "refused" : "taken"}) and leaves every σ as it was (${after.filter((r, i) => JSON.stringify(sigOf(r)) === JSON.stringify(sigOf(before[i]))).length} of ${after.length} rows), writing what it names (every close doubled: ${after.every((r, i) => r.close === before[i].close * 2)})`,
     !oldWrite.error && newKeys.length === OLD_KEYS.length + 8 && JSON.stringify(OLD_KEYS) === JSON.stringify(OLD_KEYS0) && after.length === before.length && after.every((r, i) => JSON.stringify(sigOf(r)) === JSON.stringify(sigOf(before[i])) && r.close === before[i].close * 2) && before.some((r) => r.sd63 != null));
+
+  console.log("\n[a write the new database refuses for another reason than a missing column: the job fails as before]");
+  // sigma.ts lacksSigmaCols takes only a database's words for a column that is not there (Postgres's "does not exist",
+  // PostgREST's "Could not find the") for the σ's absence. Any other refusal stops the statistics job as before: istats.ts
+  // throws "constituent_stats: …", which jobs/stats_deno.ts logs in job_runs and names in GitHub's public log in fixed
+  // words (jobs/lib/statsrun.ts causeOf); the job does not write the rows again without the σ, nor say that the database
+  // has no σ columns. Two stand-in refusals on the new database, each added here and removed after: a check on the σ's
+  // values (no σ is below 0: it stands for any refusal that falls on the σ), on a list with no row yet, and a trigger
+  // that refuses every row
+  const statsrun = await import(url.pathToFileURL(path.join(ROOT, "jobs", "lib", "statsrun.ts")).href);
+  const refusedRun = async () => {
+    W.pg = NEW; at("2026-12-10T22:50:00Z"); setWorld("2026-12-10", "closed");
+    const s = W.sent.length; let detail = null, err = null; W.code = null;
+    try { detail = await istats.computeIndexStats("SP500"); } catch (e) { err = e; }
+    return { detail, err, code: W.code, ups: W.sent.slice(s).filter((x) => x.table === "constituent_stats" && x.verb === "upsert").length, rows: (await rowsOf("SP500")).length };
+  };
+  const how = (r) => `${r.err ? `it fails, "${statsrun.causeOf(r.err)}"` : `it goes through${r.detail.includes("σ not stored") ? ", saying the database has no σ columns" : ""}`}, after ${r.ups} write${r.ups === 1 ? "" : "s"}; ${r.rows} rows written`;
+  const asBefore = (r) => !!r.err && r.detail === null && statsrun.causeOf(r.err) === "a database write failed" && /^constituent_stats: /.test(r.err.message) && r.ups === 1 && r.rows === 0;
+  await NEW.exec("delete from constituent_stats where idx = 'SP500'; alter table constituent_stats add constraint standin_sigma check (sd63 is null or sd63 < 0) not valid");
+  const ra = await refusedRun();
+  await NEW.exec("alter table constituent_stats drop constraint standin_sigma");
+  ck(`a check the rows' σ break (Postgres's ${ra.code}): ${how(ra)}`, asBefore(ra) && ra.code === "23514");
+  await NEW.exec("delete from constituent_stats where idx = 'SP500'; create function standin_refuse() returns trigger language plpgsql as $f$ begin raise exception 'stand-in refusal' using errcode = 'P0001'; end $f$; create trigger standin_refuse before insert or update on constituent_stats for each row execute function standin_refuse()");
+  const rb = await refusedRun();
+  await NEW.exec("drop trigger standin_refuse on constituent_stats; drop function standin_refuse()");
+  ck(`a trigger that refuses every row (Postgres's ${rb.code}): ${how(rb)}`, asBefore(rb) && rb.code === "P0001");
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`));

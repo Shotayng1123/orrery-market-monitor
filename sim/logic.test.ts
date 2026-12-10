@@ -7376,6 +7376,7 @@ globalThis.fetch = async (input, init) => {
     // outcome is a message too (the minute job writes no head on a failure, tick/index.ts l.66; a list job's failure is
     // a raw message or "‹what›: Yahoo answered 429 (n)" and nothing after it, stats_deno.ts l.57, relay_deno.ts l.61); and "dry: …", which
     // relay_deno.ts never writes to job_runs (l.123, l.136), is a message under any job
+    const SIGMA_NOT_STORED = /^const SIGMA_NOT_STORED = "([^"\n]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/istats.ts", import.meta.url), "utf8"))?.[1] ?? "";
     const J2 = [
       J("relay", ago(1), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW3AB); the server's own answers 1/1 answered`, 1000),
       J("relay", ago(2), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}, alerts 123456, alerts 778899, alerts 667788; table 901234 rows`, 1000),
@@ -7395,6 +7396,9 @@ globalThis.fetch = async (input, init) => {
       J("tick", "2026-11-29T21:02:00.000Z", true, "stood down: prices are coming through GitHub (run 987654321016); this job runs there", 700),
       J("tick", "2026-11-29T21:03:00.000Z", true, "SP500: 987654321012 names, 1 quoted, 1 breadth days, missing: ZQSYMIDX66", 700),
       J("tick", "2026-11-29T21:04:00.000Z", true, "idle: no market open, own answers stopped (0/0 answered): relay asked", 700),
+      // IDX-2σa (10 Dec 2026): the statistics job's clause on a database from before 20261210000001_member_sigma.sql,
+      // read off istats.ts's own constant (its sixth relay line, after those above)
+      J("relay:stats:NDX", ago(6), true, `NDX: 101 names, 101 quoted, 750 breadth days, 1 without data${SIGMA_NOT_STORED}, Yahoo 429s 0`, 1000),
     ];
     const run2 = runLive({ ...world, tables: { ...world.tables, job_runs: J2 } }, "jobs,relay,sundays");
     const said3 = `${run2.out}\n${run2.err}`.split(/\r?\n/), leaks3 = said3.filter((l) => LEAK.test(l)), lines3 = run2.out.split("\n");
@@ -7420,6 +7424,11 @@ globalThis.fetch = async (input, init) => {
     const unsaid2 = SAYS2.filter((l) => !lines3.includes(l));
     ck(`LC-F1b: a head prints only for the job and the outcome that write it; the rows of the first world's daily:* forms, run under those jobs, still print their heads, counts once and "(a symbol)" (exit ${run2.status}, ${run2.seen.filter((l) => l === "socket").length} sockets; ${leaks3.length} lines carry a sentinel; ${SAYS2.length - unsaid2.length} of ${SAYS2.length} lines exactly)`,
       run2.status === 0 && !run2.seen.includes("socket") && leaks3.length === 0 && unsaid2.length === 0, { leaks: leaks3.slice(0, 12).map((l) => l.trim().slice(0, 160)), unsaid: unsaid2, err: run2.err.slice(0, 300) });
+    // IDX-2σa: on a database from before the σ columns the statistics job's detail carries fixed words before its 429
+    // count (istats.ts SIGMA_NOT_STORED); the live check prints them as they stand, not as a message
+    const sigLine = `    2026-11-30 20:54 UTC relay:stats:NDX ok: NDX: 101 names, 101 quoted, 750 breadth days, 1 without data${SIGMA_NOT_STORED}, Yahoo 429s 0`;
+    ck(`IDX-2σa: the statistics job's "${SIGMA_NOT_STORED.slice(2)}" (istats.ts's own words) prints as fixed words, the 429 count after it (${lines3.includes(sigLine) ? "as it stands" : lines3.find((l) => l.includes(" relay:stats:NDX ok: "))?.trim().replace(/^.*? relay:stats:NDX ok: /, "") ?? "no line"})`,
+      SIGMA_NOT_STORED.startsWith(", σ not stored") && lines3.includes(sigLine), lines3.filter((l) => l.includes("relay:stats:NDX")));
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
