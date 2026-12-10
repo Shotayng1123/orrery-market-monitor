@@ -90,6 +90,7 @@ const SUITES = [
   { name: "header", needs: ["mock"] },
   { name: "header-sizes", needs: ["mock"] },
   { name: "header-wide", needs: ["mock"] },
+  { name: "index-room-2", needs: ["mock"] },
   { name: "portfolio", needs: ["mock", "standin"] },
   { name: "phone-portfolio", needs: ["mock"] },
   { name: "layout-guard-portfolio", needs: ["mock"] },
@@ -139,13 +140,22 @@ const SUITES = [
 // stopped at six minutes on both tries, the second again side by side, in both of part 3's jobs (on the engineer's
 // machine on 9 Dec the two side by side took 182 s and 243 s, the cores 99% busy, alone 105 s and 179 s; GitHub's
 // runner fell further behind that machine the more of its cores were busy). Since IDX-4b's fix round its checks are
-// two suites: standin-words in part 1, where no other suite draws more than one page at once, and standin-words-2 in
-// part 3 after limit-chip-7, second to last, where it starts after index-room has ended even when index-room takes both
-// its tries (the runner starts a second try at once, in the same lane). Estimated by main's run 48345681979's times in
-// this runner's order and lanes (README.md, "Tests"): standin-words-2 starts 609 s after index-room ends, or
-// 312 s after it when index-room takes both its six minutes, and the parts take 863 to 898 s of suites (part 1) and 959
-// to 978 s (part 3).
-const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
+// two suites: standin-words in part 1, where no other suite drew more than one page at once then (index-room-2 since
+// OFF-1: below), and standin-words-2 in part 3 after limit-chip-7, second to last, where it starts after index-room has
+// ended even when index-room takes both its tries (the runner starts a second try at once, in the same lane). Estimated
+// by main's run 48345681979's times in this runner's order and lanes (README.md, "Tests"): standin-words-2 starts 609 s
+// after index-room ends, or 312 s after it when index-room takes both its six minutes, and the parts take 863 to 898 s
+// of suites (part 1) and 959 to 978 s (part 3).
+// index-room, which keeps three to four of four cores busy by itself (on the engineer's machine), took 238 to 260 s of
+// its 360 on 10 Dec 2026 (#101's run 48476787918, test-3, and main's publish run 48479847520), where its job's other
+// suites took 1.18 to 1.26 times as long as in main's run 48345681979 (151 and 155 s there). Since OFF-1 its layouts
+// are two suites too, with no check added or left out: index-room in part 3, where it was, and index-room-2 in part 1
+// after header-wide, which starts there long after standin-words has ended. On a runner 1.3 times main's, estimated by
+// each suite's time in #101's jobs scaled to it and the halves' times against the whole's on the engineer's machine
+// (README.md, "Tests"): the halves take at most 138 s and 149 s; index-room-2 starts 680 to 735 s after standin-words
+// ends (407 to 437 s when standin-words takes both its tries) and standin-words-2 791 to 806 s after index-room (507 to
+// 518 s); the parts take 20.4 to 20.8 min of suites (part 1) and 20.3 to 20.4 min (part 3).
+const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
 const PART_TWO = ["header", "instrument-pages", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {
