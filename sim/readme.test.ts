@@ -1437,6 +1437,31 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's
     S.every((s) => srSaid.includes(s)) && srGone.length === 0 && perList && closes && daysOk, { missing: S.filter((s) => !srSaid.includes(s)), srGone });
 }
 
+{
+  // OFF-1 (10 Dec 2026): index-room took 238 to 260 s of a suite's 360 on GitHub's slower runners that day (main's run
+  // 48345681979: 151 and 155 s), and its 41 checks are two suites since, as limit-chip.cjs's and standin-words.cjs's
+  // are: index-room, the file alone (1440x900 and 1366x768), and index-room-2 in part 1 (the rest). What the README says
+  // of the split is held to the file: each of the file's layouts in exactly one half, the halves' counts as the README
+  // gives them, and index-room-2 run by the runner in another part than index-room.
+  const readme = readText(new URL("../README.md", import.meta.url), "utf8"), flat = readme.replace(/\s+/g, " ");
+  const src = (f: string) => { try { return readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const ir = src("index-room.cjs"), ir2 = src("index-room-2.cjs"), run = src("run.cjs");
+  let halves: number[] = [];
+  try {
+    const sizes = /^const SIZES = (.*);$/m.exec(ir)?.[1] ?? "", more = /^const MORE = (\[[\s\S]*?\]\)\]);$/m.exec(ir)?.[1] ?? "", keep = /all\.filter\(\(c\) => (\(PART === 1\) === \([^\n]*\))\)\);$/m.exec(ir)?.[1] ?? "";
+    const layouts = (part: number): number => {
+      const all = new Function(`const SIZES = ${sizes}; const MORE = ${more}; const all = [...SIZES, ...MORE].map((c) => ({ ...c })); all.push({ w: 1440, h: 900, size: "AUTO", compact: false, members: false }); return all;`)() as Array<Record<string, unknown>>;
+      return all.filter(new Function("PART", `return (c) => ${keep};`)(part) as (c: Record<string, unknown>) => boolean).length;
+    };
+    halves = sizes && more && keep ? [layouts(1), layouts(2)] : [];
+  } catch { halves = []; }
+  const PART_ONE = /^const PART_ONE = (\[[^\]]*\]);$/m.exec(run)?.[1] ?? "[]";
+  const wired = ir.includes("const PART = ({ 2: 2 })[process.env.INDEX_ROOM_PART] ?? 1;") && /^process\.env\.INDEX_ROOM_PART = "2";\nrequire\("\.\/index-room\.cjs"\);$/m.test(ir2)
+    && run.includes('{ name: "index-room-2", needs: ["mock"] }') && JSON.parse(PART_ONE).includes("index-room-2") && !JSON.parse(PART_ONE).includes("index-room");
+  ck(`OFF-1: index-room's 41 checks are two suites, index-room-2 run in part 1 and index-room in part 3 (${wired}); the file's layouts split ${halves.join(" and ")}, ${halves.reduce((a, b) => a + b, 0)} in all, as the README gives them`,
+    wired && halves.length === 2 && halves[0] + halves[1] === 41 && flat.includes(`\`index-room\` (${halves[0]}) and \`index-room-2\` (${halves[1]})`), { wired, halves });
+}
+
 console.log("\n[MS] IDX-2σa (10 Dec 2026): what supabase/README.md and README.md say of each index member's σ, held to the migration, sigma.ts, the statistics job, EQUITIES' route and sim/sql/member-sigma.test.cjs");
 {
   const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file

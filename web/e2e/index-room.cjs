@@ -10,11 +10,20 @@
 // left on its line in px (e2e/ixroom.cjs). At 1440x900 AUTO, where the room is plain, both are shown on every page. A
 // server from before IDX-1a-1 (no `members`) draws no count. The phone layout's are e2e/phone-equities.cjs's.
 // Four pages are drawn at once (each its own context), so that the suite stays within the runner's six minutes.
+// Two suites run this file, as limit-chip.cjs's parts do (INDEX_ROOM_PART, since OFF-1, 10 Dec 2026): `index-room`,
+// this file alone, the scrolling and the one-screen layouts at 1440x900 and 1366x768 (20 checks); `index-room-2`
+// (e2e/index-room-2.cjs) those at 1280x720, INTRADAY, DejaVu Sans, the letters 0.5 px wider and the server from before
+// IDX-1a-1 (21). With every layout in one suite it took 238 to 260 s of the runner's 360 on GitHub's slower runners of
+// 10 Dec 2026 (main's run had 151 and 155 s), as it keeps three to four of four cores busy by itself (on the engineer's
+// machine): its time grows with a runner's lack of CPU more than a lighter suite's (README.md, "Tests").
 // Run from web/:  node e2e/run.cjs index-room   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium } = require("playwright");
 const { IDS, DEJAVU, FACE, spaced, state, show, judge, brief } = require("./ixroom.cjs");
 const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
+// INDEX_ROOM_PART: this file run alone checks the layouts at 1440x900 and 1366x768 (the suite index-room); "2"
+// (e2e/index-room-2.cjs) the rest
+const PART = ({ 2: 2 })[process.env.INDEX_ROOM_PART] ?? 1;
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 1500)}`); };
 const SIZES = [[1440, 900], [1366, 768], [1280, 720]].flatMap(([w, h]) => ["AUTO", "S", "M", "L", "XL"].flatMap((size) => [false, true].map((compact) => ({ w, h, size, compact }))));
 const MORE = [{ w: 1440, h: 900, size: "AUTO", compact: false, live: true }, { w: 1440, h: 900, size: "AUTO", compact: true, live: true }, { w: 1280, h: 720, size: "XL", compact: false, live: true }, { w: 1280, h: 720, size: "XL", compact: true, live: true },
@@ -44,6 +53,8 @@ async function one(b, c) {
   console.log("\n[IDX-1a-3 on a computer: the link in panel 01's head and the count on the strip, shown only where they cost no height and cut nothing (the owner's Q1 open); every page, size and layout]");
   const all = [...SIZES, ...MORE].map((c) => ({ ...c, ids: IDS, must: c.w === 1440 && c.size === "AUTO" && !c.live && !c.wide }));
   all.push({ w: 1440, h: 900, size: "AUTO", compact: false, ids: ["spx", "nk225"], members: false, must: true });
+  // this part's layouts: part 1 the plain ones at 1440x900 and 1366x768, part 2 every other
+  all.splice(0, all.length, ...all.filter((c) => (PART === 1) === (c.w !== 1280 && !c.live && !c.wide && c.members !== false)));
   const out = new Array(all.length); let next = 0;
   await Promise.all([0, 1, 2, 3].map(async () => { for (let i = next++; i < all.length; i = next++) out[i] = await one(b, all[i]).catch((e) => ({ rows: [], bad: [String(e && e.message || e).split("\n")[0]], errs: [], term: null })); }));
   all.forEach((c, i) => {
