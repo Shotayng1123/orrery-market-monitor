@@ -717,6 +717,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `test-2-installed`, line for line (their first lines name the job).
   A suite that fails once is tried again; when the second try passes, the lines that failed the first time are
   printed all the same, so a check that fails only now and then can be found from the publish job's log.
+  So it was seen that `offline`'s slow step failed its first try in three of part 2's jobs (`test-2` in #99's run
+  48246610714, `test-2-installed` in #100's run 48345681979 and in #101's run 48476787918, 9 and 10 Dec 2026): its
+  checks read the screen at fixed times counted from when the test had found the page's top bar, and on a busy runner a
+  read fell on the wrong side of what it checked: the bar still there at the last read (twice; the yield curves ask
+  only once the kept rows are drawn, so their held answers, and the bar's going, came just before that read, 41 ms
+  before it on the engineer's machine at rest) or the kept data already there at the first (once). On the engineer's
+  machine on 10 Dec, on two of its four cores beside the two suites that ran beside it in those jobs, the suite failed
+  the first way in 3 of 20 runs (none in 10 on all four cores). Since OFF-1 the step holds every answer until the kept
+  data and the bar are on screen, and judges each check by the page's own record of when each thing happened (its
+  bounds, and what they were measured on, are in the suite): there it passed 30 runs of 30, and each of eight faults
+  planted in the page's rule failed it.
   Needs Playwright's browser once: `npx playwright install chromium`.
 - **Logic checks** (`sim/logic.test.ts`): exchange sessions (the page's and the server's copies give the same
   state for every market, and when a closed market next opens: across each change of clocks, a Friday close, a
