@@ -1,5 +1,5 @@
 // The layout guard (19 Nov 2026; the designer's D-06/D-09 finding that figures were cut, and "for C" item 1: a check
-// before every publish). On all eight screens, at every size the scrolling layout and the phone layout are used at
+// before every publish). On all nine screens, at every size the scrolling layout and the phone layout are used at
 // (the designer's plan review §3.7: C1 1440x900, C2 1280x720, C6 1920x1080, C7 2560x1440, C8 1440x900 at text size
 // S; P1 iPhone SE, P2 iPhone 13), it checks what a reader would call cut or hidden:
 //   - no figure is cut: no figure (its digits and the unit written after them: %, bp, pp, σ, ×, x, tn, bn, m, k) sits
@@ -48,14 +48,16 @@ const ONLY = process.env.GUARD_SCREENS ? process.env.GUARD_SCREENS.split(",").fi
 // GUARD_EXPECT (JSON, screen → selector): a screen's measure counts only where that selector is drawn and no "No such
 // paper portfolio", "loading…", unreadable list or failed tab is on screen (layout-guard-portfolio; PC-9, 22 Nov 2026)
 const EXPECT = process.env.GUARD_EXPECT ? JSON.parse(process.env.GUARD_EXPECT) : null;
-const SCREENS = ONLY ?? ["market", "news", "research", "equities", "rates", "watch", "asset/NVDA", "asset/7203.T"];
+// (and since IDX-4b SHANGHAI COMP's EQUITIES page, a STAND-IN page: live's badge after the phone's as-of words and in
+// a computer's panel heads, and SHORT INTEREST's empty panel with its reason)
+const SCREENS = ONLY ?? ["market", "news", "research", "equities", "equities/sse", "rates", "watch", "asset/NVDA", "asset/7203.T"];
 const SIZES = [
   { code: "C1", label: "1440x900", ctx: { viewport: { width: 1440, height: 900 } }, prefs: { size: "AUTO", compact: false, v: 2 } },
   { code: "C2", label: "1280x720", ctx: { viewport: { width: 1280, height: 720 } }, prefs: { size: "AUTO", compact: false, v: 2 } },
   { code: "C6", label: "1920x1080", ctx: { viewport: { width: 1920, height: 1080 } }, prefs: { size: "AUTO", compact: false, v: 2 } },
   { code: "C7", label: "2560x1440", ctx: { viewport: { width: 2560, height: 1440 } }, prefs: { size: "AUTO", compact: false, v: 2 } },
   { code: "C8", label: "1440x900, text S", ctx: { viewport: { width: 1440, height: 900 } }, prefs: { size: "S", compact: false, v: 2 } },
-  { code: "CL", label: "1440x900, text L", ctx: { viewport: { width: 1440, height: 900 } }, prefs: { size: "L", compact: false, v: 2 }, skip: ["equities"] },
+  { code: "CL", label: "1440x900, text L", ctx: { viewport: { width: 1440, height: 900 } }, prefs: { size: "L", compact: false, v: 2 }, skip: ["equities", "equities/sse"] },
   { code: "P1", label: "iPhone SE", ctx: { ...devices["iPhone SE (3rd gen)"] }, phone: true },
   { code: "P2", label: "iPhone 13", ctx: { ...devices["iPhone 13"] }, phone: true },
   // D-51's other windows, on a stock's page only: its right column is 380 to 430 CSS px there

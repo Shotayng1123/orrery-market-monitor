@@ -178,8 +178,9 @@ site ("A stock alert at a daily limit", below).
   part `marks` (`jobs/lib/marks.ts`; A-37's done-when, line 2): for each list, the stored dates since the migration in
   four shapes (a date with the flag true, with the flag false, with no flag, no date), the rows pulled before it
   apart, then the watchlists' names (every account's together) and up to 100 members a list asked now by the same
-  request (not TWSE's list, which no screen shows yet: its rows are left out of this part, and a watched Taiwan stock
-  is asked now as a name on no list); counts only. A list where no date carries a flag of either kind says so in capitals.
+  request (not TWSE's list, which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to
+  the preview account: its rows are left out of this part, and a watched Taiwan stock is asked now as a name on no
+  list); counts only. A list where no date carries a flag of either kind says so in capitals.
 - **σ alerts** (`alerts.kind` 'sigma', with `sigma` and `note`): the tick scans the table every minute
   (`scanSigmaAlerts`) for every currency, yield, commodity, volatility index, future and coin at 2σ or beyond; one row
   per instrument and session (a currency pair's FX day; a future's CME trade date, so an evening's move from 18:00 New
@@ -854,9 +855,10 @@ Browsers already signed in stay signed in (tokens are signed with `MONITOR_TOKEN
 - **Actions › live-check › Run workflow** (`jobs/live_check.ts`, added 2026-11-19): a read-only report on the live
   database, with no laptop and no sign-in. It prints when each job last ran and what failed, sources that are
   failing, when the market table's own quotes last printed against when they were pulled, each EQUITIES list's
-  booked closes and today's quotes, and TWSE's list, which no screen shows yet (counts, times, and three of its
-  symbols with their prices), the alerts of the last 48 hours, the reasons for big moves and their cost,
-  and the EDINET DB allowance used. Market data and counts only: no email address, no watchlist.
+  booked closes and today's quotes, and TWSE's list (counts, times, and three of its symbols with their prices),
+  which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to the preview account,
+  the alerts of the last 48 hours, the reasons for big moves and their cost, and the EDINET DB allowance used.
+  Market data and counts only: no email address, no watchlist.
   With `only` = `stock` (added 2026-11-20; deploy-server runs it after each deploy, read-only, a failure a warning) it runs the server's own reads for an
   instrument's page and a stock's NEWS (`_shared/pagefeed.ts`) against the live tables, for USDJPY=X, ^TNX, JGB10Y and
   7203.T: whether `instrument` is there, its units, source and as-of, whether the market table has the row, the
@@ -984,7 +986,7 @@ What the Monitor does about it:
 
 - Chart frequencies: `tick` now stores one-minute bars (`bars_intraday`, three-day retention) from per-symbol chart calls (a few in parallel, spark as fallback); `daily?job=hourly` keeps `bars_hourly` (three months fetched, sixty days kept) for the 1W and 1M charts; 3M and longer use daily closes. `api?action=series` returns extra history behind each window so the page can pan; 5Y and 10Y (a stock's page, since 20 Nov 2026) return up to ten years and the σ window's history, without a second window (`historyDays` in `_shared/assets.ts`).
 - Alerts: `alerts` table and `api?action=alerts`. Indices beyond ±3% are recorded by the tick every minute. Single stocks beyond their line at any point of the session (`_shared/moves.ts`; the figure is the session's largest move). The line is ±5% for a large company (1tn yen and above, or 10bn US dollars and above, from the market value the flow job last stored) and ±7% for the rest and for a company whose size is not known (`stockLine`; 7% for all until 19 Nov 2026): every fifth minute the tick reads one-minute bars (spark, one request per 20 names) for Nikkei 225 and S&P 500 members and every stock on a watchlist, while the market is open and until the delayed closing prices are in; the flow job (`daily?job=flow&idx=…`) raises the same alert from the day range of its quotes for the other companies of TOPIX, Nasdaq-100, KOSPI 200, Hang Seng and SSE 180 worth USD 5bn or more. In the minutes after a market closes the official closing price of each covered name is measured as well (`closeMove`): a closing auction prints after the last one-minute bar. One row per symbol, session date and kind, written only when the figure changes. `daily?job=constituents` refreshes the S&P 500 (Wikipedia) and Nikkei 225 (Nikkei CSV) lists into `constituents`.
-- TWSE's listed companies (IDX-4a-2, `20261208000001_idx_twse.sql`): the constituents job (`monitor-constituents`, `40 0 * * *`) reads the list `TWSE` with the others, robots.txt first; `monitor-flow-twse` (`11,31,51 1-5 * * 1-5`, `job=flow&idx=TWSE`) pulls its quotes on weekdays while Taipei trades, and `monitor-sectors-twse` (`10 1 * * *`, `job=sectors&idx=TWSE&limit=400`) names its sectors and English names after the shared `monitor-sectors` (`55 0 * * *`), which leaves its rows out. The installer (`monitor_install_cron`) sets 47 schedules. TWSE's statistics and money flow run on GitHub with TOPIX's (`stats-topix`). No screen shows the list yet (IDX-10).
+- TWSE's listed companies (IDX-4a-2, `20261208000001_idx_twse.sql`): the constituents job (`monitor-constituents`, `40 0 * * *`) reads the list `TWSE` with the others, robots.txt first; `monitor-flow-twse` (`11,31,51 1-5 * * 1-5`, `job=flow&idx=TWSE`) pulls its quotes on weekdays while Taipei trades, and `monitor-sectors-twse` (`10 1 * * *`, `job=sectors&idx=TWSE&limit=400`) names its sectors and English names after the shared `monitor-sectors` (`55 0 * * *`), which leaves its rows out. The installer (`monitor_install_cron`) sets 47 schedules. TWSE's statistics and money flow run on GitHub with TOPIX's (`stats-topix`). No screen shows the list to everyone yet (IDX-10); since IDX-4b TAIEX's EQUITIES page shows it to the preview account.
 - WATCHLIST rows (19 Nov 2026): `api?action=watch_list` reads a market instrument from the market table as MARKETS
   shows it (`_shared/watchrow.ts`). A yield's per-cent fields are null and its changes go out as the change of its
   level (`chg1d` … `chg12m`, and `vs200chg` from the 200-day average, in points; the page prints them in bp); a price

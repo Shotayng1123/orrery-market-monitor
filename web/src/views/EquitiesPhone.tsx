@@ -12,10 +12,10 @@ import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
 import { fmtDate, fmtStamp } from "../lib/time";
-import { DRIVERS, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
+import { DRIVERS, JPX_SHORT_FILES, membersCard, MEMBERS_SOURCE, MKT_CAP, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, SIGMA_WINDOW, TAB, VS_200D } from "../lib/labels";
 import { SourceLine } from "../components/PersonalUse";
 import { InstrumentRow } from "./MarketPhone";
-import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PAST_MEMBERS, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
+import { CCY, HeatMap, JpShortPanel, useIndexPages, membersDate, PERIODS, pos52, shortName, signed, vs, type BreadthRow, type IndexStats, type SectorRow, type StatRow } from "./Equities";
 import { RANGE_52W } from "./Market";
 import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
@@ -58,7 +58,7 @@ function Breadth({ s, hist }: { s: IndexStats; hist: BreadthRow[] }) {
         <thead><tr><th>{PERIOD}</th><th>Above 50D</th><th>Above 200D</th><th>Highs / lows</th></tr></thead>
         <tbody>{rows.map((c) => <tr key={c.label} title={c.then ? `session ${fmtDate(c.then.d)}` : undefined}><td>{c.label}</td><td>{c.then ? pc(c.then.above50, c.then.n) : "–"}</td><td>{c.then ? pc(c.then.above200, c.then.n) : "–"}</td><td>{c.then ? `${c.then.new_hi} / ${c.then.new_lo}` : "–"}</td></tr>)}</tbody>
       </table>
-      <p className="mp-note in" id="br-members">{PAST_MEMBERS(b.n, false)}</p>
+      <p className="mp-note in" id="br-members">{pastMembers(b.n, false, s.idx)}</p>
     </>
   );
 }
@@ -176,7 +176,11 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   // the movers were still the day before's)
   // the sticky head keeps the list's id ("SP500 names") while the owner's Q1 is open (the designer's ruling of 1 Dec
   // 2026: names there make the head one line taller on some pages); every other head, line and tooltip names the list
-  const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{s.idx} names · 1D at {fmtStamp(s.live.asOf)}</> : `${s.idx} names · closes of ${fmtDate(s.asOf)}`) : "";
+  // TWSE's list (TAIEX's page, behind its switch) keeps its id there too, "TWSE", with no "names" after it (C/idx-workorder.md
+  // §3.5, A-10): its name, "TWSE listed companies", drew TAIEX's head one line taller than any page of live's at most
+  // phone widths (the layout check of 9 Dec 2026, I4b4-L1)
+  const listWords = s ? (s.idx === "TWSE" ? s.idx : `${s.idx} names`) : "";
+  const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{listWords} · 1D at {fmtStamp(s.live.asOf)}</> : `${listWords} · closes of ${fmtDate(s.asOf)}`) : "";
   return (
     <Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
       right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
@@ -213,7 +217,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
               <div className="mp-sub">Highest short-volume share</div>
               <table className="mp-t left"><thead><tr><th>Name</th><th>Short vol %</th></tr></thead><tbody>{s.shorts.top.slice(0, 10).map((x) => <tr key={x.symbol} onClick={() => openAsset(x.symbol)}><td>{x.name}</td><td>{(x.ratio * 100).toFixed(0)}%</td></tr>)}</tbody></table>
             </>
-          ) : <Empty title={us ? "No short-volume data" : "No short data for this market"}>{us ? "The FINRA job runs after the US close." : "Public per-name short data is not available for this exchange."}</Empty>}
+          ) : <Empty title={us ? "No short-volume data" : NO_SHORT_TITLE}>{us ? "The FINRA job runs after the US close." : NO_SHORT_TEXT}</Empty>}
         </div>
       </Section>
       <Section title="Movers · 1D" card={false}>

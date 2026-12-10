@@ -50,5 +50,5 @@ export function KeyDataLink({ symbol, name, phone = false }: { symbol: string; n
 export function PricedCount({ idx, rows, members, phone = false }: { idx: string; rows: ReadonlyArray<{ close: number | null }>; members: { n: number } | null | undefined; phone?: boolean }) {
   const ref = useRef<HTMLSpanElement>(null), c = pricedOf(rows, members), text = c ? pricedLine(idx, c.n, c.m) : "";
   useNoHeight(ref, (el) => el.parentElement, (el) => [el.parentElement], text);
-  return c ? <span className="ix-cnt" ref={ref} title={pricedTip(c.m)}>{phone ? ` · ${text}` : text}</span> : null;
+  return c ? <span className="ix-cnt" ref={ref} title={pricedTip(c.m, idx)}>{phone ? ` · ${text}` : text}</span> : null;
 }
