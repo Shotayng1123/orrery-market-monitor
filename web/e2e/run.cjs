@@ -115,6 +115,7 @@ const SUITES = [
   { name: "limit-chip-5", needs: ["mock"] },
   { name: "limit-chip-6", needs: ["mock"] },
   { name: "limit-chip-7", needs: ["mock"] },
+  { name: "standin-words-2", needs: ["mock"] },
   { name: "tab-top", needs: ["mock"] },
   { name: "key-volume", needs: ["mock", "standin"] },
 ];
@@ -127,12 +128,24 @@ const SUITES = [
 // two parts, PART_TWO and part 3, split by each suite's slowest time in those four runs' 16 browser jobs, in this
 // runner's order and lanes (the built site's suites one after another beside two others; the rest two at a time, each
 // lane taking the next suite as its last one ends): an estimated 930 s of suites in part 1, 919 s in part 2 and 866 s
-// in part 3 (README.md, "Tests"). The suites of the built site stay together in part 2 (the build is made once there),
-// and so do letter-placement and header, and portfolio in part 1: the widths each job prints (e2e/widths.cjs).
+// in part 3 then (README.md, "Tests", has the times since). The suites of the built site stay together in part 2 (the
+// build is made once there), and so do letter-placement and header, and portfolio in part 1: the widths each job
+// prints (e2e/widths.cjs).
 // Part 3 is every suite named in neither list, so a suite is never left out: one added to SUITES later runs in part 3
 // until it is placed in a list, and a list that names a suite twice, or a suite SUITES lacks, stops the run.
 // `node e2e/run.cjs --list` prints each part's suites and starts nothing.
-const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "stock-page", "units-labels", "welcome-mail"];
+// Two suites that each draw four pages at once (each its own context) do not start side by side: IDX-4b's
+// standin-words, new in part 3, started there beside index-room, and in pull request #101's run 48410824028 both were
+// stopped at six minutes on both tries, the second again side by side, in both of part 3's jobs (on the engineer's
+// machine on 9 Dec the two side by side took 182 s and 243 s, the cores 99% busy, alone 105 s and 179 s; GitHub's
+// runner fell further behind that machine the more of its cores were busy). Since IDX-4b's fix round its checks are
+// two suites: standin-words in part 1, where no other suite draws more than one page at once, and standin-words-2 in
+// part 3 after limit-chip-7, second to last, where it starts after index-room has ended even when index-room takes both
+// its tries (the runner starts a second try at once, in the same lane). Estimated by main's run 48345681979's times in
+// this runner's order and lanes (README.md, "Tests"): standin-words-2 starts 609 s after index-room ends, or
+// 312 s after it when index-room takes both its six minutes, and the parts take 863 to 898 s of suites (part 1) and 959
+// to 978 s (part 3).
+const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
 const PART_TWO = ["header", "instrument-pages", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {

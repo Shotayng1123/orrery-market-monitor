@@ -24,6 +24,16 @@
 //     its drivers, every panel, the count naming the list, the members line, KEY DATA; and (since I4b-W1) beside TAIEX
 //     "members" only in the designer's two phrases and TWSE's list never "the index", in the words drawn, the forms not
 //     drawn, tooltips and labels, on a computer (FULL and COMPACT) and a phone.
+// Two suites run this file, as limit-chip.cjs's parts do (STANDIN_WORDS_PART): `standin-words`, this file alone, checks
+// STAND-IN on a computer and SHORT INTEREST (46 checks); `standin-words-2` (e2e/standin-words-2.cjs) STAND-IN on a phone,
+// TAIEX's phone head at every width and the switch (65). As one suite in part 3 it started beside e2e/index-room.cjs,
+// each drawing four pages at once, and in pull request #101's run 48410824028 both were stopped at the runner's six
+// minutes on both tries in both of part 3's jobs, the second try again side by side. On the engineer's machine (four
+// cores) the two side by side took 182 s and 243 s, the cores 99% busy while both ran, where alone they took 105 s and
+// 179 s (9 Dec 2026), when GitHub's runner fell further behind that machine the more of its cores were busy (README.md,
+// "Tests"). So the two halves run in parts 1 and 3, the second at part 3's end (e2e/run.cjs), where it starts after
+// index-room has ended even when index-room takes both its tries; neither starts beside another suite that draws four
+// pages at once.
 // Run from web/:  node e2e/run.cjs standin-words   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { MAIN_LABELS, NOTE, HOME, DEJAVU, FACE, spaced, state, show, judge } = require("./ixroom.cjs");
@@ -31,6 +41,9 @@ const { keepFaces } = require("./faces.cjs");   // the page's faces from Google 
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 1800)}`); };
 const PAGES = ["ixic", "kospi", "sse", "taiex"];
+// STANDIN_WORDS_PART: this file run alone checks the computer's STAND-IN and SHORT INTEREST (the suite standin-words);
+// "2" (e2e/standin-words-2.cjs) the phone's STAND-IN, TAIEX's phone head at every width and the switch
+const PART = ({ 2: 2 })[process.env.STANDIN_WORDS_PART] ?? 1;
 const DATE = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
 // the words §0.1 forbids on any screen: a licence, "personal use" on TWSE's line, an eligibility rule, "members" for TWSE's
 const FORBID = /OGDL|Open Government Data|政府資料開放|licen[cs]|eligib|TWSE (constituents|names)|of [\d,]+ TWSE listed companies members|\d+ of \d+ members priced/i;
@@ -182,8 +195,8 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
 
 (async () => { const b = await chromium.launch(); const t0 = Date.now();
   // ---------- a computer: the strip and the panels' badges ----------
-  console.log("\n[a computer: STAND-IN as live says it, the badge in the panels' heads with the page's sentence as its tooltip; no words anywhere and nothing of it on the strip (IDX-4b's words left out by its layout checks of 9 Dec 2026, rule 16)]");
-  {
+  if (PART === 1) console.log("\n[a computer: STAND-IN as live says it, the badge in the panels' heads with the page's sentence as its tooltip; no words anywhere and nothing of it on the strip (IDX-4b's words left out by its layout checks of 9 Dec 2026, rule 16)]");
+  if (PART === 1) {
     const SIZES = [[1440, 900], [1366, 768], [1280, 720]].flatMap(([w, h]) => ["AUTO", "S", "M", "L", "XL"].flatMap((size) => [false, true].map((compact) => ({ w, h, size, compact }))));
     const MORE = [{ w: 1440, h: 900, size: "AUTO", compact: false, live: true }, { w: 1440, h: 900, size: "AUTO", compact: true, live: true }, { w: 1280, h: 720, size: "XL", compact: false, live: true }, { w: 1280, h: 720, size: "XL", compact: true, live: true },
       ...[[1440, 900, "AUTO", false], [1280, 720, "XL", false], [1440, 900, "AUTO", true]].flatMap(([w, h, size, compact]) => [{ w, h, size, compact, wide: "dejavu" }, { w, h, size, compact, wide: "spaced" }])];
@@ -212,8 +225,8 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
   }
 
   // ---------- a phone: the sticky head ----------
-  console.log("\n[a phone: STAND-IN as live says it, the badge after the as-of words under EQUITIES' title with the page's sentence as its tooltip, the head as tall as with live's as-of line, and no words; the classic layout's panels as a computer's]");
-  {
+  if (PART === 2) console.log("\n[a phone: STAND-IN as live says it, the badge after the as-of words under EQUITIES' title with the page's sentence as its tooltip, the head as tall as with live's as-of line, and no words; the classic layout's panels as a computer's]");
+  if (PART === 2) {
     const PH = (w, h) => ({ viewport: { width: w, height: h }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent });
     const cases = [["tab 430", PH(430, 932), "tab"], ["tab 393", PH(393, 852), "tab"], ["tab 390", PH(390, 844), "tab"], ["tab 320", PH(320, 568), "tab"], ["frame 430", PH(430, 932), "frame"], ["frame 393", PH(393, 852), "frame"], ["frame 390", PH(390, 844), "frame"], ["frame 320", PH(320, 568), "frame"], ["classic 390", PH(390, 844), "classic"], ["classic 320", PH(320, 568), "classic"]];
     const runs = [...cases.flatMap(([n, o, l]) => [{ n, o, l, live: false }, { n, o, l, live: true }]), ...cases.filter(([n]) => ["tab 390", "tab 320", "frame 393", "classic 320"].includes(n)).flatMap(([n, o, l]) => [{ n, o, l, wide: "dejavu" }, { n, o, l, wide: "spaced" }])];
@@ -239,8 +252,8 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
   // main's seven in the same layout and state. At each whole px from 320 to 430, in a browser's tab and the Home
   // Screen app's frame, closed and INTRADAY, in the page's faces, in DejaVu Sans and with letters 0.5 px wider, the
   // head as drawn, and TAIEX's own words with a long date, against main's seven as-of lines built in their place
-  console.log("\n[a phone: TAIEX's sticky head no taller than the tallest of main's seven pages' (their as-of lines built in its place), at every width from 320 to 430 px]");
-  { const ts = Date.now();
+  if (PART === 2) console.log("\n[a phone: TAIEX's sticky head no taller than the tallest of main's seven pages' (their as-of lines built in its place), at every width from 320 to 430 px]");
+  if (PART === 2) { const ts = Date.now();
     const PH = { viewport: { width: 430, height: 932 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true, userAgent: devices["iPhone 13"].userAgent };
     const scans = ["tab", "frame"].flatMap((l) => [false, true].flatMap((live) => [null, "dejavu", "spaced"].map((wide) => ({ l, live, wide }))));
     const out = await pool(scans, 4, async (c) => {
@@ -265,6 +278,7 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
   }
 
   // ---------- SHORT INTEREST: the reason where no per-name short data is read (D-R12), the figures where it is ----------
+  if (PART === 1) {
   // "No page loses short data", held both ways (the words re-check's F2 of IDX-4b): the server sends FINRA's short-sale
   // volume for the two US lists, SP500 and NDX (api/index.ts indexStats), and the Tokyo pages read JPX's files
   // (jp_shorts); the local copy's mock answers the same (lib/mock.ts). So S&P 500, NASDAQ COMP and NASDAQ 100 (both on
@@ -310,8 +324,10 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
     return res;
   });
   siOut.forEach((res, i) => (Array.isArray(res) ? res : [[`${SI[i][0]}: SHORT INTEREST's reason and figures`, false, res]]).forEach(([n, ok, d]) => ck(n, ok, d)));
+  }
 
   // ---------- the switch ----------
+  if (PART === 2) {
   // (the six side by side, three at a time, each in its own context, their checks printed in order under their heads:
   // the suite's time stays inside the runner's six minutes a suite with the other suites running beside it)
   const SW = [false, true].flatMap((on) => [["computer 1440x900", { viewport: { width: 1440, height: 900 } }, false], ["computer 1440x900 COMPACT", { viewport: { width: 1440, height: 900 } }, false], ["iPhone 13", { ...devices["iPhone 13"] }, true]].map(([where, opts, phone]) => ({ on, where, opts, phone })));
@@ -392,6 +408,7 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
   for (const on of [false, true]) {
     console.log(`\n[TAIEX's page: ${on ? "the preview account (the local copy's om_idx = \"1\")" : "everyone else (the switch off, as on main: an account outside the preview list, or nobody signed in)"}]`);
     SW.forEach((j, i) => { if (j.on === on) (Array.isArray(swOut[i]) ? swOut[i] : [[`${j.where}: TAIEX's page`, false, swOut[i]]]).forEach(([n, ok, d]) => ck(n, ok, d)); });
+  }
   }
   console.log(`\n  (${Math.round((Date.now() - t0) / 1000)} s)`);
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();
