@@ -634,7 +634,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   line came 720 s after its start; the jobs took 28.1 and 28.4 min of their 30). `standin-words` had passed 70 of its
   111 checks, its computer's and its phone's sections, and was drawing TAIEX's head at every width; `index-room`
   prints its checks only when all its 41 layouts are done, so its 0 says only that it had not ended. They were slowed,
-  not stuck, and GitHub's runner falls further behind the engineer's machine the more of the cores are busy. In main's
+  not stuck; on 9 Dec GitHub's runner fell further behind the engineer's machine the more cores were busy. In main's
   run 48345681979 the 39 suites of parts 1 and 3 that ran clear of a suite drawing four pages at once, there and on
   the engineer's machine on 9 Dec, took 0.98 to 1.03 times their time on that machine (summed by part and placement),
   and `index-room`, which alone keeps on average 3.2 to 3.3 of that machine's four cores busy, 1.22 to 1.29 times (151

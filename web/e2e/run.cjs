@@ -137,8 +137,8 @@ const SUITES = [
 // Two suites that each draw four pages at once (each its own context) do not start side by side: IDX-4b's
 // standin-words, new in part 3, started there beside index-room, and in pull request #101's run 48410824028 both were
 // stopped at six minutes on both tries, the second again side by side, in both of part 3's jobs (on the engineer's
-// machine the two side by side took 182 s and 243 s, the four cores 99% busy, and alone 105 s and 179 s; GitHub's
-// runner falls further behind that machine the more of its cores are busy). Since IDX-4b's fix round its checks are
+// machine on 9 Dec the two side by side took 182 s and 243 s, the cores 99% busy, alone 105 s and 179 s; GitHub's
+// runner fell further behind that machine the more of its cores were busy). Since IDX-4b's fix round its checks are
 // two suites: standin-words in part 1, where no other suite draws more than one page at once, and standin-words-2 in
 // part 3 after limit-chip-7, second to last, where it starts after index-room has ended even when index-room takes both
 // its tries (the runner starts a second try at once, in the same lane). Estimated by main's run 48345681979's times in

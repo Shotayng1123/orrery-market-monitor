@@ -30,7 +30,7 @@
 // each drawing four pages at once, and in pull request #101's run 48410824028 both were stopped at the runner's six
 // minutes on both tries in both of part 3's jobs, the second try again side by side. On the engineer's machine (four
 // cores) the two side by side took 182 s and 243 s, the cores 99% busy while both ran, where alone they took 105 s and
-// 179 s (9 Dec 2026); GitHub's runner falls further behind that machine the more of its cores are busy (README.md,
+// 179 s (9 Dec 2026), when GitHub's runner fell further behind that machine the more of its cores were busy (README.md,
 // "Tests"). So the two halves run in parts 1 and 3, the second at part 3's end (e2e/run.cjs), where it starts after
 // index-room has ended even when index-room takes both its tries; neither starts beside another suite that draws four
 // pages at once.
