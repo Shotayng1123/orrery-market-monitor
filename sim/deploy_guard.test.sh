@@ -18,6 +18,11 @@ ck "no record of any migration at all: stop, never apply everything again" "$(li
 ck "an answer that is not a list of migrations: stop" '{"message":"something else"}' "STOP: could not read the list of migrations*"
 ck "an empty list: stop" '{"migrations":[]}' "STOP: could not read the list of migrations*"
 ck "an answer that is not JSON at all: not OK" 'Target: local stack' "*"
+# the repository's own files (IDX-2σa, 10 Dec 2026): every one applied but the newest, as on live after IDX-4a-2; the
+# newest, 20261210000001_member_sigma.sql, waiting: the deploy goes on and names it alone
+M="$(dirname "$0")/../supabase/migrations"; R=(); newest=$(ls "$M" | grep -E '^[0-9]{14}_[a-z0-9_]+\.sql$' | sort | tail -1 | cut -c1-14)
+for v in $(ls "$M" | grep -E '^[0-9]{14}_[a-z0-9_]+\.sql$' | sort | cut -c1-14); do if [ "$v" = "$newest" ]; then R+=("$(row "$v" "")"); else R+=("$(row "$v" "$v")"); fi; done
+ck "the repository's files, all applied but the newest: go on, and name IDX-2σa's alone, after IDX-4a-2's" "$(list "${R[@]}")" "OK: 1 migration(s) waiting, all newer than 20261208000001: 20261210000001"
 got=$(printf 'not json' | jq -r -f "$G" 2>/dev/null); n=$((n + 1)); case "$got" in OK*) echo "  ✗ text that is not JSON must never read as OK"; fail=$((fail + 1));; *) echo "  ✓ text that is not JSON never reads as OK";; esac
 if [ "$fail" -gt 0 ]; then echo "✗ $fail of $n failed"; exit 1; fi
 echo "✓ all $n passed"

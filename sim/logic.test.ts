@@ -9509,6 +9509,20 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const nothing = (n: string, since: string) => R(n).status === 0 && yahooOf(n) === 0 && writesOf(n).length === 0 && JSON.stringify(R(n).out) === JSON.stringify([`TOPIX: already written since ${since}: nothing to do`]) && R(n).err.length === 0;
     ck(`a later run the same day, with both parts logged ok since 07:40, prints "${R("done").out.join(" / ")}" and asks Yahoo nothing and writes nothing (${yahooOf("done")} requests, ${writesOf("done").length} writes); so does a Saturday's run with Friday's done (${R("saturday").out.join(" / ")})`,
       nothing("done", "2026-12-08T07:40:00.000Z") && nothing("saturday", "2026-12-04T07:40:00.000Z"), { done: R("done").out, saturday: R("saturday").out });
+    // IDX-2σa (10 Dec 2026): the run writes each member's σ, both windows, as sigma.ts works them out on the closes the
+    // world's Yahoo sent (its days to the run's, Monday to Friday less the holidays, each close the world's closeOf)
+    {
+      const DAYMS = 86400e3, endMs = Math.floor(Date.parse(STW.bare.start) / DAYMS) * DAYMS, served: string[] = [];
+      for (let t = endMs - 400 * DAYMS; t <= endMs; t += DAYMS) { const d = new Date(t).toISOString().slice(0, 10), wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5 && !HOL.includes(d)) served.push(d); }
+      const closeSt = (s: string, d: string) => 1000 + (s.charCodeAt(0) % 7) * 100 + ((Date.parse(d) / DAYMS) % 11) * 3;
+      const SIG8 = ["sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"];
+      const sigGot = (R("bare").rows.constituent_stats ?? []).map((r) => {
+        const w = sigmaStats(served.map((d) => ({ d, close: closeSt(String(r.symbol), d) })), "price"), want: Record<string, unknown> = { sd63: w.sd, n63: w.n, from63: w.from, to63: w.to, sd63x: w.sdx, n63x: w.nx, from63x: w.fromx, to63x: w.tox };
+        return { s: String(r.symbol), d: r.d, ok: SIG8.every((k) => typeof want[k] === "number" && /^sd/.test(k) ? Math.abs(Number(r[k]) - Number(want[k])) <= 1e-12 * Math.max(1, Math.abs(Number(want[k]))) : r[k] === want[k]), got: SIG8.map((k) => r[k] ?? null), want: SIG8.map((k) => want[k]) };
+      });
+      ck(`stats_deno's run writes each member's σ (IDX-2σa): ${sigGot.filter((x) => x.ok).length} of ${sigGot.length} rows carry sigma.ts's two windows on the closes the world sent (${sigGot[0] ? `${sigGot[0].s}: σ of ${sigGot[0].got[1]} changes ${sigGot[0].got[2]} to ${sigGot[0].got[3]}, and of ${sigGot[0].got[5]} to ${sigGot[0].got[7]}` : "none"}), the newest ending at the row's close`,
+        sigGot.length === 3 && sigGot.every((x) => x.ok && x.got[3] === x.d && x.got[1] === 63 && x.got[5] === 63), sigGot.filter((x) => !x.ok));
+    }
     const halfFetch = R("half").rec.filter((x) => x.fetch).map((x) => String(x.fetch).split("?")[0]), halfLog = logged("half");
     ck(`statistics logged ok today and money flow failed: the run does the money flow only ("${R("half").out[0]}"; Yahoo asked ${[...new Set(halfFetch)].join(", ")}; logged ${halfLog.map((x) => `${x.job} ${x.ok}`).join(", ")})`,
       R("half").status === 0 && R("half").out[0] === "TOPIX: statistics already written since 2026-12-08T07:40:00.000Z: money flow only" && /^mflow TOPIX: 3 of 3 quoted/.test(R("half").out[1] ?? "") && !halfFetch.some((u) => u.includes("/spark"))
@@ -9592,12 +9606,13 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const lcLists = /\bconst LISTS = \[\.\.\.new Set\(RELAY_CRON\.flatMap\(\(c\) => \(c\.idx \? \[c\.idx\] : \[\]\)\)\)\]/.test(lcText), ACT4 = ["stats-actions:TOPIX", "mflow-actions:TOPIX", "stats-actions:TWSE", "mflow-actions:TWSE"];
     ck(`the live check: its comment names stats_deno.ts's failure line by number (l.${refsLc.join(", l.")}; the line that logs a failure's message is l.${failAt}), as this file's does (l.${refsSelf.join(", l.")}); its part 429s takes RELAY_CRON's lists (${lcLists}: ${LISTS4.join(" ")}) and asks for ${ACT4.filter((j) => asked4.includes(j)).length} of TOPIX's and TWSE's ${ACT4.length} jobs on GitHub`,
       failAt > 0 && refsLc.length === 1 && refsLc[0] === failAt && refsSelf.length > 0 && refsSelf.every((x) => x === failAt) && lcLists && LISTS4.includes("TWSE") && ACT4.every((j) => asked4.includes(j)), { failAt, refsLc, refsSelf, asked4 });
-    // (merged with IDX-4a-2) ST-1 adds no migration: IDX-4a-2's is still the newest, and --if-missing reads job_runs'
-    // columns job, ok and at, which the first migration made
+    // (merged with IDX-4a-2) ST-1 adds no migration: IDX-4a-2's was the newest after it, and --if-missing reads job_runs'
+    // columns job, ok and at, which the first migration made. Since IDX-2σa (10 Dec 2026) the newest is its file, which
+    // adds the members' σ columns to constituent_stats and nothing else (sim/sql/member-sigma.test.cjs)
     const migs = (listDir(new URL("../supabase/migrations/", import.meta.url)) as string[]).filter((x) => x.endsWith(".sql")).sort();
     const initSql = readText(new URL("../supabase/migrations/20261107000001_init.sql", import.meta.url), "utf8") as string;
-    ck(`ST-1 adds no migration: the newest of the ${migs.length} is still IDX-4a-2's (${migs.at(-1)}), and the read of --if-missing asks for job_runs' job, ok and at, made by the first (${/create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)})`,
-      migs.at(-1) === "20261208000001_idx_twse.sql" && /create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)
+    ck(`ST-1 adds no migration: the newest of the ${migs.length} is IDX-2σa's (${migs.at(-1)}), and IDX-4a-2's before it (${migs.at(-2)}); the read of --if-missing asks for job_runs' job, ok and at, made by the first (${/create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)})`,
+      migs.at(-1) === "20261210000001_member_sigma.sql" && migs.at(-2) === "20261208000001_idx_twse.sql" && /create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)
         && /\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", /.test(deno), migs.slice(-2));
   }
 
