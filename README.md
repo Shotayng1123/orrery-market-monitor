@@ -755,10 +755,16 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   only once the kept rows are drawn, so their held answers, and the bar's going, came just before that read, 41 ms
   before it on the engineer's machine at rest) or the kept data already there at the first (once). On the engineer's
   machine on 10 Dec, on two of its four cores beside the two suites that ran beside it in those jobs, the suite failed
-  the first way in 3 of 20 runs (none in 10 on all four cores). Since OFF-1 the step holds every answer until the kept
-  data and the bar are on screen, and judges each check by the page's own record of when each thing happened (its
-  bounds, and what they were measured on, are in the suite): there it passed 30 runs of 30, and each of eight faults
-  planted in the page's rule failed it.
+  the first way in 3 of 20 runs (none in 10 on all four cores). Since OFF-1 the step still holds each answer 4 s, so
+  that every panel, the yield curves too, shows its kept data before its answer comes, and judges each check by the
+  page's own record of when each thing happened, a panel's second and a half counted from when the page set that
+  panel's wait (its bounds, and what they were measured on, are in the suite): there it passed 20 runs of 20, 10 in each
+  placement, and each of fourteen faults planted in the page's rule failed it (eight of them tried in both placements), among them the yield curves never taking
+  a fresh answer once they show kept data, a request given up after 3 s and an answer dropped when it comes more than
+  3 s after its request (OFF-1's fix round, its runs rep-gh, rep-inst and plants). OFF-1's first version let every
+  answer go as soon as the kept data and the bar were on screen, about 1.6 s after the requests, and counted the second
+  and a half from when each request left the page, 0.5 to 4.6 ms after the page had set its wait: those three faults
+  passed it, and its first check failed in 2 of 20 runs (the independent check of 10 Dec).
   `portfolio` failed its first try in `test-installed` of #101's run 48410824028 (9 Dec 2026) with a `TimeoutError` at
   `go` (line 50 of `web/e2e/portfolio.cjs` then), called for its 18th fresh context (C3, text XL, `#portfolio/all`):
   `page.goto` waits there for the network to rest (`networkidle`: no request open for 500 ms) for at most Playwright's

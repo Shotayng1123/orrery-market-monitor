@@ -11,15 +11,18 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one;
-// "slow" holds every answer until the slow step lets them go (letGo), so that what the page shows meanwhile is read on the
-// page's own clock and never raced against a delay counted on this process's (the slow step below)
+// "slow" holds each answer HOLD_MS from when this process sees its request, as before OFF-1, so that every panel, the yield
+// curves too (they ask only once the kept rows are drawn), passes its second and a half and shows kept data before its
+// answer comes; the slow step judges what the page did on the page's own record (below), and at its end lets go of any
+// answer still held (letGo), so that none comes in a later step
+const HOLD_MS = 4000;
 const net = { mode: "ok", calls: 0, table: 0, held: [] };
 const letGo = () => { net.mode = "ok"; for (const go of net.held.splice(0)) go(); };
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action");
   if (net.mode === "down") return r.abort("internetdisconnected");
-  if (net.mode === "slow") await new Promise((go) => net.held.push(go));
+  if (net.mode === "slow") await new Promise((go) => { const t = setTimeout(go, HOLD_MS); net.held.push(() => { clearTimeout(t); go(); }); });
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
   if (a === "login") return ok({ token }); if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") return ok(table()); return r.fallback(); }); };
@@ -30,21 +33,37 @@ const level = async (p) => { const t = await first(p); const m = t && t.match(/5
 const bars = (p) => p.evaluate(() => ({ net: document.querySelector("#netbar")?.textContent ?? null, cls: document.querySelector("#netbar")?.className ?? null, upd: !!document.querySelector("#updbar") }));
 const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep"); r.onsuccess = () => { try { const q = r.result.transaction("api").objectStore("api").getAllKeys(); q.onsuccess = () => res(q.result.map(String)); q.onerror = () => res(null); } catch { res([]); } }; r.onerror = () => res(null); }));
 // The page's own record, on its own clock (performance.now(), from the start of each document), for the slow step: an init
-// script notes every change of the first row's level and of the connection bar as the page makes it, and the browser's
-// resource timing gives when each request to the stand-in API was asked and when its answer was in.
-const TIMELINE = () => { const tl = (window.__omTimeline = []); let last = "";
+// script notes every change of the first row's level and of the connection bar (its words and class) as the page makes
+// it, and every request the page makes to the stand-in API as it makes it: when the page set its wait for that request
+// (`armed`), when it asked (`called`) and when the answer reached it (`answered`; `failed` if none came). src/lib/useApi.ts
+// sets a panel's 1.5-s wait (`arm`, a setTimeout) and then asks (`api`, which calls fetch before it awaits anything), in
+// one run of script: so `armed` is the time of the last setTimeout the page called in the same run of script before that
+// fetch (null where it called none: the page then counts its wait from later, the end of the opening, lib/hold.ts), and
+// a panel's second and a half is counted from it, not from when the request left the page, which comes later.
+const TIMELINE = () => { const tl = (window.__omTimeline = []), asks = (window.__omAsks = []); let last = "";
   const look = () => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"), m = r && r.textContent.replace(/\s+/g, " ").match(/57,0\d\d/), b = document.querySelector("#netbar");
-    const s = { level: m ? Number(m[0].replace(",", "")) : null, bar: b ? b.textContent : null }, k = JSON.stringify(s); if (k !== last) { last = k; tl.push({ t: performance.now(), ...s }); } };
-  new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); };
-const record = (p) => p.evaluate(() => ({ tl: window.__omTimeline ?? [], asked: performance.getEntriesByType("resource").filter((e) => /\/fakeapi\?/.test(e.name)).map((e) => ({ action: new URL(e.name).searchParams.get("action"), at: e.startTime, answered: e.responseEnd })) }));
+    const s = { level: m ? Number(m[0].replace(",", "")) : null, bar: b ? b.textContent : null, cls: b ? b.className : null }, k = JSON.stringify(s); if (k !== last) { last = k; tl.push({ t: performance.now(), ...s }); } };
+  new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
+  // a run of script ends where its microtasks run: `run` counts them, so a timer and a fetch with the same `run` were called in one
+  let run = 0, turning = false, lastSet = null; const turn = () => { if (!turning) { turning = true; queueMicrotask(() => { turning = false; run++; }); } };
+  const st = window.setTimeout; window.setTimeout = function (f, d, ...a) { turn(); lastSet = { t: performance.now(), d: Number(d) || 0, run }; return st(f, d, ...a); };
+  const ft = window.fetch; window.fetch = function (input, init) { turn(); const t = performance.now(), u = String((input && input.url) || input);
+    if (!/\/fakeapi\?/.test(u)) return ft(input, init);
+    const set = lastSet && lastSet.run === run ? lastSet : null; lastSet = null;
+    const a = { action: new URL(u, location.href).searchParams.get("action"), armed: set ? set.t : null, wait: set ? set.d : null, called: t, answered: null, failed: null }; asks.push(a);
+    const r = ft(input, init); r.then(() => { a.answered = performance.now(); }, () => { a.failed = performance.now(); }); return r; }; };
+const record = (p) => p.evaluate(() => ({ tl: window.__omTimeline ?? [], asks: (window.__omAsks ?? []).map((a) => ({ ...a })) }));
 // The slow step's bounds, in ms on the page's clock. KEPT_BY: where the check read until 10 Dec 2026, 800 + 1500 ms after
-// this process had found #topbar (which the page draws before it asks), so no later than that check allowed; on the
-// engineer's machine on 10 Dec, on two of its four cores beside phone-equities and phone-rates-watchlist-stock (what ran
-// beside this suite in the three failing GitHub jobs), the kept level came 1502 to 1530 ms after the table's request and the
-// bar 1502 to 1612 ms after the first request (30 runs, both placements: OFF-1's runs new-gh-c2-b1 and new-inst-c2-b1).
-// ARRIVED_BY: three times the longest wait measured in those runs from an answer to the screen's change (the fresh level 12
-// to 102 ms after the table's answer, the bar gone 0 to 164 ms after the last answer), rounded up to 500; under a second,
-// so a screen that changes a second late fails.
+// this process had found #topbar (which the page draws before it asks), so no later than that check allowed. ARRIVED_BY:
+// three times the longest wait from an answer to the screen's change measured with every answer let go at once (OFF-1's
+// first version: the fresh level 12 to 102 ms after the table's answer, the bar gone 0 to 164 ms after the last answer,
+// 30 runs, its runs new-gh-c2-b1 and new-inst-c2-b1), rounded up to 500; under a second, so a screen that changes a second
+// late fails. On the engineer's machine on 10 Dec, on two of its four cores beside phone-equities and
+// phone-rates-watchlist-stock (what ran beside this suite in the three failing GitHub jobs), with each answer held HOLD_MS,
+// 20 runs, 10 in each placement (OFF-1's fix round, its runs rep-gh and rep-inst): the kept level came 1502 to 1519 ms
+// after the table's panel set its wait, the bar 1504 to 1599 ms after the first panel set its, the fresh level 3 to 30 ms
+// after the table's answer and the bar gone 1 to 14 ms after the last answer before it; each curve's answer came 4006 to
+// 4031 ms after its panel set its wait.
 const KEPT_BY = 2300, ARRIVED_BY = 500;
 // a state of the screen, looked for at every frame; false if it is not there within the time limit
 const shows = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 15000 }).then(() => true, () => false);
@@ -95,29 +114,48 @@ const shows = (p, fn, arg) => p.waitForFunction(fn, arg, { timeout: 15000 }).the
   // first read waited 800 ms from when #topbar was found, so it came after the page's 1.5 s whenever this process found
   // #topbar 0.7 s or more after the page asked (there, under the same load, the record taken just after that read came
   // 0.92 to 1.12 s after the page drew #topbar).
-  // Now every answer is held until the kept data and the bar are on screen, and each check reads the page's own record.
+  // Since OFF-1 no check reads the screen at a time of this process's: each judges the page's own record (TIMELINE above),
+  // taken once the end of the step is on screen, every answer held HOLD_MS as before. (OFF-1's first version let every
+  // answer go as soon as the kept data and the bar were on screen, so the curves had theirs before their own 1.5 s, and
+  // judged the first check from when each request left the page, which comes after the page has set its wait: the
+  // independent check of 10 Dec found both.)
   await p.addInitScript(TIMELINE);
   net.mode = "slow"; await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar");
-  const shown = await shows(p, () => /57,0\d\d/.test(document.querySelector(".mp-row")?.textContent ?? "") && /^Slow connection\./.test(document.querySelector("#netbar")?.textContent ?? ""));
-  const l4 = await level(p), b4 = await bars(p);
-  letGo(); const went = await shows(p, (l4) => !document.querySelector("#netbar") && Number(document.querySelector(".mp-row")?.textContent.replace(/\s+/g, " ").match(/57,0\d\d/)?.[0].replace(",", "") ?? 0) > l4, l4);
+  // the end of the step: the yield curves have asked and had their answers, the first row shows a level newer than the
+  // kept one, and there is no bar; looked for at every frame
+  const went = await shows(p, (l3) => { const curves = (window.__omAsks ?? []).filter((a) => a.action === "curve"), m = document.querySelector(".mp-row")?.textContent.replace(/\s+/g, " ").match(/57,0\d\d/);
+    return curves.length > 0 && curves.every((a) => a.answered != null) && !!m && Number(m[0].replace(",", "")) > l3 && !document.querySelector("#netbar"); }, l3);
   const l5 = await level(p), b5 = await bars(p);
-  { const { tl, asked } = await record(p), at = (f) => tl.find(f)?.t ?? null, ms = (t) => (t == null ? null : Math.round(t));
-    const firstAsk = Math.min(...asked.map((a) => a.at)), tables = asked.filter((a) => a.action === "table").sort((x, y) => x.at - y.at), table = tables[0] ?? null;
-    const bar = at((e) => e.bar != null), drawn = at((e) => e.level != null), fresh = at((e) => l4 != null && e.level != null && e.level > l4), gone = bar == null ? null : at((e) => e.t > bar && e.bar == null);
-    const tableIn = Math.max(...tables.filter((a) => fresh != null && a.answered <= fresh).map((a) => a.answered)), lastIn = Math.max(...asked.filter((a) => gone != null && a.answered <= gone).map((a) => a.answered));
-    // the four spans the checks judge (null where an event is missing): kept level after the table's request, bar after the
-    // first request, fresh level after the table's answer, the bar's going after the last answer before it
+  { const { tl, asks } = await record(p), ms = (t) => (t == null ? null : Math.round(t)), ref = (a) => a.armed ?? a.called;
+    const most = (xs, f) => (xs.length ? f(...xs) : null), at = (f) => tl.find(f)?.t ?? null;
+    const tables = asks.filter((a) => a.action === "table"), table = tables[0] ?? null, firstRef = most(asks.map(ref), Math.min);
+    // the first level drawn (the kept one) and the first bar, the fresh level after it, and the bar's last going (null if
+    // it is there at the end of the record)
+    const k = tl.find((e) => e.level != null) ?? null, drawn = k?.t ?? null, kept = k?.level ?? null, b0 = tl.find((e) => e.bar != null) ?? null, bar = b0?.t ?? null;
+    const fresh = at((e) => kept != null && e.level != null && e.level > kept);
+    let gone = null; for (let i = 1; i < tl.length; i++) if (tl[i - 1].bar != null && tl[i].bar == null) gone = tl[i].t; if (tl.length && tl[tl.length - 1].bar != null) gone = null;
+    const inBy = (t) => (t == null ? [] : asks.filter((a) => a.answered != null && a.answered <= t)), firstIn = most(asks.filter((a) => a.answered != null).map((a) => a.answered), Math.min);
+    const tableIn = most(inBy(fresh).filter((a) => a.action === "table").map((a) => a.answered), Math.max), lastIn = most(inBy(gone).map((a) => a.answered), Math.max);
+    // the yield curves asked before the bar went, and the answers in by then that came sooner than twice the page's 1.5 s
+    // after their panel set its wait (none should: each is held HOLD_MS, so each panel shows its kept data first)
+    const curves = asks.filter((a) => a.action === "curve" && (gone == null || a.called < gone)), soon = inBy(gone).filter((a) => a.answered - ref(a) < 2 * 1500);
+    // the four spans the checks judge (null where an event is missing): the kept level after the table's panel set its wait,
+    // the bar after the first panel set its wait, the fresh level after the table's answer, the bar's going after the last
+    // answer before it
     const span = (a, b) => (a == null || b == null || !Number.isFinite(a) || !Number.isFinite(b) ? null : Math.round(a - b));
-    const s = { kept: span(drawn, table?.at), bar: span(bar, firstAsk), fresh: span(fresh, tableIn), gone: span(gone, lastIn) };
-    const when = { asked: ms(firstAsk), table: ms(table?.at), bar: ms(bar), drawn: ms(drawn), tableIn: ms(tableIn), fresh: ms(fresh), lastIn: ms(lastIn), gone: ms(gone), spans: s };
-    // nothing before a second and a half: no kept level before the table's request is 1.5 s old, no bar before the first request is
+    const s = { kept: span(drawn, table && ref(table)), bar: span(bar, firstRef), fresh: span(fresh, tableIn), gone: span(gone, lastIn) };
+    const when = { first: ms(firstRef), table: table && { armed: ms(table.armed), wait: table.wait, called: ms(table.called) }, bar: ms(bar), drawn: ms(drawn), firstIn: ms(firstIn), tableIn: ms(tableIn), fresh: ms(fresh),
+      curves: curves.map((a) => [ms(ref(a)), ms(a.answered)]), lastIn: ms(lastIn), gone: ms(gone), soon: soon.map((a) => a.action), spans: s };
+    // nothing before a second and a half: no kept level before the table's panel has waited 1.5 s, no bar before the first panel has
     ck("for the first second and a half the screen waits for a fresh answer", s.kept != null && s.kept >= 1500 && s.bar != null && s.bar >= 1500, when);
-    // then the kept data and the bar, while every answer is held, and both by KEPT_BY on the page's clock
-    ck("then it shows the last data and says the connection is slow", shown && l4 === l3 && !!b4.net && /^Slow connection\. Data from /.test(b4.net) && b4.cls === "slow" && s.kept != null && s.kept <= KEPT_BY && s.bar != null && s.bar <= KEPT_BY, { l3, l4, b4, ...when });
-    // once the answers are let go: the fresh table within ARRIVED_BY of its answer, and the bar gone within ARRIVED_BY of the last answer before it went
-    ck("the fresh answer replaces it when it arrives, and the bar goes", went && l5 != null && l5 > l4 && b5.net === null && s.fresh != null && s.fresh <= ARRIVED_BY && s.gone != null && s.gone <= ARRIVED_BY, { l4, l5, b5, ...when });
+    // then the kept data and the slow bar, before any answer came, and both by KEPT_BY on the page's clock
+    ck("then it shows the last data and says the connection is slow", kept === l3 && !!b0 && /^Slow connection\. Data from /.test(b0.bar) && b0.cls === "slow" && firstIn != null && drawn < firstIn && bar < firstIn && s.kept != null && s.kept <= KEPT_BY && s.bar != null && s.bar <= KEPT_BY, { l3, kept, b0, ...when });
+    // the late answers, the yield curves' too, replace the kept data: the fresh table within ARRIVED_BY of its answer, the
+    // bar gone within ARRIVED_BY of the last answer before it went and not before the curves' answers, and not back
+    ck("the fresh answer replaces it when it arrives, and the bar goes", went && l5 != null && l5 > kept && b5.net === null && s.fresh != null && s.fresh <= ARRIVED_BY && s.gone != null && s.gone <= ARRIVED_BY
+      && curves.length > 0 && curves.every((a) => a.answered != null && a.answered <= gone) && soon.length === 0, { kept, l5, b5, ...when });
     console.log(`  · the slow step on the page's clock, ms from the document's start: ${JSON.stringify(when)}`); }
+  letGo();
 
   console.log("\n[a new version is not held back by the kept page]");
   { const original = fs.readFileSync(INDEX, "utf8");
