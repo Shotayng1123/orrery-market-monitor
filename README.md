@@ -656,16 +656,16 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   engineer's machine on 10 Dec in three runs, both placements (284 to 289 s and 245 to 249 s on three cores), so, by
   the 1.66 to 1.76 times that #101's run took against the old pair run again here that day (`index-room` and the whole
   `standin-words`, 217 s and 287 s), an estimated 355 to 387 s and 314 to 350 s on runners like #101's. By main's
-  run's times in the runner's order and lanes, `standin-words-2` starts an estimated 609 s after `index-room` ends, or
-  312 s after when `index-room` takes both its six minutes. Run as GitHub runs it (`--part=3`) on the engineer's
+  run's times in the runner's order and lanes, before OFF-1 split `index-room` (below), `standin-words-2` started an
+  estimated 609 s after `index-room` ended, or 312 s after when `index-room` took both its six minutes. Run as GitHub runs it (`--part=3`) on the engineer's
   machine on 10 Dec, three times in each placement with no second try allowed, part 3 passed every suite on its first
   try in 1,104 to 1,156 s as installed and 1,094 to 1,156 s with GitHub's letter placement (`index-room` 159 to 188 s,
   `standin-words-2` 124 to 135 s, starting 687 to 730 s after `index-room` had ended by the CPU sampler's 2-s
   samples); part 1 took 862 s and 849 s late on 9 Dec (`standin-words` 86 s and 81 s), every suite on its first try.
   By `index-room`'s 1.22 to 1.29, from their times here on 9 Dec (81 to 86 s and 105 to 108 s), `standin-words` takes
   an estimated 99 to 111 s on GitHub and `standin-words-2` 128 to 139 s (108 to 126 s and 140 to 158 s on runners as
-  slow as #101's: under half of a suite's six minutes, as is `index-room`'s 151 to 155 s), and parts 1 and 3 an
-  estimated 14.4 to 15.0 and 16.0 to 16.3 min of suites by main's times (16.4 to 16.9 and 18.5 to 18.7 min by #101's;
+  slow as #101's: under half of a suite's six minutes, as is `index-room`'s 151 to 155 s), and, before OFF-1, parts 1
+  and 3 an estimated 14.4 to 15.0 and 16.0 to 16.3 min of suites by main's times (16.4 to 16.9 and 18.5 to 18.7 min by #101's;
   part 3 at most 23.2 min if `index-room` takes both its six minutes), each job up to two minutes more (25 to 104 s in
   #101's run).
   On 10 Dec 2026 `index-room` took 260 s of a suite's 360 in `test-3` of #101's run 48476787918, and 251 s and 238 s
@@ -685,8 +685,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `index-room-2` 102 to 113 s in three each, between them: on a runner 1.3 times main's, where the whole took 260 s,
   an estimated at most 138 s and 149 s (260 s times each half's longest time over the whole's shortest). A fifth run
   of the whole failed one layout, its page not loaded within `page.goto`'s 30 s, while for 48 s the machine's four
-  cores were 1.09 busy on average, the suite, the browsers and the dev server alike (3.96 before, 3.94 after, by the
-  CPU sampler's 1-s samples); in three other runs whose pages were timed a page loaded in at most 7.7 s, and what
+  cores were 1.09 busy on average, the suite, the browsers and the dev server alike (3.96 in the 48 s before, 3.94 in the
+  30 s after the second in which they climbed back, by the CPU sampler's 1-s samples of the engineer's run irfull-nb-1); in three other runs whose pages were timed a page loaded in at most 7.7 s, and what
   slowed the machine so is not shown. By each suite's time in #101's jobs of its part scaled to a runner 1.3 times
   main's, with those estimates for the halves, in the runner's order and lanes, the parts take an estimated 20.4 to
   20.8 min of suites (part 1), 19.5 to 20.4 (part 2, by its whole run) and 20.3 to 20.4 (part 3), each job up to 1.5

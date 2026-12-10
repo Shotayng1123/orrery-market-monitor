@@ -143,9 +143,9 @@ const SUITES = [
 // two suites: standin-words in part 1, where no other suite drew more than one page at once then (index-room-2 since
 // OFF-1: below), and standin-words-2 in part 3 after limit-chip-7, second to last, where it starts after index-room has
 // ended even when index-room takes both its tries (the runner starts a second try at once, in the same lane). Estimated
-// by main's run 48345681979's times in this runner's order and lanes (README.md, "Tests"): standin-words-2 starts 609 s
-// after index-room ends, or 312 s after it when index-room takes both its six minutes, and the parts take 863 to 898 s
-// of suites (part 1) and 959 to 978 s (part 3).
+// then, before OFF-1 split index-room, by main's run 48345681979's times in this runner's order and lanes (README.md,
+// "Tests"): standin-words-2 started 609 s after index-room ended, or 312 s after it when index-room took both its six
+// minutes, and the parts took 863 to 898 s of suites (part 1) and 959 to 978 s (part 3); since OFF-1, below.
 // index-room, which keeps three to four of four cores busy by itself (on the engineer's machine), took 238 to 260 s of
 // its 360 on 10 Dec 2026 (#101's run 48476787918, test-3, and main's publish run 48479847520), where its job's other
 // suites took 1.18 to 1.26 times as long as in main's run 48345681979 (151 and 155 s there). Since OFF-1 its layouts
