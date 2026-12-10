@@ -9142,16 +9142,18 @@ for (const s of W.steps) {
       OWNS.every((k) => { const x = st[k]; return !!x && x.early === "went on,went on" && x.opened === "went on,pending,pending" && x.afterOther === "went on,pending,pending" && x.after === "went on,went on,went on"
         && x.bodies === "-,-" && x.next === "went on" && x.left === 4 && j(x.stats) === j({ fetched: 3, waited: 3, answered: 0, kept: 0, dropped: 2, alone: 3, fulfilErrors: 0 }); }), out.stray ?? out);
     // the suites that open fresh contexts at once or one after another in a loop (the four of CI-4, and key-volume.cjs and
-    // limit-chip-7.cjs, which main added since: the merge of the work branch under CI-4): each fresh context is given to
-    // keepFaces right after it is made, before its first page; none opens a page on the browser itself (a context
-    // keepFaces is not given)
-    const SUITES = ["limit-chip.cjs", "limit-chip-6.cjs", "index-room.cjs", "phone-equities.cjs", "key-volume.cjs", "limit-chip-7.cjs"];
+    // limit-chip-7.cjs, which main added since: the merge of the work branch under CI-4, and portfolio.cjs since OFF-1:
+    // in pull request #101's run 48410824028, test-installed, its go() timed out at 30 s on page.goto(…, networkidle) at
+    // its 18th fresh context, the first try's pace before it as its second's; a face file held 31 s there gives the very
+    // error, with that file the one request open at the timeout): each fresh context is given to keepFaces right after
+    // it is made, before its first page; none opens a page on the browser itself (a context keepFaces is not given)
+    const SUITES = ["limit-chip.cjs", "limit-chip-6.cjs", "index-room.cjs", "phone-equities.cjs", "key-volume.cjs", "limit-chip-7.cjs", "portfolio.cjs"];
     const seen = SUITES.map((f) => {
       let s = ""; try { s = readText(new URL(`../web/e2e/${f}`, import.meta.url), "utf8"); } catch { /* the check says so */ }
       const made = (s.match(/\b(?:b|browser)\.newContext\(/g) ?? []).length, given = (s.match(/\bctx = await (?:b|browser)\.newContext\([^;\n]*\);\s*await keepFaces\(ctx\);/g) ?? []).length;
       return { f, made, given, req: /^const \{ keepFaces \} = require\("\.\/faces\.cjs"\);/m.test(s), pages: (s.match(/\b(?:b|browser)\.newPage\(/g) ?? []).length };
     });
-    ck(`web/e2e/limit-chip.cjs (limit-chip-2 to -5 run it), limit-chip-6.cjs, index-room.cjs, phone-equities.cjs, key-volume.cjs and limit-chip-7.cjs require ./faces.cjs and give every fresh context they make to keepFaces right after it is made (${seen.map((x) => `${x.f} ${x.given} of ${x.made}`).join(", ")}); none opens a page on the browser itself`,
+    ck(`web/e2e/limit-chip.cjs (limit-chip-2 to -5 run it), limit-chip-6.cjs, index-room.cjs, phone-equities.cjs, key-volume.cjs, limit-chip-7.cjs and portfolio.cjs require ./faces.cjs and give every fresh context they make to keepFaces right after it is made (${seen.map((x) => `${x.f} ${x.given} of ${x.made}`).join(", ")}); none opens a page on the browser itself`,
       seen.every((x) => x.req && x.made >= 1 && x.given === x.made && x.pages === 0), seen);
   }
 

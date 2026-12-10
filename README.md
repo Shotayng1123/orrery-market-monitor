@@ -177,7 +177,7 @@ correction of the accepted cut that a check requires, with the owner told what c
 
 Three sets, none of which needs the real API, the live database or a sign-in:
 
-- **Browser checks** (`web/e2e`, 5,315 checks in 72 suites on 9 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide, and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words, and IDX-1c's 4 more in `phone-rates-watchlist-stock` and 2 in `stock-page` for a Nasdaq 100 member's and a non-member's stock page as live draws them, with no credit of Nasdaq's list on their lines, and 2 in `results-dates` for the results calendar's row tooltip with its lists' credit, and L-5's new suite `limit-chip-6` (137 as installed), the chip on a stock alert in the list of alerts and the alert line as the live site's, 43 of its checks for the list's chip only where it adds no line to its row (L5c-P1: a long name at the limit and letters forced wide), and IDX-1a-3's new suite `index-room` (41) and 25 more in `phone-equities`, 38 in `instrument-pages` and 6 in `local-copy` for every EQUITIES page's link to its index's own instrument page and its count of the list's members priced, each shown only where it costs no height, and NASDAQ 100's page behind its switch, and A7's new suite `key-volume` (67), KEY DATA's average daily volume (60d) by the order ticket's rule, and 12 more in it from A7's check, for a name under 20 sessions after a close and Volume today's per cent on a phone, and L-6's new suite `limit-chip-7` (43 as installed), the chip and PM A's amber line on the paper book's order ticket, and 49 more in it from L-6's fix, 48 for that line at the ticket's foot, with the size field, SEND and the note where they stand without it, and 1 for it after SEND, and IDX-4b's new suite `standin-words` (111; split in two by its fix round, `standin-words` and `standin-words-2`, with no check added), STAND-IN as live's badge on both layouts and in no words, its tooltip the index's note, with a phone's head as tall as main's and TAIEX's no taller than the tallest of main's at every width from 320 to 430 px, SHORT INTEREST's reason where no per-name short data is read and its figures where they are, and TAIEX's page behind its switch, and 9 more in `layout-guard` for SHANGHAI COMP's page and 1 in `local-copy` for TWSE's credit with no licence word in the site as published): every tab on a desktop and in the phone layout, the
+- **Browser checks** (`web/e2e`, 5,315 checks in 73 suites on 10 Dec 2026, counted from slice 9's run of 53 suites (3,290), slice 8's `letter-placement` (6), P-2.1's `pf-ticket` (24), the Home Screen frame's `phone-frame` (111), slice 11's new suite `tour` (101) and 7 more in `offline`, the night review's fixes of 23 Nov (8 more in `pf-ticket`, 9 in `pf-preview` and 3 in `tour`), slice W-1's 21 more in `units-labels` and 4 in `phone-rates-watchlist-stock`, P-2.2's `pf-orders` (58), 4 more in `phone-frame` for sheets open together, and the Home Screen frame for every account's 19 more in `phone-frame`, 14 in `tour` and 16 in `local-copy`, and 2 more in `phone-frame` for a chart under the frame's foot, and 9 more in `tour` for a tap on the dimmed page above Help's box, and 22 more in `phone-frame`, 14 for Back and Forward in the frame and 8 for a 320-px phone's heads, and P-2.3a's `pf-sessions` (60) and 3 more in it from its checks' fixes, and 7 more in `phone-frame` for the order ticket with its START sentence in the frame, and slice L-3's new suite `limit-chip` (178; split in two by L3-T, `limit-chip` and `limit-chip-2`, with no check added), and P-2.4a's new suite `pf-volume` (31) and 7 more in it from its checks' fixes, and L-3b's 128 more for KEY DATA's Daily limits line, 48 in `limit-chip` and 80 in its third part, `limit-chip-3`, and 42 more in `limit-chip` from its check, for the session its limits are of, and 17 more in it for a name that traded outside its limits and every reason's words read for another session, and P-2.5's 6 more in `pf-volume` for a slow source, 14 in `pf-ticket` and 1 in `phone-frame` for the ceiling on an order's size, and 6 more in `pf-ticket` and 1 in `phone-frame` for its words, and 23 more in `phone-frame` and 2 in `pf-ticket` for the block and Send in one view, and NAV-TOP's new suite `tab-top` (248), and L-3c's new suite `limit-chip-4` (109 as installed; 111 with GitHub's letter placement, where the chip also shows at 1,280 x 720 with text L), WATCHLIST's chip, for which `limit-chip-2`'s 36 checks of WATCHLIST without it went, and L-4's new suite `limit-chip-5` (148 as installed), EQUITIES' chip, and 21 more in it from L-4's fix, for a long name at the limit and the phone SCREENER's Limit pick, and 9 more in it from L-4's fix 3, for that pick only where it adds no line to the picks, also with its letters forced wide, and IDX-1a-2's 8 more in `source-lines` and 7 in `units-labels` for each list's members line, names for ids and the heads that keep live's words, and IDX-1c's 4 more in `phone-rates-watchlist-stock` and 2 in `stock-page` for a Nasdaq 100 member's and a non-member's stock page as live draws them, with no credit of Nasdaq's list on their lines, and 2 in `results-dates` for the results calendar's row tooltip with its lists' credit, and L-5's new suite `limit-chip-6` (137 as installed), the chip on a stock alert in the list of alerts and the alert line as the live site's, 43 of its checks for the list's chip only where it adds no line to its row (L5c-P1: a long name at the limit and letters forced wide), and IDX-1a-3's new suite `index-room` (41; split in two by OFF-1, `index-room` (20) and `index-room-2` (21), with no check added) and 25 more in `phone-equities`, 38 in `instrument-pages` and 6 in `local-copy` for every EQUITIES page's link to its index's own instrument page and its count of the list's members priced, each shown only where it costs no height, and NASDAQ 100's page behind its switch, and A7's new suite `key-volume` (67), KEY DATA's average daily volume (60d) by the order ticket's rule, and 12 more in it from A7's check, for a name under 20 sessions after a close and Volume today's per cent on a phone, and L-6's new suite `limit-chip-7` (43 as installed), the chip and PM A's amber line on the paper book's order ticket, and 49 more in it from L-6's fix, 48 for that line at the ticket's foot, with the size field, SEND and the note where they stand without it, and 1 for it after SEND, and IDX-4b's new suite `standin-words` (111; split in two by its fix round, `standin-words` and `standin-words-2`, with no check added), STAND-IN as live's badge on both layouts and in no words, its tooltip the index's note, with a phone's head as tall as main's and TAIEX's no taller than the tallest of main's at every width from 320 to 430 px, SHORT INTEREST's reason where no per-name short data is read and its figures where they are, and TAIEX's page behind its switch, and 9 more in `layout-guard` for SHANGHAI COMP's page and 1 in `local-copy` for TWSE's credit with no licence word in the site as published): every tab on a desktop and in the phone layout, the
   local stand-in feed (every tab filled, with the hard cases of length and state, and none of it in the built site),
   units and labels (a yield's changes in bp on the watchlist, the same figures as MARKETS; every row's as-of, and at
   three set clocks an index member at today's print while its market trades, by the time its own page gives, and at its
@@ -238,7 +238,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   which KEY DATA · EVENTS · NEWS on its EQUITIES page opens and Back leaves, never sent on to EQUITIES, and NASDAQ 100's
   EQUITIES page behind its switch, for an account outside the preview list and for the preview account, also on the
   built site in `local-copy`), the two parts IDX-1a-3 adds to every EQUITIES page, that link and the count of the list's
-  members priced, each shown only where it makes no head, strip or line taller and cuts no word (`index-room`: the seven
+  members priced, each shown only where it makes no head, strip or line taller and cuts no word (`index-room` and `index-room-2`: the seven
   pages at 1440x900, 1366x768 and 1280x720, text AUTO, S, M, L and XL, the scrolling and the one-screen layout, closed
   and INTRADAY, in DejaVu Sans and with every letter 0.5 px wider; `phone-equities`: at 430, 393 or 390 and 320 px in a
   browser's tab, the Home Screen frame and the classic layout, the link's tap area 44 px), where a page opens (`page-top`: a page opened from MARKETS,
@@ -576,8 +576,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   and with the alert line at its longest, every tab name whole and the box and its words as everyone's (L2-2).
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
-  28 minutes on the engineer's machine (the whole run for the 72 suites and 5,315 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c, L-4, IDX-1a-2, IDX-1c, L-5, IDX-1a-3, A7, L-6, IDX-4b and its fix round's split of `standin-words` together is not timed in one run: GitHub runs every suite in both placements
+  28 minutes on the engineer's machine (the whole run for the 73 suites and 5,315 checks of P-2.1, the Home Screen
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c, L-4, IDX-1a-2, IDX-1c, L-5, IDX-1a-3, A7, L-6, IDX-4b and its fix round's split of `standin-words` and OFF-1's split of `index-room` together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -649,25 +649,56 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   every such run here), nor a third suite (part 3 has two lanes; a stopped try's browser was gone within 2 s here),
   nor a wait that timed out (no ✗ or error in `standin-words`' second try) shows any part in it. So since IDX-4b's fix
   round the file's checks are two suites, as `limit-chip`'s are, with no check added or left out: `standin-words`
-  (STAND-IN on a computer and SHORT INTEREST, 46 checks) in part 1, where no other suite draws more than one page at
-  once, and `standin-words-2` (STAND-IN on a phone, TAIEX's phone head at every width and the switch, 65) in part 3
+  (STAND-IN on a computer and SHORT INTEREST, 46 checks) in part 1, where no other suite drew more than one page at
+  once then (since OFF-1 `index-room-2` does, starting long after `standin-words` has ended: below), and `standin-words-2` (STAND-IN on a phone, TAIEX's phone head at every width and the switch, 65) in part 3
   after `limit-chip-7`, second to last, where it starts after `index-room` has ended even when `index-room` takes both
   its tries. Forced side by side, `index-room` and `standin-words-2` took 214 to 220 s and 189 to 199 s on the
   engineer's machine on 10 Dec in three runs, both placements (284 to 289 s and 245 to 249 s on three cores), so, by
   the 1.66 to 1.76 times that #101's run took against the old pair run again here that day (`index-room` and the whole
   `standin-words`, 217 s and 287 s), an estimated 355 to 387 s and 314 to 350 s on runners like #101's. By main's
-  run's times in the runner's order and lanes, `standin-words-2` starts an estimated 609 s after `index-room` ends, or
-  312 s after when `index-room` takes both its six minutes. Run as GitHub runs it (`--part=3`) on the engineer's
+  run's times in the runner's order and lanes, before OFF-1 split `index-room` (below), `standin-words-2` started an
+  estimated 609 s after `index-room` ended, or 312 s after when `index-room` took both its six minutes. Run as GitHub runs it (`--part=3`) on the engineer's
   machine on 10 Dec, three times in each placement with no second try allowed, part 3 passed every suite on its first
   try in 1,104 to 1,156 s as installed and 1,094 to 1,156 s with GitHub's letter placement (`index-room` 159 to 188 s,
   `standin-words-2` 124 to 135 s, starting 687 to 730 s after `index-room` had ended by the CPU sampler's 2-s
   samples); part 1 took 862 s and 849 s late on 9 Dec (`standin-words` 86 s and 81 s), every suite on its first try.
   By `index-room`'s 1.22 to 1.29, from their times here on 9 Dec (81 to 86 s and 105 to 108 s), `standin-words` takes
   an estimated 99 to 111 s on GitHub and `standin-words-2` 128 to 139 s (108 to 126 s and 140 to 158 s on runners as
-  slow as #101's: under half of a suite's six minutes, as is `index-room`'s 151 to 155 s), and parts 1 and 3 an
-  estimated 14.4 to 15.0 and 16.0 to 16.3 min of suites by main's times (16.4 to 16.9 and 18.5 to 18.7 min by #101's;
+  slow as #101's: under half of a suite's six minutes, as is `index-room`'s 151 to 155 s), and, before OFF-1, parts 1
+  and 3 an estimated 14.4 to 15.0 and 16.0 to 16.3 min of suites by main's times (16.4 to 16.9 and 18.5 to 18.7 min by #101's;
   part 3 at most 23.2 min if `index-room` takes both its six minutes), each job up to two minutes more (25 to 104 s in
   #101's run).
+  On 10 Dec 2026 `index-room` took 260 s of a suite's 360 in `test-3` of #101's run 48476787918, and 251 s and 238 s
+  in main's publish run 48479847520 (`test-3`, `test-3-installed`), against 155 s and 151 s in main's run 48345681979;
+  those jobs' other suites took 1.26, 1.19 and 1.18 times as long as there (summed), `index-room` 1.68, 1.62 and 1.58
+  times (in #101's `test-3-installed` 1.01 and 1.11 times: 167 s). It keeps a runner's cores busy by itself: on the
+  engineer's machine on 10 Dec, alone, it took 152 s on four cores (3.76 of them busy on average), 194 s on three and
+  284 s on two, its pages' CPU time the same each time (475 to 487 s), where `sigma-moves` took 70, 70 and 73 s and
+  `stock-news-links` 52, 53 and 55 s, about one core busy: a suite that keeps every core busy takes as long as its
+  work needs of the cores it gets, a light one waits on its pages and hardly feels a slower runner. Drawing two of its
+  pages at once instead of four made it no shorter (233 s on four cores, 291 s on two). So since OFF-1 the file's 41
+  layouts are two suites, as `limit-chip`'s are, with no check added or left out: `index-room` (the 20 at 1440x900 and
+  1366x768) in part 3, where it was, and `index-room-2` (the 21 at 1280x720, INTRADAY, in DejaVu Sans, with every
+  letter 0.5 px wider and on a server from before IDX-1a-1) in part 1 after `header-wide`. Beside part 3's lane
+  (`stock-news-links`, `stock-moves-periods`, `sigma-moves` and `morning` one after another, as installed) on the
+  engineer's machine on 10 Dec, the whole file took 197 to 233 s in four runs, `index-room` 102 to 105 s and
+  `index-room-2` 102 to 113 s in three each, between them: on a runner 1.3 times main's, where the whole took 260 s,
+  an estimated at most 138 s and 149 s (260 s times each half's longest time over the whole's shortest). A fifth run
+  of the whole failed one layout, its page not loaded within `page.goto`'s 30 s, while for 48 s the machine's four
+  cores were 1.09 busy on average, the suite, the browsers and the dev server alike (3.96 in the 48 s before, 3.94 in the
+  30 s after the second in which they climbed back, by the CPU sampler's 1-s samples of the engineer's run irfull-nb-1); in three other runs whose pages were timed a page loaded in at most 7.7 s, and what
+  slowed the machine so is not shown. By each suite's time in #101's jobs of its part scaled to a runner 1.3 times
+  main's, with those estimates for the halves, in the runner's order and lanes, the parts take an estimated 20.4 to
+  20.8 min of suites (part 1), 19.5 to 20.4 (part 2, by its whole run) and 20.3 to 20.4 (part 3), each job up to 1.5
+  min more (#101's run); with `standin-words` or `index-room` taking both its six minutes, part 1 24.9 to 25.4 and
+  part 3 25.1. `index-room-2` starts an estimated 680 to 735 s after `standin-words` has ended (407 to 437 s when
+  `standin-words` takes both its tries), and `standin-words-2` 791 to 806 s after `index-room` (507 to 518 s), so two
+  suites that draw four pages at once still never start side by side. Run as GitHub runs them (`--part=3`, `--part=1`)
+  on the engineer's machine on 10 Dec, once in each placement, the two parts passed every suite on its first try: part
+  3 in 1,091 s as installed and 1,054 s with GitHub's letter placement (`index-room` 82 s and 79 s, `standin-words-2`
+  starting 756 s and 732 s after it had ended, each start its line's time less its seconds), part 1 in 1,046 s and
+  1,099 s (`index-room-2` 92 s and 98 s, starting 595 s and 650 s after `standin-words` had ended), no page of the
+  1,679 each placement opened taking more than 7.7 s to load.
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number
@@ -717,6 +748,24 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `test-2-installed`, line for line (their first lines name the job).
   A suite that fails once is tried again; when the second try passes, the lines that failed the first time are
   printed all the same, so a check that fails only now and then can be found from the publish job's log.
+  `portfolio` failed its first try in `test-installed` of #101's run 48410824028 (9 Dec 2026) with a `TimeoutError` at
+  `go` (line 50 of `web/e2e/portfolio.cjs` then), called for its 18th fresh context (C3, text XL, `#portfolio/all`):
+  `page.goto` waits there for the network to rest (`networkidle`: no request open for 500 ms) for at most Playwright's
+  30 s. The try ended 69 s after it began (21:47:20 to 21:48:29 by the job's stamps), beside `header-wide`, which
+  draws one page at a time; the second try passed its 86 checks in 145 s. On the engineer's machine on 10 Dec, beside
+  `header-wide`, main's suite passed six runs of six (158 s on four cores, 174 to 181 s on two, both placements), a
+  page loading in at most 2.7 s, that goto starting 42 to 54 s in, its 262 or 263 requests to Google's font hosts
+  answered in 6 to 742 ms; on GitHub's runner those are the only requests that leave it. A face file held 31 s at that
+  context gave the very error at the very line, 72 s into the try, the held file the one request open. That a request
+  to Google was held so on GitHub is an estimate: the job's log cannot show it. Since OFF-1 the suite gives every
+  fresh context to `keepFaces` (`web/e2e/faces.cjs`, as CI-4's suites do), which asks Google for each face once in the
+  process (19 to 21 requests in a run, 241 to 243 answered from what the process holds); the logic checks (section
+  [CI4]) hold that, and fail on main's `portfolio.cjs`. Beside `header-wide` it passed 13 runs of 13 (154 to 158 s on
+  four cores, 167 to 200 s on two, both placements; 167 s and 173 s against main's 174 s and 177 s, one after the
+  other), also with a face held 31 s at that context (154 s: nothing was asked of Google there); held at the first
+  context it fails as before, at its first page, as the first request of each face still goes to Google. Beside
+  `index-room-2`, which since OFF-1 can run beside it in part 1, it passed 7 runs of 7 (175 to 191 s on three cores
+  and four, both placements).
   Needs Playwright's browser once: `npx playwright install chromium`.
 - **Logic checks** (`sim/logic.test.ts`): exchange sessions (the page's and the server's copies give the same
   state for every market, and when a closed market next opens: across each change of clocks, a Friday close, a
