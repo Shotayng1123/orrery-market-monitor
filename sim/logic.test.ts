@@ -7271,6 +7271,8 @@ globalThis.fetch = async (input, init) => {
   const url = new URL(String(input instanceof Request ? input.url : input)), method = (init && init.method) || (input instanceof Request ? input.method : "GET");
   if (url.hostname !== "stand-in.invalid") { note("denied " + url.origin); throw new TypeError(W.denied); }
   note(method + " " + url.pathname);
+  // each request with its query, in a file of its own (LC-IDX2: the request list of the part "equities")
+  if (process.env.STAND_IN_ASKED) appendFileSync(process.env.STAND_IN_ASKED, method + " " + url.pathname + url.search + "\n");
   const rpc = /^\/rest\/v1\/rpc\/(\w+)$/.exec(url.pathname);
   if (rpc) { const a = W.rpc[rpc[1]]; return a && a.error ? reply(a.error, 400) : reply(a ? a.data : null, 200); }
   const table = url.pathname.replace(/^\/rest\/v1\//, "");
@@ -7298,15 +7300,17 @@ globalThis.fetch = async (input, init) => {
 };
 `;
     const liveFile = fileURLToPath(new URL("../jobs/live_check.ts", import.meta.url)), jobsDirL = dirname(liveFile);
-    type Run = { status: number | null; out: string; err: string; seen: string[] };
+    // asked: each request with its query (LC-IDX2)
+    type Run = { status: number | null; out: string; err: string; seen: string[]; asked: string[] };
     const runLive = (w: typeof world, only: string): Run => {
       const tmpL = mkdtempSync(joinPath(tmpdir(), "orrery-live-check-"));
       try {
-        const pre = joinPath(tmpL, "pre.cjs"), worldFile = joinPath(tmpL, "world.json"), seenFile = joinPath(tmpL, "seen");
-        writeFileSync(pre, PRE); writeFileSync(worldFile, JSON.stringify(w)); writeFileSync(seenFile, "");
-        const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", STAND_IN_WORLD: worldFile, STAND_IN_SEEN: seenFile, LIVE_CHECK_ONLY: only };
+        const pre = joinPath(tmpL, "pre.cjs"), worldFile = joinPath(tmpL, "world.json"), seenFile = joinPath(tmpL, "seen"), askedFile = joinPath(tmpL, "asked");
+        writeFileSync(pre, PRE); writeFileSync(worldFile, JSON.stringify(w)); writeFileSync(seenFile, ""); writeFileSync(askedFile, "");
+        const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", STAND_IN_WORLD: worldFile, STAND_IN_SEEN: seenFile, STAND_IN_ASKED: askedFile, LIVE_CHECK_ONLY: only };
         const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", liveFile], { cwd: jobsDirL, env, encoding: "utf8", timeout: 120e3 });
-        return { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+        const lines = (f: string) => (readFileSync(f, "utf8") as string).split("\n").filter((l) => l !== "");
+        return { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: lines(seenFile), asked: lines(askedFile) };
       } finally { rmSync(tmpL, { recursive: true, force: true }); }
     };
     const run = runLive(world, "jobs,relay,sources,market,source,equities,alerts,reasons,edinet,stock,marks,counts,pf,sundays,429s,token");
@@ -7487,6 +7491,78 @@ globalThis.fetch = async (input, init) => {
     const outNone = runNone.out.split("\n"), hNone = outNone.findIndex((l) => l.startsWith("== EQUITIES")), partNone = outNone.slice(hNone + 1).filter((l) => l.trim() !== "");
     ck(`LC-σ: with no rows at all the part says "no rows" and no σ count after it (its lines: ${partNone.map((l) => `"${l.trim()}"`).join(", ") || "none"}); exit ${runNone.status}`,
       runNone.status === 0 && hNone >= 0 && partNone.length === 1 && partNone[0] === "  no rows" && runNone.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { part: partNone.slice(0, 4), err: runNone.err.length });
+    // LC-IDX2 (11 Dec 2026): two gates of the index pages, read off the part "equities"'s own first read (no request of
+    // its own: four more columns in its select). (1) C1, Alphabet counted twice? Nasdaq's list gives each line its
+    // market cap, and the constituents job stores each line's share of the list's sum (constituents.weight, copied to
+    // constituent_stats.weight), which Contrib. and "5 largest by cap share" use; the cap itself is not stored, and the
+    // one cap that is, constituent_stats.mcap, is Yahoo's. So the part prints both for five symbols fixed in the code
+    // (GOOG, GOOGL, MSFT, AAPL, NVDA), "–" where a row has none, the sum over the list's rows that carry one and the
+    // share GOOG and GOOGL take of it together. (2) Gate T2: each list's rows with no sector, which FLOW BY SECTOR groups
+    // as "Other" (api/index.ts, r.sector ?? "Other"), and their share of the list's turnover, the figure FLOW sums. The
+    // list's id as the σ lines name it; no sector, no other member's symbol and no value but those numbers is printed
+    const ix = (idx: string, symbol: string, mcap: unknown, weight: unknown, sector: unknown, turnover: unknown) => ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), mcap, weight, sector, turnover });
+    const IX_SAME = [
+      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 3.8124e12, 6.12, "Communication Services", 4e9),
+      ix("NDX", "GOOGL", 3.8124e12, 6.12, "Communication Services", 5e9), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", 6e9),
+      ix("NDX", "NVDA", 4.5e12, 7.22, null, 8e9), ix("NDX", "ZQSYMNDX1", 2.0e12, 4.0, "ZqSECTORXs Jane Planted", 1e9), ix("NDX", "ZQSYMNDX2", "ZqCAPXs", "ZqWXs", null, "ZqTURNXs"),
+      ix("TWSE", "2330.TW", 9.0e12, null, "Information Technology", 3.0e10), ix("TWSE", "2317.TW", 2.0e12, null, null, 1.0e10), ix("TWSE", "2308.TW", null, null, null, null),
+      ix("TWSE", "ZQSYMTW1", 1.0e12, null, "ZqSECTOR2Xs", 1.0e10), ix("lowercase-list", "ZQSYMLC1", null, null, null, null),
+    ];
+    // GOOG's and GOOGL's caps and shares apart, MSFT's none, NVDA not in the list; and GOOGL not in the list
+    const IX_DIFF = [
+      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9),
+      ix("NDX", "MSFT", null, null, "Information Technology", 6e9), ix("NDX", "ZQSYMNDX1", 2.0e12, 4.0, "ZqSECTORXs Jane Planted", 1e9), ix("NDX", "ZQSYMNDX2", "ZqCAPXs", "ZqWXs", null, "ZqTURNXs"),
+    ];
+    const IX_ONE = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", null), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", null)];
+    const runIx = (rows: object[], only = "equities", over: object = {}) => runLive({ ...world, tables: { ...world.tables, constituent_stats: rows }, ...over } as typeof world, only);
+    const ixSame = runIx(IX_SAME), ixDiff = runIx(IX_DIFF), ixOne = runIx(IX_ONE);
+    const CAPS = "  NDX caps (US$ bn, as stored: Yahoo's, mcap): ", SHARES = "  NDX shares of the caps in Nasdaq's list (%, as stored: weight, which Contrib. uses): ", SECT = ` rows with no sector (FLOW's "Other"), `;
+    const NEW_SAME = [
+      `${CAPS}GOOG 3812.4, GOOGL 3812.4, MSFT 3600.1, AAPL 3900.2, NVDA 4500.0; the list's sum 21625.1 (6 of its 7 rows carry one); GOOG and GOOGL together 35.26% of the sum`,
+      `${SHARES}GOOG 6.12, GOOGL 6.12, MSFT 5.78, AAPL 6.26, NVDA 7.22; the list's sum 35.50 (6 of its 7 rows carry one); GOOG and GOOGL together 34.48% of the sum`,
+      `  NDX sectors: 2 of 7${SECT}25.81% of the list's turnover`, `  TWSE sectors: 2 of 4${SECT}20.00% of the list's turnover`, `  (a list) sectors: 1 of 1${SECT}– of the list's turnover`,
+    ];
+    const NEW_DIFF = [
+      `${CAPS}GOOG 1900.0, GOOGL 2000.0, MSFT –, AAPL 3900.2, NVDA –; the list's sum 9800.2 (4 of its 6 rows carry one); GOOG and GOOGL together 39.80% of the sum`,
+      `${SHARES}GOOG 3.05, GOOGL 3.21, MSFT –, AAPL 6.26, NVDA –; the list's sum 16.52 (4 of its 6 rows carry one); GOOG and GOOGL together 37.89% of the sum`,
+      `  NDX sectors: 1 of 6${SECT}0.00% of the list's turnover`,
+    ];
+    const NEW_ONE = [
+      `${CAPS}GOOG 1900.0, GOOGL –, MSFT 3600.1, AAPL –, NVDA –; the list's sum 5500.1 (2 of its 2 rows carry one); GOOG and GOOGL together – of the sum`,
+      `${SHARES}GOOG 3.05, GOOGL –, MSFT 5.78, AAPL –, NVDA –; the list's sum 8.83 (2 of its 2 rows carry one); GOOG and GOOGL together – of the sum`,
+      `  NDX sectors: 0 of 2${SECT}– of the list's turnover`,
+    ];
+    // what the part printed before from IX_SAME (the base, 253b6ff, run on this world): its list lines, then its σ lines
+    const ixPart = (r: Run): string[] => { const ls = r.out.split("\n"), h = ls.findIndex((l) => l.startsWith("== EQUITIES")), e = ls.findIndex((l, i) => i > h && l.startsWith("== ")); return h < 0 ? [] : ls.slice(h + 1, e < 0 ? undefined : e).filter((l) => l !== ""); };
+    const BEFORE_SAME = [
+      "  NDX: 7 names, closes of 2026-11-27; quotes last pulled 30 min ago (the oldest pull 30 min ago); 0 with a quote, prints from – to –; 0 printed in the last 30 min; 0 from a later day than the close",
+      "  TWSE: 4 names, closes of 2026-11-27; quotes last pulled 30 min ago (the oldest pull 30 min ago); 0 with a quote, prints from – to –; 0 printed in the last 30 min; 0 from a later day than the close",
+      "  lowercase-list: 1 names, closes of 2026-11-27; quotes last pulled 30 min ago (the oldest pull 30 min ago); 0 with a quote, prints from – to –; 0 printed in the last 30 min; 0 from a later day than the close",
+      "  NDX σ: 0 of 7 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
+      "  TWSE σ: 0 of 4 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
+      "  (a list) σ: 0 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
+    ];
+    const pSame = ixPart(ixSame), isNew = (l: string) => l.startsWith(CAPS) || l.startsWith(SHARES) || / sectors: \d+ of \d+ rows with no sector /.test(l);
+    ck(`LC-IDX2 (C1): the part "equities" prints, for five symbols fixed in the code, NDX's caps as stored (Yahoo's, mcap, US$ bn) and its shares of the caps in Nasdaq's list as stored (weight, which Contrib. uses), each list's sum over the rows that carry one and GOOG's and GOOGL's share of it together: GOOG and GOOGL alike ("${(pSame.find((l) => l.startsWith(CAPS)) ?? "no line").slice(CAPS.length, CAPS.length + 60)}…"), apart, a member missing (NVDA) or without a cap (MSFT) a dash, and GOOGL missing a dash for the two together (${[[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].filter(([p, n]) => n.slice(0, 2).every((l) => p.includes(l))).length} of 3 worlds as expected); exit ${[ixSame, ixDiff, ixOne].map((r) => r.status).join(", ")}`,
+      [ixSame, ixDiff, ixOne].every((r) => r.status === 0) && [[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].every(([p, n]) => n.slice(0, 2).every((l) => p.includes(l)) && p.filter((l) => l.startsWith(CAPS) || l.startsWith(SHARES)).length === 2)
+        && /\bconst IDX2_FIVE = \["GOOG", "GOOGL", "MSFT", "AAPL", "NVDA"\] as const;/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8")), { same: pSame.filter(isNew), diff: ixPart(ixDiff).filter(isNew), one: ixPart(ixOne).filter(isNew), err: ixSame.err.slice(0, 300) });
+    ck(`LC-IDX2 (T2): for each list, its rows with no sector (FLOW BY SECTOR's "Other") and their share of the list's turnover, the list named as its σ line names it ("${(pSame.find((l) => / sectors: /.test(l) && l.startsWith("  TWSE")) ?? "no line").trim()}"; "(a list)" for an id not of the ids' form; a dash where the list has no turnover)`,
+      [[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].every(([p, n]) => JSON.stringify(p.filter((l) => / sectors: /.test(l))) === JSON.stringify(n.slice(2))) && !pSame.some((l) => /lowercase-list sectors/.test(l)), { same: pSame.filter((l) => / sectors: /.test(l)), diff: ixPart(ixDiff).filter((l) => / sectors: /.test(l)) });
+    ck(`LC-IDX2: a healthy run prints what it printed before, byte for byte, plus these ${NEW_SAME.length} lines after the lists' lines and before the σ lines (${pSame.length} lines; without the new ones the same as before: ${JSON.stringify(pSame.filter((l) => !isNew(l))) === JSON.stringify(BEFORE_SAME)})`,
+      JSON.stringify(pSame) === JSON.stringify([...BEFORE_SAME.slice(0, 3), ...NEW_SAME, ...BEFORE_SAME.slice(3)]), pSame);
+    // the request list: the part asks what it asked before, two reads of constituent_stats in pages by its key, the first
+    // with mcap, weight, sector and turnover added to its select; no request of its own
+    const ASKED_BEFORE = ["GET /rest/v1/constituent_stats?select=idx,symbol,d,q_time,q_price,q_prev,quote_at&order=idx.asc,symbol.asc&offset=0&limit=1000", "GET /rest/v1/constituent_stats?select=idx,n63,sd63,to63,n63x,sd63x,to63x&order=idx.asc,symbol.asc&offset=0&limit=1000"];
+    const ASKED_NOW = [ASKED_BEFORE[0].replace("quote_at&", "quote_at,mcap,weight,sector,turnover&"), ASKED_BEFORE[1]], askedIx = ixSame.asked.map((l) => decodeURIComponent(l));
+    ck(`LC-IDX2: no new request: the part asks the two reads it asked before (${askedIx.length} requests), the first with mcap, weight, sector and turnover added to its select ("${(askedIx[0] ?? "").replace(/^.*select=([^&]*).*$/, "$1")}"), and selects no name column`,
+      JSON.stringify(askedIx) === JSON.stringify(ASKED_NOW) && JSON.stringify(ixSame.seen) === JSON.stringify(["GET /rest/v1/constituent_stats", "GET /rest/v1/constituent_stats"]), { askedIx, seen: ixSame.seen });
+    // the print rules (a public log): no sentinel, no sector, no other member's symbol, no value from the answer but the
+    // numbers asked; and a read that fails prints the part's own fixed words and nothing new
+    const ixAll = [ixSame, ixDiff, ixOne].flatMap((r) => `${r.out}\n${r.err}`.split(/\r?\n/)), ixLeaks = ixAll.filter((l) => LEAK.test(l) || /Jane|Planted|Communication Services|Information Technology|ZQSYM|2330\.TW|2317\.TW|2308\.TW/.test(l));
+    const ixRef = runIx(IX_SAME, "equities", { errors: { ...world.errors, constituent_stats: { code: "42501", message: "permission denied for table constituent_stats ZqREFUSEXs", details: "ZqREFUSE2Xs", hint: null } } });
+    const ixOther = runIx(IX_SAME, "alerts");
+    ck(`LC-IDX2: the print rules hold: no sector, no symbol of another member, no sentinel in any line of the three worlds (${ixLeaks.length} lines); a read that fails prints the part's own words alone ("${ixPart(ixRef).join(" | ").trim()}"); a run without the part prints none of the new lines (${ixOther.out.split("\n").filter(isNew).length})`,
+      ixLeaks.length === 0 && JSON.stringify(ixPart(ixRef)) === JSON.stringify(["  could not be read (code 42501; message not printed: this log is public)"]) && ixRef.status === 0 && !`${ixRef.out}\n${ixRef.err}`.includes("ZqREFUSE") && ixOther.status === 0 && !ixOther.out.split("\n").some(isNew) && !ixOther.out.includes("== EQUITIES"), { leaks: ixLeaks.slice(0, 6).map((l) => l.trim().slice(0, 140)), ref: ixPart(ixRef) });
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
@@ -11181,6 +11257,19 @@ globalThis.fetch = async (input, init = {}) => {
       const LATER2 = LATER.filter((h) => h !== "== relay:");
       ck(`a read printed in its part's own line stops the parts after it: the relay's requests to GitHub at a statement timeout ("${gh(inline).trim()}") and at no answer within the limit ("${gh(inlineCut).trim()}"); the parts after relay are not asked (${[inline, inlineCut].map((r) => LATER2.filter((h) => next(r, h) === NOT_ASKED).length).join(" and ")} of ${LATER2.length})`,
         inline.status === 0 && gh(inline) === `  requests to GitHub: could not be read (code 57014; ${HID})` && inlineCut.status === 0 && gh(inlineCut) === `  requests to GitHub: could not be read (an error; ${HID})` && [inline, inlineCut].every((r) => LATER2.every((h) => next(r, h) === NOT_ASKED) && next(r, "== jobs that ran") !== NOT_ASKED && next(r, "== relay:") !== NOT_ASKED), { inline: told(inline), cut: told(inlineCut) });
+      // LC-IDX2 (11 Dec 2026): the new lines of the part "equities" (NDX's caps and shares, each list's rows with no sector)
+      // come from the part's own first read, so they keep DB-R1's rules: every request with the 20 s limit, the same two
+      // requests as before; after a stop the part asks nothing and prints its head and "not asked" alone; a first read
+      // that runs out of time prints the part's own words and none of the new lines
+      const IXR = [{ idx: "NDX", symbol: "GOOG", d: "2026-12-10", mcap: 1.9e12, weight: 3.05, sector: null, turnover: 4e9 }, { idx: "NDX", symbol: "GOOGL", d: "2026-12-10", mcap: 2.0e12, weight: 3.21, sector: "Communication Services", turnover: 6e9 }];
+      const NEWL = /^ {2}NDX caps \(US\$ bn|^ {2}NDX shares of the caps|^ {2}\S+(?: list\))? sectors: \d+ of \d+ rows with no sector/;
+      const eqOk = runLc(world({ rows: { constituent_stats: IXR } }), 60e3, "equities"), eqStop = runLc(world({ errors: { job_runs: T57014 }, rows: { constituent_stats: IXR } }), 60e3, "jobs,equities");
+      const eqCut = runLc(world({ hang: "constituent_stats", rows: { constituent_stats: IXR } }), 30e3, "equities,alerts");
+      const newOf = (r: LcRun) => r.out.split("\n").filter((l) => NEWL.test(l));
+      ck(`LC-IDX2 keeps DB-R1's rules: its lines (${newOf(eqOk).length} in a healthy run: "${(newOf(eqOk)[2] ?? "none").trim()}") come from the part's two requests as before, each with the 20 s limit (${dbReqs(eqOk).join(" | ")}); after a stop the part says "${(next(eqStop, "== EQUITIES") ?? "").trim()}" and asks nothing (${dbReqs(eqStop).filter((l) => l.includes("constituent_stats")).length} requests of constituent_stats); a first read that runs out of time says "${(next(eqCut, "== EQUITIES") ?? "").trim()}", prints none of them (${newOf(eqCut).length}) and the part after it is not asked`,
+        eqOk.status === 0 && newOf(eqOk).length === 3 && newOf(eqOk)[2] === `  NDX sectors: 1 of 2 rows with no sector (FLOW's "Other"), 40.00% of the list's turnover` && JSON.stringify(dbReqs(eqOk)) === JSON.stringify(Array(2).fill("GET /rest/v1/constituent_stats limit 20000"))
+          && eqStop.status === 0 && next(eqStop, "== EQUITIES") === NOT_ASKED && newOf(eqStop).length === 0 && !dbReqs(eqStop).some((l) => l.includes("constituent_stats"))
+          && eqCut.status === 0 && next(eqCut, "== EQUITIES") === `  could not be read (no answer within 20 s; ${HID})` && newOf(eqCut).length === 0 && next(eqCut, "== alerts of") === NOT_ASKED && dbReqs(eqCut).length === 1, { ok: told(eqOk), stop: told(eqStop), cut: told(eqCut), okNew: newOf(eqOk) });
       // the minute's note on stuck rows whose earlier close could not be read (_shared/tick.ts): printed, a count in fixed
       // words, after a message as before it
       const VIEW = "here 14/14 answered, 1 min behind; on screen 14 min behind (USDJPY=X); the server's own answers 0/14 answered, no market open long enough to expect a price (an old report)";
