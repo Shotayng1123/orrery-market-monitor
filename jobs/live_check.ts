@@ -1,5 +1,5 @@
 // A read-only look at the live database (Shota, 19 Nov 2026): what the jobs last did, whether EQUITIES has
-// today's quotes, the alerts of the last two days, the reasons for big moves and what they cost, how much of the
+// today's quotes (and, since IDX-3c, how many of each list's rows carry a usable σ), the alerts of the last two days, the reasons for big moves and what they cost, how much of the
 // EDINET DB allowance is used, and how many results dates of each list carry Yahoo's mark. It changes nothing. It
 // prints market data and counts only: no email address, no watchlist's name, no account detail.
 // The log of a job on GitHub is public. job_runs, source_status and GitHub's answers keep errors' own messages on
@@ -21,6 +21,7 @@ import { RELAY_CRON, RELAY_JOBS } from "../supabase/functions/_shared/relay.ts";
 import { quotes } from "../supabase/functions/_shared/yahoo.ts";
 import { feedFor, headlineQuery, instrumentPage, INSTRUMENT_COLS, tableRow } from "../supabase/functions/_shared/pagefeed.ts";
 import type { InstrumentDef } from "../supabase/functions/_shared/instrstats.ts";
+import { SIGMA_MIN, usableSd } from "../supabase/functions/_shared/sigma.ts";
 
 const now = Date.now();
 const age = (iso: string | null | undefined): string => { if (!iso) return "never"; const m = Math.round((now - Date.parse(iso)) / 60000); return m < 120 ? `${m} min ago` : m < 2880 ? `${(m / 60).toFixed(1)} h ago` : `${Math.round(m / 1440)} days ago`; };
@@ -251,6 +252,25 @@ async function main(): Promise<void> {
       for (const r of q.slice(0, 3)) console.log(`      ${r.symbol}: ${r.q_price} against ${r.q_prev} (${(((r.q_price! / r.q_prev!) - 1) * 100).toFixed(2)}%), printed ${utc(r.q_time)}, pulled ${utc(r.quote_at)}`);
     }
     if (!by.size) console.log("  no rows");
+    // LC-σ (IDX-3c, 11 Dec 2026): each list's stored σ (IDX-2σa's columns, written by istats.ts), in counts and dates
+    // only: the rows whose σ to their close is usable by MARKETS' rule (sigma.ts usableSd: at least SIGMA_MIN changes, a
+    // σ above 0) and the newest day those windows end, then the same for the window to the close before (n63x, sd63x,
+    // to63x). Read on its own, so that a database without the columns says so in fixed words (Postgres's 42703, as
+    // PostgREST passes it on) and every line above stands as before; a list's id and a date print only in their own forms
+    try {
+      type Sg = { idx: string; n63: number | null; sd63: number | null; to63: string | null; n63x: number | null; sd63x: number | null; to63x: string | null };
+      const sg: Sg[] = [];
+      for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,n63,sd63,to63,n63x,sd63x,to63x").order("idx").order("symbol").range(from, from + 999)) as Sg[]; sg.push(...page); if (page.length < 1000) break; }
+      const newest = (xs: Array<string | null>): string => xs.filter((x): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x)).sort().at(-1) ?? "–";
+      const lists = new Map<string, Sg[]>();
+      for (const r of sg) { const a = lists.get(r.idx) ?? []; a.push(r); lists.set(r.idx, a); }
+      for (const [idx, rs] of [...lists].sort()) {
+        const to = rs.filter((r) => usableSd(r.sd63, r.n63) != null), before = rs.filter((r) => usableSd(r.sd63x, r.n63x) != null);
+        console.log(`  ${/^[A-Z][A-Z0-9]{1,9}$/.test(idx) ? idx : "(a list)"} σ: ${to.length} of ${rs.length} rows with a usable σ to their close (n63 ≥ ${SIGMA_MIN}, sd63 > 0), the newest window ending ${newest(to.map((r) => r.to63))}; ${before.length} with one to the close before it (n63x ≥ ${SIGMA_MIN}, sd63x > 0), the newest ending ${newest(before.map((r) => r.to63x))}`);
+      }
+    } catch (e) {
+      console.log((e as { code?: unknown } | null)?.code === "42703" ? "  σ columns not in the database" : `  σ: could not be read (${told(e)}; ${HIDDEN})`);
+    }
   });
 
   await part("alerts", "alerts of the last 48 hours", async () => {

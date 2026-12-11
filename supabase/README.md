@@ -858,6 +858,10 @@ Browsers already signed in stay signed in (tokens are signed with `MONITOR_TOKEN
   booked closes and today's quotes, and TWSE's list (counts, times, and three of its symbols with their prices),
   which no screen of everyone's shows yet and, since IDX-4b, TAIEX's EQUITIES page shows to the preview account,
   the alerts of the last 48 hours, the reasons for big moves and their cost, and the EDINET DB allowance used.
+  Since IDX-3c (11 Dec 2026) its EQUITIES part also says, for each list, how many rows carry a usable σ to their close
+  (`n63` ≥ 60 and `sd63` > 0, as `usableSd` reads them) and to the close before (`n63x`, `sd63x`), each with the newest
+  day those windows end (`to63`, `to63x`), in a read of its own: on a database from before IDX-2σa it says "σ columns
+  not in the database" and every other line as before.
   Market data and counts only: no email address, no watchlist.
   With `only` = `stock` (added 2026-11-20; deploy-server runs it after each deploy, read-only, a failure a warning) it runs the server's own reads for an
   instrument's page and a stock's NEWS (`_shared/pagefeed.ts`) against the live tables, for USDJPY=X, ^TNX, JGB10Y and

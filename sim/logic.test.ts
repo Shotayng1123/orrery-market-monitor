@@ -7271,6 +7271,10 @@ globalThis.fetch = async (input, init) => {
   if (rpc) { const a = W.rpc[rpc[1]]; return a && a.error ? reply(a.error, 400) : reply(a ? a.data : null, 200); }
   const table = url.pathname.replace(/^\/rest\/v1\//, "");
   if (W.errors[table]) return reply(W.errors[table], 400);
+  // a column a database from before some change does not have (W.missing): refused as Postgres refuses it, 42703, its
+  // message marked (LC-σ)
+  const lack = ((W.missing || {})[table] || []).find((c) => (url.searchParams.get("select") || "").split(",").includes(c));
+  if (lack) return reply({ code: "42703", message: "column " + table + "." + lack + " does not exist ZqCOLXs", details: null, hint: null }, 400);
   if (method === "HEAD") { const n = W.counts[table] || 0; return new Response(null, { status: 200, headers: { "content-range": (n ? "0-" + (n - 1) : "*") + "/" + n } }); }
   let rows = (W.tables[table] || []).slice();
   for (const [k, v] of url.searchParams) {
@@ -7429,6 +7433,33 @@ globalThis.fetch = async (input, init) => {
     const sigLine = `    2026-11-30 20:54 UTC relay:stats:NDX ok: NDX: 101 names, 101 quoted, 750 breadth days, 1 without data${SIGMA_NOT_STORED}, Yahoo 429s 0`;
     ck(`IDX-2σa: the statistics job's "${SIGMA_NOT_STORED.slice(2)}" (istats.ts's own words) prints as fixed words, the 429 count after it (${lines3.includes(sigLine) ? "as it stands" : lines3.find((l) => l.includes(" relay:stats:NDX ok: "))?.trim().replace(/^.*? relay:stats:NDX ok: /, "") ?? "no line"})`,
       SIGMA_NOT_STORED.startsWith(", σ not stored") && lines3.includes(sigLine), lines3.filter((l) => l.includes("relay:stats:NDX")));
+    // LC-σ (IDX-3c, 11 Dec 2026): the part "equities" says, per list, how many rows carry a usable σ to their close and
+    // to the close before (sigma.ts usableSd: 60 changes or more, a σ above 0) and the newest day those windows end, in
+    // counts and dates only (a value that is no date is not printed); on a database without the σ columns (refused with
+    // 42703, its message marked) the fixed words "σ columns not in the database", every other line as with them
+    const cs = (idx: string, symbol: string, n63: number | null, sd63: number | null, to63: string | null, n63x: number | null, sd63x: number | null, to63x: string | null) =>
+      ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), n63, sd63, to63, n63x, sd63x, to63x });
+    const CS = [
+      cs("NDX", "AAA", 63, 1.8, "2026-11-27", 63, 1.7, "2026-11-26"),
+      cs("NDX", "BBB", 60, 0.9, "2026-11-25", 59, 0.8, "2026-11-24"),   // 60 changes: usable; 59 before it: not
+      cs("NDX", "CCC", 63, 0, "2026-11-28", 63, 1.1, "2026-11-25"),     // a σ of 0: not usable, and its later day not the newest
+      cs("NDX", "DDD", null, null, null, null, null, null),              // not booked yet
+      cs("NDX", "FFF", 61, 1.2, "ZqDATEXs", null, null, null),           // usable, its day not a date: counted, never printed
+      cs("SP500", "EEE", 59, 1.2, "2026-11-27", null, null, null),
+    ];
+    const SG_COLS = ["n63", "sd63", "to63", "n63x", "sd63x", "to63x"];
+    const runSg = runLive({ ...world, tables: { ...world.tables, constituent_stats: CS } } as typeof world, "equities");
+    const runNoSg = runLive({ ...world, tables: { ...world.tables, constituent_stats: CS }, missing: { constituent_stats: SG_COLS } } as typeof world, "equities");
+    const SG_LINES = [
+      "  NDX σ: 3 of 5 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending 2026-11-27; 2 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending 2026-11-26",
+      "  SP500 σ: 0 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
+    ];
+    const outSg = runSg.out.split("\n"), outNo = runNoSg.out.split("\n"), leaksSg = `${runSg.out}\n${runSg.err}\n${runNoSg.out}\n${runNoSg.err}`.split(/\r?\n/).filter((l) => LEAK.test(l));
+    const rest = (o: string[]) => o.filter((l) => !/ σ: |^ {2}σ columns not in the database$/.test(l) && !/^live check at /.test(l)).join("\n");
+    ck(`LC-σ: the part "equities" prints each list's rows with a usable σ and the newest day their windows end, to the close and to the close before, in counts and dates only (${SG_LINES.filter((l) => outSg.includes(l)).length} of ${SG_LINES.length} lines as expected: "${(outSg.find((l) => / σ: /.test(l)) ?? "none").trim().slice(0, 110)}…"); exit ${runSg.status}, ${leaksSg.length} lines with a message or a value that is no date`,
+      runSg.status === 0 && SG_LINES.every((l) => outSg.includes(l)) && outSg.filter((l) => / σ: /.test(l)).length === 2 && leaksSg.length === 0 && runSg.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { out: outSg.slice(0, 12), err: runSg.err.slice(0, 300), leaks: leaksSg.slice(0, 4), seen: runSg.seen });
+    ck(`LC-σ: on a database without the σ columns (42703) it says "σ columns not in the database" (${outNo.includes("  σ columns not in the database")}), no σ count, and every other line of the part as with the columns (${rest(outNo) === rest(outSg)}); exit ${runNoSg.status}`,
+      runNoSg.status === 0 && outNo.includes("  σ columns not in the database") && !outNo.some((l) => / σ: /.test(l)) && rest(outNo) === rest(outSg) && rest(outSg).includes("  NDX: 5 names, closes of 2026-11-27") && leaksSg.length === 0, { out: outNo.slice(0, 12), err: runNoSg.err.slice(0, 300) });
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
@@ -9725,8 +9756,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const id = (p: Pager) => `${p.at.replace(/:\d+$/, "")} ${p.table} ${p.select}`;
     const loose = pagers.filter((p) => !p.unique && !p.keyOnly), unnamed = loose.filter((p) => !named[id(p)]), stale = Object.keys(named).filter((k) => !loose.some((p) => id(p) === k));
     const line = (p: Pager) => `${p.at} ${p.table} (${p.select}) by ${p.order.join(", ") || "no order"}${p.eq.length ? ` where ${p.eq.join(", ")} =` : ""}`;
-    ck(`${pagers.length} pagers in supabase/functions and jobs (41 wanted: a pager added or lost is counted here first): ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
-      pagers.length === 41 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
+    ck(`${pagers.length} pagers in supabase/functions and jobs (42 wanted, since LC-σ's read of each list's σ in the live check, by its unique key: a pager added or lost is counted here first): ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
+      pagers.length === 42 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
     // the three readers of PM A's ruling, by name: the results calendar, the news alerts' companies, WATCHLIST
     const reader = (file: string, sel: string) => pagers.find((p) => p.at.startsWith(file + ":") && p.table === "constituent_stats" && p.select === sel);
     const three: Array<[string, Pager | undefined, string]> = [
