@@ -4,7 +4,8 @@
 // filled, and the local copy's stand-in store runs on them. This copies those files to web/src/lib/pf/, unchanged
 // but for one line at the top that says where each comes from. Since the limit chip's L-1 (24 Nov 2026) it copies the
 // market's rules the same way, supabase/functions/_shared/rules/ to web/src/lib/rules/ (Tokyo's daily price limits:
-// the server works out each row's state, and the page runs the same file for its stand-in rows).
+// the server works out each row's state, and the page runs the same file for its stand-in rows; since C1-FIX, 11 Dec
+// 2026, company.ts too: one company however many share lines it has, for the server's sectors and the page's MOVERS).
 //
 //   node tools/sync-pf.cjs           write the copies
 //   node tools/sync-pf.cjs --check   say which files differ, and exit with 1 if any does

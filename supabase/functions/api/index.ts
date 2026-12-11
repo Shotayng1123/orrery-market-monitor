@@ -15,6 +15,7 @@ import { quotes } from "../_shared/yahoo.ts";
 import { pushState, pushSubscribe, pushTest, pushUnsubscribe } from "../_shared/push.ts";
 import { stockPage } from "../_shared/stock.ts";
 import { liveRows } from "../_shared/intraday.ts";
+import { sectorsOf } from "../_shared/rules/company.ts";
 import { membersOf } from "../_shared/members.ts";
 import { newestStats, oneRowPerName, watchRowFromQuote, watchRowFromTable, watchRowWithLim, type StatLike, type TableLike } from "../_shared/watchrow.ts";
 import { EARLY_CLOSES, HOLIDAY_SOURCES, localDate, type Holidays } from "../_shared/sessions.ts";
@@ -385,19 +386,10 @@ async function indexStats(idx: string) {
     newHi: cnt((r) => r.hi52 != null && r.close >= r.hi52 * 0.999), newLo: cnt((r) => r.lo52 != null && r.close <= r.lo52 * 1.001),
     over2: cnt((r) => (r.pct1d ?? 0) >= 2), under2: cnt((r) => (r.pct1d ?? 0) <= -2),
   };
-  const bySector = new Map<string, StatRow[]>();
-  for (const r of rows) { const k = r.sector ?? "Other"; bySector.set(k, [...(bySector.get(k) ?? []), r]); }
-  // sector moves weighted by the published index weight where there is one (Nikkei 225, Nasdaq-100), otherwise by
-  // market cap, so the sector figure matches what a cap-weighted sector index would show; equal weight only as a last resort
-  const wavg = (xs: StatRow[], f: (r: StatRow) => number | null) => { let s = 0, w = 0; for (const r of xs) { const v = f(r); if (v == null) continue; const ww = r.weight ?? r.mcap ?? 1; s += v * ww; w += ww; } return w ? s / w : null; };
-  const totalTurn = rows.reduce((a, r) => a + (r.turnover ?? 0), 0), totalMcap = rows.reduce((a, r) => a + (r.mcap ?? 0), 0);
-  const sectors = [...bySector.entries()].map(([sector, xs]) => {
-    const turnover = xs.reduce((a, r) => a + (r.turnover ?? 0), 0), advT = xs.reduce((a, r) => a + (r.adv_turnover ?? 0), 0), mcap = xs.reduce((a, r) => a + (r.mcap ?? 0), 0);
-    return { sector, n: xs.length, weight: xs.some((r) => r.weight != null) ? xs.reduce((a, r) => a + (r.weight ?? 0), 0) : null, mcapShare: totalMcap ? (mcap / totalMcap) * 100 : null,
-      pct1d: wavg(xs, (r) => r.pct1d), pct1w: wavg(xs, (r) => r.pct1w), pct1m: wavg(xs, (r) => r.pct1m), pct3m: wavg(xs, (r) => r.pct3m), pct12m: wavg(xs, (r) => r.pct12m), above200: xs.filter((r) => r.dma200 != null && r.close > r.dma200).length,
-      turnover, turnoverShare: totalTurn ? (turnover / totalTurn) * 100 : null, flow: advT ? turnover / advT : null,   // flow = today's traded value vs the 3-month average
-      mfUp: xs.reduce((a, r) => a + (r.mf_up ?? 0), 0), mfDown: xs.reduce((a, r) => a + (r.mf_down ?? 0), 0), mfNet: xs.some((r) => r.mf_net != null) ? xs.reduce((a, r) => a + (r.mf_net ?? 0), 0) : null };
-  }).sort((a, b) => (b.pct1d ?? -1e9) - (a.pct1d ?? -1e9));
+  // SECTOR PERFORMANCE and FLOW BY SECTOR, one rule with the page (_shared/rules/company.ts sectorsOf, C1-FIX, 11 Dec
+  // 2026): a company with two share lines in a list counts once in Wt %, Mkt cap % and the sector moves; Nikkei's
+  // published weights add line by line; a list with no such company gets what this sent before, field for field
+  const sectors = sectorsOf(idx, rows);
   const quoteAt = rows.map((r) => r.quote_at).filter(Boolean).sort().pop() ?? null;
   const mfAt = rows.map((r) => r.mf_at).filter(Boolean).sort().pop() ?? null, mfD = rows.map((r) => r.mf_d).filter(Boolean).sort().pop() ?? null;
   const sorted = [...rows].filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!);

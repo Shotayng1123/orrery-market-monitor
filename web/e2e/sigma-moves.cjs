@@ -18,9 +18,11 @@
 //     column holds dashes, the phone has no σ section and keeps its as-of in the screen's head.
 // Since 21 Nov 2026 the strip has two readings and names the day of a move that is not today's (B-32): e2e/morning.cjs
 // checks those at a set clock; here the stand-in rows keep their fixed states, and the strip is read under TODAY.
-// Since IDX-3c (11 Dec 2026) also NASDAQ 100's MOVERS on a computer: its Contrib. column, captions and tooltips, each
-// cell against its row's share and 1D, a dash, a merged row's lines, the head's five largest drawn and held back by each
-// condition, rule S, and none of it on any other page or with the switch off.
+// Since IDX-3c (11 Dec 2026) also NASDAQ 100's MOVERS on a computer: its Contrib. column, captions and tooltips,
+// each cell against its company's share, counted once, and its row's 1D, a dash, a merged row as one company, the head's
+// five largest companies drawn and held back by each condition, rule S, and none of it on any other page or with the
+// switch off; and since C1-FIX (11 Dec 2026), where the list holds a company of two share classes, SECTOR PERFORMANCE's
+// words naming its lines and its Wt % counting it once.
 // Run from web/:  node e2e/run.cjs sigma-moves   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { S } = require("./standin.cjs");
@@ -372,8 +374,11 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
   // Nasdaq's list (the answer's `weight`), in pp, its mark and unit in each list's caption, where a list has room for it
   // (tokens.css `.mvwrap.cb`; e2e/layout-guard.cjs measures the places): at 1920x1080 text M (lists of 930 CSS px) beside
   // 1D σ, at 1440x900 AUTO (720) only without it. Each cell is worked out here from the answer (lib/mock.ts) and written
-  // as the page writes figures (lib/fmt.ts); a row MOVERS merges (`om_mock_classes`) adds its two lines; a line with no
-  // share is a dash (`om_mock_weight` = "dash"). The head's part, the five largest by share against the Nasdaq 100's own
+  // as the page writes figures (lib/fmt.ts); since C1-FIX (11 Dec 2026) each company counts once: a row MOVERS merges
+  // (`om_mock_classes`: two share classes, each carrying the whole company's cap, as on live) is its company's share,
+  // the larger of its classes', over the caps with the other class taken out, times the row's 1D, and every other row's
+  // share is over those caps too; a line with no share is a dash (`om_mock_weight` = "dash"). The head's part, the five
+  // largest companies by share against the Nasdaq 100's own
   // 1D, is drawn only where all of W-10's Ruling 2 holds: with the market table's ^NDX at its booked close of the
   // members' day (`om_mock_ndx_close`), and not with that row a print (the local copy's own), a close of the day before,
   // a 1D under 0.10%, the members' figures INTRADAY, a server with no `members`, or a row with no share. With no share
@@ -397,24 +402,38 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       let W = null; try { W = await import("/orrery-market-monitor/src/lib/contrib.ts"); } catch {}
       const st = mockAction("index_stats", { idx: "NDX" }), ndx = mockAction("table").rows.find((r) => r.symbol === "^NDX") ?? null, by = new Map(st.rows.map((r) => [r.symbol, r]));
       const pos = (w) => typeof w === "number" && Number.isFinite(w) && w > 0, num = (v) => typeof v === "number" && Number.isFinite(v);
-      const line = (r) => (pos(r?.weight) && num(r?.pct1d) ? (r.weight * r.pct1d) / 100 : null);
-      // a row MOVERS merges: its name on two rows whose symbols are one and the same with "B" after it (lib/mock.ts)
-      const twinOf = (r) => st.rows.find((x) => x !== r && x.name === r.name && (x.symbol === `${r.symbol}B` || r.symbol === `${x.symbol}B`)) ?? null;
+      // a company of two share classes (lib/mock.ts): its symbol with "B" after it, Nasdaq's name for the class ("Class C
+      // Capital Stock" after the company's name); the row's line the more traded, then the larger by cap
+      const twinOf = (r) => st.rows.find((x) => x !== r && (x.symbol === `${r.symbol}B` && x.name === `${r.name} Class C Capital Stock` || r.symbol === `${x.symbol}B` && r.name === `${x.name} Class C Capital Stock`)) ?? null;
+      const linesOf = (r) => { const tw = twinOf(r); return tw ? [r, tw].sort((a, b) => (b.turnover ?? 0) - (a.turnover ?? 0) || (b.mcap ?? 0) - (a.mcap ?? 0)) : [r]; };
+      // each company once: its share the larger of its classes' (each carries the whole company's cap), over the caps with
+      // the other classes' shares taken out (D); as stored where no company has two classes with a share
+      const cos = []; for (const r of st.rows) { const ls = linesOf(r); if (ls[0] === r) cos.push(ls); }
+      const wOf = (ls) => Math.max(0, ...ls.map((l) => (pos(l.weight) ? l.weight : 0))), D = cos.reduce((a, ls) => a + ls.reduce((b, l) => b + (pos(l.weight) ? l.weight : 0), 0) - wOf(ls), 0);
+      const once = (w) => (D === 0 ? w : (w * 100) / (100 - D));
       const cells = {};
-      for (const r of st.rows) {
-        const tw = twinOf(r), lines = tw ? [r, tw].sort((a, b) => (b.turnover ?? 0) - (a.turnover ?? 0) || (b.mcap ?? 0) - (a.mcap ?? 0)) : [r], each = lines.map(line);
-        const v = each.some((c) => c == null) ? null : each.reduce((a, c) => a + c, 0);
-        cells[lines[0].symbol] = { v, text: v == null ? "–" : F.fmtSigned(v, 2), cls: v == null ? "" : F.signCls(v, 2), lines: lines.map((l) => l.symbol),
-          tip: v == null ? (lines.length > 1 ? `${lines[0].symbol} and ${lines[1].symbol}: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D` : pos(r.weight) ? "" : W?.CONTRIB_DASH_TIP ?? "?")
-            : lines.length > 1 ? `${lines.map((l) => `${l.symbol} ${F.fmtNum(l.weight, 2)}% × 1D ${F.fmtPct(l.pct1d, 2)}`).join(" + ")}, each % a share of the market caps in Nasdaq's list`
-            : `${F.fmtNum(r.weight, 2)}% of the market caps in Nasdaq's list × 1D ${F.fmtPct(r.pct1d, 2)}` };
+      for (const ls of cos) {
+        const r = ls[0], two = ls.length > 1, ok = ls.every((l) => pos(l.weight)) && num(r.pct1d), w = wOf(ls), sc = once(w), v = ok ? (sc * r.pct1d) / 100 : null;
+        const big = ls.find((l) => l.weight === w)?.symbol;
+        cells[r.symbol] = { v, text: v == null ? "–" : F.fmtSigned(v, 2), cls: v == null ? "" : F.signCls(v, 2), lines: ls.map((l) => l.symbol),
+          tip: v == null ? (two ? `${ls[0].symbol} and ${ls[1].symbol}: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D` : pos(r.weight) ? "" : W?.CONTRIB_DASH_TIP ?? "?")
+            : two ? `${ls[0].symbol} and ${ls[1].symbol}, one company: ${F.fmtNum(sc, 2)}% of the market caps in Nasdaq's list (each company once, at the larger of its classes' caps, ${big}'s) × ${r.symbol}'s 1D ${F.fmtPct(r.pct1d, 2)} (${ls[1].symbol}'s ${num(ls[1].pct1d) ? F.fmtPct(ls[1].pct1d, 2) : "–"})`
+            : D === 0 ? `${F.fmtNum(r.weight, 2)}% of the market caps in Nasdaq's list × 1D ${F.fmtPct(r.pct1d, 2)}` : `${F.fmtNum(sc, 2)}% of the market caps in Nasdaq's list (each company once) × 1D ${F.fmtPct(r.pct1d, 2)}` };
       }
-      const five = [...st.rows].filter((r) => pos(r.weight)).sort((a, b) => b.weight - a.weight || (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0)).slice(0, 5);
-      const x = five.reduce((a, r) => a + (r.weight * r.pct1d) / 100, 0), z = ndx?.pct?.d1 ?? null, names = five.map((r) => r.symbol);
-      return { cells, asOf: st.asOf, ndx: ndx ? { lastAt: ndx.lastAt, live: ndx.live, d1: z } : null, tip: W?.CONTRIB_TIP ?? null,
+      const five = cos.filter((ls) => wOf(ls) > 0).sort((a, b) => wOf(b) - wOf(a) || (a[0].symbol < b[0].symbol ? -1 : a[0].symbol > b[0].symbol ? 1 : 0)).slice(0, 5);
+      const x = five.reduce((a, ls) => a + (once(wOf(ls)) * ls[0].pct1d) / 100, 0), z = ndx?.pct?.d1 ?? null, names = five.map((ls) => (ls.length > 1 ? `${ls[0].symbol} (with ${ls[1].symbol})` : ls[0].symbol));
+      // SECTOR PERFORMANCE where the list holds a company of two classes: its words name the lines, and each sector's Wt %
+      // is its companies' shares (each once) over the caps with the other classes taken out
+      const pair = cos.find((ls) => ls.length > 1) ?? null, here = pair ? `${pair[0].symbol} and ${pair[1].symbol}` : null, wt = {};
+      for (const ls of cos) { const k = ls[0].sector ?? "Other"; wt[k] = (wt[k] ?? 0) + wOf(ls); }
+      for (const k of Object.keys(wt)) wt[k] = D === 0 ? wt[k] : (wt[k] * 100) / (100 - D);
+      return { cells, asOf: st.asOf, ndx: ndx ? { lastAt: ndx.lastAt, live: ndx.live, d1: z } : null, tip: W?.CONTRIB_TIP ?? null, D, here, wt, pairSector: pair ? pair[0].sector : null,
         part: num(z) ? ` · 5 largest by cap share in Nasdaq's list together ${F.fmtSigned(x, 2)} pp (E) of the Nasdaq 100's ${F.fmtPct(z, 2)}` : null,
-        partTip: `The 5 largest by share of the market caps in Nasdaq's list: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of ${T.fmtDate(st.asOf)}, the day of these members' closes.` };
+        partTip: `${D === 0 ? "The 5 largest by share of the market caps in Nasdaq's list: " : "The 5 largest companies by share of the market caps in Nasdaq's list, each company once: "}${names.slice(0, -1).join(", ")} and ${names.at(-1)}. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of ${T.fmtDate(st.asOf)}, the day of these members' closes.` };
     });
+    // SECTOR PERFORMANCE as drawn: its whole line's tooltip, its heads' tooltips and each row's Wt %
+    const sectors = (p) => p.evaluate(() => { const sp = document.querySelector('.panel[data-k="eq-sectors"]'), ths = [...sp.querySelectorAll("table.secT thead th")].map((th) => [th.innerText.trim(), th.title]), wi = ths.findIndex(([t]) => t === "Wt %");
+      return { tip: [...sp.querySelectorAll(".phead [title]")].map((e) => e.title).find((t) => t.startsWith("GICS")) ?? null, ths, wt: Object.fromEntries([...sp.querySelectorAll("table.secT tbody tr")].map((tr) => [tr.children[0].innerText.trim(), wi >= 0 ? tr.children[wi].innerText.trim() : null])) }; });
     // the page: MOVERS' lists, their captions, heads, the Contrib. cells (drawn or not), the head's part and its line
     const view = (p) => p.evaluate(() => {
       const mv = document.querySelector('.panel[data-k="eq-movers"]'), R = (e) => e.getBoundingClientRect(), vis = (e) => R(e).width > 0 && R(e).height > 0;
@@ -475,13 +494,26 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       await ctx.close();
     }
 
-    // (4) a company's two lines merged into one row (lib/classes.ts): its cell adds both lines' contributions; a dash
-    // where one line has no share
-    for (const cls of ["1", "dash"]) {
-      const { ctx, p, errs } = await open({ om_mock_classes: cls }, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p);
+    // (4) a company's two share classes merged into one row (lib/classes.ts; C1-FIX): its cell its company's share once
+    // times the row's 1D, and every other cell's share over the caps with the other class taken out; "big" the class with
+    // the larger cap the less traded, so the row's line is not the one whose cap counts; a dash where one class has no
+    // share. With ^NDX booked the head's five largest are companies, each once; SECTOR PERFORMANCE names the classes
+    for (const cls of ["1", "big", "dash"]) {
+      const { ctx, p, errs } = await open({ om_mock_classes: cls, om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p), sp = await sectors(p);
       const merged = Object.entries(w.cells).find(([, c]) => c.lines.length > 1), sym = merged?.[0], x = sym ? at(v, sym) : null, c = merged?.[1];
-      ck(`1920x1080 text M, om_mock_classes "${cls}": the merged row ${sym} (${c?.lines.join(" + ")}) "${x?.text}", "${x?.tip}"`,
-        !!x && !!c && c.lines.length === 2 && x.text === c.text && x.tip === c.tip && (cls === "dash" ? x.text === "–" && / and \S+: one of these lines has no market cap/.test(x.tip) : /^[+-]\d+\.\d\d$/.test(x.text) && / \+ /.test(x.tip)) && errs.length === 0, { x, c, errs });
+      const rows = v.lists.flatMap((l) => l.rows), bad = rows.filter((r) => { const k = w.cells[r.sym]; return !k || r.text !== k.text || r.tip !== k.tip; });
+      ck(`1920x1080 text M, om_mock_classes "${cls}" (D ${w.D.toFixed(4)}): the merged row ${sym} (${c?.lines.join(" + ")}) "${x?.text}", "${x?.tip}"; each of the ${rows.length} rows' cell its company's share once times its 1D (${bad.length} not)`,
+        !!x && !!c && c.lines.length === 2 && x.text === c.text && x.tip === c.tip && bad.length === 0 && (cls === "dash" ? x.text === "–" && / and \S+: one of these lines has no market cap/.test(x.tip) && w.D === 0
+          : /^[+-]\d+\.\d\d$/.test(x.text) && x.tip.includes(", one company: ") && x.tip.includes(`at the larger of its classes' caps, ${cls === "big" ? c.lines[1] : c.lines[0]}'s) × ${c.lines[0]}'s 1D`) && w.D > 0) && errs.length === 0, { x, c, bad: bad.slice(0, 3).map((r) => ({ ...r, want: w.cells[r.sym] })), errs });
+      ck(cls === "dash" ? `1920x1080 text M, om_mock_classes "dash", ^NDX booked: a class with no share holds the head's part back (${v.opt ? `"${v.opt.text}"` : "none"})`
+        : `1920x1080 text M, om_mock_classes "${cls}", ^NDX booked: the head's part "${v.opt?.text}" ("${v.opt?.tip}"), the five largest companies, each once, as worked out here`,
+        cls === "dash" ? !v.opt : !!v.opt && v.opt.text === w.part && v.opt.tip === w.partTip && w.partTip.includes(", each company once: "), { opt: v.opt, want: [w.part, w.partTip] });
+      const once = ", a company with two share classes in the list (here " + w.here + ") counted once", wtOff = Object.entries(w.wt).filter(([k, v1]) => sp.wt[k] !== v1.toFixed(1));
+      const wTh = sp.ths.find(([t]) => t === "Wt %")?.[1] ?? "", mTh = sp.ths.find(([t]) => /^Mkt cap %/i.test(t))?.[1] ?? "";
+      // (with "dash" too: the company is one, and its cap counts once in Mkt cap %)
+      ck(`1920x1080 text M, om_mock_classes "${cls}": SECTOR PERFORMANCE's words name ${w.here} ("${sp.tip}"; Wt %: "${wTh}"; Mkt cap %: "${mTh}"); each sector's Wt % its companies' shares once (${Object.keys(w.wt).length - wtOff.length} of ${Object.keys(w.wt).length}; ${w.pairSector} ${sp.wt[w.pairSector]})`,
+        wtOff.length === 0 && !!w.here && sp.tip === `GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves weight each member by its share of the market caps in Nasdaq's list${once}.` && wTh === `Each sector's share of the market caps in Nasdaq's list${once}; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.` && mTh.endsWith(once),
+        { tip: sp.tip, wTh, mTh, wtOff, here: w.here });
       await ctx.close();
     }
 

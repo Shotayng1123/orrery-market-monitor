@@ -1,7 +1,10 @@
 // The phone layout: EQUITIES. Since IDX-1a-3 (1 Dec 2026) also the index section's link to its instrument page and
 // SCREENER's count, each shown only where it costs no height, on every page in a tab, the Home Screen frame and the
 // classic layout (e2e/ixroom.cjs), and NASDAQ 100's page behind its switch. Since IDX-3c (11 Dec 2026): neither layout
-// draws NASDAQ 100's Contrib. or the head's five largest, nor TAIEX's contribution line, and each keeps its lines.
+// draws NASDAQ 100's Contrib. or the head's five largest, nor TAIEX's contribution line, and each keeps its lines. Since
+// C1-FIX (11 Dec 2026): a company of two share classes in a list (the local copy's `om_mock_classes`) is one tile of the
+// heat map and one line of Movers, and Sector performance counts it once, at the larger of its classes' shares, with the
+// move of its line; still no Contrib.
 // Run from web/:  node e2e/run.cjs phone-equities   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { IDS, MAIN_LABELS, HOME, DEJAVU, FACE, spaced, state, show, judge, brief } = require("./ixroom.cjs");
@@ -173,4 +176,35 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
       { a: { ...a, mv: a.mv?.slice(0, 2) }, z: { heads: z.heads, mv: z.mv?.slice(0, 2), head: z.head, errs: z.errs } });
     ck(`iPhone 13, ${layout}, TAIEX ("${t.title}"): nothing of its contribution line in the page (${t.cb} elements, ${t.words} words); no page errors`, t.title === "TAIEX" && t.cb === 0 && t.words === 0 && t.errs.length === 0, { t: { title: t.title, cb: t.cb, words: t.words, head: t.head }, errs: t.errs });
   }
+  // C1-FIX (11 Dec 2026): NASDAQ 100's list with a company of two share classes, each carrying the whole company's cap
+  // (lib/mock.ts `om_mock_classes`), on the phone layout: one heat-map tile and one Movers line for it, its sector's move
+  // its companies' moves each once (the larger class's share, the move of the more traded class), worked out here from
+  // the answer; no Contrib.
+  console.log("\n[EQUITIES, iPhone 13: a company of two share classes counted once (C1-FIX)]");
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx);
+    await ctx.addInitScript(() => { try { localStorage.setItem("om_phone_v2", "1"); localStorage.setItem("om_idx", "1"); localStorage.setItem("om_mock_classes", "1"); } catch {} });
+    const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    try {
+      await p.goto(MOCK + "#equities/ndx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-sec .mp-row"); await p.waitForTimeout(800);
+      const r = await p.evaluate(async () => {
+        const { mockAction } = await import("/orrery-market-monitor/src/lib/mock.ts"), F = await import("/orrery-market-monitor/src/lib/fmt.ts");
+        const st = mockAction("index_stats", { idx: "NDX" }), rows = st.rows;
+        const twin = rows.find((x) => rows.some((y) => x.symbol === `${y.symbol}B` && x.name === `${y.name} Class C Capital Stock`)) ?? null, best = twin ? rows.find((y) => twin.symbol === `${y.symbol}B`) : null;
+        const head = [...document.querySelectorAll(".mp-sec > h2 > span:first-child")].map((e) => e.textContent).find((t) => t.startsWith("Sector performance")) ?? "", lab = head.split(" · ")[1] ?? "";
+        const k = { "1D": "pct1d", "1W": "pct1w", "1M": "pct1m", "3M": "pct3m", "12M": "pct12m" }[lab];
+        // each company once: the twin stands for nothing, the best mover's line (the more traded) for the company, at the
+        // larger of the two shares
+        let s = 0, w = 0; for (const x of rows) { if (x === twin || !best || (x.sector ?? "Other") !== best.sector || x[k] == null) continue; const ww = x === best ? Math.max(best.weight, twin.weight) : x.weight; s += x[k] * ww; w += ww; }
+        const sec = [...document.querySelectorAll(".mp-sec")].find((e) => e.querySelector("h2 > span:first-child")?.textContent.startsWith("Sector performance"));
+        const row = sec ? [...sec.querySelectorAll(".mp-row")].find((e) => e.querySelector(".n")?.textContent === best?.sector) : null;
+        const mv = [...document.querySelectorAll(".mp-sec")].find((e) => e.querySelector("h2 > span:first-child")?.textContent.startsWith("Movers"));
+        return { n: rows.length, pair: twin && best ? [best.symbol, twin.symbol] : null, sector: best?.sector ?? null, lab, want: w ? F.fmtPct(s / w, 1) : null, drawn: row ? row.children[2]?.textContent.trim() : null,
+          leaves: document.querySelectorAll(".tmap .tleaf").length, mvTwin: mv ? [...mv.querySelectorAll(".mp-row")].filter((e) => twin && e.innerText.includes(twin.symbol)).length : -1,
+          cb: document.querySelectorAll(".c-cb, .c-cbcap, .mvwrap.cb, .src-opt").length, words: (document.body.innerHTML.match(/Contrib|5 largest by cap share/g) ?? []).length };
+      });
+      ck(`iPhone 13, NASDAQ 100 with ${r.pair?.join(" and ") ?? "no pair"} one company: the heat map ${r.leaves} tiles for ${r.n} lines (one per company); no Movers line of ${r.pair?.[1]} (${r.mvTwin}); Sector performance's ${r.sector} ${r.lab} "${r.drawn}", its companies each once as worked out here ("${r.want}"); no Contrib. (${r.cb} elements, ${r.words} words); no page errors`,
+        !!r.pair && r.leaves === r.n - 1 && r.mvTwin === 0 && !!r.want && r.drawn === r.want && r.cb === 0 && r.words === 0 && errs.length === 0, { r, errs });
+    } finally { await ctx.close(); }
+  }
+
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

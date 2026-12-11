@@ -91,21 +91,28 @@ export function membersCard(idx: string, d: string | null): string {
   const m = MEMBERS_SOURCE[idx];
   return !m ? "" : m.full ? (d && m.dated ? m.full.replace(/\.$/, ` of ${d}.`) : m.full) : membersLine(idx, d);
 }
+/** The clause of SECTOR PERFORMANCE's tooltips where the answer's sectors count a company of two share classes once
+ *  (C1-FIX, the designer's W6 to W8): `here` its lines, "GOOGL and GOOG"; none without such a company, or from a server
+ *  of before, which added each line. */
+const once = (here: string | null): string => (here ? `, a company with two share classes in the list (here ${here}) counted once` : "");
 /** SECTOR PERFORMANCE's tooltip, by list (the designer's §2.2; F-1, D-R11): what the sectors are and what weights their
  *  moves. No date: the weights drawn are the statistics job's copy (`constituent_stats.weight`), and the answer gives
  *  no date for it; the list's date (`members.asOf`) names a later read on most hours of a weekday (B-1 of the check of
- *  IDX-1a-2). They take a date again once the answer carries the one the copy was built from. */
-export function sectorsTip(idx: string): string {
-  if (idx === "SP500") return "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance).";
-  if (idx === "NDX") return "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list.";
+ *  IDX-1a-2). They take a date again once the answer carries the one the copy was built from. `here` (C1-FIX, the
+ *  designer's W6 to W8): the lines of each company of two share classes in the answer, where its sectors count it once
+ *  (lib/classes.ts onceHere); the words then say so. Nikkei's published weights add line by line: its words are as they
+ *  were. */
+export function sectorsTip(idx: string, here: string | null = null): string {
+  if (idx === "SP500") return `GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance)${once(here)}.`;
+  if (idx === "NDX") return here ? `GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves weight each member by its share of the market caps in Nasdaq's list${once(here)}.` : "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves are weighted by each sector's share of the market caps in Nasdaq's list.";
   if (idx === "NK225") return "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by Nikkei's published weights.";
-  return "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance).";
+  return `GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance)${once(here)}.`;
 }
 /** The tooltip of the weight column's head ("Wt %"), where a list has weights: Nikkei's own, or each sector's share of
  *  the caps in Nasdaq's list (not the Nasdaq 100's own weights; the head keeps "Wt %" until the owner answers Q2). No
  *  date, as `sectorsTip` (B-1 of the check of IDX-1a-2). */
-export function weightTip(idx: string): string | undefined {
-  if (idx === "NDX") return "Each sector's share of the market caps in Nasdaq's list; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.";
+export function weightTip(idx: string, here: string | null = null): string | undefined {
+  if (idx === "NDX") return `Each sector's share of the market caps in Nasdaq's list${once(here)}; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.`;
   if (idx === "NK225") return "Nikkei's published weights, Nikkei 225 weights file";
   return undefined;
 }
@@ -113,8 +120,9 @@ export function weightTip(idx: string): string | undefined {
  *  index", as live; TWSE's list, which stands in for TAIEX's members, "companies" and "the list", never "members" or "the
  *  index" beside TAIEX (D-R6 outside the count; C/idx-workorder.md §0.1: TAIEX's members are not said to be these). */
 const rowsOf = (idx: string): { rows: string; left: string } => (idx === "TWSE" ? { rows: "companies", left: "the list" } : { rows: "members", left: "the index" });
-/** "Mkt cap %"'s tooltip: `t` the time of the quotes the caps come from. */
-export const mcapShareTip = (t: string | null, idx = ""): string => `Each sector's share of the ${idx === "TWSE" ? "companies'" : "members'"} market caps from Yahoo Finance's quotes${t ? ` of ${t}` : ""}`;
+/** "Mkt cap %"'s tooltip: `t` the time of the quotes the caps come from; `here` as `sectorsTip`'s (a company's cap the
+ *  larger of its lines' on every list, Nikkei 225's too). */
+export const mcapShareTip = (t: string | null, idx = "", here: string | null = null): string => `Each sector's share of the ${idx === "TWSE" ? "companies'" : "members'"} market caps from Yahoo Finance's quotes${t ? ` of ${t}` : ""}${once(here)}`;
 /** What the start-of-window figures and the three-year chart count. The server's breadth_history is recomputed each day
  *  for every past date over the list as of that day's run, so the past is today's rows: a company that has left the list
  *  is missing (and, on an index's own list, one that joined later counts from before it joined). Said where they show. */
