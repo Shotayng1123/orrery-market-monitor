@@ -142,8 +142,10 @@ async function tnxBoth(p) {
     const m = await p.evaluate(() => { const pn = [...document.querySelectorAll(".panel")].find((x) => x.querySelector(".t")?.textContent === "MOVERS");
       return { titles: [...pn.querySelectorAll(".minih")].map((x) => x.innerText), lists: [...pn.querySelectorAll("table.eqmv")].map((t) => ({ heads: [...t.querySelectorAll("thead th")].filter((th) => th.getBoundingClientRect().width > 0).map((th) => th.innerText), rows: t.querySelectorAll("tbody tr").length, cut: [...t.querySelectorAll("td.num")].filter((c) => c.scrollWidth > c.clientWidth + 1).length, cssW: Math.round(t.closest(".mvwrap").getBoundingClientRect().width / (parseFloat(getComputedStyle(document.body).zoom) || 1)) })),
         screener: [...document.querySelectorAll(".panel")].find((x) => x.querySelector(".t")?.textContent === "SCREENER").querySelector("thead").innerText }; });
-    if (!prefs) ck(`MOVERS: ${m.lists.length} lists "${m.titles.join('", "')}", each with five headers, the fifth 1W (${m.lists[0].heads.join(" · ")})`, m.titles.join() === "TOP 15 BY 1D,BOTTOM 15 BY 1D" && m.lists.length === 2 && m.lists.every((l) => l.heads.join() === "NAME,SECTOR,LAST,1D,1W" && l.rows === 15 && l.cut === 0), m);
-    else ck(`MOVERS at XL: a list ${m.lists[0].cssW} CSS px wide drops its SECTOR column first (${m.lists[0].heads.join(" · ")}); no figure cut`, m.lists.every((l) => l.heads.join() === "NAME,LAST,1D,1W" && l.cut === 0), m);
+    // the sixth header, 1D σ, since IDX-2σb (11 Dec 2026): the local copy's lists carry each member's 1D in σ, as the server's
+    // do since then (e2e/sigma-moves.cjs holds the column's figures, its tooltips and a server from before)
+    if (!prefs) ck(`MOVERS: ${m.lists.length} lists "${m.titles.join('", "')}", each with six headers, the fifth 1W, the sixth 1D σ (${m.lists[0].heads.join(" · ")})`, m.titles.join() === "TOP 15 BY 1D,BOTTOM 15 BY 1D" && m.lists.length === 2 && m.lists.every((l) => l.heads.join() === "NAME,SECTOR,LAST,1D,1W,1D σ" && l.rows === 15 && l.cut === 0), m);
+    else ck(`MOVERS at XL: a list ${m.lists[0].cssW} CSS px wide drops its SECTOR column first (${m.lists[0].heads.join(" · ")}); no figure cut`, m.lists.every((l) => l.heads.join() === "NAME,LAST,1D,1W,1D σ" && l.cut === 0), m);
     if (!prefs) ck("the screener's 52-week column is \"52W RANGE\"", /\b52W RANGE\b/.test(m.screener) && !/52W POS/.test(m.screener), m.screener);
     ck("no page errors", errs.length === 0, errs); await ctx.close(); }
 

@@ -121,4 +121,26 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
     await p.goto(MOCK + "?phone=new#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-note.first"); await p.waitForTimeout(500);
     const s = await state(p, true);
     ck(`a server from before IDX-1a-1 (no \`members\`): SCREENER's count line is live's ("${s.count?.drawn ?? (await p.locator(".mp-note.first").textContent())}")`, !(s.count && s.count.shown) && /^\d+ of \d+ names$/.test((await p.locator(".mp-note.first").innerText()).trim()), s.count); await ctx.close(); }
+  // IDX-2σb (11 Dec 2026): the lists' rows carry each member's 1D in σ (z1d) since then; on a phone neither layout draws
+  // it (no room on a line beside the name and the move; the designer's call, C/ledger.md), so each keeps its lines as
+  // they are for an answer without it (`om_mock_sigma` = "0", a server from before): the new layout's Movers and Screener
+  // lines, and the classic layout's MOVERS and SCREENER tables, which take no 1D σ column
+  for (const [layout, v2] of [["the phone layout", "1"], ["the classic layout", "0"]]) {
+    const look = async (sigma) => {
+      const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx);
+      await ctx.addInitScript(([on, v]) => { try { localStorage.setItem("om_phone_v2", v); if (on) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", "0"); } catch {} }, [sigma, v2]);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      try {
+        await p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await p.waitForSelector(v2 === "1" ? ".mp-sec .mp-row" : "table.eqmv tbody tr"); await p.waitForTimeout(800);
+        return { errs, ...(await p.evaluate((v2) => {
+          if (v2 === "1") { const lines = (t) => { const s = [...document.querySelectorAll(".mp-sec")].find((x) => x.querySelector("h2 > span:first-child")?.textContent.startsWith(t)); return s ? [...s.querySelectorAll(".mp-row")].map((r) => r.innerText.replace(/\s+/g, " ").trim()) : null; };
+            const mv = lines("Movers"), sc = lines("Screener"); return { mv, sc, sigma: [...(mv ?? []), ...(sc ?? [])].filter((x) => /σ/.test(x)).length }; }
+          const heads = (k) => [...document.querySelectorAll(`.panel[data-k="${k}"] thead th`)].map((th) => th.innerText.trim()), rows = (k) => [...document.querySelectorAll(`.panel[data-k="${k}"] tbody tr`)].map((r) => r.innerText.replace(/\s+/g, " ").trim());
+          const mv = rows("eq-movers"), sc = rows("eq-screener"); return { heads: [...heads("eq-movers"), ...heads("eq-screener")], mv, sc, sigma: [...mv, ...sc].filter((x) => /σ/.test(x)).length };
+        }, v2)) };
+      } finally { await ctx.close(); }
+    };
+    const a = await look(true), z = await look(false);
+    ck(`iPhone 13, ${layout}, S&P 500 (rows with 1D σ in the answer): no line or column writes a σ (${a.sigma}), ${a.heads ? `no 1D σ header (${a.heads.filter((h) => /σ/.test(h)).length}), ` : ""}Movers' ${a.mv?.length} and Screener's ${a.sc?.length} lines as without it; no page errors`, a.sigma === 0 && (!a.heads || a.heads.every((h) => !/σ/.test(h))) && !!a.mv?.length && !!a.sc?.length && JSON.stringify(a.mv) === JSON.stringify(z.mv) && JSON.stringify(a.sc) === JSON.stringify(z.sc) && a.errs.length === 0 && z.errs.length === 0, { a: { ...a, mv: a.mv?.slice(0, 2), sc: a.sc?.slice(0, 2) }, z: { mv: z.mv?.slice(0, 2), sc: z.sc?.slice(0, 2), errs: z.errs } });
+  }
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

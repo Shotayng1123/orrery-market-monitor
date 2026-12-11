@@ -333,6 +333,72 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
   for (const [i, n] of [...knownSeen.entries()].sort((a, c) => a[0] - c[0])) console.log(`    · ${KNOWN_TAPS[i].why}: ${n} seen`);
   if (ONLY) { await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); }
 
+  // IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3, slice 9): EQUITIES' MOVERS and SCREENER take a sixth column, 1D σ,
+  // where the server sends each member's 1D in σ. Its room comes from LAST, 1D and 1W, never from NAME or SECTOR
+  // (tokens.css, `table.mvT.eqmv.sg`). Measured with the widest figures the lists see (`om_mock_wide` = "1", lib/mock.ts:
+  // a price of 1,234,567, a 1D of ±29.9%, a 1W of +123.4%, a 1D σ of ±12.3σ on the thirty movers) against the same page
+  // for an answer without the column (`om_mock_sigma` = "0", a server from before), in both layouts, at text S to XL and
+  // the least AUTO window: no figure past its own cell's side that was not past it without the column, and no 1D σ
+  // past its side at all; every name and every sector whole without it whole with it, the sector column where it was;
+  // MOVERS' head as tall as before and as many whole rows in view; SCREENER's box scrolling sideways only where it
+  // did without the column. The room left in each column is printed (CSS px, the least over the thirty rows).
+  console.log("\n[IDX-2σb: EQUITIES' MOVERS and SCREENER with the 1D σ column, the widest figures the lists see, against the same page without it]");
+  {
+    const ROOM = () => {
+      const z = parseFloat(getComputedStyle(document.body).zoom) || 1, R = (e) => e.getBoundingClientRect();
+      const ink = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((q) => q.width > 0.5); return rs.length ? { l: Math.min(...rs.map((q) => q.left)), r: Math.max(...rs.map((q) => q.right)) } : null; };
+      const clipOf = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.overflowY !== "visible") return R(a); } return { top: 0, bottom: innerHeight }; };
+      const mv = document.querySelector('.panel[data-k="eq-movers"]'), sc = document.querySelector('.panel[data-k="eq-screener"]');
+      const out = { spill: [], names: {}, sectors: {}, secShown: false, headH: Math.round((R(mv.querySelector(":scope > .phead")).height / z) * 10) / 10, wholeRows: 0, listW: [], spare: {}, scSide: 0 };
+      const note = (col, td, text) => { const pad = parseFloat(getComputedStyle(td).paddingLeft) + parseFloat(getComputedStyle(td).paddingRight), s = Math.round(((R(td).width - pad * z - (text.r - text.l)) / z) * 10) / 10; out.spare[col] = Math.min(out.spare[col] ?? 1e9, s); };
+      for (const t of mv.querySelectorAll("table.eqmv")) {
+        out.listW.push(Math.round(R(t).width / z));
+        const heads = [...t.querySelectorAll("thead th")].map((th) => th.innerText.trim()), clip = clipOf(t);
+        for (const tr of t.querySelectorAll("tbody tr")) {
+          const sym = tr.children[0].title.match(/\(([^()]+)\)$/)?.[1] ?? "?", rr = R(tr);
+          if (rr.top >= clip.top - 0.5 && rr.bottom <= clip.bottom + 0.5) out.wholeRows++;
+          [...tr.children].forEach((td, i) => {
+            if (R(td).width < 0.5) return;
+            const col = heads[i], text = ink(td);
+            if (td.classList.contains("c-nm")) out.names[sym] = td.scrollWidth <= td.clientWidth + 1;
+            else if (td.classList.contains("c-sec")) { out.secShown = true; out.sectors[sym] = td.scrollWidth <= td.clientWidth + 1; }
+            else if (text) { note(col, td, text); if (text.r > R(td).right + 0.5 || text.l < R(td).left - 0.5) out.spill.push(`MOVERS ${sym} ${col}`); }
+          });
+        }
+      }
+      const st = sc.querySelector("table.secT"), box = st.parentElement, sh = [...st.querySelectorAll("thead th")].map((th) => th.innerText.trim().replace(/ [▲▼]$/, ""));
+      out.scSide = Math.max(0, box.scrollWidth - box.clientWidth);
+      for (const tr of st.querySelectorAll("tbody tr")) { const sym = tr.children[0].querySelector("b.lnk")?.textContent ?? "?";
+        [...tr.children].forEach((td, i) => { if (!td.classList.contains("num")) return; const text = ink(td); if (text && (text.r > R(td).right + 0.5 || text.l < R(td).left - 0.5)) out.spill.push(`SCREENER ${sym} ${sh[i]}`); }); }
+      return out;
+    };
+    const PLACES = [
+      ["C1 1440x900", [1440, 900], { size: "AUTO", compact: false, v: 2 }], ["C2 1280x720", [1280, 720], { size: "AUTO", compact: false, v: 2 }],
+      ["1179x540, the least AUTO window", [1179, 540], { size: "AUTO", compact: false, v: 2 }], ["C8 1440x900, text S", [1440, 900], { size: "S", compact: false, v: 2 }],
+      ["1440x900, text L", [1440, 900], { size: "L", compact: false, v: 2 }], ["1440x900, text XL", [1440, 900], { size: "XL", compact: false, v: 2 }],
+      ["COMPACT 1440x900", [1440, 900], { size: "AUTO", compact: true, v: 2 }], ["COMPACT 1280x720", [1280, 720], { size: "AUTO", compact: true, v: 2 }],
+      ["COMPACT 1920x1080", [1920, 1080], { size: "AUTO", compact: true, v: 2 }], ["COMPACT 1440x900, text XL", [1440, 900], { size: "XL", compact: true, v: 2 }],
+    ];
+    for (const [label, [w, h], prefs] of PLACES) {
+      const look = async (sigma) => {
+        const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+        await ctx.addInitScript(([pr, on]) => { try { localStorage.setItem("om_prefs", JSON.stringify(pr)); localStorage.setItem("om_mock_wide", "1"); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); if (on) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", "0"); } catch {} }, [prefs, sigma]);
+        const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+        try {
+          await p.goto(MOCK + "#equities/kospi", { waitUntil: "networkidle" }); await p.waitForSelector('.panel[data-k="eq-screener"] table.secT tbody tr', { timeout: 20000 });
+          await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p);
+          return { ...(await p.evaluate(ROOM)), cols: await p.evaluate(() => [...document.querySelectorAll("table.eqmv")][0] ? [...document.querySelectorAll("table.eqmv")[0].querySelectorAll("thead th")].filter((th) => th.getBoundingClientRect().width > 0).map((th) => th.innerText.trim()) : []), errs };
+        } finally { await ctx.close(); }
+      };
+      const a = await look(true), z0 = await look(false);
+      const newSpill = a.spill.filter((x) => !z0.spill.includes(x) || /1D σ$/.test(x));
+      const cutNames = Object.keys(z0.names).filter((s) => z0.names[s] && a.names[s] === false), cutSectors = Object.keys(z0.sectors).filter((s) => z0.sectors[s] && a.sectors[s] === false);
+      ck(`${label}: MOVERS ${a.listW.join(" + ")} CSS px a list (${a.cols.join(" · ")}); room left, CSS px: ${Object.entries(a.spare).map(([k, v]) => `${k} ${v}`).join(", ")} (without 1D σ: ${Object.entries(z0.spare).map(([k, v]) => `${k} ${v}`).join(", ")}); no figure past its cell's side that was not before (${newSpill.length}; ${z0.spill.length} without the column), no 1D σ past its side`, a.cols.includes("1D σ") && !z0.cols.includes("1D σ") && newSpill.length === 0 && a.errs.length === 0 && z0.errs.length === 0, { newSpill: newSpill.slice(0, 6), before: z0.spill.slice(0, 3), errs: [...a.errs, ...z0.errs] });
+      ck(`${label}: every name and sector whole without the column whole with it (${Object.values(a.names).filter(Boolean).length} of ${Object.keys(a.names).length} names whole; ${cutNames.length} newly cut, ${cutSectors.length} sectors newly cut); SECTOR ${a.secShown ? "shown" : "left out"} as before`, cutNames.length === 0 && cutSectors.length === 0 && a.secShown === z0.secShown, { cutNames, cutSectors, sec: [a.secShown, z0.secShown] });
+      ck(`${label}: MOVERS' head ${a.headH} px as before (${z0.headH}); ${a.wholeRows} whole rows in view (${z0.wholeRows} before); SCREENER's box ${a.scSide ? `scrolls ${a.scSide} px sideways (${z0.scSide} before)` : "does not scroll sideways"}`, Math.abs(a.headH - z0.headH) <= 0.5 && a.wholeRows >= z0.wholeRows && (z0.scSide > 1 || a.scSide <= 1), { a: { headH: a.headH, rows: a.wholeRows, side: a.scSide }, before: { headH: z0.headH, rows: z0.wholeRows, side: z0.scSide } });
+    }
+  }
+
   console.log("\n[a stock's statements where they are wider than their box, walked: at rest, each press of ‹ earlier years, swipes of 40 px each way; no period drawn in part beside the names or at the right edge]");
   for (const s of FIN_WALKS) {
     const { ctx, p, errs } = await open(b, s);

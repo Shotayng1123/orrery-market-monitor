@@ -9747,6 +9747,109 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         && ["SP500", "NK225", "NDX", "TOPIX"].every((x, i, a) => i === 0 || byListOrder(a[i - 1], x) < 0) && byListOrder("TWSE", "AAA") < 0 && byListOrder("AAA", "ZZZ") < 0, said1);
   }
 
+  console.log("\n[S9] IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3 slice 9): a member row's 1D in σ in MOVERS and SCREENER, worked out on the server by MARKETS' rule (sigma.ts usableSd and zDay on the member's own windows): a row at its quote against the 63 changes up to its last booked close (sd63), a row at its booked close against the 63 before it (sd63x), each only where its window ends where it should (ledger I2s-S9a), a dash under 60 changes; the cell's tooltip \"‹n› changes, ‹from›–‹to›\" and its fallback (I2s-S9b); a 1D σ that rounds to 0.0 written with no sign; and the column only where the answer carries the fields (rule S)");
+  {
+    // read through the modules, so that a function not there yet fails its own check and not the whole file
+    const SG = await import("../supabase/functions/_shared/sigma.ts") as Record<string, unknown>;
+    // a file not there yet is said in fixed words: a job's log is public, and an error's message can carry a machine's path
+    let MS: Record<string, unknown> = {}, msGone = false;
+    try { MS = await import("../web/src/lib/membersigma.ts") as Record<string, unknown>; } catch { msGone = true; }
+    type Day = { z1d: number | null; zN: number | null; zFrom: string | null; zTo: string | null };
+    type Row = { symbol: string; d: string; close: number; prev: number | null; pct1d: number | null; q_price?: number | null; q_prev?: number | null; q_time?: string | null } & Record<string, unknown>;
+    const memberDay = typeof SG.memberDay === "function" ? SG.memberDay as (r: Row, atQuote: boolean) => Day : null;
+    const withMemberDay = typeof SG.withMemberDay === "function" ? SG.withMemberDay as (r: Row, atQuote: boolean, read: boolean) => Row & Partial<Day> : null;
+    const memberSig = typeof SG.memberSigma === "function" ? SG.memberSigma as (c: Array<{ d: string; close: number }>) => Record<string, unknown> : null;
+    const cellOf = typeof MS.memberSigmaCell === "function" ? MS.memberSigmaCell as (r: { z1d?: number | null }) => string : null;
+    const tipOf = typeof MS.memberSigmaTip === "function" ? MS.memberSigmaTip as (r: { d: string; z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null }) => string : null;
+    const hasCol = typeof MS.hasMemberSigma === "function" ? MS.hasMemberSigma as (rows: ReadonlyArray<Record<string, unknown>>) => boolean : null;
+    ck(`the server's rule (sigma.ts memberDay, withMemberDay) and the page's (web/src/lib/membersigma.ts: hasMemberSigma, memberSigmaCell, memberSigmaTip) are there${msGone ? " (web/src/lib/membersigma.ts could not be loaded)" : ""}`, !!memberDay && !!withMemberDay && !!cellOf && !!tipOf && !!hasCol, { sigma: Object.keys(SG).filter((k) => /member/i.test(k)), page: Object.keys(MS) });
+    // a member's booked closes, oldest first, on weekdays to Thu 10 Dec 2026, dated as the statistics job dates them
+    // (istats.ts closeDay: a .TW name by Taipei's day, any other by UTC's); each close a step of a fixed walk
+    const weekdays = (n: number, endMs: number, hourUtc: number): number[] => { const out: number[] = []; for (let t = endMs; out.length < n; t -= 86400e3) { const wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5) out.unshift(t + hourUtc * 3600e3); } return out; };
+    const END = Date.parse("2026-12-10T00:00:00Z");
+    const closesOf = (n: number, seed: number, tw = false): Array<{ d: string; close: number }> => weekdays(n, END, tw ? 5.5 : 21).map((t, i) => ({ d: tw ? srv.localDate("Asia/Taipei", t / 1000) : new Date(t).toISOString().slice(0, 10), close: 100 * Math.exp(0.015 * Math.sin(i * 1.7 + seed) + 0.004 * i + 0.01 * Math.cos(i * 0.37 * seed)) }));
+    // the row the statistics job writes (istats.ts computeIndexStats): the newest close, the one before, the day's change,
+    // and the two windows (memberSigma); a quote of the next session, as the flow job keeps it
+    const pctOf = (a: number, b: number) => (b / a - 1) * 100;
+    const booked = (symbol: string, cl: Array<{ d: string; close: number }>, q: { price: number; at: string } | null): Row => {
+      const n = cl.length, last = cl[n - 1], prev = cl[n - 2];
+      return { symbol, d: last.d, close: last.close, prev: prev.close, pct1d: pctOf(prev.close, last.close), ...(memberSig ? memberSig(cl) : {}), ...(q ? { q_price: q.price, q_prev: last.close, q_time: q.at } : {}) };
+    };
+    const want = (pct: number | null, sd: number | null, n: number) => zDay(pct, usableSd(sd, n));
+    const near = (a: number | null | undefined, b: number | null) => a != null && b != null && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
+    // intraday: Fri 11 Dec 2026, a quote of 15:00 UTC (New York in session) after the close booked for 10 Dec
+    {
+      const cl = closesOf(80, 1), s = sigmaStats(cl, "price"), b = booked("AAA", cl, { price: cl[79].close * 1.031, at: "2026-12-11T15:00:00Z" });
+      const live = liveRows([b], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)), r = live.rows[0];
+      const got = memberDay ? memberDay(r, r !== b) : null, z = want(r.pct1d, s.sd, s.n);
+      ck(`intraday: a row at its quote (+${r.pct1d?.toFixed(2)}% on the close of ${b.d}) is measured against the 63 changes up to that close: ${got?.z1d?.toFixed(4)} = zDay(1D, usableSd(sd, n)) = ${z?.toFixed(4)}, window ${got?.zFrom} – ${got?.zTo} (${got?.zN} changes), the newest change in it the booked close's own, never the quote's`,
+        !!live.live && r !== b && near(got?.z1d, z) && got?.zN === 63 && got?.zFrom === s.from && got?.zTo === b.d && s.to === b.d, { got, z, s: { sd: s.sd, n: s.n, from: s.from, to: s.to } });
+      // the same closes once the day is booked and the market shut: the row is its own close, measured against the 63 before it
+      const got2 = memberDay ? memberDay(b, false) : null, z2 = want(b.pct1d, s.sdx, s.nx);
+      ck(`closed: the row at its booked close of ${b.d} (${b.pct1d?.toFixed(2)}%) is measured against the 63 changes before it: ${got2?.z1d?.toFixed(4)} = zDay(1D, usableSd(sdx, nx)) = ${z2?.toFixed(4)}, window ${got2?.zFrom} – ${got2?.zTo}, which ends at the close before (${cl[78].d}); not against the window that holds the day itself (${want(b.pct1d, s.sd, s.n)?.toFixed(4)})`,
+        near(got2?.z1d, z2) && got2?.zN === 63 && got2?.zFrom === s.fromx && got2?.zTo === cl[78].d && !near(got2?.z1d, want(b.pct1d, s.sd, s.n)), { got2, z2 });
+      // the route's step (withMemberDay): the fields are added where the σ columns were read, and no field of the row changes
+      const added = withMemberDay ? withMemberDay(r, true, true) : null, plain = withMemberDay ? withMemberDay(r, true, false) : null;
+      const keys = (o: object | null) => (o ? Object.keys(o).sort().join() : "");
+      const kept = !!added && Object.entries(r).every(([k, v]) => JSON.stringify((added as Record<string, unknown>)[k]) === JSON.stringify(v));
+      ck(`the route's row: with the σ columns read it gains z1d, zN, zFrom and zTo, the market table's names (${keys(added).split(",").filter((k) => !(k in r)).join(", ") || "none"}), every field it had unchanged (${kept}); without them (a database from before 20261210000001) it is the row as before, key for key (rule S)`,
+        !!added && keys(added) === [...Object.keys(r), "z1d", "zN", "zFrom", "zTo"].sort().join() && kept && near(added.z1d ?? null, z) && keys(plain) === keys(r), { added: keys(added), plain: keys(plain) });
+    }
+    // ledger I2s-S9a: an old server's booking on the new database moves d, close and prev and leaves the σ of an earlier
+    // close (to63 an earlier day): no σ from that window, at the quote or at the close; nor a close whose window before it
+    // does not end before it
+    {
+      const cl = closesOf(80, 2), older = memberSig ? memberSig(cl.slice(0, 79)) : {}, b = { ...booked("BBB", cl, { price: cl[79].close * 0.97, at: "2026-12-11T15:00:00Z" }), ...older } as Row;
+      const live = liveRows([b], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)), r = live.rows[0];
+      const q = memberDay ? memberDay(r, true) : null, c = memberDay ? memberDay(b, false) : null;
+      const noX = memberDay ? memberDay({ ...booked("BBC", cl, null), to63x: cl[79].d } as Row, false) : null;
+      const none = (x: Day | null) => !!x && x.z1d === null && x.zN === null && x.zFrom === null && x.zTo === null;
+      ck(`I2s-S9a: a row booked for ${b.d} that carries the σ of the close of ${String(older.to63)} (to63 ≠ d) has no σ at its quote (${JSON.stringify(q)}) nor at its close (${JSON.stringify(c)}), where the stale windows would give ${want(r.pct1d, older.sd63 as number, older.n63 as number)?.toFixed(2)} and ${want(b.pct1d, older.sd63x as number, older.n63x as number)?.toFixed(2)}; a row at its close whose window before it ends on its own day (to63x = d) has none either (${JSON.stringify(noX)}); the cell a dash (${cellOf ? cellOf(c ?? {}) : "–"})`,
+        none(q) && none(c) && none(noX) && !!cellOf && cellOf(c ?? { z1d: null }) === "–", { q, c, noX });
+    }
+    // n = 59 a dash, n = 60 a σ: 61 closes give 60 changes to the newest close and 59 before it; from63 is not known (61
+    // closes: no 64th), so the tooltip falls back (I2s-S9b)
+    {
+      const cl = closesOf(61, 3), s = sigmaStats(cl, "price"), b = booked("CCC", cl, { price: cl[60].close * 1.02, at: "2026-12-11T15:00:00Z" });
+      const r = liveRows([b], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)).rows[0];
+      const at60 = memberDay ? memberDay(r, true) : null, at59 = memberDay ? memberDay(b, false) : null;
+      ck(`n = 60 (61 closes, at the quote): a σ (${at60?.z1d?.toFixed(3)} = ${want(r.pct1d, s.sd, s.n)?.toFixed(3)}, ${at60?.zN} changes); n = 59 (the same closes, at the close of ${b.d}): a dash (z1d ${at59?.z1d}, ${at59?.zN} changes, no window)`,
+        s.n === 60 && s.nx === 59 && near(at60?.z1d, want(r.pct1d, s.sd, s.n)) && at60?.zN === 60 && at59?.z1d === null && at59?.zN === 59 && at59?.zFrom === null && at59?.zTo === null, { at60, at59 });
+      const tip60 = tipOf && at60 ? tipOf({ d: b.d, ...at60 }) : "", tip59 = tipOf && at59 ? tipOf({ d: b.d, ...at59 }) : "";
+      ck(`I2s-S9b: its tooltip without a first close (from63 null at 61–63 closes): "${tip60}"; the dash's: "${tip59}"`,
+        at60?.zFrom === null && tip60 === `60 changes to ${fmtDate(cl[60].d)}` && tip59 === "No σ: 59 daily changes stored, 60 needed", { tip60, tip59 });
+    }
+    // a Taipei name (.TW, TWSE's list): its closes dated by Taipei's day, its quote by Taipei's session (LIST_TZ.TWSE)
+    {
+      const cl = closesOf(90, 4, true), s = sigmaStats(cl, "price"), b = booked("2330.TW", cl, { price: cl[89].close * 0.985, at: "2026-12-11T02:00:00Z" });
+      const live = liveRows([b], (iso) => srv.localDate("Asia/Taipei", Date.parse(iso) / 1000)), r = live.rows[0], got = memberDay ? memberDay(r, r !== b) : null, z = want(r.pct1d, s.sd, s.n);
+      const tip = tipOf && got ? tipOf({ d: b.d, ...got }) : "";
+      ck(`a .TW member at 10:00 Taipei on 11 Dec (its close of ${b.d} booked by Taipei's day): ${got?.z1d?.toFixed(4)} = ${z?.toFixed(4)}; its tooltip "${tip}"`,
+        !!live.live && b.d === "2026-12-10" && near(got?.z1d, z) && tip === `63 changes, ${fmtDate(s.from)}–${fmtDate(b.d)}`, { got, z, tip });
+    }
+    // the page's words and cells
+    {
+      const tipFull = tipOf ? tipOf({ d: "2026-12-10", z1d: 1.234, zN: 63, zFrom: "2026-09-08", zTo: "2026-12-10" }) : "";
+      const tipNone = tipOf ? tipOf({ d: "2026-12-10", z1d: null, zN: null, zFrom: null, zTo: null }) : "";
+      ck(`the tooltip "‹n› changes, ‹from›–‹to›" (the plan's, IDX-2): "${tipFull}"; with no σ stored for the row's close (none yet, or I2s-S9a): "${tipNone}"`,
+        tipFull === "63 changes, 8 Sep 2026–10 Dec 2026" && tipNone === "No σ stored for the close of 10 Dec 2026", { tipFull, tipNone });
+      const zs = [2.71, -2.71, 0.04, -0.04, 0, -0.049, 0.05, 12.34, null], cells = zs.map((z) => (cellOf ? cellOf({ z1d: z }) : "?"));
+      ck(`the zero rule: a 1D σ that rounds to 0.0 has no sign, as MARKETS' 1D in σ (fmtSigma): ${zs.map((z, i) => `${z} → "${cells[i]}"`).join(", ")}`,
+        JSON.stringify(cells) === JSON.stringify(["+2.7σ", "-2.7σ", "0.0σ", "0.0σ", "0.0σ", "0.0σ", "+0.1σ", "+12.3σ", "–"]) && zs.every((z, i) => cells[i] === fmtSigma(z)), cells);
+    }
+    // rule S: the column is drawn where the answer carries the fields (a server from before IDX-2σb, or the new server on a
+    // database without the σ columns, sends none: no column, never a column of dashes); a row of dashes where it does
+    {
+      const before = [{ symbol: "A", pct1d: 1 }, { symbol: "B", pct1d: -1 }], dashes = [{ symbol: "A", pct1d: 1, z1d: null, zN: 59 }, { symbol: "B", pct1d: -1, z1d: null, zN: null }], mixed = [{ symbol: "A", pct1d: 1, z1d: 0.8 }, { symbol: "B", pct1d: -1 }];
+      ck(`rule S: no column for an answer of a server from before (rows without z1d: ${hasCol ? hasCol(before) : "?"}) or of the new server on a database from before; a column for the new server's, a dash where a row has none (${hasCol ? hasCol(dashes) : "?"}, ${hasCol ? hasCol(mixed) : "?"}); the header's word "${String((eqWords as Record<string, unknown>).SIGMA_1D_MEMBER)}"`,
+        !!hasCol && !hasCol(before) && hasCol(dashes) && hasCol(mixed) && !hasCol([]) && (eqWords as Record<string, unknown>).SIGMA_1D_MEMBER === "1D σ");
+      // the route adds the fields only where it read the σ columns (selectCols' first set)
+      const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8") as string, route = api.slice(api.indexOf("async function indexStats("), api.indexOf("async function breadthHistory("));
+      ck("the route (index_stats) adds each row's day in σ only where it read the σ columns (selectCols' set 0): withMemberDay(…, r !== booked[i], sig) with sig = set === 0",
+        /const sig = set === 0;/.test(route) && /withMemberDay\(withLim\(withoutLimitCols\(r\), st\), r !== booked\[i\], sig\)/.test(route) && /import \{[^}]*\bwithMemberDay\b[^}]*\} from "\.\.\/_shared\/sigma\.ts";/.test(api));
+    }
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {
