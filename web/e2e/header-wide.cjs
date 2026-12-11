@@ -48,6 +48,22 @@ async function open(b, { vw, vh, size = "AUTO", six = false, compact = true }) {
   return { ctx, p, errs };
 }
 const settle = async (p, ms = 200) => { await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(ms); };
+// the page laid out and every face it asks for in (a face is asked for when the layout first draws a letter of its
+// subset), then two frames for what the end of a load set off
+const facesIn = (p) => p.evaluate(async () => { document.body.getBoundingClientRect(); await document.fonts.ready; await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); });
+// the window at the size the check set and the page drawn at it: a resize listener the check adds has run at that
+// width (in the same event as the page's own), then two frames for what it set off (at most 10 s; what is drawn then
+// is what the check reads). A new size reaches a page's listeners only at its next drawing, which can come seconds
+// after Playwright's call has returned (OFF-2)
+const sizeTo = async (p, w, set) => {
+  await p.evaluate(() => { window.__hwSized = 0; if (!window.__hwSizedOn) { window.__hwSizedOn = true; addEventListener("resize", () => { window.__hwSized = innerWidth; }); } });
+  await set();
+  await p.waitForFunction((x) => window.__hwSized === x, w, { timeout: 10000 }).catch(() => {});
+  await p.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))));
+};
+// the one-screen layout refused and the page drawn so: COMPACT's chip in the row with its reason (at most 10 s; what
+// is drawn then is what the check reads)
+const refused = (p) => p.waitForFunction(() => !document.body.classList.contains("term") && !!document.querySelector("#topbar #cmp-ctl.off"), null, { timeout: 10000 }).catch(() => {});
 const go = async (p) => { await p.goto(MOCK + "#market", { waitUntil: "networkidle" }); await p.waitForSelector("table.mkt", { timeout: 20000 }); await p.waitForSelector("#alerts .alrt .nm"); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p, 300); };
 // the live page's longer states of the row's chips: DATA OK, a countdown of four characters, a 14-letter account
 const longChips = (p) => p.evaluate(() => { document.querySelector("#hlth").lastChild.nodeValue = "OK"; document.querySelector("#nxt").lastChild.nodeValue = "10:00"; const u = document.querySelector("#userchip"); if (u) u.firstChild.nodeValue = "ABCDEFGHIJKLMN"; });
@@ -196,18 +212,45 @@ const spaced = (p, px) => p.evaluate((x) => { const all = [...document.body.quer
     ck(`1440x900, the faces 2.5 s late, every letter 3.8 px wider: the one-screen layout is not refused (term: ${r.term}), the fit has taken its step "${r.fit}" on the faces as loaded (${r.faces.join(", ") || "none"}), one row (${r.h} px)`, r.term && r.h <= 25 && (r.fit === "min" || r.fit === "nolabel") && errs.length === 0, { r, errs });
     await ctx.close();
   }
-  { // the fit's last step (A.2.5 step 3): 7 px more to every letter, where the row's fixed items alone pass the row (A.5)
+  // the fit's last step (A.2.5 step 3): 7 px more to every letter, where the row's fixed items alone pass the row
+  // (A.5). The scrolling layout the refusal gives draws a letter the one-screen layout does not ("†" in MARKETS' σ
+  // note), and its face file (IBM Plex Mono's latin-ext) is asked for only then; when a face load ends, the fit takes
+  // the refusal at this window size back once and measures again (lib/prefs.ts retryTerm), and with the 7 px still
+  // there refuses again in the same task. Until OFF-2 the check read the refusal 400 ms after the 7 px and then took
+  // them away: a load that ended after that, at 1440x900, or with the window already 1500 px wide but before the page
+  // had taken that size (the retry then takes back 1440x900's refusal), had the fit measure letters that fit, and back
+  // at 1440x900 the one-screen layout was drawn, the very line main's run 48655060613 printed (test-installed, beside
+  // index-room-2; README.md, "Tests"). So the refusal is read 400 ms after the 7 px, as before, and again once it is
+  // drawn and every face it asks for is in, and at the other window size its faces are in before the window comes
+  // back. Run three times: as the page loads its faces; with each
+  // face file asked for after the page's first load answered only once the window is back at 1440x900, or after 3 s,
+  // whichever comes first (the load's end at the worst moment for the check as it was, which fails so); and with each
+  // new window size reaching the page 1 s after the check asks for it. A size reaches the page's resize listeners only
+  // at its next drawing: beside index-room-2 on two cores the page drew nothing for 4 s while it still answered the
+  // check, the reads at 1500x900 and back at 1440x900 found the size before, and the check failed (OFF-2). So each
+  // read waits until the page has taken the size the check set and drawn at it (sizeTo).
+  for (const how of ["", "held", "late"]) {
+    const held = how === "held";
     const { ctx, p, errs } = await open(b, { vw: 1440, vh: 900 });
-    await go(p); await longChips(p); await spaced(p, 7); await p.waitForTimeout(400);
+    let hold = false, back = () => {};
+    const backAt1440 = new Promise((ok) => { back = ok; });
+    if (held) await ctx.route(/^https:\/\/fonts\.gstatic\.com\//, async (r) => { if (hold) await Promise.race([backAt1440, new Promise((ok) => setTimeout(ok, 3000))]); await r.continue().catch(() => {}); });
     const st = () => p.evaluate(() => { const c = document.querySelector("#cmp-ctl"); return { term: document.body.classList.contains("term"), cmp: document.body.classList.contains("cmp"), shown: !!c && c.getClientRects().length > 0 && !c.closest("#more")?.getClientRects().length, opacity: c ? getComputedStyle(c).opacity : null, title: c ? c.title : null }; });
+    // the refusal as drawn: the one-screen layout off, COMPACT lit in the row at 0.55 opacity with its reason
+    const why = (s) => !s.term && s.cmp && s.shown && Math.abs(Number(s.opacity) - 0.55) < 0.01 && /^COMPACT is on\. This browser draws the one-screen header wider than this window holds, so the window scrolls\. Another window size or text size tries again\. Click to turn COMPACT off\.$/.test(s.title);
+    await go(p); hold = true; await longChips(p); await spaced(p, 7); await p.waitForTimeout(400);
+    const early = await st();   // drawn 400 ms after the 7 px, as main's check read it (OFF-2 keeps that bound)
+    await refused(p); await facesIn(p); await refused(p); await p.waitForTimeout(400);
     const r = await st();
     await p.evaluate(() => document.body.querySelectorAll("*").forEach((e) => e.style && e.style.removeProperty("letter-spacing")));
-    await p.setViewportSize({ width: 1500, height: 900 }); await p.waitForTimeout(400);
+    const size = (w) => sizeTo(p, w, async () => { const vs = { width: w, height: 900 }; if (how === "late") { setTimeout(() => p.setViewportSize(vs).catch(() => {}), 1000); return; } await p.setViewportSize(vs); });
+    await size(1500); await p.waitForTimeout(400);
     const other = await p.evaluate(() => document.body.classList.contains("term"));
-    await p.setViewportSize({ width: 1440, height: 900 }); await p.waitForTimeout(400);
+    await facesIn(p);
+    await size(1440); back(); await p.waitForTimeout(400);
     const again = await st();
-    ck(`1440x900, 7 px more to every letter: the one-screen layout is refused for this window and text size, COMPACT stays lit in the row at ${r.opacity} opacity and says why; another window size tries again (${other ? "one-screen" : "refused"}); back at 1440x900 it stays refused for the page's life`,
-      !r.term && r.cmp && r.shown && Math.abs(Number(r.opacity) - 0.55) < 0.01 && /^COMPACT is on\. This browser draws the one-screen header wider than this window holds, so the window scrolls\. Another window size or text size tries again\. Click to turn COMPACT off\.$/.test(r.title) && other && !again.term && again.title === r.title && errs.length === 0, { r, other, again, errs });
+    ck(`1440x900, 7 px more to every letter${held ? ", each face file asked for after the page's first load answered once the window is back at 1440x900 or after 3 s" : how === "late" ? ", each new window size reaching the page 1 s after it is asked for" : ""}: the one-screen layout is refused for this window and text size, COMPACT stays lit in the row at ${r.opacity} opacity and says why; another window size tries again (${other ? "one-screen" : "refused"}); back at 1440x900 it stays refused for the page's life`,
+      why(early) && why(r) && other && !again.term && again.title === r.title && errs.length === 0, { early: why(early) ? "refused" : early, r, other, again, errs });
     await ctx.close();
   }
 
