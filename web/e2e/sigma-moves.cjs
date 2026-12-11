@@ -285,4 +285,83 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
     ck(`${name}: no page errors`, errs.length === 0, errs); await ctx.close();
   }
 
+  // IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3, slice 9): each member's 1D in σ in EQUITIES' MOVERS and SCREENER, as
+  // the server works it out (supabase/functions/_shared/sigma.ts memberDay) and the local copy's stand-in lists carry it
+  // (lib/mock.ts: in the S&P 500's list a row with 59 changes stored, a dash, and one whose window's first close is not
+  // stored, the tooltip's fallback). With `om_mock_sigma` = "0" the answer is a server's from before (no z1d on a row):
+  // no column at all, never a column of dashes (rule S); with "unbooked" the new server before the statistics job has
+  // booked the list's σ (z1d and zN null on every row, C/ledger.md I2b-SIG-B1): no column either. The phone layouts keep
+  // their lines (e2e/phone-equities.cjs).
+  console.log("\n[EQUITIES, computer: 1D σ in MOVERS and SCREENER (IDX-2σb)]");
+  { const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dt = (iso) => { const [y, m, d] = String(iso).split("-").map(Number); return `${d} ${MON[m - 1]} ${y}`; };
+    const stats = (p) => p.evaluate(async () => { const { mockAction } = await import("/orrery-market-monitor/src/lib/mock.ts"); return mockAction("index_stats", { idx: "SP500" }).rows; });
+    const eqView = (p) => p.evaluate(() => {
+      const mv = document.querySelector('.panel[data-k="eq-movers"]'), sc = document.querySelector('.panel[data-k="eq-screener"]'), vis = (e) => e.getBoundingClientRect().width > 0;
+      const lists = [...mv.querySelectorAll("table.eqmv")].map((t) => {
+        const all = [...t.querySelectorAll("thead th")], si = all.findIndex((th) => th.innerText.trim() === "1D σ"), sig = t.querySelector("thead th .sig");
+        return { heads: all.filter(vis).map((th) => th.innerText.trim()), headTip: si >= 0 ? all[si].title : null, sigCase: sig ? getComputedStyle(sig).textTransform : null,
+          rows: [...t.querySelectorAll("tbody tr")].map((tr) => { const c = si >= 0 ? tr.children[si] : null; return { sym: tr.children[0].title.match(/\(([^()]+)\)$/)?.[1] ?? null, z: c?.textContent ?? null, tip: c?.title ?? null, up: !!c?.classList.contains("up"), dn: !!c?.classList.contains("dn"), whole: c ? c.scrollWidth <= c.clientWidth + 1 : null }; }) };
+      });
+      const sh = [...sc.querySelectorAll("thead th")].map((th) => th.innerText.trim()), zi = sh.findIndex((h) => /^1D σ( [▲▼])?$/.test(h));
+      const srows = [...sc.querySelectorAll("tbody tr")].map((tr) => ({ sym: tr.children[0].querySelector("b.lnk")?.textContent ?? null, z: zi >= 0 ? tr.children[zi].textContent : null, tip: zi >= 0 ? tr.children[zi].title : null }));
+      const sigmaText = [...mv.querySelectorAll("td"), ...sc.querySelectorAll("td")].filter((td) => /σ$/.test(td.textContent.trim())).length;
+      return { lists, sh, zi, srows, sigmaText, ox: document.documentElement.scrollWidth - innerWidth };
+    });
+    const D1 = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
+    for (const [name, prefs, mode] of [["1440x900", AUTO, null], ["1440x900 XL", XL, null], ["1440x900, the answer of a server from before (om_mock_sigma \"0\")", AUTO, "0"], ["1440x900, the new server before the list's σ is booked (om_mock_sigma \"unbooked\")", AUTO, "unbooked"]]) {
+      const sigma = mode === null;
+      const { ctx, p, errs } = await page(b, { viewport: { width: 1440, height: 900 } }, prefs);
+      await p.addInitScript((m) => { try { if (m === null) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", m); } catch {} }, mode);
+      await go(p, "#equities/spx", "table.eqmv tbody tr");
+      const rows = await stats(p), by = new Map(rows.map((r) => [r.symbol, r])), v = await eqView(p);
+      if (!sigma) {
+        const carried = mode === "0" ? rows.every((r) => !("z1d" in r)) : rows.length > 0 && rows.every((r) => r.z1d === null && r.zN === null && "z1d" in r);
+        ck(`${name}: MOVERS headed as before (${v.lists.map((l) => l.heads.join(" · ")).join(" | ")}), SCREENER has no 1D σ, no cell writes a σ; ${mode === "0" ? "no row of the answer carries z1d" : "every row of the answer carries z1d and zN, null"}`, v.lists.length === 2 && v.lists.every((l) => l.heads.join() === "NAME,SECTOR,LAST,1D,1W") && v.zi === -1 && v.sigmaText === 0 && carried, v);
+        ck(`${name}: nothing runs off the page sideways; no page errors`, v.ox <= 0 && errs.length === 0, { ox: v.ox, errs }); await ctx.close(); continue;
+      }
+      const want = prefs === XL ? "NAME,LAST,1D,1W,1D σ" : "NAME,SECTOR,LAST,1D,1W,1D σ";
+      ck(`${name}: both MOVERS lists end in 1D σ, after 1W, the σ kept lower case under the upper-cased header (${v.lists.map((l) => l.heads.join(" · ")).join(" | ")}); its tooltip says what it is ("${(v.lists[0]?.headTip ?? "").slice(0, 80)}…")`, v.lists.length === 2 && v.lists.every((l) => l.heads.join() === want && l.sigCase === "none" && /63 daily changes/.test(l.headTip ?? "")), v.lists.map((l) => ({ heads: l.heads, sigCase: l.sigCase, tip: l.headTip })));
+      const mrows = v.lists.flatMap((l) => l.rows), bad = mrows.filter((x) => { const r = by.get(x.sym); return !r || x.z !== fmtS(r.z1d) || (r.z1d != null && Math.abs(r.z1d) >= 0.05 && (r.z1d > 0 ? !x.up : !x.dn)) || !x.whole; });
+      ck(`${name}: each of the ${mrows.length} rows' 1D σ is its row's z1d written as MARKETS writes 1D in σ, in its sign's colour, whole ("${mrows[0]?.z}" for ${mrows[0]?.sym})`, mrows.length === 30 && bad.length === 0, bad.slice(0, 3));
+      const val = mrows.find((x) => by.get(x.sym)?.z1d != null && by.get(x.sym)?.zFrom), r0 = val && by.get(val.sym);
+      ck(`${name}: a value's tooltip "${val?.tip}" ("‹n› changes, ‹from›–‹to›", the plan's)`, !!val && val.tip === `${r0.zN} changes, ${dt(r0.zFrom)}–${dt(r0.zTo)}` && new RegExp(`^\\d+ changes, ${D1}–${D1}$`).test(val.tip), { val, r0 });
+      const dash = mrows.find((x) => by.get(x.sym)?.z1d == null), rd = dash && by.get(dash.sym);
+      ck(`${name}: a row with ${rd?.zN} changes stored has a dash, its tooltip "${dash?.tip}"`, !!dash && dash.z === "–" && rd.zN === 59 && dash.tip === "No σ: 59 daily changes stored, 60 needed", { dash, rd });
+      const fb = mrows.find((x) => { const r = by.get(x.sym); return r?.z1d != null && r.zFrom == null; }), rf = fb && by.get(fb.sym);
+      ck(`${name}: a row whose window's first close is not stored (${rf?.zN} changes) says up to when: "${fb?.tip}" (I2s-S9b)`, !!fb && fb.tip === `${rf.zN} changes to ${dt(rf.zTo)}` && /^\d+ changes to \d{1,2} [A-Z][a-z]{2} \d{4}$/.test(fb.tip), { fb, rf });
+      if (prefs === AUTO) {
+        ck(`${name}: SCREENER's 1D σ right after 1D (${v.sh.slice(3, 7).join(" · ")}); every row's cell its row's z1d (${v.srows.length} rows)`, v.zi > 0 && v.sh[v.zi - 1].startsWith("1D") && !/σ/.test(v.sh[v.zi - 1]) && v.srows.length > 0 && v.srows.every((x) => x.z === fmtS(by.get(x.sym)?.z1d) && (by.get(x.sym)?.z1d == null ? /^No σ/.test(x.tip) : /^\d+ changes(, | to )/.test(x.tip))), { sh: v.sh, odd: v.srows.filter((x) => x.z !== fmtS(by.get(x.sym)?.z1d)).slice(0, 3) });
+        const order = async () => (await eqView(p)).srows.map((x) => x.z), num = (z) => (z === "–" ? null : parseFloat(z));
+        const sortedBy = (zs, dir) => { const n = zs.map(num), firstDash = n.indexOf(null); return (firstDash < 0 || n.slice(firstDash).every((x) => x == null)) && n.filter((x) => x != null).every((x, i, a) => i === 0 || (dir < 0 ? x <= a[i - 1] : x >= a[i - 1])); };
+        const th = p.locator('.panel[data-k="eq-screener"] thead th', { hasText: /^1D σ/ });
+        await th.click(); await p.waitForTimeout(250); const down = await order(), tDown = (await eqView(p)).sh[v.zi];
+        await th.click(); await p.waitForTimeout(250); const up = await order(), tUp = (await eqView(p)).sh[v.zi];
+        ck(`${name}: a click on SCREENER's 1D σ sorts by it, largest first ("${tDown}": ${down.slice(0, 3).join(", ")} …), a second smallest first ("${tUp}"); the dashes last both ways`, tDown === "1D σ ▼" && tUp === "1D σ ▲" && sortedBy(down, -1) && sortedBy(up, 1) && down.includes("–"), { tDown, tUp, down: down.slice(0, 5), up: up.slice(0, 5) });
+      }
+      ck(`${name}: nothing runs off the page sideways; no page errors`, v.ox <= 0 && errs.length === 0, { ox: v.ox, errs }); await ctx.close();
+    }
+    // I2br-W2 (the re-check of 11 Dec 2026, and the orchestrator's decision): MOVERS draws 1D σ only where a list has room
+    // for the widest figures in both letter placements (tokens.css, a container query on the list's own width); below it
+    // the list is live's, its widths (NAME 40% · SECTOR 26% · LAST 13% · 1D 10.5% · 1W 10.5%) and no column. The rule
+    // follows the window and the text size as they change, with no reload: 1440x900 at AUTO (lists of 720 CSS px), the
+    // window made 1100x800 (581: none) and 1440x900 again, then text L (596: none) and AUTO again
+    { const { ctx, p, errs } = await page(b, { viewport: { width: 1440, height: 900 } }, AUTO);
+      await go(p, "#equities/spx", "table.eqmv tbody tr"); await p.evaluate(() => { window.__sgMark = 1; });
+      const seen = async () => { await p.waitForTimeout(450); return p.evaluate(() => {
+        const z = parseFloat(getComputedStyle(document.body).zoom) || 1, ts = [...document.querySelectorAll("table.eqmv")], R = (e) => e.getBoundingClientRect();
+        return { mark: window.__sgMark === 1, lists: ts.map((t) => { const ths = [...t.querySelectorAll("thead th")].filter((th) => R(th).width > 0), tw = R(t).width;
+          return { w: Math.round(tw / z), heads: ths.map((th) => th.innerText.trim()).join(","), shares: ths.map((th) => Math.round((R(th).width / tw) * 10000) / 100), sg: [...t.querySelectorAll(".c-sg")].filter((e) => R(e).width > 0).length }; }) }; }); };
+      const pickSize = async (k) => { await p.locator(".pick", { has: p.locator('select[aria-label="Text size"]') }).locator("select").selectOption(k); };
+      const WITH = "NAME,SECTOR,LAST,1D,1W,1D σ", LIVE = "NAME,SECTOR,LAST,1D,1W", liveShares = (l) => l.shares.length === 5 && [40, 26, 13, 10.5, 10.5].every((v, i) => Math.abs((l.shares[i] - v) * l.w / 100) <= 0.5);
+      const drawn = (x) => x.lists.length === 2 && x.lists.every((l) => l.heads === WITH && l.sg === 16), none = (x) => x.lists.length === 2 && x.lists.every((l) => l.heads === LIVE && l.sg === 0 && liveShares(l));
+      const say = (x) => x.lists.map((l) => `${l.w} px: ${l.heads.replace(/,/g, " · ")}`)[0];
+      const s0 = await seen(); await p.setViewportSize({ width: 1100, height: 800 }); const s1 = await seen(); await p.setViewportSize({ width: 1440, height: 900 }); const s2 = await seen();
+      ck(`1440x900 → 1100x800 → 1440x900 at AUTO, no reload: MOVERS with 1D σ (${say(s0)}), without it and with live's widths (${say(s1)}; ${s1.lists[0]?.shares.join("/")}%), with it again (${say(s2)})`,
+        drawn(s0) && none(s1) && drawn(s2) && s2.mark, { s0, s1, s2 });
+      await pickSize("L"); const s3 = await seen(); await pickSize("AUTO"); const s4 = await seen();
+      ck(`1440x900, text AUTO → L → AUTO, no reload: without 1D σ at L, live's widths (${say(s3)}; ${s3.lists[0]?.shares.join("/")}%), with it again at AUTO (${say(s4)}); no page errors`,
+        none(s3) && drawn(s4) && s4.mark && errs.length === 0, { s3, s4, errs });
+      await ctx.close(); }
+  }
+
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

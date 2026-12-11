@@ -386,6 +386,27 @@ table.mvT td.nm{max-width:none;overflow:hidden;text-overflow:ellipsis}
 .mvwrap{container-type:inline-size}
 table.mvT.eqmv th.c-nm{width:40%} table.mvT.eqmv th.c-sec{width:26%} table.mvT.eqmv th.c-px{width:13%} table.mvT.eqmv th.c-ch{width:10.5%}
 @container (max-width:560px){table.mvT.eqmv .c-sec{display:none}}
+/* with 1D σ (IDX-2σb, 11 Dec 2026; `.sg` where the answer carries it): drawn only where the list has room for the
+   widest figures it sees (a price of 1,234,567, a 1W of "+123.4%", a 1D of "+29.9%", a 1D σ of "+12.3σ") in both
+   letter placements (e2e/placement.cjs: the installed fonts' fractional advances, and GitHub's, each letter a whole
+   device px), as e2e/layout-guard.cjs judges a spill (0.5 px; the re-check's I2br-W2). The list's width is this
+   container's (.mvwrap), in the page's own CSS px, so the rule follows the window and the text size as they change,
+   with no script. Its room comes from LAST, 1D and 1W in proportion to their widest figures, never from NAME or
+   SECTOR, which keep their shares (40% and 26%; a narrow list's NAME the 54.06% it takes without the column, 40 of
+   the 74 its SECTOR leaves). The least width, worked out over the zooms each layout draws a list at (lib/prefs.ts) and
+   held to this rule by sim/logic.test.ts [S9]: in the scrolling layout 623 CSS px (622.95, text S on GitHub, where a
+   figure is 7.06 px), a list without SECTOR 462 (461.0001); in COMPACT's scrolling layout, whose cells have 6 px a side,
+   650 and 481; in the one-screen layout, figures of 10 px with 3 a side, 571 (570.52, AUTO's zoom 0.917 on GitHub), and
+   every narrow list (the least, 420 CSS px at a fixed size or AUTO's zoom 0.9, needs 394; at AUTO's zoom above 0.9
+   the least, 462.8, needs 422.2). Under it the list is live's: its widths and no column. */
+table.mvT.eqmv.sg .c-sg{display:var(--sg-on,none)}
+table.mvT.eqmv.sg th.c-nm{width:var(--sg-nm,40%)} table.mvT.eqmv.sg th.c-px{width:var(--sg-px,13%)} table.mvT.eqmv.sg th.c-ch{width:var(--sg-1d,10.5%)} table.mvT.eqmv.sg th.c-ch+th.c-ch{width:var(--sg-1w,10.5%)} table.mvT.eqmv.sg th.c-sg{width:var(--sg-sg,auto)}
+@container (width >= 623px){body:not(.cmp) table.mvT.eqmv.sg{--sg-on:table-cell;--sg-px:10.76%;--sg-1d:7.37%;--sg-1w:8.5%;--sg-sg:7.37%}}
+@container (462px <= width <= 560px){body:not(.cmp) table.mvT.eqmv.sg{--sg-on:table-cell;--sg-nm:54.06%;--sg-px:14.54%;--sg-1d:9.96%;--sg-1w:11.48%;--sg-sg:9.96%}}
+@container (width >= 650px){body.cmp:not(.term) table.mvT.eqmv.sg{--sg-on:table-cell;--sg-px:10.76%;--sg-1d:7.37%;--sg-1w:8.5%;--sg-sg:7.37%}}
+@container (481px <= width <= 560px){body.cmp:not(.term) table.mvT.eqmv.sg{--sg-on:table-cell;--sg-nm:54.06%;--sg-px:14.54%;--sg-1d:9.96%;--sg-1w:11.48%;--sg-sg:9.96%}}
+@container (width >= 571px){body.term table.mvT.eqmv.sg{--sg-on:table-cell;--sg-px:10.76%;--sg-1d:7.37%;--sg-1w:8.5%;--sg-sg:7.37%}}
+@container (width <= 560px){body.term table.mvT.eqmv.sg{--sg-on:table-cell;--sg-nm:54.06%;--sg-px:14.54%;--sg-1d:9.96%;--sg-1w:11.48%;--sg-sg:9.96%}}
 /* a σ keeps its case where the rest is upper-cased: as a capital it is Σ, the sum sign (D-11) */
 .sig{text-transform:none}
 table.mkt th.wrap{white-space:normal}   /* "σ VS 1M AVG", "52W RANGE": a header may wrap; a figure never does */

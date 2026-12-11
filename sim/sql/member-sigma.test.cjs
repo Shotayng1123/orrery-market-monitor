@@ -19,12 +19,16 @@
 //     new database; the new server on the new database; the new server on the database of before, which still writes
 //     every other column, for one write more in all (not one more for each part of 500 rows), and answers in words,
 //     never with the database's own message.
+//   - since IDX-2σb (11 Dec 2026, slice 9): the route's day in σ on each member row (z1d, zN, zFrom, zTo; sigma.ts
+//     memberDay), during the session against the window up to the booked close and after the close against the one
+//     before it, a dash at the edge of SIGMA_MIN; on the database of before no such field (rule S).
 // From sim/sql:  npm test
 const { PGlite } = require("@electric-sql/pglite");
 const fs = require("fs"), path = require("path"), os = require("os"), url = require("url"), Module = require("node:module");
 const ROOT = path.join(__dirname, "..", ".."), FN = path.join(ROOT, "supabase", "functions"), MIG = path.join(ROOT, "supabase", "migrations");
 const FILE = "20261210000001_member_sigma.sql", PREV = "20261208000001_idx_twse.sql";
 const SIG = ["sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"];
+const DAY = ["z1d", "zN", "zFrom", "zTo"];   // the route's day in σ on a member row (IDX-2σb)
 let pass = 0, fail = 0;
 const ck = (name, cond, detail) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ " + name + (detail !== undefined ? "  ->  " + JSON.stringify(detail).slice(0, 900) : "")); } };
 const near = (a, b) => (a == null && b == null) || (a != null && b != null && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b)));
@@ -293,8 +297,48 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   ck(`after 10 Dec's close the rows are at their booked closes (live ${JSON.stringify(rc?.live)}), each with the σ stored (${5 - offC.length} of 5), the window before the day's change ending at the close before it (to63x ${ac?.to63x}); MOVERS' rows carry the same (${mv.filter((r) => JSON.stringify(sigOf(r)) === JSON.stringify(rowSig(rc, r.symbol))).length} of ${mv.length})`,
     rc?.live === null && offC.length === 0 && ac.to63x === "2026-12-09" && ac.d === "2026-12-10" && mv.length > 0 && mv.every((r) => SIG.every((c) => c in r) && JSON.stringify(sigOf(r)) === JSON.stringify(rowSig(rc, r.symbol))), { offC });
   const keysOld = ["symbol", "name", "sector", "industry", "weight", "d", "close", "prev", "pct1d", "pct1w", "pct1m", "pct3m", "pct6m", "pct12m", "pct36m", "dma50", "dma200", "hi52", "lo52", "mcap", "volume", "adv3m", "turnover", "adv_turnover", "quote_at", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "q_price", "q_prev", "q_time"];
+  // IDX-2σb (11 Dec 2026): each row's day in σ, worked out here as MARKETS' rule reads (tablecore.ts): at its quote the
+  // window up to its booked close, at its booked close the window before it, each only where it ends where it should
+  // (to63 = d; to63x before d), no σ under 60 changes or of zero; MOVERS' rows the same as their rows
+  const dayWant = (r, quote) => {
+    const fits = r.to63 === r.d && (quote || (typeof r.to63x === "string" && r.to63x < r.d));
+    if (!fits) return { z1d: null, zN: null, zFrom: null, zTo: null };
+    const sd = quote ? r.sd63 : r.sd63x, n = quote ? r.n63 : r.n63x, ok = typeof sd === "number" && sd > 0 && n >= 60;
+    return { z1d: ok && typeof r.pct1d === "number" ? r.pct1d / sd : null, zN: n, zFrom: ok ? (quote ? r.from63 : r.from63x) : null, zTo: ok ? (quote ? r.to63 : r.to63x) : null };
+  };
+  const dayOf = (r) => (r ? Object.fromEntries(DAY.map((c) => [c, c in r ? r[c] : "absent"])) : null);
+  const dayOk = (r, quote) => { const g = dayOf(r), w = dayWant(r, quote); return !!g && near(g.z1d, w.z1d) && g.zN === w.zN && g.zFrom === w.zFrom && g.zTo === w.zTo; };
+  const dayWords = (ans) => ["AAA", "E59", "E60", "E61", "TWO"].map((s) => { const r = ans?.rows?.find((x) => x.symbol === s); return `${s} ${r?.z1d == null ? "–" : r.z1d.toFixed(2)} (${r?.zN ?? "no"} changes${r?.zTo ? ` to ${r.zTo}` : ""})`; }).join(", ");
+  const mvAll = (ans) => [...(ans?.movers?.top ?? []), ...(ans?.movers?.bottom ?? [])];
+  ck(`IDX-2σb: each row's day in σ (z1d, zN, zFrom, zTo) by MARKETS' rule: during 10 Dec's session against the window up to the booked close (${dayWords(ro)}), after the close against the window before it (${dayWords(rc)}); a dash at 59 changes, a σ at 60; MOVERS' rows the same as their rows (${mvAll(rc).filter((r) => JSON.stringify(dayOf(r)) === JSON.stringify(dayOf(rc?.rows?.find((x) => x.symbol === r.symbol)))).length} of ${mvAll(rc).length})`,
+    !!ro?.rows?.length && !!rc?.rows?.length && ro.rows.every((r) => dayOk(r, true)) && rc.rows.every((r) => dayOk(r, false)) && ro.rows.some((r) => typeof r.z1d === "number") && rc.rows.some((r) => typeof r.z1d === "number")
+      && rc.rows.some((r) => r.z1d === null && r.zN === 59) && rc.rows.some((r) => typeof r.z1d === "number" && r.zN === 60) && mvAll(rc).length > 0 && mvAll(rc).every((r) => JSON.stringify(dayOf(r)) === JSON.stringify(dayOf(rc.rows.find((x) => x.symbol === r.symbol)))),
+    { open: ro?.rows?.filter((r) => !dayOk(r, true)).map((r) => ({ s: r.symbol, got: dayOf(r), want: dayWant(r, true) })), closed: rc?.rows?.filter((r) => !dayOk(r, false)).map((r) => ({ s: r.symbol, got: dayOf(r), want: dayWant(r, false) })) });
   ck(`a field is added, none renamed or removed: a row carries every field of before (${keysOld.filter((k) => k in (ac ?? {})).length} of ${keysOld.length}) and the eight (${SIG.filter((k) => k in (ac ?? {})).length}); the answer's own fields are those of before (${Object.keys(rc ?? {}).join(",")})`,
     !!ac && keysOld.every((k) => k in ac) && SIG.every((k) => k in ac) && Object.keys(rc).join(",") === "idx,asOf,live,quoteAt,mfAt,mfD,breadth,sectors,movers,shorts,rows,members");
+
+  // the re-check's gap (e), on the database itself: after 10 Dec's booking by a server of before (every row's σ still the
+  // close of 9 Dec's, from the booking before it: C/ledger.md I2s-S9a) and before the statistics job's first σ booking of
+  // the list (every σ column null: I2b-SIG-B1), the route's rows, MOVERS' among them, carry no number in z1d or zN; the
+  // page draws the column only where a row does (lib/membersigma.ts hasMemberSigma), so it draws none. 10 Dec's σ put
+  // back, the rows are as before, the column there again.
+  {
+    const pg0 = W.pg; W.pg = NEW;
+    const keep = await rowsOf("SP500");
+    const put = async (valOf) => { for (const r of keep) await W.pg.query(`update constituent_stats set ${SIG.map((c, i) => `${c} = $${i + 3}`).join(", ")} where idx = $1 and symbol = $2`, ["SP500", r.symbol, ...SIG.map((c) => valOf(r, c))]); };
+    const closed = async () => { at("2026-12-10T22:55:00Z"); setWorld("2026-12-10", "closed"); return route.fn("SP500"); };
+    const all = (ans) => [...(ans?.rows ?? []), ...mvAll(ans)], numbers = (ans) => all(ans).filter((r) => typeof r.z1d === "number" || typeof r.zN === "number").length;
+    const nulls = (ans) => all(ans).every((r) => DAY.every((c) => c in r && r[c] === null));
+    let stale = null, unbooked = null, back = null;
+    try {
+      await put((r, c) => stored(N.rows9, r.symbol)?.[c] ?? null); stale = await closed();
+      await put(() => null); unbooked = await closed();
+    } finally { await put((r, c) => r[c] ?? null); back = await closed(); W.pg = pg0; }
+    const staleTo = [...new Set((stale?.rows ?? []).map((r) => `${r.d}/${r.to63}`))].join(", ");
+    ck(`(e) the database with every row's σ an earlier close's (d/to63: ${staleTo}): the route's ${all(stale).length} rows carry no number in z1d or zN (${numbers(stale)}), all four null (${nulls(stale)}); with no σ booked (every σ column null): ${numbers(unbooked)} (${nulls(unbooked)}); 10 Dec's σ put back, each row's day in σ as before (${JSON.stringify((back?.rows ?? []).map(dayOf)) === JSON.stringify((rc?.rows ?? []).map(dayOf))}), a number in ${numbers(back)}`,
+      all(stale).length > 0 && (stale?.rows ?? []).every((r) => r.d === "2026-12-10" && r.to63 === "2026-12-09") && numbers(stale) === 0 && nulls(stale) && all(unbooked).length > 0 && numbers(unbooked) === 0 && nulls(unbooked)
+        && numbers(back) > 0 && JSON.stringify((back?.rows ?? []).map(dayOf)) === JSON.stringify((rc?.rows ?? []).map(dayOf)), { stale: all(stale).filter((r) => r.z1d != null || r.zN != null).map((r) => [r.symbol, r.z1d, r.zN]), unbooked: all(unbooked).filter((r) => r.z1d != null || r.zN != null).map((r) => [r.symbol, r.z1d, r.zN]) });
+  }
 
   console.log("\n[rule S: the new server on the database of before (every file but this one)]");
   const B1 = await databaseBefore(), O = await day(B1.pg), OB = await bigRun(B1.pg);
@@ -309,9 +353,12 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   ck(`it writes every other column as on the new database, row for row (after 9 Dec's booking ${diff(O.rows9, N.rows9)}, the session's quotes ${diff(O.rowsFlow, N.rowsFlow)}, 10 Dec's booking ${diff(O.rows10, N.rows10)}, Taipei's ${diff(O.rowsTw, N.rowsTw)}, the list of ${BIG.length} ${diff(OB.rows, NB.rows)}: ${O.rows10.length}, ${O.rowsTw.length} and ${OB.rows.length} rows), and asks the database for one write more in all, not one more for each part of ${PART} rows (${ups1(O.booked10)} writes for 1 part, against ${ups1(N.booked10)} on the new database; ${OB.ups} for the ${parts} parts of ${BIG.length} rows, against ${NB.ups})`,
     diff(O.rows9, N.rows9) && diff(O.rowsFlow, N.rowsFlow) && diff(O.rows10, N.rows10) && diff(O.rowsTw, N.rowsTw) && O.rows10.length === 5 && O.rows10.every((r) => SIG.every((c) => !(c in r))) && ups1(O.booked10) === 2 && ups1(N.booked10) === 1 && O.booked10.yahoo.length === N.booked10.yahoo.length
       && diff(OB.rows, NB.rows) && OB.rows.length === BIG.length && OB.rows.every((r) => SIG.every((c) => !(c in r))) && parts === 3 && NB.ups === parts && OB.ups === parts + 1 && OB.result.includes("σ not stored"));
-  const plain = (ans) => JSON.stringify(ans, (k, v) => (SIG.includes(k) ? undefined : v));
-  ck(`EQUITIES' route answers as on the new database without the eight fields (during the session ${plain(O.routeOpen.result) === plain(ro)}, after the close ${plain(O.routeClosed.result) === plain(rc)}, TOPIX ${plain(O.routeTopix.result) === plain(N.routeTopix.result)}); no row carries one (${(O.routeClosed.result?.rows ?? []).filter((r) => SIG.some((c) => c in r)).length})`,
-    !!O.routeClosed.result?.rows?.length && plain(O.routeOpen.result) === plain(ro) && plain(O.routeClosed.result) === plain(rc) && plain(O.routeTopix.result) === plain(N.routeTopix.result) && (O.routeClosed.result.rows).every((r) => SIG.every((c) => !(c in r))));
+  // since IDX-2σb the route's day in σ (DAY) goes with the eight: on the database of before neither is there, and the page
+  // draws no 1D σ column (web/src/lib/membersigma.ts hasMemberSigma)
+  const plain = (ans) => JSON.stringify(ans, (k, v) => (SIG.includes(k) || DAY.includes(k) ? undefined : v));
+  const routes = [O.routeOpen.result, O.routeClosed.result, O.routeTopix.result], carry = routes.flatMap((a) => [...(a?.rows ?? []), ...mvAll(a)]).filter((r) => [...SIG, ...DAY].some((c) => c in r)).length;
+  ck(`EQUITIES' route answers as on the new database without the eight fields and the day in σ (during the session ${plain(O.routeOpen.result) === plain(ro)}, after the close ${plain(O.routeClosed.result) === plain(rc)}, TOPIX ${plain(O.routeTopix.result) === plain(N.routeTopix.result)}); no row carries one (${carry})`,
+    !!O.routeClosed.result?.rows?.length && plain(O.routeOpen.result) === plain(ro) && plain(O.routeClosed.result) === plain(rc) && plain(O.routeTopix.result) === plain(N.routeTopix.result) && carry === 0);
   const hol = (x) => x.db.filter((d) => d === "sessions_cal select").length;
   ck(`the limit chip is worked out on both databases: the route's TOPIX answer reads the TSE's holidays once on each (${hol(N.routeTopix)} and ${hol(O.routeTopix)}), with the chip's columns read (the second set of columns, as the route of before read them there)`, hol(N.routeTopix) === 1 && hol(O.routeTopix) === 1);
 

@@ -9747,6 +9747,365 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         && ["SP500", "NK225", "NDX", "TOPIX"].every((x, i, a) => i === 0 || byListOrder(a[i - 1], x) < 0) && byListOrder("TWSE", "AAA") < 0 && byListOrder("AAA", "ZZZ") < 0, said1);
   }
 
+  console.log("\n[S9] IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3 slice 9): a member row's 1D in σ in MOVERS and SCREENER, worked out on the server by MARKETS' rule (sigma.ts usableSd and zDay on the member's own windows): a row at its quote against the 63 changes up to its last booked close (sd63), a row at its booked close against the 63 before it (sd63x), each only where its window ends where it should (ledger I2s-S9a), a dash under 60 changes; the cell's tooltip \"‹n› changes, ‹from›–‹to›\" and its fallback (I2s-S9b); a 1D σ that rounds to 0.0 written with no sign; and the column only where the answer carries the fields (rule S)");
+  {
+    // read through the modules, so that a function not there yet fails its own check and not the whole file
+    const SG = await import("../supabase/functions/_shared/sigma.ts") as Record<string, unknown>;
+    // a file not there yet is said in fixed words: a job's log is public, and an error's message can carry a machine's path
+    let MS: Record<string, unknown> = {}, msGone = false;
+    try { MS = await import("../web/src/lib/membersigma.ts") as Record<string, unknown>; } catch { msGone = true; }
+    type Day = { z1d: number | null; zN: number | null; zFrom: string | null; zTo: string | null };
+    type Row = { symbol: string; d: string; close: number; prev: number | null; pct1d: number | null; q_price?: number | null; q_prev?: number | null; q_time?: string | null } & Record<string, unknown>;
+    const memberDay = typeof SG.memberDay === "function" ? SG.memberDay as (r: Row, atQuote: boolean) => Day : null;
+    const withMemberDay = typeof SG.withMemberDay === "function" ? SG.withMemberDay as (r: Row, atQuote: boolean, read: boolean) => Row & Partial<Day> : null;
+    const memberSig = typeof SG.memberSigma === "function" ? SG.memberSigma as (c: Array<{ d: string; close: number }>) => Record<string, unknown> : null;
+    const cellOf = typeof MS.memberSigmaCell === "function" ? MS.memberSigmaCell as (r: { z1d?: number | null }) => string : null;
+    const tipOf = typeof MS.memberSigmaTip === "function" ? MS.memberSigmaTip as (r: { d: string; z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null }) => string : null;
+    const hasCol = typeof MS.hasMemberSigma === "function" ? MS.hasMemberSigma as (rows: ReadonlyArray<Record<string, unknown>>) => boolean : null;
+    ck(`the server's rule (sigma.ts memberDay, withMemberDay) and the page's (web/src/lib/membersigma.ts: hasMemberSigma, memberSigmaCell, memberSigmaTip) are there${msGone ? " (web/src/lib/membersigma.ts could not be loaded)" : ""}`, !!memberDay && !!withMemberDay && !!cellOf && !!tipOf && !!hasCol, { sigma: Object.keys(SG).filter((k) => /member/i.test(k)), page: Object.keys(MS) });
+    // a member's booked closes, oldest first, on weekdays to Thu 10 Dec 2026, dated as the statistics job dates them
+    // (istats.ts closeDay: a .TW name by Taipei's day, any other by UTC's); each close a step of a fixed walk
+    const weekdays = (n: number, endMs: number, hourUtc: number): number[] => { const out: number[] = []; for (let t = endMs; out.length < n; t -= 86400e3) { const wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5) out.unshift(t + hourUtc * 3600e3); } return out; };
+    const END = Date.parse("2026-12-10T00:00:00Z");
+    const closesOf = (n: number, seed: number, tw = false): Array<{ d: string; close: number }> => weekdays(n, END, tw ? 5.5 : 21).map((t, i) => ({ d: tw ? srv.localDate("Asia/Taipei", t / 1000) : new Date(t).toISOString().slice(0, 10), close: 100 * Math.exp(0.015 * Math.sin(i * 1.7 + seed) + 0.004 * i + 0.01 * Math.cos(i * 0.37 * seed)) }));
+    // the row the statistics job writes (istats.ts computeIndexStats): the newest close, the one before, the day's change,
+    // and the two windows (memberSigma); a quote of the next session, as the flow job keeps it
+    const pctOf = (a: number, b: number) => (b / a - 1) * 100;
+    const booked = (symbol: string, cl: Array<{ d: string; close: number }>, q: { price: number; at: string } | null): Row => {
+      const n = cl.length, last = cl[n - 1], prev = cl[n - 2];
+      return { symbol, d: last.d, close: last.close, prev: prev.close, pct1d: pctOf(prev.close, last.close), ...(memberSig ? memberSig(cl) : {}), ...(q ? { q_price: q.price, q_prev: last.close, q_time: q.at } : {}) };
+    };
+    const want = (pct: number | null, sd: number | null, n: number) => zDay(pct, usableSd(sd, n));
+    const near = (a: number | null | undefined, b: number | null) => a != null && b != null && Math.abs(a - b) <= 1e-12 * Math.max(1, Math.abs(b));
+    // intraday: Fri 11 Dec 2026, a quote of 15:00 UTC (New York in session) after the close booked for 10 Dec
+    {
+      const cl = closesOf(80, 1), s = sigmaStats(cl, "price"), b = booked("AAA", cl, { price: cl[79].close * 1.031, at: "2026-12-11T15:00:00Z" });
+      const live = liveRows([b], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)), r = live.rows[0];
+      const got = memberDay ? memberDay(r, r !== b) : null, z = want(r.pct1d, s.sd, s.n);
+      ck(`intraday: a row at its quote (+${r.pct1d?.toFixed(2)}% on the close of ${b.d}) is measured against the 63 changes up to that close: ${got?.z1d?.toFixed(4)} = zDay(1D, usableSd(sd, n)) = ${z?.toFixed(4)}, window ${got?.zFrom} – ${got?.zTo} (${got?.zN} changes), the newest change in it the booked close's own, never the quote's`,
+        !!live.live && r !== b && near(got?.z1d, z) && got?.zN === 63 && got?.zFrom === s.from && got?.zTo === b.d && s.to === b.d, { got, z, s: { sd: s.sd, n: s.n, from: s.from, to: s.to } });
+      // the same closes once the day is booked and the market shut: the row is its own close, measured against the 63 before it
+      const got2 = memberDay ? memberDay(b, false) : null, z2 = want(b.pct1d, s.sdx, s.nx);
+      ck(`closed: the row at its booked close of ${b.d} (${b.pct1d?.toFixed(2)}%) is measured against the 63 changes before it: ${got2?.z1d?.toFixed(4)} = zDay(1D, usableSd(sdx, nx)) = ${z2?.toFixed(4)}, window ${got2?.zFrom} – ${got2?.zTo}, which ends at the close before (${cl[78].d}); not against the window that holds the day itself (${want(b.pct1d, s.sd, s.n)?.toFixed(4)})`,
+        near(got2?.z1d, z2) && got2?.zN === 63 && got2?.zFrom === s.fromx && got2?.zTo === cl[78].d && !near(got2?.z1d, want(b.pct1d, s.sd, s.n)), { got2, z2 });
+      // the route's step (withMemberDay): the fields are added where the σ columns were read, and no field of the row changes
+      const added = withMemberDay ? withMemberDay(r, true, true) : null, plain = withMemberDay ? withMemberDay(r, true, false) : null;
+      const keys = (o: object | null) => (o ? Object.keys(o).sort().join() : "");
+      const kept = !!added && Object.entries(r).every(([k, v]) => JSON.stringify((added as Record<string, unknown>)[k]) === JSON.stringify(v));
+      ck(`the route's row: with the σ columns read it gains z1d, zN, zFrom and zTo, the market table's names (${keys(added).split(",").filter((k) => !(k in r)).join(", ") || "none"}), every field it had unchanged (${kept}); without them (a database from before 20261210000001) it is the row as before, key for key (rule S)`,
+        !!added && keys(added) === [...Object.keys(r), "z1d", "zN", "zFrom", "zTo"].sort().join() && kept && near(added.z1d ?? null, z) && keys(plain) === keys(r), { added: keys(added), plain: keys(plain) });
+    }
+    // ledger I2s-S9a: an old server's booking on the new database moves d, close and prev and leaves the σ of an earlier
+    // close (to63 an earlier day): no σ from that window, at the quote or at the close; nor a close whose window before it
+    // does not end before it
+    {
+      const cl = closesOf(80, 2), older = memberSig ? memberSig(cl.slice(0, 79)) : {}, b = { ...booked("BBB", cl, { price: cl[79].close * 0.97, at: "2026-12-11T15:00:00Z" }), ...older } as Row;
+      const live = liveRows([b], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)), r = live.rows[0];
+      const q = memberDay ? memberDay(r, true) : null, c = memberDay ? memberDay(b, false) : null;
+      const noX = memberDay ? memberDay({ ...booked("BBC", cl, null), to63x: cl[79].d } as Row, false) : null;
+      const none = (x: Day | null) => !!x && x.z1d === null && x.zN === null && x.zFrom === null && x.zTo === null;
+      ck(`I2s-S9a: a row booked for ${b.d} that carries the σ of the close of ${String(older.to63)} (to63 ≠ d) has no σ at its quote (${JSON.stringify(q)}) nor at its close (${JSON.stringify(c)}), where the stale windows would give ${want(r.pct1d, older.sd63 as number, older.n63 as number)?.toFixed(2)} and ${want(b.pct1d, older.sd63x as number, older.n63x as number)?.toFixed(2)}; a row at its close whose window before it ends on its own day (to63x = d) has none either (${JSON.stringify(noX)}); the cell a dash (${cellOf ? cellOf(c ?? {}) : "–"})`,
+        none(q) && none(c) && none(noX) && !!cellOf && cellOf(c ?? { z1d: null }) === "–", { q, c, noX });
+    }
+    // n = 59 a dash, n = 60 a σ: 61 closes give 60 changes to the newest close and 59 before it; from63 is not known (61
+    // closes: no 64th), so the tooltip falls back (I2s-S9b)
+    {
+      const cl = closesOf(61, 3), s = sigmaStats(cl, "price"), b = booked("CCC", cl, { price: cl[60].close * 1.02, at: "2026-12-11T15:00:00Z" });
+      const r = liveRows([b], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)).rows[0];
+      const at60 = memberDay ? memberDay(r, true) : null, at59 = memberDay ? memberDay(b, false) : null;
+      ck(`n = 60 (61 closes, at the quote): a σ (${at60?.z1d?.toFixed(3)} = ${want(r.pct1d, s.sd, s.n)?.toFixed(3)}, ${at60?.zN} changes); n = 59 (the same closes, at the close of ${b.d}): a dash (z1d ${at59?.z1d}, ${at59?.zN} changes, no window)`,
+        s.n === 60 && s.nx === 59 && near(at60?.z1d, want(r.pct1d, s.sd, s.n)) && at60?.zN === 60 && at59?.z1d === null && at59?.zN === 59 && at59?.zFrom === null && at59?.zTo === null, { at60, at59 });
+      const tip60 = tipOf && at60 ? tipOf({ d: b.d, ...at60 }) : "", tip59 = tipOf && at59 ? tipOf({ d: b.d, ...at59 }) : "";
+      ck(`I2s-S9b: its tooltip without a first close (from63 null at 61–63 closes): "${tip60}"; the dash's: "${tip59}"`,
+        at60?.zFrom === null && tip60 === `60 changes to ${fmtDate(cl[60].d)}` && tip59 === "No σ: 59 daily changes stored, 60 needed", { tip60, tip59 });
+    }
+    // a Taipei name (.TW, TWSE's list): its closes dated by Taipei's day, its quote by Taipei's session (LIST_TZ.TWSE)
+    {
+      const cl = closesOf(90, 4, true), s = sigmaStats(cl, "price"), b = booked("2330.TW", cl, { price: cl[89].close * 0.985, at: "2026-12-11T02:00:00Z" });
+      const live = liveRows([b], (iso) => srv.localDate("Asia/Taipei", Date.parse(iso) / 1000)), r = live.rows[0], got = memberDay ? memberDay(r, r !== b) : null, z = want(r.pct1d, s.sd, s.n);
+      const tip = tipOf && got ? tipOf({ d: b.d, ...got }) : "";
+      ck(`a .TW member at 10:00 Taipei on 11 Dec (its close of ${b.d} booked by Taipei's day): ${got?.z1d?.toFixed(4)} = ${z?.toFixed(4)}; its tooltip "${tip}"`,
+        !!live.live && b.d === "2026-12-10" && near(got?.z1d, z) && tip === `63 changes, ${fmtDate(s.from)}–${fmtDate(b.d)}`, { got, z, tip });
+    }
+    // the page's words and cells
+    {
+      const tipFull = tipOf ? tipOf({ d: "2026-12-10", z1d: 1.234, zN: 63, zFrom: "2026-09-08", zTo: "2026-12-10" }) : "";
+      const tipNone = tipOf ? tipOf({ d: "2026-12-10", z1d: null, zN: null, zFrom: null, zTo: null }) : "";
+      ck(`the tooltip "‹n› changes, ‹from›–‹to›" (the plan's, IDX-2): "${tipFull}"; with no σ stored for the row's close (none yet, or I2s-S9a): "${tipNone}"`,
+        tipFull === "63 changes, 8 Sep 2026–10 Dec 2026" && tipNone === "No σ stored for the close of 10 Dec 2026", { tipFull, tipNone });
+      const zs = [2.71, -2.71, 0.04, -0.04, 0, -0.049, 0.05, 12.34, null], cells = zs.map((z) => (cellOf ? cellOf({ z1d: z }) : "?"));
+      ck(`the zero rule: a 1D σ that rounds to 0.0 has no sign, as MARKETS' 1D in σ (fmtSigma): ${zs.map((z, i) => `${z} → "${cells[i]}"`).join(", ")}`,
+        JSON.stringify(cells) === JSON.stringify(["+2.7σ", "-2.7σ", "0.0σ", "0.0σ", "0.0σ", "0.0σ", "+0.1σ", "+12.3σ", "–"]) && zs.every((z, i) => cells[i] === fmtSigma(z)), cells);
+    }
+    // rule S: the column is drawn where the answer carries the fields (a server from before IDX-2σb, or the new server on a
+    // database without the σ columns, sends none: no column, never a column of dashes); a row of dashes where it does
+    {
+      const before = [{ symbol: "A", pct1d: 1 }, { symbol: "B", pct1d: -1 }], dashes = [{ symbol: "A", pct1d: 1, z1d: null, zN: 59 }, { symbol: "B", pct1d: -1, z1d: null, zN: null }], mixed = [{ symbol: "A", pct1d: 1, z1d: 0.8 }, { symbol: "B", pct1d: -1 }];
+      ck(`rule S: no column for an answer of a server from before (rows without z1d: ${hasCol ? hasCol(before) : "?"}) or of the new server on a database from before; a column for the new server's, a dash where a row has none (${hasCol ? hasCol(dashes) : "?"}, ${hasCol ? hasCol(mixed) : "?"}); the header's word "${String((eqWords as Record<string, unknown>).SIGMA_1D_MEMBER)}"`,
+        !!hasCol && !hasCol(before) && hasCol(dashes) && hasCol(mixed) && !hasCol([]) && (eqWords as Record<string, unknown>).SIGMA_1D_MEMBER === "1D σ");
+      // the route adds the fields only where it read the σ columns (selectCols' first set)
+      const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8") as string, route = api.slice(api.indexOf("async function indexStats("), api.indexOf("async function breadthHistory("));
+      ck("the route (index_stats) adds each row's day in σ only where it read the σ columns (selectCols' set 0): withMemberDay(…, r !== booked[i], sig) with sig = set === 0",
+        /const sig = set === 0;/.test(route) && /withMemberDay\(withLim\(withoutLimitCols\(r\), st\), r !== booked\[i\], sig\)/.test(route) && /import \{[^}]*\bwithMemberDay\b[^}]*\} from "\.\.\/_shared\/sigma\.ts";/.test(api));
+    }
+    // The fix round of IDX-2σb (11 Dec 2026). I2b-SIG-B1: the new database before the statistics job's first booking of a
+    // list (the σ columns there, every row's window null: the route sends z1d, zN, zFrom and zTo all null), or after a
+    // booking by a server of before (every row's window an earlier close's), draws no column, never a column of dashes
+    // ("No σ stored for the close of ‹d›"); one row whose window is its close's draws it.
+    {
+      const cl = closesOf(80, 5), q = { price: cl[79].close * 1.012, at: "2026-12-11T15:00:00Z" };
+      const nulls = { sd63: null, n63: null, from63: null, to63: null, sd63x: null, n63x: null, from63x: null, to63x: null };
+      const unbookedQ = { ...booked("DDD", cl, q), ...nulls } as Row, unbookedC = { ...booked("DDE", cl, null), ...nulls } as Row;
+      const liveQ = liveRows([unbookedQ], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)).rows[0];
+      const route = withMemberDay ? [withMemberDay(liveQ, liveQ !== unbookedQ, true), withMemberDay(unbookedC, false, true)] : [];
+      const stale = memberSig ? { ...booked("DDF", cl, null), ...memberSig(cl.slice(0, 79)) } as Row : null, staleRows = withMemberDay && stale ? [withMemberDay(stale, false, true)] : [];
+      const fresh = withMemberDay ? withMemberDay(booked("DDG", cl, null), false, true) : null;
+      const allNull = route.length === 2 && route.every((r) => r.z1d === null && r.zN === null && r.zFrom === null && r.zTo === null);
+      ck(`I2b-SIG-B1: on the new database before the statistics job has booked the list (σ columns null) the route's rows carry z1d and zN null (${JSON.stringify(route.map((r) => [r.z1d, r.zN]))}) and the page draws no 1D σ column (column drawn: ${hasCol ? hasCol(route) : "?"}); nor where every row carries an earlier close's σ (drawn: ${hasCol ? hasCol(staleRows) : "?"}), nor for rows written {z1d: null, zN: null} (drawn: ${hasCol ? hasCol([{ z1d: null, zN: null, zFrom: null, zTo: null }, { z1d: null, zN: null, zFrom: null, zTo: null }]) : "?"}); one row booked among them draws it (drawn: ${hasCol && fresh ? hasCol([...route, fresh]) : "?"}), and a dash of 59 changes among nulls still does`,
+        !!hasCol && allNull && !hasCol(route) && staleRows.length === 1 && !hasCol(staleRows) && !hasCol([{ z1d: null, zN: null, zFrom: null, zTo: null }, { z1d: null, zN: null, zFrom: null, zTo: null }]) && !!fresh && typeof fresh.z1d === "number" && hasCol([...route, fresh]) && hasCol([{ z1d: null, zN: 59 }, { z1d: null, zN: null }]), { route: route.map((r) => [r.z1d, r.zN]), stale: staleRows.map((r) => [r.z1d, r.zN]) });
+    }
+    // the cheap words of the fix round: a dash of one change says "1 daily change" (the grammar nit), and the header's
+    // tooltip says whose closes the σ is worked out from: the member's, which the statistics job reads, not the Monitor's
+    // own stored daily closes (the words verifier's note on labels.ts)
+    {
+      const one = tipOf ? tipOf({ d: "2026-12-10", z1d: null, zN: 1, zFrom: null, zTo: null }) : "", none = tipOf ? tipOf({ d: "2026-12-10", z1d: null, zN: 0, zFrom: null, zTo: null }) : "";
+      const head = String((eqWords as Record<string, unknown>).SIGMA_1D_MEMBER_TIP ?? "");
+      ck(`a dash's tooltip at one change "${one}", at none "${none}"; the header's tooltip names the member's daily closes ("${head.slice(0, 120)}…")`,
+        one === "No σ: 1 daily change stored, 60 needed" && none === "No σ: 0 daily changes stored, 60 needed" && /the member's daily closes/.test(head) && !/Monitor's daily closes/.test(head), { one, none, head });
+    }
+    // PR #104's CI (test-3, standin-words-2): TAIEX's page never calls TWSE's listed companies "members" (D-R6; labels.ts
+    // rowsOf), tooltips included, so the header's tooltip names the company's changes and closes there, the member's on
+    // every other list, as `mcapShareTip` and `breadthTip` do
+    {
+      const tipFor = (eqWords as Record<string, unknown>).sigma1dMemberTip as ((idx?: string) => string) | undefined;
+      const tw = tipFor ? tipFor("TWSE") : "", nk = tipFor ? tipFor("NK225") : "", dflt = tipFor ? tipFor() : "";
+      const head = String((eqWords as Record<string, unknown>).SIGMA_1D_MEMBER_TIP ?? "");
+      ck(`the header's tooltip by list: TAIEX's (TWSE's listed companies) says "company's" and never "member" ("${tw.slice(0, 90)}…"); every other list's is the member's, as before`,
+        !!tipFor && !/\bmembers?\b/i.test(tw) && /the company's 63 daily changes/.test(tw) && /the company's daily closes/.test(tw) && nk === head && dflt === head && /the member's 63 daily changes/.test(nk) && tw.replace(/company's/g, "member's") === head, { tw, nk, dflt, head });
+    }
+    // I2b-W1: e2e/layout-guard.cjs measures the column with the widest figures against the same page without it, so the
+    // local copy's widest figures (`om_mock_wide` = "1") are on the thirty movers with and without the σ fields
+    // (`om_mock_sigma` = "0"): the same symbols, prices, 1D and 1W, z1d only with them. Read through lib/mock.ts as the page
+    // reads it, with a stand-in for the browser's storage.
+    {
+      const M = await import("../web/src/lib/mock.ts") as { mockAction: (a: string, p: Record<string, string>) => unknown };
+      const g = globalThis as { localStorage?: unknown }, had = "localStorage" in g, keep = g.localStorage, store = new Map<string, string>();
+      type Mv = { symbol: string; close: number; pct1d: number; pct1w: number; z1d?: number | null };
+      const look = (sigma: string | null): Mv[] => {
+        store.clear(); store.set("om_mock_wide", "1"); if (sigma != null) store.set("om_mock_sigma", sigma);
+        const a = M.mockAction("index_stats", { idx: "KOSPI200" }) as { movers: { top: Mv[]; bottom: Mv[] } };
+        return [...a.movers.top, ...a.movers.bottom];
+      };
+      let on: Mv[] = [], off: Mv[] = [];
+      g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+      try { on = look(null); off = look("0"); } finally { if (had) g.localStorage = keep; else delete g.localStorage; }
+      const fig = (xs: Mv[]) => JSON.stringify(xs.map((x) => [x.symbol, x.close, x.pct1d, x.pct1w]));
+      ck(`I2b-W1: the local copy's thirty movers with the widest figures (om_mock_wide) are the same with the σ fields and without them (om_mock_sigma "0"): ${off.filter((x) => x.close === 1234567).length} of ${off.length} at 1,234,567 without, ${on.filter((x) => x.close === 1234567).length} with; the same symbols, prices, 1D and 1W (${fig(on) === fig(off)}); z1d on ${on.filter((x) => typeof x.z1d === "number").length} with, on ${off.filter((x) => "z1d" in x).length} without`,
+        on.length === 30 && off.length === 30 && off.every((x) => x.close === 1234567) && fig(on) === fig(off) && on.every((x) => typeof x.z1d === "number") && off.every((x) => !("z1d" in x)), { on: on.slice(0, 2).map((x) => [x.symbol, x.close, x.pct1d, x.pct1w, typeof x.z1d]), off: off.slice(0, 2).map((x) => [x.symbol, x.close, x.pct1d, x.pct1w, typeof x.z1d]) });
+    }
+    // I2b-W1: the guard's places said to be the one-screen layout (COMPACT) are drawn as it, by the page's own rule
+    // (lib/prefs.ts applyPrefs, with a stand-in window and page), among them the least window that draws it at AUTO
+    {
+      const P = await import("../web/src/lib/prefs.ts") as { applyPrefs: (p: { size: string; compact: boolean }, full: boolean) => boolean };
+      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, from = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS"), a = guard.indexOf("const PLACES = [", from), z = guard.indexOf("];", a);
+      let places: Array<[string, [number, number], { size: string; compact: boolean }]> = [];
+      try { places = from > 0 && a > from && z > a ? (new Function(`return ${guard.slice(a + "const PLACES = ".length, z + 1)}`))() : []; } catch { places = []; }
+      const g = globalThis as { window?: unknown; document?: unknown }, keepW = g.window, keepD = g.document, hadW = "window" in g, hadD = "document" in g;
+      const drawn = places.filter(([, , p]) => p.compact).map(([label, [w, h], p]) => {
+        g.window = { innerWidth: w, innerHeight: h, dispatchEvent: () => true };
+        g.document = { body: { style: { setProperty: () => undefined }, classList: { toggle: () => false, contains: () => false } } };
+        try { return { label, term: P.applyPrefs(p, false) }; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+      });
+      ck(`I2b-W1: layout-guard's ${drawn.length} COMPACT places of the 1D σ block are each the one-screen layout, as README says (${drawn.map((d) => `${d.label}: ${d.term ? "one-screen" : "scrolling"}`).join("; ")}), the least window that draws it at AUTO (1179x540) among them`,
+        drawn.length === 3 && drawn.every((d) => d.term) && places.some(([, [w, h], p]) => p.compact && p.size === "AUTO" && w === 1179 && h === 540), drawn);
+    }
+    // P15 (a plant of the re-check: "!phone" taken out of useMemberSigma, and every check passed): the column on a
+    // computer only is the page's own pure rule (lib/membersigma.ts drawsMemberSigma), read here, and the hook is it
+    {
+      const draws = typeof MS.drawsMemberSigma === "function" ? MS.drawsMemberSigma as (phone: boolean, rows: ReadonlyArray<object>) => boolean : null;
+      const withSig = [{ z1d: 1.2, zN: 63 }, { z1d: null, zN: 59 }], before = [{ pct1d: 1 }, { pct1d: -1 }];
+      const eqSrc = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string;
+      const hook = /export const useMemberSigma = \(rows: StatRow\[\]\): boolean => drawsMemberSigma\(usePhone\(\), rows\);/.test(eqSrc);
+      ck(`P15: the column on a computer only, by the page's own rule: drawsMemberSigma(phone, rows) is ${draws ? draws(true, withSig) : "?"} on a phone for rows that carry σ, ${draws ? draws(false, withSig) : "?"} on a computer, ${draws ? draws(false, before) : "?"} for rows without; EQUITIES' hook (useMemberSigma) is drawsMemberSigma(usePhone(), rows) (${hook})`,
+        !!draws && !draws(true, withSig) && draws(false, withSig) && !draws(false, before) && !draws(true, before) && hook);
+    }
+    // M13 (a plant of the re-check: the tooltip's last close taken from the row's d rather than zTo, and every check
+    // passed): a row at its booked close is measured against the window that ends at the close before it, and its
+    // tooltip says that window's end
+    {
+      const closed = tipOf ? tipOf({ d: "2026-12-10", z1d: 0.8, zN: 63, zFrom: "2026-09-10", zTo: "2026-12-09" }) : "";
+      const closedShort = tipOf ? tipOf({ d: "2026-12-10", z1d: 0.8, zN: 61, zFrom: null, zTo: "2026-12-09" }) : "";
+      ck(`M13: a row at its close of 10 Dec measured against the 63 changes to 9 Dec says so: "${closed}"; with no first close stored: "${closedShort}"`,
+        closed === "63 changes, 10 Sep 2026–9 Dec 2026" && closedShort === "61 changes to 9 Dec 2026", { closed, closedShort });
+    }
+    // I2br-W2 (the re-check of the fix round of IDX-2σb, 11 Dec 2026, and the orchestrator's decision): MOVERS' 1D σ
+    // column is drawn only where a list has room for the widest figures the lists see, in both letter placements
+    // (e2e/placement.cjs: the installed fonts' fractional advances, and GitHub's, each letter a whole device pixel,
+    // round(advance × zoom) / zoom CSS px at a device scale of 1), as the guard judges a spill (0.5 px: a figure too long
+    // for its cell runs out of its far side from the padding edge, so it fits while its text, one side's padding and
+    // -0.5 come to no more than the cell). A list is a fixed table (table-layout: fixed) whose columns are shares of its
+    // width, and that width is the container (.mvwrap) a container query reads in the page's own CSS px (the text size
+    // works by zoom). So for each layout (the scrolling one; COMPACT's scrolling one; the one-screen one) and each form
+    // (wide, SECTOR shown; narrow, 560 px or less, SECTOR left out) the least width at which every figure fits is the
+    // largest, over the zooms that layout draws such a list at (lib/prefs.ts) and over the two placements, of a figure's
+    // need over its share; tokens.css draws the column from that width up, its room taken from LAST, 1D and 1W in
+    // shares in proportion to their figures; below it the list is live's (LAST 13%, 1D and 1W 10.5% each, no σ). The
+    // fonts: IBM Plex Mono's figures are 0.6 em; σ is not among its letters and comes from the system's monospace (on
+    // GitHub's runner and here DejaVu Sans Mono, 1233 of 2048 units). Each window from 721 to 3,840 px wide, at each text
+    // size, COMPACT or not (and COMPACT refused), is then drawn by the page's own rule (applyPrefs, with a stand-in window
+    // and page) and the stylesheet's, and must leave every figure whole wherever the column is drawn; each of the guard's
+    // places must expect what the stylesheet draws there.
+    {
+      const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string;
+      const P = await import("../web/src/lib/prefs.ts") as { SIZES: ReadonlyArray<{ k: string; z: number }>; applyPrefs: (p: { size: string; compact: boolean }, full: boolean) => boolean };
+      // (1) the numbers a list's width and a cell's room are worked out from, as tokens.css has them
+      const layoutRules = [
+        "#wrap{max-width:none;margin:0;padding:10px 12px 60px}", ".panel{background:var(--panel);border:1px solid var(--bord);", ".pbody{padding:8px 10px;",
+        ".msg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}", "table.secT{width:100%;font-size:11px;", "table.secT td{padding:2px 4px;",
+        "body.cmp td{padding:2px 6px}", "body.cmp .pbody{padding:5px 8px}",
+        "body.term #wrap{max-width:none;width:100%;margin:0;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:4px 5px 4px}", "body.term #grid{gap:3px}",
+        "body.term .pbody{padding:2px 5px 3px}", "body.term table.secT{font-size:10px}", "body.term table.secT td{padding:0 3px;",
+        'body.term #grid[data-view="equities"]>.panel[data-k="eq-movers"]{grid-column:1 / span 8;', "table.mvT{table-layout:fixed;width:100%}", ".mvwrap{container-type:inline-size}",
+        "--mono:'IBM Plex Mono',",
+      ];
+      const missing = layoutRules.filter((r) => !css.includes(r));
+      ck(`I2br-W2: the numbers a list's width is worked out from are tokens.css's (${layoutRules.length - missing.length} of ${layoutRules.length} rules as read): the page's padding 12 + 12, a panel's border 1 + 1 and padding 10 + 10 (COMPACT 8 + 8), MOVERS' two lists 14 apart where each has 300, figures of 11 px with 4 px a side (COMPACT 6); one-screen: padding 5 + 5, twelve columns 3 apart of which MOVERS spans 8, a panel's padding 5 + 5, figures of 10 px with 3 a side; each list a fixed table read as a container`,
+        missing.length === 0, missing);
+      // (2) the widest figures the lists see, as the cells write them (the local copy's om_mock_wide, with the σ fields)
+      const M = await import("../web/src/lib/mock.ts") as { mockAction: (a: string, p: Record<string, string>) => unknown };
+      const gs = globalThis as { localStorage?: unknown }, hadLs = "localStorage" in gs, keepLs = gs.localStorage, store = new Map<string, string>([["om_mock_wide", "1"]]);
+      type Mv = { close: number; pct1d: number; pct1w: number; z1d?: number | null };
+      let mv: Mv[] = [];
+      gs.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+      try { const a = M.mockAction("index_stats", { idx: "KOSPI200" }) as { movers: { top: Mv[]; bottom: Mv[] } }; mv = [...a.movers.top, ...a.movers.bottom]; } finally { if (hadLs) gs.localStorage = keepLs; else delete gs.localStorage; }
+      const PLEX = 0.6, DJV = 1233 / 2048, TOL = 0.5;
+      type Place = "installed" | "github"; type Col = "px" | "1d" | "1w" | "sg"; type Regime = "scroll" | "cmp" | "term";
+      const COLS: Col[] = ["px", "1d", "1w", "sg"], PLACES2: Place[] = ["installed", "github"];
+      const adv = (em: number, fs: number, z: number, p: Place) => (p === "installed" ? em * fs : Math.round(em * fs * z) / z);
+      const textW = (s: string, fs: number, z: number, p: Place) => [...s].reduce((a, ch) => a + adv(ch === "σ" ? DJV : PLEX, fs, z, p), 0);
+      const cellsOf: Record<Col, (r: Mv) => string> = { px: (r) => fmtNum(r.close, stockDecimals(r.close)), "1d": (r) => fmtPct(r.pct1d, 1), "1w": (r) => fmtPct(r.pct1w, 1), sg: (r) => fmtSigma(r.z1d ?? null) };
+      const widest = Object.fromEntries(COLS.map((c) => [c, mv.map(cellsOf[c]).reduce((a, s) => (textW(s, 11, 1, "installed") > textW(a, 11, 1, "installed") ? s : a), "")])) as Record<Col, string>;
+      const FS: Record<Regime, number> = { scroll: 11, cmp: 11, term: 10 }, PAD: Record<Regime, number> = { scroll: 4, cmp: 6, term: 3 };
+      const need = (c: Col, r: Regime, z: number, p: Place) => textW(widest[c], FS[r], z, p) + PAD[r] - TOL;
+      // a list's width, CSS px of the page, from the window's width over the zoom
+      const listW = (r: Regime, w: number) => { const inner = r === "term" ? 8 * ((w - 10 - 11 * 3) / 12) + 7 * 3 - 2 - 10 : w - 24 - 2 - (r === "cmp" ? 16 : 20); return inner >= 2 * 300 + 14 ? (inner - 14) / 2 : inner; };
+      ck(`I2br-W2: the widest figures (om_mock_wide, ${mv.length} movers): LAST "${widest.px}", 1D "${widest["1d"]}", 1W "${widest["1w"]}", 1D σ "${widest.sg}"`,
+        mv.length === 30 && widest.px === "1,234,567" && /^[+-]29\.9%$/.test(widest["1d"]) && widest["1w"] === "+123.4%" && /^[+-]12\.3σ$/.test(widest.sg), widest);
+      // (3) the stylesheet's rule: live's widths, the σ list's fallbacks (live's again: no column), and a container query
+      // per layout and form that draws the column, with its shares
+      const lv = /table\.mvT\.eqmv th\.c-nm\{width:([\d.]+)%\} table\.mvT\.eqmv th\.c-sec\{width:([\d.]+)%\} table\.mvT\.eqmv th\.c-px\{width:([\d.]+)%\} table\.mvT\.eqmv th\.c-ch\{width:([\d.]+)%\}/.exec(css);
+      const fb = /table\.mvT\.eqmv\.sg \.c-sg\{display:var\(--sg-on,none\)\}\s*table\.mvT\.eqmv\.sg th\.c-nm\{width:var\(--sg-nm,([\d.]+)%\)\} table\.mvT\.eqmv\.sg th\.c-px\{width:var\(--sg-px,([\d.]+)%\)\} table\.mvT\.eqmv\.sg th\.c-ch\{width:var\(--sg-1d,([\d.]+)%\)\} table\.mvT\.eqmv\.sg th\.c-ch\+th\.c-ch\{width:var\(--sg-1w,([\d.]+)%\)\}/.exec(css);
+      const live = lv ? { nm: +lv[1], sec: +lv[2], px: +lv[3], ch: +lv[4] } : null;
+      const REG: Record<string, Regime> = { "body:not(.cmp)": "scroll", "body.cmp:not(.term)": "cmp", "body.term": "term" };
+      const cq = [...css.matchAll(/@container \(([^)]*)\)\{(body[^ {]*) table\.mvT\.eqmv\.sg\{([^}]*)\}\}/g)].map((m) => {
+        const lo = /^width >= ([\d.]+)px$/.exec(m[1])?.[1] ?? /^([\d.]+)px <= width/.exec(m[1])?.[1] ?? null, hi = /width <= ([\d.]+)px$/.exec(m[1])?.[1] ?? null;
+        const decl = Object.fromEntries(m[3].split(";").filter((d) => d.trim()).map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]));
+        return { regime: REG[m[2]] as Regime | undefined, cond: m[1], lo: lo == null ? null : Number(lo), hi: hi == null ? null : Number(hi), decl };
+      });
+      type Sh = Record<Col | "nm", number>;
+      const sharesOf = (d: Record<string, string>): Sh => ({ nm: parseFloat(d["--sg-nm"] ?? `${fb?.[1]}`), px: parseFloat(d["--sg-px"]), "1d": parseFloat(d["--sg-1d"]), "1w": parseFloat(d["--sg-1w"]), sg: parseFloat(d["--sg-sg"]) });
+      const ruleOf = (r: Regime, L: number) => cq.filter((x) => x.regime === r && (x.lo == null || L >= x.lo) && (x.hi == null || L <= x.hi));
+      const wideOf = (r: Regime) => cq.filter((x) => x.regime === r && x.hi == null), narrowOf = (r: Regime) => cq.filter((x) => x.regime === r && x.hi === 560);
+      const REGIMES: Regime[] = ["scroll", "cmp", "term"];
+      const shaped = REGIMES.every((r) => wideOf(r).length === 1 && narrowOf(r).length === 1 && cq.filter((x) => x.regime === r).length === 2 && (wideOf(r)[0].lo ?? 0) > 560 && [...wideOf(r), ...narrowOf(r)].every((x) => x.decl["--sg-on"] === "table-cell"));
+      const W0 = shaped ? sharesOf(wideOf("scroll")[0].decl) : null, N0 = shaped ? sharesOf(narrowOf("scroll")[0].decl) : null;
+      const same = (a: Sh, b: Sh | null) => !!b && (["nm", ...COLS] as const).every((k) => a[k] === b[k]);
+      const sumW = W0 && live ? W0.nm + live.sec + W0.px + W0["1d"] + W0["1w"] + W0.sg : 0, sumN = N0 ? N0.nm + N0.px + N0["1d"] + N0["1w"] + N0.sg : 0;
+      ck(`I2br-W2: tokens.css draws the column by the list's width (a container query on .mvwrap, no script): one wide rule and one narrow rule (≤ 560 px) for each layout (${cq.map((x) => `${x.regime ?? "?"} (${x.cond})`).join("; ") || "none"}); without one the list is live's (NAME ${fb?.[1]}%, LAST ${fb?.[2]}%, 1D ${fb?.[3]}%, 1W ${fb?.[4]}%, the column not drawn; live: ${live ? `${live.nm} · ${live.sec} · ${live.px} · ${live.ch}` : "?"}); the shares wide ${W0 ? `NAME ${W0.nm} · SECTOR ${live?.sec} · LAST ${W0.px} · 1D ${W0["1d"]} · 1W ${W0["1w"]} · 1D σ ${W0.sg}` : "?"} (sum ${Math.round(sumW * 100) / 100}), narrow ${N0 ? `NAME ${N0.nm} · LAST ${N0.px} · 1D ${N0["1d"]} · 1W ${N0["1w"]} · 1D σ ${N0.sg}` : "?"} (sum ${Math.round(sumN * 100) / 100}); the same in each layout; NAME and SECTOR live's (NAME ${N0?.nm}% narrow, not under live's 40 of 74)`,
+        !!live && !!fb && +fb[1] === live.nm && +fb[2] === live.px && +fb[3] === live.ch && +fb[4] === live.ch && shaped && !!W0 && !!N0 && W0.nm === live.nm && Math.abs(sumW - 100) < 1e-9 && Math.abs(sumN - 100) < 1e-9
+          && REGIMES.every((r) => same(sharesOf(wideOf(r)[0].decl), W0) && same(sharesOf(narrowOf(r)[0].decl), N0)) && N0.nm >= (100 * live.nm) / (100 - live.sec) && N0.nm - (100 * live.nm) / (100 - live.sec) < 0.01, cq.map((x) => [x.regime, x.cond, x.decl]));
+      // (4) the thresholds, worked out: the scrolling layouts draw a list under 720 px at a fixed text size or at AUTO's
+      // least zoom (0.9; above it AUTO's lists are about 720 px, (window over zoom − 60) / 2 at zoom window / 1500); the
+      // one-screen layout at a fixed size or at AUTO's zoom of its window, 0.9 to 3 in steps of 0.001
+      const fixedZ = P.SIZES.map((s) => s.z).filter((z) => z > 0), autoT = Array.from({ length: 2101 }, (_, i) => (900 + i) / 1000), autoS = Array.from({ length: 900 }, (_, i) => (901 + i) / 1000);
+      const ZS: Record<Regime, number[]> = { scroll: [...fixedZ, 0.9], cmp: [...fixedZ, 0.9], term: [...fixedZ, ...autoT] };
+      const exact = (sh: Sh | null, r: Regime, zs: number[]) => { let t = 0, at = 0, by = ""; if (sh) for (const z of zs) for (const p of PLACES2) for (const c of COLS) { const v = need(c, r, z, p) / (sh[c] / 100); if (v > t) { t = v; at = z; by = `${c} ${p}`; } } return { t, at, by }; };
+      const th = REGIMES.map((r) => ({ r, wide: exact(W0, r, ZS[r]), narrow: exact(N0, r, ZS[r]), wideLo: shaped ? wideOf(r)[0].lo : null, narrowLo: shaped ? narrowOf(r)[0].lo : null }));
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      // the one-screen layout's narrow lists are never too narrow: the least is 1,310 CSS px of page (W / zoom ≥ 1,310 to be
+      // drawn) at a fixed size or 0.9, and about 1,440 at AUTO above 0.9 (its zoom is the window's width over 1,440 or less)
+      const termNarrowFixed = exact(N0, "term", [...fixedZ, 0.9]), termNarrowAuto = exact(N0, "term", autoT.filter((z) => z > 0.9));
+      const autoScroll = exact(W0, "scroll", autoS), autoCmp = exact(W0, "cmp", autoS);
+      const thOk = th.every((x) => x.wideLo === Math.ceil(x.wide.t) && (x.r === "term" ? x.narrowLo == null : x.narrowLo === Math.ceil(x.narrow.t)));
+      ck(`I2br-W2: each threshold is the least whole CSS px at which the widest figures fit in both placements: ${th.map((x) => `${x.r} wide ${x.wide.t.toFixed(4)} (zoom ${x.wide.at}, ${x.wide.by}) → ${x.wideLo}, ${x.r === "term" ? "every narrow list (below)" : `narrow ${x.narrow.t.toFixed(4)} (zoom ${x.narrow.at}, ${x.narrow.by}) → ${x.narrowLo}`}`).join("; ")}; one-screen narrow lists need ${r2(termNarrowFixed.t)} at a fixed size or 0.9 (the least ${r2(listW("term", 1310))}) and ${r2(termNarrowAuto.t)} at AUTO above 0.9 (the least ${r2(listW("term", 1439))}); the scrolling layouts' AUTO lists above zoom 0.9 (${r2(listW("scroll", 1499))} px and more) need ${r2(autoScroll.t)}, COMPACT's ${r2(autoCmp.t)}`,
+        shaped && thOk && termNarrowFixed.t <= listW("term", 1310) && termNarrowAuto.t <= listW("term", 1439) && autoScroll.t <= listW("scroll", 1499) && autoCmp.t <= listW("cmp", 1499), th);
+      // (5) the shares in proportion to each column's widest figure: room over need the same in each column at the zoom
+      // and placement that binds (text S on GitHub for the scrolling layout), within 0.5%
+      const bind = W0 ? COLS.map((c) => (W0[c] / 100) / need(c, "scroll", 0.85, "github")) : [], nScale = W0 && N0 ? COLS.map((c) => N0[c] / W0[c]) : [];
+      ck(`I2br-W2: the column's room comes from LAST, 1D and 1W in proportion to their widest figures: share over need at text S on GitHub ${bind.map((v) => (v * 1000).toFixed(3)).join(" · ")} (‰ per px), the narrow form's shares the wide form's × ${nScale.map((v) => v.toFixed(4)).join(" · ")} (${N0 && live ? ((100 - N0.nm) / (100 - live.nm - live.sec)).toFixed(4) : "?"})`,
+        bind.length === 4 && Math.max(...bind) / Math.min(...bind) <= 1.005 && nScale.length === 4 && !!N0 && !!live && nScale.every((v) => Math.abs(v - (100 - N0.nm) / (100 - live.nm - live.sec)) < 0.002), { bind, nScale });
+      // (6) every window: the page's own rule (applyPrefs) gives the layout and zoom, the stylesheet's the column, and
+      // wherever it is drawn every figure must fit in both placements
+      const g = globalThis as { window?: unknown; document?: unknown }, keepW = g.window, keepD = g.document, hadW = "window" in g, hadD = "document" in g;
+      let zNow = 0;
+      const stand = (w: number, h: number) => {
+        g.window = { innerWidth: w, innerHeight: h, dispatchEvent: () => true };
+        g.document = { body: { style: { setProperty: (k: string, v: string) => { if (k === "--z") zNow = Number(v); } }, classList: { toggle: () => false, contains: () => false } } };
+      };
+      const fitsAt = (r: Regime, L: number, z: number) => {
+        const m = ruleOf(r, L);
+        if (m.length !== 1) return { drawn: false, ok: m.length === 0, short: m.length ? "two rules" : "" };
+        const sh = sharesOf(m[0].decl), short = COLS.flatMap((c) => PLACES2.filter((p) => (sh[c] / 100) * L < need(c, r, z, p) - 1e-9).map((p) => `${c} ${p}`));
+        return { drawn: true, ok: short.length === 0, short: short.join(", ") };
+      };
+      const HS = [540, 560, 600, 650, 700, 720, 733, 734, 768, 800, 864, 900, 1000, 1024, 1050, 1080, 1200, 1440, 1600, 2160];
+      const tally: Record<Regime, { drawn: number; not: number; least: number; most: number; bad: string[] }> = { scroll: { drawn: 0, not: 0, least: 1e9, most: 0, bad: [] }, cmp: { drawn: 0, not: 0, least: 1e9, most: 0, bad: [] }, term: { drawn: 0, not: 0, least: 1e9, most: 0, bad: [] } };
+      const see = (r: Regime, L: number, z: number, at: string) => { const f = fitsAt(r, L, z), t = tally[r]; if (f.drawn) { t.drawn++; t.least = Math.min(t.least, L); } else { t.not++; t.most = Math.max(t.most, L); } if (!f.ok && t.bad.length < 5) t.bad.push(`${at}: ${r2(L)} px, ${f.short}`); };
+      try {
+        for (let w = 721; w <= 3840; w++) for (const s of P.SIZES) {
+          stand(w, 900); P.applyPrefs({ size: s.k, compact: false }, false); const zs = zNow;
+          see("scroll", listW("scroll", w / zs), zs, `${w} ${s.k}`);
+          see("cmp", listW("cmp", w / zs), zs, `${w} ${s.k} COMPACT, scrolling`);   // COMPACT where the one-screen layout is not offered or is refused
+          for (const h of HS) { stand(w, h); if (P.applyPrefs({ size: s.k, compact: true }, false)) see("term", listW("term", w / zNow), zNow, `${w}x${h} ${s.k} COMPACT`); }
+        }
+      } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+      ck(`I2br-W2: every window from 721 to 3,840 px wide at every text size (heights ${HS[0]} to ${HS.at(-1)} for the one-screen layout) draws the column only where every figure fits in both placements: ${REGIMES.map((r) => `${r} drawn in ${tally[r].drawn} (lists from ${r2(tally[r].least)} px), not in ${tally[r].not}`).join("; ")}; ${REGIMES.reduce((a, r) => a + tally[r].bad.length, 0)} short`,
+        shaped && REGIMES.every((r) => tally[r].drawn > 0 && tally[r].bad.length === 0), REGIMES.map((r) => tally[r].bad));
+      // (7) the guard's places: what each expects (its fourth item) is what the stylesheet draws there, by the same
+      // arithmetic; text L at 1440x900 and 1366x768 and text M at 1280x720 expect no column; a place just above a threshold
+      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, gFrom = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS"), ga = guard.indexOf("const PLACES = [", gFrom), gz = guard.indexOf("];", ga);
+      let places: Array<[string, [number, number], { size: string; compact: boolean }, boolean]> = [];
+      try { places = gFrom > 0 && ga > gFrom && gz > ga ? (new Function(`return ${guard.slice(ga + "const PLACES = ".length, gz + 1)}`))() : []; } catch { places = []; }
+      const seen = places.map(([label, [w, h], p, want]) => {
+        let term = false, z = 0;
+        try { stand(w, h); term = P.applyPrefs(p, false); z = zNow; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+        const r: Regime = term ? "term" : p.compact ? "cmp" : "scroll", L = listW(r, w / z), f = fitsAt(r, L, z), lo = L > 560 ? (shaped ? wideOf(r)[0].lo : null) : (shaped ? narrowOf(r)[0].lo : null);
+        return { label, want, drawn: f.drawn, ok: f.ok, r, z, L: r2(L), lo, above: lo == null ? null : r2(L - lo) };
+      });
+      const noCol = ["1440x900, text L", "1366x768, text L", "1280x720, text M"].map((l) => seen.find((x) => x.label === l));
+      ck(`I2br-W2: each of layout-guard's ${seen.length} places of the 1D σ block expects what the stylesheet draws there: ${seen.map((x) => `${x.label}: ${x.r} at zoom ${x.z}, a list of ${x.L} px against ${x.lo ?? "no threshold"}${x.above != null ? ` (${x.above >= 0 ? "+" : ""}${x.above})` : ""}, ${x.drawn ? "drawn" : "none"}, expected ${x.want ? "drawn" : "none"}`).join("; ")}; text L at 1440x900 and 1366x768 and text M at 1280x720 expect none; ${seen.filter((x) => x.want && x.above != null && x.above >= 0 && x.above <= 2).length} places within 2 px above their threshold expect it`,
+        seen.length >= 10 && seen.every((x) => x.want === x.drawn && x.ok) && noCol.every((x) => !!x && !x.want) && seen.some((x) => x.want && x.above != null && x.above >= 0 && x.above <= 2), seen);
+      // (8) I2bw-H1 (the re-check of the second fix round, 11 Dec 2026: Help's Movers row said the column was "not at a
+      // larger text size on a smaller window", false both ways, and no check read Help's rows): Help's two rows that say
+      // where MOVERS draws 1D σ say the stylesheet's rule as it is, where the list is wide enough for it, which depends on
+      // both the window's width and the text size, and on neither in one direction alone. Held here to the same
+      // arithmetic (applyPrefs and the container queries) at windows a reader may have: the same window draws it at one
+      // text size, not at a larger one and again at a larger still, and the same text size at one window, not at a wider
+      // one and again at a wider still; and a larger text size on a smaller window draws it where AUTO does not.
+      {
+        const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8") as string;
+        const rowOf = (k: string) => new RegExp(`\\["${k}", "([^"]*)"\\]`).exec(help)?.[1] ?? "";
+        const movers = rowOf("Movers"), sgRow = rowOf("1D σ");
+        const clause = /its 1D σ[^;]*/.exec(movers)?.[0] ?? "", sgClause = /^[^:]*/.exec(sgRow)?.[0] ?? "";
+        const at = (w: number, h: number, k: string) => {
+          let z = 0, term = false;
+          try { stand(w, h); term = P.applyPrefs({ size: k, compact: false }, false); z = zNow; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+          const r: Regime = term ? "term" : "scroll", L = listW(r, w / z);
+          return { at: `${k} at ${w}x${h}`, L: r2(L), drawn: fitsAt(r, L, z).drawn };
+        };
+        const say = (xs: Array<{ at: string; L: number; drawn: boolean }>) => xs.map((x) => `${x.at} (${x.L} px) ${x.drawn ? "drawn" : "none"}`).join(", ");
+        const bigOnSmall = [at(1440, 900, "XL"), at(1280, 720, "L")], autoNone = [at(1100, 800, "AUTO"), at(1152, 864, "AUTO"), at(1024, 768, "S")];
+        const xlRun = [at(1440, 900, "XL"), at(1600, 900, "XL"), at(1680, 1050, "XL"), at(1920, 1080, "XL")], sizeRun = [at(1440, 900, "M"), at(1440, 900, "L"), at(1440, 900, "XL")];
+        const words = (s: string) => (s.match(/window|text size|smaller|larger|wider|narrower/g) ?? []).length;
+        const WANT = "its 1D σ where the list is wide enough for it (this depends on the window's width and the text size)";
+        ck(`I2bw-H1: Help says where MOVERS draws 1D σ as the stylesheet draws it: the Movers row "${clause}", the 1D σ row "${sgClause}"; a larger text size on a smaller window draws it (${say(bigOnSmall)}) where the default size does not (${say(autoNone)}); at one text size a wider window can take it away and a wider still give it back (${say(xlRun)}), and at one window a larger text size the same (${say(sizeRun)})`,
+          clause === WANT && words(movers) === words(WANT) && sgClause === "In SCREENER on a computer, and in MOVERS where its list is wide enough for it" && words(sgRow) === 0
+            && bigOnSmall.every((x) => x.drawn) && autoNone.every((x) => !x.drawn) && xlRun.map((x) => x.drawn).join() === "true,false,false,true" && sizeRun.map((x) => x.drawn).join() === "true,false,true",
+          { clause, sgClause, bigOnSmall, autoNone, xlRun, sizeRun });
+      }
+    }
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {

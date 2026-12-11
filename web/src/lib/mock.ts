@@ -12,6 +12,12 @@
 //                                     net flow from another pull); without it, the page's clock
 //   om_mock_members = "0"             EQUITIES' lists as a server from before IDX-1a-1 sends them: no `members` (no
 //                                     count, no date); without it, each list held six days before the page's clock
+//   om_mock_sigma = "0"               EQUITIES' lists as a server from before IDX-2σb sends them: no member's 1D in σ
+//                                     (no z1d, zN, zFrom, zTo), so MOVERS and SCREENER draw no 1D σ column (rule S)
+//   om_mock_sigma = "unbooked"        EQUITIES' lists from the new server before the statistics job has booked the σ:
+//                                     z1d, zN, zFrom and zTo null on every row, so no 1D σ column either (I2b-SIG-B1)
+//   om_mock_wide = "1"                EQUITIES' thirty movers with the widest figures the lists see (e2e/layout-guard.cjs),
+//                                     with the σ fields and without them alike
 //   om_mock_now = an ISO time         the page's clock starts there (lib/mockclock.ts) and the market rows follow the
 //                                     session table at that moment: a closed market, a midday break, a holiday
 //   om_mock_now = "now"               the machine's clock, with the market rows following the session table all the
@@ -664,6 +670,32 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const twse = idx === "TWSE";
       const n = idx === "NK225" ? 225 : idx === "NDX" ? 100 : twse ? 40 : 503;
       const rows = Array.from({ length: n }, (_, i) => { const close = 20 + r() * 400; const p1 = (r() - 0.5) * 9; const mcap = (idx === "NK225" ? 2e11 : 1.5e10) * Math.exp(r() * 5); const adv3m = (mcap / close) * (0.002 + r() * 0.008); const volume = adv3m * (0.4 + r() * 1.4); return { symbol: idx === "NK225" ? `${1300 + i * 37}.T` : twse ? `${1101 + i * 53}.TW` : `T${i}`, name: twse ? `Formosa Stand-in ${["Semiconductor", "Electronics", "Financial", "Plastics", "Steel", "Telecom", "Cement", "Shipping"][i % 8]}${i >= 8 ? ` ${nameTag(Math.floor(i / 8))}` : ""}` : ["Toyota Motor", "Sony Group", "Keyence", "Mitsubishi UFJ", "Tokyo Electron", "Hitachi", "Nintendo", "Recruit", "Fast Retailing", "SoftBank Group"][i % 10] + (i >= 10 ? ` ${nameTag(Math.floor(i / 10))}` : ""), sector: twse && i % 9 === 8 ? "Other" : sectors[i % sectors.length], industry: ["Auto Manufacturers", "Consumer Electronics", "Scientific Instruments", "Banks", "Semiconductor Equipment"][i % 5], weight: idx === "NK225" ? r() * 3 : null, d: new Date().toISOString().slice(0, 10), close, prev: close / (1 + p1 / 100), pct1d: p1, pct1w: (r() - 0.5) * 14, pct1m: (r() - 0.5) * 24, pct3m: (r() - 0.5) * 40, pct12m: (r() - 0.3) * 80, dma50: close * (0.9 + r() * 0.2), dma200: close * (0.85 + r() * 0.3), hi52: close * (1 + r() * 0.3), lo52: close * (0.6 + r() * 0.35), mcap, volume, adv3m, turnover: volume * close, adv_turnover: adv3m * close, pct6m: (r() - 0.5) * 50, pct36m: (r() - 0.3) * 120, mf_up: volume * close * (0.3 + r() * 0.4), mf_down: 0, mf_net: 0, mf_d: new Date().toISOString().slice(0, 10), shortRatio: idx === "NK225" ? 0.002 + r() * 0.05 : 0.3 + r() * 0.4 }; }).map((x) => ({ ...x, mf_down: x.turnover - x.mf_up, mf_net: 2 * x.mf_up - x.turnover })).map((x, i) => (idx === "NK225" && i === 0 ? limStat(x) : x));
+      // each member's 1D in σ as the server sends it since IDX-2σb (11 Dec 2026; supabase/functions/_shared/sigma.ts
+      // memberDay): z1d over a fixed σ per row (no draw from the walk above, whose numbers the other checks read), and the
+      // window of 63 changes it is measured against, to the row's close while the market is open (at its quote) and to the
+      // close before it once shut. Among the movers by 1D, the third best a dash (59 changes stored) and the third worst a
+      // row whose window's first close is not stored (61 changes: the tooltip's fallback, C/ledger.md I2s-S9b). With
+      // `om_mock_sigma` = "unbooked", the new server on the new database before the statistics job has booked the list's
+      // σ: every row's z1d, zN, zFrom and zTo null (C/ledger.md I2b-SIG-B1: the page then draws no column)
+      const flag = (k: string, v: string): boolean => { try { return localStorage.getItem(k) === v; } catch { return false; } };
+      const sigOn = !flag("om_mock_sigma", "0"), unbooked = flag("om_mock_sigma", "unbooked");
+      const back = (ymd: string, n: number): string => { let t = Date.parse(`${ymd}T00:00:00Z`); for (let k = 0; k < n; ) { t -= 86400e3; const wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5) k++; } return new Date(t).toISOString().slice(0, 10); };
+      const atQuote = flag("om_mock_live", "1"), xs = rows as Array<(typeof rows)[number] & { z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null }>;
+      const toOf = (d: string): string => (atQuote ? d : back(d, 1));
+      const ord = [...xs].sort((a, b) => b.pct1d - a.pct1d);
+      if (sigOn && unbooked) xs.forEach((x) => Object.assign(x, { z1d: null, zN: null, zFrom: null, zTo: null }));
+      else if (sigOn) {
+        xs.forEach((x, i) => { const sd = 1.2 + ((i * 37) % 23) / 10, to = toOf(x.d); x.z1d = x.pct1d / sd; x.zN = 63; x.zFrom = back(to, 63); x.zTo = to; });
+        if (ord.length >= 6) { Object.assign(ord[2], { z1d: null, zN: 59, zFrom: null, zTo: null }); Object.assign(ord[ord.length - 3], { zN: 61, zFrom: null }); }
+      }
+      // `om_mock_wide` = "1": the thirty movers with the widest figures the lists see (a price of 1,234,567, a 1D of
+      // ±29.9%, a 1W of +123.4% or -55.5%, and with the σ fields a 1D σ of ±12.3σ), for e2e/layout-guard.cjs's measure of
+      // the columns' room: the same prices, 1D and 1W with the σ fields and without them (`om_mock_sigma` = "0"), so that
+      // the guard compares the same page with and without the column (C/ledger.md I2b-W1)
+      if (flag("om_mock_wide", "1")) for (let k = 0; k < Math.min(15, Math.floor(ord.length / 2)); k++) for (const [x, sgn] of [[ord[k], 1], [ord[ord.length - 1 - k], -1]] as const) {
+        const p1 = sgn * (29.9 - k * 0.1); Object.assign(x, { close: 1234567, prev: 1234567 / (1 + p1 / 100), pct1d: p1, pct1w: sgn > 0 ? 123.4 : -55.5 });
+        if (sigOn && !unbooked) Object.assign(x, { z1d: sgn * (12.34 - k * 0.01), zN: 63, zFrom: back(toOf(x.d), 63), zTo: toOf(x.d) });
+      }
       const sorted = [...rows].sort((a, b) => b.pct1d - a.pct1d);
       const by = new Map<string, typeof rows>(); for (const x of rows) by.set(x.sector, [...(by.get(x.sector) ?? []), x]);
       const avg = (xs: typeof rows, k: "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m") => xs.reduce((a, x) => a + x[k], 0) / xs.length;
