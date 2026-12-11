@@ -10493,6 +10493,13 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         return { label, r, z, L: r2(L), wantSg, wantNo, sg: a.drawn, no: b.drawn, ok: a.ok && b.ok, loSg: lo(true), loNo: lo(false), term, compact: p.compact };
       });
       const tight = seen.filter((x) => (x.wantSg && x.loSg != null && x.L - x.loSg <= 5) || (x.wantNo && x.loNo != null && x.L - x.loNo <= 10));
+      // and none within 0.5 px of a threshold either way: Chrome lays a zoomed list out in whole steps of the zoomed page
+      // (1/64 px), not as this arithmetic does. At 1384x800 text S (zoom 0.85) the arithmetic's 784.1 came out 783.95 and
+      // 783.97 in Chrome, under the rule's 784, and the column was not drawn where layout-guard expected it (PR #105's
+      // first run, both tries); at 1386x800 the arithmetic gives 785.3 and Chrome 785.13 and 785.15 (measured locally).
+      const edge = seen.filter((x) => [x.loSg, x.loNo].some((lo) => lo != null && Math.abs(x.L - lo) < 0.5));
+      ck(`no place of the Contrib. block is within 0.5 px of a threshold, where Chrome's layout of a zoomed list and this arithmetic may fall either side (${seen.map((x) => `${x.label}: ${x.L} against ${x.loSg ?? "–"} and ${x.loNo ?? "–"}`).join("; ")})`,
+        seen.length >= 9 && edge.length === 0, edge.map((x) => [x.label, x.L, x.loSg, x.loNo]));
       ck(`each of layout-guard's ${seen.length} places of the Contrib. block expects what the stylesheet draws there: ${seen.map((x) => `${x.label}: ${x.r} at zoom ${x.z}, lists of ${x.L} px, with 1D σ ${x.sg ? "drawn" : "none"} (from ${x.loSg ?? "–"}), without ${x.no ? "drawn" : "none"} (from ${x.loNo ?? "–"})`).join("; ")}; ${tight.length} within a few px above a threshold; each COMPACT place the one-screen layout`,
         seen.length >= 9 && seen.every((x) => x.wantSg === x.sg && x.wantNo === x.no && x.ok && x.term === x.compact) && seen.some((x) => x.wantSg && !x.term) && seen.some((x) => x.wantSg && x.term) && seen.some((x) => !x.wantSg && x.wantNo) && seen.some((x) => !x.wantSg && !x.wantNo) && tight.length >= 2, seen);
     }

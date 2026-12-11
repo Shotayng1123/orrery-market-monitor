@@ -455,7 +455,9 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
   // whole without it whole with it; each caption on its one line; MOVERS' head as tall as before, the part drawn only
   // where the whole line with it stands on one line; as many whole rows in view. Where it expects none, the one page
   // draws no Contrib., no caption suffix, and no figure past its cell's side. The places: the scrolling layout at text S
-  // just above the threshold with 1D σ (1384x800, lists of 784.1 CSS px), text M at 1920x1080, text S at 1366x768 and AUTO
+  // just above the threshold with 1D σ (1386x800, lists of 785.3 CSS px by sim/logic.test.ts's arithmetic, 785.13 and
+  // 785.15 as Chrome lays them out at zoom 0.85; at 1384x800 the arithmetic's 784.1 came out 783.95 and 783.97, under
+  // the rule's 784, in PR #105's first run), text M at 1920x1080, text S at 1366x768 and AUTO
   // at 1440x900 (lists of 773.5 and 720: none with 1D σ, drawn without it), text XL at 1440x900 (narrow lists: drawn
   // without 1D σ only) and 1100x800 (neither); the one-screen layout (COMPACT) at 1920x1080 text S (736.1: just above), at
   // 1700x1000 text M (narrow lists of 549.8, drawn with 1D σ), at 2560x1080 and 1440x900 at AUTO (615.3 and 463.2: drawn
@@ -497,7 +499,7 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
     };
     // [label, [width, height], prefs, Contrib. drawn with 1D σ in the answer, drawn without it]
     const PLACES = [
-      ["1384x800, text S, a list just above the threshold with 1D σ", [1384, 800], { size: "S", compact: false, v: 2 }, true, true],
+      ["1386x800, text S, a list just above the threshold with 1D σ", [1386, 800], { size: "S", compact: false, v: 2 }, true, true],
       ["1920x1080, text M", [1920, 1080], { size: "M", compact: false, v: 2 }, true, true],
       ["1366x768, text S", [1366, 768], { size: "S", compact: false, v: 2 }, false, true],
       ["C1 1440x900", [1440, 900], { size: "AUTO", compact: false, v: 2 }, false, true],

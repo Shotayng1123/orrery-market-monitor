@@ -505,16 +505,20 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
     // (7) every other page, the switch on: nothing of it in the page; TAIEX's line only on TAIEX's (e2e/standin-words.cjs)
     { const { ctx, p: p0, errs } = await open({ om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_, "#equities/spx"); const seen = [];
       const TITLE = { topix: "TOPIX", nk225: "NIKKEI 225", spx: "S&P 500", ixic: "NASDAQ COMP", kospi: "KOSPI", hsi: "HANG SENG", sse: "SHANGHAI COMP", taiex: "TAIEX" };
+      // TAIEX's own line carries this tooltip (lib/contrib.ts TAIEX_PART_TIP; its words: e2e/standin-words.cjs), which
+      // begins "Contribution": it is TAIEX's line, not NASDAQ 100's words, so the count below leaves it out, and it must be
+      // on TAIEX's page and on no other (PR #105's first run counted it as one of NASDAQ 100's words on TAIEX's page)
+      const TAIEX_TIP = "Contribution, each company's weight times its 1D, is not shown here: the Monitor would weight each company by its market cap over TWSE's total market value, which it does not read.";
       await p0.close();
       // (each page in a page of its own, in the same context and with the same switches: no page read before its own drew)
       for (const id of Object.keys(TITLE)) {
         const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
         await go(p, `#equities/${id}`, "table.eqmv tbody tr");
-        const s = await p.evaluate(() => { const html = document.body.innerHTML, opt = [...document.querySelectorAll(".src-opt")].map((e) => e.textContent); return { page: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? "", cb: document.querySelectorAll(".c-cb, .c-cbcap, .mvwrap.cb").length, words: (html.match(/Contrib|5 largest by cap share/g) ?? []).length, opt }; });
+        const s = await p.evaluate((tip) => { const raw = document.body.innerHTML, tips = raw.split(tip).length - 1, html = raw.split(tip).join(""), opt = [...document.querySelectorAll(".src-opt")].map((e) => e.textContent); return { page: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? "", cb: document.querySelectorAll(".c-cb, .c-cbcap, .mvwrap.cb").length, words: (html.match(/Contrib|5 largest by cap share/g) ?? []).length, opt, tips }; }, TAIEX_TIP);
         seen.push([id, s]); await p.close();
       }
-      const bad = seen.filter(([id, s]) => s.page !== TITLE[id] || s.cb || s.words || (id === "taiex" ? !(s.opt.length === 1 && /^ · contribution not shown: /.test(s.opt[0])) : s.opt.length));
-      ck(`the other eight pages, the switch on (${seen.map(([id, s]) => `${id} "${s.page}"`).join(", ")}): no Contrib. column, caption or words, no five largest; TAIEX's line on TAIEX's page alone; no page errors`, seen.length === 8 && bad.length === 0 && errs.length === 0, { bad, errs });
+      const bad = seen.filter(([id, s]) => s.page !== TITLE[id] || s.cb || s.words || (id === "taiex" ? !(s.opt.length === 1 && /^ · contribution not shown: /.test(s.opt[0]) && s.tips >= 1) : s.opt.length || s.tips));
+      ck(`the other eight pages, the switch on (${seen.map(([id, s]) => `${id} "${s.page}"`).join(", ")}): no Contrib. column, caption or words, no five largest; TAIEX's line and its tooltip on TAIEX's page alone; no page errors`, seen.length === 8 && bad.length === 0 && errs.length === 0, { bad, errs });
       await ctx.close(); }
 
     // (8) the switch off (an account outside the preview list): #equities/ndx opens the default page, with none of it

@@ -378,7 +378,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   opens NASDAQ 100's MOVERS with those figures, contributions of ±10.00 and the head's five largest (`om_mock_ndx_close`)
   at ten places, each of which says whether MOVERS draws Contrib. there with 1D σ in the answer and without it (a server
   of before; the widths are in the data sources' row "EQUITIES' MOVERS on NASDAQ 100: Contrib."). With both at text S at
-  1384×800 (a list just above its threshold beside 1D σ), at text M at 1920×1080, in the one-screen layout at text S at
+  1386×800 (a list just above its threshold beside 1D σ), at text M at 1920×1080, in the one-screen layout at text S at
   1920×1080 (the same) and in the one-screen layout at text M at 1700×1000 (narrow lists); without 1D σ only at text S
   at 1366×768, at AUTO at 1440×900 and at text XL at 1440×900, and in the one-screen layout at AUTO at 2560×1080 and
   1440×900; at neither at text XL at 1100×800. Where it draws it, against the same page whose rows carry no share
