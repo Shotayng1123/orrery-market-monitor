@@ -18,7 +18,7 @@ import { useApi } from "../lib/useApi";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
-import { aboveStartTip, SIGMA_1D_MEMBER, SIGMA_1D_MEMBER_TIP, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
+import { aboveStartTip, SIGMA_1D_MEMBER, sigma1dMemberTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
 import { mergeClasses } from "../lib/classes";
 import { RANGE_52W } from "./Market";
@@ -211,7 +211,7 @@ function Movers({ rows, title, s, limOn, sigOn }: { rows: StatRow[]; title: stri
           <th className="c-px" title={live ? `Price: ${live}` : `Close of ${fmtDate(s.asOf)}`}>Last</th>
           <th className="c-ch" title={live ? `INTRADAY: today's move so far, from ${live}` : `Change from the previous close to the close of ${fmtDate(s.asOf)}`}>1D</th>
           <th className="c-ch" title={`Change over one week, to the close of ${fmtDate(s.asOf)}`}>1W</th>
-          {sigOn && <th className="c-sg" title={SIGMA_1D_MEMBER_TIP}><Sig>{SIGMA_1D_MEMBER}</Sig></th>}
+          {sigOn && <th className="c-sg" title={sigma1dMemberTip(s.idx)}><Sig>{SIGMA_1D_MEMBER}</Sig></th>}
         </tr></thead>
         {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1), laid over the cell so that no row or column
             changes, and only where the whole name stands beside it (components/LimitChip.tsx RowLimit, "line") */}
@@ -321,7 +321,7 @@ function Screener({ s, limOn, sigOn }: { s: IndexStats; limOn: boolean; sigOn: b
       </div>
       <div style={{ maxHeight: 520, overflow: "auto" }}>
         <table className="secT">
-          <thead><tr>{th("symbol", "Symbol", true)}{th("name", "Name", true)}{th("sector", "Sector", true)}{th("close", "Last")}{th("pct1d", "1D")}{sigOn && th("z1d", <Sig>{SIGMA_1D_MEMBER}</Sig>, false, SIGMA_1D_MEMBER_TIP)}{th("pct1w", "1W")}{th("pct1m", "1M")}{th("pct3m", "3M")}{th("pct12m", "12M")}{th("vs50", VS_50D)}{th("vs200", VS_200D)}{th("pos52", RANGE_52W)}{hasM && th("mcap", MKT_CAP, false, MKT_CAP_TIP)}{hasT && th("turnover", "Turnover")}{hasT && th("volRel", "Vol / 3M avg")}{hasF && th("mf_net", "Net flow 1D")}{hasShort && th("shortRatio", jp ? "Short pos %" : "Short vol %")}</tr></thead>
+          <thead><tr>{th("symbol", "Symbol", true)}{th("name", "Name", true)}{th("sector", "Sector", true)}{th("close", "Last")}{th("pct1d", "1D")}{sigOn && th("z1d", <Sig>{SIGMA_1D_MEMBER}</Sig>, false, sigma1dMemberTip(s.idx))}{th("pct1w", "1W")}{th("pct1m", "1M")}{th("pct3m", "3M")}{th("pct12m", "12M")}{th("vs50", VS_50D)}{th("vs200", VS_200D)}{th("pos52", RANGE_52W)}{hasM && th("mcap", MKT_CAP, false, MKT_CAP_TIP)}{hasT && th("turnover", "Turnover")}{hasT && th("volRel", "Vol / 3M avg")}{hasF && th("mf_net", "Net flow 1D")}{hasShort && th("shortRatio", jp ? "Short pos %" : "Short vol %")}</tr></thead>
           <tbody>{rows.map((r) => <tr key={r.symbol}><td className="l"><Star symbol={r.symbol} name={r.name} /> <b className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.symbol}</b></td><td className="l nm"><Name r={r} /></td><td className="l mut" title={r.industry ?? ""}>{r.sector ?? ""}{r.industry ? <span className="mut"> · {r.industry}</span> : null}</td><td className="num">{limOn && r.lim && <RowLimit lim={r.lim} form="num" />}{fmtNum(r.close, stockDecimals(r.close))}</td>{cell(r.pct1d, 4)}{sigOn && <td className={`num ${signCls(r.z1d, 1)}`} style={{ background: shade(r.z1d, 4) }} title={memberSigmaTip(r)}>{memberSigmaCell(r)}</td>}{cell(r.pct1w, 8)}{cell(r.pct1m, 12)}{cell(r.pct3m, 20)}{cell(r.pct12m, 50)}{cell(vs(r.close, r.dma50), 10)}{cell(vs(r.close, r.dma200), 20)}<td className="num mut">{pos52(r) == null ? "–" : `${Math.round(pos52(r)!)}%`}</td>{hasM && <td className="num mut">{money(r.mcap)}</td>}{hasT && <td className="num mut">{money(r.turnover)}</td>}{hasT && <td className="num" style={{ background: flowShade(volRel(r) == null ? null : (volRel(r)! - 100) / 50, 3) }}>{volRel(r) == null ? "–" : `${Math.round(volRel(r)!)}%`}</td>}{hasF && <td className={`num ${signCls(r.mf_net, 0)}`}>{signed(r.mf_net)}</td>}{hasShort && <td className="num mut">{r.shortRatio == null ? "–" : `${(r.shortRatio * 100).toFixed(jp ? 2 : 0)}%`}</td>}</tr>)}</tbody>
         </table>
       </div>
