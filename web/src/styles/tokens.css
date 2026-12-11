@@ -386,6 +386,14 @@ table.mvT td.nm{max-width:none;overflow:hidden;text-overflow:ellipsis}
 .mvwrap{container-type:inline-size}
 table.mvT.eqmv th.c-nm{width:40%} table.mvT.eqmv th.c-sec{width:26%} table.mvT.eqmv th.c-px{width:13%} table.mvT.eqmv th.c-ch{width:10.5%}
 @container (max-width:560px){table.mvT.eqmv .c-sec{display:none}}
+/* with 1D σ (IDX-2σb, 11 Dec 2026; `.sg` where the answer carries it): its room comes from LAST, 1D and 1W, never from
+   NAME or SECTOR, which keep their shares (40% and 26%; a narrow list's NAME the 54.06% it takes without the column,
+   40 of the 74 its SECTOR leaves), so no name or sector is cut that is whole without it. The four figures' shares follow
+   the widest each column sees (in IBM Plex Mono at 11 px: a price of 1,234,567 59.4 px, 1W "+123.4%" 46.2, 1D "+29.9%"
+   and "+12.3σ" 39.6), so that down to the least list with SECTOR (561 CSS px) each stands inside its cell's sides, into
+   its padding at most. Measured by e2e/layout-guard.cjs with those figures. */
+table.mvT.eqmv.sg th.c-px{width:11%} table.mvT.eqmv.sg th.c-ch{width:7.5%} table.mvT.eqmv.sg th.c-ch+th.c-ch{width:8.25%} table.mvT.eqmv.sg th.c-sg{width:7.25%}
+@container (max-width:560px){table.mvT.eqmv.sg th.c-nm{width:54.06%} table.mvT.eqmv.sg th.c-px{width:13.74%} table.mvT.eqmv.sg th.c-ch,table.mvT.eqmv.sg th.c-ch+th.c-ch{width:10.73%} table.mvT.eqmv.sg th.c-sg{width:10.74%}}
 /* a σ keeps its case where the rest is upper-cased: as a capital it is Σ, the sum sign (D-11) */
 .sig{text-transform:none}
 table.mkt th.wrap{white-space:normal}   /* "σ VS 1M AVG", "52W RANGE": a header may wrap; a figure never does */

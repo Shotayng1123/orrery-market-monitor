@@ -76,6 +76,29 @@ export function withoutSigmaCols<T extends object>(row: T): T { for (const c of 
 export const usableSd = (sd: number | null | undefined, n: number | null | undefined): number | null => (fin(sd) && sd > 0 && (n ?? 0) >= SIGMA_MIN ? sd : null);
 /** The day's move in σ: its change (own units) over the σ of the changes before it. */
 export const zDay = (chg: number | null | undefined, sd: number | null | undefined): number | null => (fin(chg) && fin(sd) && sd > 0 ? chg / sd : null);
+// ---- a member's day in σ (IDX-2σb, 11 Dec 2026: slice 9, EQUITIES' MOVERS and SCREENER) ----
+/** A member row's 1D in σ and its window, under the market table's names (tablecore.ts): z1d, and the zN changes from
+ *  zFrom to zTo it is measured against. */
+export interface MemberDay { z1d: number | null; zN: number | null; zFrom: string | null; zTo: string | null }
+/** The fields of a row of constituent_stats that the day in σ is worked out from (MemberSigma's, with the row's own). */
+export interface MemberDayRow { d: string; pct1d: number | null; sd63?: number | null; n63?: number | null; from63?: string | null; to63?: string | null; sd63x?: number | null; n63x?: number | null; from63x?: string | null; to63x?: string | null }
+/** A member row's 1D in σ by MARKETS' rule (tablecore.ts: usableSd, zDay): a row at its quote (`atQuote`, where liveRows
+ *  put today's price on it) against the 63 changes up to its booked close (sd63), a row at its booked close against the
+ *  63 before it (sd63x), so the day measured is never inside its own window. Each window only where it ends where it
+ *  should (C/ledger.md I2s-S9a): the statistics job writes d and both windows from the same closes, so to63 = d proves
+ *  the windows are this close's, and then to63x is the close before it (prev, whose day the row does not carry). A
+ *  booking that moved d and left the σ of an earlier close (a server from before 20261210000001 writing to the new
+ *  database) gives none, and nor does a close whose window before it does not end before it. No σ under SIGMA_MIN
+ *  changes: z1d null with zN the changes stored, and no window. */
+export function memberDay(r: MemberDayRow, atQuote: boolean): MemberDay {
+  const fits = typeof r.to63 === "string" && r.to63 === r.d && (atQuote || (typeof r.to63x === "string" && r.to63x < r.d));
+  if (!fits) return { z1d: null, zN: null, zFrom: null, zTo: null };
+  const sd = atQuote ? r.sd63 : r.sd63x, n = atQuote ? r.n63 : r.n63x, u = usableSd(sd, n);
+  return { z1d: zDay(r.pct1d, u), zN: fin(n) ? n : null, zFrom: u == null ? null : (atQuote ? r.from63 : r.from63x) ?? null, zTo: u == null ? null : (atQuote ? r.to63 : r.to63x) ?? null };
+}
+/** The route's row with its day in σ where the σ columns were read (`read`); without them (a database from before
+ *  20261210000001) the row as it was, key for key, and the page draws no column (rule S). No field of the row changes. */
+export const withMemberDay = <T extends MemberDayRow>(row: T, atQuote: boolean, read: boolean): T | (T & MemberDay) => (read ? { ...row, ...memberDay(row, atQuote) } : row);
 /** σ vs 1M avg (the market table's): the last print against the mean and sample deviation of the last 21 booked closes
  *  (fn_table_stats), those closes set on a future's new contract's level by `f` where it rolled after the newest of
  *  them (its own close before the roll over the series': table.ts, B-27); none where `f` is not known (null), as the

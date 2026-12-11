@@ -139,6 +139,11 @@ export const SIGMA_1M = "σ vs 1M avg";
 /** Today's change over the σ of daily changes (63 sessions): a column, the strip on MARKETS and an alert's kind, for
  *  I-6 to use from the start ("1D σ" would read as the one-day standard deviation). */
 export const SIGMA_1D = "1D in σ", MOVERS_SIGMA = "Movers in σ", SIGMA_MOVE = "σ move";
+/** EQUITIES' MOVERS and SCREENER: a member's 1D in σ (IDX-2σb, 11 Dec 2026), headed as the designer drew it
+ *  (D/index-pages-design.md R4, 05 MOVERS: "1D σ"), its meaning on the header's tooltip; each cell's own window on its
+ *  tooltip (lib/membersigma.ts). */
+export const SIGMA_1D_MEMBER = "1D σ";
+export const SIGMA_1D_MEMBER_TIP = "1D in σ: the day's change over the σ of the member's 63 daily changes before it, worked out from the Monitor's daily closes; a dash under 60 changes. Each cell's window on its tooltip.";
 /** The two readings of MOVERS IN σ (B-32; the designer's note of 21 Nov 2026): the change since the last booked close,
  *  and each instrument's newest completed day. Chips on a computer (upper-cased), a toggle on a phone; a cell writes
  *  "last session" in lower case. */

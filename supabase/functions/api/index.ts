@@ -20,7 +20,7 @@ import { newestStats, oneRowPerName, watchRowFromQuote, watchRowFromTable, watch
 import { EARLY_CLOSES, HOLIDAY_SOURCES, localDate, type Holidays } from "../_shared/sessions.ts";
 import { feedState } from "../_shared/feedhealth.ts";
 import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
-import { LISTED_ALERTS, MEMBER_SIGMA_COLS } from "../_shared/sigma.ts";
+import { LISTED_ALERTS, MEMBER_SIGMA_COLS, withMemberDay } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
@@ -364,7 +364,12 @@ async function indexStats(idx: string) {
   // not sent. A page of before reads no such field.
   const hol = set <= 1 && LIMIT_LISTS.includes(idx) ? await tseHolidays().catch(() => null) : null;   // sets 0 and 1 hold the chip's columns
   const lc: LimitCtx | null = hol ? { members: new Set(booked.map((r) => r.symbol)), holidays: hol, now: new Date() } : null;
-  const rows = today.map((r, i) => { const st = lc ? rowLimitState(booked[i], r.symbol, r !== booked[i] ? quotePrint(booked[i]) : closePrint(booked[i]), lc) : null; return withLim(withoutLimitCols(r), st); });
+  // each member's 1D in σ (IDX-2σb, slice 9; _shared/sigma.ts memberDay): z1d, zN, zFrom and zTo, the market table's
+  // names, worked out here by MARKETS' rule from the row's own windows (a row at its quote against sd63, at its booked
+  // close against sd63x), and only where the σ columns were read (set 0): on a database from before 20261210000001 the
+  // rows are as before and the page draws no column (rule S). New fields, which a page of before does not read.
+  const sig = set === 0;
+  const rows = today.map((r, i) => { const st = lc ? rowLimitState(booked[i], r.symbol, r !== booked[i] ? quotePrint(booked[i]) : closePrint(booked[i]), lc) : null; return withMemberDay(withLim(withoutLimitCols(r), st), r !== booked[i], sig); });
   const n = rows.length;
   const cnt = (f: (r: StatRow) => boolean) => rows.filter(f).length;
   const breadth = {
