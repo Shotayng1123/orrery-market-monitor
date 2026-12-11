@@ -2,17 +2,22 @@
 // §6.3): the server works it out on each row of index_stats by MARKETS' rule (supabase/functions/_shared/sigma.ts
 // memberDay) and sends it under the market table's names, z1d with the zN changes from zFrom to zTo it is measured
 // against; the page writes it and says what it is measured against, and works out nothing. MOVERS and SCREENER draw the
-// column on a computer only where the answer carries it (rule S): a server from before, or the new server on a database
-// from before the σ columns, sends no z1d, and then there is no column, never a column of dashes. No React here, so
-// that the logic checks read the page's own rule (sim/logic.test.ts [S9]).
+// column on a computer only where a row of the answer carries changes stored for its own close (rule S): a server from
+// before, or the new server on a database from before the σ columns, sends no z1d; on the new database before the
+// statistics job has booked the list's σ (every row's window null), or after a booking by a server of before (every
+// row's window an earlier close's), each row's z1d and zN are null. In each there is no column, rather than one of
+// dashes "No σ stored" (C/ledger.md I2b-SIG-B1). No React here, so that the logic checks read the page's own rule
+// (sim/logic.test.ts [S9]).
 import { fmtSigma } from "./fmt";
 import { fmtDate } from "./time";
 
 /** The fields of a row the column reads; each is absent from the answer of a server from before. */
 export interface MemberSigmaRow { d: string; z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null }
 
-/** Whether the answer carries the members' 1D in σ: a row with z1d, a number or null (a dash), on the new server. */
-export const hasMemberSigma = (rows: ReadonlyArray<object>): boolean => rows.some((r) => (r as { z1d?: unknown }).z1d !== undefined);
+/** Whether the answer carries the members' 1D in σ: a row with changes stored for its close, a σ (z1d a number) or a
+ *  dash with its count (zN a number: "No σ: 59 daily changes stored, 60 needed"). Rows whose z1d and zN are null
+ *  everywhere (no σ booked for the list's close yet) draw no column (I2b-SIG-B1). */
+export const hasMemberSigma = (rows: ReadonlyArray<object>): boolean => rows.some((r) => { const x = r as { z1d?: unknown; zN?: unknown }; return typeof x.z1d === "number" || typeof x.zN === "number"; });
 
 /** The cell, written as MARKETS writes 1D in σ ("+2.7σ"; "0.0σ" with no sign where it rounds to zero, D-36); "–" with no σ. */
 export const memberSigmaCell = (r: Pick<MemberSigmaRow, "z1d">): string => fmtSigma(r.z1d);
@@ -25,7 +30,7 @@ export const memberSigmaCell = (r: Pick<MemberSigmaRow, "z1d">): string => fmtSi
 export function memberSigmaTip(r: MemberSigmaRow): string {
   if (r.z1d == null) {
     if (r.zN == null) return `No σ stored for the close of ${fmtDate(r.d)}`;
-    if (r.zN < 60) return `No σ: ${r.zN} daily changes stored, 60 needed`;
+    if (r.zN < 60) return `No σ: ${r.zN} daily change${r.zN === 1 ? "" : "s"} stored, 60 needed`;
     return r.zTo ? "No 1D change to measure" : `No σ: its ${r.zN} daily changes before the day do not move`;
   }
   const n = r.zN ?? "–";

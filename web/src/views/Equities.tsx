@@ -46,8 +46,9 @@ export interface StatRow {
    *  IDX-2σb: supabase/functions/_shared/sigma.ts memberDay); absent from a server of before (lib/membersigma.ts). */
   z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null;
 }
-/** Whether MOVERS and SCREENER draw the 1D σ column (IDX-2σb): where the answer carries it (rule S: a server from before
- *  sends none, and then there is no column, never one of dashes), on a computer only: the classic phone layout, which
+/** Whether MOVERS and SCREENER draw the 1D σ column (IDX-2σb): where a row of the answer carries changes stored for its
+ *  close (rule S: a server from before sends none, and a list not yet booked with σ has none; then there is no column,
+ *  lib/membersigma.ts), on a computer only: the classic phone layout, which
  *  draws this page on a phone's screen, has no room for it beside the name, nor has the phone layout's line. */
 export const useMemberSigma = (rows: StatRow[]): boolean => { const phone = usePhone(); return !phone && hasMemberSigma(rows); };
 /** Whether EQUITIES draws the limit chip of a row (slice L-4; behind its switch, lib/limit.ts): on a computer, never in

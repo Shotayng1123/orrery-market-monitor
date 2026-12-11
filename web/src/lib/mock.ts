@@ -14,7 +14,10 @@
 //                                     count, no date); without it, each list held six days before the page's clock
 //   om_mock_sigma = "0"               EQUITIES' lists as a server from before IDX-2σb sends them: no member's 1D in σ
 //                                     (no z1d, zN, zFrom, zTo), so MOVERS and SCREENER draw no 1D σ column (rule S)
-//   om_mock_wide = "1"                EQUITIES' thirty movers with the widest figures the lists see (e2e/layout-guard.cjs)
+//   om_mock_sigma = "unbooked"        EQUITIES' lists from the new server before the statistics job has booked the σ:
+//                                     z1d, zN, zFrom and zTo null on every row, so no 1D σ column either (I2b-SIG-B1)
+//   om_mock_wide = "1"                EQUITIES' thirty movers with the widest figures the lists see (e2e/layout-guard.cjs),
+//                                     with the σ fields and without them alike
 //   om_mock_now = an ISO time         the page's clock starts there (lib/mockclock.ts) and the market rows follow the
 //                                     session table at that moment: a closed market, a midday break, a holiday
 //   om_mock_now = "now"               the machine's clock, with the market rows following the session table all the
@@ -671,20 +674,27 @@ export function mockAction(action: string, params: Record<string, string | numbe
       // memberDay): z1d over a fixed σ per row (no draw from the walk above, whose numbers the other checks read), and the
       // window of 63 changes it is measured against, to the row's close while the market is open (at its quote) and to the
       // close before it once shut. Among the movers by 1D, the third best a dash (59 changes stored) and the third worst a
-      // row whose window's first close is not stored (61 changes: the tooltip's fallback, C/ledger.md I2s-S9b)
+      // row whose window's first close is not stored (61 changes: the tooltip's fallback, C/ledger.md I2s-S9b). With
+      // `om_mock_sigma` = "unbooked", the new server on the new database before the statistics job has booked the list's
+      // σ: every row's z1d, zN, zFrom and zTo null (C/ledger.md I2b-SIG-B1: the page then draws no column)
       const flag = (k: string, v: string): boolean => { try { return localStorage.getItem(k) === v; } catch { return false; } };
-      if (!flag("om_mock_sigma", "0")) {
-        const back = (ymd: string, n: number): string => { let t = Date.parse(`${ymd}T00:00:00Z`); for (let k = 0; k < n; ) { t -= 86400e3; const wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5) k++; } return new Date(t).toISOString().slice(0, 10); };
-        const atQuote = flag("om_mock_live", "1"), xs = rows as Array<(typeof rows)[number] & { z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null }>;
-        const toOf = (d: string): string => (atQuote ? d : back(d, 1));
+      const sigOn = !flag("om_mock_sigma", "0"), unbooked = flag("om_mock_sigma", "unbooked");
+      const back = (ymd: string, n: number): string => { let t = Date.parse(`${ymd}T00:00:00Z`); for (let k = 0; k < n; ) { t -= 86400e3; const wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5) k++; } return new Date(t).toISOString().slice(0, 10); };
+      const atQuote = flag("om_mock_live", "1"), xs = rows as Array<(typeof rows)[number] & { z1d?: number | null; zN?: number | null; zFrom?: string | null; zTo?: string | null }>;
+      const toOf = (d: string): string => (atQuote ? d : back(d, 1));
+      const ord = [...xs].sort((a, b) => b.pct1d - a.pct1d);
+      if (sigOn && unbooked) xs.forEach((x) => Object.assign(x, { z1d: null, zN: null, zFrom: null, zTo: null }));
+      else if (sigOn) {
         xs.forEach((x, i) => { const sd = 1.2 + ((i * 37) % 23) / 10, to = toOf(x.d); x.z1d = x.pct1d / sd; x.zN = 63; x.zFrom = back(to, 63); x.zTo = to; });
-        const ord = [...xs].sort((a, b) => b.pct1d - a.pct1d);
         if (ord.length >= 6) { Object.assign(ord[2], { z1d: null, zN: 59, zFrom: null, zTo: null }); Object.assign(ord[ord.length - 3], { zN: 61, zFrom: null }); }
-        // `om_mock_wide` = "1": the thirty movers with the widest figures the lists see (a price of 1,234,567, a 1D of
-        // ±29.9%, a 1W of +123.4% or -55.5%, a 1D σ of ±12.3σ), for e2e/layout-guard.cjs's measure of the columns' room
-        if (flag("om_mock_wide", "1")) for (let k = 0; k < Math.min(15, Math.floor(ord.length / 2)); k++) for (const [x, sgn] of [[ord[k], 1], [ord[ord.length - 1 - k], -1]] as const) {
-          const p1 = sgn * (29.9 - k * 0.1); Object.assign(x, { close: 1234567, prev: 1234567 / (1 + p1 / 100), pct1d: p1, pct1w: sgn > 0 ? 123.4 : -55.5, z1d: sgn * (12.34 - k * 0.01), zN: 63, zFrom: back(toOf(x.d), 63), zTo: toOf(x.d) });
-        }
+      }
+      // `om_mock_wide` = "1": the thirty movers with the widest figures the lists see (a price of 1,234,567, a 1D of
+      // ±29.9%, a 1W of +123.4% or -55.5%, and with the σ fields a 1D σ of ±12.3σ), for e2e/layout-guard.cjs's measure of
+      // the columns' room: the same prices, 1D and 1W with the σ fields and without them (`om_mock_sigma` = "0"), so that
+      // the guard compares the same page with and without the column (C/ledger.md I2b-W1)
+      if (flag("om_mock_wide", "1")) for (let k = 0; k < Math.min(15, Math.floor(ord.length / 2)); k++) for (const [x, sgn] of [[ord[k], 1], [ord[ord.length - 1 - k], -1]] as const) {
+        const p1 = sgn * (29.9 - k * 0.1); Object.assign(x, { close: 1234567, prev: 1234567 / (1 + p1 / 100), pct1d: p1, pct1w: sgn > 0 ? 123.4 : -55.5 });
+        if (sigOn && !unbooked) Object.assign(x, { z1d: sgn * (12.34 - k * 0.01), zN: 63, zFrom: back(toOf(x.d), 63), zTo: toOf(x.d) });
       }
       const sorted = [...rows].sort((a, b) => b.pct1d - a.pct1d);
       const by = new Map<string, typeof rows>(); for (const x of rows) by.set(x.sector, [...(by.get(x.sector) ?? []), x]);

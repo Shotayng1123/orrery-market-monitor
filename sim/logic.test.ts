@@ -9848,6 +9848,67 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       ck("the route (index_stats) adds each row's day in σ only where it read the σ columns (selectCols' set 0): withMemberDay(…, r !== booked[i], sig) with sig = set === 0",
         /const sig = set === 0;/.test(route) && /withMemberDay\(withLim\(withoutLimitCols\(r\), st\), r !== booked\[i\], sig\)/.test(route) && /import \{[^}]*\bwithMemberDay\b[^}]*\} from "\.\.\/_shared\/sigma\.ts";/.test(api));
     }
+    // The fix round of IDX-2σb (11 Dec 2026). I2b-SIG-B1: the new database before the statistics job's first booking of a
+    // list (the σ columns there, every row's window null: the route sends z1d, zN, zFrom and zTo all null), or after a
+    // booking by a server of before (every row's window an earlier close's), draws no column, never a column of dashes
+    // ("No σ stored for the close of ‹d›"); one row whose window is its close's draws it.
+    {
+      const cl = closesOf(80, 5), q = { price: cl[79].close * 1.012, at: "2026-12-11T15:00:00Z" };
+      const nulls = { sd63: null, n63: null, from63: null, to63: null, sd63x: null, n63x: null, from63x: null, to63x: null };
+      const unbookedQ = { ...booked("DDD", cl, q), ...nulls } as Row, unbookedC = { ...booked("DDE", cl, null), ...nulls } as Row;
+      const liveQ = liveRows([unbookedQ], (iso) => srv.localDate("America/New_York", Date.parse(iso) / 1000)).rows[0];
+      const route = withMemberDay ? [withMemberDay(liveQ, liveQ !== unbookedQ, true), withMemberDay(unbookedC, false, true)] : [];
+      const stale = memberSig ? { ...booked("DDF", cl, null), ...memberSig(cl.slice(0, 79)) } as Row : null, staleRows = withMemberDay && stale ? [withMemberDay(stale, false, true)] : [];
+      const fresh = withMemberDay ? withMemberDay(booked("DDG", cl, null), false, true) : null;
+      const allNull = route.length === 2 && route.every((r) => r.z1d === null && r.zN === null && r.zFrom === null && r.zTo === null);
+      ck(`I2b-SIG-B1: on the new database before the statistics job has booked the list (σ columns null) the route's rows carry z1d and zN null (${JSON.stringify(route.map((r) => [r.z1d, r.zN]))}) and the page draws no 1D σ column (column drawn: ${hasCol ? hasCol(route) : "?"}); nor where every row carries an earlier close's σ (drawn: ${hasCol ? hasCol(staleRows) : "?"}), nor for rows written {z1d: null, zN: null} (drawn: ${hasCol ? hasCol([{ z1d: null, zN: null, zFrom: null, zTo: null }, { z1d: null, zN: null, zFrom: null, zTo: null }]) : "?"}); one row booked among them draws it (drawn: ${hasCol && fresh ? hasCol([...route, fresh]) : "?"}), and a dash of 59 changes among nulls still does`,
+        !!hasCol && allNull && !hasCol(route) && staleRows.length === 1 && !hasCol(staleRows) && !hasCol([{ z1d: null, zN: null, zFrom: null, zTo: null }, { z1d: null, zN: null, zFrom: null, zTo: null }]) && !!fresh && typeof fresh.z1d === "number" && hasCol([...route, fresh]) && hasCol([{ z1d: null, zN: 59 }, { z1d: null, zN: null }]), { route: route.map((r) => [r.z1d, r.zN]), stale: staleRows.map((r) => [r.z1d, r.zN]) });
+    }
+    // the cheap words of the fix round: a dash of one change says "1 daily change" (the grammar nit), and the header's
+    // tooltip says whose closes the σ is worked out from: the member's, which the statistics job reads, not the Monitor's
+    // own stored daily closes (the words verifier's note on labels.ts)
+    {
+      const one = tipOf ? tipOf({ d: "2026-12-10", z1d: null, zN: 1, zFrom: null, zTo: null }) : "", none = tipOf ? tipOf({ d: "2026-12-10", z1d: null, zN: 0, zFrom: null, zTo: null }) : "";
+      const head = String((eqWords as Record<string, unknown>).SIGMA_1D_MEMBER_TIP ?? "");
+      ck(`a dash's tooltip at one change "${one}", at none "${none}"; the header's tooltip names the member's daily closes ("${head.slice(0, 120)}…")`,
+        one === "No σ: 1 daily change stored, 60 needed" && none === "No σ: 0 daily changes stored, 60 needed" && /the member's daily closes/.test(head) && !/Monitor's daily closes/.test(head), { one, none, head });
+    }
+    // I2b-W1: e2e/layout-guard.cjs measures the column with the widest figures against the same page without it, so the
+    // local copy's widest figures (`om_mock_wide` = "1") are on the thirty movers with and without the σ fields
+    // (`om_mock_sigma` = "0"): the same symbols, prices, 1D and 1W, z1d only with them. Read through lib/mock.ts as the page
+    // reads it, with a stand-in for the browser's storage.
+    {
+      const M = await import("../web/src/lib/mock.ts") as { mockAction: (a: string, p: Record<string, string>) => unknown };
+      const g = globalThis as { localStorage?: unknown }, had = "localStorage" in g, keep = g.localStorage, store = new Map<string, string>();
+      type Mv = { symbol: string; close: number; pct1d: number; pct1w: number; z1d?: number | null };
+      const look = (sigma: string | null): Mv[] => {
+        store.clear(); store.set("om_mock_wide", "1"); if (sigma != null) store.set("om_mock_sigma", sigma);
+        const a = M.mockAction("index_stats", { idx: "KOSPI200" }) as { movers: { top: Mv[]; bottom: Mv[] } };
+        return [...a.movers.top, ...a.movers.bottom];
+      };
+      let on: Mv[] = [], off: Mv[] = [];
+      g.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+      try { on = look(null); off = look("0"); } finally { if (had) g.localStorage = keep; else delete g.localStorage; }
+      const fig = (xs: Mv[]) => JSON.stringify(xs.map((x) => [x.symbol, x.close, x.pct1d, x.pct1w]));
+      ck(`I2b-W1: the local copy's thirty movers with the widest figures (om_mock_wide) are the same with the σ fields and without them (om_mock_sigma "0"): ${off.filter((x) => x.close === 1234567).length} of ${off.length} at 1,234,567 without, ${on.filter((x) => x.close === 1234567).length} with; the same symbols, prices, 1D and 1W (${fig(on) === fig(off)}); z1d on ${on.filter((x) => typeof x.z1d === "number").length} with, on ${off.filter((x) => "z1d" in x).length} without`,
+        on.length === 30 && off.length === 30 && off.every((x) => x.close === 1234567) && fig(on) === fig(off) && on.every((x) => typeof x.z1d === "number") && off.every((x) => !("z1d" in x)), { on: on.slice(0, 2).map((x) => [x.symbol, x.close, x.pct1d, x.pct1w, typeof x.z1d]), off: off.slice(0, 2).map((x) => [x.symbol, x.close, x.pct1d, x.pct1w, typeof x.z1d]) });
+    }
+    // I2b-W1: the guard's places said to be the one-screen layout (COMPACT) are drawn as it, by the page's own rule
+    // (lib/prefs.ts applyPrefs, with a stand-in window and page), among them the least window that draws it at AUTO
+    {
+      const P = await import("../web/src/lib/prefs.ts") as { applyPrefs: (p: { size: string; compact: boolean }, full: boolean) => boolean };
+      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, from = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS and SCREENER"), a = guard.indexOf("const PLACES = [", from), z = guard.indexOf("];", a);
+      let places: Array<[string, [number, number], { size: string; compact: boolean }]> = [];
+      try { places = from > 0 && a > from && z > a ? (new Function(`return ${guard.slice(a + "const PLACES = ".length, z + 1)}`))() : []; } catch { places = []; }
+      const g = globalThis as { window?: unknown; document?: unknown }, keepW = g.window, keepD = g.document, hadW = "window" in g, hadD = "document" in g;
+      const drawn = places.filter(([, , p]) => p.compact).map(([label, [w, h], p]) => {
+        g.window = { innerWidth: w, innerHeight: h, dispatchEvent: () => true };
+        g.document = { body: { style: { setProperty: () => undefined }, classList: { toggle: () => false, contains: () => false } } };
+        try { return { label, term: P.applyPrefs(p, false) }; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+      });
+      ck(`I2b-W1: layout-guard's ${drawn.length} COMPACT places of the 1D σ block are each the one-screen layout, as README says (${drawn.map((d) => `${d.label}: ${d.term ? "one-screen" : "scrolling"}`).join("; ")}), the least window that draws it at AUTO (1179x540) among them`,
+        drawn.length === 4 && drawn.every((d) => d.term) && places.some(([, [w, h], p]) => p.compact && p.size === "AUTO" && w === 1179 && h === 540), drawn);
+    }
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]

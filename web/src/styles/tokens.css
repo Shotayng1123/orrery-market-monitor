@@ -388,10 +388,14 @@ table.mvT.eqmv th.c-nm{width:40%} table.mvT.eqmv th.c-sec{width:26%} table.mvT.e
 @container (max-width:560px){table.mvT.eqmv .c-sec{display:none}}
 /* with 1D σ (IDX-2σb, 11 Dec 2026; `.sg` where the answer carries it): its room comes from LAST, 1D and 1W, never from
    NAME or SECTOR, which keep their shares (40% and 26%; a narrow list's NAME the 54.06% it takes without the column,
-   40 of the 74 its SECTOR leaves), so no name or sector is cut that is whole without it. The four figures' shares follow
+   40 of the 74 its SECTOR leaves), so no name or sector is cut that is whole without it. The four figures' shares lean to
    the widest each column sees (in IBM Plex Mono at 11 px: a price of 1,234,567 59.4 px, 1W "+123.4%" 46.2, 1D "+29.9%"
-   and "+12.3σ" 39.6), so that down to the least list with SECTOR (561 CSS px) each stands inside its cell's sides, into
-   its padding at most. Measured by e2e/layout-guard.cjs with those figures. */
+   and "+12.3σ" 39.6). A right-aligned figure needs its text and its cell's right padding (4 px): about 201 CSS px for
+   the four, which the 34% left gives from a list of about 592 CSS px, and about 211 where letters take whole px
+   (GitHub's placement at text L, e2e/placement.cjs), from about 620. In a list with SECTOR under about 620 CSS px (561
+   up; text L at 1440, 596, among them) the widest figures can run a px or a few past their cell's side, into the next
+   cell's padding, where live fits them: not settled here (the fix round of 11 Dec 2026 names it for the ledger).
+   Measured by e2e/layout-guard.cjs with those figures. */
 table.mvT.eqmv.sg th.c-px{width:11%} table.mvT.eqmv.sg th.c-ch{width:7.5%} table.mvT.eqmv.sg th.c-ch+th.c-ch{width:8.25%} table.mvT.eqmv.sg th.c-sg{width:7.25%}
 @container (max-width:560px){table.mvT.eqmv.sg th.c-nm{width:54.06%} table.mvT.eqmv.sg th.c-px{width:13.74%} table.mvT.eqmv.sg th.c-ch,table.mvT.eqmv.sg th.c-ch+th.c-ch{width:10.73%} table.mvT.eqmv.sg th.c-sg{width:10.74%}}
 /* a σ keeps its case where the rest is upper-cased: as a capital it is Σ, the sum sign (D-11) */

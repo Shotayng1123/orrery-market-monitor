@@ -289,7 +289,9 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
   // the server works it out (supabase/functions/_shared/sigma.ts memberDay) and the local copy's stand-in lists carry it
   // (lib/mock.ts: in the S&P 500's list a row with 59 changes stored, a dash, and one whose window's first close is not
   // stored, the tooltip's fallback). With `om_mock_sigma` = "0" the answer is a server's from before (no z1d on a row):
-  // no column at all, never a column of dashes (rule S). The phone layouts keep their lines (e2e/phone-equities.cjs).
+  // no column at all, never a column of dashes (rule S); with "unbooked" the new server before the statistics job has
+  // booked the list's σ (z1d and zN null on every row, C/ledger.md I2b-SIG-B1): no column either. The phone layouts keep
+  // their lines (e2e/phone-equities.cjs).
   console.log("\n[EQUITIES, computer: 1D σ in MOVERS and SCREENER (IDX-2σb)]");
   { const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], dt = (iso) => { const [y, m, d] = String(iso).split("-").map(Number); return `${d} ${MON[m - 1]} ${y}`; };
     const stats = (p) => p.evaluate(async () => { const { mockAction } = await import("/orrery-market-monitor/src/lib/mock.ts"); return mockAction("index_stats", { idx: "SP500" }).rows; });
@@ -306,13 +308,15 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       return { lists, sh, zi, srows, sigmaText, ox: document.documentElement.scrollWidth - innerWidth };
     });
     const D1 = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
-    for (const [name, prefs, sigma] of [["1440x900", AUTO, true], ["1440x900 XL", XL, true], ["1440x900, the answer of a server from before (om_mock_sigma \"0\")", AUTO, false]]) {
+    for (const [name, prefs, mode] of [["1440x900", AUTO, null], ["1440x900 XL", XL, null], ["1440x900, the answer of a server from before (om_mock_sigma \"0\")", AUTO, "0"], ["1440x900, the new server before the list's σ is booked (om_mock_sigma \"unbooked\")", AUTO, "unbooked"]]) {
+      const sigma = mode === null;
       const { ctx, p, errs } = await page(b, { viewport: { width: 1440, height: 900 } }, prefs);
-      await p.addInitScript((on) => { try { if (on) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", "0"); } catch {} }, sigma);
+      await p.addInitScript((m) => { try { if (m === null) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", m); } catch {} }, mode);
       await go(p, "#equities/spx", "table.eqmv tbody tr");
       const rows = await stats(p), by = new Map(rows.map((r) => [r.symbol, r])), v = await eqView(p);
       if (!sigma) {
-        ck(`${name}: MOVERS headed as before (${v.lists.map((l) => l.heads.join(" · ")).join(" | ")}), SCREENER has no 1D σ, no cell writes a σ; no row of the answer carries z1d`, v.lists.length === 2 && v.lists.every((l) => l.heads.join() === "NAME,SECTOR,LAST,1D,1W") && v.zi === -1 && v.sigmaText === 0 && rows.every((r) => !("z1d" in r)), v);
+        const carried = mode === "0" ? rows.every((r) => !("z1d" in r)) : rows.length > 0 && rows.every((r) => r.z1d === null && r.zN === null && "z1d" in r);
+        ck(`${name}: MOVERS headed as before (${v.lists.map((l) => l.heads.join(" · ")).join(" | ")}), SCREENER has no 1D σ, no cell writes a σ; ${mode === "0" ? "no row of the answer carries z1d" : "every row of the answer carries z1d and zN, null"}`, v.lists.length === 2 && v.lists.every((l) => l.heads.join() === "NAME,SECTOR,LAST,1D,1W") && v.zi === -1 && v.sigmaText === 0 && carried, v);
         ck(`${name}: nothing runs off the page sideways; no page errors`, v.ox <= 0 && errs.length === 0, { ox: v.ox, errs }); await ctx.close(); continue;
       }
       const want = prefs === XL ? "NAME,LAST,1D,1W,1D σ" : "NAME,SECTOR,LAST,1D,1W,1D σ";
