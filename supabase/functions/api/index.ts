@@ -126,8 +126,8 @@ Deno.serve(async (req) => {
         return json(req, { rows: ((data ?? []) as any[]).map((a) => ({ id: a.id, at: a.at, upd: a.upd, d: a.d, symbol: a.symbol, name: a.name, kind: a.kind, pct: a.pct, price: a.price, market: a.market, msg: a.msg, url: a.url ?? null, sigma: a.sigma ?? null, note: a.note ?? null, ...((a.lim === "up" || a.lim === "down") && a.lim_price != null ? { lim: { side: a.lim, price: a.lim_price } } : {}) })) });
       }
       case "policy_history": {
-        const { data, error } = await db.rpc("fn_policy_steps");
-        if (error) return json(req, { error: error.message }, 500);
+        // (a failed read of either is the fixed words, never the database's own: DB-R1, 11 Dec 2026)
+        const { data } = await dbRead(db.rpc("fn_policy_steps"));
         const { data: src } = await dbRead(db.from("policy_history").select("bank,source").order("d", { ascending: false }).limit(2000));
         const sources: Record<string, string> = {};
         for (const r of (src ?? []) as Array<{ bank: string; source: string }>) if (!sources[r.bank]) sources[r.bank] = r.source;
@@ -445,7 +445,7 @@ async function news(category: string | null, n: number) {
 }
 /** Symbol -> the short company name shown on a headline's chips. */
 async function tickerNames(): Promise<Map<string, string>> {
-  const u = await loadUniverse().catch(() => null);
+  const u = await loadUniverse().catch(() => null);   // (names are optional: a headline's chip then shows its symbol)
   return new Map((u?.companies ?? []).map((c) => [c.symbol, c.short]));
 }
 const named = (tickers: string[] | null, names: Map<string, string>) => (tickers ?? []).map((s) => ({ s, n: names.get(s) ?? s }));
@@ -542,7 +542,10 @@ async function earnings(days: number) {
   // where a page of 1,000 ends between a name's two rows (the Nikkei 225's and TOPIX's) each still comes back once, not
   // one twice and the other not at all, as they could by date and symbol alone (TIE-1, 9 Dec 2026)
   const rows = await selectAll<EarnRow>(() => db.from("constituent_stats").select("idx,symbol,name,sector,mcap,earnings_at,earnings_est").neq("idx", "TWSE").gte("earnings_at", from).lte("earnings_at", to).order("earnings_at").order("symbol").order("idx"));
-  const fx = await loadUniverse().then((u) => u.fx).catch(() => null);
+  // the exchange rates: null where one is not stored (each name's size in USD is then not given), but a read that fails is
+  // the route's error, not a list whose names outside the US have no size (the page's "USD 10bn+" would hide them; DB-R1,
+  // 11 Dec 2026)
+  const fx = await loadUniverse().then((u) => u.fx).catch((e) => { if (e instanceof DbFailure) throw e; return null; });
   // a name in two lists is one row: its name, sector, size and date (with Yahoo's conf./est. mark on it) are its row's
   // in the list first in NAME_ORDER, as WATCHLIST names it, and its lists read in that order, "NK225, TOPIX" (TIE-1;
   // until then the first row read, by date and then symbol, and the lists in the order read)

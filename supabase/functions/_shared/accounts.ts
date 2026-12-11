@@ -266,9 +266,10 @@ export async function changePassword(req: Request, a: Account): Promise<Response
 }
 
 export async function adminUsers(req: Request): Promise<Response> {
-  const { data, error } = await db.from("accounts").select("*").order("created_at");
-  if (error) return json(req, { error: error.message }, 500);
-  const { data: w } = await db.from("watchlists").select("user_id");
+  // (either read that fails throws, and the api function answers it with fixed words: never the database's message, and
+  // never a watch count of 0 for a count that could not be read; DB-R1, 11 Dec 2026)
+  const { data } = await dbRead(db.from("accounts").select("*").order("created_at"));
+  const { data: w } = await dbRead(db.from("watchlists").select("user_id"));
   const n = new Map<string, number>();
   for (const r of (w ?? []) as Array<{ user_id: string }>) n.set(r.user_id, (n.get(r.user_id) ?? 0) + 1);
   let mail: { ready: boolean; from: string | null; via: string | null; problem: string | null };

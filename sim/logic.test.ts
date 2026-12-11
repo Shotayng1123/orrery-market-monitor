@@ -10604,9 +10604,10 @@ const RealDate = Date; let clock = RealDate.parse(W.at);
 class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
 globalThis.Date = StandInDate; globalThis.__dbrAdvance = (ms) => { clock += ms; };
 const later = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => later(f, 0, ...a);   // postgrest-js's waits between tries pass at once
-globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", MONITOR_TOKEN_SECRET: "standin-secret-of-the-world" })[k] }, serve: (h) => { globalThis.__dbrServe = typeof h === "function" ? h : h.handler; } };
+globalThis.Deno = { env: { get: (k) => ({ SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", MONITOR_TOKEN_SECRET: "standin-secret-of-the-world", VAPID_PUBLIC_KEY: "standin-public", VAPID_PRIVATE_KEY: "standin-private" })[k] }, serve: (h) => { globalThis.__dbrServe = typeof h === "function" ? h : h.handler; } };
 let C = {}, T = {}, rec = [], nth = {};
-globalThis.__dbrCase = (c) => { C = c; T = JSON.parse(JSON.stringify(c.tables || {})); rec = []; nth = {}; };
+// (a results date given as hours from the case's own clock, "earnings_in_h", is written as the date it falls on)
+globalThis.__dbrCase = (c) => { C = c; T = JSON.parse(JSON.stringify(c.tables || {})); for (const r of T.constituent_stats || []) if (r.earnings_in_h != null) r.earnings_at = new RealDate(clock + r.earnings_in_h * 3600e3).toISOString(); rec = []; nth = {}; };
 globalThis.__dbrSeen = () => rec.slice();
 const answer = (status, body, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
 const test = (row, col, cond) => {
@@ -10684,6 +10685,15 @@ for (const c of W.cases) {
 // selectCols with its own fallBack (none handed in): three lists of columns, the last one answered; the first two fail
 // as each case says (Postgres's missing column, PostgREST's own, a statement timeout, an error of no code as postgrest-js
 // gives for a request that got no answer, a request that throws)
+// the minute's table as the tick (and the relay) builds and stores it (_shared/tick.ts tableAndAlerts), and the holiday
+// rows it is built with (_shared/table.ts loadHolidays): a world each, as the cases above
+const TICK = await import(root + "/supabase/functions/_shared/tick.ts"), TABLE = await import(root + "/supabase/functions/_shared/table.ts");
+for (const t of W.tick) {
+  globalThis.__dbrAdvance(7 * 3600e3);
+  globalThis.__dbrCase(t);
+  try { const r = await (t.holidays ? TABLE.loadHolidays() : TICK.tableAndAlerts(new Date(), {})); out[t.key] = { status: 0, body: t.holidays ? Object.keys(r) : { rows: r.rows }, asked: globalThis.__dbrSeen() }; }
+  catch (e) { out[t.key] = { threw: e && e.name === "DbFailure" ? "DbFailure" : "other", asked: globalThis.__dbrSeen() }; }
+}
 for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
   const asked = [];
   const build = (cols) => ({ range: async () => {
@@ -10704,6 +10714,23 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
     const INST = (symbol: string, name: string) => ({ symbol, name, cls: "Equities", market: "NYSE", active: true, ord: 1 });
     const ASSET = tbl({ instruments: [INST("^GSPC", "S&P 500"), INST("^N225", "Nikkei 225")] });
     const PUSH = { endpoint: "https://fcm.googleapis.com/fcm/send/standin" };
+    // DB-R1's fix round (11 Dec 2026): the places the first round left, each made to fail as above. The Notifications
+    // panel's three reads and its delete (_shared/push.ts), the manager's ACCOUNTS (accounts.ts adminUsers), the results
+    // calendar's exchange rates and companies (newsalerts.ts loadUniverse), the stock page's lists, short data and exchange
+    // rate (stock.ts), the market table built when none is stored (tablecore.ts: its statistics, futures records and holiday
+    // rows), policy_history's steps, and three reads the first round's cases did not fail (a curve's points, jp_shorts'
+    // sectors and margin)
+    const MGR = "standin-manager-1";
+    const STAFF = () => tbl({ ...WATCHED, accounts: [ACC(USER), ACC(NEWCOMER), { ...ACC(MGR), role: "manager", created_at: "2026-01-01T00:00:00Z" }] });
+    const SUB = { id: 1, user_id: USER, endpoint: PUSH.endpoint, p256dh: "standinkey", auth: "standinauth", scope: "all", kinds: null, sigma_line: null, fails: 0 };
+    const DEVICE = { ...PUSH, p256dh: "standinkey", auth: "standinauth", scope: "all" };
+    const FX_ROWS = ([["USDJPY=X", 155], ["KRW=X", 1400], ["HKD=X", 7.8], ["CNY=X", 7.1], ["EURUSD=X", 1.1], ["GBPUSD=X", 1.3]] as Array<[string, number]>).map(([symbol, price]) => ({ symbol, price, prev_close: price, market_time: "2026-12-11T12:00:00Z", fetched_at: "2026-12-11T12:00:00Z" }));
+    const EARN = (fx = FX_ROWS) => tbl({ quotes_latest: fx, constituent_stats: [{ ...stat("NK225", "7203.T", "Toyota Motor"), mcap: 4.5e13, earnings_in_h: 72, earnings_est: false }] });
+    const LISTED = (extra: Record<string, unknown[]> = {}) => tbl({ instruments: [INST("^GSPC", "S&P 500"), INST("^N225", "Nikkei 225")], ...extra });
+    const STOCK = LISTED({ quotes_latest: FX_ROWS, constituents: [{ symbol: "7203.T", idx: "NK225", name: "Toyota Motor", name_en: "Toyota Motor", sector: "Consumer Discretionary", gics_industry: null, gics_source: null }], jp_short_positions: [{ code: "7203", d: "2026-12-09", holder: "standin holder", ratio: 0.012, shares: 1000 }], short_volume: [{ symbol: "AAPL", d: "2026-12-10", ratio: 0.41, short_vol: 4.1e6, total_vol: 1e7 }] });
+    const TI = { symbol: "^N225", name: "Nikkei 225", cls: "Equities", grp: "equity", market: "TSE", currency: "JPY", decimals: 2, provider: "yahoo", provider_symbol: "^N225", proxy_for: null, active: true, ord: 1 };
+    const BUILT = { tables: tbl({ instruments: [TI], quotes_latest: [{ symbol: "^N225", price: 50000, prev_close: 49500, market_time: "2026-12-11T06:00:00Z", fetched_at: "2026-12-11T06:00:00Z" }] }), rpc: { fn_table_stats: [{ symbol: "^N225", mean21: 49000, sd21: 400, hi252: 52000, lo252: 40000, mean200: 47000, sd63: 1.1, n63: 63, from63: "2026-09-01", to63: "2026-12-10" }] } };
+    const CURVE = tbl({ curves: [{ country: "US", d: "2026-12-10", tenor: "10Y", years: 10, yield: 4.1, source: "standin" }] });
     // the reads a route makes, each made to fail in turn: every one must answer 500 with the fixed words
     const FAILS: Case[] = [
       { key: "a new sign-in's account read (57014)", qs: "action=notes", user: NEWCOMER, tables: tbl(), fail: { "GET accounts": "57014" } },
@@ -10751,6 +10778,28 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       { key: "asset: its lists", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, fail: { "GET constituents": "57014" } },
       { key: "asset: its short volume", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, fail: { "GET short_volume": "57014" } },
       { key: "asset: Tokyo's short positions", qs: "action=asset&symbol=7203.T&lite=1", tables: ASSET, fail: { "GET jp_short_positions": "57014" } },
+      { key: "push_test: the device's subscription", qs: "action=push_test", method: "POST", body: PUSH, tables: tbl({ push_subs: [SUB] }), fail: { "GET push_subs": "57014" } },
+      { key: "push_sub: the device count", qs: "action=push_sub", method: "POST", body: DEVICE, tables: tbl(), fail: { "GET push_subs": "57014" } },
+      { key: "push_unsub: the delete", qs: "action=push_unsub", method: "POST", body: PUSH, tables: tbl({ push_subs: [SUB] }), fail: { "DELETE push_subs": "57014" } },
+      { key: "admin_users: the accounts", qs: "action=admin_users", user: MGR, tables: STAFF(), fail: { "GET accounts": "57014@2" } },
+      { key: "admin_users: the watchlists' count", qs: "action=admin_users", user: MGR, tables: STAFF(), fail: { "GET watchlists": "57014" } },
+      { key: "earnings: its own rows", qs: "action=earnings", tables: EARN(), fail: { "GET constituent_stats": "57014@1" } },
+      { key: "earnings: the exchange rates", qs: "action=earnings", tables: EARN(), fail: { "GET quotes_latest": "57014" } },
+      { key: "earnings: the companies", qs: "action=earnings", tables: EARN(), fail: { "GET constituent_stats": "57014@2" } },
+      { key: "stock: its lists", qs: "action=stock&symbol=7203.T", tables: STOCK, fail: { "GET constituents": "57014" } },
+      { key: "stock: Tokyo's short positions", qs: "action=stock&symbol=7203.T", tables: STOCK, fail: { "GET jp_short_positions": "57014" } },
+      { key: "stock: its short volume", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET short_volume": "57014" } },
+      { key: "stock: the exchange rate for its size", qs: "action=stock&symbol=005930.KS", tables: STOCK, fail: { "GET quotes_latest": "57014" } },
+      { key: "table built when none is stored: the statistics", qs: "action=table", ...BUILT, fail: { "RPC fn_table_stats": "57014" } },
+      { key: "table built when none is stored: the futures' contracts", qs: "action=table", ...BUILT, fail: { "GET fut_contracts": "57014" } },
+      { key: "table built when none is stored: the futures' rolls", qs: "action=table", ...BUILT, fail: { "GET fut_rolls": "57014" } },
+      { key: "table built when none is stored: the holiday rows", qs: "action=table", ...BUILT, fail: { "GET sessions_cal": "57014" } },
+      { key: "table built when none is stored: the quotes", qs: "action=table", ...BUILT, fail: { "GET quotes_latest": "57014" } },
+      { key: "table built when none is stored: the anchors", qs: "action=table", ...BUILT, fail: { "RPC fn_table_anchors": "57014" } },
+      { key: "policy_history: its steps", qs: "action=policy_history", tables: tbl(), fail: { "RPC fn_policy_steps": "57014" } },
+      { key: "curve: the latest curve's points", qs: "action=curve&country=US&ago=1M", tables: CURVE, fail: { "GET curves": "57014@2" } },
+      { key: "jp_shorts: the sectors", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "GET jp_short_ratio": "57014@2" } },
+      { key: "jp_shorts: the margin", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "GET jp_short_ratio": "57014@3" } },
     ];
     // the same routes where the tables have no rows (or not the rows asked for): the true "nothing here", answered as before
     const EMPTY: Array<Case & { want: (a: { status?: number; body?: unknown }) => boolean }> = [
@@ -10782,6 +10831,17 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       { key: "calendar, none", qs: "action=calendar", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
       { key: "news, none", qs: "action=news", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
       { key: "asset on no list, no short data", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === "[]" && (a.body as { short?: unknown }).short === null },
+      { key: "push_test, this device not subscribed", qs: "action=push_test", method: "POST", body: PUSH, tables: tbl(), want: (a) => a.status === 404 && JSON.stringify(a.body) === '{"error":"Notifications are not on for this device"}' },
+      { key: "push_sub, a first device", qs: "action=push_sub", method: "POST", body: DEVICE, tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"on":true,"scope":"all"}' },
+      { key: "push_unsub, this device", qs: "action=push_unsub", method: "POST", body: PUSH, tables: tbl({ push_subs: [SUB] }), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"on":false,"scope":null,"kinds":null,"sigmaLine":null}' },
+      { key: "admin_users, one account watching one name", qs: "action=admin_users", user: MGR, tables: STAFF(), want: (a) => a.status === 200 && JSON.stringify((a.body as { rows?: Array<{ watch?: number }> }).rows?.map((r) => r.watch)) === "[1,0,0]" },
+      { key: "earnings, a Tokyo name with its size in USD", qs: "action=earnings", tables: EARN(), want: (a) => { const r = (a.body as { rows?: Array<{ symbol?: string; mcapUsd?: number | null }> }).rows ?? []; return a.status === 200 && r.length === 1 && r[0].symbol === "7203.T" && Math.abs((r[0].mcapUsd ?? 0) - 4.5e13 / 155) < 1; } },
+      { key: "earnings, no exchange rate stored for the yen", qs: "action=earnings", tables: EARN(FX_ROWS.filter((r) => r.symbol !== "USDJPY=X")), want: (a) => { const r = (a.body as { rows?: Array<{ symbol?: string; mcapUsd?: number | null }> }).rows ?? []; return a.status === 200 && r.length === 1 && r[0].symbol === "7203.T" && r[0].mcapUsd === null; } },
+      { key: "stock, a Tokyo name on no list with no short positions", qs: "action=stock&symbol=7203.T", tables: LISTED(), want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === "[]" && (a.body as { short?: unknown }).short === null },
+      { key: "stock, on its list with its short positions", qs: "action=stock&symbol=7203.T", tables: STOCK, want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === '["NK225"]' && (a.body as { short?: { kind?: string } }).short?.kind === "jpx" },
+      { key: "stock, no exchange rate stored for its currency", qs: "action=stock&symbol=005930.KS", tables: LISTED(), want: (a) => a.status === 200 && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === false },
+      { key: "stock, its exchange rate stored", qs: "action=stock&symbol=005930.KS", tables: STOCK, want: (a) => a.status === 200 && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === true },
+      { key: "table built when none is stored", qs: "action=table", ...BUILT, want: (a) => { const r = (a.body as { rows?: Array<{ symbol?: string; z1m?: number | null }> }).rows ?? []; return a.status === 200 && r.length === 1 && r[0].z1m === 2.5; } },
     ];
     // the callers of selectCols (and the alerts' own fallback) on a database from before their columns, and at a statement timeout
     const OLD_DB: Array<Case & { reads: string; sets: number; want: (a: { status?: number; body?: unknown }) => boolean }> = [
@@ -10797,7 +10857,17 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
     ];
     const AGAIN: Case = { key: "the same new sign-in, its account readable again, in the same minute", qs: "action=notes", user: NEWCOMER, tables: tbl(), sameMinute: true };
     const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c)];
-    const world = { at: "2026-12-11T12:10:00Z", user: USER, cases, quotes: {
+    // the tick's table (and the holiday rows it is built with): stored where it is built whole; where a read of it fails,
+    // the minute fails and nothing is stored (the page keeps the last table, with its own as-of time)
+    const TICKS = [
+      { key: "tick: the table built and stored", ...BUILT },
+      { key: "tick: the statistics fail", ...BUILT, fail: { "RPC fn_table_stats": "57014" } },
+      { key: "tick: the futures' rolls fail", ...BUILT, fail: { "GET fut_rolls": "57014" } },
+      { key: "the holiday rows, read", holidays: true, tables: tbl({ sessions_cal: [{ market: "TSE", d: "2027-12-31" }] }) },
+      { key: "the holiday rows, the read fails", holidays: true, tables: tbl({ sessions_cal: [{ market: "TSE", d: "2027-12-31" }] }), fail: { "GET sessions_cal": "57014" } },
+    ];
+    const world = { at: "2026-12-11T12:10:00Z", user: USER, cases, tick: TICKS, quotes: {
+      "005930.KS": { regularMarketPrice: 55000, regularMarketPreviousClose: 54000, currency: "KRW", quoteType: "EQUITY", longName: "Samsung Electronics", fullExchangeName: "KSE", regularMarketTime: Date.parse("2026-12-11T06:00:00Z") / 1000, marketCap: 3.3e14, regularMarketVolume: 1e7 },
       AAPL: { regularMarketPrice: 230, regularMarketPreviousClose: 228, currency: "USD", quoteType: "EQUITY", longName: "Apple Inc.", fullExchangeName: "NasdaqGS", regularMarketTime: Date.parse("2026-12-11T12:00:00Z") / 1000, marketCap: 3.5e12, regularMarketVolume: 1e7 },
       "7203.T": { regularMarketPrice: 3000, regularMarketPreviousClose: 2990, currency: "JPY", quoteType: "EQUITY", longName: "Toyota Motor Corporation", fullExchangeName: "Tokyo", regularMarketTime: Date.parse("2026-12-11T06:00:00Z") / 1000, marketCap: 4.5e13, regularMarketVolume: 1e7 } } };
     type DbrAns = { status?: number; body?: unknown; threw?: string; asked: string[] };
@@ -10827,6 +10897,13 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       g1?.status === 500 && g2?.status === 200 && reads(AGAIN.key, "GET accounts") === 1, { g1: [g1?.status, g1?.body], g2: [g2?.status, JSON.stringify(g2?.body).slice(0, 60), g2?.asked.filter((x) => x.startsWith("GET accounts")).length] });
     const wrote = writes("watch_set: the count before adding");
     ck(`watch_set writes nothing when the count before adding cannot be read (it answered ${o["watch_set: the count before adding"]?.status}; ${wrote.length} writes)`, wrote.length === 0 && o["watch_set: the count before adding"]?.status === 500, wrote);
+    const wrotePush = writes("push_sub: the device count");
+    ck(`push_sub writes nothing when the count of the account's devices cannot be read, so no sixth device passes the limit of five (it answered ${o["push_sub: the device count"]?.status}; ${wrotePush.length} writes)`, wrotePush.length === 0 && o["push_sub: the device count"]?.status === 500, wrotePush);
+    const tk = (k: string) => o[k] as (DbrAns & { body?: { rows?: number } | string[] }) | undefined, stored = (k: string) => (tk(k)?.asked ?? []).filter((x) => x.startsWith("POST snapshots")).length;
+    ck(`the tick stores the market table it builds whole (${tk("tick: the table built and stored")?.threw ?? "built"}, ${stored("tick: the table built and stored")} write), and where a read the table is built from fails (its statistics, a future's rolls) the minute fails and stores nothing, so the page keeps the last table with its as-of time and not one without σ, 52-week and 200-day figures (${["tick: the statistics fail", "tick: the futures' rolls fail"].map((k) => `${tk(k)?.threw ?? "built"}, ${stored(k)} writes`).join("; ")})`,
+      !tk("tick: the table built and stored")?.threw && stored("tick: the table built and stored") === 1 && ["tick: the statistics fail", "tick: the futures' rolls fail"].every((k) => tk(k)?.threw === "DbFailure" && stored(k) === 0), TICKS.map((t) => [t.key, tk(t.key)?.threw, stored(t.key)]));
+    ck(`the holiday rows: read (${JSON.stringify(tk("the holiday rows, read")?.body)}); a read that fails throws, never "no holidays" (${tk("the holiday rows, the read fails")?.threw ?? JSON.stringify(tk("the holiday rows, the read fails")?.body)})`,
+      JSON.stringify(tk("the holiday rows, read")?.body) === '["TSE"]' && tk("the holiday rows, the read fails")?.threw === "DbFailure", [tk("the holiday rows, read"), tk("the holiday rows, the read fails")]);
     // 2. selectCols' rule: it falls back only where a column is missing (Postgres's 42703, which PostgREST passes on for a
     // select of an unknown column, and PostgREST's own PGRST204, "Could not find the '…' column of '…' in the schema cache")
     const sc = (k: string) => o[`selectCols ${k}`];

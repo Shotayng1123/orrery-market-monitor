@@ -3,7 +3,7 @@
 // the review of fix part 1, FH-3 and CF-3: nothing ran the read and the wiring LS-5 fixed). table.ts hands it the
 // server's client. One row per active instrument with last print, period anchors and % changes.
 import { fxDay, isFxPair } from "./fx.ts";
-import { selectAll } from "./paging.ts";
+import { DbFailure, selectAll } from "./paging.ts";
 import type { InstrumentRow } from "./db.ts";   // a type only: nothing of db.ts (the server's client) is loaded
 import { localDate, marketById, marketState, type Holidays } from "./sessions.ts";
 import { prevCloses, tableLastSession, usableSd, z1mOf, zDay, type AnchorLite, type Booked, type LastSession } from "./sigma.ts";
@@ -51,8 +51,11 @@ const isYield = (i: { grp: string; symbol: string }): boolean => i.grp === "rate
 // deno-lint-ignore no-explicit-any
 export type TableDb = { from: (table: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any };
 
+/** The holiday rows from two days back. A read that fails throws a DbFailure (DB-R1, 11 Dec 2026): until then it read as
+ *  "no holidays", and every market's state, the table's and the tick's, then ignored them. */
 export async function loadHolidaysWith(db: TableDb, now: Date = new Date()): Promise<Holidays> {
-  const { data } = await db.from("sessions_cal").select("market,d").gte("d", new Date(now.getTime() - 2 * 86400e3).toISOString().slice(0, 10)).lte("d", new Date(now.getTime() + 400 * 86400e3).toISOString().slice(0, 10));
+  const { data, error } = await db.from("sessions_cal").select("market,d").gte("d", new Date(now.getTime() - 2 * 86400e3).toISOString().slice(0, 10)).lte("d", new Date(now.getTime() + 400 * 86400e3).toISOString().slice(0, 10));
+  if (error) throw new DbFailure(error);
   const h: Holidays = {};
   for (const r of (data ?? []) as Array<{ market: string; d: string }>) (h[r.market] ??= new Set()).add(r.d);
   return h;
@@ -60,7 +63,7 @@ export async function loadHolidaysWith(db: TableDb, now: Date = new Date()): Pro
 
 export async function computeTableWith(db: TableDb, now: Date = new Date()): Promise<{ rows: TableRow[]; asOf: string }> {
   const since = new Date(now.getTime() - 15 * 86400e3).toISOString().slice(0, 10);
-  const [{ data: inst, error: e1 }, { data: anchors, error: e2 }, { data: quotes, error: e3 }, holidays, { data: stats }, { data: futc }, { data: futr }] = await Promise.all([
+  const [{ data: inst, error: e1 }, { data: anchors, error: e2 }, { data: quotes, error: e3 }, holidays, { data: stats, error: e4 }, { data: futc, error: e5 }, { data: futr, error: e6 }] = await Promise.all([
     db.from("instruments").select("*").eq("active", true).order("ord"),
     db.rpc("fn_table_anchors"),
     db.from("quotes_latest").select("symbol,price,prev_close,market_time,fetched_at"),
@@ -70,7 +73,11 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
     db.from("fut_contracts").select("symbol,d,contract").gte("d", since).order("d", { ascending: false }),
     db.from("fut_rolls").select("symbol,d,from_contract,to_contract,prev_close").gte("d", since),
   ]);
-  if (e1 || e2 || e3) throw new Error((e1 ?? e2 ?? e3)!.message);
+  // any read that fails fails the table (DB-R1, 11 Dec 2026: until then the statistics and the futures' records were read
+  // as none, so a minute of a slow database stored a table without σ, 52-week and 200-day figures or contracts, over the
+  // last whole one); a DbFailure, so the api function answers it with fixed words, and the jobs log its message as before
+  const failed = e1 ?? e2 ?? e3 ?? e4 ?? e5 ?? e6;
+  if (failed) throw new DbFailure(failed);
   const contractOf = new Map<string, string>();
   for (const c of (futc ?? []) as Array<{ symbol: string; d: string; contract: string }>) if (!contractOf.has(c.symbol)) contractOf.set(c.symbol, c.contract);   // newest first
   const rollsOf = new Map<string, RollRec[]>();

@@ -3,6 +3,7 @@
 // statements. The arithmetic lives in stockstats.ts and fin.ts and the reading of each source in finsrc.ts
 // (all three checked in sim/logic.test.ts); this file only fetches, caches and puts the parts together.
 import { db } from "./db.ts";
+import { DbFailure, dbRead } from "./paging.ts";
 import { fetchText } from "./http.ts";
 import { keyStats, quotes, type ChartSeries, type KeyStats } from "./yahoo.ts";
 import { barsFromRead, benchmarksFor, dailyBars, dailyRead, limitFactsFor, quoteFor } from "./assets.ts";
@@ -22,7 +23,9 @@ import type { MoveCtx } from "./movecause.ts";
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 const isoDay = (t: number | null | undefined): string | null => (t == null ? null : new Date(t * 1000).toISOString().slice(0, 10));
-const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, e instanceof Error ? e.message : String(e)); return fallback; } };
+// a part that cannot be had is left out (logged), but a read of the database that failed (a DbFailure) is the route's
+// error, as the stock page's own reads are: never a part answered as if the database had nothing (DB-R1, 11 Dec 2026)
+const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { if (e instanceof DbFailure) throw e; console.log(`stock: ${what}:`, e instanceof Error ? e.message : String(e)); return fallback; } };
 
 // ---- statements: kept in asset_cache, since they change four times a year and the sources are rationed ----
 const FIN_TTL = 7 * 86400e3, FIN_RETRY = 86400e3;   // a week; a day after a failure, a stand-in source, or fresh results
@@ -77,7 +80,9 @@ async function perUsd(ccy: string | null): Promise<number | null> {
   if (ccy === "USD") return 1;
   const pair = ccy ? USD_PAIR[ccy] : undefined;
   if (!pair) return null;
-  const { data } = await db.from("quotes_latest").select("price").eq("symbol", pair).maybeSingle();
+  // (a read that fails throws: a rate not stored is null, and the moves are then not shown, but a failed read is not
+  // "not a large company"; DB-R1, 11 Dec 2026)
+  const { data } = await dbRead(db.from("quotes_latest").select("price").eq("symbol", pair).maybeSingle());
   const v = (data as { price: number } | null)?.price;
   return v && v > 0 ? v : null;
 }
@@ -135,7 +140,10 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
   if ("instrument" in first) return first.instrument;
   const q = first.stock;
   const benchmarks = benchmarksFor(symbol), jp = /\.T$/.test(symbol), equity = q.quoteType === "EQUITY", venue = venueOfSymbol(symbol);
-  const [{ data: con }, read, benches, fin, ks, feed, lf, hol] = await Promise.all([
+  // (its lists, sector and limit chip: a read that fails is the route's error, not a name on no list; held to its error
+  // once all have answered, not through dbRead, so that the requests go out in the order they always did: sim/logic.test.ts
+  // [SP]; DB-R1, 11 Dec 2026)
+  const [{ data: con, error: conError }, read, benches, fin, ks, feed, lf, hol] = await Promise.all([
     db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5),   // TWSE's list on no screen until IDX-10 (IDX-4a-1)
     soft(dailyRead(symbol), null as ChartSeries | null, "price history"),
     Promise.all(benchmarks.map((b) => soft(dailyBars(b.symbol), [] as Bar[], `${b.name} history`))),
@@ -145,6 +153,7 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
     jp ? limitFactsFor(symbol) : Promise.resolve(null),
     venue && o.holidays ? soft(o.holidays(), { through: null } as Holidays, "holiday rows") : Promise.resolve({ through: null } as Holidays),
   ]);
+  if (conError) throw new DbFailure(conError);
   const own = read ? barsFromRead(read) : [];
   const member = (con ?? []).find((c) => c.sector) ?? (con ?? [])[0] ?? null;
   // KEY DATA's average daily volume and value: the 20-day figures by the old rule (stockstats.ts avgTurnover); the
@@ -157,9 +166,10 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
 
   // short interest: Japan = the positions of 0.5% and above reported to the exchange; elsewhere the exchange-reported
   // short interest Yahoo republishes, with FINRA's daily short-volume share beside it where there is one
+  // (each read through dbRead: one that fails is the route's error, never "no short data" for the name; DB-R1, 11 Dec 2026)
   let short: Record<string, unknown> | null = null;
   if (jp) {
-    const { data } = await db.from("jp_short_positions").select("d,holder,ratio,shares").eq("code", symbol.replace(/\.T$/, "")).gte("d", new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10)).order("d", { ascending: false }).limit(200);
+    const { data } = await dbRead(db.from("jp_short_positions").select("d,holder,ratio,shares").eq("code", symbol.replace(/\.T$/, "")).gte("d", new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10)).order("d", { ascending: false }).limit(200));
     if (data?.length) {
       const seen = new Map<string, { holder: string; ratio: number; shares: number | null; d: string }>();
       for (const r of data) if (!seen.has(r.holder)) seen.set(r.holder, { holder: r.holder, ratio: r.ratio, shares: r.shares ?? null, d: r.d });
@@ -170,7 +180,7 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
   } else {
     let finra: { d: string; ratio: number } | null = null;
     if (/^[A-Z.-]+$/.test(symbol)) {
-      const { data } = await db.from("short_volume").select("d,ratio").eq("symbol", symbol).order("d", { ascending: false }).limit(1);
+      const { data } = await dbRead(db.from("short_volume").select("d,ratio").eq("symbol", symbol).order("d", { ascending: false }).limit(1));
       if (data?.length) finra = { d: data[0].d, ratio: data[0].ratio };
     }
     if (ks?.sharesShort != null) short = { kind: "interest", d: isoDay(ks.dateShortInterest), shares: ks.sharesShort, pctFloat: ks.shortPercentOfFloat == null ? null : ks.shortPercentOfFloat * 100, pctOut: ks.sharesPercentSharesOut == null ? null : ks.sharesPercentSharesOut * 100, daysToCover: ks.shortRatio, prior: ks.sharesShortPriorMonth, priorDate: isoDay(ks.sharesShortPreviousMonthDate), finra };

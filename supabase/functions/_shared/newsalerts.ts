@@ -6,6 +6,7 @@
 // nothing, and a deal reported without a figure is not alerted (its size cannot be checked). One alert per
 // company (or story), day and kind; an alert is written once and never re-stamped.
 import { db, selectAll } from "./db.ts";
+import { DbFailure } from "./paging.ts";
 import { oneRowPerName } from "./watchrow.ts";
 
 export type NewsKind = "buyback" | "revision" | "mna";
@@ -124,7 +125,10 @@ let cache: { at: number; companies: Company[]; fx: Fx } | null = null;
 /** Index constituents with their market cap in USD, and the exchange rates used. Refreshed every six hours. */
 export async function loadUniverse(): Promise<{ companies: Company[]; fx: Fx }> {
   if (cache && Date.now() - cache.at < 6 * 3600e3) return cache;
-  const { data: q } = await db.from("quotes_latest").select("symbol,price").in("symbol", ["USDJPY=X", "KRW=X", "HKD=X", "CNY=X", "EURUSD=X", "GBPUSD=X"]);
+  // (a read of the rates that fails throws a DbFailure, as the companies' read does: told apart from a rate that is not
+  // stored, which throws a plain Error; DB-R1, 11 Dec 2026)
+  const { data: q, error: qe } = await db.from("quotes_latest").select("symbol,price").in("symbol", ["USDJPY=X", "KRW=X", "HKD=X", "CNY=X", "EURUSD=X", "GBPUSD=X"]);
+  if (qe) throw new DbFailure(qe);
   const px = new Map(((q ?? []) as Array<{ symbol: string; price: number }>).map((r) => [r.symbol, r.price]));
   const need = (s: string) => { const v = px.get(s); if (!v || !(v > 0)) throw new Error(`news alerts: no quote for ${s}`); return v; };
   const fx: Fx = { JPY: need("USDJPY=X"), KRW: need("KRW=X"), HKD: need("HKD=X"), CNY: need("CNY=X"), EURUSD: need("EURUSD=X"), GBPUSD: need("GBPUSD=X") };

@@ -1625,5 +1625,30 @@ console.log("\n[S10] IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3 slice 10, the
     !!fmin && readme.includes(`its 1D as shown is ${fmin} or more either way`) && at.min && at.under && at.minNeg && readme.includes("the five rows with the largest shares, their contributions added") && took === "AAA,BBB,CCC,DDD,EEE" && byMove !== took, { fmin, at, took, byMove });
 }
 
+console.log("\n[DBR] DB-R1 (11 Dec 2026): the api routes supabase/README.md says answer a failed read of the database with fixed words are the routes sim/logic.test.ts [DBR] makes fail, and the parts it says are still read apart are so in the code");
+{
+  const sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8"), logic = readText(new URL("./logic.test.ts", import.meta.url), "utf8");
+  const src = (f: string) => readText(new URL(`../supabase/functions/${f}`, import.meta.url), "utf8");
+  const api = src("api/index.ts"), paging = src("_shared/paging.ts"), table = src("_shared/tablecore.ts"), stock = src("_shared/stock.ts");
+  const fn = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i)); };
+  const bullet = /\n- Since DB-R1 \(11 Dec 2026\) the `api` routes [^\n]*/.exec(sup)?.[0] ?? "";
+  const words = /export const DB_UNREAD = "([^"]+)";/.exec(paging)?.[1] ?? "";
+  const list = new RegExp(`answer 500 with the fixed words "${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}": ((?:\`[a-z_]+\`, )+\`[a-z_]+\` and \`[a-z_]+\`), and the account check of every signed-in route`).exec(bullet)?.[1] ?? "";
+  const named = [...list.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]);
+  const fails = logic.slice(logic.indexOf("const FAILS: Case[] = ["), logic.indexOf("const EMPTY: Array<"));
+  const failed = [...new Set([...fails.matchAll(/qs: "action=([a-z_]+)/g)].map((m) => m[1]))];
+  const routes = (r: string) => api.includes(`case "${r}":`) || api.includes(`action === "${r}"`);
+  ck(`the README's routes (${named.length}) are the routes [DBR] makes fail (${failed.length}), each a route of the api function, in the README's words ("${words}")`,
+    !!words && named.length > 20 && JSON.stringify([...named].sort()) === JSON.stringify([...failed].sort()) && named.every(routes), { notFailed: named.filter((r) => !failed.includes(r)), notNamed: failed.filter((r) => !named.includes(r)), notRoutes: named.filter((r) => !routes(r)) });
+  const srch = fn(api, "async function search(qs: string) {"), tick = fn(api, "async function tickerNames(): Promise<Map<string, string>> {");
+  const apart = {
+    search: /\n    db\.from\("instruments"\)\.select\("symbol,name,cls"\)/.test(srch) && !srch.includes("dbRead") && srch.includes("} catch { /* Yahoo search is best effort */ }") && bullet.includes("`search`'s read of the Monitor's own names (best effort beside Yahoo's, none where it fails)"),
+    chips: tick.includes("await loadUniverse().catch(() => null);") && bullet.includes("the company names on a headline's chips (its symbol where they cannot be read)"),
+    table: table.includes("const failed = e1 ?? e2 ?? e3 ?? e4 ?? e5 ?? e6;\n  if (failed) throw new DbFailure(failed);") && table.includes("  if (error) throw new DbFailure(error);\n  const h: Holidays = {};") && bullet.includes("(its instruments, quotes, anchors, statistics, futures' records or holiday rows), `tick` stores no table"),
+    soft: stock.includes("catch (e) { if (e instanceof DbFailure) throw e; console.log(`stock: ${what}:`"),
+  };
+  ck(`the parts it says are read apart are so, and the table it says is not stored is built only from reads that answered: ${Object.entries(apart).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(apart).every(Boolean), apart);
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
