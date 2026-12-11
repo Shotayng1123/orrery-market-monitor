@@ -23,6 +23,16 @@ export const CONTRIB_PAGE = "ndx", TAIEX_PAGE = "taiex";
 export const CONTRIB = "Contrib.";
 export const CONTRIB_CAPTION = "Contrib. in pp (E)";
 export const CONTRIB_TIP = "Contribution: the member's 1D times its share of the market caps in Nasdaq's list, in percentage points, worked out by the Monitor. Each company counts once, in its share and in the caps it is a share of: one with two share classes in the list (GOOG and GOOGL) is one row, at the larger of its classes' caps, times the 1D on that row. An estimate (E): the Nasdaq 100's own weights are not read. A dash where Nasdaq's list gives no market cap the Monitor can read for it. The panel's head adds together the contributions of the 5 largest companies by share of the market caps in Nasdaq's list, against the Nasdaq 100's move, only after the close: where the Nasdaq 100's row on MARKETS is at its booked close of the same day as the members' closes, and its 1D is 0.10% or more either way.";
+/** W1's sentence on each company counted once (C1F-1, 11 Dec 2026): true only where the page sees every line of the list.
+ *  The answer's rows are the priced lines; D is worked out from them alone, so a member with no price could be a company's
+ *  second line, its cap still among the caps of the list that a share is of. */
+export const CONTRIB_ONCE = " Each company counts once, in its share and in the caps it is a share of: one with two share classes in the list (GOOG and GOOGL) is one row, at the larger of its classes' caps, times the 1D on that row.";
+/** The head's tooltip as drawn: CONTRIB_TIP where every member of the list is priced (pricedOf n = m, the five's own
+ *  condition), else the same without CONTRIB_ONCE, as where the list's count is not sent (a server of before). */
+export function contribTip(rows: ReadonlyArray<{ close?: number | null }>, members: { n: number } | null | undefined): string {
+  const p = pricedOf(rows.map((r) => ({ close: num(r.close) ? r.close : null })), members);
+  return p && p.n === p.m ? CONTRIB_TIP : CONTRIB_TIP.replace(CONTRIB_ONCE, "");
+}
 /** A dash's tooltip: a line whose cap Nasdaq's list gives in no form the Monitor reads (constituents.ts: 0), or a list
  *  with no total (null). */
 export const CONTRIB_DASH_TIP = "Nasdaq's list gives no market cap the Monitor can read for it";

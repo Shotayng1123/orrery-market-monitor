@@ -27,7 +27,7 @@ import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip, type Lim } from "../lib/limit";
 import { usePhone } from "../lib/phone";
 import { drawsMemberSigma, memberSigmaCell, memberSigmaTip } from "../lib/membersigma";
-import { CONTRIB, CONTRIB_CAPTION, CONTRIB_TIP, contribCell, drawsContrib, drawsTaiexPart, fiveOf, TAIEX_PART, TAIEX_PART_TIP, type ContribRow } from "../lib/contrib";
+import { CONTRIB, CONTRIB_CAPTION, contribCell, contribTip, drawsContrib, drawsTaiexPart, fiveOf, TAIEX_PART, TAIEX_PART_TIP, type ContribRow } from "../lib/contrib";
 import { Sig } from "../components/Sig";
 
 export { INDICES, type IndexId } from "../lib/indices";
@@ -204,8 +204,9 @@ function Sectors({ s, onSector, here }: { s: IndexStats; onSector: (sector: stri
  *  NAME or SECTOR. On NASDAQ 100's page (`cbOn`; IDX-3c, the designer's W-10 Ruling 1) a last column, Contrib.: each
  *  member's 1D times its share of the caps in Nasdaq's list, in pp, an estimate (lib/contrib.ts), its mark and unit in the
  *  list's caption; drawn, caption suffix and all, only where the list has room for it with its head (tokens.css,
- *  `.mvwrap.cb`), its room from LAST, 1D, 1W and 1D σ, never from NAME or SECTOR. On any other page neither the head,
- *  its tooltip, the caption's suffix nor a cell is in the page. */
+ *  `.mvwrap.cb`), its room from LAST, 1D, 1W and 1D σ, never from NAME or SECTOR; its head's tooltip says each company
+ *  counts once only where every member of the list is priced (lib/contrib.ts contribTip, C1F-1). On any other page
+ *  neither the head, its tooltip, the caption's suffix nor a cell is in the page. */
 function Movers({ rows, title, s, limOn, sigOn, cbOn, bySymbol }: { rows: Array<StatRow & { classes?: string[] }>; title: string; s: IndexStats; limOn: boolean; sigOn: boolean; cbOn: boolean; bySymbol: ReadonlyMap<string, ContribRow> }) {
   const live = s.live ? `today's quotes of ${fmtStamp(s.live.asOf)}` : null;
   return (
@@ -218,7 +219,7 @@ function Movers({ rows, title, s, limOn, sigOn, cbOn, bySymbol }: { rows: Array<
           <th className="c-ch" title={live ? `INTRADAY: today's move so far, from ${live}` : `Change from the previous close to the close of ${fmtDate(s.asOf)}`}>1D</th>
           <th className="c-ch" title={`Change over one week, to the close of ${fmtDate(s.asOf)}`}>1W</th>
           {sigOn && <th className="c-sg" title={sigma1dMemberTip(s.idx)}><Sig>{SIGMA_1D_MEMBER}</Sig></th>}
-          {cbOn && <th className="c-cb" title={CONTRIB_TIP}>{CONTRIB}</th>}
+          {cbOn && <th className="c-cb" title={contribTip(s.rows, s.members)}>{CONTRIB}</th>}
         </tr></thead>
         {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1), laid over the cell so that no row or column
             changes, and only where the whole name stands beside it (components/LimitChip.tsx RowLimit, "line") */}

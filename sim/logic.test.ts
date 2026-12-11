@@ -10478,7 +10478,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const src = {
         keyed: eq.includes("const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
         phone: /const phone = usePhone\(\);\s*\n\s*const cbOn = /.test(eq),
-        head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{CONTRIB_TIP\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
+        head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{contribTip\(s\.rows, s\.members\)\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
         caption: eq.includes('<div className="minih">{title}{cbOn && <span className="c-cbcap"> · {CONTRIB_CAPTION}</span>}</div>'),
         cell: /\{sigOn && <td className=\{`num c-sg \$\{signCls\(r\.z1d, 1\)\}`\} title=\{memberSigmaTip\(r\)\}>\{memberSigmaCell\(r\)\}<\/td>\}\{cbOn && \(\(\) => \{ const c = contribCell\(r, bySymbol\); return <td className=\{`num c-cb \$\{c\.cls\}`\} title=\{c\.tip\}>\{c\.text\}<\/td>; \}\)\(\)\}<\/tr>/.test(eq),
         part: eq.includes('<span className="src-opt" title={five.tip}> · {five.text}</span>') && eq.includes('<span className="src-opt" title={TAIEX_PART_TIP}> · {TAIEX_PART}</span>') && eq.includes('aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux}') && (eq.match(/moversPart/g) ?? []).length === 3,
@@ -10936,6 +10936,17 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     {
       const W1 = "Contribution: the member's 1D times its share of the market caps in Nasdaq's list, in percentage points, worked out by the Monitor. Each company counts once, in its share and in the caps it is a share of: one with two share classes in the list (GOOG and GOOGL) is one row, at the larger of its classes' caps, times the 1D on that row. An estimate (E): the Nasdaq 100's own weights are not read. A dash where Nasdaq's list gives no market cap the Monitor can read for it. The panel's head adds together the contributions of the 5 largest companies by share of the market caps in Nasdaq's list, against the Nasdaq 100's move, only after the close: where the Nasdaq 100's row on MARKETS is at its booked close of the same day as the members' closes, and its 1D is 0.10% or more either way.";
       ck(`W1: the Contrib. head's tooltip, the designer's words ("${String(CB.CONTRIB_TIP).slice(0, 80)}…")`, CB.CONTRIB_TIP === W1, CB.CONTRIB_TIP);
+      // C1F-1: the answer's rows are the priced lines, and D is worked out from them alone, so a member with no price may be
+      // a company's other line, its cap still among the caps of the list: W1's sentence on each company counted once is
+      // drawn only where every member of the list is priced (pricedOf n = m, the five's own condition), and held back
+      // with GOOG unpriced (the case of the first checks: D = 0, GOOGL's share as stored), with any member unpriced, and
+      // where the list's count is not sent; the rest of W1 is drawn as it is
+      const tipOf = fn<(rows: ReadonlyArray<{ close?: number | null }>, members: { n: number } | null | undefined) => string>(CB, "contribTip"), ONCE = typeof CB.CONTRIB_ONCE === "string" ? CB.CONTRIB_ONCE : "";
+      const noGoog = LIVE.filter((r) => r.symbol !== "GOOG"), sansOnce = W1.replace(ONCE, "");
+      const tw = tipOf ? { all: tipOf(LIVE, { n: LIVE.length }), noGoog: tipOf(noGoog, { n: LIVE.length }), noClose: tipOf(LIVE.map((r) => (r.symbol === "R05" ? { ...r, close: null as unknown as number } : r)), { n: LIVE.length }), noCount: tipOf(LIVE, null) } : null;
+      const dNoGoog = (() => { const c = cellOf(noGoog.find((r) => r.symbol === "GOOGL")!, byOf(noGoog)); return c?.tip; })();
+      ck(`C1F-1: the head's tooltip says each company counts once only where every member is priced (${tw ? Object.entries(tw).map(([k, v]) => `${k}: ${v === W1 ? "W1" : v === sansOnce ? "W1 without the sentence" : "other"}`).join(", ") : "no contribTip"}); with GOOG unpriced GOOGL's cell is its share as stored ("${dNoGoog}"), so the sentence would be untrue there`,
+        !!tw && ONCE.length > 0 && W1.includes(ONCE) && sansOnce.length === W1.length - ONCE.length && !/counts once/.test(sansOnce) && tw.all === W1 && tw.noGoog === sansOnce && tw.noClose === sansOnce && tw.noCount === sansOnce && dNoGoog === "8.46% of the market caps in Nasdaq's list × 1D +1.02%", { tw, ONCE });
       const st = LB.sectorsTip as (i: string, h?: string | null) => string, wt = LB.weightTip as (i: string, h?: string | null) => string | undefined, mt = LB.mcapShareTip as (t: string | null, i?: string, h?: string | null) => string;
       const H = "GOOGL and GOOG";
       const tips = { spx: st("SP500", H), ndx: st("NDX", H), nk: st("NK225", H), other: st("TOPIX", H), twse: st("TWSE", H), wNdx: wt("NDX", H), wNk: wt("NK225", H), m: mt("24 Nov 10:12 SGT", "NDX", H), mT: mt("24 Nov 10:12 SGT", "TWSE", H) };
