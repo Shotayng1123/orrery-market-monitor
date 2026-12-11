@@ -19,6 +19,12 @@ export interface MemberSigmaRow { d: string; z1d?: number | null; zN?: number | 
  *  everywhere (no σ booked for the list's close yet) draw no column (I2b-SIG-B1). */
 export const hasMemberSigma = (rows: ReadonlyArray<object>): boolean => rows.some((r) => { const x = r as { z1d?: unknown; zN?: unknown }; return typeof x.z1d === "number" || typeof x.zN === "number"; });
 
+/** Whether MOVERS and SCREENER draw the column: on a computer only (neither phone layout has room for it on a line),
+ *  where the answer carries it (rule S). EQUITIES' hook (views/Equities.tsx useMemberSigma) is this rule on usePhone();
+ *  a pure function, so that sim/logic.test.ts [S9] reads it (the re-check's plant P15). MOVERS draws it, besides, only
+ *  where a list has room for it, by the list's width (styles/tokens.css, `table.mvT.eqmv.sg`). */
+export const drawsMemberSigma = (phone: boolean, rows: ReadonlyArray<object>): boolean => !phone && hasMemberSigma(rows);
+
 /** The cell, written as MARKETS writes 1D in σ ("+2.7σ"; "0.0σ" with no sign where it rounds to zero, D-36); "–" with no σ. */
 export const memberSigmaCell = (r: Pick<MemberSigmaRow, "z1d">): string => fmtSigma(r.z1d);
 

@@ -26,7 +26,7 @@ import { sectorShort } from "../lib/sectors";
 import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip, type Lim } from "../lib/limit";
 import { usePhone } from "../lib/phone";
-import { hasMemberSigma, memberSigmaCell, memberSigmaTip } from "../lib/membersigma";
+import { drawsMemberSigma, memberSigmaCell, memberSigmaTip } from "../lib/membersigma";
 import { Sig } from "../components/Sig";
 
 export { INDICES, type IndexId } from "../lib/indices";
@@ -49,8 +49,11 @@ export interface StatRow {
 /** Whether MOVERS and SCREENER draw the 1D σ column (IDX-2σb): where a row of the answer carries changes stored for its
  *  close (rule S: a server from before sends none, and a list not yet booked with σ has none; then there is no column,
  *  lib/membersigma.ts), on a computer only: the classic phone layout, which
- *  draws this page on a phone's screen, has no room for it beside the name, nor has the phone layout's line. */
-export const useMemberSigma = (rows: StatRow[]): boolean => { const phone = usePhone(); return !phone && hasMemberSigma(rows); };
+ *  draws this page on a phone's screen, has no room for it beside the name, nor has the phone layout's line. The rule is
+ *  lib/membersigma.ts drawsMemberSigma, which the logic checks read. MOVERS draws it, besides, only where a list has
+ *  room for its widest figures, by the list's own width (styles/tokens.css, `table.mvT.eqmv.sg`: a container query, so
+ *  it follows a resize and a change of text size at once; the re-check's I2br-W2). */
+export const useMemberSigma = (rows: StatRow[]): boolean => drawsMemberSigma(usePhone(), rows);
 /** Whether EQUITIES draws the limit chip of a row (slice L-4; behind its switch, lib/limit.ts): on a computer, never in
  *  the classic phone layout, which draws this page on a phone's screen and no chip anywhere (as WATCHLIST, L-3c). */
 export const useRowLimits = (): boolean => { const on = useLimitChip(), phone = usePhone(); return on && !phone; };
@@ -193,8 +196,10 @@ function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) =>
 
 /** One list of MOVERS, headed NAME · SECTOR · LAST · 1D · 1W (the designer's D-04, 19 Nov 2026: the fifth column was
  *  the 1W change and nothing said so), and 1D σ where the answer carries it (`sigOn`; IDX-2σb, the designer's R4: each
- *  member's 1D in σ, its window on the cell's tooltip). The sector goes first when the list is narrow (tokens.css,
- *  `.mvwrap`); 1D σ takes its room from LAST, 1D and 1W, never from NAME or SECTOR (`table.mvT.eqmv.sg`). */
+ *  member's 1D in σ, its window on the cell's tooltip) and the list has room for its widest figures (tokens.css,
+ *  `table.mvT.eqmv.sg`, by the list's width: under it the column's cells are not drawn and the list is as without it).
+ *  The sector goes first when the list is narrow (`.mvwrap`); 1D σ takes its room from LAST, 1D and 1W, never from
+ *  NAME or SECTOR. */
 function Movers({ rows, title, s, limOn, sigOn }: { rows: StatRow[]; title: string; s: IndexStats; limOn: boolean; sigOn: boolean }) {
   const live = s.live ? `today's quotes of ${fmtStamp(s.live.asOf)}` : null;
   return (

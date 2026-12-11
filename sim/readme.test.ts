@@ -1539,7 +1539,7 @@ console.log("\n[S9] IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3 slice 9, the
   ck(`R3: README says MOVERS draws the column after ${ord?.[1]} and SCREENER after ${ord?.[2]}; Equities.tsx draws MOVERS' head and cell after ${ord?.[1]}'s (${mvHead}, ${mvCell}) and SCREENER's after ${ord?.[2]}'s (${scHead}, ${scCell})`,
     !!ord && mvHead && mvCell && scHead && scCell, ord?.slice(1));
   // I2br-W2: the widths README gives, from which MOVERS draws the column, and the shares there, are the stylesheet's
-  const thr = /MOVERS draws it only where a list has room for the widest figures the lists see[^.]*?: from (\d+) CSS px \(a list that leaves SECTOR out: from (\d+) to 560 px\); in COMPACT's scrolling layout (\d+) and (\d+); in the one-screen layout (\d+) and every narrow list\./.exec(readme);
+  const thr = /MOVERS draws it only where a list has room for the widest figures the lists see .*?: from (\d+) CSS px \(a list that leaves SECTOR out: from (\d+) to 560 px\); in COMPACT's scrolling layout (\d+) and (\d+); in the one-screen layout (\d+) and every narrow list\./.exec(readme);
   const lo = (sel: string, narrow: boolean) => Number((narrow ? new RegExp(`@container \\((\\d+)px <= width <= 560px\\)\\{${esc(sel)} table\\.mvT\\.eqmv\\.sg\\{`) : new RegExp(`@container \\(width >= (\\d+)px\\)\\{${esc(sel)} table\\.mvT\\.eqmv\\.sg\\{`)).exec(css)?.[1] ?? NaN);
   const termNarrow = /@container \(width <= 560px\)\{body\.term table\.mvT\.eqmv\.sg\{--sg-on:table-cell;/.test(css);
   const cssTh = [lo("body:not(.cmp)", false), lo("body:not(.cmp)", true), lo("body.cmp:not(.term)", false), lo("body.cmp:not(.term)", true), lo("body.term", false)];
