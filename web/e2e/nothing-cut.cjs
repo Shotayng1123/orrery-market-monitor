@@ -13,6 +13,8 @@
 // and the header's alert line, whose time was cut on every screen (the layout guard's first finding): its figure says
 // what it is (intraday, at close, 1D), and a news alert that names no company shows its headline and its publisher.
 // The day bars and the alert line are checked in ways that hold at any time of day (the reviewer's R2A-01).
+// Since IDX-3c (11 Dec 2026) also NASDAQ 100's MOVERS with Contrib. at its widest figures: every figure, head and caption
+// whole, the head's part on one line or not drawn.
 // The general rules (no figure cut, nothing sideways, 44-px taps) on every screen are e2e/layout-guard.cjs.
 // Run from web/:  node e2e/run.cjs nothing-cut   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -148,6 +150,38 @@ const finState = (p) => p.evaluate(() => {
     ck(`the panels: ${e.order.join(" · ")}`, e.order.join("|") === "01 NIKKEI 225|02 DRIVERS|03 SECTOR PERFORMANCE|04 FLOW BY SECTOR · 1D|05 MOVERS|06 MARKET BREADTH|07 SHORT INTEREST|08 HEAT MAP|09 SCREENER", e.order);
     ck(`MARKET BREADTH and SHORT INTEREST span the page like MOVERS (${e.wide.join(", ")}px); breadth has its three-year chart beside the table`, e.wide.every((x) => Math.abs(x - e.wide[0]) <= 1) && e.chartBeside, e);
     ck("no page errors", errs.length === 0, errs); await ctx.close(); }
+  // IDX-3c (11 Dec 2026; the designer's W-10 rev 1): NASDAQ 100's MOVERS with Contrib. (the preview account's page, the
+  // local copy's om_idx = "1"), at the widest figures the column sees (`om_mock_wide`: contributions of ±10.00) and the
+  // head's part drawn where it fits (`om_mock_ndx_close`: ^NDX booked at -12.34%): every figure and head whole in its
+  // cell, both captions whole on one line, the part on the head's one line with nothing cut or not drawn, all thirty
+  // rows; beside 1D σ at 1920x1080 text M and in COMPACT at 1920x1080 text S, after 1W (a server of before, no 1D σ) at
+  // 1440x900 and 1920x1080 AUTO (lists of 720 CSS px). The rule for each place: e2e/layout-guard.cjs and sim/logic.test.ts.
+  console.log("\n[IDX-3c · NASDAQ 100's MOVERS with Contrib. at its widest figures: every figure, head and caption whole, the head's part on one line or not drawn]");
+  for (const [name, opts, prefs, sigma] of [["1920x1080 text M, beside 1D σ", DESK.C6, { size: "M", compact: false, v: 2 }, true], ["COMPACT 1920x1080 text S, beside 1D σ", DESK.C6, { size: "S", compact: true, v: 2 }, true],
+    ["1440x900, no 1D σ in the answer", DESK.C1, AUTO, false], ["1920x1080, no 1D σ in the answer", DESK.C6, AUTO, false]]) {
+    const { ctx, p, errs } = await page(b, opts, prefs);
+    await p.addInitScript((sg) => { try { localStorage.setItem("om_idx", "1"); localStorage.setItem("om_mock_wide", "1"); localStorage.setItem("om_mock_ndx_close", JSON.stringify({ pct: -12.34 })); if (sg) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", "0"); } catch {} }, sigma);
+    await go(p, "#equities/ndx", "table.eqmv tbody tr"); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await p.waitForTimeout(300);
+    const m = await p.evaluate(() => {
+      const R = (e) => e.getBoundingClientRect(), vis = (e) => R(e).width > 0 && R(e).height > 0, mv = document.querySelector('.panel[data-k="eq-movers"]');
+      const ink = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((q) => q.width > 0.5); return rs.length ? { l: Math.min(...rs.map((q) => q.left)), r: Math.max(...rs.map((q) => q.right)) } : null; };
+      const whole = (el) => { const t = ink(el), r = R(el); return el.scrollWidth <= el.clientWidth + 1 && (!t || (t.l >= r.left - 0.5 && t.r <= r.right + 0.5)); };
+      const cut = [], lists = [...mv.querySelectorAll(".mvwrap")].map((w) => { const t = w.querySelector("table.eqmv"), heads = [...t.querySelectorAll("thead th")].filter(vis), cap = w.querySelector(".minih");
+        for (const th of heads) if (!whole(th)) cut.push(`head ${th.innerText.trim()}`);
+        const rows = [...t.querySelectorAll("tbody tr")];
+        for (const tr of rows) for (const td of [...tr.children].filter((x) => vis(x) && x.classList.contains("num"))) if (!whole(td)) cut.push(`${tr.children[0].title.match(/\(([^()]+)\)$/)?.[1]} ${td.className}`);
+        const lh = parseFloat(getComputedStyle(cap).lineHeight) || R(cap).height;
+        return { heads: heads.map((th) => th.innerText.trim()).join(" · "), rows: rows.length, cb: rows.filter((tr) => { const c = tr.querySelector("td.c-cb"); return c && vis(c) && /^[+-]?\d+\.\d\d$/.test(c.textContent); }).length, cap: cap.innerText.trim(), capWhole: whole(cap) && R(cap).height < lh * 1.5 }; });
+      const aux = mv.querySelector(":scope > .phead .aux"), opt = mv.querySelector(".src-opt"), long = aux?.querySelector(":scope > .src-long");
+      const lr = (() => { if (!long) return []; const rg = document.createRange(); rg.selectNodeContents(long); return [...rg.getClientRects()].filter((q) => q.width > 0 && q.height > 0); })();
+      const part = !!opt && opt.getClientRects().length > 0, oneLine = !lr.length || Math.max(...lr.map((q) => q.top)) < Math.min(...lr.map((q) => q.bottom)) - 0.5;
+      return { lists, cut, part, partIn: !!opt, oneLine, auxWhole: !!aux && aux.scrollWidth <= aux.clientWidth + 1, ox: document.documentElement.scrollWidth - innerWidth };
+    });
+    const want = sigma ? "NAME · SECTOR · LAST · 1D · 1W · 1D σ · CONTRIB." : "NAME · SECTOR · LAST · 1D · 1W · CONTRIB.";
+    ck(`${name}: MOVERS ${m.lists.map((l) => `"${l.cap}" (${l.heads}; ${l.cb} of ${l.rows} rows with a contribution)`).join(", ")}; no figure, head or caption cut (${m.cut.slice(0, 4).join(", ") || "none"}); the head's part ${m.part ? "drawn on one line" : "not drawn"}, nothing of the head cut; nothing sideways; no page errors`,
+      m.lists.length === 2 && m.lists.every((l) => l.heads === want && l.rows === 15 && l.cb === 15 && l.capWhole && / · CONTRIB\. IN PP \(E\)$/.test(l.cap)) && m.cut.length === 0 && m.partIn && (!m.part || m.oneLine) && m.auxWhole && m.ox <= 0 && errs.length === 0, { m, errs });
+    await ctx.close();
+  }
   // an instrument's chart tile (a curve tile keeps its dates on its title line)
   const tilesState = (p) => p.evaluate(() => [...document.querySelectorAll(".mtile.cp")].filter((t) => t.querySelector(":scope > .lb > .lbtxt") && t.querySelector(":scope > .vl > .px") && t.checkVisibility()).map((t) => { const x = t.querySelector(".lbtxt"), lh = parseFloat(getComputedStyle(x).lineHeight); return { name: x.textContent, whole: x.scrollWidth <= x.clientWidth + 1 && x.scrollHeight <= x.clientHeight + 1, lines: Math.round(x.clientHeight / lh), onlyTitle: t.querySelector(":scope > .lb").children.length === 1, stamp: !!t.querySelector(":scope > .vl > .tags > .asof") }; }));
   for (const [name, opts, prefs] of [["1280x720", DESK.C2, AUTO], ["1440x900", DESK.C1, AUTO], ["1920x1080", DESK.C6, AUTO], ["2560x1440", DESK.C7, AUTO], ["1440x900 compact", DESK.C1, COMPACT]]) {

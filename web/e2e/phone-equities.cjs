@@ -1,6 +1,7 @@
 // The phone layout: EQUITIES. Since IDX-1a-3 (1 Dec 2026) also the index section's link to its instrument page and
 // SCREENER's count, each shown only where it costs no height, on every page in a tab, the Home Screen frame and the
-// classic layout (e2e/ixroom.cjs), and NASDAQ 100's page behind its switch.
+// classic layout (e2e/ixroom.cjs), and NASDAQ 100's page behind its switch. Since IDX-3c (11 Dec 2026): neither layout
+// draws NASDAQ 100's Contrib. or the head's five largest, nor TAIEX's contribution line, and each keeps its lines.
 // Run from web/:  node e2e/run.cjs phone-equities   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { IDS, MAIN_LABELS, HOME, DEJAVU, FACE, spaced, state, show, judge, brief } = require("./ixroom.cjs");
@@ -142,5 +143,34 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
     };
     const a = await look(true), z = await look(false);
     ck(`iPhone 13, ${layout}, S&P 500 (rows with 1D σ in the answer): no line or column writes a σ (${a.sigma}), ${a.heads ? `no 1D σ header (${a.heads.filter((h) => /σ/.test(h)).length}), ` : ""}Movers' ${a.mv?.length} and Screener's ${a.sc?.length} lines as without it; no page errors`, a.sigma === 0 && (!a.heads || a.heads.every((h) => !/σ/.test(h))) && !!a.mv?.length && !!a.sc?.length && JSON.stringify(a.mv) === JSON.stringify(z.mv) && JSON.stringify(a.sc) === JSON.stringify(z.sc) && a.errs.length === 0 && z.errs.length === 0, { a: { ...a, mv: a.mv?.slice(0, 2), sc: a.sc?.slice(0, 2) }, z: { mv: z.mv?.slice(0, 2), sc: z.sc?.slice(0, 2), errs: z.errs } });
+  }
+  // IDX-3c (11 Dec 2026; the designer's W-10 rev 1, Ruling 5): on a phone neither layout draws NASDAQ 100's Contrib., its
+  // captions or the head's five largest, nor TAIEX's line (no room on a line beside the name and the move), so each keeps
+  // its Movers lines as they are for a list whose rows carry no share (`om_mock_weight` = "none", the page as before;
+  // SCREENER's weight column, D-R14, does change with it): with every condition of Ruling 2 met on a computer (^NDX
+  // booked on the members' day, `om_mock_ndx_close`), the new layout's Movers lines and the classic layout's MOVERS
+  // table and head the same, and none of it in the page, drawn or not; on TAIEX's page, nothing of its line
+  for (const [layout, v2] of [["the phone layout", "1"], ["the classic layout", "0"]]) {
+    const look = async (id, flags) => {
+      const ctx = await b.newContext({ ...devices["iPhone 13"] }); await keepFaces(ctx);
+      await ctx.addInitScript(([v, fl]) => { try { localStorage.setItem("om_phone_v2", v); localStorage.setItem("om_idx", "1"); for (const [k, x] of Object.entries(fl)) localStorage.setItem(k, x); } catch {} }, [v2, flags]);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      try {
+        await p.goto(MOCK + `#equities/${id}`, { waitUntil: "networkidle" }); await p.waitForSelector(v2 === "1" ? ".mp-sec .mp-row" : "table.eqmv tbody tr"); await p.waitForTimeout(800);
+        return { errs, ...(await p.evaluate((v2) => {
+          const html = document.body.innerHTML, none = { cb: document.querySelectorAll(".c-cb, .c-cbcap, .mvwrap.cb, .src-opt").length, words: (html.match(/Contrib|5 largest by cap share|contribution not shown/g) ?? []).length };
+          const title = document.querySelector(".mp-sec > h2 > span")?.textContent ?? document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? null;
+          if (v2 === "1") { const lines = (t) => { const s = [...document.querySelectorAll(".mp-sec")].find((x) => x.querySelector("h2 > span:first-child")?.textContent.startsWith(t)); return s ? [...s.querySelectorAll(".mp-row")].map((r) => r.innerText.replace(/\s+/g, " ").trim()) : null; };
+            return { title, mv: lines("Movers"), ...none }; }
+          const heads = (k) => [...document.querySelectorAll(`.panel[data-k="${k}"] thead th`)].map((th) => th.innerText.trim()), rows = (k) => [...document.querySelectorAll(`.panel[data-k="${k}"] tbody tr`)].map((r) => r.innerText.replace(/\s+/g, " ").trim());
+          return { title, heads: heads("eq-movers"), mv: rows("eq-movers"), head: document.querySelector('.panel[data-k="eq-movers"] > .phead')?.innerText.replace(/\s+/g, " ").trim() ?? null, ...none };
+        }, v2)) };
+      } finally { await ctx.close(); }
+    };
+    const close = JSON.stringify({ pct: 1.2 }), a = await look("ndx", { om_mock_ndx_close: close }), z = await look("ndx", { om_mock_ndx_close: close, om_mock_weight: "none" }), t = await look("taiex", {});
+    ck(`iPhone 13, ${layout}, NASDAQ 100 ("${a.title}") with every condition of the head's five largest met: no Contrib. or part in the page (${a.cb} elements, ${a.words} words), ${a.heads ? `MOVERS headed ${a.heads.join(" · ")}, ` : ""}Movers' ${a.mv?.length} lines${a.head ? " and MOVERS' head" : ""} as for a list with no shares; no page errors`,
+      a.title === "NASDAQ 100" && a.cb === 0 && a.words === 0 && (!a.heads || JSON.stringify(a.heads) === JSON.stringify(z.heads)) && a.mv?.length === (v2 === "1" ? 20 : 30) && JSON.stringify(a.mv) === JSON.stringify(z.mv) && (v2 === "1" || a.head === z.head) && a.errs.length === 0 && z.errs.length === 0,
+      { a: { ...a, mv: a.mv?.slice(0, 2) }, z: { heads: z.heads, mv: z.mv?.slice(0, 2), head: z.head, errs: z.errs } });
+    ck(`iPhone 13, ${layout}, TAIEX ("${t.title}"): nothing of its contribution line in the page (${t.cb} elements, ${t.words} words); no page errors`, t.title === "TAIEX" && t.cb === 0 && t.words === 0 && t.errs.length === 0, { t: { title: t.title, cb: t.cb, words: t.words, head: t.head }, errs: t.errs });
   }
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

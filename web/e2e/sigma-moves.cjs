@@ -18,6 +18,9 @@
 //     column holds dashes, the phone has no σ section and keeps its as-of in the screen's head.
 // Since 21 Nov 2026 the strip has two readings and names the day of a move that is not today's (B-32): e2e/morning.cjs
 // checks those at a set clock; here the stand-in rows keep their fixed states, and the strip is read under TODAY.
+// Since IDX-3c (11 Dec 2026) also NASDAQ 100's MOVERS on a computer: its Contrib. column, captions and tooltips, each
+// cell against its row's share and 1D, a dash, a merged row's lines, the head's five largest drawn and held back by each
+// condition, rule S, and none of it on any other page or with the switch off.
 // Run from web/:  node e2e/run.cjs sigma-moves   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { S } = require("./standin.cjs");
@@ -361,6 +364,167 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       await pickSize("L"); const s3 = await seen(); await pickSize("AUTO"); const s4 = await seen();
       ck(`1440x900, text AUTO → L → AUTO, no reload: without 1D σ at L, live's widths (${say(s3)}; ${s3.lists[0]?.shares.join("/")}%), with it again at AUTO (${say(s4)}); no page errors`,
         none(s3) && drawn(s4) && s4.mark && errs.length === 0, { s3, s4, errs });
+      await ctx.close(); }
+  }
+
+  // IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3, slice 10; the designer's W-10 rev 1): NASDAQ 100's MOVERS (the preview
+  // account's page, here the local copy's om_idx = "1") ends in Contrib., each member's 1D times its share of the caps in
+  // Nasdaq's list (the answer's `weight`), in pp, its mark and unit in each list's caption, where a list has room for it
+  // (tokens.css `.mvwrap.cb`; e2e/layout-guard.cjs measures the places): at 1920x1080 text M (lists of 930 CSS px) beside
+  // 1D σ, at 1440x900 AUTO (720) only without it. Each cell is worked out here from the answer (lib/mock.ts) and written
+  // as the page writes figures (lib/fmt.ts); a row MOVERS merges (`om_mock_classes`) adds its two lines; a line with no
+  // share is a dash (`om_mock_weight` = "dash"). The head's part, the five largest by share against the Nasdaq 100's own
+  // 1D, is drawn only where all of W-10's Ruling 2 holds: with the market table's ^NDX at its booked close of the
+  // members' day (`om_mock_ndx_close`), and not with that row a print (the local copy's own), a close of the day before,
+  // a 1D under 0.10%, the members' figures INTRADAY, a server with no `members`, or a row with no share. With no share
+  // on any row (`om_mock_weight` = "none", rule S) nothing of it is in the page; and on no other page, nor with the switch
+  // off. The phone layouts: e2e/phone-equities.cjs; TAIEX's line: e2e/standin-words.cjs.
+  console.log("\n[EQUITIES, computer: NASDAQ 100's MOVERS with Contrib. and the head's five largest (IDX-3c); none of it on any other page]");
+  { const M_ = { size: "M", compact: false, v: 2 };
+    const CAPS = ["TOP 15 BY 1D", "BOTTOM 15 BY 1D"], SUFFIX = " · CONTRIB. IN PP (E)", WITH = "NAME,SECTOR,LAST,1D,1W,1D σ", WITHOUT = "NAME,SECTOR,LAST,1D,1W";
+    const PART = /^ · 5 largest by cap share in Nasdaq's list together [+-]?\d+\.\d\d pp \(E\) of the Nasdaq 100's [+-]?\d+\.\d\d%$/;
+    const open = async (flags, size, prefs, hash = "#equities/ndx") => {
+      const { ctx, p, errs } = await page(b, { viewport: size }, prefs);
+      await p.addInitScript((fl) => { try { localStorage.setItem("om_idx", "1"); for (const [k, v] of Object.entries(fl)) { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } } catch {} }, flags);
+      await go(p, hash, "table.eqmv tbody tr"); return { ctx, p, errs };
+    };
+    // the answer the page draws (lib/mock.ts, under the same switches) and what the page's words and figures make of it:
+    // each row's contribution, the merged rows' lines, the five largest and their sum, the Nasdaq 100's 1D as MARKETS
+    // writes it, worked out here; the words of the tooltips from lib/contrib.ts (none on a server of before: the module
+    // is not there, and the checks fail)
+    const want = (p) => p.evaluate(async () => {
+      const { mockAction } = await import("/orrery-market-monitor/src/lib/mock.ts"), F = await import("/orrery-market-monitor/src/lib/fmt.ts"), T = await import("/orrery-market-monitor/src/lib/time.ts");
+      let W = null; try { W = await import("/orrery-market-monitor/src/lib/contrib.ts"); } catch {}
+      const st = mockAction("index_stats", { idx: "NDX" }), ndx = mockAction("table").rows.find((r) => r.symbol === "^NDX") ?? null, by = new Map(st.rows.map((r) => [r.symbol, r]));
+      const pos = (w) => typeof w === "number" && Number.isFinite(w) && w > 0, num = (v) => typeof v === "number" && Number.isFinite(v);
+      const line = (r) => (pos(r?.weight) && num(r?.pct1d) ? (r.weight * r.pct1d) / 100 : null);
+      // a row MOVERS merges: its name on two rows whose symbols are one and the same with "B" after it (lib/mock.ts)
+      const twinOf = (r) => st.rows.find((x) => x !== r && x.name === r.name && (x.symbol === `${r.symbol}B` || r.symbol === `${x.symbol}B`)) ?? null;
+      const cells = {};
+      for (const r of st.rows) {
+        const tw = twinOf(r), lines = tw ? [r, tw].sort((a, b) => (b.turnover ?? 0) - (a.turnover ?? 0) || (b.mcap ?? 0) - (a.mcap ?? 0)) : [r], each = lines.map(line);
+        const v = each.some((c) => c == null) ? null : each.reduce((a, c) => a + c, 0);
+        cells[lines[0].symbol] = { v, text: v == null ? "–" : F.fmtSigned(v, 2), cls: v == null ? "" : F.signCls(v, 2), lines: lines.map((l) => l.symbol),
+          tip: v == null ? (lines.length > 1 ? `${lines[0].symbol} and ${lines[1].symbol}: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D` : pos(r.weight) ? "" : W?.CONTRIB_DASH_TIP ?? "?")
+            : lines.length > 1 ? `${lines.map((l) => `${l.symbol} ${F.fmtNum(l.weight, 2)}% × 1D ${F.fmtPct(l.pct1d, 2)}`).join(" + ")}, each % a share of the market caps in Nasdaq's list`
+            : `${F.fmtNum(r.weight, 2)}% of the market caps in Nasdaq's list × 1D ${F.fmtPct(r.pct1d, 2)}` };
+      }
+      const five = [...st.rows].filter((r) => pos(r.weight)).sort((a, b) => b.weight - a.weight || (a.symbol < b.symbol ? -1 : a.symbol > b.symbol ? 1 : 0)).slice(0, 5);
+      const x = five.reduce((a, r) => a + (r.weight * r.pct1d) / 100, 0), z = ndx?.pct?.d1 ?? null, names = five.map((r) => r.symbol);
+      return { cells, asOf: st.asOf, ndx: ndx ? { lastAt: ndx.lastAt, live: ndx.live, d1: z } : null, tip: W?.CONTRIB_TIP ?? null,
+        part: num(z) ? ` · 5 largest by cap share in Nasdaq's list together ${F.fmtSigned(x, 2)} pp (E) of the Nasdaq 100's ${F.fmtPct(z, 2)}` : null,
+        partTip: `The 5 largest by share of the market caps in Nasdaq's list: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of ${T.fmtDate(st.asOf)}, the day of these members' closes.` };
+    });
+    // the page: MOVERS' lists, their captions, heads, the Contrib. cells (drawn or not), the head's part and its line
+    const view = (p) => p.evaluate(() => {
+      const mv = document.querySelector('.panel[data-k="eq-movers"]'), R = (e) => e.getBoundingClientRect(), vis = (e) => R(e).width > 0 && R(e).height > 0;
+      const aux = mv.querySelector(":scope > .phead .aux"), opt = mv.querySelector(".src-opt"), head = mv.querySelector(":scope > .phead");
+      const lists = [...mv.querySelectorAll(".mvwrap")].map((w) => { const t = w.querySelector("table.eqmv"), all = [...t.querySelectorAll("thead th")], ci = all.findIndex((th) => th.classList.contains("c-cb"));
+        return { cap: w.querySelector(".minih").innerText.trim(), capLines: (() => { const c = w.querySelector(".minih"); return Math.round(R(c).height / (parseFloat(getComputedStyle(c).lineHeight) || R(c).height)); })(), heads: all.filter(vis).map((th) => th.innerText.trim()).join(","), headTip: ci >= 0 ? all[ci].title : null,
+          rows: [...t.querySelectorAll("tbody tr")].map((tr) => { const c = ci >= 0 ? tr.children[ci] : null; return { sym: tr.children[0].title.match(/\(([^()]+)\)$/)?.[1] ?? null, text: c?.textContent ?? null, tip: c?.title ?? null, up: !!c?.classList.contains("up"), dn: !!c?.classList.contains("dn"), shown: c ? vis(c) : false, whole: c ? c.scrollWidth <= c.clientWidth + 1 : null }; }) }; });
+      // MOVERS' head as tall with the part as with it left out, measured in one task (the page's own nodes put back)
+      const h1 = R(head).height; let h0 = h1; if (opt) { const was = opt.style.display; opt.style.setProperty("display", "none", "important"); h0 = R(head).height; opt.style.display = was; }
+      return { lists, cb: mv.querySelectorAll(".c-cb").length, cbShown: [...mv.querySelectorAll(".c-cb")].filter(vis).length, cbcap: mv.querySelectorAll(".c-cbcap").length, cbcapShown: [...mv.querySelectorAll(".c-cbcap")].filter(vis).length,
+        opt: opt ? { text: opt.textContent, tip: opt.title, shown: opt.getClientRects().length > 0 } : null, noOpt: !!aux?.classList.contains("no-opt"), auxTip: aux?.title ?? "", headH: Math.round(h1 * 10) / 10, headH0: Math.round(h0 * 10) / 10,
+        // the whole line's boxes on one band of the head (as Panel.tsx's oneLine reads them), and the line's and the head's widths
+        optLine: (() => { const long = aux?.querySelector(":scope > .src-long"); if (!long) return null; const rg = document.createRange(); rg.selectNodeContents(long); const rs = [...rg.getClientRects()].filter((q) => q.width > 0 && q.height > 0); return !rs.length || Math.max(...rs.map((q) => q.top)) < Math.min(...rs.map((q) => q.bottom)) - 0.5; })(),
+        auxW: aux ? Math.round(R(aux).width * 10) / 10 : null, headW: Math.round(R(head).width * 10) / 10,
+        page: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? "", ox: document.documentElement.scrollWidth - innerWidth };
+    });
+    const at = (v, k) => v.lists.flatMap((l) => l.rows).filter((x) => x.sym === k)[0];
+    const close12 = JSON.stringify({ pct: 1.2 });
+
+    // (1) 1920x1080 text M, the answer with 1D σ: the column after 1D σ, every cell its row's figure; ^NDX a print: no part
+    { const { ctx, p, errs } = await open({}, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p);
+      ck(`1920x1080 text M (lists ${v.lists.length}): both MOVERS lists end in Contrib., after 1D σ (${v.lists.map((l) => l.heads.replace(/,/g, " · ")).join(" | ")}); captions "${v.lists.map((l) => l.cap).join('", "')}", each on one line; the head's tooltip from W-10 ("${(v.lists[0]?.headTip ?? "").slice(0, 70)}…")`,
+        v.page === "NASDAQ 100" && v.lists.length === 2 && v.lists.every((l, i) => l.heads === `${WITH},CONTRIB.` && l.cap === CAPS[i] + SUFFIX && l.capLines === 1 && !!w.tip && l.headTip === w.tip), { page: v.page, lists: v.lists.map((l) => ({ heads: l.heads, cap: l.cap, capLines: l.capLines, tip: l.headTip })), tip: w.tip });
+      const rows = v.lists.flatMap((l) => l.rows), bad = rows.filter((x) => { const c = w.cells[x.sym]; return !c || x.text !== c.text || x.tip !== c.tip || x.up !== (c.cls === "up") || x.dn !== (c.cls === "dn") || !x.shown || !x.whole; });
+      ck(`1920x1080 text M: each of the ${rows.length} rows' Contrib. is its share of the caps times its 1D, over 100, written to two decimals with its sign and in its sign's colour, whole ("${rows[0]?.text}" for ${rows[0]?.sym}: "${rows[0]?.tip}")`, rows.length === 30 && bad.length === 0, bad.slice(0, 3).map((x) => ({ ...x, want: w.cells[x.sym] })));
+      ck(`1920x1080 text M, the Nasdaq 100's row a print ("${w.ndx?.lastAt}"): no head part in the page (${v.opt ? `"${v.opt.text}"` : "none"}); nothing runs off the page sideways; no page errors`, !v.opt && !/5 largest/.test(v.auxTip) && v.ox <= 0 && errs.length === 0, { opt: v.opt, ox: v.ox, errs });
+      await ctx.close(); }
+
+    // (2) the part where all of Ruling 2 holds: ^NDX at its booked close of the members' day, 1D +1.20%. Here it must be
+    // DRAWN, on the head's one line (the re-check of slice 10, G1b: elsewhere every check also accepts it left out). Worked
+    // out from tokens.css and the letters' widths (IBM Plex Mono 0.6 em a letter; on GitHub's placement each letter a whole
+    // px; slice 9's I2br-W2 model): in the scrolling layout at text M (zoom 1) the head's content box is 1920 - 24 (#wrap)
+    // - 2 (the panel's border) - 20 (.phead's padding) = 1874 CSS px, and "05" (10 px, 12), "MOVERS" (11 px bold, .14em:
+    // 48.84 as installed, 51.24 on GitHub), CSV (9 px, .08em, its padding, border and margin: 38.36 and 38.00) and the
+    // head's three gaps of 10 px leave the line 1744.80 CSS px as installed and 1742.76 on GitHub. The whole line with the
+    // part, "NDX constituents · closes of 10 Dec 2026" and the part at its longest ("· 5 largest by cap share in Nasdaq's
+    // list together -10.00 pp (E) of the Nasdaq 100's +1.20%") at 10.5 px with the line's 6-px gap between them, takes
+    // 831.30 as installed and 792.00 on GitHub: 913.50 and 950.76 px to spare
+    { const { ctx, p, errs } = await open({ om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p);
+      ck(`1920x1080 text M, ^NDX booked (${JSON.stringify(w.ndx)}) on the members' day (${w.asOf}): the head's part "${v.opt?.text}", the five's contributions added together as worked out here ("${w.part}"); its tooltip "${v.opt?.tip}"`,
+        !!v.opt && PART.test(v.opt.text) && v.opt.text === w.part && / \+1\.20%$/.test(v.opt.text) && v.opt.tip === w.partTip, { opt: v.opt, want: [w.part, w.partTip] });
+      ck(`1920x1080 text M: the part ${v.opt?.shown && !v.noOpt ? "drawn" : "NOT drawn"}${v.optLine ? ", the whole line on one line" : ", the whole line on more than one line"} (the line ${v.auxW} px wide in a head of ${v.headW}; about 913 px to spare as worked out); the head ${v.headH} px, ${v.headH0} px without the part; the head's tooltip ends in it`,
+        !!v.opt && v.opt.shown && !v.noOpt && v.optLine === true && Math.abs(v.headH - v.headH0) <= 0.5 && v.auxTip.endsWith(`· ${w.part?.slice(3)}`) && errs.length === 0, { opt: v.opt, noOpt: v.noOpt, optLine: v.optLine, w: [v.auxW, v.headW], h: [v.headH, v.headH0], auxTip: v.auxTip, errs });
+      await ctx.close(); }
+
+    // (3) each condition that fails: no part, and the column as it is
+    for (const [name, flags, test] of [
+      ["^NDX's booked close a day before the members' (om_mock_ndx_close day 1)", { om_mock_ndx_close: JSON.stringify({ pct: 1.2, day: 1 }) }, null],
+      ["the Nasdaq 100's 1D +0.09%, under 0.10% as shown", { om_mock_ndx_close: JSON.stringify({ pct: 0.09 }) }, null],
+      ["the members' figures INTRADAY (om_mock_live)", { om_mock_ndx_close: close12, om_mock_live: "1" }, null],
+      ["a server with no `members` (om_mock_members \"0\")", { om_mock_ndx_close: close12, om_mock_members: "0" }, null],
+      ["the second best mover with no share (om_mock_weight \"dash\")", { om_mock_ndx_close: close12, om_mock_weight: "dash" }, "dash"],
+    ]) {
+      const { ctx, p, errs } = await open(flags, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p);
+      const extra = test === "dash" ? (() => { const sym = v.lists[0]?.rows[1]?.sym, x = sym ? at(v, sym) : null; return { ok: !!x && x.text === "–" && x.tip === w.cells[sym]?.tip && !!w.cells[sym] && w.cells[sym].tip.length > 0 && !x.up && !x.dn, x, sym }; })() : { ok: true };
+      ck(`1920x1080 text M, ${name}: no head part (${v.opt ? `"${v.opt.text}"` : "none"}), the column drawn (${v.cbShown} cells)${test === "dash" ? `; that row's cell "${extra.x?.text}", its tooltip "${extra.x?.tip}"` : ""}; no page errors`,
+        !v.opt && !/5 largest/.test(v.auxTip) && v.cbShown === 32 && extra.ok && errs.length === 0, { opt: v.opt, cbShown: v.cbShown, extra, errs });
+      await ctx.close();
+    }
+
+    // (4) a company's two lines merged into one row (lib/classes.ts): its cell adds both lines' contributions; a dash
+    // where one line has no share
+    for (const cls of ["1", "dash"]) {
+      const { ctx, p, errs } = await open({ om_mock_classes: cls }, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p);
+      const merged = Object.entries(w.cells).find(([, c]) => c.lines.length > 1), sym = merged?.[0], x = sym ? at(v, sym) : null, c = merged?.[1];
+      ck(`1920x1080 text M, om_mock_classes "${cls}": the merged row ${sym} (${c?.lines.join(" + ")}) "${x?.text}", "${x?.tip}"`,
+        !!x && !!c && c.lines.length === 2 && x.text === c.text && x.tip === c.tip && (cls === "dash" ? x.text === "–" && / and \S+: one of these lines has no market cap/.test(x.tip) : /^[+-]\d+\.\d\d$/.test(x.text) && / \+ /.test(x.tip)) && errs.length === 0, { x, c, errs });
+      await ctx.close();
+    }
+
+    // (5) rule S: no share on any row (a list read with no total, or a server of before): nothing of it in the page
+    { const { ctx, p, errs } = await open({ om_mock_weight: "none", om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_); const v = await view(p);
+      ck(`1920x1080 text M, no row with a share (om_mock_weight "none"): MOVERS as before (${v.lists.map((l) => l.heads.replace(/,/g, " · ")).join(" | ")}; "${v.lists.map((l) => l.cap).join('", "')}"); no Contrib. cell, caption or part in the page (${v.cb}, ${v.cbcap}, ${v.opt ? 1 : 0}); no page errors`,
+        v.lists.length === 2 && v.lists.every((l, i) => l.heads === WITH && l.cap === CAPS[i]) && v.cb === 0 && v.cbcap === 0 && !v.opt && !/5 largest|Contrib/.test(v.auxTip) && errs.length === 0, { lists: v.lists.map((l) => [l.heads, l.cap]), cb: v.cb, cbcap: v.cbcap, opt: v.opt, errs });
+      await ctx.close(); }
+
+    // (6) 1440x900 AUTO (lists of 720 CSS px): no room beside 1D σ, so the list is slice 9's; without 1D σ in the answer
+    // (a server of before) the column is drawn after 1W
+    for (const sigma of [true, false]) {
+      const { ctx, p, errs } = await open(sigma ? { om_mock_sigma: null } : { om_mock_sigma: "0" }, { width: 1440, height: 900 }, AUTO); const w = await want(p), v = await view(p);
+      const rows = v.lists.flatMap((l) => l.rows), bad = sigma ? rows.filter((x) => x.shown) : rows.filter((x) => { const c = w.cells[x.sym]; return !c || x.text !== c.text || !x.shown || !x.whole; });
+      ck(sigma ? `1440x900 AUTO, the answer with 1D σ: MOVERS as slice 9 draws it (${v.lists.map((l) => l.heads.replace(/,/g, " · ")).join(" | ")}), no Contrib. cell or caption drawn (${v.cbShown}, ${v.cbcapShown}); captions "${v.lists.map((l) => l.cap).join('", "')}"`
+        : `1440x900 AUTO, the answer without 1D σ (om_mock_sigma "0"): Contrib. after 1W (${v.lists.map((l) => l.heads.replace(/,/g, " · ")).join(" | ")}); every cell its row's figure, whole; captions "${v.lists.map((l) => l.cap).join('", "')}"`,
+        v.lists.length === 2 && v.lists.every((l, i) => (sigma ? l.heads === WITH && l.cap === CAPS[i] : l.heads === `${WITHOUT},CONTRIB.` && l.cap === CAPS[i] + SUFFIX)) && (sigma ? v.cbShown === 0 && v.cbcapShown === 0 : v.cbShown === 32) && bad.length === 0 && v.ox <= 0 && errs.length === 0, { lists: v.lists.map((l) => [l.heads, l.cap]), cbShown: v.cbShown, bad: bad.slice(0, 3), ox: v.ox, errs });
+      await ctx.close();
+    }
+
+    // (7) every other page, the switch on: nothing of it in the page; TAIEX's line only on TAIEX's (e2e/standin-words.cjs)
+    { const { ctx, p: p0, errs } = await open({ om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_, "#equities/spx"); const seen = [];
+      const TITLE = { topix: "TOPIX", nk225: "NIKKEI 225", spx: "S&P 500", ixic: "NASDAQ COMP", kospi: "KOSPI", hsi: "HANG SENG", sse: "SHANGHAI COMP", taiex: "TAIEX" };
+      // TAIEX's own line carries this tooltip (lib/contrib.ts TAIEX_PART_TIP; its words: e2e/standin-words.cjs), which
+      // begins "Contribution": it is TAIEX's line, not NASDAQ 100's words, so the count below leaves it out, and it must be
+      // on TAIEX's page and on no other (PR #105's first run counted it as one of NASDAQ 100's words on TAIEX's page)
+      const TAIEX_TIP = "Contribution, each company's weight times its 1D, is not shown here: the Monitor would weight each company by its market cap over TWSE's total market value, which it does not read.";
+      await p0.close();
+      // (each page in a page of its own, in the same context and with the same switches: no page read before its own drew)
+      for (const id of Object.keys(TITLE)) {
+        const p = await ctx.newPage(); p.on("pageerror", (e) => errs.push(e.message));
+        await go(p, `#equities/${id}`, "table.eqmv tbody tr");
+        const s = await p.evaluate((tip) => { const raw = document.body.innerHTML, tips = raw.split(tip).length - 1, html = raw.split(tip).join(""), opt = [...document.querySelectorAll(".src-opt")].map((e) => e.textContent); return { page: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? "", cb: document.querySelectorAll(".c-cb, .c-cbcap, .mvwrap.cb").length, words: (html.match(/Contrib|5 largest by cap share/g) ?? []).length, opt, tips }; }, TAIEX_TIP);
+        seen.push([id, s]); await p.close();
+      }
+      const bad = seen.filter(([id, s]) => s.page !== TITLE[id] || s.cb || s.words || (id === "taiex" ? !(s.opt.length === 1 && /^ · contribution not shown: /.test(s.opt[0]) && s.tips >= 1) : s.opt.length || s.tips));
+      ck(`the other eight pages, the switch on (${seen.map(([id, s]) => `${id} "${s.page}"`).join(", ")}): no Contrib. column, caption or words, no five largest; TAIEX's line and its tooltip on TAIEX's page alone; no page errors`, seen.length === 8 && bad.length === 0 && errs.length === 0, { bad, errs });
+      await ctx.close(); }
+
+    // (8) the switch off (an account outside the preview list): #equities/ndx opens the default page, with none of it
+    { const { ctx, p, errs } = await open({ om_idx: "0", om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_); const v = await view(p);
+      const html = await p.evaluate(() => (document.body.innerHTML.match(/Contrib|5 largest by cap share|contribution not shown/g) ?? []).length);
+      ck(`the switch off: #equities/ndx opens "${v.page}", with no Contrib. cell, caption, part or words (${v.cb}, ${v.cbcap}, ${v.opt ? 1 : 0}, ${html}); no page errors`, v.page === "NIKKEI 225" && v.cb === 0 && v.cbcap === 0 && !v.opt && html === 0 && errs.length === 0, { page: v.page, cb: v.cb, opt: v.opt, html, errs });
       await ctx.close(); }
   }
 

@@ -63,6 +63,48 @@ const allWords = (p) => p.evaluate(() => {
 const TWSE_LIST = /TWSE Open Data|TWSE listed companies|TWSE's list|Formosa Stand-in|TAIEX's members/;
 // TAIEX's drivers as a phone's rows name them (lib/short.ts): ^SOX, TWD=X, NQ=F and ^KS11
 const PHONE_DRIVERS = ["SOX", "USD/TWD", "NDX fut", "KOSPI"];
+// TAIEX's MOVERS on a computer (IDX-3c, 11 Dec 2026; the designer's W-10 Ruling 3): why it shows no contribution, the
+// whole line's last part, after STAND-IN's badge, and the first thing the head leaves out: drawn only where the whole
+// line with it stands on one line of the head (components/Panel.tsx useSourceFit, `.src-opt`), its tooltip the
+// designer's; the head's tooltip, the whole line's words, ends in it; MOVERS' head as tall as without it; nothing of it on
+// a phone (Ruling 5), on another page, or with the switch off. Its words pass this file's rules (FORBID, the "members"
+// phrases, the STAND-IN words, nothing of TWSE's list): sim/logic.test.ts [S10] holds them to lib/contrib.ts.
+const TAIEX_PART = " · contribution not shown: TWSE's total market value is not read";
+const TAIEX_PART_TIP = "Contribution, each company's weight times its 1D, is not shown here: the Monitor would weight each company by its market cap over TWSE's total market value, which it does not read.";
+// ---- in the page: TAIEX's MOVERS, its part and its head, MOVERS' head measured with the part left out in the same task ----
+function taiexIn() {
+  const mv = document.querySelector('.panel[data-k="eq-movers"]'); if (!mv) return null;
+  const aux = mv.querySelector(":scope > .phead .aux"), long = aux?.querySelector(":scope > .src-long"), head = mv.querySelector(":scope > .phead"), opts = [...mv.querySelectorAll(".src-opt")], o = opts[0] ?? null;
+  let lr = []; if (long) { const rg = document.createRange(); rg.selectNodeContents(long); lr = [...rg.getClientRects()].filter((q) => q.width > 0 && q.height > 0); }
+  const shown = !!o && o.getClientRects().length > 0, oneLine = !lr.length || Math.max(...lr.map((q) => q.top)) < Math.min(...lr.map((q) => q.bottom)) - 0.5;
+  const H = () => Math.round(head.getBoundingClientRect().height * 10) / 10, h1 = H(); let h0 = h1;
+  if (o) { const was = o.style.display; o.style.setProperty("display", "none", "important"); h0 = H(); o.style.display = was; }
+  return { n: opts.length, all: document.querySelectorAll(".src-opt").length, text: o?.textContent ?? null, tip: o?.title ?? null, shown, oneLine, noOpt: !!aux?.classList.contains("no-opt"), auxTip: aux?.title ?? "", h1, h0 };
+}
+// (with letters 0.5 px wider, put on after the page has fitted its heads, the line's fit is not judged: `fit` = false.
+// `must`: a place where the part must be DRAWN on the head's one line, not left out (the re-check of slice 10, G1b:
+// everywhere else either is accepted). That place is 1440x900 at AUTO in the scrolling layout, closed, in the page's
+// faces, worked out from tokens.css and the letters' widths (IBM Plex Mono 0.6 em a letter; on GitHub's placement each
+// letter a whole device px; slice 9's I2br-W2 model): AUTO's zoom there is 1440/1500 = 0.96, so the page is 1500 CSS px
+// wide and MOVERS' head's content box 1500 - 24 (#wrap) - 2 (the panel's border) - 20 (.phead's padding) = 1454; "05",
+// "MOVERS", CSV and the head's three gaps of 10 px leave the line 1324.80 CSS px as installed and 1322.67 on GitHub. The
+// whole line with the part, "TWSE listed companies · closes of 10 Dec 2026", the STAND-IN badge (8.5 px, .04em, its
+// padding, border and margin) and "· contribution not shown: TWSE's total market value is not read" at 10.5 px with the
+// line's two 6-px gaps, takes 750.92 as installed and 746.47 on GitHub: 573.88 and 576.20 px to spare.)
+const TAIEX_MUST = (c) => c.w === 1440 && c.h === 900 && c.size === "AUTO" && !c.compact && !c.live && !c.wide;
+function taiexBad(t, fit = true, must = false) {
+  if (!t) return ["no MOVERS"];
+  const bad = [];
+  if (t.n !== 1 || t.all !== 1) bad.push(`${t.n} part(s) in MOVERS, ${t.all} in the page`);
+  if (t.text !== TAIEX_PART) bad.push(`its words "${t.text}"`);
+  if (t.tip !== TAIEX_PART_TIP) bad.push(`its tooltip "${t.tip}"`);
+  if (!t.auxTip.endsWith(`STAND-IN${TAIEX_PART}`)) bad.push(`the head's tooltip "${t.auxTip.slice(-120)}"`);
+  if (fit && t.shown && (!t.oneLine || t.noOpt)) bad.push("drawn, the whole line on two lines");
+  if (fit && !t.shown && !t.noOpt) bad.push("not drawn, and not left out by the head");
+  if (fit && Math.abs(t.h1 - t.h0) > 0.5) bad.push(`MOVERS' head ${t.h1} px, ${t.h0} px without it`);
+  if (must && (!t.shown || t.noOpt || !t.oneLine)) bad.push(`not drawn on the head's one line where the whole line with it has about 574 px to spare (drawn ${t.shown}, left out ${t.noOpt}, one line ${t.oneLine})`);
+  return bad;
+}
 
 // ---- in the page: STAND-IN in words, which no page draws (on both layouts, live's badge alone) ----
 // The words IDX-4b first drew: on a computer's strip, "#eq-standin" (`.ix-si`: the badge and "On this page the …'s
@@ -205,13 +247,13 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       const { ctx, p, errs } = await ctxFor(b, { viewport: { width: c.w, height: c.h } }, { prefs: { size: c.size, compact: c.compact, v: 2 }, live: c.live, wide: c.wide });
       try {
         await p.goto(MOCK + "#equities/ixic", { waitUntil: "networkidle" }); await ready(p, false);
-        const rows = await visit(p, false, c.wide, compIn);
-        const bad = rows.flatMap(([id, s]) => compBad(id, s).map((x) => `${id}: ${x}`));
-        return { rows, bad, errs, strip: [...new Set(rows.map(([, s]) => s.strip))] };
+        const rows = await visit(p, false, c.wide, compIn), tx = await p.evaluate(taiexIn);
+        const bad = [...rows.flatMap(([id, s]) => compBad(id, s).map((x) => `${id}: ${x}`)), ...taiexBad(tx, c.wide !== "spaced", TAIEX_MUST(c)).map((x) => `taiex's MOVERS: ${x}`)];
+        return { rows, bad, errs, tx, strip: [...new Set(rows.map(([, s]) => s.strip))] };
       } finally { await ctx.close(); }
     });
     all.forEach((c, i) => { const r = out[i], where = `${c.w}x${c.h} ${c.size} ${c.compact ? "COMPACT" : "FULL"}${c.live ? ", INTRADAY" : ""}${c.wide === "dejavu" ? ", DejaVu Sans" : c.wide === "spaced" ? ", letters 0.5 px wider" : ""}`;
-      ck(`${where}: the strip ${r.strip?.join("/") ?? "?"} px with nothing of STAND-IN; by page (STAND-IN in words, or –; live's badges drawn in the panels' heads, the sentence their tooltip) ${compLine(r.rows)}`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === PAGES.length, { bad: r.bad, errs: r.errs }); });
+      ck(`${where}: the strip ${r.strip?.join("/") ?? "?"} px with nothing of STAND-IN; by page (STAND-IN in words, or –; live's badges drawn in the panels' heads, the sentence their tooltip) ${compLine(r.rows)}; TAIEX's MOVERS ends in its contribution line, ${r.tx ? (r.tx.shown ? "drawn on the head's one line" : "left out by the head") : "?"}${TAIEX_MUST(c) ? " (here it must be drawn)" : ""} (head ${r.tx?.h1} px, ${r.tx?.h0} without it)`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === PAGES.length, { bad: r.bad, errs: r.errs }); });
     // a page that is no stand-in draws no words and no badge; TAIEX's without `members` the same badge and no count
     const { ctx, p, errs } = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: "AUTO", compact: false, v: 2 } });
     await p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await ready(p, false);
@@ -366,7 +408,7 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       if (!on) {
         // nothing of TWSE's list on any screen: every EQUITIES page, the default one #equities/taiex opens, MARKETS and ^TWII's page
         const seen = [];
-        for (const h of ["equities/taiex", "equities/topix", "equities/nk225", "equities/spx", "equities/ixic", "equities/kospi", "equities/hsi", "equities/sse", "market", "asset/%5ETWII", "asset/%5ETWII/data"]) { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(900); const t = await bodyText(p); const m = TWSE_LIST.exec(t) ?? FORBID.exec(t); if (m) seen.push(`${h}: "${m[0]}"`); }
+        for (const h of ["equities/taiex", "equities/topix", "equities/nk225", "equities/spx", "equities/ixic", "equities/kospi", "equities/hsi", "equities/sse", "market", "asset/%5ETWII", "asset/%5ETWII/data"]) { await p.evaluate((h) => { location.hash = h; }, h); await p.waitForTimeout(900); const t = await bodyText(p); const m = TWSE_LIST.exec(t) ?? FORBID.exec(t) ?? /contribution not shown|Contrib\./.exec(t); if (m) seen.push(`${h}: "${m[0]}"`); }
         ck(`${where}: #equities/taiex opens the default page, as an unknown id does (${eq.t}); nothing of TWSE's list on any of 11 screens (${seen.join("; ") || "none"})`, eq.t === "NIKKEI 225" && seen.length === 0 && errs.length === 0, { eq, seen, errs });
         return res;
       }
@@ -389,11 +431,15 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       const txt = await bodyText(p), bad = FORBID.exec(txt), lw = listWordsBad(await allWords(p));
       ck(`${where}: TAIEX's page says "members" only in the designer's three phrases and never calls TWSE's list "the index", in the words drawn, the forms not drawn, tooltips and labels (${lw.join("; ") || "none"})`, lw.length === 0, lw);
       if (phone) {
+        const opt = await p.evaluate(() => document.querySelectorAll(".src-opt").length), said = (await allWords(p)).filter((w) => /contribution not shown|Contrib\./.test(w)).length;
+        ck(`${where}: no contribution line on a phone (${opt} parts, ${said} texts)`, opt === 0 && said === 0, { opt, said });
         const s = await p.evaluate(phoneIn, NOTE.taiex);
         ck(`${where}: #equities/taiex is TAIEX's page (${v.secs.join(" · ")}); drivers ${v.drivers.join(", ")}; "${v.kdText}" → ${v.kd}; SCREENER "${v.note}" and its head "${v.members}"; STAND-IN's badge "${v.badge}" (${phoneLine([["taiex", s]])}); no licence, eligibility or "members" words (${bad ? bad[0] : "none"})`,
           eq.hash === "#equities/taiex" && v.secs[0] === "TAIEX" && v.secs.length === 9 && JSON.stringify(v.drivers) === JSON.stringify(PHONE_DRIVERS) && v.kd === "#asset/%5ETWII/data" && v.kdText === "^TWII · Key data, events, news ›"
           && /^\d+ of \d+ names · 40 of 41 TWSE listed companies priced/.test(v.note ?? "") && /members: TWSE Open Data$/.test(v.members ?? "") && v.badge === NOTE.taiex && phoneBad("taiex", s).length === 0 && !bad && errs.length === 0, { v, s: phoneBad("taiex", s), bad: bad?.[0], errs });
       } else {
+        const tx = await p.evaluate(taiexIn), txBad = taiexBad(tx);
+        ck(`${where}: TAIEX's MOVERS ends in "${(tx?.text ?? "").trim()}", ${tx?.shown ? "drawn on the head's one line" : "left out by the head"}, its tooltip "${(tx?.tip ?? "").slice(0, 60)}…"; MOVERS' head ${tx?.h1} px, ${tx?.h0} px without it (${txBad.join("; ") || "as W-10 has it"})`, txBad.length === 0, { tx, txBad });
         const s = await p.evaluate(compIn), ix = await state(p, false), ixBad = judge("taiex", ix, false, { mustLink: true, mustCount: true });
         ck(`${where}: #equities/taiex is TAIEX's page ("${v.head01}"); drivers ${v.drivers.join(", ")}; ${v.panels.map(([k, ok]) => `${k.slice(3)} ${ok ? "drawn" : "MISSING"}`).join(", ")}`,
           eq.hash === "#equities/taiex" && v.title === "TAIEX" && JSON.stringify(v.drivers) === JSON.stringify(["^SOX", "TWD=X", "NQ=F", "^KS11"]) && v.panels.every(([, ok]) => ok) && errs.length === 0, { v, errs });

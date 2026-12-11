@@ -26,6 +26,14 @@
 //   om_mock_ndx = "1"                 MARKETS' table also has the Nasdaq 100's row (^NDX), as the live table does: its link
 //                                     opens #asset/%5ENDX, or #equities/ndx where that page is shown (lib/indices.ts)
 //   om_mock_twii = "1"                the same for TAIEX's row (^TWII): #asset/%5ETWII, or #equities/taiex where shown
+//   om_mock_ndx_close = JSON {pct, day?}   the table's Nasdaq 100 row (^NDX) at its booked close ("<date>T00:00:00Z", the
+//                                     date `day` days before today's, UTC) with that 1D, so that NASDAQ 100's MOVERS can
+//                                     draw its head part (IDX-3c, lib/contrib.ts); without it the row is a print of now,
+//                                     and the part is not drawn (W-10 Ruling 2: a print is never enough)
+//   om_mock_weight = "none" | "dash"  NASDAQ 100's list with no share on any row (no Contrib. column: rule S), or the
+//                                     second best mover's share 0 (its cell a dash; the head part not drawn)
+//   om_mock_classes = "1" | "dash"    a second line of the best mover's company in NASDAQ 100's list, which MOVERS merges
+//                                     (its cell adds both lines), or that line's share 0 (the merged row's dash)
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
 import { mockNameSet, mockStock } from "./mockStock";
@@ -364,8 +372,10 @@ function limSeries(symbol: string, range: string, pts: Array<{ t: number; v: num
 
 const ndxOnMarkets = (): boolean => { try { return localStorage.getItem("om_mock_ndx") === "1"; } catch { return false; } };
 const twiiOnMarkets = (): boolean => { try { return localStorage.getItem("om_mock_twii") === "1"; } catch { return false; } };
+/** `om_mock_ndx_close`: the Nasdaq 100's row at its booked close of `day` days before today (UTC), with 1D `pct`. */
+const ndxClose = (): { pct: number; day: number } | null => { try { const v = JSON.parse(localStorage.getItem("om_mock_ndx_close") ?? "null") as { pct?: unknown; day?: unknown } | null; return v && typeof v.pct === "number" ? { pct: v.pct, day: typeof v.day === "number" ? v.day : 0 } : null; } catch { return null; } };
 export function mockTable(): { rows: TableRow[]; asOf: string } {
-  const atClock = clockSet(), now = Date.now(), ndxRow = ndxOnMarkets(), twiiRow = twiiOnMarkets();
+  const atClock = clockSet(), now = Date.now(), ndxRow = ndxOnMarkets(), twiiRow = twiiOnMarkets(), ndxBooked = ndxClose();
   const rows: TableRow[] = MASTER.map((m) => {
     const s = dailySeries(m.symbol, 800), L = s.length - 1;
     const last = m.base;
@@ -404,6 +414,10 @@ export function mockTable(): { rows: TableRow[]; asOf: string } {
     // as the server's table (table.ts): a print's own time; an official yield, which has no quote, stamped with the
     // date it was published for at midnight UTC ("<date>T00:00:00Z": a date, no time of day; the reviewer's R2B-01)
     const lastAt = pr ? pr.lastAt : source === "yahoo" ? new Date().toISOString() : `${iso(L)}T00:00:00Z`;
+    // `om_mock_ndx_close`: the Nasdaq 100 at its booked close, stamped as the server stamps one (tablecore.ts: the date
+    // at midnight UTC), with the 1D given (IDX-3c)
+    if (m.symbol === "^NDX" && ndxBooked) { pct.d1 = ndxBooked.pct; return { ...m, ...(ndxRow ? { marketTab: true } : {}), proxyFor: m.proxyFor, last, lastAt: `${new Date(now - ndxBooked.day * 86400e3).toISOString().slice(0, 10)}T00:00:00Z`, source, live: false, closes, closeDates, pct,
+      z1m: sd > 0 ? (last - mu) / sd : null, pos52: hi > lo ? ((last - lo) / (hi - lo)) * 100 : null, vs200: (last / m200 - 1) * 100, z1d, sd1d: sdz, zFrom, zTo, zN: 63, ls, contract: null, roll: null }; }
     return { ...m, ...((ndxRow && m.symbol === "^NDX") || (twiiRow && m.symbol === "^TWII") ? { marketTab: true } : {}), proxyFor: m.proxyFor, last, lastAt, source, live: pr ? pr.live : source === "yahoo" && (m.market === "FX" || m.market === "CME"), closes, closeDates, pct,
       z1m: sd > 0 ? (last - mu) / sd : null, pos52: hi > lo ? ((last - lo) / (hi - lo)) * 100 : null, vs200: rate ? last - m200 : (last / m200 - 1) * 100,
       z1d, sd1d: sdz, zFrom, zTo, zN: 63, ls,
@@ -704,6 +718,19 @@ export function mockAction(action: string, params: Record<string, string | numbe
       // the Nasdaq 100's weight is each member's share of the caps in Nasdaq's list (constituents.ts), as the server keeps
       // it: here a share of the mock's caps, so that NASDAQ COMP draws its weight column (the designer's D-R14)
       if (idx === "NDX") for (const x of rows) x.weight = (x.mcap / totM) * 100;
+      // NASDAQ 100's Contrib. (IDX-3c, lib/contrib.ts; e2e/sigma-moves.cjs, layout-guard.cjs, nothing-cut.cjs): a middle
+      // row made a second line of the best mover's company (`om_mock_classes`: its name, its symbol with "B" after it,
+      // half its turnover, so that MOVERS merges the two and the best mover stays the primary; "dash": that line's share
+      // 0), the thirty movers' contributions ±10.00 down to ±9.86 with `om_mock_wide` (the widest figures the column sees),
+      // and no share on any row (`om_mock_weight` = "none": rule S) or the second best mover's share 0 ("dash")
+      if (idx === "NDX") {
+        const pref = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
+        const cls = pref("om_mock_classes"), wt = pref("om_mock_weight");
+        if ((cls === "1" || cls === "dash") && ord.length > 2) { const best = ord[0], twin = ord[Math.floor(ord.length / 2)]; Object.assign(twin, { name: best.name, symbol: `${best.symbol}B`, turnover: best.turnover * 0.5 }); if (cls === "dash") twin.weight = 0; }
+        if (flag("om_mock_wide", "1")) for (let k = 0; k < Math.min(15, Math.floor(ord.length / 2)); k++) for (const x of [ord[k], ord[ord.length - 1 - k]]) x.weight = (100 * (10 - k * 0.01)) / Math.abs(x.pct1d);
+        if (wt === "none") for (const x of rows) x.weight = null;
+        else if (wt === "dash" && ord.length > 1) ord[1].weight = 0;
+      }
       const noMembers = (() => { try { return localStorage.getItem("om_mock_members") === "0"; } catch { return false; } })();
       // `om_mock_live` = "1" in the browser's storage: the list as the server sends it while its market is open
       const liveNow = (() => { try { return localStorage.getItem("om_mock_live") === "1"; } catch { return false; } })();

@@ -407,6 +407,31 @@ table.mvT.eqmv.sg th.c-nm{width:var(--sg-nm,40%)} table.mvT.eqmv.sg th.c-px{widt
 @container (481px <= width <= 560px){body.cmp:not(.term) table.mvT.eqmv.sg{--sg-on:table-cell;--sg-nm:54.06%;--sg-px:14.54%;--sg-1d:9.96%;--sg-1w:11.48%;--sg-sg:9.96%}}
 @container (width >= 571px){body.term table.mvT.eqmv.sg{--sg-on:table-cell;--sg-px:10.76%;--sg-1d:7.37%;--sg-1w:8.5%;--sg-sg:7.37%}}
 @container (width <= 560px){body.term table.mvT.eqmv.sg{--sg-on:table-cell;--sg-nm:54.06%;--sg-px:14.54%;--sg-1d:9.96%;--sg-1w:11.48%;--sg-sg:9.96%}}
+/* with Contrib. (IDX-3c, 11 Dec 2026; the designer's W-10 Ruling 1: NASDAQ 100's page only, `.mvwrap.cb`, and `.cbs`
+   where 1D σ is drawn beside it): the column and its caption's suffix ("· Contrib. in pp (E)") are drawn only where the
+   list has room for the column's head, "CONTRIB." (8 capitals at the head's size, letter-spacing .05em: wider than its
+   widest figure, "+10.00"), and every other column's widest figure, in both letter placements, by I2br-W2's rule (the
+   head measured as the cells are, its padding and the spill's 0.5 px); never where 1D σ is not drawn but would be (σ is
+   live's, the column is not). Its room comes from LAST, 1D, 1W and 1D σ in proportion to their needs, never from NAME or
+   SECTOR (40% and 26%; a narrow list's NAME 54.06%). The least widths, worked out as 1D σ's (held by sim/logic.test.ts
+   [S10]): with 1D σ, 784 CSS px in the scrolling layout (783.05, text S on GitHub), 849 in COMPACT's scrolling layout,
+   732 in the one-screen layout, whose narrow lists draw it from 542 to 560 (none in the scrolling layouts: 579 and 629
+   would be needed); without 1D σ (a server of before), 648, 703 and 606, and narrow lists from 479, 521 and 449. Under
+   them the list is as without the column. */
+table.mvT.eqmv .c-cb{display:var(--cb-on,none)} .mvwrap .c-cbcap{display:none}
+.mvwrap.cb table.mvT.eqmv th.c-nm{width:var(--cb-nm,var(--sg-nm,40%))} .mvwrap.cb table.mvT.eqmv th.c-px{width:var(--cb-px,var(--sg-px,13%))} .mvwrap.cb table.mvT.eqmv th.c-ch{width:var(--cb-1d,var(--sg-1d,10.5%))} .mvwrap.cb table.mvT.eqmv th.c-ch+th.c-ch{width:var(--cb-1w,var(--sg-1w,10.5%))} .mvwrap.cb table.mvT.eqmv th.c-sg{width:var(--cb-sg,var(--sg-sg,auto))} .mvwrap.cb table.mvT.eqmv th.c-cb{width:var(--cb-cb,auto)}
+@container (width >= 784px){body:not(.cmp) .mvwrap.cb.cbs table.mvT.eqmv{--cb-on:table-cell;--cb-px:8.56%;--cb-1d:5.87%;--cb-1w:6.77%;--cb-sg:5.87%;--cb-cb:6.93%}body:not(.cmp) .mvwrap.cb.cbs .c-cbcap{display:inline}}
+@container (width >= 849px){body.cmp:not(.term) .mvwrap.cb.cbs table.mvT.eqmv{--cb-on:table-cell;--cb-px:8.56%;--cb-1d:5.87%;--cb-1w:6.77%;--cb-sg:5.87%;--cb-cb:6.93%}body.cmp:not(.term) .mvwrap.cb.cbs .c-cbcap{display:inline}}
+@container (width >= 732px){body.term .mvwrap.cb.cbs table.mvT.eqmv{--cb-on:table-cell;--cb-px:8.56%;--cb-1d:5.87%;--cb-1w:6.77%;--cb-sg:5.87%;--cb-cb:6.93%}body.term .mvwrap.cb.cbs .c-cbcap{display:inline}}
+@container (542px <= width <= 560px){body.term .mvwrap.cb.cbs table.mvT.eqmv{--cb-on:table-cell;--cb-nm:54.06%;--cb-px:11.6%;--cb-1d:7.92%;--cb-1w:9.14%;--cb-sg:7.92%;--cb-cb:9.36%}body.term .mvwrap.cb.cbs .c-cbcap{display:inline}}
+@container (width >= 648px){body:not(.cmp) .mvwrap.cb:not(.cbs) table.mvT.eqmv{--cb-on:table-cell;--cb-px:10.36%;--cb-1d:7.09%;--cb-1w:8.18%;--cb-cb:8.37%}body:not(.cmp) .mvwrap.cb:not(.cbs) .c-cbcap{display:inline}}
+@container (479px <= width <= 560px){body:not(.cmp) .mvwrap.cb:not(.cbs) table.mvT.eqmv{--cb-on:table-cell;--cb-nm:54.06%;--cb-px:14%;--cb-1d:9.58%;--cb-1w:11.05%;--cb-cb:11.31%}body:not(.cmp) .mvwrap.cb:not(.cbs) .c-cbcap{display:inline}}
+@container (width >= 703px){body.cmp:not(.term) .mvwrap.cb:not(.cbs) table.mvT.eqmv{--cb-on:table-cell;--cb-px:10.36%;--cb-1d:7.09%;--cb-1w:8.18%;--cb-cb:8.37%}body.cmp:not(.term) .mvwrap.cb:not(.cbs) .c-cbcap{display:inline}}
+@container (521px <= width <= 560px){body.cmp:not(.term) .mvwrap.cb:not(.cbs) table.mvT.eqmv{--cb-on:table-cell;--cb-nm:54.06%;--cb-px:14%;--cb-1d:9.58%;--cb-1w:11.05%;--cb-cb:11.31%}body.cmp:not(.term) .mvwrap.cb:not(.cbs) .c-cbcap{display:inline}}
+@container (width >= 606px){body.term .mvwrap.cb:not(.cbs) table.mvT.eqmv{--cb-on:table-cell;--cb-px:10.36%;--cb-1d:7.09%;--cb-1w:8.18%;--cb-cb:8.37%}body.term .mvwrap.cb:not(.cbs) .c-cbcap{display:inline}}
+@container (449px <= width <= 560px){body.term .mvwrap.cb:not(.cbs) table.mvT.eqmv{--cb-on:table-cell;--cb-nm:54.06%;--cb-px:14%;--cb-1d:9.58%;--cb-1w:11.05%;--cb-cb:11.31%}body.term .mvwrap.cb:not(.cbs) .c-cbcap{display:inline}}
+/* MOVERS' head part drawn only on one line (components/Panel.tsx useSourceFit, `.src-opt`): left out first */
+.phead .aux.src-fit.no-opt .src-opt{display:none}
 /* a σ keeps its case where the rest is upper-cased: as a capital it is Σ, the sum sign (D-11) */
 .sig{text-transform:none}
 table.mkt th.wrap{white-space:normal}   /* "σ VS 1M AVG", "52W RANGE": a header may wrap; a figure never does */

@@ -7271,6 +7271,14 @@ globalThis.fetch = async (input, init) => {
   if (rpc) { const a = W.rpc[rpc[1]]; return a && a.error ? reply(a.error, 400) : reply(a ? a.data : null, 200); }
   const table = url.pathname.replace(/^\/rest\/v1\//, "");
   if (W.errors[table]) return reply(W.errors[table], 400);
+  // a column a database from before some change does not have (W.missing): refused as Postgres refuses it, 42703, its
+  // message marked (LC-σ)
+  const lack = ((W.missing || {})[table] || []).find((c) => (url.searchParams.get("select") || "").split(",").includes(c));
+  if (lack) return reply({ code: "42703", message: "column " + table + "." + lack + " does not exist ZqCOLXs", details: null, hint: null }, 400);
+  // a read of some columns the database refuses with another code (W.refuse: the table, the columns, the code), its
+  // message and details marked (LC-σ's other errors, the re-check of slice 10)
+  const refuse = (W.refuse || {})[table];
+  if (refuse && refuse.cols.some((c) => (url.searchParams.get("select") || "").split(",").includes(c))) return reply({ code: refuse.code, message: "permission denied for table " + table + " ZqREFUSEXs", details: "ZqREFUSE2Xs", hint: null }, 403);
   if (method === "HEAD") { const n = W.counts[table] || 0; return new Response(null, { status: 200, headers: { "content-range": (n ? "0-" + (n - 1) : "*") + "/" + n } }); }
   let rows = (W.tables[table] || []).slice();
   for (const [k, v] of url.searchParams) {
@@ -7429,6 +7437,52 @@ globalThis.fetch = async (input, init) => {
     const sigLine = `    2026-11-30 20:54 UTC relay:stats:NDX ok: NDX: 101 names, 101 quoted, 750 breadth days, 1 without data${SIGMA_NOT_STORED}, Yahoo 429s 0`;
     ck(`IDX-2σa: the statistics job's "${SIGMA_NOT_STORED.slice(2)}" (istats.ts's own words) prints as fixed words, the 429 count after it (${lines3.includes(sigLine) ? "as it stands" : lines3.find((l) => l.includes(" relay:stats:NDX ok: "))?.trim().replace(/^.*? relay:stats:NDX ok: /, "") ?? "no line"})`,
       SIGMA_NOT_STORED.startsWith(", σ not stored") && lines3.includes(sigLine), lines3.filter((l) => l.includes("relay:stats:NDX")));
+    // LC-σ (IDX-3c, 11 Dec 2026): the part "equities" says, per list, how many rows carry a usable σ to their close and
+    // to the close before (sigma.ts usableSd: 60 changes or more, a σ above 0) and the newest day those windows end, in
+    // counts and dates only (a value that is no date is not printed); on a database without the σ columns (refused with
+    // 42703, its message marked) the fixed words "σ columns not in the database", every other line as with them
+    const cs = (idx: string, symbol: string, n63: number | null, sd63: number | null, to63: string | null, n63x: number | null, sd63x: number | null, to63x: string | null) =>
+      ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), n63, sd63, to63, n63x, sd63x, to63x });
+    const CS = [
+      cs("NDX", "AAA", 63, 1.8, "2026-11-27", 63, 1.7, "2026-11-26"),
+      cs("NDX", "BBB", 60, 0.9, "2026-11-25", 59, 0.8, "2026-11-24"),   // 60 changes: usable; 59 before it: not
+      cs("NDX", "CCC", 63, 0, "2026-11-28", 63, 1.1, "2026-11-25"),     // a σ of 0: not usable, and its later day not the newest
+      cs("NDX", "DDD", null, null, null, null, null, null),              // not booked yet
+      cs("NDX", "FFF", 61, 1.2, "ZqDATEXs", null, null, null),           // usable, its day not a date: counted, never printed
+      cs("SP500", "EEE", 59, 1.2, "2026-11-27", null, null, null),
+    ];
+    const SG_COLS = ["n63", "sd63", "to63", "n63x", "sd63x", "to63x"];
+    const runSg = runLive({ ...world, tables: { ...world.tables, constituent_stats: CS } } as typeof world, "equities");
+    const runNoSg = runLive({ ...world, tables: { ...world.tables, constituent_stats: CS }, missing: { constituent_stats: SG_COLS } } as typeof world, "equities");
+    const SG_LINES = [
+      "  NDX σ: 3 of 5 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending 2026-11-27; 2 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending 2026-11-26",
+      "  SP500 σ: 0 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
+    ];
+    const outSg = runSg.out.split("\n"), outNo = runNoSg.out.split("\n"), leaksSg = `${runSg.out}\n${runSg.err}\n${runNoSg.out}\n${runNoSg.err}`.split(/\r?\n/).filter((l) => LEAK.test(l));
+    const rest = (o: string[]) => o.filter((l) => !/ σ: |^ {2}σ columns not in the database$/.test(l) && !/^live check at /.test(l)).join("\n");
+    ck(`LC-σ: the part "equities" prints each list's rows with a usable σ and the newest day their windows end, to the close and to the close before, in counts and dates only (${SG_LINES.filter((l) => outSg.includes(l)).length} of ${SG_LINES.length} lines as expected: "${(outSg.find((l) => / σ: /.test(l)) ?? "none").trim().slice(0, 110)}…"); exit ${runSg.status}, ${leaksSg.length} lines with a message or a value that is no date`,
+      runSg.status === 0 && SG_LINES.every((l) => outSg.includes(l)) && outSg.filter((l) => / σ: /.test(l)).length === 2 && leaksSg.length === 0 && runSg.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { out: outSg.slice(0, 12), err: runSg.err.slice(0, 300), leaks: leaksSg.slice(0, 4), seen: runSg.seen });
+    ck(`LC-σ: on a database without the σ columns (42703) it says "σ columns not in the database" (${outNo.includes("  σ columns not in the database")}), no σ count, and every other line of the part as with the columns (${rest(outNo) === rest(outSg)}); exit ${runNoSg.status}`,
+      runNoSg.status === 0 && outNo.includes("  σ columns not in the database") && !outNo.some((l) => / σ: /.test(l)) && rest(outNo) === rest(outSg) && rest(outSg).includes("  NDX: 5 names, closes of 2026-11-27") && leaksSg.length === 0, { out: outNo.slice(0, 12), err: runNoSg.err.slice(0, 300) });
+    // the re-check of slice 10: (P34) a σ read the database refuses with another code (42501, its message and details
+    // marked) says that code in fixed words and no message, every other line of the part as with the columns; (P32) a
+    // list whose id is not of the ids' form (a capital, then 1 to 9 capitals or digits) is "(a list)" on its σ line, never
+    // its id; and with no rows at all the part says "no rows" and no σ count (supabase/README.md)
+    const sgLines = (o: string[]) => o.filter((l) => / σ: |σ columns/.test(l) && !LEAK.test(l)).map((l) => l.trim().slice(0, 140));
+    const runRef = runLive({ ...world, tables: { ...world.tables, constituent_stats: CS }, refuse: { constituent_stats: { cols: SG_COLS, code: "42501" } } } as typeof world, "equities");
+    const outRef = runRef.out.split("\n"), leaksRef = `${runRef.out}\n${runRef.err}`.split(/\r?\n/).filter((l) => LEAK.test(l) || /permission denied/.test(l));
+    const REFUSED = "  σ: could not be read (code 42501; message not printed: this log is public)";
+    ck(`LC-σ: a σ read refused with another code (42501, its message and details marked) says "${(outRef.find((l) => /^ {2}σ: /.test(l) && !LEAK.test(l)) ?? "nothing").trim().slice(0, 90)}": the code in fixed words, no message (${leaksRef.length} lines with the mark), no σ count, and every other line of the part as with the columns (${rest(outRef) === rest(outSg)}); exit ${runRef.status}, ${runRef.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length} reads of constituent_stats`,
+      runRef.status === 0 && outRef.includes(REFUSED) && outRef.filter((l) => / σ: |σ columns/.test(l)).length === 1 && leaksRef.length === 0 && rest(outRef) === rest(outSg) && runRef.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { sg: sgLines(outRef), leaks: leaksRef.length, err: runRef.err.length });
+    const runId = runLive({ ...world, tables: { ...world.tables, constituent_stats: [...CS, cs("lowercase-list", "GGG", 63, 1.4, "2026-11-27", 62, 1.3, "2026-11-26")] } } as typeof world, "equities");
+    const outId = runId.out.split("\n");
+    const ID_LINE = "  (a list) σ: 1 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending 2026-11-27; 1 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending 2026-11-26";
+    ck(`LC-σ: a list whose id is not of the ids' form (a stand-in's "lowercase-list") is "(a list)" on its σ line (${outId.includes(ID_LINE)}), never its id (${outId.filter((l) => /lowercase-list σ/.test(l)).length} lines); NDX's and SP500's as before (${SG_LINES.filter((l) => outId.includes(l)).length} of ${SG_LINES.length}); exit ${runId.status}`,
+      runId.status === 0 && outId.includes(ID_LINE) && !outId.some((l) => /lowercase-list σ/.test(l)) && SG_LINES.every((l) => outId.includes(l)) && outId.filter((l) => / σ: /.test(l)).length === 3, { sg: sgLines(outId), err: runId.err.length });
+    const runNone = runLive({ ...world, tables: { ...world.tables, constituent_stats: [] } } as typeof world, "equities");
+    const outNone = runNone.out.split("\n"), hNone = outNone.findIndex((l) => l.startsWith("== EQUITIES")), partNone = outNone.slice(hNone + 1).filter((l) => l.trim() !== "");
+    ck(`LC-σ: with no rows at all the part says "no rows" and no σ count after it (its lines: ${partNone.map((l) => `"${l.trim()}"`).join(", ") || "none"}); exit ${runNone.status}`,
+      runNone.status === 0 && hNone >= 0 && partNone.length === 1 && partNone[0] === "  no rows" && runNone.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { part: partNone.slice(0, 4), err: runNone.err.length });
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
@@ -9725,8 +9779,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const id = (p: Pager) => `${p.at.replace(/:\d+$/, "")} ${p.table} ${p.select}`;
     const loose = pagers.filter((p) => !p.unique && !p.keyOnly), unnamed = loose.filter((p) => !named[id(p)]), stale = Object.keys(named).filter((k) => !loose.some((p) => id(p) === k));
     const line = (p: Pager) => `${p.at} ${p.table} (${p.select}) by ${p.order.join(", ") || "no order"}${p.eq.length ? ` where ${p.eq.join(", ")} =` : ""}`;
-    ck(`${pagers.length} pagers in supabase/functions and jobs (41 wanted: a pager added or lost is counted here first): ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
-      pagers.length === 41 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
+    ck(`${pagers.length} pagers in supabase/functions and jobs (42 wanted, since LC-σ's read of each list's σ in the live check, by its unique key: a pager added or lost is counted here first): ${pagers.filter((p) => p.unique).length} by a unique key, ${pagers.filter((p) => !p.unique && p.keyOnly).length} reading only what their order fixes (${pagers.filter((p) => !p.unique && p.keyOnly).map((p) => p.at).join(", ")}), ${loose.length - unnamed.length} named (${loose.filter((p) => named[id(p)]).map((p) => `${p.at}: ${named[id(p)]}`).join("; ")}); ${unnamed.length} neither${unnamed.length ? `: ${unnamed.map(line).join("; ")}` : ""}${stale.length ? `; named but no such pager: ${stale.join("; ")}` : ""}`,
+      pagers.length === 42 && unnamed.length === 0 && stale.length === 0 && keys.get("constituent_stats")?.join() === "idx,symbol", { unnamed: unnamed.map(line), stale });
     // the three readers of PM A's ruling, by name: the results calendar, the news alerts' companies, WATCHLIST
     const reader = (file: string, sel: string) => pagers.find((p) => p.at.startsWith(file + ":") && p.table === "constituent_stats" && p.select === sel);
     const three: Array<[string, Pager | undefined, string]> = [
@@ -10103,6 +10157,422 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
             && bigOnSmall.every((x) => x.drawn) && autoNone.every((x) => !x.drawn) && xlRun.map((x) => x.drawn).join() === "true,false,false,true" && sizeRun.map((x) => x.drawn).join() === "true,false,true",
           { clause, sgClause, bigOnSmall, autoNone, xlRun, sizeRun });
       }
+    }
+  }
+
+  console.log("\n[S10] IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3 slice 10, the designer's W-10 rev 1): NASDAQ 100's Contrib. in MOVERS (each member's 1D times its share of the market caps in Nasdaq's list, in pp, an estimate), MOVERS' head adding the five largest by that share against the Nasdaq 100's own 1D only where every condition of Ruling 2 holds, and TAIEX's line saying why it shows none; keyed on the page, never the list; on a computer only; where the rows carry the shares (rule S) and the list has room for the column and its head");
+  {
+    // read through the module, so that a rule not there yet fails its own check and not the whole file; a file not there
+    // yet is said in fixed words (a job's log is public, and an error's message can carry a machine's path)
+    let CB: Record<string, unknown> = {}, cbGone = false;
+    try { CB = await import("../web/src/lib/contrib.ts") as Record<string, unknown>; } catch { cbGone = true; }
+    const { mergeClasses } = await import("../web/src/lib/classes.ts") as { mergeClasses: <T extends { symbol: string; name: string }>(rows: T[]) => Array<T & { classes?: string[] }> };
+    type Cell = { text: string; cls: string; tip: string; value: number | null };
+    type Line = { symbol: string; weight?: number | null; pct1d: number | null; d?: string; close?: number | null; classes?: ReadonlyArray<string> };
+    type Five = { shown: true; five: Line[]; x: number; z: number; text: string; tip: string } | { shown: false; why: string };
+    type In = { page: string; phone: boolean; asOf: string | null | undefined; live: unknown; rows: ReadonlyArray<Line>; members: { n: number } | null | undefined; index: { lastAt?: string | null; pct?: { d1?: number | null } } | null | undefined };
+    const fnOf = <T,>(k: string): T | null => (typeof CB[k] === "function" ? CB[k] as T : null);
+    const contribOf = fnOf<(w: number | null | undefined, p: number | null | undefined) => number | null>("contribOf");
+    const cellOf = fnOf<(r: Line, by: ReadonlyMap<string, Line>) => Cell>("contribCell");
+    const fiveOf = fnOf<(f: In) => Five>("fiveOf");
+    const drawsContrib = fnOf<(page: string, phone: boolean, rows: ReadonlyArray<object>) => boolean>("drawsContrib");
+    const drawsTaiexPart = fnOf<(page: string, phone: boolean) => boolean>("drawsTaiexPart");
+    const hasWeights = fnOf<(rows: ReadonlyArray<object>) => boolean>("hasWeights");
+    ck(`the page's rule is there (web/src/lib/contrib.ts: contribOf, contribCell, fiveOf, drawsContrib, drawsTaiexPart, hasWeights)${cbGone ? " (web/src/lib/contrib.ts could not be loaded)" : ""}`,
+      !!contribOf && !!cellOf && !!fiveOf && !!drawsContrib && !!drawsTaiexPart && !!hasWeights, Object.keys(CB));
+    // (1) W-10's words, as the designer wrote them (Rulings 1 and 3)
+    const WORDS: Record<string, string> = {
+      CONTRIB_PAGE: "ndx", TAIEX_PAGE: "taiex", CONTRIB: "Contrib.", CONTRIB_CAPTION: "Contrib. in pp (E)",
+      CONTRIB_TIP: "Contribution: the member's 1D times its share of the market caps in Nasdaq's list, in percentage points, worked out by the Monitor. An estimate (E): the Nasdaq 100's own weights are not read. A dash where Nasdaq's list gives no market cap the Monitor can read for it. The panel's head adds together the contributions of the 5 largest by share of the market caps in Nasdaq's list, against the Nasdaq 100's move, only after the close: where the Nasdaq 100's row on MARKETS is at its booked close of the same day as the members' closes, and its 1D is 0.10% or more either way.",
+      CONTRIB_DASH_TIP: "Nasdaq's list gives no market cap the Monitor can read for it",
+      TAIEX_PART: "contribution not shown: TWSE's total market value is not read",
+      TAIEX_PART_TIP: "Contribution, each company's weight times its 1D, is not shown here: the Monitor would weight each company by its market cap over TWSE's total market value, which it does not read.",
+    };
+    const offWords = Object.keys(WORDS).filter((k) => CB[k] !== WORDS[k]);
+    ck(`W-10's words as the page has them (${Object.keys(WORDS).length - offWords.length} of ${Object.keys(WORDS).length}): the head "${WORDS.CONTRIB}", each list's caption "Top 15 by 1D · ${WORDS.CONTRIB_CAPTION}" and "Bottom 15 by 1D · ${WORDS.CONTRIB_CAPTION}", the head's tooltip, a dash's, TAIEX's part and its tooltip; NASDAQ 100's page "ndx" and TAIEX's "taiex"`,
+      offWords.length === 0, offWords.map((k) => [k, CB[k]]));
+    const none = new Map<string, Line>();
+    const cell = (r: Line, by: ReadonlyMap<string, Line> = none): Cell | null => (cellOf ? cellOf(r, by) : null);
+    // (2) the arithmetic: weight × 1D / 100, in pp; Ruling 1's example
+    {
+      const ex = cell({ symbol: "AAA", weight: 8.53, pct1d: 2.04 });
+      ck(`Ruling 1's example: 8.53% of the caps × 1D +2.04% writes "${ex?.text}" (${ex?.value} pp = 8.53 × 2.04 / 100), coloured "${ex?.cls}", its tooltip "${ex?.tip}"`,
+        !!ex && ex.text === "+0.17" && ex.cls === "up" && ex.tip === "8.53% of the market caps in Nasdaq's list × 1D +2.04%" && Math.abs((ex.value ?? 0) - 0.174012) < 1e-12, ex);
+      // a list whose shares add to 100 and whose every member moves the same adds to that move; the sum of the cells'
+      // values is Σ weight × 1D / 100 for any moves
+      const ws = Array.from({ length: 100 }, (_, i) => 1 + ((i * 37) % 23)), tot = ws.reduce((a, w) => a + w, 0), sh = ws.map((w) => (w / tot) * 100);
+      const ps = sh.map((_, i) => ((i * 53) % 41) / 5 - 4), same = sh.reduce((a, w) => a + (contribOf ? contribOf(w, 1.5) ?? NaN : NaN), 0);
+      const sum = sh.reduce((a, w, i) => a + (contribOf ? contribOf(w, ps[i]) ?? NaN : NaN), 0), want = sh.reduce((a, w, i) => a + (w * ps[i]) / 100, 0);
+      ck(`contribution = share × 1D / 100: a list of 100 shares adding to 100, every member +1.50%, adds to ${same.toFixed(12)} pp; over moves of -4.00% to +4.00% the cells add to ${sum.toFixed(6)} pp, Σ share × 1D / 100 = ${want.toFixed(6)}`,
+        Math.abs(same - 1.5) < 1e-12 && Math.abs(sum - want) < 1e-12, { same, sum, want });
+    }
+    // (3) the sign rule (fmt.ts fmtSigned, signCls at two decimals): "0.00" with no sign and no colour where it rounds to
+    // zero, the minus "-" as the 1D cells beside it write it, never "−"
+    {
+      const cases: Array<[number, number, string, string]> = [[10, 0.04, "0.00", ""], [10, -0.04, "0.00", ""], [5, -1, "-0.05", "dn"], [12.5, 0.4, "+0.05", "up"], [33.4, -29.9, "-9.99", "dn"]];
+      const got = cases.map(([w, p]) => cell({ symbol: "AAA", weight: w, pct1d: p }));
+      const bad = cases.filter(([, , t, c], i) => got[i]?.text !== t || got[i]?.cls !== c);
+      ck(`the sign rule: ${cases.map(([w, p], i) => `${w}% × ${p}% → "${got[i]?.text}" ${got[i]?.cls || "no colour"}`).join("; ")}; no "−" (U+2212) and no "-0.00"`,
+        bad.length === 0 && got.every((g) => !!g && !/−|-0\.00/.test(g.text)), bad);
+    }
+    // (4) a dash: a share of 0 (a cap Nasdaq's list gives in no form the Monitor reads, constituents.ts l.48) or none (a
+    // list with no total, l.52)
+    {
+      const nul = cell({ symbol: "AAA", weight: null, pct1d: 1.2 }), zero = cell({ symbol: "AAA", weight: 0, pct1d: 1.2 }), gone = cell({ symbol: "AAA", pct1d: 1.2 });
+      ck(`a dash where the row has no share above 0: null → "${nul?.text}" ("${nul?.tip}"), 0 → "${zero?.text}", none sent → "${gone?.text}"; no colour, no value`,
+        [nul, zero, gone].every((c) => !!c && c.text === "–" && c.cls === "" && c.value === null && c.tip === WORDS.CONTRIB_DASH_TIP), { nul, zero, gone });
+    }
+    // (5) C1 (the work order: whether NDX lines merge was not read): both cases. Nasdaq's names go through constituents.ts
+    // l.52's pattern, which leaves "Class C Capital Stock" in GOOG's name; the statistics job writes Yahoo's long name
+    // where it has one (istats.ts l.122 `c.name_en ?? c.name`), which can be the same for both lines. Unmerged, each line
+    // is its own row with its own share; merged (lib/classes.ts mergeClasses: the same name, one symbol the other's root),
+    // the row is the primary's, and its cell adds each line's share × that line's own 1D, read from the answer's rows
+    {
+      const cons = readText(new URL("../supabase/functions/_shared/constituents.ts", import.meta.url), "utf8") as string;
+      const pat = /name: r\.companyName\.replace\((\/[^\n]*?\/i), ""\)\.trim\(\)/.exec(cons)?.[1] ?? "";
+      let strip: RegExp | null = null; try { strip = pat ? (new Function(`return ${pat}`))() as RegExp : null; } catch { strip = null; }
+      const nmA = strip ? "Alphabet Inc. Class A Common Stock".replace(strip, "").trim() : "", nmC = strip ? "Alphabet Inc. Class C Capital Stock".replace(strip, "").trim() : "";
+      const line = (symbol: string, name: string, weight: number | null, pct1d: number, turnover: number) => ({ symbol, name, weight, pct1d, turnover, mcap: 3.9e12, d: "2026-12-10", close: 300 });
+      const apart = mergeClasses([line("GOOGL", nmA, 2.1, 1.02, 9e9), line("GOOG", nmC, 1.95, 0.98, 6e9)]);
+      const byA = new Map<string, Line>(apart.map((r) => [r.symbol, r])), ca = apart.map((r) => cell(r, byA));
+      ck(`C1, Nasdaq's names (constituents.ts l.52's pattern ${pat || "not found"}): "${nmA}" and "${nmC}" are ${apart.length} rows, each its own share × its own 1D: ${ca.map((c) => `"${c?.text}" ("${c?.tip}")`).join(", ")}`,
+        apart.length === 2 && nmA === "Alphabet Inc." && nmC === "Alphabet Inc. Class C Capital Stock" && ca[0]?.text === "+0.02" && ca[0]?.tip === "2.10% of the market caps in Nasdaq's list × 1D +1.02%" && ca[1]?.text === "+0.02" && ca[1]?.tip === "1.95% of the market caps in Nasdaq's list × 1D +0.98%", { apart: apart.map((r) => [r.symbol, r.name]), ca });
+      const rows = [line("GOOG", "Alphabet Inc.", 1.95, 0.98, 6e9), line("GOOGL", "Alphabet Inc.", 2.1, 1.02, 9e9)], merged = mergeClasses(rows), by = new Map<string, Line>(rows.map((r) => [r.symbol, r]));
+      const m = merged.length === 1 ? merged[0] : null, cm = m ? cell(m, by) : null, want = (2.1 * 1.02) / 100 + (1.95 * 0.98) / 100;
+      ck(`C1, one name for both lines (Yahoo's): MOVERS merges them into ${merged.length} row, ${m?.symbol}'s (${(m?.classes ?? []).join(" + ")}), whose cell adds both lines: "${cm?.text}" (${cm?.value?.toFixed(5)} = ${want.toFixed(5)}; not the primary's share alone, nor the two shares × the primary's 1D), its tooltip "${cm?.tip}"`,
+        !!m && m.symbol === "GOOGL" && (m.classes ?? []).join() === "GOOGL,GOOG" && !!cm && cm.text === "+0.04" && Math.abs((cm.value ?? 0) - want) < 1e-12 && Math.abs((cm.value ?? 0) - (4.05 * 1.02) / 100) > 1e-6
+          && cm.tip === "GOOGL 2.10% × 1D +1.02% + GOOG 1.95% × 1D +0.98%, each % a share of the market caps in Nasdaq's list" && cm.cls === "up", { m, cm });
+      const byDash = new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOG" ? { ...r, weight: 0 } : r])), cd = m ? cell(m, byDash) : null;
+      const byGone = new Map<string, Line>([["GOOGL", rows[1]]]), cg = m ? cell(m, byGone) : null, byNo1d = new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOG" ? { ...r, pct1d: null } : r])), cn = m ? cell(m, byNo1d) : null;
+      ck(`C1: the merged row is a dash where one of its lines has no share above 0 ("${cd?.text}", "${cd?.tip}"), or no 1D ("${cn?.text}"), or is not in the answer ("${cg?.text}")`,
+        [cd, cg, cn].every((c) => !!c && c.text === "–" && c.cls === "" && c.value === null && c.tip === "GOOGL and GOOG: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D"), { cd, cg, cn });
+    }
+    // (6) the head part (Ruling 2): a list of eight whose shares add to 100, the five largest moving +1.00% (four) and
+    // +0.70% (the fifth), the Nasdaq 100's row at its booked close of the members' day, +1.20%
+    const AS = "2026-12-10";
+    const base8: Line[] = [["AAA", 30, 1], ["BBB", 20, 1], ["CCC", 15, 1], ["DDD", 12, 1], ["EEE", 10, 0.7], ["FFF", 6, -2], ["GGG", 4, 3], ["HHH", 3, 0.5]].map(([symbol, weight, pct1d]) => ({ symbol: symbol as string, weight: weight as number, pct1d: pct1d as number, d: AS, close: 100 }));
+    const IN: In = { page: "ndx", phone: false, asOf: AS, live: null, rows: base8, members: { n: 8 }, index: { lastAt: `${AS}T00:00:00Z`, pct: { d1: 1.2 } } };
+    const fv = (o: Partial<In> = {}): Five | null => (fiveOf ? fiveOf({ ...IN, ...o }) : null);
+    const why = (f: Five | null) => (!f ? "?" : f.shown ? "shown" : f.why);
+    {
+      const f = fv();
+      const text = "5 largest by cap share in Nasdaq's list together +0.84 pp (E) of the Nasdaq 100's +1.20%";
+      const tip = "The 5 largest by share of the market caps in Nasdaq's list: AAA, BBB, CCC, DDD and EEE. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of 10 Dec 2026, the day of these members' closes.";
+      ck(`Ruling 2's example: every condition holding, the head adds "${f?.shown ? f.text : why(f)}"; its tooltip "${f?.shown ? f.tip : ""}"`, !!f && f.shown && f.text === text && f.tip === tip, f);
+      ck(`the part's figure is the five's contributions added, rounded only at the end: x = ${f?.shown ? f.x : "?"} (0.30 + 0.20 + 0.15 + 0.12 + 0.07), z = ${f?.shown ? f.z : "?"}`, !!f && f.shown && Math.abs(f.x - 0.84) < 1e-12 && f.z === 1.2, f);
+      // the five are taken over the answer's rows, one per line (never MOVERS' merged rows); rounding: shares of 0.004 pp
+      // each add up before rounding
+      const tiny = base8.map((r, i) => (i < 5 ? { ...r, pct1d: 0.0133 } : r)), ft = fv({ rows: tiny });
+      ck(`rounded only at the end: five contributions of ${(30 * 0.0133) / 100}…${(10 * 0.0133) / 100} pp add to "${ft?.shown ? ft.text.match(/together (\S+) pp/)?.[1] : why(ft)}" (${ft?.shown ? ft.x.toFixed(6) : "?"}), not the sum of the rounded cells`, !!ft && ft.shown && ft.text.includes("together +0.01 pp (E)") && Math.abs(ft.x - (87 * 0.0133) / 100) < 1e-12, ft);
+      // the sign rule on the part's figure (W-10 Ruling 2: "0.00 has no sign", as the cells, fmt.ts fmtSigned; the re-check
+      // of slice 10, P14): five contributions that add to exactly 0, to -0.004 and to +0.004 write "together 0.00 pp (E)",
+      // never "+0.00" or "-0.00"
+      const ZERO: Array<[string, number[], number]> = [["exactly 0", [1, -1.5, 0, 0, 0], 0], ["-0.004", [0.1, -0.17, 0, 0, 0], -0.004], ["+0.004", [-0.1, 0.17, 0, 0, 0], 0.004]];
+      const fz = ZERO.map(([label, ps, x]) => { const f = fv({ rows: base8.map((r, i) => (i < 5 ? { ...r, pct1d: ps[i] } : r)) }); return { label, x, f, said: f?.shown ? f.text.match(/together (\S+) pp/)?.[1] ?? "?" : why(f) }; });
+      ck(`the part's figure that rounds to zero has no sign, as a cell's (fmtSigned): ${fz.map((z) => `${z.label} (x = ${z.f?.shown ? z.f.x : "?"}) → "${z.said}"`).join("; ")}`,
+        fz.every((z) => !!z.f && z.f.shown && Math.abs(z.f.x - z.x) < 1e-12 && z.f.text.includes(" together 0.00 pp (E) of the Nasdaq 100's +1.20%") && !/[+-]0\.00 pp/.test(z.f.text)), fz.map((z) => ({ label: z.label, said: z.said, x: z.f?.shown ? z.f.x : null })));
+    }
+    // (7) R2-N3: the five in order of share, largest first, a tie by symbol, named "A, B, C, D and E"; the lines of one
+    // company each a row of their own
+    {
+      const tie = [["ZZZ", 30], ["MMM", 20], ["BBB", 15], ["AAA", 12], ["QQQ", 10], ["PPP", 10], ["CCC", 3]].map(([symbol, weight]) => ({ symbol: symbol as string, weight: weight as number, pct1d: 1, d: AS, close: 100 }));
+      const ft = fv({ rows: tie, members: { n: 7 } }), names = ft?.shown ? ft.five.map((r) => r.symbol).join(",") : "";
+      const goog = [["MSFT", 30], ["GOOGL", 20], ["GOOG", 19], ["AAPL", 15], ["AMZN", 10], ["META", 6]].map(([symbol, weight]) => ({ symbol: symbol as string, weight: weight as number, pct1d: 1, d: AS, close: 100 }));
+      const fg = fv({ rows: goog, members: { n: 6 } });
+      ck(`R2-N3: the five largest first, a tie at the fifth by symbol (PPP before QQQ at 10%): ${names}, "${ft?.shown ? /: ([^.]*)\./.exec(ft.tip)?.[1] : why(ft)}"; two lines of one company each a row: "${fg?.shown ? /: ([^.]*)\./.exec(fg.tip)?.[1] : why(fg)}"`,
+        names === "ZZZ,MMM,BBB,AAA,PPP" && !!ft && ft.shown && ft.tip.includes(": ZZZ, MMM, BBB, AAA and PPP. ") && !!fg && fg.shown && fg.tip.includes(": MSFT, GOOGL, GOOG, AAPL and AMZN. "), { ft, fg });
+    }
+    // (8) each condition of Ruling 2 failing alone keeps the head as it is today, and says which (`why`)
+    {
+      const drop = (syms: string[], n: number): Partial<In> => ({ rows: base8.filter((r) => !syms.includes(r.symbol)), members: { n } });
+      const setRow = (sym: string, o: Partial<Line>): Partial<In> => ({ rows: base8.map((r) => (r.symbol === sym ? { ...r, ...o } : r)) });
+      const ix = (lastAt: string, d1: number | null = 1.2): Partial<In> => ({ index: { lastAt, pct: { d1 } } });
+      const CASES: Array<[string, Partial<In>, string]> = [
+        ["NASDAQ COMP's page, the same list as a STAND-IN (page ixic)", { page: "ixic" }, "page"], ["TAIEX's page", { page: "taiex" }, "page"], ["the list's id, not a page's (NDX)", { page: "NDX" }, "page"],
+        ["a phone (either layout)", { phone: true }, "phone"],
+        ["INTRADAY (s.live set)", { live: { asOf: "2026-12-10T15:00:00Z", n: 8 } }, "live"],
+        ["no ^NDX row in the table", { index: null }, "index"], ["^NDX with no 1D", ix(`${AS}T00:00:00Z`, null), "index"], ["no asOf", { asOf: null }, "index"],
+        ["^NDX a print of the same New York day, 15:30 (W10-B1)", ix(`${AS}T20:30:00Z`), "booked"], ["^NDX a print at 16:00 New York", ix(`${AS}T21:00:00.000Z`), "booked"], ["^NDX stamped with a date alone", ix(AS), "booked"],
+        ["^NDX booked a day before the members' closes", ix("2026-12-09T00:00:00Z"), "day"], ["^NDX booked a day after", ix("2026-12-11T00:00:00Z"), "day"],
+        ["^NDX +0.09%", ix(`${AS}T00:00:00Z`, 0.09), "small"], ["^NDX -0.09%", ix(`${AS}T00:00:00Z`, -0.09), "small"], ["^NDX +0.0949%, shown +0.09%", ix(`${AS}T00:00:00Z`, 0.0949), "small"], ["^NDX -0.0949%", ix(`${AS}T00:00:00Z`, -0.0949), "small"], ["^NDX 0", ix(`${AS}T00:00:00Z`, 0), "small"],
+        ["a member's share 0 (not one of the five)", setRow("HHH", { weight: 0 }), "weights"], ["a member with no share", setRow("FFF", { weight: null }), "weights"], ["four rows", { rows: base8.slice(0, 4), members: { n: 4 } }, "weights"],
+        ["the shares the rows lack (10) not less than the fifth's (10)", drop(["FFF", "GGG"], 6), "share"], ["the rows lacking 13 of the shares", drop(["FFF", "GGG", "HHH"], 5), "share"],
+        ["a list of 9 for 8 rows", { members: { n: 9 } }, "priced"], ["no members (a server of before IDX-1a-1)", { members: null }, "priced"], ["more rows than the list (7)", { members: { n: 7 } }, "priced"], ["a row with no close", setRow("HHH", { close: null }), "priced"],
+        ["one of the five with no 1D", setRow("EEE", { pct1d: null }), "five"], ["one of the five at an earlier close", setRow("CCC", { d: "2026-12-09" }), "five"],
+      ];
+      const got = CASES.map(([label, o, want]) => ({ label, want, got: why(fv(o)) }));
+      ck(`each condition of Ruling 2 failing alone keeps today's head (${got.filter((x) => x.got === x.want).length} of ${got.length} for the reason it fails): ${got.map((x) => `${x.label}: ${x.got}`).join("; ")}`,
+        got.every((x) => x.got === x.want), got.filter((x) => x.got !== x.want));
+      const SHOWN: Array<[string, Partial<In>, string]> = [
+        ["^NDX booked, written with milliseconds", ix(`${AS}T00:00:00.000Z`), "+1.20%"], ["^NDX +0.10%", ix(`${AS}T00:00:00Z`, 0.1), "+0.10%"], ["^NDX -0.10%", ix(`${AS}T00:00:00Z`, -0.1), "-0.10%"],
+        ["^NDX +0.0951%, shown +0.10%", ix(`${AS}T00:00:00Z`, 0.0951), "+0.10%"], ["^NDX -0.0951%", ix(`${AS}T00:00:00Z`, -0.0951), "-0.10%"], ["^NDX -12.34%", ix(`${AS}T00:00:00Z`, -12.34), "-12.34%"],
+        ["the rows lacking 6 of the shares, under the fifth's 10", drop(["FFF"], 7), "+1.20%"], ["a member not of the five at an earlier close", setRow("HHH", { d: "2026-12-09" }), "+1.20%"], ["a member not of the five with no 1D", setRow("GGG", { pct1d: null }), "+1.20%"],
+      ];
+      const shown = SHOWN.map(([label, o, z]) => { const f = fv(o); return { label, z, ok: !!f && f.shown && f.text.endsWith(`of the Nasdaq 100's ${z}`), got: f?.shown ? f.text.slice(-24) : why(f) }; });
+      ck(`and the part drawn at each edge of the conditions (${shown.filter((x) => x.ok).length} of ${shown.length}): ${shown.map((x) => `${x.label}: ${x.ok ? `"…${x.z}"` : x.got}`).join("; ")}; the booked stamp read by its first ten characters, never in a time zone (${AS}T00:00:00Z is 19:00 the day before in New York)`,
+        shown.every((x) => x.ok), shown.filter((x) => !x.ok));
+    }
+    // (9) rule S and the page, never the list: the column only on NASDAQ 100's page (by its id), on a computer, where the
+    // rows carry the shares; TAIEX's line on TAIEX's page on a computer; on no other page, on no phone
+    {
+      const ixSrc = readText(new URL("../web/src/lib/indices.ts", import.meta.url), "utf8") as string;
+      const ids = [...ixSrc.matchAll(/\{ id: "(\w+)", label: "([^"]+)", symbol: "[^"]+", stats: "(\w+)"/g)].map((m) => ({ id: m[1], label: m[2], stats: m[3] }));
+      const withW = [{ weight: 8.5 }, { weight: 0.2 }], noW = [{ weight: null }, { weight: null }], zeroW = [{ weight: 0 }, { weight: 0 }], before = [{ pct1d: 1 }];
+      const col = ids.map((p) => ({ ...p, c: drawsContrib ? drawsContrib(p.id, false, withW) : null, t: drawsTaiexPart ? drawsTaiexPart(p.id, false) : null }));
+      const ok = col.every((p) => p.c === (p.id === "ndx") && p.t === (p.id === "taiex"));
+      ck(`by the page, never the list: of the ${ids.length} pages (${col.map((p) => `${p.id} (${p.stats}) ${p.c ? "Contrib." : p.t ? "TAIEX's line" : "neither"}`).join(", ")}), only NASDAQ 100's draws the column, NASDAQ COMP's (the same list, a STAND-IN) not; only TAIEX's says why it has none`,
+        ids.length === 9 && ok && ids.filter((p) => p.stats === "NDX").length === 2, col);
+      const S = drawsContrib && drawsTaiexPart && hasWeights ? {
+        phone: drawsContrib("ndx", true, withW), noW: drawsContrib("ndx", false, noW), zeroW: drawsContrib("ndx", false, zeroW), before: drawsContrib("ndx", false, before), one: drawsContrib("ndx", false, [...noW, { weight: 0.01 }]),
+        tPhone: drawsTaiexPart("taiex", true), has: hasWeights(withW),
+      } : null;
+      ck(`rule S and the computer: NASDAQ 100 on a phone ${S?.phone}; rows with no share (a list read with no total) ${S?.noW}; shares of 0 ${S?.zeroW}; rows that carry no weight field ${S?.before}; one row with a share among none ${S?.one}; TAIEX's line on a phone ${S?.tPhone}`,
+        !!S && !S.phone && !S.noW && !S.zeroW && !S.before && S.one && !S.tPhone && S.has, S);
+      const fp = fiveOf ? { ixic: why(fv({ page: "ixic" })), phone: why(fv({ phone: true })) } : null;
+      ck(`the head part neither on NASDAQ COMP's page (${fp?.ixic}) nor on a phone (${fp?.phone})`, !!fp && fp.ixic === "page" && fp.phone === "phone", fp);
+      const phoneSrc = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string, help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8") as string;
+      const everyone = /export const INDEX_PAGES_FOR_EVERYONE: ReadonlyArray<"ndx" \| "taiex"> = \[\];/.test(ixSrc);
+      ck(`Ruling 5: the phone layout reads nothing of it (EquitiesPhone.tsx names ${(phoneSrc.match(/contrib|Contrib|fiveOf|TAIEX_PART/g) ?? []).length} of its words); Ruling 4: Help says nothing of it (${(help.match(/Contrib|contribution/gi) ?? []).length}); NASDAQ 100 and TAIEX still behind the switch (INDEX_PAGES_FOR_EVERYONE empty: ${everyone})`,
+        !/contrib|Contrib|fiveOf|TAIEX_PART/.test(phoneSrc) && !/Contrib|contribution/i.test(help) && everyone);
+    }
+    // (10) the page draws it as the rule says: Equities.tsx keys the column, the part and TAIEX's line on the page's id;
+    // the head, its tooltip, the caption's suffix and the cells only where `cbOn` (on any other page none of them is in
+    // the page, W-10's "For C"); the column last, after 1D σ (after 1W where 1D σ is not drawn); the part the last of the
+    // whole line, after statsAux, in `.src-opt`; components/Panel.tsx leaves it out first (`no-opt`), before any short
+    // form, and tokens.css hides it there
+    {
+      const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, pn = readText(new URL("../web/src/components/Panel.tsx", import.meta.url), "utf8") as string;
+      const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string;
+      const src = {
+        keyed: eq.includes("const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
+        phone: /const phone = usePhone\(\);\s*\n\s*const cbOn = /.test(eq),
+        head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{CONTRIB_TIP\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
+        caption: eq.includes('<div className="minih">{title}{cbOn && <span className="c-cbcap"> · {CONTRIB_CAPTION}</span>}</div>'),
+        cell: /\{sigOn && <td className=\{`num c-sg \$\{signCls\(r\.z1d, 1\)\}`\} title=\{memberSigmaTip\(r\)\}>\{memberSigmaCell\(r\)\}<\/td>\}\{cbOn && \(\(\) => \{ const c = contribCell\(r, bySymbol\); return <td className=\{`num c-cb \$\{c\.cls\}`\} title=\{c\.tip\}>\{c\.text\}<\/td>; \}\)\(\)\}<\/tr>/.test(eq),
+        part: eq.includes('<span className="src-opt" title={five.tip}> · {five.text}</span>') && eq.includes('<span className="src-opt" title={TAIEX_PART_TIP}> · {TAIEX_PART}</span>') && eq.includes('aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux}') && (eq.match(/moversPart/g) ?? []).length === 3,
+        wrap: eq.includes('<div className={`mvwrap${cbOn ? (sigOn ? " cb cbs" : " cb") : ""}`}>'),
+        fit: pn.includes('opt = long?.querySelector<HTMLElement>(".src-opt") ?? null') && pn.includes('a.classList.remove("short", "compact", "min", "wrap", "brk", "d1", "d2", "d3", "no-opt");') && pn.includes('if (!document.body.classList.contains("term")) { if (opt && !oneLine()) a.classList.add("no-opt"); ownRow(); creditFit(); return cut(); }') && /if \(drawn\(long\) <= room\(\)\) return cut\(\);\s*\n(\s*\/\/[^\n]*\n)*\s*if \(opt\) \{ a\.classList\.add\("no-opt"\); if \(drawn\(long\) <= room\(\)\) return cut\(\); \}\s*\n\s*if \(drop\)/.test(pn),
+        css: css.includes(".phead .aux.src-fit.no-opt .src-opt{display:none}") && css.includes("table.mvT.eqmv .c-cb{display:var(--cb-on,none)} .mvwrap .c-cbcap{display:none}"),
+      };
+      const off = Object.entries(src).filter(([, v]) => !v).map(([k]) => k);
+      ck(`Equities.tsx, Panel.tsx and tokens.css draw it as the rule says (${Object.keys(src).length - off.length} of ${Object.keys(src).length}: keyed on ix.id; the computer's phone test; the head after 1D σ; the caption's suffix; the cell after 1D σ's; the part last in the whole line, in .src-opt; the list's class; the fit's step before the short forms; the stylesheet's rules)`,
+        off.length === 0, off);
+      // (10b) the test the scrolling layout leaves the part out by (Panel.tsx useSourceFit `oneLine`, the re-check of slice
+      // 10, G1b and G1c), its own words run here with a stand-in for the browser's Range (the function needs no package, so
+      // it is read from the file, not imported): the whole line's boxes on one band of the head, a badge's smaller box
+      // centred among them, is one line; a box on a second line is not; boxes of no size are not counted; no box is one
+      // line. A test that always says one line (the part kept where the line wraps, a head a line taller) or never (the part
+      // never drawn in the scrolling layout) fails here; where the browser draws a line, e2e/sigma-moves.cjs (2) and
+      // e2e/standin-words.cjs (1440x900 AUTO) require the part drawn
+      const olSrc = /^\s*const oneLine = (.+);\s*$/m.exec(pn)?.[1] ?? "";
+      type Box = { top: number; bottom: number; width: number; height: number };
+      const box = (top: number, height: number, width = 60): Box => ({ top, bottom: top + height, width, height });
+      const olAt = (rs: Box[]): boolean | null => { try { const doc = { createRange: () => ({ selectNodeContents: () => undefined, getClientRects: () => rs }) }; const f = (new Function("document", "long", `return ${olSrc}`))(doc, {}) as () => unknown; const v = f(); return typeof v === "boolean" ? v : null; } catch { return null; } };
+      const OL: Array<[string, Box[], boolean]> = [
+        ["the line's words and a badge on one band", [box(10, 15.2, 240), box(12.6, 10, 54), box(10, 15.2, 400)], true],
+        ["the part on a second line", [box(10, 15.2, 240), box(12.6, 10, 54), box(25.2, 15.2, 400)], false],
+        ["the line's own words wrapped", [box(10, 15.2, 700), box(25.2, 15.2, 90)], false],
+        ["a box of no size on another band", [box(10, 15.2, 240), { top: 40, bottom: 40, width: 0, height: 0 }], true],
+        ["no box", [], true],
+      ];
+      const olGot = OL.map(([label, rs, want]) => ({ label, want, got: olAt(rs) }));
+      ck(`Panel.tsx's one-line test, run on its own words (${olSrc ? `${olSrc.length} characters` : "not found"}): ${olGot.map((x) => `${x.label} ${x.got}`).join("; ")}`,
+        !!olSrc && olGot.every((x) => x.got === x.want), olGot);
+    }
+    // (11) the widths (I2br-W2's rule, the re-check of slice 9, now for a column whose head is wider than its widest figure,
+    // W-10's "the width rule must count the head"): with 1D σ beside it and without it (a server of before), the column is
+    // drawn only where every figure and the head "CONTRIB." fit in both letter placements, its room from LAST, 1D, 1W and
+    // 1D σ in proportion to their needs, NAME and SECTOR at their shares; only where 1D σ is drawn when the answer has it
+    {
+      const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string;
+      const P = await import("../web/src/lib/prefs.ts") as { SIZES: ReadonlyArray<{ k: string; z: number }>; applyPrefs: (p: { size: string; compact: boolean }, full: boolean) => boolean };
+      const thRules = ["table.secT th{font-size:9px;padding:3px 4px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;", "body.cmp th{padding:3px 6px;font-size:9.5px}", "body.term table.secT th{padding:1px 3px;font-size:8.5px}", ".minih{margin:0 0 5px;color:var(--mut);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;", "body.term .minih{font-size:8.5px;margin:0 0 1px;letter-spacing:.06em}"];
+      const thMissing = thRules.filter((r) => !css.includes(r));
+      ck(`the head's letters as tokens.css draws them (${thRules.length - thMissing.length} of ${thRules.length} rules as read): 9 px with 4 px a side, 9.5 px with 6 in COMPACT's scrolling layout, 8.5 px with 3 in the one-screen layout, upper case, letter-spacing .05em; the caption 9.5 px (8.5 one-screen), .1em (.06)`, thMissing.length === 0, thMissing);
+      const PLEX = 0.6, DJV = 1233 / 2048, TOL = 0.5;
+      type Place = "installed" | "github"; type Col = "px" | "1d" | "1w" | "sg" | "cb"; type Regime = "scroll" | "cmp" | "term";
+      const PL: Place[] = ["installed", "github"], REGIMES: Regime[] = ["scroll", "cmp", "term"];
+      const adv = (em: number, fs: number, z: number, p: Place) => (p === "installed" ? em * fs : Math.round(em * fs * z) / z);
+      const textW = (s: string, fs: number, z: number, p: Place) => [...s].reduce((a, ch) => a + adv(ch === "σ" ? DJV : PLEX, fs, z, p), 0);
+      // a head's letters with their spacing: on GitHub each letter's advance a whole device px, the spacing added before or
+      // after the rounding, whichever is wider
+      const headW = (s: string, fs: number, z: number, p: Place) => [...s].reduce((a) => a + (p === "installed" ? PLEX * fs + 0.05 * fs : Math.max(Math.round(PLEX * fs * z) / z + 0.05 * fs, Math.round((PLEX * fs + 0.05 * fs) * z) / z)), 0);
+      const FS: Record<Regime, number> = { scroll: 11, cmp: 11, term: 10 }, PAD: Record<Regime, number> = { scroll: 4, cmp: 6, term: 3 }, THFS: Record<Regime, number> = { scroll: 9, cmp: 9.5, term: 8.5 };
+      // the widest figures (lib/mock.ts om_mock_wide, read below): as slice 9's, and the contribution's "+10.00"
+      const WIDE: Record<Col, string> = { px: "1,234,567", "1d": "+29.9%", "1w": "+123.4%", sg: "+12.3σ", cb: "+10.00" };
+      const need = (c: Col, r: Regime, z: number, p: Place) => (c === "cb" ? Math.max(textW(WIDE.cb, FS[r], z, p) + PAD[r], headW("CONTRIB.", THFS[r], z, p) + PAD[r]) : textW(WIDE[c], FS[r], z, p) + PAD[r]) - TOL;
+      const listW = (r: Regime, w: number) => { const inner = r === "term" ? 8 * ((w - 10 - 11 * 3) / 12) + 7 * 3 - 2 - 10 : w - 24 - 2 - (r === "cmp" ? 16 : 20); return inner >= 2 * 300 + 14 ? (inner - 14) / 2 : inner; };
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      // the stylesheet's rules: fallbacks, then one container query per layout, form and kind (with 1D σ: .cbs; without)
+      const fb = /\.mvwrap\.cb table\.mvT\.eqmv th\.c-nm\{width:var\(--cb-nm,var\(--sg-nm,40%\)\)\} \.mvwrap\.cb table\.mvT\.eqmv th\.c-px\{width:var\(--cb-px,var\(--sg-px,13%\)\)\} \.mvwrap\.cb table\.mvT\.eqmv th\.c-ch\{width:var\(--cb-1d,var\(--sg-1d,10\.5%\)\)\} \.mvwrap\.cb table\.mvT\.eqmv th\.c-ch\+th\.c-ch\{width:var\(--cb-1w,var\(--sg-1w,10\.5%\)\)\} \.mvwrap\.cb table\.mvT\.eqmv th\.c-sg\{width:var\(--cb-sg,var\(--sg-sg,auto\)\)\} \.mvwrap\.cb table\.mvT\.eqmv th\.c-cb\{width:var\(--cb-cb,auto\)\}/.test(css);
+      const REG: Record<string, Regime> = { "body:not(.cmp)": "scroll", "body.cmp:not(.term)": "cmp", "body.term": "term" };
+      const cq = [...css.matchAll(/@container \(([^)]*)\)\{(body[^ {]*) \.mvwrap\.cb(\.cbs|:not\(\.cbs\)) table\.mvT\.eqmv\{([^}]*)\}(body[^ {]*) \.mvwrap\.cb(\.cbs|:not\(\.cbs\)) \.c-cbcap\{display:inline\}\}/g)].map((m) => {
+        const lo = /^width >= ([\d.]+)px$/.exec(m[1])?.[1] ?? /^([\d.]+)px <= width/.exec(m[1])?.[1] ?? null, hi = /width <= ([\d.]+)px$/.exec(m[1])?.[1] ?? null;
+        const decl = Object.fromEntries(m[4].split(";").filter((d) => d.trim()).map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]));
+        return { regime: REG[m[2]] as Regime | undefined, sg: m[3] === ".cbs", cond: m[1], lo: lo == null ? null : Number(lo), hi: hi == null ? null : Number(hi), decl, same: m[2] === m[5] && m[3] === m[6] };
+      });
+      type Sh = Partial<Record<Col | "nm", number>>;
+      const COLS = (sg: boolean): Col[] => (sg ? ["px", "1d", "1w", "sg", "cb"] : ["px", "1d", "1w", "cb"]);
+      const sharesOf = (d: Record<string, string>): Sh => ({ nm: parseFloat(d["--cb-nm"] ?? "40"), px: parseFloat(d["--cb-px"]), "1d": parseFloat(d["--cb-1d"]), "1w": parseFloat(d["--cb-1w"]), ...(d["--cb-sg"] ? { sg: parseFloat(d["--cb-sg"]) } : {}), cb: parseFloat(d["--cb-cb"]) });
+      const rulesOf = (r: Regime, sg: boolean) => cq.filter((x) => x.regime === r && x.sg === sg);
+      const ruleAt = (r: Regime, sg: boolean, L: number) => rulesOf(r, sg).filter((x) => (x.lo == null || L >= x.lo) && (x.hi == null || L <= x.hi));
+      const wideOf = (r: Regime, sg: boolean) => rulesOf(r, sg).find((x) => x.hi == null) ?? null, narrowOf = (r: Regime, sg: boolean) => rulesOf(r, sg).find((x) => x.hi === 560) ?? null;
+      // with 1D σ, no narrow rule in the scrolling layouts: their narrow lists cannot take both columns (below)
+      const shaped = cq.every((x) => x.same && x.decl["--cb-on"] === "table-cell" && !!x.regime) && REGIMES.every((r) => !!wideOf(r, true) && !!wideOf(r, false) && !!narrowOf(r, false) && (wideOf(r, true)?.lo ?? 0) > 560 && (wideOf(r, false)?.lo ?? 0) > 560) && cq.length === 10 && !narrowOf("scroll", true) && !narrowOf("cmp", true) && !!narrowOf("term", true);
+      const live = { nm: 40, sec: 26 };
+      const sumOf = (sh: Sh, sg: boolean, narrow: boolean) => (sh.nm ?? 0) + (narrow ? 0 : live.sec) + COLS(sg).reduce((a, c) => a + (sh[c] ?? NaN), 0);
+      const forms = REGIMES.flatMap((r) => [true, false].flatMap((sg) => [wideOf(r, sg), narrowOf(r, sg)].filter((x): x is NonNullable<typeof x> => !!x).map((x) => ({ r, sg, narrow: x.hi === 560, x, sh: sharesOf(x.decl) }))));
+      const sums = forms.map((f) => ({ f: `${f.r}${f.sg ? " with 1D σ" : ""}${f.narrow ? " narrow" : ""}`, sum: r2(sumOf(f.sh, f.sg, f.narrow)), nm: f.sh.nm }));
+      ck(`tokens.css draws Contrib. by the list's width (a container query on .mvwrap, no script) with its caption's suffix, the same rule for both: ${cq.map((x) => `${x.regime}${x.sg ? " with 1D σ" : ""} (${x.cond})`).join("; ")}; without a rule the list is as without the column (its fallbacks ${fb}); the shares add to 100 (${sums.map((s) => `${s.f} ${s.sum}`).join(", ")}), NAME 40% beside SECTOR's 26%, 54.06% where SECTOR is left out`,
+        shaped && fb && forms.every((f) => Math.abs(sumOf(f.sh, f.sg, f.narrow) - 100) < 1e-9 && f.sh.nm === (f.narrow ? 54.06 : 40)), { cq: cq.map((x) => [x.regime, x.sg, x.cond, x.decl]), sums });
+      // the same shares in each layout; each in proportion to its column's need at text S on GitHub (within 0.5%)
+      const same = (a: Sh, b: Sh) => (["nm", "px", "1d", "1w", "sg", "cb"] as const).every((k) => a[k] === b[k]);
+      const sameAll = [true, false].every((sg) => [false, true].every((narrow) => { const fs = forms.filter((f) => f.sg === sg && f.narrow === narrow); return fs.every((f) => same(f.sh, fs[0].sh)); }));
+      const bind = forms.filter((f) => f.r === "term").map((f) => { const v = COLS(f.sg).map((c) => (f.sh[c] ?? 0) / 100 / need(c, "scroll", 0.85, "github")); return { f: `${f.sg ? "with" : "without"} 1D σ${f.narrow ? ", narrow" : ""}`, spread: Math.max(...v) / Math.min(...v) }; });
+      ck(`the same shares in each layout (${sameAll}); the room from LAST, 1D, 1W${" "}and 1D σ in proportion to their needs at text S on GitHub, CONTRIB.'s need its head's (${bind.map((b) => `${b.f}: spread ${b.spread.toFixed(4)}`).join("; ")})`,
+        sameAll && bind.length === 4 && bind.every((b) => b.spread <= 1.005), bind);
+      // the thresholds: the least whole CSS px at which every figure and the head fit, over the zooms each layout draws such
+      // a list at (the scrolling layouts: a fixed size or AUTO's 0.9 and 1.8; AUTO between draws lists of 720 px, below
+      // every wide rule with 1D σ and above every one without it, held by the tally below), in both placements
+      const fixedZ = P.SIZES.map((s) => s.z).filter((z) => z > 0), autoT = Array.from({ length: 2101 }, (_, i) => (900 + i) / 1000);
+      const ZS: Record<Regime, number[]> = { scroll: [...fixedZ, 0.9, 1.8], cmp: [...fixedZ, 0.9, 1.8], term: [...fixedZ, ...autoT] };
+      const exact = (sh: Sh, sg: boolean, r: Regime, zs: number[]) => { let t = 0, at = 0, by = ""; for (const z of zs) for (const p of PL) for (const c of COLS(sg)) { const v = need(c, r, z, p) / ((sh[c] ?? 0) / 100); if (v > t) { t = v; at = z; by = `${c} ${p}`; } } return { t, at, by }; };
+      const th = forms.map((f) => ({ f: `${f.r}${f.sg ? " with 1D σ" : ""}${f.narrow ? " narrow" : ""}`, lo: f.x.lo, e: exact(f.sh, f.sg, f.r, ZS[f.r]) }));
+      // with 1D σ the scrolling layouts' narrow lists would need more than 560 px: no narrow rule there (checked above)
+      const nsh = forms.find((f) => f.r === "term" && f.sg && f.narrow)?.sh ?? {}, noNarrow = (["scroll", "cmp"] as const).map((r) => ({ r, t: exact(nsh, true, r, ZS[r]).t }));
+      ck(`each threshold is the least whole CSS px at which the head and every figure fit in both placements: ${th.map((x) => `${x.f} ${x.e.t.toFixed(4)} (zoom ${x.e.at}, ${x.e.by}) → ${x.lo}`).join("; ")}; with 1D σ the scrolling layouts' narrow lists would need ${noNarrow.map((x) => `${x.r} ${r2(x.t)}`).join(", ")} px, over 560: none drawn there`,
+        shaped && th.every((x) => x.lo === Math.ceil(x.e.t)) && noNarrow.every((x) => x.t > 560), th);
+      // the caption with its suffix on one line wherever the column is drawn: the least list that draws it
+      const capW = (r: Regime, z: number, p: Place) => { const fs = r === "term" ? 8.5 : 9.5, ls = r === "term" ? 0.06 * fs : 0.1 * fs; return [..."BOTTOM 15 BY 1D · CONTRIB. IN PP (E)"].reduce((a) => a + Math.max(adv(PLEX, fs, z, p) + ls, p === "github" ? Math.round((PLEX * fs + ls) * z) / z : 0), 0); };
+      const capNeed = Math.max(...REGIMES.flatMap((r) => ZS[r].filter((_, i) => i < 7).flatMap((z) => PL.map((p) => capW(r, z, p))))), least = Math.min(...cq.map((x) => x.lo ?? 1e9));
+      ck(`the caption with its suffix ("Bottom 15 by 1D · Contrib. in pp (E)", upper-cased) takes at most ${r2(capNeed)} CSS px, under the least list that draws the column (${least}): one line`, capNeed < least - 20, { capNeed, least });
+      // every window: the page's own rule (applyPrefs) gives the layout and zoom, the stylesheet's the columns; wherever the
+      // column is drawn the head and every figure fit in both placements, and with 1D σ in the answer 1D σ is drawn too
+      const sgCq = [...css.matchAll(/@container \(([^)]*)\)\{(body[^ {]*) table\.mvT\.eqmv\.sg\{([^}]*)\}\}/g)].map((m) => ({ regime: REG[m[2]], lo: Number(/^width >= ([\d.]+)px$/.exec(m[1])?.[1] ?? /^([\d.]+)px <= width/.exec(m[1])?.[1] ?? 0), hi: Number(/width <= ([\d.]+)px$/.exec(m[1])?.[1] ?? Infinity) }));
+      const sgAt = (r: Regime, L: number) => sgCq.some((x) => x.regime === r && L >= x.lo && L <= x.hi);
+      const g = globalThis as { window?: unknown; document?: unknown }, keepW = g.window, keepD = g.document, hadW = "window" in g, hadD = "document" in g;
+      let zNow = 0;
+      const stand = (w: number, h: number) => { g.window = { innerWidth: w, innerHeight: h, dispatchEvent: () => true }; g.document = { body: { style: { setProperty: (k: string, v: string) => { if (k === "--z") zNow = Number(v); } }, classList: { toggle: () => false, contains: () => false } } }; };
+      const restore = () => { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; };
+      const fitsAt = (r: Regime, sg: boolean, L: number, z: number) => {
+        const m = ruleAt(r, sg, L);
+        if (m.length !== 1) return { drawn: false, ok: m.length === 0, short: m.length ? "two rules" : "" };
+        const sh = sharesOf(m[0].decl), short = COLS(sg).flatMap((c) => PL.filter((p) => ((sh[c] ?? 0) / 100) * L < need(c, r, z, p) - 1e-9).map((p) => `${c} ${p}`));
+        if (sg && !sgAt(r, L)) short.push("1D σ not drawn");
+        return { drawn: true, ok: short.length === 0, short: short.join(", ") };
+      };
+      const HS = [540, 600, 700, 768, 800, 900, 1000, 1080, 1200, 1440, 2160];
+      type T = { drawn: number; not: number; least: number; bad: string[] };
+      const tally: Record<string, T> = {};
+      const see = (r: Regime, sg: boolean, L: number, z: number, at: string) => { const k = `${r}${sg ? " with 1D σ" : ""}`, t = (tally[k] ??= { drawn: 0, not: 0, least: 1e9, bad: [] }), f = fitsAt(r, sg, L, z); if (f.drawn) { t.drawn++; t.least = Math.min(t.least, L); } else t.not++; if (!f.ok && t.bad.length < 5) t.bad.push(`${at}: ${r2(L)} px, ${f.short}`); };
+      let autoScroll = { drawnWithSg: 0, at1350to2700: 0 };
+      try {
+        for (let w = 721; w <= 3840; w += 1) for (const s of P.SIZES) {
+          stand(w, 900); P.applyPrefs({ size: s.k, compact: false }, false); const zs = zNow;
+          for (const sg of [true, false]) { see("scroll", sg, listW("scroll", w / zs), zs, `${w} ${s.k}`); see("cmp", sg, listW("cmp", w / zs), zs, `${w} ${s.k} COMPACT, scrolling`); }
+          if (s.k === "AUTO" && w >= 1350 && w <= 2700) { autoScroll.at1350to2700++; if (fitsAt("scroll", true, listW("scroll", w / zs), zs).drawn) autoScroll.drawnWithSg++; }
+          if (w % 3 === 0) for (const h of HS) { stand(w, h); if (P.applyPrefs({ size: s.k, compact: true }, false)) for (const sg of [true, false]) see("term", sg, listW("term", w / zNow), zNow, `${w}x${h} ${s.k} COMPACT`); }
+        }
+      } finally { restore(); }
+      const keys = Object.keys(tally);
+      ck(`every window from 721 to 3,840 px wide at every text size (the one-screen layout at every third width, heights ${HS[0]} to ${HS.at(-1)}) draws Contrib. only where the head and every figure fit in both placements, and with 1D σ only beside it: ${keys.map((k) => `${k} drawn in ${tally[k].drawn} (lists from ${r2(tally[k].least)} px), not in ${tally[k].not}`).join("; ")}; ${keys.reduce((a, k) => a + tally[k].bad.length, 0)} short`,
+        shaped && keys.length === 6 && keys.every((k) => tally[k].drawn > 0 && tally[k].bad.length === 0), keys.map((k) => [k, tally[k].bad]));
+      // what this costs (for the owner's view of the trade-off, W-10's "only where the list has room"): at AUTO in the
+      // scrolling layout, windows of 1,350 to 2,700 px draw lists of 720 CSS px, under the 784 that 1D σ beside it needs
+      ck(`at AUTO in the scrolling layout the column beside 1D σ is drawn at ${autoScroll.drawnWithSg} of the ${autoScroll.at1350to2700} windows from 1,350 to 2,700 px (lists of 720 CSS px, under ${wideOf("scroll", true)?.lo ?? "?"}): it is drawn there without 1D σ, and at text S or M, or COMPACT, where the list is wider`,
+        autoScroll.drawnWithSg === 0 && autoScroll.at1350to2700 === 1351, autoScroll);
+      // the guard's places: what each expects (with 1D σ, without it) is what the stylesheet draws there
+      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, gFrom = guard.indexOf("[IDX-3c: NASDAQ 100's MOVERS"), ga = guard.indexOf("const PLACES = [", gFrom), gz = guard.indexOf("];", ga);
+      let places: Array<[string, [number, number], { size: string; compact: boolean }, boolean, boolean]> = [];
+      try { places = gFrom > 0 && ga > gFrom && gz > ga ? (new Function(`return ${guard.slice(ga + "const PLACES = ".length, gz + 1)}`))() : []; } catch { places = []; }
+      const seen = places.map(([label, [w, h], p, wantSg, wantNo]) => {
+        let term = false, z = 0;
+        try { stand(w, h); term = P.applyPrefs(p, false); z = zNow; } finally { restore(); }
+        const r: Regime = term ? "term" : p.compact ? "cmp" : "scroll", L = listW(r, w / z), a = fitsAt(r, true, L, z), b = fitsAt(r, false, L, z);
+        const lo = (sg: boolean) => (L > 560 ? wideOf(r, sg)?.lo : narrowOf(r, sg)?.lo) ?? null;
+        return { label, r, z, L: r2(L), wantSg, wantNo, sg: a.drawn, no: b.drawn, ok: a.ok && b.ok, loSg: lo(true), loNo: lo(false), term, compact: p.compact };
+      });
+      const tight = seen.filter((x) => (x.wantSg && x.loSg != null && x.L - x.loSg <= 5) || (x.wantNo && x.loNo != null && x.L - x.loNo <= 10));
+      // and none within 0.5 px of a threshold either way: Chrome lays a zoomed list out in whole steps of the zoomed page
+      // (1/64 px), not as this arithmetic does. At 1384x800 text S (zoom 0.85) the arithmetic's 784.1 came out 783.95 and
+      // 783.97 in Chrome, under the rule's 784, and the column was not drawn where layout-guard expected it (PR #105's
+      // first run, both tries); at 1386x800 the arithmetic gives 785.3 and Chrome 785.13 and 785.15 (measured locally).
+      const edge = seen.filter((x) => [x.loSg, x.loNo].some((lo) => lo != null && Math.abs(x.L - lo) < 0.5));
+      ck(`no place of the Contrib. block is within 0.5 px of a threshold, where Chrome's layout of a zoomed list and this arithmetic may fall either side (${seen.map((x) => `${x.label}: ${x.L} against ${x.loSg ?? "–"} and ${x.loNo ?? "–"}`).join("; ")})`,
+        seen.length >= 9 && edge.length === 0, edge.map((x) => [x.label, x.L, x.loSg, x.loNo]));
+      ck(`each of layout-guard's ${seen.length} places of the Contrib. block expects what the stylesheet draws there: ${seen.map((x) => `${x.label}: ${x.r} at zoom ${x.z}, lists of ${x.L} px, with 1D σ ${x.sg ? "drawn" : "none"} (from ${x.loSg ?? "–"}), without ${x.no ? "drawn" : "none"} (from ${x.loNo ?? "–"})`).join("; ")}; ${tight.length} within a few px above a threshold; each COMPACT place the one-screen layout`,
+        seen.length >= 9 && seen.every((x) => x.wantSg === x.sg && x.wantNo === x.no && x.ok && x.term === x.compact) && seen.some((x) => x.wantSg && !x.term) && seen.some((x) => x.wantSg && x.term) && seen.some((x) => !x.wantSg && x.wantNo) && seen.some((x) => !x.wantSg && !x.wantNo) && tight.length >= 2, seen);
+    }
+    // (12) the local copy's lists (lib/mock.ts), as the browser checks read them: NASDAQ 100's shares add to 100 and the
+    // part is not drawn while ^NDX is a print (the stand-in table's default); each switch the checks use does what they say
+    {
+      const M = await import("../web/src/lib/mock.ts") as { mockAction: (a: string, p?: Record<string, string>) => unknown };
+      const gs = globalThis as { localStorage?: unknown }, hadLs = "localStorage" in gs, keepLs = gs.localStorage, store = new Map<string, string>();
+      type R = Line & { name: string; turnover: number; mcap: number };
+      type St = { asOf: string; live: unknown; rows: R[]; members?: { n: number } | null; movers: { top: R[]; bottom: R[] } };
+      type Tb = { rows: Array<{ symbol: string; lastAt: string; live: boolean; pct: { d1?: number | null } }> };
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      const at = <X,>(flags: Record<string, string>, f: () => X): X => { store.clear(); for (const [k, v] of Object.entries(flags)) store.set(k, v); return f(); };
+      gs.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+      const look = (flags: Record<string, string>, idx = "NDX") => at(flags, () => ({ st: M.mockAction("index_stats", { idx }) as St, tb: M.mockAction("table") as Tb }));
+      const partOf = (x: { st: St; tb: Tb }) => (fiveOf ? fiveOf({ page: "ndx", phone: false, asOf: x.st.asOf, live: x.st.live, rows: x.st.rows, members: x.st.members, index: x.tb.rows.find((r) => r.symbol === "^NDX") ?? null }) : null);
+      let out: Record<string, unknown> = {};
+      try {
+        const d0 = look({}), d1 = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2 }) }), dDay = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2, day: 1 }) }), dSmall = look({ om_mock_ndx_close: JSON.stringify({ pct: 0.09 }) });
+        const dLive = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2 }), om_mock_live: "1" }), dNoMem = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2 }), om_mock_members: "0" });
+        const wNone = look({ om_mock_weight: "none" }), wDash = look({ om_mock_weight: "dash", om_mock_ndx_close: JSON.stringify({ pct: 1.2 }) }), c1 = look({ om_mock_classes: "1" }), cDash = look({ om_mock_classes: "dash" }), wide = look({ om_mock_wide: "1" }), wideP = look({ om_mock_wide: "1", om_mock_ndx_close: JSON.stringify({ pct: -12.34 }) });
+        const by = (st: St) => new Map<string, Line>(st.rows.map((r) => [r.symbol, r]));
+        const sumW = d0.st.rows.reduce((a, r) => a + (r.weight ?? 0), 0), ndx0 = d0.tb.rows.find((r) => r.symbol === "^NDX"), ndx1 = d1.tb.rows.find((r) => r.symbol === "^NDX");
+        const mc1 = mergeClasses(c1.st.rows), m1 = mc1.find((r) => (r.classes ?? []).length > 1) ?? null, mcD = mergeClasses(cDash.st.rows), mD = mcD.find((r) => (r.classes ?? []).length > 1) ?? null;
+        const cm1 = m1 ? cell(m1, by(c1.st)) : null, cmD = mD ? cell(mD, by(cDash.st)) : null;
+        const wideCells = [...wide.st.movers.top, ...wide.st.movers.bottom].map((r) => cell(r, by(wide.st))?.text ?? "");
+        const dashMover = wDash.st.movers.top[1], dashCell = dashMover ? cell(dashMover, by(wDash.st)) : null;
+        out = {
+          sumW: r2(sumW), n: d0.st.rows.length, every: d0.st.rows.every((r) => (r.weight ?? 0) > 0), print: ndx0?.lastAt ?? null, p0: why(partOf(d0)), p1: why(partOf(d1)), p1z: ndx1 ? [ndx1.lastAt, ndx1.live, ndx1.pct.d1] : null, p1text: (partOf(d1) as { text?: string } | null)?.text ?? null,
+          day: why(partOf(dDay)), small: why(partOf(dSmall)), live: why(partOf(dLive)), noMem: why(partOf(dNoMem)),
+          none: [hasWeights ? hasWeights(wNone.st.rows) : null, wNone.st.rows.every((r) => r.weight === null), drawsContrib ? drawsContrib("ndx", false, wNone.st.rows) : null],
+          dash: [dashCell?.text, dashCell?.tip === WORDS.CONTRIB_DASH_TIP, why(partOf(wDash))],
+          merged: [m1?.symbol, (m1?.classes ?? []).length, c1.st.movers.top[0]?.symbol === m1?.symbol, cm1?.text, /^\S+ [\d.]+% × 1D [+-][\d.]+% \+ \S+ [\d.]+% × 1D [+-][\d.]+%, each % a share of the market caps in Nasdaq's list$/.test(cm1?.tip ?? "")],
+          mergedDash: [cmD?.text, /^\S+ and \S+: one of these lines has no market cap/.test(cmD?.tip ?? "")],
+          wide: [wideCells.length, wideCells.filter((t) => t === "+10.00").length, wideCells.filter((t) => t === "-10.00").length, wideCells.every((t) => /^[+-]\d+\.\d\d$/.test(t) && t.length <= 6), (partOf(wideP) as { text?: string } | null)?.text ?? why(partOf(wideP))],
+        };
+        // the switches change NASDAQ 100's list and the ^NDX row only: the S&P 500's, KOSPI 200's and TWSE's lists, and every
+        // other table row, are the same with them
+        const FL = { om_mock_weight: "dash", om_mock_classes: "1", om_mock_ndx_close: JSON.stringify({ pct: 1.2 }) };
+        const keyOf = (x: unknown) => JSON.stringify(x, (k, v) => (k === "quoteAt" || k === "mfAt" || k === "lastAt" || k === "asOf" ? undefined : v));
+        out.others = ["SP500", "KOSPI200", "TWSE"].map((idx) => keyOf((look({}, idx)).st) === keyOf((look(FL, idx)).st));
+        const t0 = look({}).tb.rows.filter((r) => r.symbol !== "^NDX"), t1 = look(FL).tb.rows.filter((r) => r.symbol !== "^NDX");
+        out.table = keyOf(t0) === keyOf(t1);
+      } finally { if (hadLs) gs.localStorage = keepLs; else delete gs.localStorage; }
+      const o = out as Record<string, never>;
+      ck(`the local copy's NASDAQ 100 list: ${o.n} rows whose shares add to ${o.sumW}, every one above 0 (${o.every}); with the stand-in table's ^NDX a print ("${o.print}") the head part is not drawn (${o.p0}); with om_mock_ndx_close {pct: 1.2} its row is booked (${JSON.stringify(o.p1z)}) and the part drawn (${o.p1}: "${o.p1text}"); a day before (${o.day}), +0.09% (${o.small}), INTRADAY (${o.live}), no members (${o.noMem}) not`,
+        o.n === 100 && Math.abs(o.sumW - 100) < 1e-6 && o.every === true && !/T00:00:00(\.000)?Z$/.test(o.print ?? "") && o.p0 === "booked" && o.p1 === "shown" && /of the Nasdaq 100's \+1\.20%$/.test(o.p1text ?? "") && o.day === "day" && o.small === "small" && o.live === "live" && o.noMem === "priced", out);
+      ck(`its switches: om_mock_weight "none" leaves every row without a share (rule S: no column, ${JSON.stringify(o.none)}); "dash" the second best mover's cell a dash with its tooltip, and the part not drawn (${JSON.stringify(o.dash)}); om_mock_classes "1" a merged best mover whose cell adds both lines (${JSON.stringify(o.merged)}), "dash" its dash (${JSON.stringify(o.mergedDash)}); om_mock_wide the movers' contributions ±10.00 down, and with ^NDX booked at -12.34% the part drawn, as e2e/layout-guard.cjs reads it (${JSON.stringify(o.wide)}); the other lists and the other table rows the same with them (${JSON.stringify(o.others)}, ${o.table})`,
+        JSON.stringify(o.none) === "[false,true,false]" && JSON.stringify(o.dash) === '["–",true,"weights"]' && (o.merged as unknown[])[1] === 2 && (o.merged as unknown[])[2] === true && /^\+/.test(String((o.merged as unknown[])[3])) && (o.merged as unknown[])[4] === true
+          && (o.mergedDash as unknown[])[0] === "–" && (o.mergedDash as unknown[])[1] === true && JSON.stringify((o.wide as unknown[]).slice(0, 4)) === "[30,1,1,true]" && /^5 largest by cap share in Nasdaq's list together [+-]\d+\.\d\d pp \(E\) of the Nasdaq 100's -12\.34%$/.test(String((o.wide as unknown[])[4])) && JSON.stringify(o.others) === "[true,true,true]" && o.table === true, out);
+    }
+    // (13) C2 (W-10 Ruling 3): TAIEX's line and its tooltip pass e2e/standin-words.cjs's rules as that file has them: nothing
+    // in FORBID, "members" nowhere but in the designer's two phrases (listWordsBad), none of the STAND-IN sentence's words
+    // that compIn counts, nothing of TWSE's list that the switch hides (TWSE_LIST: the part and its tooltip; the whole line names the list, as
+    // today's does, and is drawn only where the switch is on); and the head's tooltip, the whole line
+    {
+      const sw = readText(new URL("../web/e2e/standin-words.cjs", import.meta.url), "utf8") as string;
+      const lineOf = (name: string) => new RegExp(`^const ${name} = .*;$`, "m").exec(sw)?.[0] ?? "";
+      let rules: { FORBID: RegExp; listWordsBad: (ws: string[]) => string[]; TWSE_LIST: RegExp } | null = null;
+      try { rules = (new Function(`${lineOf("FORBID")}\n${lineOf("MEMBERS_OK")}\n${lineOf("listWordsBad")}\n${lineOf("TWSE_LIST")}\nreturn { FORBID, listWordsBad, TWSE_LIST };`))(); } catch { rules = null; }
+      const comp = /if \((\/[^\n]*?\/i)\.test\(n\.nodeValue\.trim\(\)\)\) said\.push/.exec(sw)?.[1] ?? "";
+      let compRe: RegExp | null = null; try { compRe = comp ? (new Function(`return ${comp}`))() as RegExp : null; } catch { compRe = null; }
+      const whole = `TWSE listed companies · closes of 10 Dec 2026 STAND-IN · ${WORDS.TAIEX_PART}`, words = [WORDS.TAIEX_PART, WORDS.TAIEX_PART_TIP, whole];
+      const res = rules && compRe ? { forbid: words.filter((t) => rules!.FORBID.test(t)), members: rules.listWordsBad(words), comp: words.filter((t) => compRe!.test(t)), list: words.slice(0, 2).filter((t) => rules!.TWSE_LIST.test(t)), index: words.filter((t) => /the index\b/i.test(t)) } : null;
+      ck(`C2: TAIEX's part "${WORDS.TAIEX_PART}", its tooltip and the head's whole line ("${whole}") pass standin-words.cjs's rules as read from it (FORBID, listWordsBad, compIn's pattern ${comp || "not found"}, TWSE_LIST): ${res ? Object.entries(res).map(([k, v]) => `${k} ${v.length}`).join(", ") : "rules not read"}; no "the index"`,
+        !!res && Object.values(res).every((v) => v.length === 0) && (CB.TAIEX_PART as string | undefined) === WORDS.TAIEX_PART && (CB.TAIEX_PART_TIP as string | undefined) === WORDS.TAIEX_PART_TIP, res);
+      // the plant the rules must catch: "member" in the line, and a licence word
+      const plant = rules ? [rules.listWordsBad(["contribution not shown: each member's weight is not read"]).length, rules.FORBID.test("contribution under licence")] : null;
+      ck(`C2: the rules read are the ones that fail a line with "member's" in it (${plant?.[0]}) or a licence word (${plant?.[1]})`, !!plant && plant[0] === 1 && plant[1] === true, plant);
+      // and the browser check looks for these words, the designer's, on TAIEX's page
+      let e2e: { part: string; tip: string } | null = null;
+      try { e2e = (new Function(`${lineOf("TAIEX_PART")}\n${lineOf("TAIEX_PART_TIP")}\nreturn { part: TAIEX_PART, tip: TAIEX_PART_TIP };`))(); } catch { e2e = null; }
+      ck(`C2: e2e/standin-words.cjs looks on TAIEX's page for the designer's words, " · ${WORDS.TAIEX_PART}" and its tooltip (${e2e ? "read" : "not read"})`, !!e2e && e2e.part === ` · ${WORDS.TAIEX_PART}` && e2e.tip === WORDS.TAIEX_PART_TIP, e2e);
     }
   }
 
