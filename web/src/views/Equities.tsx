@@ -27,6 +27,7 @@ import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip, type Lim } from "../lib/limit";
 import { usePhone } from "../lib/phone";
 import { drawsMemberSigma, memberSigmaCell, memberSigmaTip } from "../lib/membersigma";
+import { CONTRIB, CONTRIB_CAPTION, CONTRIB_TIP, contribCell, drawsContrib, drawsTaiexPart, fiveOf, TAIEX_PART, TAIEX_PART_TIP, type ContribRow } from "../lib/contrib";
 import { Sig } from "../components/Sig";
 
 export { INDICES, type IndexId } from "../lib/indices";
@@ -199,12 +200,16 @@ function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) =>
  *  member's 1D in σ, its window on the cell's tooltip) and the list has room for its widest figures (tokens.css,
  *  `table.mvT.eqmv.sg`, by the list's width: under it the column's cells are not drawn and the list is as without it).
  *  The sector goes first when the list is narrow (`.mvwrap`); 1D σ takes its room from LAST, 1D and 1W, never from
- *  NAME or SECTOR. */
-function Movers({ rows, title, s, limOn, sigOn }: { rows: StatRow[]; title: string; s: IndexStats; limOn: boolean; sigOn: boolean }) {
+ *  NAME or SECTOR. On NASDAQ 100's page (`cbOn`; IDX-3c, the designer's W-10 Ruling 1) a last column, Contrib.: each
+ *  member's 1D times its share of the caps in Nasdaq's list, in pp, an estimate (lib/contrib.ts), its mark and unit in the
+ *  list's caption; drawn, caption suffix and all, only where the list has room for it with its head (tokens.css,
+ *  `.mvwrap.cb`), its room from LAST, 1D, 1W and 1D σ, never from NAME or SECTOR. On any other page neither the head,
+ *  its tooltip, the caption's suffix nor a cell is in the page. */
+function Movers({ rows, title, s, limOn, sigOn, cbOn, bySymbol }: { rows: Array<StatRow & { classes?: string[] }>; title: string; s: IndexStats; limOn: boolean; sigOn: boolean; cbOn: boolean; bySymbol: ReadonlyMap<string, ContribRow> }) {
   const live = s.live ? `today's quotes of ${fmtStamp(s.live.asOf)}` : null;
   return (
-    <div className="mvwrap">
-      <div className="minih">{title}</div>
+    <div className={`mvwrap${cbOn ? (sigOn ? " cb cbs" : " cb") : ""}`}>
+      <div className="minih">{title}{cbOn && <span className="c-cbcap"> · {CONTRIB_CAPTION}</span>}</div>
       <table className={`secT mvT eqmv${sigOn ? " sg" : ""}`}>
         <thead><tr>
           <th className="l c-nm">Name</th><th className="l c-sec">Sector</th>
@@ -212,10 +217,11 @@ function Movers({ rows, title, s, limOn, sigOn }: { rows: StatRow[]; title: stri
           <th className="c-ch" title={live ? `INTRADAY: today's move so far, from ${live}` : `Change from the previous close to the close of ${fmtDate(s.asOf)}`}>1D</th>
           <th className="c-ch" title={`Change over one week, to the close of ${fmtDate(s.asOf)}`}>1W</th>
           {sigOn && <th className="c-sg" title={sigma1dMemberTip(s.idx)}><Sig>{SIGMA_1D_MEMBER}</Sig></th>}
+          {cbOn && <th className="c-cb" title={CONTRIB_TIP}>{CONTRIB}</th>}
         </tr></thead>
         {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1), laid over the cell so that no row or column
             changes, and only where the whole name stands beside it (components/LimitChip.tsx RowLimit, "line") */}
-        <tbody>{rows.map((r) => { const lim = limOn ? r.lim ?? null : null; return <tr key={r.symbol}><td className={`l nm c-nm${lim ? " lim1" : ""}`} title={`${r.name} (${r.symbol})`}><Name r={r} />{lim && <RowLimit lim={lim} form="line" name={r.name} onName={{ enter: (e) => showCard(r.symbol, e), leave: hideCard, click: () => openAsset(r.symbol) }} />}</td><td className="l mut nm c-sec" title={r.sector ?? ""}>{r.sector ?? ""}</td><td className="num c-px">{fmtNum(r.close, stockDecimals(r.close))}</td><td className={`num c-ch ${signCls(r.pct1d, 1)}`}>{fmtPct(r.pct1d, 1)}</td><td className={`num c-ch ${signCls(r.pct1w, 1)}`}>{fmtPct(r.pct1w, 1)}</td>{sigOn && <td className={`num c-sg ${signCls(r.z1d, 1)}`} title={memberSigmaTip(r)}>{memberSigmaCell(r)}</td>}</tr>; })}</tbody>
+        <tbody>{rows.map((r) => { const lim = limOn ? r.lim ?? null : null; return <tr key={r.symbol}><td className={`l nm c-nm${lim ? " lim1" : ""}`} title={`${r.name} (${r.symbol})`}><Name r={r} />{lim && <RowLimit lim={lim} form="line" name={r.name} onName={{ enter: (e) => showCard(r.symbol, e), leave: hideCard, click: () => openAsset(r.symbol) }} />}</td><td className="l mut nm c-sec" title={r.sector ?? ""}>{r.sector ?? ""}</td><td className="num c-px">{fmtNum(r.close, stockDecimals(r.close))}</td><td className={`num c-ch ${signCls(r.pct1d, 1)}`}>{fmtPct(r.pct1d, 1)}</td><td className={`num c-ch ${signCls(r.pct1w, 1)}`}>{fmtPct(r.pct1w, 1)}</td>{sigOn && <td className={`num c-sg ${signCls(r.z1d, 1)}`} title={memberSigmaTip(r)}>{memberSigmaCell(r)}</td>}{cbOn && (() => { const c = contribCell(r, bySymbol); return <td className={`num c-cb ${c.cls}`} title={c.tip}>{c.text}</td>; })()}</tr>; })}</tbody>
       </table>
     </div>
   );
@@ -437,6 +443,17 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const drawerRows = s && drawer ? merged.filter((r) => (r.sector ?? "Other") === drawer) : [];
   const limOn = useRowLimits();
   const sigOn = useMemberSigma(s?.rows ?? []);
+  // NASDAQ 100's contribution (IDX-3c, the designer's W-10): keyed on the page (`ix.id`), never on its list (NASDAQ COMP
+  // reads the same list as a STAND-IN), on a computer only, where the rows carry the shares (rule S; lib/contrib.ts). The
+  // column's cells read each line by symbol (a row MOVERS merges adds its lines); MOVERS' head adds the five largest
+  // against the Nasdaq 100's own 1D (`main`, the market table's row panel 01 draws) only where every condition of W-10's
+  // Ruling 2 holds, and TAIEX's says why it has none (Ruling 3); each the last part of the whole line, the first thing the
+  // head leaves out (`.src-opt`, components/Panel.tsx useSourceFit), never in a short form
+  const phone = usePhone();
+  const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);
+  const bySymbol = useMemo(() => new Map<string, ContribRow>((s?.rows ?? []).map((r) => [r.symbol, r])), [s]);
+  const five = s ? fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main }) : null;
+  const moversPart = five?.shown ? <span className="src-opt" title={five.tip}> · {five.text}</span> : s && drawsTaiexPart(ix.id, phone) ? <span className="src-opt" title={TAIEX_PART_TIP}> · {TAIEX_PART}</span> : null;
   // The panels in the designer's order (plan review §4.3, 19 Nov 2026): the index and its drivers; the two sector
   // tables side by side; movers; breadth with its three-year chart; short interest at natural height; the heat
   // map; the screener. The one-screen layout places them by `k` (tokens.css), never by number.
@@ -453,7 +470,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       </Panel>
       <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
-      <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} /></div> : noStats}</Panel>
+      <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
         {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title={breadthTip(s.idx)}>{breadthCaption(s.breadth?.n ?? s.rows.length, s.idx)}</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}
       </Panel>
