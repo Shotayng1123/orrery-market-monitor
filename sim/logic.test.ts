@@ -7275,6 +7275,10 @@ globalThis.fetch = async (input, init) => {
   // message marked (LC-σ)
   const lack = ((W.missing || {})[table] || []).find((c) => (url.searchParams.get("select") || "").split(",").includes(c));
   if (lack) return reply({ code: "42703", message: "column " + table + "." + lack + " does not exist ZqCOLXs", details: null, hint: null }, 400);
+  // a read of some columns the database refuses with another code (W.refuse: the table, the columns, the code), its
+  // message and details marked (LC-σ's other errors, the re-check of slice 10)
+  const refuse = (W.refuse || {})[table];
+  if (refuse && refuse.cols.some((c) => (url.searchParams.get("select") || "").split(",").includes(c))) return reply({ code: refuse.code, message: "permission denied for table " + table + " ZqREFUSEXs", details: "ZqREFUSE2Xs", hint: null }, 403);
   if (method === "HEAD") { const n = W.counts[table] || 0; return new Response(null, { status: 200, headers: { "content-range": (n ? "0-" + (n - 1) : "*") + "/" + n } }); }
   let rows = (W.tables[table] || []).slice();
   for (const [k, v] of url.searchParams) {
@@ -7460,6 +7464,25 @@ globalThis.fetch = async (input, init) => {
       runSg.status === 0 && SG_LINES.every((l) => outSg.includes(l)) && outSg.filter((l) => / σ: /.test(l)).length === 2 && leaksSg.length === 0 && runSg.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { out: outSg.slice(0, 12), err: runSg.err.slice(0, 300), leaks: leaksSg.slice(0, 4), seen: runSg.seen });
     ck(`LC-σ: on a database without the σ columns (42703) it says "σ columns not in the database" (${outNo.includes("  σ columns not in the database")}), no σ count, and every other line of the part as with the columns (${rest(outNo) === rest(outSg)}); exit ${runNoSg.status}`,
       runNoSg.status === 0 && outNo.includes("  σ columns not in the database") && !outNo.some((l) => / σ: /.test(l)) && rest(outNo) === rest(outSg) && rest(outSg).includes("  NDX: 5 names, closes of 2026-11-27") && leaksSg.length === 0, { out: outNo.slice(0, 12), err: runNoSg.err.slice(0, 300) });
+    // the re-check of slice 10: (P34) a σ read the database refuses with another code (42501, its message and details
+    // marked) says that code in fixed words and no message, every other line of the part as with the columns; (P32) a
+    // list whose id is not of the ids' form (a capital, then 1 to 9 capitals or digits) is "(a list)" on its σ line, never
+    // its id; and with no rows at all the part says "no rows" and no σ count (supabase/README.md)
+    const sgLines = (o: string[]) => o.filter((l) => / σ: |σ columns/.test(l) && !LEAK.test(l)).map((l) => l.trim().slice(0, 140));
+    const runRef = runLive({ ...world, tables: { ...world.tables, constituent_stats: CS }, refuse: { constituent_stats: { cols: SG_COLS, code: "42501" } } } as typeof world, "equities");
+    const outRef = runRef.out.split("\n"), leaksRef = `${runRef.out}\n${runRef.err}`.split(/\r?\n/).filter((l) => LEAK.test(l) || /permission denied/.test(l));
+    const REFUSED = "  σ: could not be read (code 42501; message not printed: this log is public)";
+    ck(`LC-σ: a σ read refused with another code (42501, its message and details marked) says "${(outRef.find((l) => /^ {2}σ: /.test(l) && !LEAK.test(l)) ?? "nothing").trim().slice(0, 90)}": the code in fixed words, no message (${leaksRef.length} lines with the mark), no σ count, and every other line of the part as with the columns (${rest(outRef) === rest(outSg)}); exit ${runRef.status}, ${runRef.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length} reads of constituent_stats`,
+      runRef.status === 0 && outRef.includes(REFUSED) && outRef.filter((l) => / σ: |σ columns/.test(l)).length === 1 && leaksRef.length === 0 && rest(outRef) === rest(outSg) && runRef.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { sg: sgLines(outRef), leaks: leaksRef.length, err: runRef.err.length });
+    const runId = runLive({ ...world, tables: { ...world.tables, constituent_stats: [...CS, cs("lowercase-list", "GGG", 63, 1.4, "2026-11-27", 62, 1.3, "2026-11-26")] } } as typeof world, "equities");
+    const outId = runId.out.split("\n");
+    const ID_LINE = "  (a list) σ: 1 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending 2026-11-27; 1 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending 2026-11-26";
+    ck(`LC-σ: a list whose id is not of the ids' form (a stand-in's "lowercase-list") is "(a list)" on its σ line (${outId.includes(ID_LINE)}), never its id (${outId.filter((l) => /lowercase-list σ/.test(l)).length} lines); NDX's and SP500's as before (${SG_LINES.filter((l) => outId.includes(l)).length} of ${SG_LINES.length}); exit ${runId.status}`,
+      runId.status === 0 && outId.includes(ID_LINE) && !outId.some((l) => /lowercase-list σ/.test(l)) && SG_LINES.every((l) => outId.includes(l)) && outId.filter((l) => / σ: /.test(l)).length === 3, { sg: sgLines(outId), err: runId.err.length });
+    const runNone = runLive({ ...world, tables: { ...world.tables, constituent_stats: [] } } as typeof world, "equities");
+    const outNone = runNone.out.split("\n"), hNone = outNone.findIndex((l) => l.startsWith("== EQUITIES")), partNone = outNone.slice(hNone + 1).filter((l) => l.trim() !== "");
+    ck(`LC-σ: with no rows at all the part says "no rows" and no σ count after it (its lines: ${partNone.map((l) => `"${l.trim()}"`).join(", ") || "none"}); exit ${runNone.status}`,
+      runNone.status === 0 && hNone >= 0 && partNone.length === 1 && partNone[0] === "  no rows" && runNone.seen.filter((l) => /^GET \/rest\/v1\/constituent_stats$/.test(l)).length === 2, { part: partNone.slice(0, 4), err: runNone.err.length });
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
@@ -10241,6 +10264,13 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       // each add up before rounding
       const tiny = base8.map((r, i) => (i < 5 ? { ...r, pct1d: 0.0133 } : r)), ft = fv({ rows: tiny });
       ck(`rounded only at the end: five contributions of ${(30 * 0.0133) / 100}…${(10 * 0.0133) / 100} pp add to "${ft?.shown ? ft.text.match(/together (\S+) pp/)?.[1] : why(ft)}" (${ft?.shown ? ft.x.toFixed(6) : "?"}), not the sum of the rounded cells`, !!ft && ft.shown && ft.text.includes("together +0.01 pp (E)") && Math.abs(ft.x - (87 * 0.0133) / 100) < 1e-12, ft);
+      // the sign rule on the part's figure (W-10 Ruling 2: "0.00 has no sign", as the cells, fmt.ts fmtSigned; the re-check
+      // of slice 10, P14): five contributions that add to exactly 0, to -0.004 and to +0.004 write "together 0.00 pp (E)",
+      // never "+0.00" or "-0.00"
+      const ZERO: Array<[string, number[], number]> = [["exactly 0", [1, -1.5, 0, 0, 0], 0], ["-0.004", [0.1, -0.17, 0, 0, 0], -0.004], ["+0.004", [-0.1, 0.17, 0, 0, 0], 0.004]];
+      const fz = ZERO.map(([label, ps, x]) => { const f = fv({ rows: base8.map((r, i) => (i < 5 ? { ...r, pct1d: ps[i] } : r)) }); return { label, x, f, said: f?.shown ? f.text.match(/together (\S+) pp/)?.[1] ?? "?" : why(f) }; });
+      ck(`the part's figure that rounds to zero has no sign, as a cell's (fmtSigned): ${fz.map((z) => `${z.label} (x = ${z.f?.shown ? z.f.x : "?"}) → "${z.said}"`).join("; ")}`,
+        fz.every((z) => !!z.f && z.f.shown && Math.abs(z.f.x - z.x) < 1e-12 && z.f.text.includes(" together 0.00 pp (E) of the Nasdaq 100's +1.20%") && !/[+-]0\.00 pp/.test(z.f.text)), fz.map((z) => ({ label: z.label, said: z.said, x: z.f?.shown ? z.f.x : null })));
     }
     // (7) R2-N3: the five in order of share, largest first, a tie by symbol, named "A, B, C, D and E"; the lines of one
     // company each a row of their own
@@ -10327,6 +10357,27 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const off = Object.entries(src).filter(([, v]) => !v).map(([k]) => k);
       ck(`Equities.tsx, Panel.tsx and tokens.css draw it as the rule says (${Object.keys(src).length - off.length} of ${Object.keys(src).length}: keyed on ix.id; the computer's phone test; the head after 1D σ; the caption's suffix; the cell after 1D σ's; the part last in the whole line, in .src-opt; the list's class; the fit's step before the short forms; the stylesheet's rules)`,
         off.length === 0, off);
+      // (10b) the test the scrolling layout leaves the part out by (Panel.tsx useSourceFit `oneLine`, the re-check of slice
+      // 10, G1b and G1c), its own words run here with a stand-in for the browser's Range (the function needs no package, so
+      // it is read from the file, not imported): the whole line's boxes on one band of the head, a badge's smaller box
+      // centred among them, is one line; a box on a second line is not; boxes of no size are not counted; no box is one
+      // line. A test that always says one line (the part kept where the line wraps, a head a line taller) or never (the part
+      // never drawn in the scrolling layout) fails here; where the browser draws a line, e2e/sigma-moves.cjs (2) and
+      // e2e/standin-words.cjs (1440x900 AUTO) require the part drawn
+      const olSrc = /^\s*const oneLine = (.+);\s*$/m.exec(pn)?.[1] ?? "";
+      type Box = { top: number; bottom: number; width: number; height: number };
+      const box = (top: number, height: number, width = 60): Box => ({ top, bottom: top + height, width, height });
+      const olAt = (rs: Box[]): boolean | null => { try { const doc = { createRange: () => ({ selectNodeContents: () => undefined, getClientRects: () => rs }) }; const f = (new Function("document", "long", `return ${olSrc}`))(doc, {}) as () => unknown; const v = f(); return typeof v === "boolean" ? v : null; } catch { return null; } };
+      const OL: Array<[string, Box[], boolean]> = [
+        ["the line's words and a badge on one band", [box(10, 15.2, 240), box(12.6, 10, 54), box(10, 15.2, 400)], true],
+        ["the part on a second line", [box(10, 15.2, 240), box(12.6, 10, 54), box(25.2, 15.2, 400)], false],
+        ["the line's own words wrapped", [box(10, 15.2, 700), box(25.2, 15.2, 90)], false],
+        ["a box of no size on another band", [box(10, 15.2, 240), { top: 40, bottom: 40, width: 0, height: 0 }], true],
+        ["no box", [], true],
+      ];
+      const olGot = OL.map(([label, rs, want]) => ({ label, want, got: olAt(rs) }));
+      ck(`Panel.tsx's one-line test, run on its own words (${olSrc ? `${olSrc.length} characters` : "not found"}): ${olGot.map((x) => `${x.label} ${x.got}`).join("; ")}`,
+        !!olSrc && olGot.every((x) => x.got === x.want), olGot);
     }
     // (11) the widths (I2br-W2's rule, the re-check of slice 9, now for a column whose head is wider than its widest figure,
     // W-10's "the width rule must count the head"): with 1D σ beside it and without it (a server of before), the column is

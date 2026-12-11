@@ -81,8 +81,18 @@ function taiexIn() {
   if (o) { const was = o.style.display; o.style.setProperty("display", "none", "important"); h0 = H(); o.style.display = was; }
   return { n: opts.length, all: document.querySelectorAll(".src-opt").length, text: o?.textContent ?? null, tip: o?.title ?? null, shown, oneLine, noOpt: !!aux?.classList.contains("no-opt"), auxTip: aux?.title ?? "", h1, h0 };
 }
-// (with letters 0.5 px wider, put on after the page has fitted its heads, the line's fit is not judged: `fit` = false)
-function taiexBad(t, fit = true) {
+// (with letters 0.5 px wider, put on after the page has fitted its heads, the line's fit is not judged: `fit` = false.
+// `must`: a place where the part must be DRAWN on the head's one line, not left out (the re-check of slice 10, G1b:
+// everywhere else either is accepted). That place is 1440x900 at AUTO in the scrolling layout, closed, in the page's
+// faces, worked out from tokens.css and the letters' widths (IBM Plex Mono 0.6 em a letter; on GitHub's placement each
+// letter a whole device px; slice 9's I2br-W2 model): AUTO's zoom there is 1440/1500 = 0.96, so the page is 1500 CSS px
+// wide and MOVERS' head's content box 1500 - 24 (#wrap) - 2 (the panel's border) - 20 (.phead's padding) = 1454; "05",
+// "MOVERS", CSV and the head's three gaps of 10 px leave the line 1324.80 CSS px as installed and 1322.67 on GitHub. The
+// whole line with the part, "TWSE listed companies · closes of 10 Dec 2026", the STAND-IN badge (8.5 px, .04em, its
+// padding, border and margin) and "· contribution not shown: TWSE's total market value is not read" at 10.5 px with the
+// line's two 6-px gaps, takes 750.92 as installed and 746.47 on GitHub: 573.88 and 576.20 px to spare.)
+const TAIEX_MUST = (c) => c.w === 1440 && c.h === 900 && c.size === "AUTO" && !c.compact && !c.live && !c.wide;
+function taiexBad(t, fit = true, must = false) {
   if (!t) return ["no MOVERS"];
   const bad = [];
   if (t.n !== 1 || t.all !== 1) bad.push(`${t.n} part(s) in MOVERS, ${t.all} in the page`);
@@ -92,6 +102,7 @@ function taiexBad(t, fit = true) {
   if (fit && t.shown && (!t.oneLine || t.noOpt)) bad.push("drawn, the whole line on two lines");
   if (fit && !t.shown && !t.noOpt) bad.push("not drawn, and not left out by the head");
   if (fit && Math.abs(t.h1 - t.h0) > 0.5) bad.push(`MOVERS' head ${t.h1} px, ${t.h0} px without it`);
+  if (must && (!t.shown || t.noOpt || !t.oneLine)) bad.push(`not drawn on the head's one line where the whole line with it has about 574 px to spare (drawn ${t.shown}, left out ${t.noOpt}, one line ${t.oneLine})`);
   return bad;
 }
 
@@ -237,12 +248,12 @@ const bodyText = (p) => p.evaluate(() => document.body.innerText);
       try {
         await p.goto(MOCK + "#equities/ixic", { waitUntil: "networkidle" }); await ready(p, false);
         const rows = await visit(p, false, c.wide, compIn), tx = await p.evaluate(taiexIn);
-        const bad = [...rows.flatMap(([id, s]) => compBad(id, s).map((x) => `${id}: ${x}`)), ...taiexBad(tx, c.wide !== "spaced").map((x) => `taiex's MOVERS: ${x}`)];
+        const bad = [...rows.flatMap(([id, s]) => compBad(id, s).map((x) => `${id}: ${x}`)), ...taiexBad(tx, c.wide !== "spaced", TAIEX_MUST(c)).map((x) => `taiex's MOVERS: ${x}`)];
         return { rows, bad, errs, tx, strip: [...new Set(rows.map(([, s]) => s.strip))] };
       } finally { await ctx.close(); }
     });
     all.forEach((c, i) => { const r = out[i], where = `${c.w}x${c.h} ${c.size} ${c.compact ? "COMPACT" : "FULL"}${c.live ? ", INTRADAY" : ""}${c.wide === "dejavu" ? ", DejaVu Sans" : c.wide === "spaced" ? ", letters 0.5 px wider" : ""}`;
-      ck(`${where}: the strip ${r.strip?.join("/") ?? "?"} px with nothing of STAND-IN; by page (STAND-IN in words, or –; live's badges drawn in the panels' heads, the sentence their tooltip) ${compLine(r.rows)}; TAIEX's MOVERS ends in its contribution line, ${r.tx ? (r.tx.shown ? "drawn on the head's one line" : "left out by the head") : "?"} (head ${r.tx?.h1} px, ${r.tx?.h0} without it)`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === PAGES.length, { bad: r.bad, errs: r.errs }); });
+      ck(`${where}: the strip ${r.strip?.join("/") ?? "?"} px with nothing of STAND-IN; by page (STAND-IN in words, or –; live's badges drawn in the panels' heads, the sentence their tooltip) ${compLine(r.rows)}; TAIEX's MOVERS ends in its contribution line, ${r.tx ? (r.tx.shown ? "drawn on the head's one line" : "left out by the head") : "?"}${TAIEX_MUST(c) ? " (here it must be drawn)" : ""} (head ${r.tx?.h1} px, ${r.tx?.h0} without it)`, r.bad.length === 0 && r.errs.length === 0 && r.rows.length === PAGES.length, { bad: r.bad, errs: r.errs }); });
     // a page that is no stand-in draws no words and no badge; TAIEX's without `members` the same badge and no count
     const { ctx, p, errs } = await ctxFor(b, { viewport: { width: 1440, height: 900 } }, { prefs: { size: "AUTO", compact: false, v: 2 } });
     await p.goto(MOCK + "#equities/spx", { waitUntil: "networkidle" }); await ready(p, false);

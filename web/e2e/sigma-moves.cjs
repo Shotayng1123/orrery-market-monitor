@@ -426,6 +426,9 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       const h1 = R(head).height; let h0 = h1; if (opt) { const was = opt.style.display; opt.style.setProperty("display", "none", "important"); h0 = R(head).height; opt.style.display = was; }
       return { lists, cb: mv.querySelectorAll(".c-cb").length, cbShown: [...mv.querySelectorAll(".c-cb")].filter(vis).length, cbcap: mv.querySelectorAll(".c-cbcap").length, cbcapShown: [...mv.querySelectorAll(".c-cbcap")].filter(vis).length,
         opt: opt ? { text: opt.textContent, tip: opt.title, shown: opt.getClientRects().length > 0 } : null, noOpt: !!aux?.classList.contains("no-opt"), auxTip: aux?.title ?? "", headH: Math.round(h1 * 10) / 10, headH0: Math.round(h0 * 10) / 10,
+        // the whole line's boxes on one band of the head (as Panel.tsx's oneLine reads them), and the line's and the head's widths
+        optLine: (() => { const long = aux?.querySelector(":scope > .src-long"); if (!long) return null; const rg = document.createRange(); rg.selectNodeContents(long); const rs = [...rg.getClientRects()].filter((q) => q.width > 0 && q.height > 0); return !rs.length || Math.max(...rs.map((q) => q.top)) < Math.min(...rs.map((q) => q.bottom)) - 0.5; })(),
+        auxW: aux ? Math.round(R(aux).width * 10) / 10 : null, headW: Math.round(R(head).width * 10) / 10,
         page: document.querySelector('.panel[data-k="eq-index"] .phead .t')?.textContent ?? "", ox: document.documentElement.scrollWidth - innerWidth };
     });
     const at = (v, k) => v.lists.flatMap((l) => l.rows).filter((x) => x.sym === k)[0];
@@ -440,11 +443,21 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       ck(`1920x1080 text M, the Nasdaq 100's row a print ("${w.ndx?.lastAt}"): no head part in the page (${v.opt ? `"${v.opt.text}"` : "none"}); nothing runs off the page sideways; no page errors`, !v.opt && !/5 largest/.test(v.auxTip) && v.ox <= 0 && errs.length === 0, { opt: v.opt, ox: v.ox, errs });
       await ctx.close(); }
 
-    // (2) the part where all of Ruling 2 holds: ^NDX at its booked close of the members' day, 1D +1.20%
+    // (2) the part where all of Ruling 2 holds: ^NDX at its booked close of the members' day, 1D +1.20%. Here it must be
+    // DRAWN, on the head's one line (the re-check of slice 10, G1b: elsewhere every check also accepts it left out). Worked
+    // out from tokens.css and the letters' widths (IBM Plex Mono 0.6 em a letter; on GitHub's placement each letter a whole
+    // px; slice 9's I2br-W2 model): in the scrolling layout at text M (zoom 1) the head's content box is 1920 - 24 (#wrap)
+    // - 2 (the panel's border) - 20 (.phead's padding) = 1874 CSS px, and "05" (10 px, 12), "MOVERS" (11 px bold, .14em:
+    // 48.84 as installed, 51.24 on GitHub), CSV (9 px, .08em, its padding, border and margin: 38.36 and 38.00) and the
+    // head's three gaps of 10 px leave the line 1744.80 CSS px as installed and 1742.76 on GitHub. The whole line with the
+    // part, "NDX constituents · closes of 10 Dec 2026" and the part at its longest ("· 5 largest by cap share in Nasdaq's
+    // list together -10.00 pp (E) of the Nasdaq 100's +1.20%") at 10.5 px with the line's 6-px gap between them, takes
+    // 831.30 as installed and 792.00 on GitHub: 913.50 and 950.76 px to spare
     { const { ctx, p, errs } = await open({ om_mock_ndx_close: close12 }, { width: 1920, height: 1080 }, M_); const w = await want(p), v = await view(p);
       ck(`1920x1080 text M, ^NDX booked (${JSON.stringify(w.ndx)}) on the members' day (${w.asOf}): the head's part "${v.opt?.text}", the five's contributions added together as worked out here ("${w.part}"); its tooltip "${v.opt?.tip}"`,
         !!v.opt && PART.test(v.opt.text) && v.opt.text === w.part && / \+1\.20%$/.test(v.opt.text) && v.opt.tip === w.partTip, { opt: v.opt, want: [w.part, w.partTip] });
-      ck(`1920x1080 text M: the part ${v.opt?.shown ? "drawn, the whole line on one line" : "left out (the whole line with it would take two)"}; the head ${v.headH} px, ${v.headH0} px without the part; the head's tooltip ends in it`, !!v.opt && (v.opt.shown ? !v.noOpt : v.noOpt) && Math.abs(v.headH - v.headH0) <= 0.5 && v.auxTip.endsWith(`· ${w.part?.slice(3)}`) && errs.length === 0, { opt: v.opt, noOpt: v.noOpt, h: [v.headH, v.headH0], auxTip: v.auxTip, errs });
+      ck(`1920x1080 text M: the part ${v.opt?.shown && !v.noOpt ? "drawn" : "NOT drawn"}${v.optLine ? ", the whole line on one line" : ", the whole line on more than one line"} (the line ${v.auxW} px wide in a head of ${v.headW}; about 913 px to spare as worked out); the head ${v.headH} px, ${v.headH0} px without the part; the head's tooltip ends in it`,
+        !!v.opt && v.opt.shown && !v.noOpt && v.optLine === true && Math.abs(v.headH - v.headH0) <= 0.5 && v.auxTip.endsWith(`· ${w.part?.slice(3)}`) && errs.length === 0, { opt: v.opt, noOpt: v.noOpt, optLine: v.optLine, w: [v.auxW, v.headW], h: [v.headH, v.headH0], auxTip: v.auxTip, errs });
       await ctx.close(); }
 
     // (3) each condition that fails: no part, and the column as it is

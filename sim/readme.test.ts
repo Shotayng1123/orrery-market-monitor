@@ -1167,6 +1167,12 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
   const M3 = "Since IDX-3c (11 Dec 2026) its EQUITIES part also says, for each list, how many rows carry a usable σ to their close (`n63` ≥ 60 and `sd63` > 0, as `usableSd` reads them) and to the close before (`n63x`, `sd63x`), each with the newest day those windows end (`to63`, `to63x`), in a read of its own: on a database from before IDX-2σa it says \"σ columns not in the database\" and every other line as before.";
   ck(`supabase/README.md: the live check's EQUITIES part counts each list's usable σ to its close and to the close before, with the newest days, and says "σ columns not in the database" where they are not (the code: ${/select\("idx,n63,sd63,to63,n63x,sd63x,to63x"\)/.test(live)}, ${/usableSd\(r\.sd63, r\.n63\)/.test(live) && /usableSd\(r\.sd63x, r\.n63x\)/.test(live)}, ${live.includes('"  σ columns not in the database"')})`,
     supa.includes(M3) && /select\("idx,n63,sd63,to63,n63x,sd63x,to63x"\)/.test(live) && /usableSd\(r\.sd63, r\.n63\)/.test(live) && /usableSd\(r\.sd63x, r\.n63x\)/.test(live) && live.includes('"  σ columns not in the database"') && /SIGMA_MIN = 60\b/.test(src("supabase/functions/_shared/sigma.ts")), { M3: supa.includes(M3) });
+  // (the re-check of slice 10) a σ line is printed per list of the σ read's own rows, and "no rows" where the part's first
+  // read has none: with no rows at all, no σ count (sim/logic.test.ts runs it so)
+  const M4 = "Only a list with rows gets a σ line: where the table has no rows at all, the part says \"no rows\" and no σ count.";
+  const sgPart = live.slice(live.indexOf("// LC-σ (IDX-3c"), live.indexOf('await part("alerts"'));
+  const perList = /for \(const r of sg\) \{ const a = lists\.get\(r\.idx\) \?\? \[\]; a\.push\(r\); lists\.set\(r\.idx, a\); \}/.test(sgPart) && /for \(const \[idx, rs\] of \[\.\.\.lists\]\.sort\(\)\) \{/.test(sgPart) && live.includes('if (!by.size) console.log("  no rows");');
+  ck(`supabase/README.md: "${M4}" (${supa.includes(M4)}): the live check prints a σ line for each list of the σ read's rows and "no rows" where the first read has none (${perList})`, supa.includes(M4) && perList, { M4: supa.includes(M4), perList });
   // Taipei's dates, the TWD count, the sectors run: README.md's words held to istats.ts and daily/index.ts
   ck(`README: "A close of a \`.TW\` stock is dated by Taipei's day, and so is its money flow", and each flow detail counts the priced quotes in TWD: istats.ts dates .TW by Asia/Taipei (${/\.TW\$\/\.test\(symbol\) \? localDate\("Asia\/Taipei"/.test(istats)}) and writes the clause for TWSE alone (${/if \(idx !== "TWSE"\) return "";/.test(istats)}); the shared sectors run leaves TWSE's rows out (${/else q = q\.neq\("idx", "TWSE"\);/.test(daily)})`,
     flat.includes("A close of a `.TW` stock is dated by Taipei's day, and so is its money flow.") && flat.includes('each detail with how many of the priced quotes are in TWD ("1090 of 1090 in TWD")') && /\.TW\$\/\.test\(symbol\) \? localDate\("Asia\/Taipei"/.test(istats) && /if \(idx !== "TWSE"\) return "";/.test(istats) && /else q = q\.neq\("idx", "TWSE"\);/.test(daily)
@@ -1585,8 +1591,11 @@ console.log("\n[S10] IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3 slice 10, the
   const S = "body:not\\(\\.cmp\\)", C = "body\\.cmp:not\\(\\.term\\)", T = "body\\.term", WITH = "\\.cbs", WO = ":not\\(\\.cbs\\)";
   const cssTh = [lo(S, WITH, false), lo(C, WITH, false), lo(T, WITH, false), lo(T, WITH, true), lo(S, WO, false), lo(S, WO, true), lo(C, WO, false), lo(C, WO, true), lo(T, WO, false), lo(T, WO, true)];
   const noNarrow = !new RegExp(`<= 560px\\)\\{${S} \\.mvwrap\\.cb${WITH} `).test(css) && !new RegExp(`<= 560px\\)\\{${C} \\.mvwrap\\.cb${WITH} `).test(css);
-  ck(`the data sources' row's widths for Contrib. (${thr ? thr.slice(1).join(", ") : "none"}) are tokens.css's (${cssTh.join(", ")}); with 1D σ no narrow rule in the scrolling layouts (${noNarrow}); "at AUTO in the scrolling layout, whose lists are 720 CSS px …, it is drawn only where 1D σ is not": ${cssTh[0]} > 720 ≥ ${cssTh[4]}`,
-    !!thr && thr.slice(1).map(Number).every((x, i) => x === cssTh[i]) && noNarrow && cssTh[0] > 720 && cssTh[4] <= 720 && readme.includes("so at AUTO in the scrolling layout, whose lists are 720 CSS px on windows of 1,350 to 2,700 px, it is drawn only where 1D σ is not"), { thr: thr?.slice(1), cssTh });
+  // "only where the answer carries no 1D σ": the list's class `.cbs`, under which the wider thresholds hold, is set by
+  // whether the answer carries 1D σ (Equities.tsx `sigOn`, lib/membersigma.ts hasMemberSigma), not by whether 1D σ is drawn
+  const eqx = src("web/src/views/Equities.tsx"), cbsBySig = eqx.includes('<div className={`mvwrap${cbOn ? (sigOn ? " cb cbs" : " cb") : ""}`}>') && eqx.includes("const sigOn = useMemberSigma(s?.rows ?? []);") && /export const useMemberSigma = \(rows: StatRow\[\]\): boolean => drawsMemberSigma\(usePhone\(\), rows\);/.test(eqx);
+  ck(`the data sources' row's widths for Contrib. (${thr ? thr.slice(1).join(", ") : "none"}) are tokens.css's (${cssTh.join(", ")}); with 1D σ no narrow rule in the scrolling layouts (${noNarrow}); "at AUTO in the scrolling layout, whose lists are 720 CSS px …, it is drawn only where the answer carries no 1D σ": ${cssTh[0]} > 720 ≥ ${cssTh[4]}, the wider rule the list's when the answer carries 1D σ (${cbsBySig})`,
+    !!thr && thr.slice(1).map(Number).every((x, i) => x === cssTh[i]) && noNarrow && cssTh[0] > 720 && cssTh[4] <= 720 && cbsBySig && readme.includes("so at AUTO in the scrolling layout, whose lists are 720 CSS px on windows of 1,350 to 2,700 px, it is drawn only where the answer carries no 1D σ"), { thr: thr?.slice(1), cssTh, cbsBySig });
   // the words the row quotes are the page's: the caption, a cell and its tooltip (Ruling 1's example), the head's part
   // (Ruling 2's example, worked out by the page's rule on a list whose five largest add to it), TAIEX's line
   type Cell = { text: string; tip: string };
@@ -1601,6 +1610,18 @@ console.log("\n[S10] IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3 slice 10, the
     dash: readme.includes("a dash where Nasdaq's list gives no market cap the Monitor can read for the member") && String(CB.CONTRIB_DASH_TIP) === "Nasdaq's list gives no market cap the Monitor can read for it",
   };
   ck(`the words the data sources' row quotes are the page's (lib/contrib.ts): ${Object.entries(q).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(q).every(Boolean), { q, cell, five });
+  // the row's own facts, held to the page's rule (the re-check of slice 10, G2 and G3): the least move of the Nasdaq 100
+  // the part waits for is contrib.ts's FIVE_MIN as MARKETS writes a 1D (two decimals), the line the page draws it at; and
+  // the five are the rows with the largest shares, never the largest moves (a list whose largest moves are its smallest
+  // shares)
+  type Fv = { shown: boolean; five?: Array<{ symbol: string }> };
+  const fiveAt = (rs: object[], d1: number): Fv | null => (typeof CB.fiveOf === "function" ? (CB.fiveOf as (f: object) => Fv)({ page: "ndx", phone: false, asOf: AS, live: null, rows: rs, members: { n: rs.length }, index: { lastAt: `${AS}T00:00:00Z`, pct: { d1 } } }) : null);
+  const fmin = typeof CB.FIVE_MIN === "number" ? `${(CB.FIVE_MIN as number).toFixed(2)}%` : "", below = typeof CB.FIVE_MIN === "number" ? (CB.FIVE_MIN as number) - 0.0051 : NaN;
+  const at = { min: fiveAt(rows, Number(CB.FIVE_MIN))?.shown === true, under: fiveAt(rows, below)?.shown === false, minNeg: fiveAt(rows, -Number(CB.FIVE_MIN))?.shown === true };
+  const moved = [["AAA", 30, 0.1], ["BBB", 20, -0.2], ["CCC", 15, 0.3], ["DDD", 12, 0.2], ["EEE", 10, 0.1], ["FFF", 6, -4], ["GGG", 4, 5], ["HHH", 3, 3]].map(([symbol, weight, pct1d]) => ({ symbol, weight, pct1d, d: AS, close: 100 }));
+  const took = (fiveAt(moved, 1.2)?.five ?? []).map((r) => r.symbol).join(","), byMove = [...moved].sort((a, b) => Math.abs(b.pct1d as number) - Math.abs(a.pct1d as number)).slice(0, 5).map((r) => r.symbol).join(",");
+  ck(`the data sources' row's facts are the page's rule: "its 1D as shown is ${fmin || "?"} or more either way" (FIVE_MIN ${String(CB.FIVE_MIN)}: drawn at ±${fmin}, not at ${below.toFixed(4)}%, ${JSON.stringify(at)}); "the five rows with the largest shares" (the page takes ${took || "none"}, the largest shares, not the largest moves ${byMove})`,
+    !!fmin && readme.includes(`its 1D as shown is ${fmin} or more either way`) && at.min && at.under && at.minNeg && readme.includes("the five rows with the largest shares, their contributions added") && took === "AAA,BBB,CCC,DDD,EEE" && byMove !== took, { fmin, at, took, byMove });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
