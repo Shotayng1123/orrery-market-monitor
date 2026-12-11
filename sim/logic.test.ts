@@ -9873,6 +9873,16 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       ck(`a dash's tooltip at one change "${one}", at none "${none}"; the header's tooltip names the member's daily closes ("${head.slice(0, 120)}…")`,
         one === "No σ: 1 daily change stored, 60 needed" && none === "No σ: 0 daily changes stored, 60 needed" && /the member's daily closes/.test(head) && !/Monitor's daily closes/.test(head), { one, none, head });
     }
+    // PR #104's CI (test-3, standin-words-2): TAIEX's page never calls TWSE's listed companies "members" (D-R6; labels.ts
+    // rowsOf), tooltips included, so the header's tooltip names the company's changes and closes there, the member's on
+    // every other list, as `mcapShareTip` and `breadthTip` do
+    {
+      const tipFor = (eqWords as Record<string, unknown>).sigma1dMemberTip as ((idx?: string) => string) | undefined;
+      const tw = tipFor ? tipFor("TWSE") : "", nk = tipFor ? tipFor("NK225") : "", dflt = tipFor ? tipFor() : "";
+      const head = String((eqWords as Record<string, unknown>).SIGMA_1D_MEMBER_TIP ?? "");
+      ck(`the header's tooltip by list: TAIEX's (TWSE's listed companies) says "company's" and never "member" ("${tw.slice(0, 90)}…"); every other list's is the member's, as before`,
+        !!tipFor && !/\bmembers?\b/i.test(tw) && /the company's 63 daily changes/.test(tw) && /the company's daily closes/.test(tw) && nk === head && dflt === head && /the member's 63 daily changes/.test(nk) && tw.replace(/company's/g, "member's") === head, { tw, nk, dflt, head });
+    }
     // I2b-W1: e2e/layout-guard.cjs measures the column with the widest figures against the same page without it, so the
     // local copy's widest figures (`om_mock_wide` = "1") are on the thirty movers with and without the σ fields
     // (`om_mock_sigma` = "0"): the same symbols, prices, 1D and 1W, z1d only with them. Read through lib/mock.ts as the page
