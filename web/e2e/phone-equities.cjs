@@ -198,7 +198,7 @@ const sec = (p, startsWith) => p.locator(".mp-sec", { has: p.locator(`h2 > span:
         const sec = [...document.querySelectorAll(".mp-sec")].find((e) => e.querySelector("h2 > span:first-child")?.textContent.startsWith("Sector performance"));
         const row = sec ? [...sec.querySelectorAll(".mp-row")].find((e) => e.querySelector(".n")?.textContent === best?.sector) : null;
         const mv = [...document.querySelectorAll(".mp-sec")].find((e) => e.querySelector("h2 > span:first-child")?.textContent.startsWith("Movers"));
-        return { n: rows.length, pair: twin && best ? [best.symbol, twin.symbol] : null, sector: best?.sector ?? null, lab, want: w ? F.fmtPct(s / w, 1) : null, drawn: row ? row.children[2]?.textContent.trim() : null,
+        return { n: rows.length, pair: twin && best ? [best.symbol, twin.symbol] : null, sector: best?.sector ?? null, lab, want: w ? F.fmtPct(s / w, 1) : null, drawn: row ? row.querySelector(".mp-chg .fig")?.textContent.trim() ?? null : null,
           leaves: document.querySelectorAll(".tmap .tleaf").length, mvTwin: mv ? [...mv.querySelectorAll(".mp-row")].filter((e) => twin && e.innerText.includes(twin.symbol)).length : -1,
           cb: document.querySelectorAll(".c-cb, .c-cbcap, .mvwrap.cb, .src-opt").length, words: (document.body.innerHTML.match(/Contrib|5 largest by cap share/g) ?? []).length };
       });

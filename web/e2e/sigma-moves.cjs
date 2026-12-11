@@ -431,9 +431,10 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
         part: num(z) ? ` · 5 largest by cap share in Nasdaq's list together ${F.fmtSigned(x, 2)} pp (E) of the Nasdaq 100's ${F.fmtPct(z, 2)}` : null,
         partTip: `${D === 0 ? "The 5 largest by share of the market caps in Nasdaq's list: " : "The 5 largest companies by share of the market caps in Nasdaq's list, each company once: "}${names.slice(0, -1).join(", ")} and ${names.at(-1)}. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of ${T.fmtDate(st.asOf)}, the day of these members' closes.` };
     });
-    // SECTOR PERFORMANCE as drawn: its whole line's tooltip, its heads' tooltips and each row's Wt %
-    const sectors = (p) => p.evaluate(() => { const sp = document.querySelector('.panel[data-k="eq-sectors"]'), ths = [...sp.querySelectorAll("table.secT thead th")].map((th) => [th.innerText.trim(), th.title]), wi = ths.findIndex(([t]) => t === "Wt %");
-      return { tip: [...sp.querySelectorAll(".phead [title]")].map((e) => e.title).find((t) => t.startsWith("GICS")) ?? null, ths, wt: Object.fromEntries([...sp.querySelectorAll("table.secT tbody tr")].map((tr) => [tr.children[0].innerText.trim(), wi >= 0 ? tr.children[wi].innerText.trim() : null])) }; });
+    // SECTOR PERFORMANCE as drawn: its whole line's tooltip, its heads' tooltips and each row's Wt % (the heads' text as
+    // written, not as drawn: tokens.css draws them in capitals)
+    const sectors = (p) => p.evaluate(() => { const sp = document.querySelector('.panel[data-k="eq-sectors"]'), ths = [...sp.querySelectorAll("table.secT thead th")].map((th) => [th.textContent.trim(), th.title]), wi = ths.findIndex(([t]) => t === "Wt %");
+      return { tip: [...sp.querySelectorAll(".phead [title]")].map((e) => e.title).find((t) => t.startsWith("GICS")) ?? null, ths, wt: Object.fromEntries([...sp.querySelectorAll("table.secT tbody tr")].map((tr) => [tr.children[0].textContent.trim(), wi >= 0 ? tr.children[wi].textContent.trim() : null])) }; });
     // the page: MOVERS' lists, their captions, heads, the Contrib. cells (drawn or not), the head's part and its line
     const view = (p) => p.evaluate(() => {
       const mv = document.querySelector('.panel[data-k="eq-movers"]'), R = (e) => e.getBoundingClientRect(), vis = (e) => R(e).width > 0 && R(e).height > 0;
