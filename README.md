@@ -1355,8 +1355,12 @@ of a `.TW` stock is dated by Taipei's day, and so is its money flow. TWSE's list
 are not on NEWS, WATCHLIST, search or the stock page yet; a watched Taiwan stock is alerted as before, under the name it
 had. Its two jobs count in DATA HEALTH as every list job does; a refused read is a note in the constituents job's detail
 and its run stays ok. The live check's part `marks` leaves the list out; its part `equities` prints the list's counts and
-times as for any list. `sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds
-these sentences and the table below to the code.
+times as for any list. Since LC-IDX2 (11 Dec 2026) that part also prints, from its own first read, each list's rows with
+no sector (FLOW BY SECTOR's "Other") and their share of the list's turnover, and for NDX the caps as stored (Yahoo's
+`mcap`, US$ bn) and the shares of the caps in Nasdaq's list as stored (`weight`, which Contrib. uses) of GOOG, GOOGL,
+MSFT, AAPL and NVDA, each with its sum over the list's rows and the share of it GOOG and GOOGL take together.
+`sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds these sentences and the
+table below to the code.
 
 The requests TWSE's list adds, worked out from the code (the batch sizes in `_shared/yahoo.ts`: 20 names a spark
 request, 100 a quote request; the schedules in `20261208000001_idx_twse.sql`), for 1,092 names:

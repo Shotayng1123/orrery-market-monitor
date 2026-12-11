@@ -863,6 +863,13 @@ Browsers already signed in stay signed in (tokens are signed with `MONITOR_TOKEN
   day those windows end (`to63`, `to63x`), in a read of its own: on a database from before IDX-2σa it says "σ columns
   not in the database" and every other line as before. Only a list with rows gets a σ line: where the table has no rows
   at all, the part says "no rows" and no σ count.
+  Since LC-IDX2 (11 Dec 2026) it also says, from the part's first read (four more columns, no request of its own), how
+  many of each list's rows have no sector, which FLOW BY SECTOR groups as "Other", and their share of the list's
+  turnover, the figure FLOW sums; and for NDX, for five symbols fixed in the code (GOOG, GOOGL, MSFT, AAPL, NVDA), the
+  caps as stored (`mcap`, Yahoo's, in US$ bn) and the shares of the caps in Nasdaq's list as stored (`weight`, each
+  line's cap over the caps of the list, which Contrib. and "5 largest by cap share" use: Nasdaq's caps themselves are
+  not stored), a dash where a row has none, each sum over the list's rows that carry one, and the share GOOG and GOOGL
+  take of it together.
   Market data and counts only: no email address, no watchlist.
   Each of its requests to the database waits at most 20 s (since DB-R1, 11 Dec 2026): after a part whose read failed
   with the statement timeout (57014) or got no answer in that time, every later part that reads the database says "not
