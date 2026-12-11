@@ -11,7 +11,9 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0 };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0 };
+// DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
+const DB_UNREAD = "the Monitor's database could not be read just now";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action");
@@ -19,12 +21,15 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if (net.mode === "slow") await new Promise((res) => setTimeout(res, 4000));
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
+  if (net.mode === "dberr" && a === "table") { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
   if (a === "login") return ok({ token }); if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") return ok(table()); return r.fallback(); }); };
 // the first row's text, long enough to hold its level after the longest state line ("Last print 09:44 · session 08:00–10:30
 // SGT, scheduled" in Tokyo's morning: at 60 characters the level was cut off, and the checks failed in those hours only)
 const first = (p) => p.evaluate(() => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"); return r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160) : null; });
 const level = async (p) => { const t = await first(p); const m = t && t.match(/57,0\d\d/); return m ? Number(m[0].replace(",", "")) : null; };
 const bars = (p) => p.evaluate(() => ({ net: document.querySelector("#netbar")?.textContent ?? null, cls: document.querySelector("#netbar")?.className ?? null, upd: !!document.querySelector("#updbar") }));
+// the kept copy of the market table (its key ends "|table|{}"): when it was received and its first row's level
+const keptTable = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep"); r.onerror = () => res(null); r.onsuccess = () => { try { const st = r.result.transaction("api").objectStore("api"), ks = st.getAllKeys(); ks.onsuccess = () => { const k = ks.result.map(String).find((x) => /\|table\|\{\}$/.test(x)); if (!k) return res(null); const g = st.get(k); g.onsuccess = () => res(g.result ? { at: g.result.at, last: g.result.data?.rows?.[0]?.last ?? null } : null); g.onerror = () => res(null); }; ks.onerror = () => res(null); } catch { res(null); } }; }));
 const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep"); r.onsuccess = () => { try { const q = r.result.transaction("api").objectStore("api").getAllKeys(); q.onsuccess = () => res(q.result.map(String)); q.onerror = () => res(null); } catch { res([]); } }; r.onerror = () => res(null); }));
 (async () => { const b = await chromium.launch();
   console.log("\n[a phone: first visit with a connection]");
@@ -65,6 +70,19 @@ const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = index
   await p.waitForTimeout(1500); const l4 = await level(p), b4 = await bars(p);
   ck("then it shows the last data and says the connection is slow", l4 === l3 && !!b4.net && /^Slow connection\. Data from /.test(b4.net) && b4.cls === "slow", { l3, l4, b4 });
   await p.waitForTimeout(3200); const l5 = await level(p), b5 = await bars(p); ck("the fresh answer replaces it when it arrives, and the bar goes", l5 != null && l5 > l4 && b5.net === null, { l4, l5, b5 }); net.mode = "ok";
+
+  // DB-R1: a server whose database cannot be read answers 500 with fixed words (supabase/functions/api/index.ts), where
+  // before it answered some routes with an empty list, which the page drew and kept in place of what it had
+  console.log("\n[the server answers that its database could not be read]");
+  { await p.waitForSelector(".mp-row"); const s0 = await level(p), k0 = await keptTable(p), e0 = net.dberr;
+    net.mode = "dberr"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
+    const s1 = await level(p), k1 = await keptTable(p), b1 = await bars(p);
+    ck("a refresh answered so keeps what Markets shows and its kept copy (the same level; the kept entry's time and level unchanged), with no bar", net.dberr > e0 && s0 != null && s1 === s0 && !!k0 && !!k1 && k1.at === k0.at && k1.last === k0.last && b1.net === null, { s0, s1, k0, k1, b1, asked: net.dberr - e0 });
+    await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(2500);
+    const s2 = await level(p), k2 = await keptTable(p), b2 = await bars(p);
+    ck("a screen opened while the server answers so shows the last data it received, with the time of that data, and keeps it", !!k0 && s2 != null && s2 === k0.last && /Data from /.test(b2.net ?? "") && k2?.at === k0.at, { s2, k0, k2, b2 });
+    net.mode = "ok"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
+    const s3 = await level(p), b3 = await bars(p); ck("once the database answers again a fresh answer replaces it, and the bar goes", s3 != null && s2 != null && s3 > s2 && b3.net === null, { s2, s3, b3 }); }
 
   console.log("\n[a new version is not held back by the kept page]");
   { const original = fs.readFileSync(INDEX, "utf8");
