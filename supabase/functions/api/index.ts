@@ -1,7 +1,7 @@
 // api — everything the page reads, one function, `?action=`. Sign-in issues an HMAC token; every other action
 // needs it as a bearer. The research desk publishes with POST report_put and the x-report-secret header.
 import { db, selectAll } from "../_shared/db.ts";
-import { selectCols } from "../_shared/paging.ts";
+import { DB_UNREAD, DbFailure, dbRead, missingColumn, selectCols } from "../_shared/paging.ts";
 import { bearer, verifyToken } from "../_shared/auth.ts";
 import { accountFor, adminSet, adminUsers, authInfo, changePassword, login, mailTest, signup, signupFinish, signupStart, signupVerify } from "../_shared/accounts.ts";
 import { corsHeaders, json, timingSafeEqual } from "../_shared/http.ts";
@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
     switch (action) {
       case "health": return json(req, await health());
       case "table": {
-        const { data } = await db.from("snapshots").select("payload,at").eq("key", "table").maybeSingle();
+        const { data } = await dbRead(db.from("snapshots").select("payload,at").eq("key", "table").maybeSingle());
         if (data) return json(req, data.payload);
         return json(req, await computeTable());
       }
@@ -81,26 +81,26 @@ Deno.serve(async (req) => {
       }
       case "curve": return json(req, await curve(q("country") ?? "US", q("ago")));
       case "curves": {
-        const { data } = await db.rpc("fn_curve_latest");
+        const { data } = await dbRead(db.rpc("fn_curve_latest"));
         return json(req, { rows: ((data ?? []) as Array<{ country: string; d: string; n: number }>).map((r) => ({ country: r.country, label: CURVE_LABELS[r.country] ?? r.country, latest: r.d, tenors: r.n })) });
       }
       case "calendar": return json(req, await calendar());
       case "news": return json(req, await news(q("category"), Number(q("n") ?? 120)));
       case "notes": {
-        const { data } = await db.from("notes").select("id,d,title,generated_at,kind").lte("d", new Date().toISOString().slice(0, 10)).order("d", { ascending: false }).limit(Math.min(1000, Math.max(1, Number(q("n") ?? 30))));
+        const { data } = await dbRead(db.from("notes").select("id,d,title,generated_at,kind").lte("d", new Date().toISOString().slice(0, 10)).order("d", { ascending: false }).limit(Math.min(1000, Math.max(1, Number(q("n") ?? 30)))));
         return json(req, { rows: (data ?? []).map((r) => ({ id: r.id, d: r.d, title: r.title, generatedAt: r.generated_at, kind: r.kind ?? "daily" })) });
       }
       case "note": {
         const want = q("d");
-        const { data } = await (want ? db.from("notes").select("id,d,title,generated_at,model,sections,sources,pack,kind").eq("d", want) : db.from("notes").select("id,d,title,generated_at,model,sections,sources,pack,kind").lte("d", new Date().toISOString().slice(0, 10))).order("d", { ascending: false }).limit(1).maybeSingle();
+        const { data } = await dbRead((want ? db.from("notes").select("id,d,title,generated_at,model,sections,sources,pack,kind").eq("d", want) : db.from("notes").select("id,d,title,generated_at,model,sections,sources,pack,kind").lte("d", new Date().toISOString().slice(0, 10))).order("d", { ascending: false }).limit(1).maybeSingle());
         return json(req, { note: data ? { id: data.id, d: data.d, title: data.title, generatedAt: data.generated_at, model: data.model, sections: data.sections, sources: data.sources, pack: data.pack, kind: data.kind ?? "daily" } : null });
       }
       case "reports": {
-        const { data } = await db.from("reports").select("id,kind,title,summary,published_at").order("published_at", { ascending: false }).limit(Math.min(1000, Number(q("n") ?? 100)));
+        const { data } = await dbRead(db.from("reports").select("id,kind,title,summary,published_at").order("published_at", { ascending: false }).limit(Math.min(1000, Number(q("n") ?? 100))));
         return json(req, { rows: (data ?? []).map((r) => ({ id: r.id, kind: r.kind, title: r.title, summary: r.summary, publishedAt: r.published_at })) });
       }
       case "report": {
-        const { data } = await db.from("reports").select("*").eq("id", Number(q("id"))).maybeSingle();
+        const { data } = await dbRead(db.from("reports").select("*").eq("id", Number(q("id"))).maybeSingle());
         if (!data) return json(req, { error: "not found" }, 404);
         return json(req, { report: { id: data.id, kind: data.kind, title: data.title, summary: data.summary, md: data.md, publishedAt: data.published_at, meta: data.meta ?? null } });
       }
@@ -117,21 +117,24 @@ Deno.serve(async (req) => {
         // price; _shared/alertlimit.ts), which a page from before ignores; a database from before the columns is read as before
         const read = (cols: string) => db.from("alerts").select(cols).or(LISTED_ALERTS).order("at", { ascending: false }).order("id", { ascending: false }).limit(Math.min(50, Number(q("n") ?? 20)));
         const COLS = "id,at,upd,d,symbol,name,kind,pct,price,market,msg,url,sigma,note";
+        // (a database it is read from without them only where it says a column is missing, 42703 or PGRST204: any other
+        // failure is the page's error, never an empty list: DB-R1, 11 Dec 2026)
         let { data, error } = await read(`${COLS},lim,lim_price`);
-        if (error) ({ data } = await read(COLS));
+        if (error && missingColumn(error)) ({ data, error } = await read(COLS));
+        if (error) throw new DbFailure(error);
         // deno-lint-ignore no-explicit-any
         return json(req, { rows: ((data ?? []) as any[]).map((a) => ({ id: a.id, at: a.at, upd: a.upd, d: a.d, symbol: a.symbol, name: a.name, kind: a.kind, pct: a.pct, price: a.price, market: a.market, msg: a.msg, url: a.url ?? null, sigma: a.sigma ?? null, note: a.note ?? null, ...((a.lim === "up" || a.lim === "down") && a.lim_price != null ? { lim: { side: a.lim, price: a.lim_price } } : {}) })) });
       }
       case "policy_history": {
         const { data, error } = await db.rpc("fn_policy_steps");
         if (error) return json(req, { error: error.message }, 500);
-        const { data: src } = await db.from("policy_history").select("bank,source").order("d", { ascending: false }).limit(2000);
+        const { data: src } = await dbRead(db.from("policy_history").select("bank,source").order("d", { ascending: false }).limit(2000));
         const sources: Record<string, string> = {};
         for (const r of (src ?? []) as Array<{ bank: string; source: string }>) if (!sources[r.bank]) sources[r.bank] = r.source;
         return json(req, { rows: data ?? [], sources });
       }
       case "policy": {
-        const { data } = await db.from("policy_rates").select("bank,name,rate_label,rate,as_of,last_change,next_meeting,source_url,source_note,updated_at").order("bank");
+        const { data } = await dbRead(db.from("policy_rates").select("bank,name,rate_label,rate,as_of,last_change,next_meeting,source_url,source_note,updated_at").order("bank"));
         return json(req, { rows: (data ?? []).map((r) => ({ bank: r.bank, name: r.name, rateLabel: r.rate_label, rate: r.rate, asOf: r.as_of, lastChange: r.last_change, nextMeeting: r.next_meeting, sourceUrl: r.source_url, sourceNote: r.source_note, updatedAt: r.updated_at })) });
       }
       case "earnings": return json(req, await earnings(Math.min(60, Math.max(1, Number(q("days") ?? 21)))));
@@ -155,21 +158,25 @@ Deno.serve(async (req) => {
         if (!/^[A-Za-z0-9^.=&-]{1,24}$/.test(symbol)) return json(req, { error: "bad symbol" }, 400);
         if (b.on === false) { const { error } = await db.from("watchlists").delete().eq("user_id", user.id).eq("symbol", symbol); if (error) return json(req, { error: error.message }, 500); }
         else {
-          const { count } = await db.from("watchlists").select("*", { count: "exact", head: true }).eq("user_id", user.id);
+          const { count } = await dbRead(db.from("watchlists").select("*", { count: "exact", head: true }).eq("user_id", user.id));
           if ((count ?? 0) >= 200) return json(req, { error: "A watchlist holds up to 200 names" }, 400);
           const { error } = await db.from("watchlists").upsert({ user_id: user.id, symbol, name: b.name ? String(b.name).slice(0, 120) : null }, { onConflict: "user_id,symbol" });
           if (error) return json(req, { error: error.message }, 500);
         }
-        const { data } = await db.from("watchlists").select("symbol").eq("user_id", user.id);
+        const { data } = await dbRead(db.from("watchlists").select("symbol").eq("user_id", user.id));
         return json(req, { symbols: (data ?? []).map((r) => r.symbol) });
       }
       case "instruments": {
-        const { data } = await db.from("instruments").select("*").eq("active", true).order("ord");
+        const { data } = await dbRead(db.from("instruments").select("*").eq("active", true).order("ord"));
         return json(req, { rows: data ?? [] });
       }
       default: return json(req, { error: "unknown action" }, 400);
     }
   } catch (e) {
+    // a read of the database that failed (DB-R1, 11 Dec 2026): fixed words, never the database's own, and never an
+    // empty list or an empty answer in its place (_shared/paging.ts dbRead), so the page keeps what it shows and its kept
+    // copy, as for any answer that fails (web/src/lib/useApi.ts)
+    if (e instanceof DbFailure) return json(req, { error: DB_UNREAD }, 500);
     return json(req, { error: e instanceof Error ? e.message : String(e) }, 500);
   }
 });
@@ -248,14 +255,14 @@ async function reportPut(req: Request): Promise<Response> {
 async function health() {
   const now = Date.now();
   const [{ data: tick }, { data: daily }, { data: sources }, { data: cal }, unverifiedRes, { data: inst }, { data: prints }, { data: notes }] = await Promise.all([
-    db.from("job_runs").select("at,ok,detail").eq("job", "tick").order("at", { ascending: false }).limit(1).maybeSingle(),
-    db.from("job_runs").select("at,ok,detail,job").like("job", "daily:%").order("at", { ascending: false }).limit(1).maybeSingle(),
-    db.from("source_status").select("*"),
-    db.from("sessions_cal").select("market,d").gte("d", new Date(now - 2 * 86400e3).toISOString().slice(0, 10)),
-    db.from("sessions_cal").select("market", { count: "exact", head: true }).eq("verified", false),
-    db.from("instruments").select("symbol,market").eq("active", true),
-    db.from("quotes_latest").select("symbol,market_time"),
-    db.from("snapshots").select("key,payload").in("key", ["relay", "feed_own"]),
+    dbRead(db.from("job_runs").select("at,ok,detail").eq("job", "tick").order("at", { ascending: false }).limit(1).maybeSingle()),
+    dbRead(db.from("job_runs").select("at,ok,detail,job").like("job", "daily:%").order("at", { ascending: false }).limit(1).maybeSingle()),
+    dbRead(db.from("source_status").select("*")),
+    dbRead(db.from("sessions_cal").select("market,d").gte("d", new Date(now - 2 * 86400e3).toISOString().slice(0, 10))),
+    dbRead(db.from("sessions_cal").select("market", { count: "exact", head: true }).eq("verified", false)),
+    dbRead(db.from("instruments").select("symbol,market").eq("active", true)),
+    dbRead(db.from("quotes_latest").select("symbol,market_time")),
+    dbRead(db.from("snapshots").select("key,payload").in("key", ["relay", "feed_own"])),
   ]);
   // the second path (_shared/relay.ts): is the relay on GitHub the one writing prices right now?
   const noteOf = <T>(k: string): T | null => (((notes ?? []) as Array<{ key: string; payload: unknown }>).find((r) => r.key === k)?.payload as T | undefined) ?? null;
@@ -289,7 +296,7 @@ async function health() {
 // Frequencies (Shota): 1D one-minute bars of the latest session, 1W / 1M hourly bars, 3M and longer daily closes.
 let instCache: { at: number; set: Set<string> } | null = null;
 async function isInstrument(symbol: string): Promise<boolean> {
-  if (!instCache || Date.now() - instCache.at > 10 * 60e3) { const { data } = await db.from("instruments").select("symbol"); instCache = { at: Date.now(), set: new Set((data ?? []).map((r) => r.symbol as string)) }; }
+  if (!instCache || Date.now() - instCache.at > 10 * 60e3) { const { data } = await dbRead(db.from("instruments").select("symbol")); instCache = { at: Date.now(), set: new Set((data ?? []).map((r) => r.symbol as string)) }; }
   return instCache.set.has(symbol);
 }
 async function series(symbol: string, range: string) {
@@ -323,10 +330,10 @@ async function seriesDb(symbol: string, range: string) {
 
 // ---------- curve ----------
 async function curve(country: string, ago: string | null) {
-  const { data: latest } = await db.from("curves").select("d").eq("country", country).order("d", { ascending: false }).limit(1).maybeSingle();
+  const { data: latest } = await dbRead(db.from("curves").select("d").eq("country", country).order("d", { ascending: false }).limit(1).maybeSingle());
   if (!latest) return { country, current: null, ghost: null };
   const pick = async (d: string) => {
-    const { data } = await db.from("curves").select("tenor,years,yield,source,d").eq("country", country).eq("d", d).order("years");
+    const { data } = await dbRead(db.from("curves").select("tenor,years,yield,source,d").eq("country", country).eq("d", d).order("years"));
     return data?.length ? { date: d, points: data.map((r) => ({ tenor: r.tenor, years: r.years, yield: r.yield })), source: data[0].source } : null;
   };
   const current = await pick(latest.d);
@@ -334,7 +341,7 @@ async function curve(country: string, ago: string | null) {
   const back = ago ? RANGES[ago] : null;
   if (back) {
     const target = new Date(Date.parse(latest.d) - back * 86400e3).toISOString().slice(0, 10);
-    const { data: gd } = await db.from("curves").select("d").eq("country", country).lte("d", target).order("d", { ascending: false }).limit(1).maybeSingle();
+    const { data: gd } = await dbRead(db.from("curves").select("d").eq("country", country).lte("d", target).order("d", { ascending: false }).limit(1).maybeSingle());
     if (gd) ghost = await pick(gd.d);
   }
   return { country, current, ghost };
@@ -397,21 +404,21 @@ async function indexStats(idx: string) {
   // short-volume ratio (US indices): latest day per symbol
   let shorts: { d: string; avgRatio: number; top: Array<{ symbol: string; name: string; ratio: number }>; history: Array<{ d: string; v: number | null }> } | null = null;
   if (idx === "SP500" || idx === "NDX") {
-    const { data: lastD } = await db.from("short_volume").select("d").order("d", { ascending: false }).limit(1).maybeSingle();
+    const { data: lastD } = await dbRead(db.from("short_volume").select("d").order("d", { ascending: false }).limit(1).maybeSingle());
     if (lastD) {
       // by symbol, the day's key, a unique order, so wherever a page of 1,000 ends each row still comes back once (TIE-1,
       // 9 Dec 2026; until then in no order)
       const sv = await selectAll<{ symbol: string; ratio: number }>(() => db.from("short_volume").select("symbol,ratio").eq("d", lastD.d).order("symbol"));
       const byS = new Map(sv.map((x) => [x.symbol, x.ratio]));
       const inIdx = rows.filter((r) => byS.has(r.symbol)).map((r) => ({ symbol: r.symbol, name: r.name, ratio: byS.get(r.symbol)! }));
-      const { data: hist } = await db.from("short_agg").select("d,value,n").eq("idx", idx).eq("metric", "finra_avg_ratio").gte("d", new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10)).order("d").limit(1000);
+      const { data: hist } = await dbRead(db.from("short_agg").select("d,value,n").eq("idx", idx).eq("metric", "finra_avg_ratio").gte("d", new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10)).order("d").limit(1000));
       if (inIdx.length) shorts = { d: lastD.d, avgRatio: inIdx.reduce((a, x) => a + x.ratio, 0) / inIdx.length, top: [...inIdx].sort((a, b) => b.ratio - a.ratio).slice(0, 15), history: (hist ?? []).map((h) => ({ d: h.d, v: h.value })) };
       for (const r of rows as Array<StatRow & { shortRatio?: number | null }>) r.shortRatio = byS.get(r.symbol) ?? null;
     }
   }
   // JPX short positions (Japan): latest reported position per holder within 60 days, summed per code
   if (idx === "NK225" || idx === "TOPIX") {
-    const { data: jp } = await db.rpc("fn_jp_short_latest", { p_since: new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10) });
+    const { data: jp } = await dbRead(db.rpc("fn_jp_short_latest", { p_since: new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10) }));
     const byCode = new Map(((jp ?? []) as Array<{ code: string; total_ratio: number; holders: number; latest: string }>).map((x) => [x.code, x]));
     for (const r of rows as Array<StatRow & { shortRatio?: number | null; shortHolders?: number | null }>) { const x = byCode.get(r.symbol.replace(/\.T$/, "")); r.shortRatio = x ? x.total_ratio : null; r.shortHolders = x ? x.holders : null; }
   }
@@ -426,13 +433,13 @@ async function breadthHistory(idx: string, days: number) {
 // ---------- calendar & news ----------
 async function calendar() {
   const from = new Date(Date.now() - 5 * 86400e3).toISOString(), to = new Date(Date.now() + 8 * 86400e3).toISOString();   // the week so far (for the record) and the week ahead
-  const { data } = await db.from("econ_events").select("id,at,country,currency,title,impact,forecast,previous,actual,better,kind,source").gte("at", from).lte("at", to).order("at").limit(1500);
+  const { data } = await dbRead(db.from("econ_events").select("id,at,country,currency,title,impact,forecast,previous,actual,better,kind,source").gte("at", from).lte("at", to).order("at").limit(1500));
   return { rows: data ?? [] };
 }
 async function news(category: string | null, n: number) {
   let qb = db.from("news_items").select("id,published_at,source,title,url,category,tickers").order("published_at", { ascending: false }).limit(Math.min(300, Math.max(1, n || 120)));
   if (category) qb = qb.eq("category", category);
-  const { data } = await qb;
+  const { data } = await dbRead(qb);
   const names = await tickerNames();
   return { rows: (data ?? []).map((r) => ({ id: r.id, publishedAt: r.published_at, source: r.source, title: r.title, url: r.url, category: r.category, tickers: named(r.tickers, names) })) };
 }
@@ -447,10 +454,10 @@ const named = (tickers: string[] | null, names: Map<string, string>) => (tickers
 async function jpShorts(idx: string) {
   const since = new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10);   // twelve months of daily history (Shota)
   const [{ data: market }, { data: sectorsAll }, { data: margin }, { data: latest }] = await Promise.all([
-    db.from("jp_short_ratio").select("d,actual,short_restricted,short_free,total").eq("scope", "market").gte("d", since).order("d").limit(1000),
-    db.from("jp_short_ratio").select("d,name,actual,short_restricted,short_free,total").eq("scope", "sector").order("d", { ascending: false }).limit(40),
-    db.from("jp_short_ratio").select("d,actual,short_restricted,short_free,total").eq("scope", "margin").order("d", { ascending: false }).limit(8),
-    db.rpc("fn_jp_short_latest", { p_since: new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10) }),
+    dbRead(db.from("jp_short_ratio").select("d,actual,short_restricted,short_free,total").eq("scope", "market").gte("d", since).order("d").limit(1000)),
+    dbRead(db.from("jp_short_ratio").select("d,name,actual,short_restricted,short_free,total").eq("scope", "sector").order("d", { ascending: false }).limit(40)),
+    dbRead(db.from("jp_short_ratio").select("d,actual,short_restricted,short_free,total").eq("scope", "margin").order("d", { ascending: false }).limit(8)),
+    dbRead(db.rpc("fn_jp_short_latest", { p_since: new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10) })),
   ]);
   const ratio = (r: { short_restricted: number | null; short_free: number | null; total: number | null }) => (r.total ? ((r.short_restricted ?? 0) + (r.short_free ?? 0)) / r.total * 100 : null);
   const mk = (market ?? []).map((r) => ({ d: r.d, ratio: ratio(r), restricted: r.total ? (r.short_restricted ?? 0) / r.total * 100 : null, total: r.total }));
@@ -460,7 +467,7 @@ async function jpShorts(idx: string) {
   const inIdx = new Map(cons.map((c) => [c.symbol.replace(/\.T$/, ""), { ...c, name: c.name_en ?? c.name }]));
   const pos = ((latest ?? []) as Array<{ code: string; name: string; holders: number; total_ratio: number; latest: string }>).filter((x) => inIdx.has(x.code)).map((x) => ({ symbol: x.code + ".T", name: inIdx.get(x.code)!.name, sector: inIdx.get(x.code)!.sector, holders: x.holders, ratio: x.total_ratio, d: x.latest })).sort((a, b) => b.ratio - a.ratio);
   const mg = (margin ?? []).map((r) => ({ d: r.d, sellShares: r.actual, sellValue: r.short_restricted, buyShares: r.short_free, buyValue: r.total }));
-  const { data: agg } = await db.from("short_agg").select("d,metric,value,n").eq("idx", idx).in("metric", ["jpx_positions_avg", "jpx_positions_names"]).gte("d", new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10)).order("d").limit(1000);
+  const { data: agg } = await dbRead(db.from("short_agg").select("d,metric,value,n").eq("idx", idx).in("metric", ["jpx_positions_avg", "jpx_positions_names"]).gte("d", new Date(Date.now() - 400 * 86400e3).toISOString().slice(0, 10)).order("d").limit(1000));
   const posHist = (agg ?? []).filter((a) => a.metric === "jpx_positions_avg").map((a) => ({ d: a.d, v: a.value }));
   const namesHist = (agg ?? []).filter((a) => a.metric === "jpx_positions_names").map((a) => ({ d: a.d, v: a.value }));
   return { idx, market: mk, sectorsAsOf: secD, sectors, positions: { asOf: pos.map((p) => p.d).sort().pop() ?? null, names: pos.length, covered: inIdx.size, top: pos.slice(0, 20), avgRatio: pos.length ? pos.reduce((a, p) => a + p.ratio, 0) / pos.length : null, history: posHist, namesHistory: namesHist }, margin: mg };
@@ -471,7 +478,7 @@ async function asset(symbol: string, range: string, lite: boolean) {
   if (!symbol) throw new Error("symbol required");
   const q = await quoteFor(symbol);
   const home = homeIndex(symbol);
-  const { data: con } = await db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5);   // TWSE's list on no screen until IDX-10 (IDX-4a-1)
+  const { data: con } = await dbRead(db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5));   // TWSE's list on no screen until IDX-10 (IDX-4a-1)
   const member = (con ?? []).find((c) => c.sector) ?? (con ?? [])[0] ?? null;
   const idxSeries = (await series(home.symbol, "12M")).points;
   const [rel, statements, ser, lf] = await Promise.all([
@@ -488,11 +495,11 @@ async function asset(symbol: string, range: string, lite: boolean) {
   // short data: FINRA short-volume share (US) or JPX positions (Japan)
   let short: Record<string, unknown> | null = null;
   if (/^[A-Z.-]+$/.test(symbol)) {
-    const { data } = await db.from("short_volume").select("d,short_vol,total_vol,ratio").eq("symbol", symbol).order("d", { ascending: false }).limit(20);
+    const { data } = await dbRead(db.from("short_volume").select("d,short_vol,total_vol,ratio").eq("symbol", symbol).order("d", { ascending: false }).limit(20));
     if (data?.length) short = { kind: "finra", d: data[0].d, ratio: data[0].ratio, shortVol: data[0].short_vol, totalVol: data[0].total_vol, history: data.map((r) => ({ d: r.d, ratio: r.ratio })).reverse() };
   } else if (/\.T$/.test(symbol)) {
     const code = symbol.replace(/\.T$/, "");
-    const { data } = await db.from("jp_short_positions").select("d,holder,ratio,shares").eq("code", code).gte("d", new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10)).order("d", { ascending: false }).limit(200);
+    const { data } = await dbRead(db.from("jp_short_positions").select("d,holder,ratio,shares").eq("code", code).gte("d", new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10)).order("d", { ascending: false }).limit(200));
     if (data?.length) {
       const seen = new Map<string, { holder: string; ratio: number; d: string }>();
       for (const r of data) if (!seen.has(r.holder)) seen.set(r.holder, { holder: r.holder, ratio: r.ratio, d: r.d });
@@ -552,7 +559,7 @@ async function earnings(days: number) {
 
 // ---------- watchlist ----------
 async function watchSymbols(userId: string): Promise<Array<{ symbol: string; name: string | null }>> {
-  const { data } = await db.from("watchlists").select("symbol,name,added_at").eq("user_id", userId).order("added_at");
+  const { data } = await dbRead(db.from("watchlists").select("symbol,name,added_at").eq("user_id", userId).order("added_at"));
   return (data ?? []).map((r) => ({ symbol: r.symbol as string, name: (r.name as string | null) ?? null }));
 }
 /** The user's names with the figures the Monitor holds for them: the market table for its instruments (as MARKETS
@@ -575,10 +582,13 @@ async function watchList(userId: string) {
   // of 200 names reads at most 400 rows, one page, so it reads the rows it read before; only where a name's two rows
   // hold the same close date and quote time, or none, does newestStats now take the figures of the row first in this
   // order, its list first in alphabetical order, where it took whichever row the database returned first)
-  const [{ data: snap }, read] = await Promise.all([
+  // (the market table's read is held to its error after both have answered, not through dbRead, so that the two
+  // requests go out in the order they always did: sim/logic.test.ts [SP]; DB-R1, 11 Dec 2026)
+  const [{ data: snap, error: snapError }, read] = await Promise.all([
     db.from("snapshots").select("payload").eq("key", "table").maybeSingle(),
     selectCols<StatLike & LimitStat>((cols) => db.from("constituent_stats").select(cols).in("symbol", syms).neq("idx", "TWSE").order("symbol").order("idx"), [COLS + ",prev,volume,q_price,q_prev,q_time," + LIMIT_COLS.join(","), COLS + ",q_price,q_prev,q_time", COLS]),
   ]);
+  if (snapError) throw new DbFailure(snapError);
   const { rows: stats, set }: { rows: Array<StatLike & LimitStat>; set: number } = read;
   // the limit chip (L-2): the Tokyo lists' names and the TSE's holiday rows, where the database has the chip's columns
   const placed = set === 0 ? stats.filter((s) => LIMIT_LISTS.includes(s.idx) && /\.T$/.test(s.symbol)) : [];
@@ -602,10 +612,10 @@ async function watchFeed(userId: string) {
   if (!wl.length) return { alerts: [], news: [], research: [] };
   const syms = wl.map((w) => w.symbol);
   const [{ data: al }, { data: nw }, { data: nt }, { data: rp }] = await Promise.all([
-    db.from("alerts").select("id,at,d,symbol,name,kind,pct,market,msg,url,sigma,note").in("symbol", syms).or(LISTED_ALERTS).order("at", { ascending: false }).limit(40),
-    db.from("news_items").select("id,published_at,source,title,url,category,tickers").overlaps("tickers", syms).order("published_at", { ascending: false }).limit(60),
-    db.from("notes").select("d,title,kind,sections,generated_at").order("d", { ascending: false }).limit(40),
-    db.from("reports").select("id,title,kind,md,published_at").order("published_at", { ascending: false }).limit(40),
+    dbRead(db.from("alerts").select("id,at,d,symbol,name,kind,pct,market,msg,url,sigma,note").in("symbol", syms).or(LISTED_ALERTS).order("at", { ascending: false }).limit(40)),
+    dbRead(db.from("news_items").select("id,published_at,source,title,url,category,tickers").overlaps("tickers", syms).order("published_at", { ascending: false }).limit(60)),
+    dbRead(db.from("notes").select("d,title,kind,sections,generated_at").order("d", { ascending: false }).limit(40)),
+    dbRead(db.from("reports").select("id,title,kind,md,published_at").order("published_at", { ascending: false }).limit(40)),
   ]);
   const names = await tickerNames();
   const tagged = (text: string) => syms.filter((s) => text.includes("[[" + s + "|"));

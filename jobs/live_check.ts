@@ -9,6 +9,12 @@
 // `told` gives a code or a kind in fixed words; of the server's own code run here (part "stock"), which says a failed read
 // with its message on the console, `hushed` counts the lines and prints none. The walls' look (part "pf",
 // jobs/lib/pfwalls.ts) prints its own lines, as before: counts, and the database's message when the look cannot be made.
+// Each request to the database waits at most READ_LIMIT_MS = 20 s (20,000 ms) for its whole answer (DB-R1, 11 Dec 2026),
+// and is then given up: its part says "no answer within 20 s". After the first part in which a read failed with the
+// database's statement timeout (57014) or ran out of that time, every later part that reads the database prints its head
+// and "not asked: the database answered too slowly in a part above", and asks it nothing: a database that is stalling is
+// not asked for more. The part "source" asks Yahoo alone and still runs; the part "pf" not asked ends the run with a
+// failure, as a look that could not be made does. Any other failure stops nothing, as before.
 //
 //   npx tsx live_check.ts
 // Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (workflow live-check: Actions > live-check > Run workflow).
@@ -132,11 +138,35 @@ const plain = (detail: string | null | undefined, job: string, ok: boolean, wher
 // below (jobs, relay, sources, market, source, equities, alerts, reasons, edinet, stock, marks, counts, pf); empty for all of them.
 // Three run only when asked for by name: "sundays", "429s" and "token" (and "keys", the workflow's own step: jobs/live_keys.ts)
 const ONLY = (process.env.LIVE_CHECK_ONLY ?? "").toLowerCase().split(",").map((x) => x.trim()).filter(Boolean);
-async function part(key: string, title: string, f: () => Promise<void>): Promise<void> { if (ONLY.length && !ONLY.includes(key)) return; head(title); try { await f(); } catch (e) { console.log(`  could not be read (${told(e)}; ${HIDDEN})`); } }
+// The time limit of each request to the database, and what it counts (DB-R1): the reads that failed with the statement
+// timeout or ran out of the time (slow), of which those that ran out (cut). The answer is read whole within the limit, so
+// a body that stalls is cut too; a request that runs out is given up as aborted, which the client does not ask again.
+const READ_LIMIT_MS = 20_000, NOT_ASKED = "  not asked: the database answered too slowly in a part above", READS_NO_DB = ["source"];
+let slowReads = 0, cutReads = 0, stopped = false;
+const limited = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+  const limit = AbortSignal.timeout(READ_LIMIT_MS), signal = init?.signal ? AbortSignal.any([init.signal, limit]) : limit;
+  try {
+    const r = await fetch(input, { ...init, signal }), buf = await r.arrayBuffer();
+    if (!r.ok) { let code: unknown = null; try { code = (JSON.parse(new TextDecoder().decode(buf)) as { code?: unknown } | null)?.code; } catch { /* not PostgREST's JSON */ } if (code === "57014") slowReads++; }
+    return new Response(buf.byteLength ? buf : null, { status: r.status, statusText: r.statusText, headers: r.headers });
+  } catch (e) {
+    if (!limit.aborted) throw e;
+    slowReads++; cutReads++;
+    throw Object.assign(new Error(`no answer within ${READ_LIMIT_MS / 1000} s`), { name: "AbortError" });
+  }
+};
+async function part(key: string, title: string, f: () => Promise<void>): Promise<void> {
+  if (ONLY.length && !ONLY.includes(key)) return;
+  head(title);
+  if (stopped && !READS_NO_DB.includes(key)) { console.log(NOT_ASKED); if (key === "pf") process.exitCode = 1; return; }
+  const slow0 = slowReads, cut0 = cutReads;
+  try { await f(); } catch (e) { console.log(`  could not be read (${cutReads > cut0 ? `no answer within ${READ_LIMIT_MS / 1000} s` : told(e)}; ${HIDDEN})`); }
+  if (slowReads > slow0) stopped = true;
+}
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => { if (r.error) throw Object.assign(new Error("a read failed"), { code: r.error.code }); return r.data as T; };
 
 async function main(): Promise<void> {
-  const sb = db();
+  const sb = db(limited);
   console.log(`live check at ${utc(new Date(now).toISOString())}`);
 
   await part("jobs", "jobs that ran in the last 48 hours: the last run of each, and failures in the last 24", async () => {
@@ -445,7 +475,8 @@ async function main(): Promise<void> {
   // GitHub's answer is printed. 204 = the stored token works; the run it started appears under Actions > live-check.
   if (ONLY.includes("token")) {
     head("the GitHub token: the database asks GitHub to start a workflow");
-    try {
+    if (stopped) console.log(NOT_ASKED);
+    else try {
       const r = await sb.rpc("monitor_dispatch", { p_workflow: "live-check.yml", p_inputs: { only: "counts" } });
       if (r.error) console.log(`  could not ask (${told(r.error)}; ${HIDDEN})`);
       else if (r.data == null) console.log("  no GitHub token is stored in the database: nothing was asked (the repository secret NOTE_DISPATCH_TOKEN, then a run of deploy-server)");

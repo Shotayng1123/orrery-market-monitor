@@ -15,6 +15,7 @@
 // sign-in with the old shared password (MONITOR_PASSWORD), which then has to be changed: nobody can claim the
 // manager's email by signing up first.
 import { db } from "./db.ts";
+import { dbRead } from "./paging.ts";
 import { signToken, type TokenPayload } from "./auth.ts";
 import { clientIp, json, siteUrl, timingSafeEqual } from "./http.ts";
 import { mailReady, mailSetup, sendMail } from "./mail.ts";
@@ -42,8 +43,11 @@ export const cleanEmail = (v: unknown): string | null => { const s = String(v ??
 const pwProblem = (pw: string): string | null => (pw.length < 8 ? "Password: at least 8 characters" : pw.length > 128 ? "Password: at most 128 characters" : null);
 const managerEmail = (): string => (Deno.env.get("MONITOR_MANAGER_EMAIL") ?? "").trim().toLowerCase();
 
+/** The account of an address, or null where there is none. A read that fails throws (DB-R1, 11 Dec 2026: until then it
+ *  read as "no such account", so a slow database signed the page out with "unauthorised" and its kept copies cleared);
+ *  the api function answers it with fixed words (api/index.ts), and nothing is cached. */
 async function getAccount(email: string): Promise<Account | null> {
-  const { data } = await db.from("accounts").select("*").eq("email", email).maybeSingle();
+  const { data } = await dbRead(db.from("accounts").select("*").eq("email", email).maybeSingle());
   return (data as Account | null) ?? null;
 }
 

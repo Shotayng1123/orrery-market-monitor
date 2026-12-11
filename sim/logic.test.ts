@@ -1129,7 +1129,9 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         && usBy?.idx === "NDX" && usBy.q_price === 183 && usBy.name === "NVIDIA Corporation" && usBy.sector === "Information Technology" && JSON.stringify(ids) === JSON.stringify(NAME_ORDER), { seen, usBy, ids, NAME_ORDER });
     const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8");
     // since L-2 (rebased on this, 24 Nov 2026) the route reads the limit chip's columns first where the database has them,
-    // then the quote's, then the closes, moving on at any failure as W-1's try and catch did (selectCols with no fallBack),
+    // then the quote's, then the closes, moving on at any failure as W-1's try and catch did (selectCols with no fallBack;
+    // since DB-R1, 11 Dec 2026, its default moves on only where a column is missing, and any other failure is the page's
+    // error: [DBR]),
     // and builds the row through watchRowWithLim, which is this mapping with `lim` from the same row ([AP]); since IDX-4a-1
     // (8 Dec 2026) the read leaves out TWSE's rows, which no screen shows until IDX-10 ([SP])
     ck("W-1: the route reads the quote's columns where the database has them (else the closes, as index_stats does), the newest row of each name, and builds a member's row with this mapping, dated by its list's exchange",

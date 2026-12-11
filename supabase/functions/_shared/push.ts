@@ -2,6 +2,7 @@
 // subscribed devices by the tick, within a minute of being written. Off until the server holds a VAPID key pair
 // (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY; supabase/README.md).
 import { db, selectAll } from "./db.ts";
+import { dbRead } from "./paging.ts";
 import { limReoffer, notesFor, prefsFromBody, pushedLimWith, PUSH_LINES, PUSH_SCOPES, sigmaReaches, type AlertLite, type Note, type PushScope } from "./pushrules.ts";
 import { pushEndpointOk, sendPush, type KeyPair } from "./webpush.ts";
 import { LIMIT_ALERTS } from "./alertlimit.ts";
@@ -80,7 +81,8 @@ const B64U = /^[A-Za-z0-9_-]+$/;
 /** This device's subscription: on or off, which alerts, and since 20 Nov 2026 which kinds (null: the kinds it received
  *  before, every kind but the σ moves) and its σ line. A page from before reads `on` and `scope` only. */
 export async function pushState(userId: string, b: Body): Promise<{ on: boolean; scope: PushScope | null; kinds: string[] | null; sigmaLine: number | null }> {
-  const { data } = await db.from("push_subs").select("scope,kinds,sigma_line").eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId).maybeSingle();
+  // (a read that fails throws, and the page is told so: never "off" for a device that is on; DB-R1, 11 Dec 2026)
+  const { data } = await dbRead(db.from("push_subs").select("scope,kinds,sigma_line").eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId).maybeSingle());
   const r = data as { scope: PushScope; kinds: string[] | null; sigma_line: number | null } | null;
   return { on: !!r, scope: r?.scope ?? null, kinds: r?.kinds ?? null, sigmaLine: r?.sigma_line ?? null };
 }

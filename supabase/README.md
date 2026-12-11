@@ -864,6 +864,10 @@ Browsers already signed in stay signed in (tokens are signed with `MONITOR_TOKEN
   not in the database" and every other line as before. Only a list with rows gets a σ line: where the table has no rows
   at all, the part says "no rows" and no σ count.
   Market data and counts only: no email address, no watchlist.
+  Each of its requests to the database waits at most 20 s (since DB-R1, 11 Dec 2026): after a part whose read failed
+  with the statement timeout (57014) or got no answer in that time, every later part that reads the database says "not
+  asked: the database answered too slowly in a part above" and asks it nothing, so a database that is stalling is not
+  asked for more.
   With `only` = `stock` (added 2026-11-20; deploy-server runs it after each deploy, read-only, a failure a warning) it runs the server's own reads for an
   instrument's page and a stock's NEWS (`_shared/pagefeed.ts`) against the live tables, for USDJPY=X, ^TNX, JGB10Y and
   7203.T: whether `instrument` is there, its units, source and as-of, whether the market table has the row, the
@@ -986,6 +990,7 @@ What the Monitor does about it:
 - Yahoo's chart and spark endpoints are unofficial. The code keeps nulls as gaps, never fills them, and rotates hosts on failure. If Yahoo breaks, `source_status.yahoo` records the error and the page shows stale stamps rather than wrong numbers.
 - TOPIX has no Yahoo ticker. `1306.T` is the live proxy (also for the stock page's "against TOPIX"); the official JPX daily index close is a planned addition.
 - `fn_table_anchors()` computes the 1D/1W/1M/3M/12M/36M anchors in SQL; the table is rebuilt once per minute, not per visitor.
+- Since DB-R1 (11 Dec 2026) a read of the database that fails makes an `api` route answer 500 with the fixed words "the Monitor's database could not be read just now" (never the database's own message), not an empty list or an empty answer, so the page keeps what it shows and its kept copy, as for any answer that fails; a read that succeeds with no rows still answers empty (told apart by the read's error, not by its row count), and `selectCols` (`_shared/paging.ts`) falls back to fewer columns only where the database says a column is missing (42703, or PostgREST's PGRST204).
 
 ## Added 2026-11-07 evening
 

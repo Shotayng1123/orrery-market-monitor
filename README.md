@@ -1402,7 +1402,10 @@ own code writes ("quotes: Yahoo answered 429 (1)" among them), and "(message in 
 failing source, "(message in source_status)"; of GitHub's answers, the status; of an error in its own reads, at most a
 code or the error's kind, and of the server's own code that it runs (part `stock`), how many of its reads failed, each
 with "message not printed: this log is public". The walls' look (part `pf`) prints the database's message when the look
-cannot be made, as before. `sim/logic.test.ts` [IX], [BL] and [BO] and
+cannot be made, as before. Since DB-R1 (11 Dec 2026) each of its requests to the database waits at most 20 s, and after a
+part in which a read failed with the database's statement timeout (57014) or got no answer in that time, every later
+part that reads the database prints its head and "not asked: the database answered too slowly in a part above" and
+asks it nothing (`sim/logic.test.ts` [DBR]). `sim/logic.test.ts` [IX], [BL] and [BO] and
 `sim/readme.test.ts` hold these sentences.
 
 **The live check's part `429s`** (asked for by name only: Actions › live-check with `only` = `429s`). It reads these
