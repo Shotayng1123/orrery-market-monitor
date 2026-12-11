@@ -93,7 +93,7 @@ const CLAUSES: Clause[] = [
   { ...clause("head", "failed: ", true), by: (job, k) => !k && RELAY.test(job) }, { ...clause("head", "gave up after eight failed minutes in a row: ", true), by: (job, k) => !k && RELAY.test(job) },
   // what follows, as the code appends it
   ...[`, spark fallback for ${N}`, `, ${N} older than the stored print left alone`, `, missing: ${SYMS}`, `, futures ${FR} read`, `, roll: ${SYM} (?:${SYM}|\\?)→${SYM}(?: ${SYM} (?:${SYM}|\\?)→${SYM})*`,
-    `, ${N} roll\\(s\\) moved a session later`, `, ${N} of ${N} in TWD`, `, ${N} without data`, `, ${N} removed`, `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
+    `, ${N} roll\\(s\\) moved a session later`, `, ${N} of ${N} in TWD`, `, ${N} without data`, `, ${N} removed`, ", σ not stored: the database has no σ columns", `, beyond the computed daily limits \\(the log has a line each\\): ${SYMS}`, `; misprints dropped: ${SYM} \\d{4}-\\d\\d-\\d\\d=${N}(?:, ${SYM} \\d{4}-\\d\\d-\\d\\d=${N})*`,
     `; NOT BOOKED, the answers in hand reaching only \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12})(?:, \\d\\d-\\d\\d \\d\\d:\\d\\d UTC for (?:everything but crypto|[A-Z]{2,12}))*: the newest close of ${N} instruments \\(${SYMS}(?: …)?\\)`,
     `; on screen (?:${C6} min behind \\(${SYM}\\)|nothing expected)`, "\\)"].map((s) => clause("next", s)),
   // clauses that may follow a message: fixed words and counts only

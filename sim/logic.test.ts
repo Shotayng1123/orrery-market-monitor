@@ -7376,6 +7376,7 @@ globalThis.fetch = async (input, init) => {
     // outcome is a message too (the minute job writes no head on a failure, tick/index.ts l.66; a list job's failure is
     // a raw message or "‹what›: Yahoo answered 429 (n)" and nothing after it, stats_deno.ts l.57, relay_deno.ts l.61); and "dry: …", which
     // relay_deno.ts never writes to job_runs (l.123, l.136), is a message under any job
+    const SIGMA_NOT_STORED = /^const SIGMA_NOT_STORED = "([^"\n]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/istats.ts", import.meta.url), "utf8"))?.[1] ?? "";
     const J2 = [
       J("relay", ago(1), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}; here 1/1 answered; on screen 3 min behind (ZQSYMVIEW3AB); the server's own answers 1/1 answered`, 1000),
       J("relay", ago(2), true, `12/14 quotes, 840 1m bars, table 85 rows, push failed: ${S.mail}, alerts 123456, alerts 778899, alerts 667788; table 901234 rows`, 1000),
@@ -7395,6 +7396,9 @@ globalThis.fetch = async (input, init) => {
       J("tick", "2026-11-29T21:02:00.000Z", true, "stood down: prices are coming through GitHub (run 987654321016); this job runs there", 700),
       J("tick", "2026-11-29T21:03:00.000Z", true, "SP500: 987654321012 names, 1 quoted, 1 breadth days, missing: ZQSYMIDX66", 700),
       J("tick", "2026-11-29T21:04:00.000Z", true, "idle: no market open, own answers stopped (0/0 answered): relay asked", 700),
+      // IDX-2σa (10 Dec 2026): the statistics job's clause on a database from before 20261210000001_member_sigma.sql,
+      // read off istats.ts's own constant (its sixth relay line, after those above)
+      J("relay:stats:NDX", ago(6), true, `NDX: 101 names, 101 quoted, 750 breadth days, 1 without data${SIGMA_NOT_STORED}, Yahoo 429s 0`, 1000),
     ];
     const run2 = runLive({ ...world, tables: { ...world.tables, job_runs: J2 } }, "jobs,relay,sundays");
     const said3 = `${run2.out}\n${run2.err}`.split(/\r?\n/), leaks3 = said3.filter((l) => LEAK.test(l)), lines3 = run2.out.split("\n");
@@ -7420,6 +7424,11 @@ globalThis.fetch = async (input, init) => {
     const unsaid2 = SAYS2.filter((l) => !lines3.includes(l));
     ck(`LC-F1b: a head prints only for the job and the outcome that write it; the rows of the first world's daily:* forms, run under those jobs, still print their heads, counts once and "(a symbol)" (exit ${run2.status}, ${run2.seen.filter((l) => l === "socket").length} sockets; ${leaks3.length} lines carry a sentinel; ${SAYS2.length - unsaid2.length} of ${SAYS2.length} lines exactly)`,
       run2.status === 0 && !run2.seen.includes("socket") && leaks3.length === 0 && unsaid2.length === 0, { leaks: leaks3.slice(0, 12).map((l) => l.trim().slice(0, 160)), unsaid: unsaid2, err: run2.err.slice(0, 300) });
+    // IDX-2σa: on a database from before the σ columns the statistics job's detail carries fixed words before its 429
+    // count (istats.ts SIGMA_NOT_STORED); the live check prints them as they stand, not as a message
+    const sigLine = `    2026-11-30 20:54 UTC relay:stats:NDX ok: NDX: 101 names, 101 quoted, 750 breadth days, 1 without data${SIGMA_NOT_STORED}, Yahoo 429s 0`;
+    ck(`IDX-2σa: the statistics job's "${SIGMA_NOT_STORED.slice(2)}" (istats.ts's own words) prints as fixed words, the 429 count after it (${lines3.includes(sigLine) ? "as it stands" : lines3.find((l) => l.includes(" relay:stats:NDX ok: "))?.trim().replace(/^.*? relay:stats:NDX ok: /, "") ?? "no line"})`,
+      SIGMA_NOT_STORED.startsWith(", σ not stored") && lines3.includes(sigLine), lines3.filter((l) => l.includes("relay:stats:NDX")));
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
@@ -8728,10 +8737,13 @@ for (const s of W.steps) {
 `;
     // the world: Tue 8 Dec 2026, 04:30 UTC
     const TW_AT = "2026-12-08T04:30:00Z", Z = "ZqTWSEXs";
+    // the database as its migrations now make it: since 20261210000001 (IDX-2σa) constituent_stats holds each member's σ,
+    // which the statistics job writes
     const TW_COLS = {
       constituents: ["idx", "symbol", "name", "sector", "weight", "as_of", "sector_local", "gics_sector", "gics_industry", "gics_source", "name_en"],
       constituent_stats: ["idx", "symbol", "name", "sector", "weight", "d", "close", "prev", "pct1d", "pct1w", "pct1m", "pct3m", "pct12m", "dma50", "dma200", "hi52", "lo52", "updated_at", "mcap", "volume", "adv3m", "turnover", "adv_turnover", "quote_at",
-        "pct6m", "pct36m", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "industry", "earnings_at", "earnings_est", "q_price", "q_prev", "q_time", "q_high", "q_low", "prev_vol", "prev2_vol", "prev_qt", "lim_run", "lim_d"],
+        "pct6m", "pct36m", "mf_up", "mf_down", "mf_net", "mf_d", "mf_at", "industry", "earnings_at", "earnings_est", "q_price", "q_prev", "q_time", "q_high", "q_low", "prev_vol", "prev2_vol", "prev_qt", "lim_run", "lim_d",
+        "sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"],
     };
     // TWSE's dataset in its shape (made-up companies; 1,092 four-digit codes and six of another shape, an empty and a
     // blank 英文簡稱 among them), and the seven other lists' sources, each a little over its parser's floor
@@ -9511,6 +9523,20 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const nothing = (n: string, since: string) => R(n).status === 0 && yahooOf(n) === 0 && writesOf(n).length === 0 && JSON.stringify(R(n).out) === JSON.stringify([`TOPIX: already written since ${since}: nothing to do`]) && R(n).err.length === 0;
     ck(`a later run the same day, with both parts logged ok since 07:40, prints "${R("done").out.join(" / ")}" and asks Yahoo nothing and writes nothing (${yahooOf("done")} requests, ${writesOf("done").length} writes); so does a Saturday's run with Friday's done (${R("saturday").out.join(" / ")})`,
       nothing("done", "2026-12-08T07:40:00.000Z") && nothing("saturday", "2026-12-04T07:40:00.000Z"), { done: R("done").out, saturday: R("saturday").out });
+    // IDX-2σa (10 Dec 2026): the run writes each member's σ, both windows, as sigma.ts works them out on the closes the
+    // world's Yahoo sent (its days to the run's, Monday to Friday less the holidays, each close the world's closeOf)
+    {
+      const DAYMS = 86400e3, endMs = Math.floor(Date.parse(STW.bare.start) / DAYMS) * DAYMS, served: string[] = [];
+      for (let t = endMs - 400 * DAYMS; t <= endMs; t += DAYMS) { const d = new Date(t).toISOString().slice(0, 10), wd = new Date(t).getUTCDay(); if (wd >= 1 && wd <= 5 && !HOL.includes(d)) served.push(d); }
+      const closeSt = (s: string, d: string) => 1000 + (s.charCodeAt(0) % 7) * 100 + ((Date.parse(d) / DAYMS) % 11) * 3;
+      const SIG8 = ["sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"];
+      const sigGot = (R("bare").rows.constituent_stats ?? []).map((r) => {
+        const w = sigmaStats(served.map((d) => ({ d, close: closeSt(String(r.symbol), d) })), "price"), want: Record<string, unknown> = { sd63: w.sd, n63: w.n, from63: w.from, to63: w.to, sd63x: w.sdx, n63x: w.nx, from63x: w.fromx, to63x: w.tox };
+        return { s: String(r.symbol), d: r.d, ok: SIG8.every((k) => typeof want[k] === "number" && /^sd/.test(k) ? Math.abs(Number(r[k]) - Number(want[k])) <= 1e-12 * Math.max(1, Math.abs(Number(want[k]))) : r[k] === want[k]), got: SIG8.map((k) => r[k] ?? null), want: SIG8.map((k) => want[k]) };
+      });
+      ck(`stats_deno's run writes each member's σ (IDX-2σa): ${sigGot.filter((x) => x.ok).length} of ${sigGot.length} rows carry sigma.ts's two windows on the closes the world sent (${sigGot[0] ? `${sigGot[0].s}: σ of ${sigGot[0].got[1]} changes ${sigGot[0].got[2]} to ${sigGot[0].got[3]}, and of ${sigGot[0].got[5]} to ${sigGot[0].got[7]}` : "none"}), the newest ending at the row's close`,
+        sigGot.length === 3 && sigGot.every((x) => x.ok && x.got[3] === x.d && x.got[1] === 63 && x.got[5] === 63), sigGot.filter((x) => !x.ok));
+    }
     const halfFetch = R("half").rec.filter((x) => x.fetch).map((x) => String(x.fetch).split("?")[0]), halfLog = logged("half");
     ck(`statistics logged ok today and money flow failed: the run does the money flow only ("${R("half").out[0]}"; Yahoo asked ${[...new Set(halfFetch)].join(", ")}; logged ${halfLog.map((x) => `${x.job} ${x.ok}`).join(", ")})`,
       R("half").status === 0 && R("half").out[0] === "TOPIX: statistics already written since 2026-12-08T07:40:00.000Z: money flow only" && /^mflow TOPIX: 3 of 3 quoted/.test(R("half").out[1] ?? "") && !halfFetch.some((u) => u.includes("/spark"))
@@ -9594,12 +9620,13 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     const lcLists = /\bconst LISTS = \[\.\.\.new Set\(RELAY_CRON\.flatMap\(\(c\) => \(c\.idx \? \[c\.idx\] : \[\]\)\)\)\]/.test(lcText), ACT4 = ["stats-actions:TOPIX", "mflow-actions:TOPIX", "stats-actions:TWSE", "mflow-actions:TWSE"];
     ck(`the live check: its comment names stats_deno.ts's failure line by number (l.${refsLc.join(", l.")}; the line that logs a failure's message is l.${failAt}), as this file's does (l.${refsSelf.join(", l.")}); its part 429s takes RELAY_CRON's lists (${lcLists}: ${LISTS4.join(" ")}) and asks for ${ACT4.filter((j) => asked4.includes(j)).length} of TOPIX's and TWSE's ${ACT4.length} jobs on GitHub`,
       failAt > 0 && refsLc.length === 1 && refsLc[0] === failAt && refsSelf.length > 0 && refsSelf.every((x) => x === failAt) && lcLists && LISTS4.includes("TWSE") && ACT4.every((j) => asked4.includes(j)), { failAt, refsLc, refsSelf, asked4 });
-    // (merged with IDX-4a-2) ST-1 adds no migration: IDX-4a-2's is still the newest, and --if-missing reads job_runs'
-    // columns job, ok and at, which the first migration made
+    // (merged with IDX-4a-2) ST-1 adds no migration: IDX-4a-2's was the newest after it, and --if-missing reads job_runs'
+    // columns job, ok and at, which the first migration made. Since IDX-2σa (10 Dec 2026) the newest is its file, which
+    // adds the members' σ columns to constituent_stats and nothing else (sim/sql/member-sigma.test.cjs)
     const migs = (listDir(new URL("../supabase/migrations/", import.meta.url)) as string[]).filter((x) => x.endsWith(".sql")).sort();
     const initSql = readText(new URL("../supabase/migrations/20261107000001_init.sql", import.meta.url), "utf8") as string;
-    ck(`ST-1 adds no migration: the newest of the ${migs.length} is still IDX-4a-2's (${migs.at(-1)}), and the read of --if-missing asks for job_runs' job, ok and at, made by the first (${/create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)})`,
-      migs.at(-1) === "20261208000001_idx_twse.sql" && /create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)
+    ck(`ST-1 adds no migration: the newest of the ${migs.length} is IDX-2σa's (${migs.at(-1)}), and IDX-4a-2's before it (${migs.at(-2)}); the read of --if-missing asks for job_runs' job, ok and at, made by the first (${/create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)})`,
+      migs.at(-1) === "20261210000001_member_sigma.sql" && migs.at(-2) === "20261208000001_idx_twse.sql" && /create table if not exists job_runs \(\n {2}id {6}bigserial primary key,\n {2}job {5}text not null,\n {2}at {6}timestamptz not null default now\(\),\n {2}ok {6}boolean not null,/.test(initSql)
         && /\.from\("job_runs"\)\.select\("job"\)\.in\("job", names\)\.eq\("ok", true\)\.gte\("at", /.test(deno), migs.slice(-2));
   }
 

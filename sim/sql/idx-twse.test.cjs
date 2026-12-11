@@ -74,7 +74,10 @@ const lines = (fn) => [...fn.matchAll(/perform cron\.schedule\('([^']+)',\s*'([^
 
   console.log("\n[where the file stands, and what supabase/README.md says]");
   const readme = fs.readFileSync(path.join(ROOT, "supabase", "README.md"), "utf8");
-  ck(`the file sorts last of ${migs.length} migrations (${migs.at(-1)}), so the server's checks read its installer as the newest`, migs.at(-1) === FILE);
+  // since IDX-2σa (10 Dec 2026) a file sorts after it, which adds columns only: this file's installer is still the newest
+  const later = migs.filter((f) => f > FILE);
+  ck(`no file after it redefines the installer (${later.join(", ") || "none after it"}: ${later.filter((f) => installer(read(f)) !== "").length} that do), so the server's checks read its installer as the newest`,
+    JSON.stringify(later) === JSON.stringify(["20261210000001_member_sigma.sql"]) && later.every((f) => installer(read(f)) === "" && !/cron\.schedule/.test(read(f))), later);
   ck("supabase/README.md names both new schedules with their times and asks (`11,31,51 1-5 * * 1-5`, `job=flow&idx=TWSE`; `10 1 * * *`, `job=sectors&idx=TWSE&limit=400`) and the installer's 47",
     readme.includes("`monitor-flow-twse` (`11,31,51 1-5 * * 1-5`, `job=flow&idx=TWSE`)") && readme.includes("`monitor-sectors-twse` (`10 1 * * *`, `job=sectors&idx=TWSE&limit=400`)") && /sets 47 schedules/.test(readme));
 

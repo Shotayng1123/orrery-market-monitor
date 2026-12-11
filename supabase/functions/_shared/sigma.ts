@@ -54,6 +54,24 @@ export function sigmaStats(closes: Array<{ d: string; close: number }>, units: U
   const a = take(0), b = take(1);
   return { sd: sdOf(a), n: a.length, from: desc[SIGMA_N]?.d ?? null, to: desc[0]?.d ?? null, sdx: sdOf(b), nx: b.length, fromx: desc[SIGMA_N + 1]?.d ?? null, tox: desc[1]?.d ?? null };
 }
+// ---- an index member's σ (IDX-2σa, 10 Dec 2026: slice 8 of the index pages' work order) ----
+// The statistics job (istats.ts computeIndexStats, which jobs/stats_deno.ts runs for TOPIX and TWSE's list) works out each
+// member's σ from the daily closes it already pulls, by the rule above on a price, and keeps both windows in
+// constituent_stats (migration 20261210000001) under fn_table_stats' names: a row of a list is then a StatX (below) as it
+// stands, and usableSd(row.sd63, row.n63) reads it with no mapping.
+/** constituent_stats' σ columns (migration 20261210000001); a database from before has none of them. */
+export const MEMBER_SIGMA_COLS = ["sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"] as const;
+export interface MemberSigma { sd63: number | null; n63: number; from63: string | null; to63: string | null; sd63x: number | null; n63x: number; from63x: string | null; to63x: string | null }
+/** A member's two windows from its booked closes, oldest first: the 63 changes ending at the newest close, and the 63
+ *  ending at the close before it. */
+export function memberSigma(closes: Array<{ d: string; close: number }>): MemberSigma {
+  const s = sigmaStats(closes, "price");
+  return { sd63: s.sd, n63: s.n, from63: s.from, to63: s.to, sd63x: s.sdx, n63x: s.nx, from63x: s.fromx, to63x: s.tox };
+}
+/** Whether a database's answer is that one of those columns is not there (Postgres on a read, PostgREST on a write). */
+export const lacksSigmaCols = (message: string): boolean => /does not exist|could not find the/i.test(message) && MEMBER_SIGMA_COLS.some((c) => new RegExp(`\\b${c}\\b`).test(message));
+/** A row to write to such a database: key for key as before. */
+export function withoutSigmaCols<T extends object>(row: T): T { for (const c of MEMBER_SIGMA_COLS) delete (row as Record<string, unknown>)[c]; return row; }
 /** A σ to measure with: none from fewer than SIGMA_MIN changes, nor a zero one. */
 export const usableSd = (sd: number | null | undefined, n: number | null | undefined): number | null => (fin(sd) && sd > 0 && (n ?? 0) >= SIGMA_MIN ? sd : null);
 /** The day's move in σ: its change (own units) over the σ of the changes before it. */

@@ -778,7 +778,8 @@ console.log("\n[BI] P-2.5 gamma merged (30 Nov 2026) and epsilon (1 Dec 2026), a
   // function or a policy, in this order (since L-5, 1 Dec 2026, a file after them may only add columns: the alerts' limit,
   // 20261201000003_alerts_limit.sql, makes none, so these counts stand; since IDX-4a-2, 8 Dec 2026, a later file may also
   // redefine a function an earlier file made, as 20261208000001_idx_twse.sql redefines monitor_install_cron: one more
-  // definition of a function the database has, no function more)
+  // definition of a function the database has, no function more; 20261210000001_member_sigma.sql, IDX-2σa, adds columns
+  // only)
   const names = (() => { try { return readdirSync(new URL("../supabase/migrations/", import.meta.url)).filter((f) => f.endsWith(".sql")).sort(); } catch { return [] as string[]; } })();
   const FOUR = ["20261130000003_pf_session_facts.sql", "20261130000004_pf_order_within.sql", "20261201000001_pf_fill_log.sql", "20261201000002_pf_fill_book_held.sql"], from4 = names.indexOf(FOUR[0]);
   const sqlOf = (f: string) => readText(new URL(`../supabase/migrations/${f}`, import.meta.url), "utf8").replace(/--.*$/gm, ""), fnRe = /\bcreate\s+(?:or\s+replace\s+)?function\s+(?:public\.)?([a-z_0-9]+)\s*\(/gi;
@@ -1081,7 +1082,7 @@ console.log("\n[TIE] TIE-1 (9 Dec 2026): what README.md says of a name in two li
     ["their name and lists by NAME_ORDER, the larger size", /oneRowPerName\(rows\)\.map\(/.test(uni) && /name: r\.name, short: shortName\(r\.name\), mcapUsd: size\.get\(r\.symbol\) \?\? null, idxs/.test(uni)],
     ["WATCHLIST by symbol and list", /\.in\("symbol", syms\)\.neq\("idx", "TWSE"\)\.order\("symbol"\)\.order\("idx"\), \[/.test(api)],
     ["NAME_ORDER: the S&P 500, the Nikkei 225, the Nasdaq-100, TOPIX first", /export const NAME_ORDER = \["SP500", "NK225", "NDX", "TOPIX", /.test(row)],
-    ["the database check run by npm test", /&& node --experimental-strip-types tie-order\.test\.cjs"/.test(sql) && tie.includes("NAME_ORDER")],
+    ["the database check run by npm test", /&& node --experimental-strip-types tie-order\.test\.cjs(?:"| &&)/.test(sql) && tie.includes("NAME_ORDER")],
     ["sim/logic.test.ts [TIE]", logic.includes("[TIE] TIE-1 (9 Dec 2026")],
   ];
   ck(`README: a name in two lists, read whole, in ${S.length} sentences (${said.map((x, i) => `${i + 1} ${x}`).join(", ")}), and supabase/README.md's WATCHLIST (${supa.includes(supaS)}); the code (${facts.map(([k, v]) => `${k} ${v}`).join("; ")})`,
@@ -1149,8 +1150,8 @@ console.log("\n[TW] IDX-4a-2 (8 Dec 2026): what README.md and supabase/README.md
   const argOf = (name: string): string => new RegExp(`perform cron\\.schedule\\('${name}',\\s*'[^']+',\\s*\\$c\\$select monitor_call\\('daily', '([^']+)'\\)`).exec(mig)?.[1] ?? "";
   const body = mig.slice(mig.indexOf("function monitor_install_cron"), mig.indexOf("end $$", mig.indexOf("function monitor_install_cron"))), nSched = (body.match(/perform cron\.schedule\(/g) ?? []).length;
   const B = `- TWSE's listed companies (IDX-4a-2, \`20261208000001_idx_twse.sql\`): the constituents job (\`monitor-constituents\`, \`${cronOf("monitor-constituents")}\`) reads the list \`TWSE\` with the others, robots.txt first; \`monitor-flow-twse\` (\`${cronOf("monitor-flow-twse")}\`, \`${argOf("monitor-flow-twse")}\`) pulls its quotes on weekdays while Taipei trades, and \`monitor-sectors-twse\` (\`${cronOf("monitor-sectors-twse")}\`, \`${argOf("monitor-sectors-twse")}\`) names its sectors and English names after the shared \`monitor-sectors\` (\`${cronOf("monitor-sectors")}\`), which leaves its rows out. The installer (\`monitor_install_cron\`) sets ${nSched} schedules. TWSE's statistics and money flow run on GitHub with TOPIX's (\`stats-topix\`). No screen shows the list to everyone yet (IDX-10); since IDX-4b TAIEX's EQUITIES page shows it to the preview account.`;
-  ck(`supabase/README.md (b): the schedules as the migration sets them (${["monitor-constituents", "monitor-flow-twse", "monitor-sectors-twse", "monitor-sectors"].map((n) => `${n} "${cronOf(n)}"`).join(", ")}; ${nSched} in the installer), the newest migration (${migs.at(-1)}), and the relay's line for TWSE's flow the same (${/name: "monitor-flow-twse", cron: "11,31,51 1-5 \* \* 1-5", job: "flow", idx: "TWSE"/.test(relay)})`,
-    supa.includes(B) && cronOf("monitor-flow-twse") === "11,31,51 1-5 * * 1-5" && argOf("monitor-flow-twse") === "job=flow&idx=TWSE" && argOf("monitor-sectors-twse") === "job=sectors&idx=TWSE&limit=400" && nSched === 47 && migs.at(-1) === "20261208000001_idx_twse.sql"
+  ck(`supabase/README.md (b): the schedules as the migration sets them (${["monitor-constituents", "monitor-flow-twse", "monitor-sectors-twse", "monitor-sectors"].map((n) => `${n} "${cronOf(n)}"`).join(", ")}; ${nSched} in the installer), the newest migration (${migs.at(-1)}, IDX-2σa's since 10 Dec 2026, which adds columns only), and the relay's line for TWSE's flow the same (${/name: "monitor-flow-twse", cron: "11,31,51 1-5 \* \* 1-5", job: "flow", idx: "TWSE"/.test(relay)})`,
+    supa.includes(B) && cronOf("monitor-flow-twse") === "11,31,51 1-5 * * 1-5" && argOf("monitor-flow-twse") === "job=flow&idx=TWSE" && argOf("monitor-sectors-twse") === "job=sectors&idx=TWSE&limit=400" && nSched === 47 && migs.includes("20261208000001_idx_twse.sql") && migs.at(-1) === "20261210000001_member_sigma.sql"
       && /name: "monitor-flow-twse", cron: "11,31,51 1-5 \* \* 1-5", job: "flow", idx: "TWSE"/.test(relay), { has: supa.includes(B), nSched, newest: migs.at(-1) });
   // the live check's two parts, as supabase/README.md and README.md say them
   const marks = live.slice(live.indexOf('part("marks"'), live.indexOf('part("', live.indexOf('part("marks"') + 5));
@@ -1459,6 +1460,36 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's
     && run.includes('{ name: "index-room-2", needs: ["mock"] }') && JSON.parse(PART_ONE).includes("index-room-2") && !JSON.parse(PART_ONE).includes("index-room");
   ck(`OFF-1: index-room's 41 checks are two suites, index-room-2 run in part 1 and index-room in part 3 (${wired}); the file's layouts split ${halves.join(" and ")}, ${halves.reduce((a, b) => a + b, 0)} in all, as the README gives them`,
     wired && halves.length === 2 && halves[0] + halves[1] === 41 && flat.includes(`\`index-room\` (${halves[0]}) and \`index-room-2\` (${halves[1]})`), { wired, halves });
+}
+
+console.log("\n[MS] IDX-2σa (10 Dec 2026): what supabase/README.md and README.md say of each index member's σ, held to the migration, sigma.ts, the statistics job, EQUITIES' route and sim/sql/member-sigma.test.cjs");
+{
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const flat = (t: string) => t.replace(/\s+/g, " "), supa = flat(src("supabase/README.md")), readme = flat(src("README.md"));
+  const FILE = "20261210000001_member_sigma.sql", mig = src(`supabase/migrations/${FILE}`), sig = src("supabase/functions/_shared/sigma.ts"), ist = src("supabase/functions/_shared/istats.ts");
+  const api = src("supabase/functions/api/index.ts"), deno = src("jobs/stats_deno.ts"), pkg = src("sim/sql/package.json"), test = src("sim/sql/member-sigma.test.cjs");
+  const cols = [...mig.matchAll(/^alter table constituent_stats add column if not exists ([a-z0-9]+) /gm)].map((m) => m[1]);
+  const named = /export const MEMBER_SIGMA_COLS = \[([^\]]*)\] as const;/.exec(sig)?.[1]?.split(",").map((x) => x.trim().replace(/"/g, "")) ?? [];
+  const min = Number(/export const SIGMA_N = 63, SIGMA_MIN = (\d+);/.exec(sig)?.[1] ?? NaN);
+  const NOT = ", σ not stored: the database has no σ columns";
+  const code = {
+    cols: JSON.stringify(cols) === JSON.stringify(["sd63", "n63", "from63", "to63", "sd63x", "n63x", "from63x", "to63x"]) && JSON.stringify(named) === JSON.stringify(cols),
+    rule: /export function memberSigma\(closes: Array<\{ d: string; close: number \}>\): MemberSigma \{\n {2}const s = sigmaStats\(closes, "price"\);/.test(sig),
+    job: /\.\.\.memberSigma\(closes\.map\(\(x\) => \(\{ d: x\.d, close: x\.v \}\)\)\)/.test(ist) && ist.includes(`"${NOT}"`) && /^import \{ computeIndexStats, computeMoneyFlow \} from "\.\.\/supabase\/functions\/_shared\/istats\.ts";$/m.test(deno),
+    route: /MEMBER_SIGMA_COLS\.join\(","\)/.test(api.slice(api.indexOf("async function indexStats("), api.indexOf("async function breadthHistory("))),
+    test: pkg.includes("node --experimental-strip-types member-sigma.test.cjs") && test.includes(`const FILE = "${FILE}"`),
+    // the migration's own comment on from63 says what this README says (sigma.ts sigmaStats: from is the 64th close back)
+    from63: /^alter table constituent_stats add column if not exists from63 +date; +-- the window's first close \(none where the job holds fewer than 64 closes\)$/m.test(mig),
+  };
+  const S = [
+    `- Each index member's σ (IDX-2σa, \`${FILE}\`): \`constituent_stats\` gains eight columns, nullable and with no default, under the names \`fn_table_stats\` gives the market table's: \`sd63\`, \`n63\`, \`from63\` and \`to63\`, the σ of the daily changes in per cent over the 63 sessions that end at the row's booked close \`d\`, the changes counted in it and its first and last close (\`from63\` none where the job holds fewer than 64 closes); and \`sd63x\`, \`n63x\`, \`from63x\` and \`to63x\`, the same for the 63 that end at the close before \`d\`.`,
+    `The statistics job (\`computeIndexStats\`, which \`jobs/stats_deno.ts\` runs for TOPIX and TWSE's list on GitHub) works them out from the daily closes it already pulls, with \`_shared/sigma.ts\` \`memberSigma\` (\`sigmaStats\` on a price), a Taipei name's closes dated by its Taipei session as it books them, and makes no request more; a window of fewer than ${min} changes is stored all the same, and \`usableSd\` takes no σ from it.`,
+    "The flow job's writes leave them as they are. `index_stats` sends the eight on each member row (MOVERS' rows too) under the same names, so a row is a `StatX` for `tableLastSession` and `usableSd(sd63, n63)` reads it as it stands; no screen reads them yet.",
+    `On a database from before the file the job writes every other column, and its detail says so in words before the 429 count ("${NOT}"); the route answers without the eight. A server from before writes and reads none of them: a row it books then keeps a σ worked out for an earlier close, whose \`to63\` is not the row's \`d\`.`,
+  ];
+  const R = "And since 10 Dec 2026 (IDX-2σa, `member-sigma.test.cjs`) each index member's σ: every migration file applied in order and the σ file twice, adding eight columns and changing no row; the statistics job's and EQUITIES' route's own code run against it, each member's two windows `sigmaStats` on the closes the job pulled (booked after a close, and at their quotes during a session), at 59, 60 and 61 changes, with too few closes, for a Taipei name dated by its session and for a list of 1,201 names written in three parts of 500 rows; on the new database no request to Yahoo or to the database that the job of before did not make, and a write it refuses for any reason but a missing column stops the job as before; and rule S three ways.";
+  ck(`supabase/README.md says what the eight columns hold, who writes them and what reads them, in the code's own names and figures (${S.filter((x) => supa.includes(x)).length} of ${S.length} sentences; the migration's columns ${cols.join(",") || "none"}, SIGMA_MIN ${min}; the code: ${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}), and README.md names the database check (${readme.includes(R)})`,
+    S.every((x) => supa.includes(x)) && readme.includes(R) && min === 60 && Object.values(code).every(Boolean), { missing: S.filter((x) => !supa.includes(x)).map((x) => x.slice(0, 80)), readme: readme.includes(R), code });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

@@ -1,6 +1,7 @@
 // Constituent statistics for the EQUITIES pages, from Yahoo daily closes (spark, one request per 20 names,
 // five years of history): day / week / month / quarter / half-year / year / three-year changes, 50- and
-// 200-day averages, 52-week range; a daily breadth history over the last three years; market cap, volume and
+// 200-day averages, 52-week range; since IDX-2σa (10 Dec 2026) the σ of the daily changes over the 63 sessions to the
+// newest close and to the one before (sigma.ts memberSigma); a daily breadth history over the last three years; market cap, volume and
 // average volume from the quote endpoint (treemap sizing and flow by sector); net money flow from minute bars.
 // Plus FINRA daily US short-volume ratios.
 import { chunk, db, selectAll } from "./db.ts";
@@ -12,6 +13,7 @@ import { selectCols } from "./paging.ts";
 import { localDate } from "./sessions.ts";
 import { tseHolidays } from "./assets.ts";
 import { LIMIT_COLS, LIMIT_LISTS, beyondNote, lacksLimitCols, quotePrint, rowLimitState, runCols, shiftPrev, untradedOf, withoutLimitCols, type LimitStat } from "./rules/limitrow.ts";
+import { lacksSigmaCols, memberSigma, withoutSigmaCols } from "./sigma.ts";
 
 interface Constituent { idx: string; symbol: string; name: string; name_en: string | null; sector: string | null; gics_industry: string | null; weight: number | null }
 
@@ -70,16 +72,27 @@ async function storedRows(idx: string): Promise<{ rows: Array<LimitStat & { name
   const { rows, set } = await selectCols<LimitStat & { name: string }>((cols) => db.from("constituent_stats").select(cols).eq("idx", idx).order("symbol"), ["symbol,name,d,close,prev,q_price,q_prev,q_time,volume," + LIMIT_COLS.join(","), "symbol,name,d,close"], (e) => lacksLimitCols(e instanceof Error ? e.message : String(e)));
   return { rows, lim: set === 0 };
 }
-/** A list's rows upserted; on a database without the chip's columns, or one whose schema has not caught up with them,
- *  written without them (key for key as before) rather than not at all. */
-async function upsertStats(rows: Array<Record<string, unknown>>, lim: boolean): Promise<void> {
+/** A list's rows upserted; on a database without the chip's columns, or without the members' σ (migration
+ *  20261210000001, IDX-2σa), or one whose schema has not caught up with them, written without them (key for key as
+ *  before) rather than not at all. False where the σ was not stored for that reason (the job's detail says so in fixed
+ *  words, never the database's message). */
+async function upsertStats(rows: Array<Record<string, unknown>>, lim: boolean): Promise<boolean> {
   if (!lim) for (const r of rows) withoutLimitCols(r);
+  let sig = true;
   for (const part of chunk(rows, 500)) {
-    let { error: ue } = await db.from("constituent_stats").upsert(part, { onConflict: "idx,symbol" });
-    if (ue && lim && lacksLimitCols(ue.message)) ({ error: ue } = await db.from("constituent_stats").upsert(part.map((r) => withoutLimitCols({ ...r })), { onConflict: "idx,symbol" }));
-    if (ue) throw new Error("constituent_stats: " + ue.message);
+    let body = sig ? part : part.map((r) => withoutSigmaCols({ ...r })), withLim = lim;
+    for (;;) {   // at most three tries: as is, then without the σ, then without the chip's columns
+      const { error: ue } = await db.from("constituent_stats").upsert(body, { onConflict: "idx,symbol" });
+      if (!ue) break;
+      if (sig && lacksSigmaCols(ue.message)) { sig = false; body = body.map((r) => withoutSigmaCols({ ...r })); continue; }
+      if (withLim && lacksLimitCols(ue.message)) { withLim = false; body = body.map((r) => withoutLimitCols({ ...r })); continue; }
+      throw new Error("constituent_stats: " + ue.message);
+    }
   }
+  return sig;
 }
+/** The detail's clause where the database has no σ columns yet (IDX-2σa): fixed words. */
+const SIGMA_NOT_STORED = ", σ not stored: the database has no σ columns";
 const sessionOf = (symbol: string) => (iso: string) => localDate(tzOf(symbol), Date.parse(iso) / 1000);
 
 // Each list job counts Yahoo's 429 answers in its own run (IDX-1a-1): the detail line ends ", Yahoo 429s N", and a run
@@ -110,6 +123,8 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
       close: last, prev: back(1), pct1d: pct(back(1), last), pct1w: pct(back(5), last), pct1m: pct(back(21), last), pct3m: pct(back(63), last), pct6m: pct(back(126), last),
       pct12m: pct(back(252) ?? (n >= 200 ? vals[0] : null), last), pct36m: pct(back(756) ?? (n >= 600 ? vals[0] : null), last),
       dma50: m50[n - 1], dma200: m200[n - 1], hi52: ex.hi[n - 1] ?? Math.max(...vals.slice(-252)), lo52: ex.lo[n - 1] ?? Math.min(...vals.slice(-252)), updated_at: new Date().toISOString(),
+      // IDX-2σa: the σ of the daily changes, both windows, by the market table's rule on these very closes (no request more)
+      ...memberSigma(closes.map((x) => ({ d: x.d, close: x.v }))),
     });
     // breadth history: one count per date over the last three years
     for (let i = 1; i < n; i++) {
@@ -144,7 +159,7 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
       if (tokyo) Object.assign(r, hol ? runCols(tails.get(r.symbol as string) ?? [], hol, untradedOf({ q_time: at ?? s?.q_time ?? null, volume: at ? (r.volume as number | null) : s?.volume ?? null, ...prevCols }, hol)) : { lim_run: null, lim_d: null });
     }
   }
-  await upsertStats(rows, lim);
+  const sig = await upsertStats(rows, lim);
   // drop statistics of names that left the index
   const keep = new Set(rows.map((r) => r.symbol as string));
   const stale = (await keyRows(idx)).map((r) => r.symbol).filter((s) => !keep.has(s));
@@ -153,7 +168,7 @@ export async function computeIndexStats(idx: IndexId, log: (s: string) => void =
   const bh = [...breadth.entries()].filter(([, b]) => b.n >= rows.length * 0.6).map(([d, b]) => ({ idx, d, ...b }));
   for (const part of chunk(bh, 1000)) { const { error: be } = await db.from("breadth_history").upsert(part, { onConflict: "idx,d" }); if (be) throw new Error("breadth_history: " + be.message); }
   log(`${idx}: ${rows.length} names`);
-  return `${idx}: ${rows.length} names, ${quoted} quoted, ${bh.length} breadth days${missing ? `, ${missing} without data` : ""}${stale.length ? `, ${stale.length} removed` : ""}${tallyTail(t)}`;
+  return `${idx}: ${rows.length} names, ${quoted} quoted, ${bh.length} breadth days${missing ? `, ${missing} without data` : ""}${stale.length ? `, ${stale.length} removed` : ""}${sig ? "" : SIGMA_NOT_STORED}${tallyTail(t)}`;
 }
 
 /** The quote's own price, the previous close it is measured against and the time it printed: what EQUITIES shows
