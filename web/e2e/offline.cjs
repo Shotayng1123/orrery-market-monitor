@@ -13,7 +13,7 @@ const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
 const net = { mode: "ok", calls: 0, table: 0, dberr: 0 };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
-const DB_UNREAD = "the Monitor's database could not be read just now";
+const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action");

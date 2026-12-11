@@ -10,7 +10,9 @@
 // with its message on the console, `hushed` counts the lines and prints none. The walls' look (part "pf",
 // jobs/lib/pfwalls.ts) prints its own lines, as before: counts, and the database's message when the look cannot be made.
 // Each request to the database waits at most READ_LIMIT_MS = 20 s (20,000 ms) for its whole answer (DB-R1, 11 Dec 2026),
-// and is then given up: its part says "no answer within 20 s". After the first part in which a read failed with the
+// and is then given up: its part says "no answer within 20 s", or, for a read whose failure the part prints in a line of
+// its own (the relay's requests to GitHub), that line says "could not be read (an error; …)", as the client gives the
+// cut read back as an error of no code. After the first part in which a read failed with the
 // database's statement timeout (57014) or ran out of that time, every later part that reads the database prints its head
 // and "not asked: the database answered too slowly in a part above", and asks it nothing: a database that is stalling is
 // not asked for more. The part "source" asks Yahoo alone and still runs; the part "pf" not asked ends the run with a
@@ -105,7 +107,7 @@ const CLAUSES: Clause[] = [
     `; on screen (?:${C6} min behind \\(${SYM}\\)|nothing expected)`, "\\)"].map((s) => clause("next", s)),
   // clauses that may follow a message: fixed words and counts only
   ...[`, alerts idx ${C6} / σ ${C6}(?: / stocks ${C6} of ${C6})?`, `, alerts ${C6}`, ", alerts failed(?!:)", `, push: ${C6} alerts, no devices`, `, push: ${C6} alerts, ${C6} sent(?:, ${C6} failed)?(?:, ${C6} devices gone)?(?:, ${C6} over the limit)?`,
-    `, own answers stopped \\(${BEHIND}\\): relay (?:asked recently|no token|asked)`, `, jobs: ${JOB} done`, `; ${JOB} done`, `; here ${READ}`, ` \\(here ${READ}`, `; the server's own answers ${READ}`, `, Yahoo 429s ${C6}`, `; table ${C6} rows`].map((s) => clause("resume", s)),
+    `, own answers stopped \\(${BEHIND}\\): relay (?:asked recently|no token|asked)`, `, earlier close not read for ${C6} of the table's rows`, `, jobs: ${JOB} done`, `; ${JOB} done`, `; here ${READ}`, ` \\(here ${READ}`, `; the server's own answers ${READ}`, `, Yahoo 429s ${C6}`, `; table ${C6} rows`].map((s) => clause("resume", s)),
   ...[", push failed: ", ", own reading not saved: ", ", relay not asked: ", ", futures not read: ", ", alerts failed: ", `, jobs: ${JOB} failed: `, `; ${JOB} failed: `, `, own answers stopped \\(${BEHIND}\\): relay not asked: `].map((s) => clause("resume", s, true)),
 ];
 const plain = (detail: string | null | undefined, job: string, ok: boolean, where = "job_runs"): string => {

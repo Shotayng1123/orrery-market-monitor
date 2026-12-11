@@ -15,7 +15,7 @@
 // sign-in with the old shared password (MONITOR_PASSWORD), which then has to be changed: nobody can claim the
 // manager's email by signing up first.
 import { db } from "./db.ts";
-import { dbRead } from "./paging.ts";
+import { DbFailure, dbRead } from "./paging.ts";
 import { signToken, type TokenPayload } from "./auth.ts";
 import { clientIp, json, siteUrl, timingSafeEqual } from "./http.ts";
 import { mailReady, mailSetup, sendMail } from "./mail.ts";
@@ -118,8 +118,10 @@ export async function signupStart(req: Request): Promise<Response> {
 
 /** One try at the code for an address: 400 with the words to show when it does not pass. `use` uses the code up. */
 async function tryCode(req: Request, ip: string, email: string, code: string, use: boolean): Promise<Response | null> {
+  // (a check that fails is the database's fault, not the code's: the api function answers it with fixed words, never
+  // the database's own message; DB-R1's second fix round, 11 Dec 2026)
   const { data, error } = await db.rpc("email_code_check", { p_email: email, p_hash: await codeHash(codeSecret(), email, code), p_max_tries: CODE_MAX_TRIES, p_use: use });
-  if (error) return json(req, { error: error.message }, 500);
+  if (error) throw new DbFailure(error);
   const r = ((data ?? []) as Array<{ status: string; tries_left: number }>)[0];
   const refused = checkRefusal(r?.status ?? "", r?.tries_left ?? 0);
   if (!refused) return null;

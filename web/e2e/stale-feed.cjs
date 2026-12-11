@@ -20,9 +20,11 @@ const arriving = () => ({ expected: true, ok: true, newest: new Date(Date.now() 
   for (const [name, opts, phone] of [["desktop", { viewport: { width: 1440, height: 900 } }, false], ["phone", { ...devices["iPhone 13"] }, true]]) {
     console.log(`\n[${name}]`);
     const ctx = await b.newContext(opts); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
-    let feed = stopped(), relay;   // relay: absent from a server older than the second path
+    let feed = stopped(), relay, fault = null;   // relay: absent from a server older than the second path; fault: health answers an error ("abort": no answer)
     await routes(p);
     await p.route("**/fakeapi?*", (r) => { const a = new URL(r.request().url()).searchParams.get("action"); if (a !== "health") return r.fallback();
+      if (fault === "abort") return r.abort("internetdisconnected");
+      if (fault) return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ error: fault }) });
       r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ...base(), ...(feed ? { feed } : {}), ...(relay !== undefined ? { relay } : {}) }) }); });
     await p.goto(STANDIN + "#market", { waitUntil: "networkidle" }); await p.waitForSelector("#feedbar", { timeout: 8000 }); await p.waitForTimeout(300);
     const menu = async (open) => { if (!phone) return; const on = await p.evaluate(() => document.querySelector("#topbar").classList.contains("open")); if (on !== open) { await p.locator('#topbar button[aria-expanded]').click(); await p.waitForTimeout(250); } };
@@ -51,6 +53,22 @@ const arriving = () => ({ expected: true, ok: true, newest: new Date(Date.now() 
     const handed = await see();
     feed = stopped(); relay = { since: new Date(Date.now() - 42 * 60e3).toISOString(), ownLateMin: 52 }; await menu(true); await p.locator("#nxt").click(); await menu(false); await p.waitForSelector("#feedbar", { timeout: 8000 });
     const both = await see();
+    // DB-R1's second fix round (11 Dec 2026): the page's own check not made. Health answers 500 with the fixed words (this
+    // server, its database not read), then nothing (no connection, with any server): DATA ✕ and no red bar, the bar of a
+    // stop seen before taken away, as the page cannot say whether new prices are arriving; Help's "No new prices" says so
+    fault = "the Monitor's database could not be read"; await menu(true); await p.locator("#nxt").click(); await menu(false);
+    await p.waitForFunction(() => !document.querySelector("#feedbar"), null, { timeout: 8000 }); const unread = await see();
+    fault = "abort"; await menu(true); await p.locator("#nxt").click(); await menu(false); await p.waitForTimeout(900); const down = await see();
+    ck(`the page's own check not made (health answered 500 with the fixed words; then no answer): DATA ✕ and no red bar (${unread.chip}, bar ${unread.bar === null ? "none" : "drawn"}; ${down.chip}, bar ${down.bar === null ? "none" : "drawn"}), its reason the answer's words`,
+      unread.bar === null && /DATA\s*✕/.test(unread.chip) && /hl-bad/.test(unread.chipCls) && unread.title === "DATA HEALTH: the Monitor's database could not be read" && down.bar === null && /DATA\s*✕/.test(down.chip) && /hl-bad/.test(down.chipCls) && errs.length === 0, { unread, down, errs });
+    fault = null;
+    if (!phone) {
+      await p.locator("#help-ctl").click(); await p.waitForSelector(".helpbox");
+      const row = await p.evaluate(() => [...document.querySelectorAll(".helpbox dt")].find((d) => d.textContent === "No new prices")?.nextElementSibling?.textContent ?? null);
+      ck(`Help's "No new prices" says what DATA ✕ without the red bar means ("${(row ?? "").slice(-90)}")`,
+        !!row && row.endsWith("The source has stopped sending; the figures on screen are as of the time the bar gives. DATA ✕ without the red bar: the Monitor could not make its own check (no connection to its server, its database could not be read, or another fault on the server), so it cannot say whether new prices are arriving."), row);
+      await p.keyboard.press("Escape"); await p.waitForTimeout(200);
+    }
     ck("handed back, the chip is green again; and if the prices stop although a relay is on, the red bar and DATA ✕ stand", /DATA\s*OK/.test(handed.chip) && !/SECOND PATH/.test(handed.title) && both.bar !== null && /DATA\s*✕/.test(both.chip) && /^DATA HEALTH: NO NEW PRICES/.test(both.title) && !/SECOND PATH/.test(both.title) && errs.length === 0, { handed: handed.chip, both: both.chip, title: both.title, errs });
     await ctx.close();
   }

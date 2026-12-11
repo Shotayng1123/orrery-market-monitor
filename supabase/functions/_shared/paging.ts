@@ -10,7 +10,7 @@ export class DbFailure extends Error {
   constructor(e: { message?: unknown; code?: unknown }) { super(String(e.message ?? "")); this.name = "DbFailure"; this.code = typeof e.code === "string" ? e.code : ""; }
 }
 /** What the page is told when a read of the database fails: fixed words, the same for every route. */
-export const DB_UNREAD = "the Monitor's database could not be read just now";
+export const DB_UNREAD = "the Monitor's database could not be read";
 /** The two answers that mean a column the read asks for is not in the database: Postgres's own (42703, which PostgREST
  *  passes on for a select of an unknown column: sim/sql/alerts-limit.test.cjs, limit-inputs.test.cjs and member-sigma.test.cjs
  *  meet it on PGlite) and PostgREST's (PGRST204, "Could not find the '…' column of '…' in the schema cache", which

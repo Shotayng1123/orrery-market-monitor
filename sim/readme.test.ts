@@ -12,7 +12,9 @@
 // web/src/lib/contrib.ts, whose three, lib/fmt.ts, lib/labels.ts and lib/time.ts, import nothing), so
 // jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
 // and starts nothing (CI-3).
-import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readdirSync as readDir, readFileSync as readText, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join as joinPath } from "node:path";
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -1625,29 +1627,93 @@ console.log("\n[S10] IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3 slice 10, the
     !!fmin && readme.includes(`its 1D as shown is ${fmin} or more either way`) && at.min && at.under && at.minNeg && readme.includes("the five rows with the largest shares, their contributions added") && took === "AAA,BBB,CCC,DDD,EEE" && byMove !== took, { fmin, at, took, byMove });
 }
 
-console.log("\n[DBR] DB-R1 (11 Dec 2026): the api routes supabase/README.md says answer a failed read of the database with fixed words are the routes sim/logic.test.ts [DBR] makes fail, and the parts it says are still read apart are so in the code");
+console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked where every read of the database fails, answers the fixed words or is one supabase/README.md names as read apart, with its reason; the parts it says are read apart are so in the code");
 {
   const sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8"), logic = readText(new URL("./logic.test.ts", import.meta.url), "utf8");
   const src = (f: string) => readText(new URL(`../supabase/functions/${f}`, import.meta.url), "utf8");
-  const api = src("api/index.ts"), paging = src("_shared/paging.ts"), table = src("_shared/tablecore.ts"), stock = src("_shared/stock.ts");
+  const api = src("api/index.ts"), paging = src("_shared/paging.ts"), table = src("_shared/tablecore.ts"), stock = src("_shared/stock.ts"), route = src("_shared/pf/route.ts"), tickTs = src("_shared/tick.ts");
   const fn = (t: string, head: string) => { const i = t.indexOf(head); return i < 0 ? "" : t.slice(i, t.indexOf("\n}\n", i)); };
   const bullet = /\n- Since DB-R1 \(11 Dec 2026\) the `api` routes [^\n]*/.exec(sup)?.[0] ?? "";
   const words = /export const DB_UNREAD = "([^"]+)";/.exec(paging)?.[1] ?? "";
-  const list = new RegExp(`answer 500 with the fixed words "${words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}": ((?:\`[a-z_]+\`, )+\`[a-z_]+\` and \`[a-z_]+\`), and the account check of every signed-in route`).exec(bullet)?.[1] ?? "";
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const list = new RegExp(`answer 500 with the fixed words "${esc(words)}": ((?:\`[a-z_]+\`, )+\`[a-z_]+\` and \`[a-z_]+\`), and the account check of every signed-in route`).exec(bullet)?.[1] ?? "";
   const named = [...list.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]);
-  const fails = logic.slice(logic.indexOf("const FAILS: Case[] = ["), logic.indexOf("const EMPTY: Array<"));
-  const failed = [...new Set([...fails.matchAll(/qs: "action=([a-z_]+)/g)].map((m) => m[1]))];
-  const routes = (r: string) => api.includes(`case "${r}":`) || api.includes(`action === "${r}"`);
-  ck(`the README's routes (${named.length}) are the routes [DBR] makes fail (${failed.length}), each a route of the api function, in the README's words ("${words}")`,
-    !!words && named.length > 20 && JSON.stringify([...named].sort()) === JSON.stringify([...failed].sort()) && named.every(routes), { notFailed: named.filter((r) => !failed.includes(r)), notNamed: failed.filter((r) => !named.includes(r)), notRoutes: named.filter((r) => !routes(r)) });
+  // the read-apart routes, each group of names with its reason in brackets after it
+  const apartText = /The other routes are read apart, each as on main: (.*?)\. `sim\/readme\.test\.ts` \[DBR\] asks every route/.exec(bullet)?.[1] ?? "";
+  const reasons = new Map<string, string>();
+  for (const m of apartText.matchAll(/((?:`[A-Za-z_]+`(?:, | and )?)+) \(([^()]+)\)/g)) for (const n of m[1].matchAll(/`([A-Za-z_]+)`/g)) reasons.set(n[1], m[2].trim());
+  // 1. every action the function knows: its own dispatch (Deno.serve's `action === "…"` and `case "…":`) and the paper
+  // portfolio's PF_ACTIONS; those before the token is verified are asked with no account read allowed
+  const serve = api.slice(api.indexOf("Deno.serve("), api.indexOf("\n});\n", api.indexOf("Deno.serve(")));
+  const preAuth = serve.slice(0, serve.indexOf("verifyToken("));
+  const own = [...new Set([...serve.matchAll(/action === "([a-z_]+)"/g), ...serve.matchAll(/case "([a-z_]+)":/g)].map((m) => m[1]))];
+  const pf = [...(/export const PF_ACTIONS = \[([^\]]*)\]/.exec(route)?.[1] ?? "").matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+  const actions = [...own, ...pf.filter((a) => !own.includes(a))];
+  // 2. each asked through the function's own handler, in the stand-in world of sim/logic.test.ts [DBR] (its two files,
+  // read from it), where every request to the database fails with the statement timeout (57014), but the signed-in
+  // routes' account check (the first read of an account), which answers. The routes that take a body are given one;
+  // an address is put together at run time ("{addr}")
+  const PRE = /const DBR_PRE = String\.raw`([^`]*)`;/.exec(logic)?.[1] ?? "", PROGRAM = /const DBR_PROGRAM = String\.raw`([^`]*)`;/.exec(logic)?.[1] ?? "";
+  const USER = "standin-reader-1", MGR = "standin-manager-1", SENT = "ZqDBRXs";
+  const ACC = (id: string, role = "user") => ({ email: id, status: "active", role, must_change: false, tokens_after: "2026-01-01T00:00:00Z", created_at: "2026-01-01T00:00:00Z", pw_salt: "00", pw_iter: 1, pw_hash: "00", logins: 0 });
+  const PUSH = { endpoint: "https://fcm.googleapis.com/fcm/send/standin" }, DEVICE = { ...PUSH, p256dh: "standinkey", auth: "standinauth", scope: "all" };
+  const ASK: Record<string, { qs?: string; method?: string; body?: unknown; user?: string; env?: Record<string, string> }> = {
+    login: { method: "POST", body: { email: "{addr}", password: "standin-password-1" } }, signup: { method: "POST", body: { email: "{addr}", password: "standin-password-1" } },
+    signup_start: { method: "POST", body: { email: "{addr}" }, env: { RESEND_API_KEY: "standin-key", MAIL_FROM: "{addr}" } }, signup_verify: { method: "POST", body: { email: "{addr}", code: "123456" } },
+    signup_finish: { method: "POST", body: { email: "{addr}", code: "123456", password: "standin-password-1" } }, report_put: { method: "POST", body: { kind: "note", title: "standin", md: "standin" } },
+    change_password: { method: "POST", body: { current: "standin-wrong-1", next: "standin-password-2" } }, admin_users: { user: MGR }, admin_set: { method: "POST", user: MGR, body: { email: "{addr}", op: "approve" } }, mail_test: { method: "POST", user: MGR, body: {} },
+    series: { qs: "symbol=%5EN225&range=12M" }, asset: { qs: "symbol=AAPL&lite=1" }, stock: { qs: "symbol=AAPL" }, report: { qs: "id=1" }, search: { qs: "q=standin" }, curve: { qs: "country=US" },
+    push_state: { method: "POST", body: PUSH }, push_sub: { method: "POST", body: DEVICE }, push_unsub: { method: "POST", body: PUSH }, push_test: { method: "POST", body: PUSH }, watch_set: { method: "POST", body: { symbol: "MSFT", on: true } },
+  };
+  const cases = actions.map((a) => { const k = ASK[a] ?? {}; return { key: a, qs: `action=${a}${k.qs ? "&" + k.qs : ""}${pf.includes(a) ? "&id=1" : ""}`, ...(k.method ? { method: k.method } : {}), ...(k.body !== undefined ? { body: k.body } : {}), user: k.user ?? USER,
+    env: { ...(k.env ?? {}), ...(pf.includes(a) ? { PF_PREVIEW_EMAILS: USER } : {}) }, tables: { accounts: [ACC(USER), ACC(MGR, "manager")] }, failAll: "57014", allow: preAuth.includes(`"${a}"`) ? [] : ["GET accounts@1"] }; });
+  // (Yahoo, stood in, knows the one stock asked for, so the routes that read it go on to the database)
+  const world = { at: "2026-12-11T12:10:00Z", user: USER, cases, tick: [], quotes: { AAPL: { regularMarketPrice: 230, regularMarketPreviousClose: 228, currency: "USD", quoteType: "EQUITY", longName: "Apple Inc.", fullExchangeName: "NasdaqGS", regularMarketTime: Date.parse("2026-12-11T12:00:00Z") / 1000, marketCap: 3.5e12, regularMarketVolume: 1e7 } } };
+  type Ans = { status?: number; body?: unknown; threw?: string };
+  let ran: { status: number | null; out: Record<string, Ans>; said: string[]; err: string } = { status: null, out: {}, said: [], err: "" };
+  const tmp = mkdtempSync(joinPath(tmpdir(), "orrery-dbr-routes-"));
+  try {
+    writeFileSync(joinPath(tmp, "pre.cjs"), PRE); writeFileSync(joinPath(tmp, "program.mjs"), PROGRAM); writeFileSync(joinPath(tmp, "empty.cjs"), "module.exports = {};\n"); writeFileSync(joinPath(tmp, "world.json"), JSON.stringify(world));
+    const r = spawnSync(process.execPath, ["--require", joinPath(tmp, "pre.cjs"), "--import", "tsx", joinPath(tmp, "program.mjs")], { cwd: fileURLToPath(new URL("../jobs/", import.meta.url)), encoding: "utf8", timeout: 180e3,
+      env: { ...process.env, DBR_WORLD: joinPath(tmp, "world.json"), DBR_STUBS: tmp, DBR_SEEN: joinPath(tmp, "seen.json"), DBR_ROOT: fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "") } });
+    try { ran = { status: r.status, err: (r.stderr || "").slice(0, 800), ...(JSON.parse(readText(joinPath(tmp, "seen.json"), "utf8")) as { out: Record<string, Ans>; said: string[] }) }; } catch { ran = { status: r.status, out: {}, said: [], err: (r.stderr || "").slice(0, 800) }; }
+  } finally { rmSync(tmp, { recursive: true, force: true }); }
+  const unread = actions.filter((a) => ran.out[a]?.status === 500 && JSON.stringify(ran.out[a]?.body) === JSON.stringify({ error: words }));
+  const apart = actions.filter((a) => !unread.includes(a)), why = (a: string) => reasons.get(a) ?? (pf.includes(a) ? reasons.get("PF_ACTIONS") : undefined);
+  const answered = actions.every((a) => typeof ran.out[a]?.status === "number");
+  ck(`the world ran with no network and every one of the function's ${actions.length} routes answered (${own.length} of its own dispatch, ${pf.length} of PF_ACTIONS; exit ${ran.status})`,
+    !!PRE && !!PROGRAM && ran.status === 0 && ran.said.length === 0 && actions.length > 50 && answered, { status: ran.status, err: ran.err, said: ran.said, missing: actions.filter((a) => typeof ran.out[a]?.status !== "number").map((a) => [a, ran.out[a]?.threw]) });
+  ck(`the README's routes that answer 500 with its words ("${words}") are the ${unread.length} that do so where every read fails (it names ${named.length})`,
+    !!words && named.length > 20 && JSON.stringify([...named].sort()) === JSON.stringify([...unread].sort()), { notSo: named.filter((r) => !unread.includes(r)).map((r) => [r, ran.out[r]?.status, JSON.stringify(ran.out[r]?.body ?? ran.out[r]?.threw).slice(0, 80)]), notNamed: unread.filter((r) => !named.includes(r)) });
+  const noReason = apart.filter((a) => !why(a)), strayApart = [...reasons.keys()].filter((n) => n !== "PF_ACTIONS" && !apart.includes(n));
+  ck(`each of the other ${apart.length} routes is named in its list of routes read apart, with its reason (${apart.length - noReason.length} of ${apart.length}), and it names no route that is not one of them or that answers the words`,
+    apart.length > 0 && noReason.length === 0 && strayApart.length === 0 && reasons.has("PF_ACTIONS"), { noReason: noReason.map((a) => [a, ran.out[a]?.status, JSON.stringify(ran.out[a]?.body ?? ran.out[a]?.threw).slice(0, 80)]), strayApart });
+  const leak = actions.filter((a) => JSON.stringify(ran.out[a]?.body ?? "").includes(SENT));
+  ck(`no route's answer carries the database's message, but the stock page's NEWS, as on main, which its reason names (${leak.join(", ") || "none"})`, leak.every((a) => a === "stock") && /the database's own words in NEWS/.test(why("stock") ?? ""), leak);
+  ck(`the sign-in form shows the fixed words while the database cannot be read, not "Wrong email or password" (login answers ${ran.out.login?.status}), and the README says so`,
+    unread.includes("login") && bullet.includes(`While the database cannot be read, the sign-in form shows these words, not "Wrong email or password"`), { login: ran.out.login, said: bullet.includes("the sign-in form shows these words") });
+  // 3. the parts still read apart, and the market table's stuck rows
   const srch = fn(api, "async function search(qs: string) {"), tick = fn(api, "async function tickerNames(): Promise<Map<string, string>> {");
-  const apart = {
-    search: /\n    db\.from\("instruments"\)\.select\("symbol,name,cls"\)/.test(srch) && !srch.includes("dbRead") && srch.includes("} catch { /* Yahoo search is best effort */ }") && bullet.includes("`search`'s read of the Monitor's own names (best effort beside Yahoo's, none where it fails)"),
+  // the minute's count of them (_shared/tick.ts), and the live check's clause that prints it (jobs/live_check.ts)
+  const count = /const unreadNote = table\.unread \? `([^`$]+)\$\{table\.unread\}([^`$]+)` : "";/.exec(tickTs);
+  const clause = count?.[1] && count?.[2] ? `${count[1].replace(/^, /, "")}3${count[2]}` : "";
+  const apartFacts = {
+    search: /\n    db\.from\("instruments"\)\.select\("symbol,name,cls"\)/.test(srch) && !srch.includes("dbRead") && srch.includes("} catch { /* Yahoo search is best effort */ }") && why("search") === "its read of the Monitor's own names is best effort beside Yahoo's, none where it fails",
     chips: tick.includes("await loadUniverse().catch(() => null);") && bullet.includes("the company names on a headline's chips (its symbol where they cannot be read)"),
     table: table.includes("const failed = e1 ?? e2 ?? e3 ?? e4 ?? e5 ?? e6;\n  if (failed) throw new DbFailure(failed);") && table.includes("  if (error) throw new DbFailure(error);\n  const h: Holidays = {};") && bullet.includes("(its instruments, quotes, anchors, statistics, futures' records or holiday rows), `tick` stores no table"),
-    soft: stock.includes("catch (e) { if (e instanceof DbFailure) throw e; console.log(`stock: ${what}:`"),
+    stock: !stock.includes("DbFailure") && !stock.includes("dbRead") && stock.includes("catch (e) { console.log(`stock: ${what}:`, e instanceof Error ? e.message : String(e)); return fallback; }") && /lose the true fresh Yahoo price, performance and chart/.test(why("stock") ?? ""),
+    stuck: table.includes("} catch { prevRows = []; prevUnread = true; }") && /const unread = p === "d1" && !useQuote && prevUnread/.test(table) && !!clause && bullet.includes(`its σ and their last session unknown: the page shows a dash, draws no last-session line, and no alert is raised from them; the answer counts them (\`unread\`), and so do the minute's note and the relay's line ("${clause}")`)
+      && readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8").includes(`\`${count?.[1] ?? "?"}\${C6}${count?.[2] ?? "?"}\``),
   };
-  ck(`the parts it says are read apart are so, and the table it says is not stored is built only from reads that answered: ${Object.entries(apart).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(apart).every(Boolean), apart);
+  ck(`the parts it says are read apart are so, and the table it says is not stored is built only from reads that answered, but a stuck row's earlier close, which marks the row unknown: ${Object.entries(apartFacts).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(apartFacts).every(Boolean), { apartFacts, clause });
+  // 4. Help's "No new prices" (the designer's words, DB-R1's second fix round): DATA ✕ without the red bar is the page's
+  // own check not made. The health route answers ok: true whenever it answers; the page marks DATA ✕ where its ask of
+  // health failed (an error answer, no connection), and takes the feed's reading, so the bar, away then
+  const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8"), app = readText(new URL("../web/src/App.tsx", import.meta.url), "utf8");
+  const HELP = " DATA ✕ without the red bar: the Monitor could not make its own check (no connection to its server, its database could not be read, or another fault on the server), so it cannot say whether new prices are arriving.";
+  const helpFacts = { help: help.includes(`The source has stopped sending; the figures on screen are as of the time the bar gives.${HELP}"]`), okAlways: /\n  return \{\n    ok: true,\n/.test(fn(api, "async function health() {")),
+    caught: app.includes("} catch (e) { setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays(); }"), bad: app.includes(`healthErr ? "bad" : !health ? "unk" : feedStopped ? "bad"`) };
+  ck(`Help's "No new prices" says what DATA ✕ without the red bar means, and the page draws it so: ${Object.entries(helpFacts).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(helpFacts).every(Boolean), helpFacts);
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
