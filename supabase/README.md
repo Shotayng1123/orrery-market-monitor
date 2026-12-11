@@ -870,6 +870,11 @@ Browsers already signed in stay signed in (tokens are signed with `MONITOR_TOKEN
   line's cap over the caps of the list, from which Contrib. and "5 largest by cap share" work out each company's share,
   counting it once: Nasdaq's caps themselves are not stored), a dash where a row has none, each sum over the list's rows that carry one, and the share GOOG and GOOGL
   take of it together.
+  Since C1-FIX (11 Dec 2026) the same read also takes each row's stored name (`constituent_stats.name`, the name
+  `index_stats` sends the page, on which R1 of `_shared/rules/company.ts` decides which lines are one company), read and
+  never printed; from it the part says, for each list, how many companies R1 finds with two or more lines and how many
+  lines they hold, and for NDX whether GOOG and GOOGL are one company ("one company", "two companies" or "not both in
+  the list"): counts and fixed words only.
   Market data and counts only: no email address, no watchlist.
   Each of its requests to the database waits at most 20 s (since DB-R1, 11 Dec 2026): after a part whose read failed
   with the statement timeout (57014) or got no answer in that time, every later part that reads the database says "not

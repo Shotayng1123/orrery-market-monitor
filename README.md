@@ -1373,7 +1373,11 @@ times as for any list. Since LC-IDX2 (11 Dec 2026) that part also prints, from i
 no sector (FLOW BY SECTOR's "Other") and their share of the list's turnover, and for NDX the caps as stored (Yahoo's
 `mcap`, US$ bn) and the shares of the caps in Nasdaq's list as stored (`weight`, which Contrib. uses) of GOOG, GOOGL,
 MSFT, AAPL and NVDA, each with its sum over the list's rows that carry one and the share of it GOOG and GOOGL
-take together.
+take together. Since C1-FIX (11 Dec 2026) the same read also takes each row's stored name (`name`, the name the page is
+sent), read and never printed, and the part says for each list how many companies have two or more share lines by the
+rule the page and the server share (`_shared/rules/company.ts` R1) and how many lines they hold ("NDX companies with two
+or more lines: 1 (2 lines)"), and for NDX whether GOOG and GOOGL are one company ("one company", "two companies" or "not
+both in the list").
 `sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds these sentences and the
 table below to the code.
 

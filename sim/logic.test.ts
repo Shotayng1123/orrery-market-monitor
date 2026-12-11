@@ -7500,22 +7500,35 @@ globalThis.fetch = async (input, init) => {
     // share GOOG and GOOGL take of it together. (2) Gate T2: each list's rows with no sector, which FLOW BY SECTOR groups
     // as "Other" (api/index.ts, r.sector ?? "Other"), and their share of the list's turnover, the figure FLOW sums. The
     // list's id as the σ lines name it; no sector, no other member's symbol and no value but those numbers is printed
-    const ix = (idx: string, symbol: string, mcap: unknown, weight: unknown, sector: unknown, turnover: unknown) => ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), mcap, weight, sector, turnover });
+    // since C1-FIX each row carries its stored name (constituent_stats.name, which the part reads and never prints): an
+    // e-mail address, a person's name and a sentinel in every one, Alphabet's two lines named as Nasdaq's list leaves them
+    // (one company by R1) in IX_SAME and named apart (two companies) in IX_DIFF
+    const NM = (k: string) => `Zq${k}Xs Jane Roe <jane.roe.${k.toLowerCase()}@example.org>`, ALPHA = `${NM("ALPHA")} Inc.`;
+    const ix = (idx: string, symbol: string, mcap: unknown, weight: unknown, sector: unknown, turnover: unknown, name: unknown = NM(symbol.replace(/\W/g, ""))) => ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), mcap, weight, sector, turnover, name });
     const IX_SAME = [
-      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 3.8124e12, 6.12, "Communication Services", 4e9),
-      ix("NDX", "GOOGL", 3.8124e12, 6.12, "Communication Services", 5e9), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", 6e9),
+      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 3.8124e12, 6.12, "Communication Services", 4e9, `${ALPHA} Class C Capital Stock`),
+      ix("NDX", "GOOGL", 3.8124e12, 6.12, "Communication Services", 5e9, ALPHA), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", 6e9),
       ix("NDX", "NVDA", 4.5e12, 7.22, null, 8e9), ix("NDX", "ZQSYMNDX1", 2.0e12, 4.0, "ZqSECTORXs Jane Planted", 1e9), ix("NDX", "ZQSYMNDX2", "ZqCAPXs", "ZqWXs", null, "ZqTURNXs"),
       ix("TWSE", "2330.TW", 9.0e12, null, "Information Technology", 3.0e10), ix("TWSE", "2317.TW", 2.0e12, null, null, 1.0e10), ix("TWSE", "2308.TW", null, null, null, null),
       ix("TWSE", "ZQSYMTW1", 1.0e12, null, "ZqSECTOR2Xs", 1.0e10), ix("lowercase-list", "ZQSYMLC1", null, null, null, null),
     ];
     // GOOG's and GOOGL's caps and shares apart, MSFT's none, NVDA not in the list; and GOOGL not in the list
     const IX_DIFF = [
-      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9),
+      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9, `${ALPHA} Class C Capital Stock`), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9, `${NM("OTHER")} Holdings`),
       ix("NDX", "MSFT", null, null, "Information Technology", 6e9), ix("NDX", "ZQSYMNDX1", 2.0e12, 4.0, "ZqSECTORXs Jane Planted", 1e9), ix("NDX", "ZQSYMNDX2", "ZqCAPXs", "ZqWXs", null, "ZqTURNXs"),
     ];
-    const IX_ONE = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", null), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", null)];
+    const IX_ONE = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", null, `${ALPHA} Class C Capital Stock`), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", null)];
+    // C1-FIX: S&P 500 with Wikipedia's marks ("(Class A)") on two pairs and a company of three lines; A and AAPL (one
+    // symbol starts the other, the names differ), a row with no name and one whose name is not text are each a company of
+    // their own, as R1 has it; no NDX, so no GOOG line
+    const IX_SP = [
+      ix("SP500", "FOX", 1e10, null, null, 1e8, `${NM("FOX")} (Class B)`), ix("SP500", "FOXA", 1e10, null, null, 2e8, `${NM("FOX")} (Class A)`), ix("SP500", "NWS", 1e10, null, null, 1e8, `${NM("NWS")} (Class B)`),
+      ix("SP500", "NWSA", 1e10, null, null, 1e8, `${NM("NWS")} (Class A)`), ix("SP500", "BRK", 1e12, null, null, 1e9, NM("BRK")), ix("SP500", "BRK-A", 1e12, null, null, 1e9, `${NM("BRK")} Class A`),
+      ix("SP500", "BRK-B", 1e12, null, null, 1e9, `${NM("BRK")} Class B Stock`), ix("SP500", "A", 1e11, null, null, 1e9), ix("SP500", "AAPL", 4e12, null, null, 1e9),
+      ix("SP500", "GOOG", 3e12, null, null, 1e9, null), ix("SP500", "GOOGL", 3e12, null, null, 1e9, 12345),
+    ];
     const runIx = (rows: object[], only = "equities", over: object = {}) => runLive({ ...world, tables: { ...world.tables, constituent_stats: rows }, ...over } as typeof world, only);
-    const ixSame = runIx(IX_SAME), ixDiff = runIx(IX_DIFF), ixOne = runIx(IX_ONE);
+    const ixSame = runIx(IX_SAME), ixDiff = runIx(IX_DIFF), ixOne = runIx(IX_ONE), ixSp = runIx(IX_SP);
     const CAPS = "  NDX caps (US$ bn, as stored: Yahoo's, mcap): ", SHARES = "  NDX shares of the caps in Nasdaq's list (%, as stored: weight, which Contrib. uses): ", SECT = ` rows with no sector (FLOW's "Other"), `;
     const NEW_SAME = [
       `${CAPS}GOOG 3812.4, GOOGL 3812.4, MSFT 3600.1, AAPL 3900.2, NVDA 4500.0; the list's sum 21625.1 (6 of its 7 rows carry one); GOOG and GOOGL together 35.26% of the sum`,
@@ -7542,32 +7555,51 @@ globalThis.fetch = async (input, init) => {
       "  TWSE σ: 0 of 4 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
       "  (a list) σ: 0 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
     ];
-    const pSame = ixPart(ixSame), isNew = (l: string) => l.startsWith(CAPS) || l.startsWith(SHARES) || / sectors: \d+ of \d+ rows with no sector /.test(l);
+    // C1-FIX (R14): each list's companies of two or more lines by R1 (the shared rule, on the stored names) and the lines
+    // they hold, then NDX's GOOG and GOOGL, after the sectors lines and before the σ lines
+    const CO2 = " companies with two or more lines: ", GG = "  NDX GOOG and GOOGL: ";
+    const C1_SAME = [`  NDX${CO2}1 (2 lines)`, `  TWSE${CO2}0 (0 lines)`, `  (a list)${CO2}0 (0 lines)`, `${GG}one company`];
+    const C1_DIFF = [`  NDX${CO2}0 (0 lines)`, `${GG}two companies`], C1_ONE = [`  NDX${CO2}0 (0 lines)`, `${GG}not both in the list`], C1_SP = [`  SP500${CO2}3 (7 lines)`];
+    const isC1 = (l: string) => l.includes(CO2) || l.startsWith(GG);
+    const pSame = ixPart(ixSame), isNew = (l: string) => l.startsWith(CAPS) || l.startsWith(SHARES) || / sectors: \d+ of \d+ rows with no sector /.test(l) || isC1(l);
     ck(`LC-IDX2 (C1): the part "equities" prints, for five symbols fixed in the code, NDX's caps as stored (Yahoo's, mcap, US$ bn) and its shares of the caps in Nasdaq's list as stored (weight, which Contrib. uses), each list's sum over the rows that carry one and GOOG's and GOOGL's share of it together: GOOG and GOOGL alike ("${(pSame.find((l) => l.startsWith(CAPS)) ?? "no line").slice(CAPS.length, CAPS.length + 60)}…"), apart, a member missing (NVDA) or without a cap (MSFT) a dash, and GOOGL missing a dash for the two together (${[[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].filter(([p, n]) => n.slice(0, 2).every((l) => p.includes(l))).length} of 3 worlds as expected); exit ${[ixSame, ixDiff, ixOne].map((r) => r.status).join(", ")}`,
       [ixSame, ixDiff, ixOne].every((r) => r.status === 0) && [[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].every(([p, n]) => n.slice(0, 2).every((l) => p.includes(l)) && p.filter((l) => l.startsWith(CAPS) || l.startsWith(SHARES)).length === 2)
         && /\bconst IDX2_FIVE = \["GOOG", "GOOGL", "MSFT", "AAPL", "NVDA"\] as const;/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8")), { same: pSame.filter(isNew), diff: ixPart(ixDiff).filter(isNew), one: ixPart(ixOne).filter(isNew), err: ixSame.err.slice(0, 300) });
     ck(`LC-IDX2 (T2): for each list, its rows with no sector (FLOW BY SECTOR's "Other") and their share of the list's turnover, the list named as its σ line names it ("${(pSame.find((l) => / sectors: /.test(l) && l.startsWith("  TWSE")) ?? "no line").trim()}"; "(a list)" for an id not of the ids' form; a dash where the list has no turnover)`,
       [[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].every(([p, n]) => JSON.stringify(p.filter((l) => / sectors: /.test(l))) === JSON.stringify(n.slice(2))) && !pSame.some((l) => /lowercase-list sectors/.test(l)), { same: pSame.filter((l) => / sectors: /.test(l)), diff: ixPart(ixDiff).filter((l) => / sectors: /.test(l)) });
-    ck(`LC-IDX2: a healthy run prints what it printed before, byte for byte, plus these ${NEW_SAME.length} lines after the lists' lines and before the σ lines (${pSame.length} lines; without the new ones the same as before: ${JSON.stringify(pSame.filter((l) => !isNew(l))) === JSON.stringify(BEFORE_SAME)})`,
-      JSON.stringify(pSame) === JSON.stringify([...BEFORE_SAME.slice(0, 3), ...NEW_SAME, ...BEFORE_SAME.slice(3)]), pSame);
+    ck(`LC-IDX2: a healthy run prints what it printed before, byte for byte, plus these ${NEW_SAME.length} lines (and C1-FIX's ${C1_SAME.length}) after the lists' lines and before the σ lines (${pSame.length} lines; without the new ones the same as before: ${JSON.stringify(pSame.filter((l) => !isNew(l))) === JSON.stringify(BEFORE_SAME)})`,
+      JSON.stringify(pSame) === JSON.stringify([...BEFORE_SAME.slice(0, 3), ...NEW_SAME, ...C1_SAME, ...BEFORE_SAME.slice(3)]), pSame);
+    // C1-FIX (R14, 11 Dec 2026): the gate of slice 11's switch, read off the same first read: by R1 as the page and the
+    // server run it (_shared/rules/company.ts companiesOf, imported), each list's companies of two or more lines and the
+    // lines they hold, and whether NDX's GOOG and GOOGL are one company: alike-named (Nasdaq's "… Class C Capital Stock"),
+    // named apart, GOOGL not in the list; S&P 500 with Wikipedia's "(Class A)" marks, a company of three lines, A beside
+    // AAPL, a row with no name and one whose name is not text
+    const lcSrcC1 = readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8") as string;
+    const c1Of = (r: Run) => ixPart(r).filter(isC1), c1Want: Array<[string, Run, string[]]> = [["alike", ixSame, C1_SAME], ["apart", ixDiff, C1_DIFF], ["GOOGL missing", ixOne, C1_ONE], ["S&P 500", ixSp, C1_SP]];
+    ck(`C1-FIX (R14): the part "equities" prints, from its own first read, each list's companies of two or more lines by R1 (the shared rule, imported) and the lines they hold, and whether NDX's GOOG and GOOGL are one company: ${c1Want.map(([k, r]) => `${k} ${JSON.stringify(c1Of(r).map((l) => l.trim()))}`).join("; ")}; exit ${c1Want.map(([, r]) => r.status).join(", ")}`,
+      c1Want.every(([, r, w]) => r.status === 0 && JSON.stringify(c1Of(r)) === JSON.stringify(w)) && /^import \{ companiesOf \} from "\.\.\/supabase\/functions\/_shared\/rules\/company\.ts";$/m.test(lcSrcC1)
+        && JSON.stringify(ixPart(ixSp).filter((l) => !isC1(l)).slice(-2)) === JSON.stringify([`  SP500 sectors: 11 of 11${SECT}100.00% of the list's turnover`, "  SP500 σ: 0 of 11 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –"]),
+      c1Want.map(([k, r]) => ({ k, got: c1Of(r), err: r.err.slice(0, 200) })));
     // the request list: the part asks what it asked before, two reads of constituent_stats in pages by its key, the first
     // with mcap, weight, sector and turnover added to its select; no request of its own
     const ASKED_BEFORE = ["GET /rest/v1/constituent_stats?select=idx,symbol,d,q_time,q_price,q_prev,quote_at&order=idx.asc,symbol.asc&offset=0&limit=1000", "GET /rest/v1/constituent_stats?select=idx,n63,sd63,to63,n63x,sd63x,to63x&order=idx.asc,symbol.asc&offset=0&limit=1000"];
-    const ASKED_NOW = [ASKED_BEFORE[0].replace("quote_at&", "quote_at,mcap,weight,sector,turnover&"), ASKED_BEFORE[1]], askedIx = ixSame.asked.map((l) => decodeURIComponent(l));
-    ck(`LC-IDX2: no new request: the part asks the two reads it asked before (${askedIx.length} requests), the first with mcap, weight, sector and turnover added to its select ("${(askedIx[0] ?? "").replace(/^.*select=([^&]*).*$/, "$1")}"), and selects no name column`,
+    // C1-FIX (R14): name added to the same select, the stored name the page is sent (constituent_stats.name), which R1
+    // reads; read and never printed (the print rules below)
+    const ASKED_NOW = [ASKED_BEFORE[0].replace("quote_at&", "quote_at,mcap,weight,sector,turnover,name&"), ASKED_BEFORE[1]], askedIx = ixSame.asked.map((l) => decodeURIComponent(l));
+    ck(`LC-IDX2: no new request: the part asks the two reads it asked before (${askedIx.length} requests), the first with mcap, weight, sector and turnover added to its select (LC-IDX2) and name (C1-FIX: the stored name the page is sent, which R1 reads; never printed) ("${(askedIx[0] ?? "").replace(/^.*select=([^&]*).*$/, "$1")}"), and no other name column`,
       JSON.stringify(askedIx) === JSON.stringify(ASKED_NOW) && JSON.stringify(ixSame.seen) === JSON.stringify(["GET /rest/v1/constituent_stats", "GET /rest/v1/constituent_stats"]), { askedIx, seen: ixSame.seen });
     // the print rules (a public log): no sentinel, no sector, no other member's symbol, no value from the answer but the
     // numbers asked; and a read that fails prints the part's own fixed words and nothing new
-    const ixAll = [ixSame, ixDiff, ixOne].flatMap((r) => `${r.out}\n${r.err}`.split(/\r?\n/)), ixLeaks = ixAll.filter((l) => LEAK.test(l) || /Jane|Planted|Communication Services|Information Technology|ZQSYM|2330\.TW|2317\.TW|2308\.TW/.test(l));
+    const ixAll = [ixSame, ixDiff, ixOne, ixSp].flatMap((r) => `${r.out}\n${r.err}`.split(/\r?\n/)), ixLeaks = ixAll.filter((l) => LEAK.test(l) || /Jane|Roe|Planted|Communication Services|Information Technology|ZQSYM|2330\.TW|2317\.TW|2308\.TW|example\.org|Class [A-C]|Capital Stock|Holdings/.test(l));
     const ixRef = runIx(IX_SAME, "equities", { errors: { ...world.errors, constituent_stats: { code: "42501", message: "permission denied for table constituent_stats ZqREFUSEXs", details: "ZqREFUSE2Xs", hint: null } } });
     const ixOther = runIx(IX_SAME, "alerts");
-    ck(`LC-IDX2: the print rules hold: no sector, no symbol of another member, no sentinel in any line of the three worlds (${ixLeaks.length} lines); a read that fails prints the part's own words alone ("${ixPart(ixRef).join(" | ").trim()}"); a run without the part prints none of the new lines (${ixOther.out.split("\n").filter(isNew).length})`,
+    ck(`LC-IDX2: the print rules hold: no sector, no symbol of another member, no name (since C1-FIX each row's stored name is read: an e-mail address, a person's name and a sentinel in each), no sentinel in any line of stdout or stderr of the four worlds (${ixLeaks.length} lines); a read that fails prints the part's own words alone ("${ixPart(ixRef).join(" | ").trim()}"); a run without the part prints none of the new lines (${ixOther.out.split("\n").filter(isNew).length})`,
       ixLeaks.length === 0 && JSON.stringify(ixPart(ixRef)) === JSON.stringify(["  could not be read (code 42501; message not printed: this log is public)"]) && ixRef.status === 0 && !`${ixRef.out}\n${ixRef.err}`.includes("ZqREFUSE") && ixOther.status === 0 && !ixOther.out.split("\n").some(isNew) && !ixOther.out.includes("== EQUITIES"), { leaks: ixLeaks.slice(0, 6).map((l) => l.trim().slice(0, 140)), ref: ixPart(ixRef) });
     // the gaps the checks of LC-IDX2 found (11 Dec 2026): a share or cap of 0 (what Nasdaq's unreadable cap becomes,
     // constituents.ts "|| 0") or below 0 counts nowhere, neither for a symbol nor in the sum and its count, as Contrib.
     // reads a share only above 0; and a list's id with small letters and a space (a name) never reaches a sectors line
     const IX_ZERO = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9), ix("NDX", "GOOGL", 0, 0, "Communication Services", 5e9), ix("NDX", "MSFT", -3.6e12, -5.78, null, 1e9), ix("Jane Doe list", "ZQSYMJD1", null, null, null, 2e9)];
-    const ixZero = runIx(IX_ZERO), pZero = ixPart(ixZero).filter(isNew);
+    const ixZero = runIx(IX_ZERO), pZero = ixPart(ixZero).filter((l) => isNew(l) && !isC1(l));
     const NEW_ZERO = [
       `${CAPS}GOOG 1900.0, GOOGL –, MSFT –, AAPL –, NVDA –; the list's sum 1900.0 (1 of its 3 rows carry one); GOOG and GOOGL together – of the sum`,
       `${SHARES}GOOG 3.05, GOOGL –, MSFT –, AAPL –, NVDA –; the list's sum 3.05 (1 of its 3 rows carry one); GOOG and GOOGL together – of the sum`,
@@ -8993,7 +9025,9 @@ for (const s of W.steps) {
     const lcWorld = (withTwse: boolean) => ({ at: TW_AT, columns: TW_COLS, tables: { constituent_stats: lcStats(withTwse), watchlists: [{ symbol: "2330.TW" }, { symbol: "7203.T" }, { symbol: "ZZZZ" }], job_runs: lcRuns, snapshots: [], bars_intraday: [] }, web: {}, quotes: QUOTES, spark: {}, steps: [] });
     // and its part "equities" alone (A's Q3, I4a2-F2a), in a world whose rows carry their companies' names (TWSE's in the
     // English or the Chinese that the statistics run writes), each with a quote, so that the part prints its sample lines
-    const EQ_NAMES: Record<string, string> = { "2330.TW": "TSMC", "2317.TW": "鴻海", "7203.T": "TOYOTA MOTOR", STZA: "Stand-in A Corp" };
+    // (since C1-FIX the part reads each row's stored name for R1 and prints none: STZA's carries an e-mail address, a
+    // person's name and a sentinel)
+    const EQ_NAMES: Record<string, string> = { "2330.TW": "TSMC", "2317.TW": "鴻海", "7203.T": "TOYOTA MOTOR", STZA: "Stand-in A Corp ZqEQNAMEXs Jane Roe <jane.roe@example.org>" };
     const eqRow = (idx: string, symbol: string, close: number, q_price: number, q_time: string, quote_at: string) => ({ ...st(idx, symbol, close), name: EQ_NAMES[symbol], q_price, q_prev: close, q_time, quote_at });
     const lcEqWorld = { at: TW_AT, columns: TW_COLS, tables: { constituent_stats: [eqRow("TWSE", "2330.TW", 1000, 1010, "2026-12-08T04:10:00Z", "2026-12-08T04:11:00Z"), eqRow("TWSE", "2317.TW", 200, 210, "2026-12-08T04:10:00Z", "2026-12-08T04:11:00Z"),
       eqRow("NK225", "7203.T", 3000, 3030, "2026-12-08T04:10:00Z", "2026-12-08T04:10:30Z"), eqRow("SP500", "STZA", 50, 52, "2026-12-07T20:59:00Z", "2026-12-07T21:00:00Z")], job_runs: [], snapshots: [] }, web: {}, quotes: {}, spark: {}, steps: [] };
@@ -9088,14 +9122,17 @@ for (const s of W.steps) {
     ck(`the live check's part "relay" prints TWSE's flow line whole, its TWD count among the clauses (${relayOut(lcWith).join(" / ")}), and the Nikkei 225's as before`,
       relayOut(lcWith).some((l) => l.endsWith("relay:flow:TWSE ok: TWSE: 1090 of 1092 quoted, 1090 of 1090 in TWD, alerts 0, Yahoo 429s 0")) && relayOut(lcWith).some((l) => l.endsWith("relay:flow:NK225 ok: NK225: 225 of 225 quoted, alerts 0, Yahoo 429s 0")), relayOut(lcWith));
 
-    // I4a2-F2a (A's Q3): part "equities" prints TWSE's line in a public log, so it selects no name column and its lines carry
-    // no company name: the list's id, counts, symbols, prices and times only
+    // I4a2-F2a (A's Q3): part "equities" prints TWSE's line in a public log, so its lines carry no company name: the list's
+    // id, counts, symbols, prices and times only. Since C1-FIX (11 Dec 2026, R14) it selects the stored name, `name` alone
+    // (the name the page is sent, on which R1 decides which lines are one company), and prints none of it: neither the
+    // names nor any part of them (an e-mail address, a person's name, a sentinel) on stdout or stderr
     const eqReads = lcEq.writes.filter((w) => w.table === "constituent_stats" && w.method === "GET");
     const eqCols = [...new Set(eqReads.flatMap((w) => w.q.filter(([a]) => a === "select").flatMap(([, b]) => b.split(","))))];
     const eqOut = lcEq.stdout.split("\n== ").find((x) => x.startsWith("EQUITIES: the lists")) ?? "", eqNamed = Object.values(EQ_NAMES).filter((n) => eqOut.includes(n));
     const eqLine = (start: string) => (eqOut.split("\n").find((l) => l.startsWith(start)) ?? "").trim();
-    ck(`the live check's part "equities" (a public log) selects no name column (${eqReads.length} read${eqReads.length === 1 ? "" : "s"} of constituent_stats, of ${eqCols.join(",") || "nothing"}) and prints no company name (${eqNamed.length} of the world's ${Object.keys(EQ_NAMES).length}${eqNamed.length ? `: ${eqNamed.join(", ")}` : ""}): "${eqLine("  TWSE: ")}"; "${eqLine("      2330.TW: ")}" (I4a2-F2a)`,
-      lcEq.status === 0 && eqReads.length >= 1 && eqCols.length > 0 && !eqCols.some((c) => /name|^\*$/i.test(c)) && eqNamed.length === 0 && /^ {2}TWSE: 2 names, closes of 2026-12-07; .*; 2 with a quote, /m.test(eqOut)
+    const eqSaid = `${lcEq.stdout}\n${lcEq.err}`, eqBits = ["ZqEQNAMEXs", "Jane Roe", "jane.roe@example.org", "Stand-in A Corp"].filter((b) => eqSaid.includes(b));
+    ck(`the live check's part "equities" (a public log) selects the stored name and no other name column (${eqReads.length} read${eqReads.length === 1 ? "" : "s"} of constituent_stats, of ${eqCols.join(",") || "nothing"}; C1-FIX: name, read for R1) and prints no company name (${eqNamed.length} of the world's ${Object.keys(EQ_NAMES).length}${eqNamed.length ? `: ${eqNamed.join(", ")}` : ""}) nor any part of one on stdout or stderr (${eqBits.length} of 4): "${eqLine("  TWSE: ")}"; "${eqLine("      2330.TW: ")}" (I4a2-F2a)`,
+      lcEq.status === 0 && eqReads.length >= 1 && eqCols.length > 0 && eqCols.includes("name") && !eqCols.some((c) => (/name/i.test(c) && c !== "name") || /^\*$/.test(c)) && eqNamed.length === 0 && eqBits.length === 0 && Object.values(EQ_NAMES).every((n) => !lcEq.err.includes(n)) && /^ {2}TWSE: 2 names, closes of 2026-12-07; .*; 2 with a quote, /m.test(eqOut)
         && /^ {6}2330\.TW: 1010 against 1000 \(1\.00%\), printed 2026-12-08 04:10 UTC, pulled 2026-12-08 04:11 UTC$/m.test(eqOut) && /^ {2}NK225: 1 names, /m.test(eqOut) && /^ {2}SP500: 1 names, /m.test(eqOut),
       { status: lcEq.status, err: lcEq.err.slice(0, 400), eqCols, eqNamed, eqOut: eqOut.slice(0, 1200) });
 
@@ -11520,14 +11557,16 @@ globalThis.fetch = async (input, init = {}) => {
       // LC-IDX2 (11 Dec 2026): the new lines of the part "equities" (NDX's caps and shares, each list's rows with no sector)
       // come from the part's own first read, so they keep DB-R1's rules: every request with the 20 s limit, the same two
       // requests as before; after a stop the part asks nothing and prints its head and "not asked" alone; a first read
-      // that runs out of time prints the part's own words and none of the new lines
-      const IXR = [{ idx: "NDX", symbol: "GOOG", d: "2026-12-10", mcap: 1.9e12, weight: 3.05, sector: null, turnover: 4e9 }, { idx: "NDX", symbol: "GOOGL", d: "2026-12-10", mcap: 2.0e12, weight: 3.21, sector: "Communication Services", turnover: 6e9 }];
-      const NEWL = /^ {2}NDX caps \(US\$ bn|^ {2}NDX shares of the caps|^ {2}\S+(?: list\))? sectors: \d+ of \d+ rows with no sector/;
+      // that runs out of time prints the part's own words and none of the new lines. Since C1-FIX (R14) the same read takes
+      // each row's stored name, for R1's lines (each list's companies of two or more lines; NDX's GOOG and GOOGL), and the
+      // same holds for them; the names (an e-mail address, a person's name, a sentinel) are printed nowhere
+      const IXR = [{ idx: "NDX", symbol: "GOOG", d: "2026-12-10", mcap: 1.9e12, weight: 3.05, sector: null, turnover: 4e9, name: "ZqDBRNAMEXs Jane Roe <jane.roe@example.org> Inc. Class C Capital Stock" }, { idx: "NDX", symbol: "GOOGL", d: "2026-12-10", mcap: 2.0e12, weight: 3.21, sector: "Communication Services", turnover: 6e9, name: "ZqDBRNAMEXs Jane Roe <jane.roe@example.org> Inc." }];
+      const NEWL = /^ {2}NDX caps \(US\$ bn|^ {2}NDX shares of the caps|^ {2}\S+(?: list\))? sectors: \d+ of \d+ rows with no sector|^ {2}\S+(?: list\))? companies with two or more lines: |^ {2}NDX GOOG and GOOGL: /;
       const eqOk = runLc(world({ rows: { constituent_stats: IXR } }), 60e3, "equities"), eqStop = runLc(world({ errors: { job_runs: T57014 }, rows: { constituent_stats: IXR } }), 60e3, "jobs,equities");
       const eqCut = runLc(world({ hang: "constituent_stats", rows: { constituent_stats: IXR } }), 30e3, "equities,alerts");
-      const newOf = (r: LcRun) => r.out.split("\n").filter((l) => NEWL.test(l));
-      ck(`LC-IDX2 keeps DB-R1's rules: its lines (${newOf(eqOk).length} in a healthy run: "${(newOf(eqOk)[2] ?? "none").trim()}") come from the part's two requests as before, each with the 20 s limit (${dbReqs(eqOk).join(" | ")}); after a stop the part says "${(next(eqStop, "== EQUITIES") ?? "").trim()}" and asks nothing (${dbReqs(eqStop).filter((l) => l.includes("constituent_stats")).length} requests of constituent_stats); a first read that runs out of time says "${(next(eqCut, "== EQUITIES") ?? "").trim()}", prints none of them (${newOf(eqCut).length}) and the part after it is not asked`,
-        eqOk.status === 0 && newOf(eqOk).length === 3 && newOf(eqOk)[2] === `  NDX sectors: 1 of 2 rows with no sector (FLOW's "Other"), 40.00% of the list's turnover` && JSON.stringify(dbReqs(eqOk)) === JSON.stringify(Array(2).fill("GET /rest/v1/constituent_stats limit 20000"))
+      const newOf = (r: LcRun) => r.out.split("\n").filter((l) => NEWL.test(l)), named = (r: LcRun) => /ZqDBRNAMEXs|Jane Roe|example\.org|Capital Stock/.test(`${r.out}\n${r.err}`);
+      ck(`LC-IDX2 keeps DB-R1's rules: its lines and C1-FIX's (${newOf(eqOk).length} in a healthy run: "${(newOf(eqOk)[2] ?? "none").trim()}", "${(newOf(eqOk)[4] ?? "none").trim()}"; no stored name printed: ${![eqOk, eqStop, eqCut].some(named)}) come from the part's two requests as before, each with the 20 s limit (${dbReqs(eqOk).join(" | ")}); after a stop the part says "${(next(eqStop, "== EQUITIES") ?? "").trim()}" and asks nothing (${dbReqs(eqStop).filter((l) => l.includes("constituent_stats")).length} requests of constituent_stats); a first read that runs out of time says "${(next(eqCut, "== EQUITIES") ?? "").trim()}", prints none of them (${newOf(eqCut).length}) and the part after it is not asked`,
+        eqOk.status === 0 && newOf(eqOk).length === 5 && newOf(eqOk)[2] === `  NDX sectors: 1 of 2 rows with no sector (FLOW's "Other"), 40.00% of the list's turnover` && JSON.stringify(newOf(eqOk).slice(3)) === JSON.stringify(["  NDX companies with two or more lines: 1 (2 lines)", "  NDX GOOG and GOOGL: one company"]) && ![eqOk, eqStop, eqCut].some(named) && JSON.stringify(dbReqs(eqOk)) === JSON.stringify(Array(2).fill("GET /rest/v1/constituent_stats limit 20000"))
           && eqStop.status === 0 && next(eqStop, "== EQUITIES") === NOT_ASKED && newOf(eqStop).length === 0 && !dbReqs(eqStop).some((l) => l.includes("constituent_stats"))
           && eqCut.status === 0 && next(eqCut, "== EQUITIES") === `  could not be read (no answer within 20 s; ${HID})` && newOf(eqCut).length === 0 && next(eqCut, "== alerts of") === NOT_ASKED && dbReqs(eqCut).length === 1, { ok: told(eqOk), stop: told(eqStop), cut: told(eqCut), okNew: newOf(eqOk) });
       // the minute's note on stuck rows whose earlier close could not be read (_shared/tick.ts): printed, a count in fixed
