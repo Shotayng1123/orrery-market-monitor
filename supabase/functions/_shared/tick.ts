@@ -168,7 +168,11 @@ export async function tableAndAlerts(now: Date, holidays: Holidays): Promise<{ r
   const table = await computeTable(now);
   const { error: se } = await db.from("snapshots").upsert({ key: "table", payload: table, at: table.asOf }, { onConflict: "key" });
   if (se) throw new Error(se.message);
-  let note = fut.note, said = futSaid ?? fut.note;
+  // rows whose close before their last booked close could not be read (tablecore.ts `stuck`): stored with their last
+  // session unknown, and their 1D too where the quote is not newer, and counted here in fixed words, every such row
+  // (DB-R1's second fix round, 11 Dec 2026; jobs/live_check.ts prints it)
+  const unreadNote = table.unread ? `, earlier close not read for ${table.unread} of the table's rows` : "";
+  let note = fut.note + unreadNote, said = (futSaid ?? fut.note) + unreadNote;
   try {
     const ia = await scanIndexAlerts(table.rows, now);
     const ga = await scanSigmaAlerts(table.rows, now, fut.read);

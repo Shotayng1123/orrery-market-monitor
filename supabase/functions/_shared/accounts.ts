@@ -15,6 +15,7 @@
 // sign-in with the old shared password (MONITOR_PASSWORD), which then has to be changed: nobody can claim the
 // manager's email by signing up first.
 import { db } from "./db.ts";
+import { DbFailure, dbRead } from "./paging.ts";
 import { signToken, type TokenPayload } from "./auth.ts";
 import { clientIp, json, siteUrl, timingSafeEqual } from "./http.ts";
 import { mailReady, mailSetup, sendMail } from "./mail.ts";
@@ -42,8 +43,11 @@ export const cleanEmail = (v: unknown): string | null => { const s = String(v ??
 const pwProblem = (pw: string): string | null => (pw.length < 8 ? "Password: at least 8 characters" : pw.length > 128 ? "Password: at most 128 characters" : null);
 const managerEmail = (): string => (Deno.env.get("MONITOR_MANAGER_EMAIL") ?? "").trim().toLowerCase();
 
+/** The account of an address, or null where there is none. A read that fails throws (DB-R1, 11 Dec 2026: until then it
+ *  read as "no such account", so a slow database signed the page out with "unauthorised" and its kept copies cleared);
+ *  the api function answers it with fixed words (api/index.ts), and nothing is cached. */
 async function getAccount(email: string): Promise<Account | null> {
-  const { data } = await db.from("accounts").select("*").eq("email", email).maybeSingle();
+  const { data } = await dbRead(db.from("accounts").select("*").eq("email", email).maybeSingle());
   return (data as Account | null) ?? null;
 }
 
@@ -114,8 +118,10 @@ export async function signupStart(req: Request): Promise<Response> {
 
 /** One try at the code for an address: 400 with the words to show when it does not pass. `use` uses the code up. */
 async function tryCode(req: Request, ip: string, email: string, code: string, use: boolean): Promise<Response | null> {
+  // (a check that fails is the database's fault, not the code's: the api function answers it with fixed words, never
+  // the database's own message; DB-R1's second fix round, 11 Dec 2026)
   const { data, error } = await db.rpc("email_code_check", { p_email: email, p_hash: await codeHash(codeSecret(), email, code), p_max_tries: CODE_MAX_TRIES, p_use: use });
-  if (error) return json(req, { error: error.message }, 500);
+  if (error) throw new DbFailure(error);
   const r = ((data ?? []) as Array<{ status: string; tries_left: number }>)[0];
   const refused = checkRefusal(r?.status ?? "", r?.tries_left ?? 0);
   if (!refused) return null;
@@ -262,9 +268,10 @@ export async function changePassword(req: Request, a: Account): Promise<Response
 }
 
 export async function adminUsers(req: Request): Promise<Response> {
-  const { data, error } = await db.from("accounts").select("*").order("created_at");
-  if (error) return json(req, { error: error.message }, 500);
-  const { data: w } = await db.from("watchlists").select("user_id");
+  // (either read that fails throws, and the api function answers it with fixed words: never the database's message, and
+  // never a watch count of 0 for a count that could not be read; DB-R1, 11 Dec 2026)
+  const { data } = await dbRead(db.from("accounts").select("*").order("created_at"));
+  const { data: w } = await dbRead(db.from("watchlists").select("user_id"));
   const n = new Map<string, number>();
   for (const r of (w ?? []) as Array<{ user_id: string }>) n.set(r.user_id, (n.get(r.user_id) ?? 0) + 1);
   let mail: { ready: boolean; from: string | null; via: string | null; problem: string | null };

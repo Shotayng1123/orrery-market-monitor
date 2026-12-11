@@ -7,7 +7,7 @@ import { computeTableWith, loadHolidaysWith, type TableRow } from "./tablecore.t
 
 export type { TableRow };
 export const loadHolidays = (): Promise<Holidays> => loadHolidaysWith(db);
-export const computeTable = (now: Date = new Date()): Promise<{ rows: TableRow[]; asOf: string }> => computeTableWith(db, now);
+export const computeTable = (now: Date = new Date()): Promise<{ rows: TableRow[]; asOf: string; unread?: number }> => computeTableWith(db, now);
 
 export async function saveTableSnapshot(now: Date = new Date()): Promise<number> {
   const t = await computeTable(now);

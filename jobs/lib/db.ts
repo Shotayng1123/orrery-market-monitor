@@ -1,10 +1,12 @@
 // Service-role Supabase client for the batch jobs (GitHub Actions or this PC).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
-export function db(): SupabaseClient {
+/** `fetchImpl`: the requests' own fetch, where a job sets its own rules for them (jobs/live_check.ts: a time limit on
+ *  each); by default the platform's, as before. */
+export function db(fetchImpl?: typeof fetch): SupabaseClient {
   const url = process.env.SUPABASE_URL, key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required");
-  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+  return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false }, ...(fetchImpl ? { global: { fetch: fetchImpl } } : {}) });
 }
 
 /** Pages through a PostgREST query (1,000-row cap per response). */

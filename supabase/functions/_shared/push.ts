@@ -2,6 +2,7 @@
 // subscribed devices by the tick, within a minute of being written. Off until the server holds a VAPID key pair
 // (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY; supabase/README.md).
 import { db, selectAll } from "./db.ts";
+import { DbFailure, dbRead } from "./paging.ts";
 import { limReoffer, notesFor, prefsFromBody, pushedLimWith, PUSH_LINES, PUSH_SCOPES, sigmaReaches, type AlertLite, type Note, type PushScope } from "./pushrules.ts";
 import { pushEndpointOk, sendPush, type KeyPair } from "./webpush.ts";
 import { LIMIT_ALERTS } from "./alertlimit.ts";
@@ -80,7 +81,8 @@ const B64U = /^[A-Za-z0-9_-]+$/;
 /** This device's subscription: on or off, which alerts, and since 20 Nov 2026 which kinds (null: the kinds it received
  *  before, every kind but the σ moves) and its σ line. A page from before reads `on` and `scope` only. */
 export async function pushState(userId: string, b: Body): Promise<{ on: boolean; scope: PushScope | null; kinds: string[] | null; sigmaLine: number | null }> {
-  const { data } = await db.from("push_subs").select("scope,kinds,sigma_line").eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId).maybeSingle();
+  // (a read that fails throws, and the page is told so: never "off" for a device that is on; DB-R1, 11 Dec 2026)
+  const { data } = await dbRead(db.from("push_subs").select("scope,kinds,sigma_line").eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId).maybeSingle());
   const r = data as { scope: PushScope; kinds: string[] | null; sigma_line: number | null } | null;
   return { on: !!r, scope: r?.scope ?? null, kinds: r?.kinds ?? null, sigmaLine: r?.sigma_line ?? null };
 }
@@ -93,21 +95,25 @@ export async function pushSubscribe(userId: string, b: Body, ua: string | null):
   if (!PUSH_SCOPES.includes(scope)) return { status: 400, body: { error: "bad choice" } };
   const prefs = prefsFromBody(b);
   if (prefs.error) return { status: 400, body: { error: prefs.error } };
-  const { data: mine } = await db.from("push_subs").select("endpoint").eq("user_id", userId);
+  // (a count that cannot be read throws, so no device passes the limit unseen: DB-R1, 11 Dec 2026)
+  const { data: mine } = await dbRead(db.from("push_subs").select("endpoint").eq("user_id", userId));
   if ((mine ?? []).length >= MAX_DEVICES && !(mine ?? []).some((r) => r.endpoint === endpoint)) return { status: 400, body: { error: `Notifications can be on for up to ${MAX_DEVICES} devices per account` } };
   const { error } = await db.from("push_subs").upsert({ user_id: userId, endpoint, p256dh, auth, scope, ua: ua ? ua.slice(0, 200) : null, fails: 0, ...(prefs.kinds ? { kinds: prefs.kinds } : {}), ...(prefs.sigmaLine != null ? { sigma_line: prefs.sigmaLine } : {}) }, { onConflict: "endpoint" });
   if (error) return { status: 500, body: { error: error.message } };
   return { status: 200, body: { on: true, scope, ...(prefs.kinds ? { kinds: prefs.kinds } : {}), ...(prefs.sigmaLine != null ? { sigmaLine: prefs.sigmaLine } : {}) } };
 }
 export async function pushUnsubscribe(userId: string, b: Body): Promise<{ on: boolean; scope: null; kinds: null; sigmaLine: null }> {
-  await db.from("push_subs").delete().eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId);
+  // (a delete that fails throws, never "off" for a subscription still stored: DB-R1, 11 Dec 2026)
+  const { error } = await db.from("push_subs").delete().eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId);
+  if (error) throw new DbFailure(error);
   return { on: false, scope: null, kinds: null, sigmaLine: null };
 }
 /** A notification to this device only, so its owner sees that they arrive. */
 export async function pushTest(userId: string, b: Body, now: Date): Promise<{ status: number; body: Record<string, unknown> }> {
   const v = vapid();
   if (!v) return { status: 503, body: { error: "Notifications are not set up on the server yet" } };
-  const { data } = await db.from("push_subs").select("id,endpoint,p256dh,auth").eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId).maybeSingle();
+  // (a read that fails throws: never "not on for this device" for a device that is on; DB-R1, 11 Dec 2026)
+  const { data } = await dbRead(db.from("push_subs").select("id,endpoint,p256dh,auth").eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId).maybeSingle());
   const s = data as { id: number; endpoint: string; p256dh: string; auth: string } | null;
   if (!s) return { status: 404, body: { error: "Notifications are not on for this device" } };
   try {

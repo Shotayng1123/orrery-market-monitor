@@ -30,7 +30,7 @@ import { asOfCell, asOfLine, asOfOf, asOfTitle, rowAsOfTitle, rowSource, tileSta
 import { finBack, finFit, finRest } from "../web/src/lib/finscroll.ts";
 import { sectorShort } from "../web/src/lib/sectors.ts";
 import { feedRows, fmtDay, fmtDayTime, fmtPc, fmtPp, fmtRatio, fyName, moveParts, noDocWhy, periodDoc, periodName, type MoveRow, type StockFeed } from "../web/src/lib/stock.ts";
-import { axisDecimals, fallbackDecimals, fmtChg, fmtLevel, fmtNum, fmtPct, fmtSigma, fmtSigned, signCls, stockDecimals } from "../web/src/lib/fmt.ts";
+import { axisDecimals, cellPct, fallbackDecimals, fmtChg, fmtLevel, fmtNum, fmtPct, fmtSigma, fmtSigned, signCls, stockDecimals } from "../web/src/lib/fmt.ts";
 import { datesIn, fmtDate, fmtDayMon, fmtDayTime as dayTime, fmtStamp, fmtWhen } from "../web/src/lib/time.ts";
 import { avgTurnover as avgTurnoverLabel, avgVolume, bankName, classLabel, delayed, dottedLine, hitLine, MOVERS_SIGMA, NEWS, NEWS_FILINGS, SIGMA_1D, SIGMA_1M as SIGMA_1M_WORD, SIGMA_MOVE, stockKind, TAB, TAB_BAR, WORKED } from "../web/src/lib/labels.ts";
 import { TIME_VALUES } from "../web/src/lib/chart.ts";
@@ -1129,7 +1129,9 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
         && usBy?.idx === "NDX" && usBy.q_price === 183 && usBy.name === "NVIDIA Corporation" && usBy.sector === "Information Technology" && JSON.stringify(ids) === JSON.stringify(NAME_ORDER), { seen, usBy, ids, NAME_ORDER });
     const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8");
     // since L-2 (rebased on this, 24 Nov 2026) the route reads the limit chip's columns first where the database has them,
-    // then the quote's, then the closes, moving on at any failure as W-1's try and catch did (selectCols with no fallBack),
+    // then the quote's, then the closes, moving on at any failure as W-1's try and catch did (selectCols with no fallBack;
+    // since DB-R1, 11 Dec 2026, its default moves on only where a column is missing, and any other failure is the page's
+    // error: [DBR]),
     // and builds the row through watchRowWithLim, which is this mapping with `lim` from the same row ([AP]); since IDX-4a-1
     // (8 Dec 2026) the read leaves out TWSE's rows, which no screen shows until IDX-10 ([SP])
     ck("W-1: the route reads the quote's columns where the database has them (else the closes, as index_stats does), the newest row of each name, and builds a member's row with this mapping, dated by its list's exchange",
@@ -7229,7 +7231,9 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.RELAY_SEEN, JSON.str
       errors: {
         alerts: { code: "42P01", message: `relation "public.alerts" does not exist ${S.html}`, details: S.json, hint: null },
         accounts: { code: "42501", message: `permission denied for table accounts ${S.mail}`, details: null, hint: null },
-        prices_daily: { code: "57014", message: `canceling statement due to statement timeout ZqSOFTXs ${S.addr}`, details: S.json, hint: null },
+        // a failure of a code other than the statement timeout's: since DB-R1 (11 Dec 2026) a read that fails with 57014
+        // stops the parts after its own (section [DBR] runs that), and this world reads every part (57014 here until then)
+        prices_daily: { code: "XX000", message: `canceling statement due to statement timeout ZqSOFTXs ${S.addr}`, details: S.json, hint: null },
         fut_rolls: { code: "42P01", message: `relation "fut_rolls" does not exist ZqFUTXs ${S.db}`, details: null, hint: null },
       },
       rpc: {
@@ -10573,6 +10577,621 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       let e2e: { part: string; tip: string } | null = null;
       try { e2e = (new Function(`${lineOf("TAIEX_PART")}\n${lineOf("TAIEX_PART_TIP")}\nreturn { part: TAIEX_PART, tip: TAIEX_PART_TIP };`))(); } catch { e2e = null; }
       ck(`C2: e2e/standin-words.cjs looks on TAIEX's page for the designer's words, " · ${WORDS.TAIEX_PART}" and its tooltip (${e2e ? "read" : "not read"})`, !!e2e && e2e.part === ` · ${WORDS.TAIEX_PART}` && e2e.tip === WORDS.TAIEX_PART_TIP, e2e);
+    }
+  }
+
+  console.log("\n[DBR] DB-R1 (the database's stall of 11 Dec 2026, 12:08 to 12:23 UTC): a read of the database that fails is answered as an error in fixed words, never as an empty list or an empty answer, while a read that finds no rows still answers empty; a list read falls back to fewer columns only where a column is missing; the page keeps what it shows and its kept copy on such an answer; the live check stops asking a database that answers too slowly");
+  {
+    // The words of the error answer (supabase/functions/_shared/paging.ts DB_UNREAD), held here as the page receives them
+    const DB_UNREAD = "the Monitor's database could not be read", SENT = "ZqDBRXs";
+    // 1. The api function through its own handler, as a page asks it, signed in, in a process of its own: Node with tsx, a
+    // file loaded first that stands in for Deno, the clock, Yahoo and PostgREST (no socket), as [SP] does. Each case is a
+    // world of its own: the tables it names (none but the account otherwise), and the reads made to fail, by "METHOD
+    // table" (or "RPC name"): with Postgres's statement timeout (57014, as PostgREST passes it on, its message marked), or
+    // with a request that throws (no answer: postgrest-js answers that with an error of no code). "57014@3" fails the
+    // third such read alone. `lacks` names columns a database from before some migration does not have: a read of one is
+    // refused 42703, as Postgres refuses it. The clock moves seven hours between cases, past every cache of the function's
+    // (the account a minute, the instruments ten minutes, the companies six hours), but where a case says `sameMinute`.
+    const DBR_PRE = String.raw`// sim/logic.test.ts [DBR]: the stand-in world of the api function's reads, loaded first
+const fs = require("node:fs"), net = require("node:net"), tls = require("node:tls"), dns = require("node:dns"), Module = require("node:module"), url = require("node:url");
+const W = JSON.parse(fs.readFileSync(process.env.DBR_WORLD, "utf8")), STUBS = process.env.DBR_STUBS;
+const SUPA = require.resolve("@supabase/supabase-js", { paths: [process.cwd()] });
+Module.registerHooks({ resolve: (spec, ctx, next) => spec.startsWith("npm:") ? { url: url.pathToFileURL(spec.startsWith("npm:@supabase/supabase-js@") ? SUPA : STUBS + "/empty.cjs").href, format: "commonjs", shortCircuit: true } : next(spec, ctx) });
+const said = [], connect = net.Socket.prototype.connect;   // a local pipe (tsx's own, to its parent) is no network
+net.Socket.prototype.connect = function (...a) { const o = Array.isArray(a[0]) ? a[0][0] : a[0]; if (o && typeof o === "object" && typeof o.path === "string") return connect.apply(this, a); said.push("socket"); throw new Error("network denied in the stand-in world"); };
+tls.connect = () => { said.push("tls"); throw new Error("network denied in the stand-in world"); }; dns.lookup = () => { said.push("dns"); throw new Error("network denied"); };
+const RealDate = Date; let clock = RealDate.parse(W.at);
+class StandInDate extends RealDate { constructor(...a) { if (a.length) super(...a); else super(clock); } static now() { return clock; } }
+globalThis.Date = StandInDate; globalThis.__dbrAdvance = (ms) => { clock += ms; };
+const later = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => later(f, 0, ...a);   // postgrest-js's waits between tries pass at once
+// an address a case needs (a sign-in's, a sender's) is put together here, at run time, and written "{addr}" in the
+// world and in every answer kept (the repository and its logs hold none)
+const ADDR = ["standin-reader-9", "example.invalid"].join(String.fromCharCode(64)), fill = (v) => (typeof v === "string" ? v.split("{addr}").join(ADDR) : v);
+globalThis.__dbrAddr = ADDR;
+const ENV = { SUPABASE_URL: "https://standin.invalid", SUPABASE_SERVICE_ROLE_KEY: "standin", MONITOR_TOKEN_SECRET: "standin-secret-of-the-world", VAPID_PUBLIC_KEY: "standin-public", VAPID_PRIVATE_KEY: "standin-private" };
+globalThis.Deno = { env: { get: (k) => fill((C.env || {})[k] ?? ENV[k]) }, serve: (h) => { globalThis.__dbrServe = typeof h === "function" ? h : h.handler; } };
+let C = {}, T = {}, rec = [], nth = {};
+// (a results date given as hours from the case's own clock, "earnings_in_h", is written as the date it falls on)
+globalThis.__dbrCase = (c) => { C = c; T = JSON.parse(fill(JSON.stringify(c.tables || {}))); for (const r of T.constituent_stats || []) if (r.earnings_in_h != null) r.earnings_at = new RealDate(clock + r.earnings_in_h * 3600e3).toISOString(); rec = []; nth = {}; };
+globalThis.__dbrSeen = () => rec.slice();
+globalThis.__dbrRows = (table) => JSON.parse(JSON.stringify(T[table] || []));
+const answer = (status, body, headers = {}) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+const test = (row, col, cond) => {
+  const i = cond.indexOf("."), op = cond.slice(0, i), v = cond.slice(i + 1), x = row[col] == null ? null : String(row[col]);
+  if (op === "eq") return x === v; if (op === "neq") return x != null && x !== v;
+  if (op === "in") return x != null && v.replace(/^\(|\)$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).includes(x);
+  if (op === "gte") return x != null && x >= v; if (op === "gt") return x != null && x > v; if (op === "lte") return x != null && x <= v; if (op === "lt") return x != null && x < v;
+  return true;
+};
+async function rest(u, init) {
+  const method = String(init.method || "GET").toUpperCase(), h = new Headers(init.headers || {}), prefer = h.get("prefer") || "", accept = h.get("accept") || "";
+  const m = /^\/rest\/v1\/(rpc\/)?([a-z_0-9]+)$/.exec(u.pathname);
+  if (!m) return answer(404, { message: "not found" });
+  const key = (m[1] ? "RPC " : method + " ") + m[2], sel = u.searchParams.get("select") || "";
+  rec.push(key + (sel ? " " + sel : ""));
+  nth[key] = (nth[key] || 0) + 1;
+  // failAll: every request fails so, but those the case's allow names ("GET accounts@1": the first such read alone)
+  const f = (C.fail || {})[key] ?? (C.failAll && !(C.allow || []).some((a) => a === key || a === key + "@" + nth[key]) ? C.failAll : undefined), [kind, at] = String(f || "").split("@");
+  if (f && (!at || Number(at) === nth[key])) {
+    if (kind === "throw") throw new TypeError("fetch failed " + "ZqDBRXs");
+    return answer(500, { code: kind, message: "canceling statement due to statement timeout ZqDBRXs", details: "ZqDBRXs", hint: null });
+  }
+  if (m[1]) return answer(200, (C.rpc || {})[m[2]] ?? []);
+  const table = m[2], rows = T[table] || (T[table] = []);
+  const lack = ((C.lacks || {})[table] || []).find((c) => sel.split(",").includes(c));
+  if (lack) return answer(400, { code: "42703", message: "column " + table + "." + lack + " does not exist ZqDBRXs", details: null, hint: null });
+  let hit = rows.filter((r) => { for (const [k, v] of u.searchParams) { if (["select", "order", "limit", "offset", "columns", "on_conflict", "or"].includes(k)) continue; if (!test(r, k, v)) return false; } return true; });
+  if (method === "HEAD") return new Response(null, { status: 200, headers: { "content-range": (hit.length ? "0-" + (hit.length - 1) : "*") + "/" + hit.length } });
+  if (method === "GET") {
+    const off = Number(u.searchParams.get("offset") || 0), lim = u.searchParams.get("limit");
+    hit = hit.slice(off, lim == null ? undefined : off + Number(lim));
+    const pick = (r) => (sel && sel !== "*" ? Object.fromEntries(sel.split(",").map((c) => [c, r[c] ?? null])) : { ...r });
+    if (accept.includes("vnd.pgrst.object")) return hit.length === 1 ? answer(200, pick(hit[0])) : answer(406, { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" });
+    return answer(200, hit.map(pick));
+  }
+  let body = null; try { body = init.body ? JSON.parse(init.body) : null; } catch { /* no body */ }
+  if (method === "POST") { for (const r of [].concat(body || [])) rows.push({ ...r }); return /return=representation/.test(prefer) ? answer(201, [].concat(body || [])) : new Response(null, { status: 201 }); }
+  if (method === "DELETE") { for (const r of hit) rows.splice(rows.indexOf(r), 1); return new Response(null, { status: 204 }); }
+  if (method === "PATCH") { for (const r of hit) Object.assign(r, body); return new Response(null, { status: 204 }); }
+  return answer(405, { message: "method" });
+}
+// Yahoo: the world's quotes, a cookie and a crumb, an empty search; anything else is not found
+globalThis.fetch = async (input, init = {}) => {
+  const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (input && typeof input === "object" && !(input instanceof URL) && init.method === undefined) init = { method: input.method, headers: input.headers, body: init.body };
+  const u = new URL(raw);
+  if (u.hostname === "standin.invalid") return rest(u, init);
+  rec.push("OUT " + u.hostname);
+  if (u.hostname === "fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=standin; Path=/" } });
+  if (u.pathname.includes("/v1/test/getcrumb")) return new Response("standin-crumb", { status: 200 });
+  const syms = (u.searchParams.get("symbols") || "").split(",").filter(Boolean);
+  if (u.pathname.includes("/v7/finance/quote")) return new Response(JSON.stringify({ quoteResponse: { result: syms.filter((s) => W.quotes[s]).map((s) => ({ symbol: s, ...W.quotes[s] })) } }), { status: 200 });
+  if (u.pathname.includes("/v1/finance/search")) return new Response(JSON.stringify({ quotes: [] }), { status: 200 });
+  return new Response("not found", { status: 404 });
+};
+globalThis.__dbrOut = {};
+process.on("exit", (code) => { fs.writeFileSync(process.env.DBR_SEEN, JSON.stringify({ out: globalThis.__dbrOut, said, code })); });
+`;
+    const DBR_PROGRAM = String.raw`// sim/logic.test.ts [DBR]: each case asked of the api function at DBR_ROOT, one after another; then selectCols itself
+import { readFileSync } from "node:fs";
+const W = JSON.parse(readFileSync(process.env.DBR_WORLD, "utf8")), root = process.env.DBR_ROOT, out = globalThis.__dbrOut;
+await import(root + "/supabase/functions/api/index.ts");
+const { signToken } = await import(root + "/supabase/functions/_shared/auth.ts");
+const P = await import(root + "/supabase/functions/_shared/paging.ts");
+for (const c of W.cases) {
+  if (!c.sameMinute) globalThis.__dbrAdvance(7 * 3600e3);
+  globalThis.__dbrCase(c);
+  const tok = await signToken(c.user || W.user, 3600);
+  const addr = globalThis.__dbrAddr, init = { method: c.method || "GET", headers: { authorization: "Bearer " + tok, ...(c.body ? { "content-type": "application/json" } : {}) }, ...(c.body ? { body: JSON.stringify(c.body).split("{addr}").join(addr) } : {}) };
+  try {
+    const r = await globalThis.__dbrServe(new Request("https://standin.invalid/functions/v1/api?" + c.qs, init)), text = (await r.text()).split(addr).join("{addr}");
+    let body; try { body = JSON.parse(text); } catch { body = text.slice(0, 200); }
+    out[c.key] = { status: r.status, body, asked: globalThis.__dbrSeen() };
+  } catch (e) { out[c.key] = { threw: String(e).slice(0, 200), asked: globalThis.__dbrSeen() }; }
+}
+// selectCols with its own fallBack (none handed in): three lists of columns, the last one answered; the first two fail
+// as each case says (Postgres's missing column, PostgREST's own, a statement timeout, an error of no code as postgrest-js
+// gives for a request that got no answer, a request that throws)
+// the minute's table as the tick (and the relay) builds and stores it (_shared/tick.ts tableAndAlerts), and the holiday
+// rows it is built with (_shared/table.ts loadHolidays): a world each, as the cases above
+const TICK = await import(root + "/supabase/functions/_shared/tick.ts"), TABLE = await import(root + "/supabase/functions/_shared/table.ts");
+for (const t of W.tick) {
+  globalThis.__dbrAdvance(7 * 3600e3);
+  globalThis.__dbrCase(t);
+  // (the minute's note kept where it holds no message of the database's: its fixed words are checked; the table stored)
+  try { const r = await (t.holidays ? TABLE.loadHolidays() : TICK.tableAndAlerts(new Date(), {})); out[t.key] = { status: 0, body: t.holidays ? Object.keys(r) : { rows: r.rows, note: r.note.includes("ZqDBRXs") ? "(a message)" : r.note, said: r.said }, stored: (globalThis.__dbrRows("snapshots").find((x) => x.key === "table") || {}).payload ?? null, alerted: globalThis.__dbrRows("alerts").map((x) => x.kind + " " + x.symbol).sort(), asked: globalThis.__dbrSeen() }; }
+  catch (e) { out[t.key] = { threw: e && e.name === "DbFailure" ? "DbFailure" : "other", asked: globalThis.__dbrSeen() }; }
+}
+for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
+  const asked = [];
+  const build = (cols) => ({ range: async () => {
+    asked.push(cols);
+    if (cols === "c") return { data: [{ c: 1 }], error: null };
+    if (kind === "throw") throw new TypeError("fetch failed ZqDBRXs");
+    return { data: null, error: kind === "nocode" ? { message: "TypeError: fetch failed ZqDBRXs", code: "" } : { code: kind, message: (kind === "PGRST204" ? "Could not find the 'b' column of 't' in the schema cache" : "a failure") + " ZqDBRXs" } };
+  } });
+  try { const r = await P.selectCols(build, ["a", "b", "c"]); out["selectCols " + kind] = { set: r.set, asked }; } catch (e) { out["selectCols " + kind] = { threw: true, asked }; }
+}
+`;
+    const USER = "standin-reader-1", NEWCOMER = "standin-reader-2", NOBODY = "standin-reader-3";
+    const ACC = (id: string) => ({ email: id, status: "active", role: "user", must_change: false, tokens_after: "2026-01-01T00:00:00Z" });
+    type Case = { key: string; qs: string; method?: string; body?: unknown; user?: string; sameMinute?: boolean; fail?: Record<string, string>; lacks?: Record<string, string[]>; tables?: Record<string, unknown[]>; rpc?: Record<string, unknown>; env?: Record<string, string> };
+    const tbl = (extra: Record<string, unknown[]> = {}) => ({ accounts: [ACC(USER), ACC(NEWCOMER)], ...extra });
+    const WATCHED = { watchlists: [{ user_id: USER, symbol: "AAPL", name: "Apple (as watched)", added_at: "2026-12-01T00:00:00Z" }] };
+    const stat = (idx: string, symbol: string, name: string) => ({ idx, symbol, name, sector: "Information Technology", industry: null, weight: null, d: "2026-12-10", close: 230, prev: 228, pct1d: 0.88, pct1w: 1, pct1m: 2, pct3m: 3, pct6m: 4, pct12m: 5, pct36m: 6, dma50: 220, dma200: 200, hi52: 250, lo52: 160, mcap: 3.5e12, volume: 1e7, adv3m: 9e6, turnover: 2e9, adv_turnover: 1.8e9, quote_at: null, mf_up: null, mf_down: null, mf_net: null, mf_d: null, mf_at: null, earnings_at: null, earnings_est: null });
+    const INST = (symbol: string, name: string) => ({ symbol, name, cls: "Equities", market: "NYSE", active: true, ord: 1 });
+    const ASSET = tbl({ instruments: [INST("^GSPC", "S&P 500"), INST("^N225", "Nikkei 225")] });
+    const PUSH = { endpoint: "https://fcm.googleapis.com/fcm/send/standin" };
+    // DB-R1's fix round (11 Dec 2026): the places the first round left, each made to fail as above. The Notifications
+    // panel's three reads and its delete (_shared/push.ts), the manager's ACCOUNTS (accounts.ts adminUsers), the results
+    // calendar's exchange rates and companies (newsalerts.ts loadUniverse), the stock page's lists, short data and exchange
+    // rate (stock.ts), the market table built when none is stored (tablecore.ts: its statistics, futures records and holiday
+    // rows), policy_history's steps, and three reads the first round's cases did not fail (a curve's points, jp_shorts'
+    // sectors and margin)
+    const MGR = "standin-manager-1";
+    const STAFF = () => tbl({ ...WATCHED, accounts: [ACC(USER), ACC(NEWCOMER), { ...ACC(MGR), role: "manager", created_at: "2026-01-01T00:00:00Z" }] });
+    const SUB = { id: 1, user_id: USER, endpoint: PUSH.endpoint, p256dh: "standinkey", auth: "standinauth", scope: "all", kinds: null, sigma_line: null, fails: 0 };
+    const DEVICE = { ...PUSH, p256dh: "standinkey", auth: "standinauth", scope: "all" };
+    const FX_ROWS = ([["USDJPY=X", 155], ["KRW=X", 1400], ["HKD=X", 7.8], ["CNY=X", 7.1], ["EURUSD=X", 1.1], ["GBPUSD=X", 1.3]] as Array<[string, number]>).map(([symbol, price]) => ({ symbol, price, prev_close: price, market_time: "2026-12-11T12:00:00Z", fetched_at: "2026-12-11T12:00:00Z" }));
+    const EARN = (fx = FX_ROWS) => tbl({ quotes_latest: fx, constituent_stats: [{ ...stat("NK225", "7203.T", "Toyota Motor"), mcap: 4.5e13, earnings_in_h: 72, earnings_est: false }] });
+    const LISTED = (extra: Record<string, unknown[]> = {}) => tbl({ instruments: [INST("^GSPC", "S&P 500"), INST("^N225", "Nikkei 225")], ...extra });
+    const STOCK = LISTED({ quotes_latest: FX_ROWS, constituents: [{ symbol: "7203.T", idx: "NK225", name: "Toyota Motor", name_en: "Toyota Motor", sector: "Consumer Discretionary", gics_industry: null, gics_source: null }], jp_short_positions: [{ code: "7203", d: "2026-12-09", holder: "standin holder", ratio: 0.012, shares: 1000 }], short_volume: [{ symbol: "AAPL", d: "2026-12-10", ratio: 0.41, short_vol: 4.1e6, total_vol: 1e7 }] });
+    const TI = { symbol: "^N225", name: "Nikkei 225", cls: "Equities", grp: "equity", market: "TSE", currency: "JPY", decimals: 2, provider: "yahoo", provider_symbol: "^N225", proxy_for: null, active: true, ord: 1 };
+    const BUILT = { tables: tbl({ instruments: [TI], quotes_latest: [{ symbol: "^N225", price: 50000, prev_close: 49500, market_time: "2026-12-11T06:00:00Z", fetched_at: "2026-12-11T06:00:00Z" }] }), rpc: { fn_table_stats: [{ symbol: "^N225", mean21: 49000, sd21: 400, hi252: 52000, lo252: 40000, mean200: 47000, sd63: 1.1, n63: 63, from63: "2026-09-01", to63: "2026-12-10" }] } };
+    const CURVE = tbl({ curves: [{ country: "US", d: "2026-12-10", tenor: "10Y", years: 10, yield: 4.1, source: "standin" }] });
+    // a list's breadth, one row a day back from 30 Jun 2027 (after every case's clock, so each is in the days asked for)
+    const BREADTH = (n: number) => Array.from({ length: n }, (_, k) => ({ idx: "SP500", d: new Date(Date.parse("2027-06-30T00:00:00Z") - k * 86400e3).toISOString().slice(0, 10), n: 500, adv: 300, dec: 200, above50: 250, above200: 260, new_hi: 10, new_lo: 2 }));
+    // an email sender set up (Resend's key and a sender's address, put together at run time): the new account's first step
+    const MAIL = { RESEND_API_KEY: "standin-key", MAIL_FROM: "{addr}" };
+    // the reads a route makes, each made to fail in turn: every one must answer 500 with the fixed words
+    const FAILS: Case[] = [
+      { key: "a new sign-in's account read (57014)", qs: "action=notes", user: NEWCOMER, tables: tbl(), fail: { "GET accounts": "57014" } },
+      { key: "a new sign-in's account read (no answer)", qs: "action=notes", user: NEWCOMER, tables: tbl(), fail: { "GET accounts": "throw" } },
+      // (each of health's eight reads on its own: the minute job's runs, the daily jobs', the sources, the holiday rows,
+      // their unverified count, the instruments, the quotes, the relay's notes)
+      { key: "health: the minute job's runs", qs: "action=health", tables: tbl(), fail: { "GET job_runs": "57014@1" } },
+      { key: "health: the daily jobs' runs", qs: "action=health", tables: tbl(), fail: { "GET job_runs": "57014@2" } },
+      { key: "health: the sources", qs: "action=health", tables: tbl(), fail: { "GET source_status": "57014" } },
+      { key: "health: the holiday rows", qs: "action=health", tables: tbl(), fail: { "GET sessions_cal": "57014" } },
+      { key: "health: the instruments", qs: "action=health", tables: tbl(), fail: { "GET instruments": "57014" } },
+      { key: "health: the unverified holidays' count", qs: "action=health", tables: tbl(), fail: { "HEAD sessions_cal": "57014" } },
+      { key: "health: the quotes", qs: "action=health", tables: tbl(), fail: { "GET quotes_latest": "throw" } },
+      { key: "health: the relay's notes", qs: "action=health", tables: tbl(), fail: { "GET snapshots": "57014" } },
+      { key: "table", qs: "action=table", tables: tbl(), fail: { "GET snapshots": "57014" } },
+      { key: "series: is it an instrument", qs: "action=series&symbol=%5EN225&range=12M", tables: tbl(), fail: { "GET instruments": "57014" } },
+      { key: "series: an instrument's closes", qs: "action=series&symbol=%5EN225&range=12M", tables: tbl({ instruments: [INST("^N225", "Nikkei 225")] }), fail: { "GET prices_daily": "57014" } },
+      { key: "breadth_history", qs: "action=breadth_history&idx=SP500&days=400", tables: tbl(), fail: { "GET breadth_history": "57014" } },
+      // a list read page by page whose second page fails: never the first page as the whole list
+      { key: "breadth_history: its second page", qs: "action=breadth_history&idx=SP500&days=1200", tables: tbl({ breadth_history: BREADTH(1001) }), fail: { "GET breadth_history": "57014@2" } },
+      { key: "curves", qs: "action=curves", tables: tbl(), fail: { "RPC fn_curve_latest": "57014" } },
+      { key: "curve", qs: "action=curve&country=US", tables: tbl(), fail: { "GET curves": "57014" } },
+      { key: "curve: the earlier curve", qs: "action=curve&country=US&ago=1M", tables: tbl({ curves: [{ country: "US", d: "2026-12-10", tenor: "10Y", years: 10, yield: 4.1, source: "standin" }] }), fail: { "GET curves": "57014@3" } },
+      { key: "notes", qs: "action=notes", tables: tbl(), fail: { "GET notes": "57014" } },
+      { key: "note", qs: "action=note", tables: tbl(), fail: { "GET notes": "57014" } },
+      { key: "reports", qs: "action=reports", tables: tbl(), fail: { "GET reports": "57014" } },
+      { key: "report", qs: "action=report&id=1", tables: tbl(), fail: { "GET reports": "57014" } },
+      { key: "alerts", qs: "action=alerts", tables: tbl(), fail: { "GET alerts": "57014" } },
+      { key: "alerts (no answer)", qs: "action=alerts", tables: tbl(), fail: { "GET alerts": "throw" } },
+      { key: "policy_history: the sources", qs: "action=policy_history", tables: tbl(), fail: { "GET policy_history": "57014" } },
+      { key: "policy", qs: "action=policy", tables: tbl(), fail: { "GET policy_rates": "57014" } },
+      { key: "instruments", qs: "action=instruments", tables: tbl(), fail: { "GET instruments": "57014" } },
+      { key: "watch_syms", qs: "action=watch_syms", tables: tbl(WATCHED), fail: { "GET watchlists": "57014" } },
+      { key: "watch_list: the names", qs: "action=watch_list", tables: tbl(WATCHED), fail: { "GET watchlists": "57014" } },
+      { key: "watch_list: the market table", qs: "action=watch_list", tables: tbl(WATCHED), fail: { "GET snapshots": "57014" } },
+      { key: "watch_list: the lists' rows", qs: "action=watch_list", tables: tbl(WATCHED), fail: { "GET constituent_stats": "57014" } },
+      { key: "watch_feed: the names", qs: "action=watch_feed", tables: tbl(WATCHED), fail: { "GET watchlists": "57014" } },
+      { key: "watch_feed: the alerts", qs: "action=watch_feed", tables: tbl(WATCHED), fail: { "GET alerts": "57014" } },
+      { key: "watch_feed: the headlines", qs: "action=watch_feed", tables: tbl(WATCHED), fail: { "GET news_items": "57014" } },
+      { key: "watch_feed: the notes", qs: "action=watch_feed", tables: tbl(WATCHED), fail: { "GET notes": "57014" } },
+      { key: "watch_feed: the reports", qs: "action=watch_feed", tables: tbl(WATCHED), fail: { "GET reports": "throw" } },
+      { key: "watch_set: the count before adding", qs: "action=watch_set", method: "POST", body: { symbol: "MSFT", on: true }, tables: tbl(WATCHED), fail: { "HEAD watchlists": "57014" } },
+      { key: "watch_set: the names after", qs: "action=watch_set", method: "POST", body: { symbol: "MSFT", on: true }, tables: tbl(WATCHED), fail: { "GET watchlists": "57014" } },
+      { key: "push_state", qs: "action=push_state", method: "POST", body: PUSH, tables: tbl(), fail: { "GET push_subs": "57014" } },
+      { key: "index_stats: the rows", qs: "action=index_stats&idx=SP500", tables: tbl(), fail: { "GET constituent_stats": "57014" } },
+      { key: "index_stats: the rows (no answer)", qs: "action=index_stats&idx=SP500", tables: tbl(), fail: { "GET constituent_stats": "throw" } },
+      { key: "index_stats: the short volume's day", qs: "action=index_stats&idx=SP500", tables: tbl({ constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), fail: { "GET short_volume": "57014" } },
+      { key: "index_stats: the short ratio's history", qs: "action=index_stats&idx=SP500", tables: tbl({ constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")], short_volume: [{ d: "2026-12-10", symbol: "AAPL", ratio: 0.41 }] }), fail: { "GET short_agg": "57014" } },
+      { key: "index_stats: Tokyo's short positions", qs: "action=index_stats&idx=NK225", tables: tbl({ constituent_stats: [stat("NK225", "7203.T", "Toyota Motor")] }), fail: { "RPC fn_jp_short_latest": "57014" } },
+      { key: "jp_shorts: the market's ratio", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "GET jp_short_ratio": "57014" } },
+      { key: "jp_shorts: the positions", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "RPC fn_jp_short_latest": "57014" } },
+      { key: "jp_shorts: the positions' history", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "GET short_agg": "57014" } },
+      { key: "calendar", qs: "action=calendar", tables: tbl(), fail: { "GET econ_events": "57014" } },
+      { key: "news", qs: "action=news", tables: tbl(), fail: { "GET news_items": "57014" } },
+      { key: "asset: its lists", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, fail: { "GET constituents": "57014" } },
+      { key: "asset: its short volume", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, fail: { "GET short_volume": "57014" } },
+      { key: "asset: Tokyo's short positions", qs: "action=asset&symbol=7203.T&lite=1", tables: ASSET, fail: { "GET jp_short_positions": "57014" } },
+      { key: "push_test: the device's subscription", qs: "action=push_test", method: "POST", body: PUSH, tables: tbl({ push_subs: [SUB] }), fail: { "GET push_subs": "57014" } },
+      { key: "push_sub: the device count", qs: "action=push_sub", method: "POST", body: DEVICE, tables: tbl(), fail: { "GET push_subs": "57014" } },
+      { key: "push_unsub: the delete", qs: "action=push_unsub", method: "POST", body: PUSH, tables: tbl({ push_subs: [SUB] }), fail: { "DELETE push_subs": "57014" } },
+      { key: "admin_users: the accounts", qs: "action=admin_users", user: MGR, tables: STAFF(), fail: { "GET accounts": "57014@2" } },
+      { key: "admin_users: the watchlists' count", qs: "action=admin_users", user: MGR, tables: STAFF(), fail: { "GET watchlists": "57014" } },
+      { key: "earnings: its own rows", qs: "action=earnings", tables: EARN(), fail: { "GET constituent_stats": "57014@1" } },
+      { key: "earnings: the exchange rates", qs: "action=earnings", tables: EARN(), fail: { "GET quotes_latest": "57014" } },
+      { key: "earnings: the companies", qs: "action=earnings", tables: EARN(), fail: { "GET constituent_stats": "57014@2" } },
+      { key: "table built when none is stored: the statistics", qs: "action=table", ...BUILT, fail: { "RPC fn_table_stats": "57014" } },
+      { key: "table built when none is stored: the futures' contracts", qs: "action=table", ...BUILT, fail: { "GET fut_contracts": "57014" } },
+      { key: "table built when none is stored: the futures' rolls", qs: "action=table", ...BUILT, fail: { "GET fut_rolls": "57014" } },
+      { key: "table built when none is stored: the holiday rows", qs: "action=table", ...BUILT, fail: { "GET sessions_cal": "57014" } },
+      { key: "table built when none is stored: the quotes", qs: "action=table", ...BUILT, fail: { "GET quotes_latest": "57014" } },
+      { key: "table built when none is stored: the anchors", qs: "action=table", ...BUILT, fail: { "RPC fn_table_anchors": "57014" } },
+      { key: "policy_history: its steps", qs: "action=policy_history", tables: tbl(), fail: { "RPC fn_policy_steps": "57014" } },
+      { key: "curve: the latest curve's points", qs: "action=curve&country=US&ago=1M", tables: CURVE, fail: { "GET curves": "57014@2" } },
+      { key: "jp_shorts: the sectors", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "GET jp_short_ratio": "57014@2" } },
+      { key: "jp_shorts: the margin", qs: "action=jp_shorts&idx=NK225", tables: tbl(), fail: { "GET jp_short_ratio": "57014@3" } },
+      // DB-R1's second fix round (11 Dec 2026): the sign-in and the new account's steps, which read the account (or check
+      // the code) before anything else, and the manager's change to an account. The address is put together at run time
+      // ("{addr}"); a sign-in whose account cannot be read was "Wrong email or password"
+      { key: "login: the account", qs: "action=login", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, tables: tbl(), fail: { "GET accounts": "57014" } },
+      { key: "login: the account (no answer)", qs: "action=login", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, tables: tbl(), fail: { "GET accounts": "throw" } },
+      { key: "signup: the account", qs: "action=signup", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, tables: tbl(), fail: { "GET accounts": "57014" } },
+      { key: "signup_start: the account", qs: "action=signup_start", method: "POST", body: { email: "{addr}" }, env: MAIL, tables: tbl(), fail: { "GET accounts": "57014" } },
+      { key: "signup_verify: the code's check", qs: "action=signup_verify", method: "POST", body: { email: "{addr}", code: "123456" }, tables: tbl(), fail: { "RPC email_code_check": "57014" } },
+      { key: "signup_finish: the code's check", qs: "action=signup_finish", method: "POST", body: { email: "{addr}", code: "123456", password: "standin-password-1" }, tables: tbl(), fail: { "RPC email_code_check": "57014" } },
+      { key: "signup_finish: the account", qs: "action=signup_finish", method: "POST", body: { email: "{addr}", code: "123456", password: "standin-password-1" }, tables: tbl(), rpc: { email_code_check: [{ status: "ok", tries_left: 4 }] }, fail: { "GET accounts": "57014" } },
+      { key: "admin_set: the account changed", qs: "action=admin_set", method: "POST", body: { email: "{addr}", op: "approve" }, user: MGR, tables: STAFF(), fail: { "GET accounts": "57014@2" } },
+    ];
+    // the same routes where the tables have no rows (or not the rows asked for): the true "nothing here", answered as before
+    const EMPTY: Array<Case & { want: (a: { status?: number; body?: unknown }) => boolean }> = [
+      { key: "no such account", qs: "action=notes", user: NOBODY, tables: tbl(), want: (a) => a.status === 401 && JSON.stringify(a.body) === '{"error":"unauthorised"}' },
+      { key: "health, nothing on record", qs: "action=health", tables: tbl(), want: (a) => a.status === 200 && (a.body as { tick?: { note?: string } }).tick?.note === "no tick yet" && (a.body as { holidaysVerified?: boolean }).holidaysVerified === true },
+      { key: "table, none stored", qs: "action=table", tables: tbl(), want: (a) => a.status === 200 && Array.isArray((a.body as { rows?: unknown[] }).rows) && (a.body as { rows: unknown[] }).rows.length === 0 },
+      { key: "series of an instrument with no closes", qs: "action=series&symbol=%5EN225&range=12M", tables: tbl({ instruments: [INST("^N225", "Nikkei 225")] }), want: (a) => a.status === 200 && JSON.stringify((a.body as { points?: unknown }).points) === "[]" },
+      { key: "curves, none", qs: "action=curves", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "curve, none", qs: "action=curve&country=US", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"country":"US","current":null,"ghost":null}' },
+      { key: "curve with no earlier curve", qs: "action=curve&country=US&ago=1M", tables: tbl({ curves: [{ country: "US", d: "2026-12-10", tenor: "10Y", years: 10, yield: 4.1, source: "standin" }] }), want: (a) => a.status === 200 && (a.body as { ghost?: unknown }).ghost === null && !!(a.body as { current?: unknown }).current },
+      { key: "notes, none", qs: "action=notes", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "note, none", qs: "action=note", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"note":null}' },
+      { key: "reports, none", qs: "action=reports", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "report, no such report", qs: "action=report&id=1", tables: tbl(), want: (a) => a.status === 404 && JSON.stringify(a.body) === '{"error":"not found"}' },
+      { key: "alerts, none", qs: "action=alerts", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "policy_history, none", qs: "action=policy_history", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[],"sources":{}}' },
+      { key: "policy, none", qs: "action=policy", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "instruments, none", qs: "action=instruments", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "watch_syms, no names", qs: "action=watch_syms", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"symbols":[]}' },
+      { key: "watch_list, no names", qs: "action=watch_list", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "watch_list, a name on no list and not in the table", qs: "action=watch_list", tables: tbl(WATCHED), want: (a) => a.status === 200 && (a.body as { rows?: Array<{ symbol?: string }> }).rows?.length === 1 && (a.body as { rows: Array<{ symbol?: string }> }).rows[0].symbol === "AAPL" },
+      { key: "watch_feed, no names", qs: "action=watch_feed", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"alerts":[],"news":[],"research":[]}' },
+      { key: "watch_feed, nothing about the names", qs: "action=watch_feed", tables: tbl(WATCHED), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"alerts":[],"news":[],"research":[]}' },
+      { key: "watch_set, a first name", qs: "action=watch_set", method: "POST", body: { symbol: "MSFT", on: true }, tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"symbols":["MSFT"]}' },
+      { key: "push_state, this device not subscribed", qs: "action=push_state", method: "POST", body: PUSH, tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"on":false,"scope":null,"kinds":null,"sigmaLine":null}' },
+      { key: "index_stats, no rows", qs: "action=index_stats&idx=SP500", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify((a.body as { rows?: unknown }).rows) === "[]" },
+      { key: "index_stats, no short volume", qs: "action=index_stats&idx=SP500", tables: tbl({ constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 && (a.body as { shorts?: unknown }).shorts === null },
+      { key: "jp_shorts, none", qs: "action=jp_shorts&idx=NK225", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify((a.body as { market?: unknown }).market) === "[]" && (a.body as { positions?: { names?: number } }).positions?.names === 0 },
+      { key: "calendar, none", qs: "action=calendar", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "news, none", qs: "action=news", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"rows":[]}' },
+      { key: "asset on no list, no short data", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === "[]" && (a.body as { short?: unknown }).short === null },
+      { key: "push_test, this device not subscribed", qs: "action=push_test", method: "POST", body: PUSH, tables: tbl(), want: (a) => a.status === 404 && JSON.stringify(a.body) === '{"error":"Notifications are not on for this device"}' },
+      { key: "push_sub, a first device", qs: "action=push_sub", method: "POST", body: DEVICE, tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"on":true,"scope":"all"}' },
+      { key: "push_unsub, this device", qs: "action=push_unsub", method: "POST", body: PUSH, tables: tbl({ push_subs: [SUB] }), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"on":false,"scope":null,"kinds":null,"sigmaLine":null}' },
+      { key: "admin_users, one account watching one name", qs: "action=admin_users", user: MGR, tables: STAFF(), want: (a) => a.status === 200 && JSON.stringify((a.body as { rows?: Array<{ watch?: number }> }).rows?.map((r) => r.watch)) === "[1,0,0]" },
+      { key: "earnings, a Tokyo name with its size in USD", qs: "action=earnings", tables: EARN(), want: (a) => { const r = (a.body as { rows?: Array<{ symbol?: string; mcapUsd?: number | null }> }).rows ?? []; return a.status === 200 && r.length === 1 && r[0].symbol === "7203.T" && Math.abs((r[0].mcapUsd ?? 0) - 4.5e13 / 155) < 1; } },
+      { key: "earnings, no exchange rate stored for the yen", qs: "action=earnings", tables: EARN(FX_ROWS.filter((r) => r.symbol !== "USDJPY=X")), want: (a) => { const r = (a.body as { rows?: Array<{ symbol?: string; mcapUsd?: number | null }> }).rows ?? []; return a.status === 200 && r.length === 1 && r[0].symbol === "7203.T" && r[0].mcapUsd === null; } },
+      { key: "stock, a Tokyo name on no list with no short positions", qs: "action=stock&symbol=7203.T", tables: LISTED(), want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === "[]" && (a.body as { short?: unknown }).short === null },
+      { key: "stock, on its list with its short positions", qs: "action=stock&symbol=7203.T", tables: STOCK, want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === '["NK225"]' && (a.body as { short?: { kind?: string } }).short?.kind === "jpx" },
+      { key: "stock, no exchange rate stored for its currency", qs: "action=stock&symbol=005930.KS", tables: LISTED(), want: (a) => a.status === 200 && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === false },
+      { key: "stock, its exchange rate stored", qs: "action=stock&symbol=005930.KS", tables: STOCK, want: (a) => a.status === 200 && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === true },
+      { key: "table built when none is stored", qs: "action=table", ...BUILT, want: (a) => { const r = (a.body as { rows?: Array<{ symbol?: string; z1m?: number | null }> }).rows ?? []; return a.status === 200 && r.length === 1 && r[0].z1m === 2.5; } },
+      { key: "breadth_history, none", qs: "action=breadth_history&idx=SP500&days=400", tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"idx":"SP500","rows":[]}' },
+      { key: "breadth_history, 1,001 days in two pages", qs: "action=breadth_history&idx=SP500&days=1200", tables: tbl({ breadth_history: BREADTH(1001) }), want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1001 },
+      { key: "series of an instrument, its closes", qs: "action=series&symbol=%5EN225&range=12M", tables: tbl({ instruments: [INST("^N225", "Nikkei 225")], prices_daily: [{ symbol: "^N225", d: "2027-06-30", close: 50000 }] }), want: (a) => a.status === 200 && (a.body as { points?: unknown[] }).points?.length === 1 },
+      { key: "login, no such account", qs: "action=login", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, tables: tbl(), want: (a) => a.status === 401 && JSON.stringify(a.body) === '{"error":"Wrong email or password"}' },
+      { key: "signup, a new address", qs: "action=signup", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, tables: tbl(), want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"ok":true,"pending":true}' },
+      { key: "signup_verify, the code passes", qs: "action=signup_verify", method: "POST", body: { email: "{addr}", code: "123456" }, tables: tbl(), rpc: { email_code_check: [{ status: "ok", tries_left: 4 }] }, want: (a) => a.status === 200 && JSON.stringify(a.body) === '{"ok":true,"email":"{addr}"}' },
+      { key: "signup_verify, a wrong code", qs: "action=signup_verify", method: "POST", body: { email: "{addr}", code: "123456" }, tables: tbl(), rpc: { email_code_check: [{ status: "wrong", tries_left: 2 }] }, want: (a) => a.status === 400 && JSON.stringify(a.body) === '{"error":"That code is not right. 2 tries left."}' },
+      { key: "admin_set, no such account", qs: "action=admin_set", method: "POST", body: { email: "{addr}", op: "approve" }, user: MGR, tables: STAFF(), want: (a) => a.status === 404 && JSON.stringify(a.body) === '{"error":"No such account"}' },
+    ];
+    // the stock page is read apart, as on main (DB-R1's second fix round, 11 Dec 2026): a read of its own that fails leaves
+    // its part out and the page answers, with Yahoo's price, performance and chart; each part's own honest answer is
+    // DB-R2's. So these reads, made to fail, answer 200 as main does
+    const STOCK_APART: Array<Case & { want: (a: { status?: number; body?: unknown }) => boolean }> = [
+      { key: "stock: its lists fail (read apart)", qs: "action=stock&symbol=7203.T", tables: STOCK, fail: { "GET constituents": "57014" }, want: (a) => a.status === 200 && JSON.stringify((a.body as { indices?: unknown }).indices) === "[]" },
+      { key: "stock: Tokyo's short positions fail (read apart)", qs: "action=stock&symbol=7203.T", tables: STOCK, fail: { "GET jp_short_positions": "57014" }, want: (a) => a.status === 200 && (a.body as { short?: unknown }).short === null },
+      { key: "stock: its short volume fails (read apart)", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET short_volume": "57014" }, want: (a) => a.status === 200 },
+      { key: "stock: the exchange rate for its size fails (read apart)", qs: "action=stock&symbol=005930.KS", tables: STOCK, fail: { "GET quotes_latest": "57014" }, want: (a) => a.status === 200 && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === false },
+    ];
+    // the callers of selectCols (and the alerts' own fallback) on a database from before their columns, and at a statement timeout
+    const OLD_DB: Array<Case & { reads: string; sets: number; want: (a: { status?: number; body?: unknown }) => boolean }> = [
+      { key: "index_stats, a database before the σ columns", qs: "action=index_stats&idx=SP500", tables: tbl({ constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), lacks: { constituent_stats: ["sd63"] }, reads: "GET constituent_stats", sets: 2, want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 },
+      { key: "index_stats, a database before the quote's columns", qs: "action=index_stats&idx=SP500", tables: tbl({ constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), lacks: { constituent_stats: ["q_price", "sd63", "lim_run"] }, reads: "GET constituent_stats", sets: 4, want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 },
+      { key: "watch_list, a database before the limit chip's columns", qs: "action=watch_list", tables: tbl({ ...WATCHED, constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), lacks: { constituent_stats: ["lim_run"] }, reads: "GET constituent_stats", sets: 2, want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 },
+      { key: "watch_list, a database before the quote's columns", qs: "action=watch_list", tables: tbl({ ...WATCHED, constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), lacks: { constituent_stats: ["q_price", "lim_run"] }, reads: "GET constituent_stats", sets: 3, want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 },
+      { key: "alerts, a database before the limit's columns", qs: "action=alerts", tables: tbl({ alerts: [{ id: 1, at: "2026-12-10T05:00:00Z", upd: "2026-12-10T05:00:00Z", d: "2026-12-10", symbol: "7203.T", name: "Toyota Motor", kind: "stock", pct: -7.2, price: 2800, market: "TSE", msg: "down", url: null, sigma: null, note: null }] }), lacks: { alerts: ["lim"] }, reads: "GET alerts", sets: 2, want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 },
+    ];
+    const SLOW_READS: Array<{ key: string; reads: string; sets: number }> = [
+      { key: "index_stats: the rows", reads: "GET constituent_stats", sets: 1 }, { key: "index_stats: the rows (no answer)", reads: "GET constituent_stats", sets: 1 },
+      { key: "watch_list: the lists' rows", reads: "GET constituent_stats", sets: 1 }, { key: "alerts", reads: "GET alerts", sets: 1 }, { key: "alerts (no answer)", reads: "GET alerts", sets: 1 },
+    ];
+    // the market table where a row's previous close is its last booked close itself ("stuck", tablecore.ts: the close
+    // before it is read apart): a currency pair and New York's index, whose quotes are not the newer view (the pair's
+    // print of its last booked day, the index closed), and Tokyo's index, whose quote is. Read: the pair's 1D is +0.65%
+    // from 9 Dec (+3.2σ, a σ alert), New York's +3.45% (an index alert). Where that read fails: the two rows' 1D, its σ
+    // and the last session are unknown (none), Tokyo's 1D stands and its last session is unknown; never a 1D of 0.00%
+    const SI = (symbol: string, name: string, cls: string, grp: string, market: string, tz: string, ord: number) => ({ symbol, name, cls, grp, market, tz, currency: "JPY", decimals: 2, provider: "yahoo", provider_symbol: symbol, proxy_for: null, active: true, ord });
+    const STUCK_AT = (symbol: string, close: number, w1: number) => ({ symbol, ref_d: "2026-12-10", last_d: "2026-12-10", last_close: close, d1: close, d1_d: "2026-12-10", w1, w1_d: "2026-12-03", m1: w1, m1_d: "2026-11-10", m3: w1, m3_d: "2026-09-10", m12: w1, m12_d: "2025-12-10", m36: w1, m36_d: "2023-12-11" });
+    const STUCK = {
+      tables: tbl({
+        instruments: [SI("USDJPY=X", "USD/JPY", "Currency", "fx", "FX", "America/New_York", 1), SI("^GSPC", "S&P 500", "Equities", "equity", "NYSE", "America/New_York", 2), SI("^N225", "Nikkei 225", "Equities", "equity", "TSE", "Asia/Tokyo", 3)],
+        quotes_latest: [{ symbol: "USDJPY=X", price: 155, prev_close: 154, market_time: "2026-12-10T21:00:00Z", fetched_at: "2026-12-10T21:00:00Z" }, { symbol: "^GSPC", price: 6000, prev_close: 5800, market_time: "2026-12-10T21:00:00Z", fetched_at: "2026-12-10T21:00:00Z" }, { symbol: "^N225", price: 50500, prev_close: 50000, market_time: "2026-12-11T06:00:00Z", fetched_at: "2026-12-11T06:00:00Z" }],
+        prices_daily: [{ symbol: "USDJPY=X", d: "2026-12-09", close: 154 }, { symbol: "^GSPC", d: "2026-12-09", close: 5800 }, { symbol: "^N225", d: "2026-12-09", close: 49500 }],
+      }),
+      rpc: { fn_table_anchors: [STUCK_AT("USDJPY=X", 155, 150), STUCK_AT("^GSPC", 6000, 5900), STUCK_AT("^N225", 50000, 49000)], fn_table_stats: [{ symbol: "USDJPY=X", mean21: null, sd21: null, hi252: null, lo252: null, mean200: null, sd63: 0.2, n63: 63, from63: "2026-09-08", to63: "2026-12-10", sd63x: 0.2, n63x: 63, from63x: "2026-09-07", to63x: "2026-12-09" }] },
+    };
+    // the same rows, Tokyo's newer quote moving +3.2% (50000 to 51600) against 63 changes of σ 1.6 (DB-R1's third fix
+    // round: the README says such a row keeps its 1D, its 1D in σ and its alerts where that read fails, and loses only
+    // its last session, and that the count is of every such row)
+    const STUCK_MOVE = {
+      tables: { ...STUCK.tables, quotes_latest: ((STUCK.tables as Record<string, unknown>).quotes_latest as Array<{ symbol: string; price: number }>).map((q) => (q.symbol === "^N225" ? { ...q, price: 51600 } : q)) },
+      rpc: { ...STUCK.rpc, fn_table_stats: [...STUCK.rpc.fn_table_stats, { symbol: "^N225", mean21: null, sd21: null, hi252: null, lo252: null, mean200: null, sd63: 1.6, n63: 63, from63: "2026-09-08", to63: "2026-12-10", sd63x: 1.6, n63x: 63, from63x: "2026-09-07", to63x: "2026-12-09" }] },
+    };
+    const STUCK_CASES = [
+      { key: "table, stuck rows, their earlier closes read", qs: "action=table", ...STUCK },
+      { key: "table, stuck rows, the read of their earlier closes fails", qs: "action=table", ...STUCK, fail: { "GET prices_daily": "57014" } },
+      { key: "table, stuck rows, the read of their earlier closes gets no answer", qs: "action=table", ...STUCK, fail: { "GET prices_daily": "throw" } },
+      { key: "table, stuck rows, a newer quote's move, the read of their earlier closes fails", qs: "action=table", ...STUCK_MOVE, fail: { "GET prices_daily": "57014" } },
+    ];
+    const AGAIN: Case = { key: "the same new sign-in, its account readable again, in the same minute", qs: "action=notes", user: NEWCOMER, tables: tbl(), sameMinute: true };
+    const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c), ...STOCK_APART.map(({ want: _w, ...c }) => c), ...STUCK_CASES];
+    // the tick's table (and the holiday rows it is built with): stored where it is built whole; where a read of it fails,
+    // the minute fails and nothing is stored (the page keeps the last table, with its own as-of time)
+    const TICKS = [
+      { key: "tick: the table built and stored", ...BUILT },
+      { key: "tick: the statistics fail", ...BUILT, fail: { "RPC fn_table_stats": "57014" } },
+      { key: "tick: the futures' rolls fail", ...BUILT, fail: { "GET fut_rolls": "57014" } },
+      { key: "tick: stuck rows, their earlier closes read", ...STUCK },
+      { key: "tick: stuck rows, the read of their earlier closes fails", ...STUCK, fail: { "GET prices_daily": "57014" } },
+      { key: "tick: stuck rows, a newer quote's move, their earlier closes read", ...STUCK_MOVE },
+      { key: "tick: stuck rows, a newer quote's move, the read of their earlier closes fails", ...STUCK_MOVE, fail: { "GET prices_daily": "57014" } },
+      { key: "the holiday rows, read", holidays: true, tables: tbl({ sessions_cal: [{ market: "TSE", d: "2027-12-31" }] }) },
+      { key: "the holiday rows, the read fails", holidays: true, tables: tbl({ sessions_cal: [{ market: "TSE", d: "2027-12-31" }] }), fail: { "GET sessions_cal": "57014" } },
+    ];
+    const world = { at: "2026-12-11T12:10:00Z", user: USER, cases, tick: TICKS, quotes: {
+      "005930.KS": { regularMarketPrice: 55000, regularMarketPreviousClose: 54000, currency: "KRW", quoteType: "EQUITY", longName: "Samsung Electronics", fullExchangeName: "KSE", regularMarketTime: Date.parse("2026-12-11T06:00:00Z") / 1000, marketCap: 3.3e14, regularMarketVolume: 1e7 },
+      AAPL: { regularMarketPrice: 230, regularMarketPreviousClose: 228, currency: "USD", quoteType: "EQUITY", longName: "Apple Inc.", fullExchangeName: "NasdaqGS", regularMarketTime: Date.parse("2026-12-11T12:00:00Z") / 1000, marketCap: 3.5e12, regularMarketVolume: 1e7 },
+      "7203.T": { regularMarketPrice: 3000, regularMarketPreviousClose: 2990, currency: "JPY", quoteType: "EQUITY", longName: "Toyota Motor Corporation", fullExchangeName: "Tokyo", regularMarketTime: Date.parse("2026-12-11T06:00:00Z") / 1000, marketCap: 4.5e13, regularMarketVolume: 1e7 } } };
+    type DbrAns = { status?: number; body?: unknown; threw?: string; asked: string[] };
+    type DbrSeen = { status: number | null; err: string; out: Record<string, DbrAns & { set?: number }>; said: string[] };
+    const dbrRoot = fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, ""), dbrJobs = fileURLToPath(new URL("../jobs/", import.meta.url)), dbrTmp = mkdtempSync(joinPath(tmpdir(), "orrery-dbr-"));
+    let dbr: DbrSeen;
+    try {
+      writeFileSync(joinPath(dbrTmp, "pre.cjs"), DBR_PRE); writeFileSync(joinPath(dbrTmp, "program.mjs"), DBR_PROGRAM); writeFileSync(joinPath(dbrTmp, "empty.cjs"), "module.exports = {};\n"); writeFileSync(joinPath(dbrTmp, "world.json"), JSON.stringify(world));
+      const r = spawnSync(process.execPath, ["--require", joinPath(dbrTmp, "pre.cjs"), "--import", "tsx", joinPath(dbrTmp, "program.mjs")], { cwd: dbrJobs, encoding: "utf8", timeout: 180e3, env: { ...process.env, DBR_WORLD: joinPath(dbrTmp, "world.json"), DBR_STUBS: dbrTmp, DBR_SEEN: joinPath(dbrTmp, "seen.json"), DBR_ROOT: dbrRoot } });
+      try { dbr = { status: r.status, err: (r.stderr || "").slice(0, 1500), ...(JSON.parse(readFileSync(joinPath(dbrTmp, "seen.json"), "utf8") as string) as Omit<DbrSeen, "status" | "err">) }; }
+      catch { dbr = { status: r.status, err: (r.stderr || "").slice(0, 1500), out: {}, said: [] }; }
+    } finally { rmSync(dbrTmp, { recursive: true, force: true }); }
+    const o = dbr.out, reads = (k: string, what: string) => new Set((o[k]?.asked ?? []).filter((x) => x === what || x.startsWith(what + " "))).size;
+    const writes = (k: string) => (o[k]?.asked ?? []).filter((x) => /^(POST|PATCH|DELETE) /.test(x));
+    ck(`the world ran to its end with no network: ${cases.length} cases asked through the api's own handler, each answered (exit ${dbr.status}; ${Object.values(o).reduce((n, a) => n + (a.asked?.length ?? 0), 0)} requests to the stand-in database)`,
+      dbr.status === 0 && dbr.said.length === 0 && cases.every((c) => typeof o[c.key]?.status === "number"), { status: dbr.status, err: dbr.err, said: dbr.said, threw: cases.filter((c) => typeof o[c.key]?.status !== "number").map((c) => [c.key, o[c.key]?.threw]) });
+    const notUnread = FAILS.filter((c) => !(o[c.key]?.status === 500 && JSON.stringify(o[c.key]?.body) === JSON.stringify({ error: DB_UNREAD })));
+    ck(`a read that fails answers an error: each of ${FAILS.length} reads of the routes made to fail (a statement timeout, or no answer) answers 500 {"error": "${DB_UNREAD}"}, never an empty list, an empty answer, a 401 or a 404 (${FAILS.length - notUnread.length} of ${FAILS.length})`,
+      notUnread.length === 0, notUnread.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 90)}`));
+    const leaked = Object.entries(o).filter(([, a]) => JSON.stringify(a.body ?? "").includes(SENT)).map(([k]) => k);
+    ck("no answer carries the database's message (or anything of the failed request): fixed words only", leaked.length === 0 && Object.keys(o).length > 0, leaked);
+    const notEmpty = EMPTY.filter((c) => !c.want(o[c.key] ?? {}));
+    ck(`a read that finds no rows still answers as before: an empty list, a null, "no tick yet", a 404 "not found" for no such report, a 401 for no such account (${EMPTY.length - notEmpty.length} of ${EMPTY.length})`,
+      notEmpty.length === 0, notEmpty.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 120)}`));
+    const g1 = o["a new sign-in's account read (57014)"], g2 = o[AGAIN.key];
+    ck(`a sign-in whose account cannot be read is not signed out: 500 with the fixed words (a 401 makes the page sign out and empty its kept copies), and the next ask in the same minute reads the account again and answers (${g1?.status}, then ${g2?.status})`,
+      g1?.status === 500 && g2?.status === 200 && reads(AGAIN.key, "GET accounts") === 1, { g1: [g1?.status, g1?.body], g2: [g2?.status, JSON.stringify(g2?.body).slice(0, 60), g2?.asked.filter((x) => x.startsWith("GET accounts")).length] });
+    const wrote = writes("watch_set: the count before adding");
+    ck(`watch_set writes nothing when the count before adding cannot be read (it answered ${o["watch_set: the count before adding"]?.status}; ${wrote.length} writes)`, wrote.length === 0 && o["watch_set: the count before adding"]?.status === 500, wrote);
+    const wrotePush = writes("push_sub: the device count");
+    ck(`push_sub writes nothing when the count of the account's devices cannot be read, so no sixth device passes the limit of five (it answered ${o["push_sub: the device count"]?.status}; ${wrotePush.length} writes)`, wrotePush.length === 0 && o["push_sub: the device count"]?.status === 500, wrotePush);
+    const tk = (k: string) => o[k] as (DbrAns & { body?: { rows?: number } | string[] }) | undefined, stored = (k: string) => (tk(k)?.asked ?? []).filter((x) => x.startsWith("POST snapshots")).length;
+    ck(`the tick stores the market table it builds whole (${tk("tick: the table built and stored")?.threw ?? "built"}, ${stored("tick: the table built and stored")} write), and where a read the table is built from fails (its statistics, a future's rolls) the minute fails and stores nothing, so the page keeps the last table with its as-of time and not one without σ, 52-week and 200-day figures (${["tick: the statistics fail", "tick: the futures' rolls fail"].map((k) => `${tk(k)?.threw ?? "built"}, ${stored(k)} writes`).join("; ")})`,
+      !tk("tick: the table built and stored")?.threw && stored("tick: the table built and stored") === 1 && ["tick: the statistics fail", "tick: the futures' rolls fail"].every((k) => tk(k)?.threw === "DbFailure" && stored(k) === 0), TICKS.map((t) => [t.key, tk(t.key)?.threw, stored(t.key)]));
+    ck(`the holiday rows: read (${JSON.stringify(tk("the holiday rows, read")?.body)}); a read that fails throws, never "no holidays" (${tk("the holiday rows, the read fails")?.threw ?? JSON.stringify(tk("the holiday rows, the read fails")?.body)})`,
+      JSON.stringify(tk("the holiday rows, read")?.body) === '["TSE"]' && tk("the holiday rows, the read fails")?.threw === "DbFailure", [tk("the holiday rows, read"), tk("the holiday rows, the read fails")]);
+    const apartBad = STOCK_APART.filter((c) => !c.want(o[c.key] ?? {}));
+    ck(`the stock page is read apart, as on main: each of ${STOCK_APART.length} reads of its own made to fail (its lists, Tokyo's short positions, the short volume, the exchange rate for its size) leaves its part out and the page answers 200 (${STOCK_APART.map((c) => o[c.key]?.status).join(", ")})`,
+      apartBad.length === 0, apartBad.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 120)}`));
+    // the stuck rows (DBR1r-S1): their earlier close read, or not; the route's answer and the tick's stored table and note
+    type StuckRow = { symbol: string; pct: Record<string, number | null>; chg: Record<string, number | null>; closes: Record<string, number | null>; closeDates: Record<string, string | null>; z1d: number | null; ls: { z?: number | null } | null; marketTab?: boolean; lastAt?: string | null };
+    const rowsOf = (b: unknown): StuckRow[] => ((b as { rows?: StuckRow[] } | null)?.rows ?? []);
+    const at = (rs: StuckRow[], sym: string) => rs.find((r) => r.symbol === sym);
+    const near = (v: number | null | undefined, x: number) => v != null && Math.abs(v - x) < 0.005;
+    const readOk = (rs: StuckRow[]) => near(at(rs, "USDJPY=X")?.pct.d1, 0.649) && at(rs, "USDJPY=X")?.closes.d1 === 154 && at(rs, "USDJPY=X")?.closeDates.d1 === "2026-12-09" && near(at(rs, "USDJPY=X")?.z1d, 3.247) && at(rs, "USDJPY=X")?.ls != null
+      && near(at(rs, "^GSPC")?.pct.d1, 3.448) && near(at(rs, "^N225")?.pct.d1, 1) && at(rs, "^N225")?.ls != null;
+    const twoUnknown = (rs: StuckRow[]) => ["USDJPY=X", "^GSPC"].every((s) => { const r = at(rs, s); return !!r && r.pct.d1 === null && r.chg.d1 === null && r.closes.d1 === null && r.closeDates.d1 === null && r.z1d === null && r.ls === null && r.pct.w1 != null; });
+    const unknown = (rs: StuckRow[]) => twoUnknown(rs) && near(at(rs, "^N225")?.pct.d1, 1) && at(rs, "^N225")?.ls === null;
+    const sr = (k: string) => o[k] as (DbrAns & { body?: { rows?: StuckRow[]; unread?: number } }) | undefined;
+    const sRead = sr("table, stuck rows, their earlier closes read"), sFail = sr("table, stuck rows, the read of their earlier closes fails"), sNone = sr("table, stuck rows, the read of their earlier closes gets no answer");
+    const shown = (r: StuckRow | undefined) => (r ? `${r.symbol} ${r.pct.d1 == null ? "none" : r.pct.d1.toFixed(2) + "%"}` : "no row");
+    ck(`a row whose previous close is its last booked close ("stuck"), the close before it read: the market table gives the true 1D (${["USDJPY=X", "^GSPC", "^N225"].map((x) => shown(at(rowsOf(sRead?.body), x))).join(", ")}), its σ and the last session; where that read fails (a statement timeout, or no answer) the table is still built, the 1D of the two rows whose quote is not newer, its σ and their last session unknown, none, never 0.00% (${["USDJPY=X", "^GSPC"].map((x) => shown(at(rowsOf(sFail?.body), x))).join(", ")}; ${shown(at(rowsOf(sNone?.body), "USDJPY=X"))}), Tokyo's 1D from its newer quote stands and its last session is unknown; the answer counts all three rows (${sFail?.body?.unread ?? "no count"})`,
+      sRead?.status === 200 && readOk(rowsOf(sRead.body)) && sRead.body?.unread === undefined && [sFail, sNone].every((a) => a?.status === 200 && unknown(rowsOf(a.body)) && a.body?.unread === 3),
+      [sRead, sFail, sNone].map((a) => [a?.status, rowsOf(a?.body).map((r) => [r.symbol, r.pct.d1, r.closes.d1, r.z1d, r.ls == null ? null : "ls"]), a?.body?.unread]));
+    // rule S: main's page (web/src/lib/fmt.ts and movers.ts as on main) shows an unknown 1D and its σ with its dash, and no
+    // last-session line for such a row
+    const failRows = rowsOf(sFail?.body), readRows = rowsOf(sRead?.body), drawn = (r: StuckRow | undefined) => (r ? `${cellPct(r.pct.d1)} ${fmtSigma(r.z1d)}` : "no row");
+    const asRow = (r: StuckRow | undefined) => r as unknown as Parameters<typeof showsLast>[0];
+    ck(`and main's page shows such a row's 1D and its σ with its dash (${drawn(at(failRows, "USDJPY=X"))}; read: ${drawn(at(readRows, "USDJPY=X"))}) and draws no last-session line for it (${showsLast(asRow(at(failRows, "USDJPY=X")), new Date("2026-12-11T12:10:00Z"))})`,
+      cellPct(at(failRows, "USDJPY=X")?.pct.d1) === "–" && fmtSigma(at(failRows, "USDJPY=X")?.z1d) === "–" && cellPct(at(failRows, "^GSPC")?.pct.d1) === "–" && cellPct(at(readRows, "USDJPY=X")?.pct.d1) === "+0.65%"
+        && !showsLast(asRow(at(failRows, "USDJPY=X")), new Date("2026-12-11T12:10:00Z")) && !showsLast(asRow(at(failRows, "^N225")), new Date("2026-12-11T12:10:00Z")), { fail: failRows.map((r) => [r.symbol, cellPct(r.pct.d1), fmtSigma(r.z1d)]), read: readRows.map((r) => [r.symbol, cellPct(r.pct.d1)]) });
+    const tRead = o["tick: stuck rows, their earlier closes read"] as (DbrAns & { body?: { note?: string; said?: string }; stored?: { rows?: StuckRow[] } | null }) | undefined;
+    const tFail = o["tick: stuck rows, the read of their earlier closes fails"] as typeof tRead;
+    const alertWrites = (a: DbrAns | undefined) => (a?.asked ?? []).filter((x) => /^POST alerts\b/.test(x)).length, snapWrites = (a: DbrAns | undefined) => (a?.asked ?? []).filter((x) => x.startsWith("POST snapshots")).length;
+    const COUNT = ", earlier close not read for 3 of the table's rows";
+    ck(`the tick, that read failing, stores the table (${snapWrites(tFail)} write) with the two rows whose quote is not newer unknown, raises no alert from them (${alertWrites(tFail)} written; read, the same minute raises the index's and the pair's: ${alertWrites(tRead)}), and its note and the words for a public log count every such row, Tokyo's included ("${(tFail?.body?.said ?? "").replace(/^.*?(, earlier[^,]*).*$/, "$1")}")`,
+      !tFail?.threw && snapWrites(tFail) === 1 && unknown(rowsOf(tFail?.stored)) && alertWrites(tFail) === 0 && !tRead?.threw && snapWrites(tRead) === 1 && readOk(rowsOf(tRead?.stored)) && alertWrites(tRead) >= 1
+        && !!tFail?.body?.note?.includes(COUNT) && !!tFail?.body?.said?.includes(COUNT) && !tRead?.body?.note?.includes("earlier close") && !tRead?.body?.said?.includes("earlier close"),
+      { fail: [tFail?.threw, snapWrites(tFail), alertWrites(tFail), tFail?.body], read: [tRead?.threw, snapWrites(tRead), alertWrites(tRead), tRead?.body] });
+    // a stuck row whose quote is newer (DB-R1's third fix round, the README's words): where that read fails it keeps its
+    // 1D from the quote, its 1D in σ and its alert, as when the read answers, and loses only its last session; the rows
+    // whose quote is not newer stay unknown and raise none; every such row is counted, Tokyo's included
+    type MoveAns = DbrAns & { body?: { rows?: StuckRow[]; unread?: number; note?: string; said?: string }; stored?: { rows?: StuckRow[] } | null; alerted?: string[] };
+    const mRead = o["tick: stuck rows, a newer quote's move, their earlier closes read"] as MoveAns | undefined, mFail = o["tick: stuck rows, a newer quote's move, the read of their earlier closes fails"] as MoveAns | undefined;
+    const mTable = o["table, stuck rows, a newer quote's move, the read of their earlier closes fails"] as MoveAns | undefined;
+    const tokyo = (rs: StuckRow[]) => { const r = at(rs, "^N225"); return !!r && near(r.pct.d1, 3.2) && r.closes.d1 === 50000 && r.closeDates.d1 === "2026-12-10" && near(r.z1d, 2); };
+    const tokyoSaid = (rs: StuckRow[]) => { const r = at(rs, "^N225"); return r ? `${r.pct.d1 == null ? "none" : r.pct.d1.toFixed(2) + "%"} ${r.z1d == null ? "none" : r.z1d.toFixed(2) + "σ"} last session ${r.ls == null ? "none" : "drawn"}` : "no row"; };
+    ck(`a stuck row whose quote is newer keeps its 1D, its 1D in σ and its index alert where that read fails, and loses only its last session (read: ${tokyoSaid(rowsOf(mRead?.stored))}, alerts ${(mRead?.alerted ?? []).join(", ") || "none"}; fails: ${tokyoSaid(rowsOf(mFail?.stored))}, alerts ${(mFail?.alerted ?? []).join(", ") || "none"}; the route ${mTable?.status} ${tokyoSaid(rowsOf(mTable?.body))}), the other two rows unknown, and the count is of all three (${mTable?.body?.unread ?? "no count"})`,
+      !mRead?.threw && !mFail?.threw && tokyo(rowsOf(mRead?.stored)) && at(rowsOf(mRead?.stored), "^N225")?.ls != null && readOk(rowsOf(mRead?.stored).map((r) => (r.symbol === "^N225" ? { ...r, pct: { ...r.pct, d1: 1 } } : r)))
+        && tokyo(rowsOf(mFail?.stored)) && at(rowsOf(mFail?.stored), "^N225")?.ls === null && twoUnknown(rowsOf(mFail?.stored))
+        && JSON.stringify(mRead?.alerted) === JSON.stringify(["index ^GSPC", "index ^N225", "sigma USDJPY=X"]) && JSON.stringify(mFail?.alerted) === JSON.stringify(["index ^N225"])
+        && !!mFail?.body?.note?.includes(COUNT) && !!mFail?.body?.said?.includes(COUNT)
+        && mTable?.status === 200 && tokyo(rowsOf(mTable.body)) && at(rowsOf(mTable.body), "^N225")?.ls === null && twoUnknown(rowsOf(mTable.body)) && mTable.body?.unread === 3,
+      { read: [mRead?.threw, rowsOf(mRead?.stored).map((r) => [r.symbol, r.pct.d1, r.z1d, r.ls == null ? null : "ls"]), mRead?.alerted], fail: [mFail?.threw, rowsOf(mFail?.stored).map((r) => [r.symbol, r.pct.d1, r.z1d, r.ls == null ? null : "ls"]), mFail?.alerted, mFail?.body?.said], table: [mTable?.status, rowsOf(mTable?.body).map((r) => [r.symbol, r.pct.d1, r.z1d, r.ls == null ? null : "ls"]), mTable?.body?.unread] });
+    // 2. selectCols' rule: it falls back only where a column is missing (Postgres's 42703, which PostgREST passes on for a
+    // select of an unknown column, and PostgREST's own PGRST204, "Could not find the '…' column of '…' in the schema cache")
+    const sc = (k: string) => o[`selectCols ${k}`];
+    ck(`selectCols falls back to the next list of columns where a column is missing: 42703 (${JSON.stringify(sc("42703"))}) and PGRST204 (${JSON.stringify(sc("PGRST204"))}) each read the third list after two refusals`,
+      ["42703", "PGRST204"].every((k) => sc(k)?.set === 2 && sc(k)?.asked.join() === "a,b,c"), { a: sc("42703"), b: sc("PGRST204") });
+    ck(`and on any other failure stops at once, with one read: a statement timeout (${JSON.stringify(sc("57014"))}), an error of no code as for a request that got no answer (${JSON.stringify(sc("nocode"))}), a request that throws (${JSON.stringify(sc("throw"))})`,
+      ["57014", "nocode", "throw"].every((k) => sc(k)?.threw === true && sc(k)?.asked.join() === "a"), { c: sc("57014"), d: sc("nocode"), e: sc("throw") });
+    const fanned = SLOW_READS.filter((s) => reads(s.key, s.reads) !== s.sets);
+    ck(`its callers (index_stats, watch_list) and the alerts' own fallback ask a database that fails otherwise once, with no read of fewer columns (${SLOW_READS.map((s) => `${s.key}: ${reads(s.key, s.reads)}`).join("; ")})`, fanned.length === 0, fanned.map((s) => [s.key, o[s.key]?.asked]));
+    const oldBad = OLD_DB.filter((c) => !c.want(o[c.key] ?? {}) || reads(c.key, c.reads) !== c.sets);
+    ck(`and on a database from before their columns each still answers with the columns it has (${OLD_DB.map((c) => `${c.key}: ${o[c.key]?.status}, ${reads(c.key, c.reads)} lists asked`).join("; ")})`, oldBad.length === 0, oldBad.map((c) => [c.key, o[c.key]?.status, JSON.stringify(o[c.key]?.body).slice(0, 120), o[c.key]?.asked]));
+
+    // 3. The page (rule S, main's page and this server): web/src/lib/api.ts and web/src/lib/useApi.ts as written, compiled
+    // by TypeScript and run here on a stand-in React of one panel (its hooks in order), a stand-in fetch, the browser's two
+    // storages and the kept copies of lib/keep.ts as a map (no package of the page's is loaded). A panel that shows notes
+    // is answered once, then asked again (the minute's refresh) and answered 500 with the fixed words; then a screen opened
+    // fresh is answered so; then, for comparison, the empty list the old server answered for a failed read, and a 401.
+    {
+      const tsc = createRequire(new URL("../jobs/package.json", import.meta.url))("typescript") as typeof import("typescript");
+      const js = (f: string) => tsc.transpileModule((readText(new URL(`../web/src/lib/${f}`, import.meta.url), "utf8") as string).replace(/import\.meta\.env/g, "__ENV"), { compilerOptions: { target: tsc.ScriptTarget.ES2022, module: tsc.ModuleKind.CommonJS } }).outputText;
+      const apiJs = js("api.ts"), useApiJs = js("useApi.ts");
+      const ENV = { VITE_API_URL: "https://standin.invalid/functions/v1/api", DEV: false };
+      const store = new Map<string, { at: number; data: unknown }>(), calls = { keepSet: 0, keepClear: 0 }, events: string[] = [];
+      let answerNext: { status: number; body: unknown } = { status: 200, body: null };
+      const mem = () => { const m = new Map<string, string>(); return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, String(v)), removeItem: (k: string) => void m.delete(k) }; };
+      const local = mem(), session = mem();
+      local.setItem("om_token", Buffer.from(JSON.stringify({ id: USER })).toString("base64url") + ".standin-signature");
+      const win = { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: (e: Event) => { events.push(e.type); return true; } };
+      const keep = {
+        keepKey: (u: string | null, a: string, p: unknown) => `${u ?? "-"}|${a}|${JSON.stringify(p ?? {})}`,
+        keepGet: async (k: string) => store.get(k) ?? null,
+        keepSet: (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); },
+        keepClear: async () => { calls.keepClear++; store.clear(); },
+      };
+      const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, netOk: () => undefined, netFail: () => undefined }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
+      const standInFetch = async () => new Response(answerNext.body == null ? "" : JSON.stringify(answerNext.body), { status: answerNext.status, headers: { "content-type": "application/json" } });
+      const load = (code: string, mods: Record<string, unknown>) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "fetch", "localStorage", "sessionStorage", "window", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, ENV, standInFetch, local, session, win); return module.exports; };
+      const apiMod = load(apiJs, { "./keep": keep, "./net": netMod, "./hold": holdMod });
+      // one panel: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
+      const panel = (action: string) => {
+        // deno-lint-ignore no-explicit-any
+        const cells: any[] = [], pending: Array<() => void> = []; let i = 0, queued = false, tick = 1, state: { data: unknown; error: string | null; loading: boolean; keptAt?: number | null } | null = null;
+        const draw = () => { queued = false; i = 0; state = useApi(action, undefined, tick); for (const f of pending.splice(0)) f(); };
+        const again = () => { if (!queued) { queued = true; queueMicrotask(draw); } };
+        const React = {
+          useState: (init: unknown) => { const k = i++; if (!(k in cells)) cells[k] = { v: typeof init === "function" ? (init as () => unknown)() : init }; const c = cells[k]; return [c.v, (nv: unknown) => { const v = typeof nv === "function" ? (nv as (x: unknown) => unknown)(c.v) : nv; if (!Object.is(v, c.v)) { c.v = v; again(); } }]; },
+          useRef: (init: unknown) => { const k = i++; if (!(k in cells)) cells[k] = { current: init }; return cells[k]; },
+          useEffect: (f: () => unknown, deps?: unknown[]) => { const k = i++, c = cells[k]; if (!c || !deps || deps.some((d, j) => !Object.is(d, c.deps[j]))) pending.push(() => { if (c?.cleanup) c.cleanup(); const cl = f(); cells[k] = { deps, cleanup: typeof cl === "function" ? cl : null }; }); },
+        };
+        const { useApi } = load(useApiJs, { react: React, "./api": apiMod, "./keep": keep, "./net": netMod, "./mock": mockMod, "./hold": holdMod }) as { useApi: (a: string, p: unknown, t: number) => typeof state };
+        draw();
+        return { get state() { return state!; }, refresh: () => { tick++; draw(); } };
+      };
+      const settle = async () => { for (let k = 0; k < 30; k++) await new Promise((res) => setImmediate(res)); };
+      const D1 = { rows: [{ id: 7, d: "2026-12-10", title: "Morning Note", generatedAt: "2026-12-09T23:00:00Z", kind: "daily" }] };
+      answerNext = { status: 200, body: D1 };
+      const p1 = panel("notes"); await settle();
+      const s1 = { ...p1.state }, kept1 = [...store.values()][0], sets1 = calls.keepSet;
+      answerNext = { status: 500, body: { error: DB_UNREAD } }; p1.refresh(); await settle();
+      const s2 = { ...p1.state }, kept2 = [...store.values()][0];
+      ck(`main's page, answered 500 with the fixed words at a refresh, keeps what the panel shows (the same notes, not kept data, its error the fixed words) and its kept copy (the same entry, the same time; ${calls.keepSet - sets1} written), and is not signed out`,
+        JSON.stringify(s1.data) === JSON.stringify(D1) && s2.data === s1.data && s2.error === DB_UNREAD && !s2.keptAt && !s2.loading && kept2 === kept1 && JSON.stringify(kept2?.data) === JSON.stringify(D1) && calls.keepSet === sets1 && calls.keepClear === 0 && !events.includes("om:unauth") && local.getItem("om_token") != null,
+        { s1, s2, kept1, kept2, calls, events });
+      const p2 = panel("notes"); await settle();
+      const s3 = { ...p2.state };
+      ck(`a screen opened while the server answers so shows the copy it kept, with the time it was received (${s3.keptAt === kept1?.at ? "the kept time" : s3.keptAt}), and the fixed words as its error`,
+        JSON.stringify(s3.data) === JSON.stringify(D1) && s3.keptAt === kept1?.at && s3.error === DB_UNREAD && calls.keepSet === sets1 && calls.keepClear === 0, { s3, calls });
+      answerNext = { status: 200, body: { rows: [] } }; p1.refresh(); await settle();
+      const s4 = { ...p1.state }, kept4 = [...store.values()][0];
+      answerNext = { status: 401, body: { error: "unauthorised" } }; p1.refresh(); await settle();
+      ck("where the old server answered a failed read with an empty list, the page put \"nothing\" in place of the notes and over its kept copy; where it answered 401 (a sign-in whose account could not be read), the page signed out and emptied every kept copy: what the server's error answer now spares it",
+        JSON.stringify(s4.data) === '{"rows":[]}' && JSON.stringify(kept4?.data) === '{"rows":[]}' && calls.keepClear === 1 && store.size === 0 && events.includes("om:unauth") && local.getItem("om_token") === null, { s4, kept4, calls, events });
+    }
+    // 4. The live check (jobs/live_check.ts), run as the program on GitHub runs it ([BO]'s way: node with tsx, a file
+    // loaded first that answers PostgREST from the world's rows, answers every other address with a failure, refuses every
+    // socket and fixes the clock), in three worlds of the parts jobs, relay, sources, market, counts and token: the first
+    // read (job_runs) fails with the database's statement timeout (57014); it never answers; it fails with another code
+    // (42P01). The time limit of each request is noted with it, and a read that never answers lets its limit run out at
+    // once (AbortSignal.timeout stands in), so the run does not wait 20 s; a live check that sets no limit waits for ever.
+    {
+      const NOT_ASKED = "  not asked: the database answered too slowly in a part above", HID = "message not printed: this log is public";
+      const LC_PRE = String.raw`
+const { readFileSync, appendFileSync } = require("node:fs");
+const W = JSON.parse(readFileSync(process.env.STAND_IN_WORLD, "utf8")), note = (l) => appendFileSync(process.env.STAND_IN_SEEN, l.replace(/\n/g, " ") + "\n");
+const net = require("node:net"), connect = net.Socket.prototype.connect;   // a local pipe (tsx's own, to its parent) is no network
+net.Socket.prototype.connect = function (...a) { const o = Array.isArray(a[0]) ? a[0][0] : a[0]; if (o && typeof o === "object" && typeof o.path === "string") return connect.apply(this, a); note("socket"); throw new Error("the network is denied in this run"); };
+Date.now = () => W.now;
+const later = globalThis.setTimeout; globalThis.setTimeout = (f, ms, ...a) => later(f, 0, ...a);
+AbortSignal.timeout = (ms) => { const c = new AbortController(); c.signal.__ms = ms; c.signal.__runOut = () => c.abort(new DOMException("The operation was aborted due to timeout", "TimeoutError")); return c.signal; };
+const reply = (body, status) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+globalThis.fetch = async (input, init = {}) => {
+  const url = new URL(String(input instanceof Request ? input.url : input)), method = init.method || (input instanceof Request ? input.method : "GET");
+  if (url.hostname !== "stand-in.invalid") { note("denied " + url.origin); throw new TypeError("denied ZqLCXs"); }
+  const s = init.signal, rpc = /^\/rest\/v1\/rpc\//.test(url.pathname), table = url.pathname.replace(/^\/rest\/v1\/(rpc\/)?/, "");
+  note(method + " " + url.pathname + (s && s.__ms ? " limit " + s.__ms : ""));
+  if (W.hang === table) return new Promise((_, rej) => { if (!s) return; s.addEventListener("abort", () => rej(s.reason)); if (s.__runOut) s.__runOut(); });
+  // a body that stalls: the head answers at once, 200, and the rest never comes; the time runs out while it is read
+  if (W.stall === table) { const body = new ReadableStream({ start(ctl) { if (s) s.addEventListener("abort", () => { try { ctl.error(s.reason); } catch { /* closed */ } }); } }); if (s && s.__runOut) later(() => s.__runOut(), 5); return new Response(body, { status: 200, headers: { "content-type": "application/json" } }); }
+  if (W.errors[table]) return reply(W.errors[table], 500);
+  if (method === "HEAD") return new Response(null, { status: 200, headers: { "content-range": "*/0" } });
+  return reply(rpc ? null : (W.rows && W.rows[table]) || [], 200);
+};
+`;
+      const liveFile = fileURLToPath(new URL("../jobs/live_check.ts", import.meta.url)), jobsDir = dirname(liveFile);
+      type LcRun = { status: number | null; out: string; err: string; seen: string[] };
+      const runLc = (w: object, ms: number, only = "jobs,relay,sources,market,counts,token"): LcRun => {
+        const tmp = mkdtempSync(joinPath(tmpdir(), "orrery-dbr-lc-"));
+        try {
+          const pre = joinPath(tmp, "pre.cjs"), worldFile = joinPath(tmp, "world.json"), seenFile = joinPath(tmp, "seen");
+          writeFileSync(pre, LC_PRE); writeFileSync(worldFile, JSON.stringify(w)); writeFileSync(seenFile, "");
+          const env = { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", SUPABASE_URL: "https://stand-in.invalid", SUPABASE_SERVICE_ROLE_KEY: "a-stand-in-key", STAND_IN_WORLD: worldFile, STAND_IN_SEEN: seenFile, LIVE_CHECK_ONLY: only };
+          const r = spawnSync(process.execPath, ["--require", pre, "--import", "tsx", liveFile], { cwd: jobsDir, env, encoding: "utf8", timeout: ms });
+          return { status: r.status, out: r.stdout || "", err: r.stderr || "", seen: (readFileSync(seenFile, "utf8") as string).split("\n").filter((l) => l !== "") };
+        } finally { rmSync(tmp, { recursive: true, force: true }); }
+      };
+      const world = (over: object) => ({ now: Date.parse("2026-12-11T12:12:00Z"), errors: {}, hang: null, ...over });
+      const slow = runLc(world({ errors: { job_runs: { code: "57014", message: "canceling statement due to statement timeout ZqLCXs", details: "ZqLCXs", hint: null } } }), 60e3);
+      const hung = runLc(world({ hang: "job_runs" }), 30e3);
+      const other = runLc(world({ errors: { job_runs: { code: "42P01", message: "relation \"public.job_runs\" does not exist ZqLCXs", details: null, hint: null } } }), 60e3);
+      const LATER = ["== relay:", "== sources whose", "== the market table", "== counts", "== the GitHub token"];
+      const next = (r: LcRun, h: string): string | null => { const ls = r.out.split("\n"), i = ls.findIndex((l) => l.startsWith(h)); return i < 0 ? null : ls[i + 1] ?? null; };
+      const dbReqs = (r: LcRun) => r.seen.filter((l) => /^(GET|HEAD|POST) \/rest\/v1\//.test(l));
+      const told = (r: LcRun) => ({ status: r.status, first: next(r, "== jobs that ran"), later: LATER.map((h) => [h, next(r, h)]), requests: dbReqs(r).length, err: r.err.slice(0, 300) });
+      ck(`the live check stops at a statement timeout: the part whose read failed with 57014 says so in fixed words, and every part after it prints its head and "${NOT_ASKED.trim()}" and asks the database nothing (exit ${slow.status}; ${dbReqs(slow).length} request(s) to the database in all)`,
+        slow.status === 0 && next(slow, "== jobs that ran") === `  could not be read (code 57014; ${HID})` && LATER.every((h) => next(slow, h) === NOT_ASKED) && dbReqs(slow).length === 1, told(slow));
+      ck(`each read of the database waits at most 20 s (every request carries the limit): a read that does not answer in that time makes its part say "no answer within 20 s", and the parts after it are not asked (exit ${hung.status}; ${dbReqs(hung).length} request(s))`,
+        hung.status === 0 && next(hung, "== jobs that ran") === `  could not be read (no answer within 20 s; ${HID})` && LATER.every((h) => next(hung, h) === NOT_ASKED) && dbReqs(hung).length === 1 && dbReqs(hung).every((l) => l.endsWith(" limit 20000")), told(hung));
+      ck(`any other failure (here 42P01) stops nothing: the parts after it are asked and print as before, each request with the 20 s limit (${dbReqs(other).length} requests)`,
+        other.status === 0 && next(other, "== jobs that ran") === `  could not be read (code 42P01; ${HID})` && !other.out.includes(NOT_ASKED) && next(other, "== sources whose") === "  0 sources on record, 0 failing now" && other.out.includes("\n  rows in accounts: 0\n") && other.out.includes("\n  no GitHub token is stored in the database: nothing was asked") && dbReqs(other).length >= 10 && dbReqs(other).every((l) => l.endsWith(" limit 20000")), told(other));
+      // DB-R1's second fix round (11 Dec 2026): what the first round's checks left unheld. The part pf not asked ends the run
+      // with a failure; the part source (Yahoo alone) is still asked after a stop; a body that stalls is cut by the same
+      // limit; a read whose failure its part prints in its own line (the relay's requests to GitHub) stops the parts after
+      // it too, a statement timeout (57014) or no answer within the limit ("could not be read (an error; …)": the client
+      // gives the cut read as an error of no code)
+      const T57014 = { code: "57014", message: "canceling statement due to statement timeout ZqLCXs", details: "ZqLCXs", hint: null };
+      const pfOut = runLc(world({ errors: { job_runs: T57014 } }), 60e3, "jobs,pf");
+      const srcOut = runLc(world({ errors: { job_runs: T57014 } }), 60e3, "jobs,source,counts");
+      const stall = runLc(world({ stall: "job_runs" }), 30e3);
+      const inline = runLc(world({ errors: { monitor_dispatch_status: T57014 } }), 60e3);
+      const inlineCut = runLc(world({ hang: "monitor_dispatch_status" }), 30e3);
+      ck(`the part pf, not asked after a stop, ends the run with a failure, as a look that could not be made does (exit ${pfOut.status}; it printed "${(next(pfOut, "== the paper portfolio") ?? "").trim()}")`,
+        pfOut.status === 1 && next(pfOut, "== the paper portfolio") === NOT_ASKED && !pfOut.seen.some((l) => /rpc\/pf|pf_/.test(l)), told(pfOut));
+      const srcHead = srcOut.out.split("\n").find((l) => l.startsWith("== the price source")) ?? "";
+      ck(`the part source asks Yahoo alone and is still asked after a stop (${srcOut.seen.filter((l) => l.startsWith("denied https://query")).length} request(s) to Yahoo; the next line "${(next(srcOut, srcHead) ?? "").trim()}"), while counts is not`,
+        srcOut.status === 0 && !!srcHead && next(srcOut, srcHead) !== NOT_ASKED && srcOut.seen.some((l) => l.startsWith("denied https://query")) && next(srcOut, "== counts") === NOT_ASKED, told(srcOut));
+      ck(`a body that stalls (the head at once, 200, the rest never) is cut by the same limit: "no answer within 20 s", and the parts after it are not asked (exit ${stall.status}; ${dbReqs(stall).length} request(s))`,
+        stall.status === 0 && next(stall, "== jobs that ran") === `  could not be read (no answer within 20 s; ${HID})` && LATER.every((h) => next(stall, h) === NOT_ASKED) && dbReqs(stall).length === 1, told(stall));
+      const gh = (r: LcRun) => r.out.split("\n").find((l) => l.startsWith("  requests to GitHub:")) ?? "";
+      const LATER2 = LATER.filter((h) => h !== "== relay:");
+      ck(`a read printed in its part's own line stops the parts after it: the relay's requests to GitHub at a statement timeout ("${gh(inline).trim()}") and at no answer within the limit ("${gh(inlineCut).trim()}"); the parts after relay are not asked (${[inline, inlineCut].map((r) => LATER2.filter((h) => next(r, h) === NOT_ASKED).length).join(" and ")} of ${LATER2.length})`,
+        inline.status === 0 && gh(inline) === `  requests to GitHub: could not be read (code 57014; ${HID})` && inlineCut.status === 0 && gh(inlineCut) === `  requests to GitHub: could not be read (an error; ${HID})` && [inline, inlineCut].every((r) => LATER2.every((h) => next(r, h) === NOT_ASKED) && next(r, "== jobs that ran") !== NOT_ASKED && next(r, "== relay:") !== NOT_ASKED), { inline: told(inline), cut: told(inlineCut) });
+      // the minute's note on stuck rows whose earlier close could not be read (_shared/tick.ts): printed, a count in fixed
+      // words, after a message as before it
+      const VIEW = "here 14/14 answered, 1 min behind; on screen 14 min behind (USDJPY=X); the server's own answers 0/14 answered, no market open long enough to expect a price (an old report)";
+      const relayRow = (min: number, detail: string) => ({ job: "relay", at: new Date(Date.parse("2026-12-11T12:12:00Z") - min * 60e3).toISOString(), ok: true, detail });
+      const notes = runLc(world({ rows: { job_runs: [relayRow(1, `12/14 quotes, 840 1m bars, table 85 rows, futures 6/6 read, earlier close not read for 3 of the table's rows, alerts idx 0 / σ 1; ${VIEW}`), relayRow(2, `TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, futures not read: permission denied ZqLCXs, earlier close not read for 3 of the table's rows, alerts idx 0 / σ 0; ${VIEW}`)] } }), 60e3, "relay");
+      const NOTE_LINES = [`    2026-12-11 12:11 UTC ok: 12/14 quotes, 840 1m bars, table 85 rows, futures 6/6 read, earlier close not read for 3 of the table's rows, alerts idx 0 / σ 1; ${VIEW}`,
+        `    2026-12-11 12:10 UTC ok: TOOK OVER. 12/14 quotes, 840 1m bars, table 85 rows, futures not read (message in job_runs), earlier close not read for 3 of the table's rows, alerts idx 0 / σ 0; ${VIEW.replace("(USDJPY=X)", "(a symbol)")}`];
+      ck(`the live check prints the minute's count of rows whose earlier close could not be read, in its fixed words, before and after a message (${NOTE_LINES.filter((l) => notes.out.includes(l)).length} of ${NOTE_LINES.length} lines)`,
+        NOTE_LINES.every((l) => notes.out.includes(l + "\n")), notes.out.split("\n").filter((l) => l.startsWith("    2026")));
+      const said = [slow, hung, other, pfOut, srcOut, stall, inline, inlineCut, notes].flatMap((r) => `${r.out}\n${r.err}`.split("\n")).filter((l) => /ZqLCXs|statement timeout|does not exist|permission denied/.test(l));
+      ck("and none of these runs prints a message of the database's", said.length === 0, said.slice(0, 5));
     }
   }
 

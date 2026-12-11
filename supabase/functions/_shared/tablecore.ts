@@ -3,7 +3,7 @@
 // the review of fix part 1, FH-3 and CF-3: nothing ran the read and the wiring LS-5 fixed). table.ts hands it the
 // server's client. One row per active instrument with last print, period anchors and % changes.
 import { fxDay, isFxPair } from "./fx.ts";
-import { selectAll } from "./paging.ts";
+import { DbFailure, selectAll } from "./paging.ts";
 import type { InstrumentRow } from "./db.ts";   // a type only: nothing of db.ts (the server's client) is loaded
 import { localDate, marketById, marketState, type Holidays } from "./sessions.ts";
 import { prevCloses, tableLastSession, usableSd, z1mOf, zDay, type AnchorLite, type Booked, type LastSession } from "./sigma.ts";
@@ -51,16 +51,21 @@ const isYield = (i: { grp: string; symbol: string }): boolean => i.grp === "rate
 // deno-lint-ignore no-explicit-any
 export type TableDb = { from: (table: string) => any; rpc: (fn: string, args?: Record<string, unknown>) => any };
 
+/** The holiday rows from two days back. A read that fails throws a DbFailure (DB-R1, 11 Dec 2026): until then it read as
+ *  "no holidays", and every market's state, the table's and the tick's, then ignored them. */
 export async function loadHolidaysWith(db: TableDb, now: Date = new Date()): Promise<Holidays> {
-  const { data } = await db.from("sessions_cal").select("market,d").gte("d", new Date(now.getTime() - 2 * 86400e3).toISOString().slice(0, 10)).lte("d", new Date(now.getTime() + 400 * 86400e3).toISOString().slice(0, 10));
+  const { data, error } = await db.from("sessions_cal").select("market,d").gte("d", new Date(now.getTime() - 2 * 86400e3).toISOString().slice(0, 10)).lte("d", new Date(now.getTime() + 400 * 86400e3).toISOString().slice(0, 10));
+  if (error) throw new DbFailure(error);
   const h: Holidays = {};
   for (const r of (data ?? []) as Array<{ market: string; d: string }>) (h[r.market] ??= new Set()).add(r.d);
   return h;
 }
 
-export async function computeTableWith(db: TableDb, now: Date = new Date()): Promise<{ rows: TableRow[]; asOf: string }> {
+/** The market table, and `unread`: how many rows' close before their last booked close could not be read (see `stuck`
+ *  below), given only where there are any (DB-R1, 11 Dec 2026). */
+export async function computeTableWith(db: TableDb, now: Date = new Date()): Promise<{ rows: TableRow[]; asOf: string; unread?: number }> {
   const since = new Date(now.getTime() - 15 * 86400e3).toISOString().slice(0, 10);
-  const [{ data: inst, error: e1 }, { data: anchors, error: e2 }, { data: quotes, error: e3 }, holidays, { data: stats }, { data: futc }, { data: futr }] = await Promise.all([
+  const [{ data: inst, error: e1 }, { data: anchors, error: e2 }, { data: quotes, error: e3 }, holidays, { data: stats, error: e4 }, { data: futc, error: e5 }, { data: futr, error: e6 }] = await Promise.all([
     db.from("instruments").select("*").eq("active", true).order("ord"),
     db.rpc("fn_table_anchors"),
     db.from("quotes_latest").select("symbol,price,prev_close,market_time,fetched_at"),
@@ -70,7 +75,11 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
     db.from("fut_contracts").select("symbol,d,contract").gte("d", since).order("d", { ascending: false }),
     db.from("fut_rolls").select("symbol,d,from_contract,to_contract,prev_close").gte("d", since),
   ]);
-  if (e1 || e2 || e3) throw new Error((e1 ?? e2 ?? e3)!.message);
+  // any read that fails fails the table (DB-R1, 11 Dec 2026: until then the statistics and the futures' records were read
+  // as none, so a minute of a slow database stored a table without σ, 52-week and 200-day figures or contracts, over the
+  // last whole one); a DbFailure, so the api function answers it with fixed words, and the jobs log its message as before
+  const failed = e1 ?? e2 ?? e3 ?? e4 ?? e5 ?? e6;
+  if (failed) throw new DbFailure(failed);
   const contractOf = new Map<string, string>();
   for (const c of (futc ?? []) as Array<{ symbol: string; d: string; contract: string }>) if (!contractOf.has(c.symbol)) contractOf.set(c.symbol, c.contract);   // newest first
   const rollsOf = new Map<string, RollRec[]>();
@@ -82,7 +91,7 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
   // quote is not a new session (a currency pair's Friday quote that Yahoo re-stamps on Saturday), the SQL hands
   // back the last close itself as the "previous close". Fetch the close before it for those symbols.
   const stuck = (anchors as Anchor[]).filter((a) => a.last_d && a.d1_d === a.last_d);
-  let prevBy = new Map<string, Booked>();
+  let prevBy = new Map<string, Booked>(), prevUnread = false;
   if (stuck.length) {
     const lo = stuck.map((a) => a.last_d as string).sort()[0];
     const from = new Date(Date.parse(lo + "T00:00:00Z") - 14 * 86400e3).toISOString().slice(0, 10);
@@ -90,9 +99,12 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
     // hours this read asks for 650 to 740 (most instruments' quotes are then the newer view); with one instrument's
     // closes unbooked for a week it passed 1,000, the newest dates were the ones left out, and those rows lost their
     // earlier close without a word. Ordered by day, then symbol, so that the pages do not overlap. A read that fails
-    // leaves the rows without that close, as before, and the table is still built.
+    // leaves the table built (DB-R1's second fix round, 11 Dec 2026): every such row has no last session, and one whose
+    // quote is not the newer view (its 1D needs that close) has no 1D and no 1D in σ either, so no alert from it and a
+    // dash on the page (until then that 1D was measured from the last close itself, 0.00%); one whose quote is newer
+    // keeps its 1D from the quote, its 1D in σ and its alerts. `unread` counts every such row for the minute's note.
     let prevRows: Array<{ symbol: string; d: string; close: number }> = [];
-    try { prevRows = await selectAll<{ symbol: string; d: string; close: number }>(() => db.from("prices_daily").select("symbol,d,close").in("symbol", stuck.map((a) => a.symbol)).gte("d", from).order("d").order("symbol")); } catch { prevRows = []; }
+    try { prevRows = await selectAll<{ symbol: string; d: string; close: number }>(() => db.from("prices_daily").select("symbol,d,close").in("symbol", stuck.map((a) => a.symbol)).gte("d", from).order("d").order("symbol")); } catch { prevRows = []; prevUnread = true; }
     prevBy = prevCloses(prevRows, new Map(stuck.map((a) => [a.symbol, a.last_d as string])));
   }
   const rows: TableRow[] = [];
@@ -122,8 +134,10 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
       // for the hours between that roll and London midnight the SQL "previous close" would be a day too old.)
       const prevIsLast = p === "d1" && useQuote && a?.last_close != null;
       const before = p === "d1" && !useQuote && a?.last_d && a.d1_d === a.last_d ? prevBy.get(i.symbol) : undefined;   // see `stuck` above
-      let c = prevIsLast ? a!.last_close : before ? before.close : a ? (a[p] as number | null) : null;
-      const d = prevIsLast ? a!.last_d : before ? before.d : a ? (a[`${p}_d`] as string | null) : null;
+      // a stuck row whose close before could not be read: its 1D is unknown, not the last close against itself
+      const unread = p === "d1" && !useQuote && prevUnread && !before && !!a?.last_d && a.d1_d === a.last_d;
+      let c = unread ? null : prevIsLast ? a!.last_close : before ? before.close : a ? (a[p] as number | null) : null;
+      const d = unread ? null : prevIsLast ? a!.last_d : before ? before.d : a ? (a[`${p}_d`] as string | null) : null;
       if (p === "d1" && rr) { const x = rollDay(c, rr.prev_close); roll = { d: rr.d, from: rr.from_contract, to: rr.to_contract, step: x.step }; c = x.base; }
       closes[p] = c; closeDates[p] = d;
       pct[p] = c != null && last != null && c !== 0 ? (last / c - 1) * 100 : null;
@@ -151,5 +165,5 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
       z1d, sd1d: sd, zFrom: sd == null ? null : (own ? st?.from63 : st?.from63x) ?? null, zTo: sd == null ? null : (own ? st?.to63 : st?.to63x) ?? null, zN: (own ? st?.n63 : st?.n63x) ?? null,
       contract: isFuture(i.symbol) ? contractOf.get(i.symbol) ?? null : null, roll, ls, symbol: i.symbol, name: i.name, cls: i.cls, group: i.grp, market: i.market, currency: i.currency, decimals: i.decimals, proxyFor: i.proxy_for ?? undefined, order: i.ord, last, lastAt, live, source: i.provider, closes, closeDates, pct, chg });
   }
-  return { rows, asOf: now.toISOString() };
+  return { rows, asOf: now.toISOString(), ...(prevUnread ? { unread: stuck.length } : {}) };
 }
