@@ -10065,6 +10065,34 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const noCol = ["1440x900, text L", "1366x768, text L", "1280x720, text M"].map((l) => seen.find((x) => x.label === l));
       ck(`I2br-W2: each of layout-guard's ${seen.length} places of the 1D σ block expects what the stylesheet draws there: ${seen.map((x) => `${x.label}: ${x.r} at zoom ${x.z}, a list of ${x.L} px against ${x.lo ?? "no threshold"}${x.above != null ? ` (${x.above >= 0 ? "+" : ""}${x.above})` : ""}, ${x.drawn ? "drawn" : "none"}, expected ${x.want ? "drawn" : "none"}`).join("; ")}; text L at 1440x900 and 1366x768 and text M at 1280x720 expect none; ${seen.filter((x) => x.want && x.above != null && x.above >= 0 && x.above <= 2).length} places within 2 px above their threshold expect it`,
         seen.length >= 10 && seen.every((x) => x.want === x.drawn && x.ok) && noCol.every((x) => !!x && !x.want) && seen.some((x) => x.want && x.above != null && x.above >= 0 && x.above <= 2), seen);
+      // (8) I2bw-H1 (the re-check of the second fix round, 11 Dec 2026: Help's Movers row said the column was "not at a
+      // larger text size on a smaller window", false both ways, and no check read Help's rows): Help's two rows that say
+      // where MOVERS draws 1D σ say the stylesheet's rule as it is, where the list is wide enough for it, which depends on
+      // both the window's width and the text size, and on neither in one direction alone. Held here to the same
+      // arithmetic (applyPrefs and the container queries) at windows a reader may have: the same window draws it at one
+      // text size, not at a larger one and again at a larger still, and the same text size at one window, not at a wider
+      // one and again at a wider still; and a larger text size on a smaller window draws it where AUTO does not.
+      {
+        const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8") as string;
+        const rowOf = (k: string) => new RegExp(`\\["${k}", "([^"]*)"\\]`).exec(help)?.[1] ?? "";
+        const movers = rowOf("Movers"), sgRow = rowOf("1D σ");
+        const clause = /its 1D σ[^;]*/.exec(movers)?.[0] ?? "", sgClause = /^[^:]*/.exec(sgRow)?.[0] ?? "";
+        const at = (w: number, h: number, k: string) => {
+          let z = 0, term = false;
+          try { stand(w, h); term = P.applyPrefs({ size: k, compact: false }, false); z = zNow; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+          const r: Regime = term ? "term" : "scroll", L = listW(r, w / z);
+          return { at: `${k} at ${w}x${h}`, L: r2(L), drawn: fitsAt(r, L, z).drawn };
+        };
+        const say = (xs: Array<{ at: string; L: number; drawn: boolean }>) => xs.map((x) => `${x.at} (${x.L} px) ${x.drawn ? "drawn" : "none"}`).join(", ");
+        const bigOnSmall = [at(1440, 900, "XL"), at(1280, 720, "L")], autoNone = [at(1100, 800, "AUTO"), at(1152, 864, "AUTO"), at(1024, 768, "S")];
+        const xlRun = [at(1440, 900, "XL"), at(1600, 900, "XL"), at(1680, 1050, "XL"), at(1920, 1080, "XL")], sizeRun = [at(1440, 900, "M"), at(1440, 900, "L"), at(1440, 900, "XL")];
+        const words = (s: string) => (s.match(/window|text size|smaller|larger|wider|narrower/g) ?? []).length;
+        const WANT = "its 1D σ where the list is wide enough for it (this depends on the window's width and the text size)";
+        ck(`I2bw-H1: Help says where MOVERS draws 1D σ as the stylesheet draws it: the Movers row "${clause}", the 1D σ row "${sgClause}"; a larger text size on a smaller window draws it (${say(bigOnSmall)}) where the default size does not (${say(autoNone)}); at one text size a wider window can take it away and a wider still give it back (${say(xlRun)}), and at one window a larger text size the same (${say(sizeRun)})`,
+          clause === WANT && words(movers) === words(WANT) && sgClause === "In SCREENER on a computer, and in MOVERS where its list is wide enough for it" && words(sgRow) === 0
+            && bigOnSmall.every((x) => x.drawn) && autoNone.every((x) => !x.drawn) && xlRun.map((x) => x.drawn).join() === "true,false,false,true" && sizeRun.map((x) => x.drawn).join() === "true,false,true",
+          { clause, sgClause, bigOnSmall, autoNone, xlRun, sizeRun });
+      }
     }
   }
 
