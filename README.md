@@ -1358,7 +1358,8 @@ and its run stays ok. The live check's part `marks` leaves the list out; its par
 times as for any list. Since LC-IDX2 (11 Dec 2026) that part also prints, from its own first read, each list's rows with
 no sector (FLOW BY SECTOR's "Other") and their share of the list's turnover, and for NDX the caps as stored (Yahoo's
 `mcap`, US$ bn) and the shares of the caps in Nasdaq's list as stored (`weight`, which Contrib. uses) of GOOG, GOOGL,
-MSFT, AAPL and NVDA, each with its sum over the list's rows and the share of it GOOG and GOOGL take together.
+MSFT, AAPL and NVDA, each with its sum over the list's rows that carry one and the share of it GOOG and GOOGL
+take together.
 `sim/logic.test.ts` [TW] runs the jobs in a stand-in world and `sim/readme.test.ts` [TW] holds these sentences and the
 table below to the code.
 

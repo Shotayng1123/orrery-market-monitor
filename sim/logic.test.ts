@@ -7563,6 +7563,18 @@ globalThis.fetch = async (input, init) => {
     const ixOther = runIx(IX_SAME, "alerts");
     ck(`LC-IDX2: the print rules hold: no sector, no symbol of another member, no sentinel in any line of the three worlds (${ixLeaks.length} lines); a read that fails prints the part's own words alone ("${ixPart(ixRef).join(" | ").trim()}"); a run without the part prints none of the new lines (${ixOther.out.split("\n").filter(isNew).length})`,
       ixLeaks.length === 0 && JSON.stringify(ixPart(ixRef)) === JSON.stringify(["  could not be read (code 42501; message not printed: this log is public)"]) && ixRef.status === 0 && !`${ixRef.out}\n${ixRef.err}`.includes("ZqREFUSE") && ixOther.status === 0 && !ixOther.out.split("\n").some(isNew) && !ixOther.out.includes("== EQUITIES"), { leaks: ixLeaks.slice(0, 6).map((l) => l.trim().slice(0, 140)), ref: ixPart(ixRef) });
+    // the gaps the checks of LC-IDX2 found (11 Dec 2026): a share or cap of 0 (what Nasdaq's unreadable cap becomes,
+    // constituents.ts "|| 0") or below 0 counts nowhere, neither for a symbol nor in the sum and its count, as Contrib.
+    // reads a share only above 0; and a list's id with small letters and a space (a name) never reaches a sectors line
+    const IX_ZERO = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9), ix("NDX", "GOOGL", 0, 0, "Communication Services", 5e9), ix("NDX", "MSFT", -3.6e12, -5.78, null, 1e9), ix("Jane Doe list", "ZQSYMJD1", null, null, null, 2e9)];
+    const ixZero = runIx(IX_ZERO), pZero = ixPart(ixZero).filter(isNew);
+    const NEW_ZERO = [
+      `${CAPS}GOOG 1900.0, GOOGL –, MSFT –, AAPL –, NVDA –; the list's sum 1900.0 (1 of its 3 rows carry one); GOOG and GOOGL together – of the sum`,
+      `${SHARES}GOOG 3.05, GOOGL –, MSFT –, AAPL –, NVDA –; the list's sum 3.05 (1 of its 3 rows carry one); GOOG and GOOGL together – of the sum`,
+      `  (a list) sectors: 1 of 1${SECT}100.00% of the list's turnover`, `  NDX sectors: 1 of 3${SECT}10.00% of the list's turnover`,
+    ];
+    ck(`LC-IDX2: a cap or share of 0 or below counts nowhere (a dash for the symbol and for the two together, the sum and its count over the rows above 0: "${(pZero[1] ?? "no line").slice(SHARES.length)}"), and a list's id of small letters and a space is named "(a list)" on its sectors line (${pZero.filter((l) => / sectors: /.test(l)).map((l) => l.trim().slice(0, 18)).join(" | ")})`,
+      ixZero.status === 0 && JSON.stringify(pZero) === JSON.stringify(NEW_ZERO) && !pZero.some((l) => /Jane/.test(l)), { zero: pZero });
     const walls = await pfWalls.pfWalls({ rpc: async () => ({ data: PF, error: null }) }, 0);
     ck(`the walls' part prints what jobs/lib/pfwalls.ts gives, unchanged (${walls.lines.length} lines, counts only)`, walls.ok && walls.lines.every((l) => lines.includes(l)), walls.lines);
     // LC-F2b: deploy-server's step "Morning Note token" (its log is public too) says a refusal by the HTTP status and the
