@@ -1,5 +1,6 @@
 // A read-only look at the live database (Shota, 19 Nov 2026): what the jobs last did, whether EQUITIES has
-// today's quotes (and, since IDX-3c, how many of each list's rows carry a usable σ), the alerts of the last two days, the reasons for big moves and what they cost, how much of the
+// today's quotes (and, since IDX-3c, how many of each list's rows carry a usable σ; since LC-IDX2, how many have no sector,
+// and NDX's stored caps and shares of five symbols written here), the alerts of the last two days, the reasons for big moves and what they cost, how much of the
 // EDINET DB allowance is used, and how many results dates of each list carry Yahoo's mark. It changes nothing. It
 // prints market data and counts only: no email address, no watchlist's name, no account detail.
 // The log of a job on GitHub is public. job_runs, source_status and GitHub's answers keep errors' own messages on
@@ -165,6 +166,9 @@ async function part(key: string, title: string, f: () => Promise<void>): Promise
   try { await f(); } catch (e) { console.log(`  could not be read (${cutReads > cut0 ? `no answer within ${READ_LIMIT_MS / 1000} s` : told(e)}; ${HIDDEN})`); }
   if (slowReads > slow0) stopped = true;
 }
+// LC-IDX2: the five NDX lines whose stored caps and shares the part "equities" prints (Alphabet's two, and three of the
+// largest for scale): fixed words of this file, never a symbol from an answer
+const IDX2_FIVE = ["GOOG", "GOOGL", "MSFT", "AAPL", "NVDA"] as const;
 const must = <T>(r: { data: T | null; error: { message: string; code?: string } | null }): T => { if (r.error) throw Object.assign(new Error("a read failed"), { code: r.error.code }); return r.data as T; };
 
 async function main(): Promise<void> {
@@ -270,8 +274,10 @@ async function main(): Promise<void> {
   });
 
   await part("equities", "EQUITIES: the lists, their booked closes and today's quotes", async () => {
-    const rows: Array<{ idx: string; symbol: string; d: string; q_time: string | null; q_price: number | null; q_prev: number | null; quote_at: string | null }> = [];
-    for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,symbol,d,q_time,q_price,q_prev,quote_at").order("idx").order("symbol").range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
+    // mcap, weight, sector and turnover since LC-IDX2 (below): four more columns of the same read, all of them older than
+    // q_time's, so a database that answered this read before answers it now
+    const rows: Array<{ idx: string; symbol: string; d: string; q_time: string | null; q_price: number | null; q_prev: number | null; quote_at: string | null; mcap: unknown; weight: unknown; sector: unknown; turnover: unknown }> = [];
+    for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,symbol,d,q_time,q_price,q_prev,quote_at,mcap,weight,sector,turnover").order("idx").order("symbol").range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
     const by = new Map<string, typeof rows>();
     for (const r of rows) { const a = by.get(r.idx) ?? []; a.push(r); by.set(r.idx, a); }
     for (const [idx, rs] of [...by].sort()) {
@@ -284,6 +290,31 @@ async function main(): Promise<void> {
       for (const r of q.slice(0, 3)) console.log(`      ${r.symbol}: ${r.q_price} against ${r.q_prev} (${(((r.q_price! / r.q_prev!) - 1) * 100).toFixed(2)}%), printed ${utc(r.q_time)}, pulled ${utc(r.quote_at)}`);
     }
     if (!by.size) console.log("  no rows");
+    // LC-IDX2 (11 Dec 2026), from the rows just read: no request of its own. (1) Alphabet counted twice? Nasdaq's list
+    // gives each line its market cap; the constituents job stores each line's share of the list's sum
+    // (_shared/constituents.ts fetchNasdaq100: constituents.weight, copied to constituent_stats.weight by istats.ts), which
+    // Contrib. and "5 largest by cap share" use, and not the cap itself; the cap that is stored, constituent_stats.mcap, is
+    // Yahoo's (istats.ts, a quote's marketCap). So, for five symbols written here (never taken from an answer), both as
+    // stored, "–" where a row has none (a number above 0 counts, as Contrib.'s rule reads a share), each sum over the
+    // list's rows that carry one, and GOOG's and GOOGL's share of it together. (2) Each list's rows with no sector, which
+    // FLOW BY SECTOR groups as "Other" (api/index.ts indexStats: r.sector ?? "Other"), and their share of the list's
+    // turnover, the figure FLOW sums. Counts and numbers only: no sector, no other member's symbol is printed; the list's
+    // id as the σ lines name it
+    const num = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null), pos = (x: unknown): number | null => { const v = num(x); return v != null && v > 0 ? v : null; };
+    const ndx = by.get("NDX");
+    if (ndx) {
+      const five = (col: "mcap" | "weight", unit: number, dp: number): string => {
+        const own = (s: string): number | null => pos(ndx.find((r) => r.symbol === s)?.[col]), all = ndx.map((r) => pos(r[col])).filter((v): v is number => v != null);
+        const sum = all.length ? all.reduce((a, v) => a + v, 0) : null, g = own("GOOG"), gl = own("GOOGL");
+        return `${IDX2_FIVE.map((s) => { const v = own(s); return `${s} ${v == null ? "–" : (v / unit).toFixed(dp)}`; }).join(", ")}; the list's sum ${sum == null ? "–" : (sum / unit).toFixed(dp)} (${all.length} of its ${ndx.length} rows carry one); GOOG and GOOGL together ${sum != null && g != null && gl != null ? `${(((g + gl) / sum) * 100).toFixed(2)}%` : "–"} of the sum`;
+      };
+      console.log(`  NDX caps (US$ bn, as stored: Yahoo's, mcap): ${five("mcap", 1e9, 1)}`);
+      console.log(`  NDX shares of the caps in Nasdaq's list (%, as stored: weight, which Contrib. uses): ${five("weight", 1, 2)}`);
+    }
+    for (const [idx, rs] of [...by].sort()) {
+      const none = rs.filter((r) => r.sector == null), turn = (xs: typeof rs): number => xs.reduce((a, r) => a + (num(r.turnover) ?? 0), 0), all = turn(rs);
+      console.log(`  ${/^[A-Z][A-Z0-9]{1,9}$/.test(idx) ? idx : "(a list)"} sectors: ${none.length} of ${rs.length} rows with no sector (FLOW's "Other"), ${all > 0 ? `${((turn(none) / all) * 100).toFixed(2)}%` : "–"} of the list's turnover`);
+    }
     // LC-σ (IDX-3c, 11 Dec 2026): each list's stored σ (IDX-2σa's columns, written by istats.ts), in counts and dates
     // only: the rows whose σ to their close is usable by MARKETS' rule (sigma.ts usableSd: at least SIGMA_MIN changes, a
     // σ above 0) and the newest day those windows end, then the same for the window to the close before (n63x, sd63x,
