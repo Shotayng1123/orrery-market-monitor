@@ -8,7 +8,8 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts; [ST] loads jobs/lib/statsrun.ts, which imports nothing
-// either; [S9] imports web/src/lib/membersigma.ts, whose two imports, lib/fmt.ts and lib/time.ts, import nothing), so
+// either; [S9] imports web/src/lib/membersigma.ts, whose two imports, lib/fmt.ts and lib/time.ts, import nothing; [S10]
+// web/src/lib/contrib.ts, whose three, lib/fmt.ts, lib/labels.ts and lib/time.ts, import nothing), so
 // jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
 // and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
@@ -1550,6 +1551,52 @@ console.log("\n[S9] IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3 slice 9, the
   const cssSh = [v(wideDecl, "--sg-px"), v(wideDecl, "--sg-1d"), v(wideDecl, "--sg-1w"), v(wideDecl, "--sg-sg"), Number(live?.[1]), Number(live?.[2]), v(narrowDecl, "--sg-nm")];
   ck(`I2br-W2: README's widths from which MOVERS draws the column (${thr ? thr.slice(1).join(", ") : "none"}) are tokens.css's (${cssTh.join(", ")}; the one-screen layout's narrow rule has no least width: ${termNarrow}), and its shares (${shr ? shr.slice(1).join(" · ") : "none"}) the stylesheet's (${cssSh.join(" · ")})`,
     !!thr && thr.slice(1).map(Number).every((x, i) => x === cssTh[i]) && termNarrow && !!shr && shr.slice(1).map(Number).every((x, i) => x === cssSh[i]), { thr: thr?.slice(1), cssTh, shr: shr?.slice(1), cssSh });
+}
+
+console.log("\n[S10] IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3 slice 10, the designer's W-10 rev 1): what README.md says of NASDAQ 100's Contrib. in MOVERS, held to layout-guard's places, the page's words and rule (web/src/lib/contrib.ts) and the stylesheet's widths");
+{
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const readme = src("README.md").replace(/\s+/g, " "), guard = src("web/e2e/layout-guard.cjs"), css = src("web/src/styles/tokens.css");
+  let CB: Record<string, unknown> = {}; try { CB = createRequire(import.meta.url)("../web/src/lib/contrib.ts") as Record<string, unknown>; } catch { CB = {}; }   // as [ST] loads statsrun.ts
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
+  // the guard's sentence: its places of the Contrib. block, each with its window, text size, layout and whether the column
+  // is drawn with 1D σ in the answer and without it, place by place, and its count
+  const gFrom = guard.indexOf("[IDX-3c: NASDAQ 100's MOVERS"), ga = guard.indexOf("const PLACES = [", gFrom), gz = guard.indexOf("];", ga);
+  let places: Array<[string, [number, number], { size: string; compact: boolean }, boolean, boolean]> = [];
+  try { places = gFrom > 0 && ga > gFrom && gz > ga ? (new Function(`return ${guard.slice(ga + "const PLACES = ".length, gz + 1)}`))() : []; } catch { places = []; }
+  const key = (oneScreen: boolean, size: string, w: string, kind: string) => `${oneScreen ? "one-screen " : ""}${size === "AUTO" ? "AUTO" : `text ${size}`} ${w} ${kind}`;
+  const kindOf = (sg: boolean, no: boolean) => (sg && no ? "both" : no ? "without" : sg ? "with" : "neither");
+  const want = places.map(([, [w, h], p, sg, no]) => key(p.compact, p.size, `${w}×${h}`, kindOf(sg, no))).sort();
+  const s0 = readme.indexOf("And since IDX-3c (11 Dec 2026) it opens NASDAQ 100's MOVERS"), s1 = readme.indexOf("Where it draws it,", s0), said = s0 > 0 && s1 > s0 ? readme.slice(s0, s1) : "";
+  const parts: Array<[string, string]> = [["With both ", "both"], ["without 1D σ only ", "without"], ["at neither ", "neither"]];
+  const read = (part: string, kind: string) => [...part.matchAll(/(in the one-screen layout )?at (AUTO|text (?:S|M|L|XL)) at ((?:\d{3,4}×\d{3,4}(?: \([^)]*\))?(?:,? and |, )?)+)/g)].flatMap((m) => [...m[3].matchAll(/\d{3,4}×\d{3,4}/g)].map((x) => key(!!m[1], m[2].replace("text ", ""), x[0], kind)));
+  const cuts = parts.map(([w]) => said.indexOf(w));
+  const got = cuts.every((c, i) => c > 0 && (i === 0 || c > cuts[i - 1])) ? parts.flatMap(([, kind], i) => read(said.slice(cuts[i], cuts[i + 1] ?? said.length).replace(/^With both |^without 1D σ only |^at neither /, "at "), kind)).sort() : [];
+  const count = /at (\w+) places, each of which says whether MOVERS draws Contrib\. there with 1D σ in the answer and without it/.exec(said)?.[1];
+  ck(`README's sentence on the guard names its ${places.length} places of the Contrib. block (it says "${count} places"), each with its window, text size, layout and whether the column is drawn with 1D σ and without it (${got.length} named: ${got.join("; ") || "none"})`,
+    places.length >= 9 && JSON.stringify(got) === JSON.stringify(want) && words.indexOf(count ?? "") === places.length, { missing: want.filter((x) => !got.includes(x)), extra: got.filter((x) => !want.includes(x)), count });
+  // the widths the data sources' row gives are the stylesheet's
+  const thr = /beside 1D σ from (\d+) CSS px \(COMPACT's scrolling layout (\d+); the one-screen layout (\d+), and narrow lists from (\d+) to 560\), without it from (\d+) \(narrow lists from (\d+) to 560\), in COMPACT's scrolling layout (\d+) \((\d+)\) and in the one-screen layout (\d+) \((\d+)\)\./.exec(readme);
+  const lo = (sel: string, cb: string, narrow: boolean) => Number((narrow ? new RegExp(`@container \\((\\d+)px <= width <= 560px\\)\\{${sel} \\.mvwrap\\.cb${cb} table\\.mvT\\.eqmv\\{`) : new RegExp(`@container \\(width >= (\\d+)px\\)\\{${sel} \\.mvwrap\\.cb${cb} table\\.mvT\\.eqmv\\{`)).exec(css)?.[1] ?? NaN);
+  const S = "body:not\\(\\.cmp\\)", C = "body\\.cmp:not\\(\\.term\\)", T = "body\\.term", WITH = "\\.cbs", WO = ":not\\(\\.cbs\\)";
+  const cssTh = [lo(S, WITH, false), lo(C, WITH, false), lo(T, WITH, false), lo(T, WITH, true), lo(S, WO, false), lo(S, WO, true), lo(C, WO, false), lo(C, WO, true), lo(T, WO, false), lo(T, WO, true)];
+  const noNarrow = !new RegExp(`<= 560px\\)\\{${S} \\.mvwrap\\.cb${WITH} `).test(css) && !new RegExp(`<= 560px\\)\\{${C} \\.mvwrap\\.cb${WITH} `).test(css);
+  ck(`the data sources' row's widths for Contrib. (${thr ? thr.slice(1).join(", ") : "none"}) are tokens.css's (${cssTh.join(", ")}); with 1D σ no narrow rule in the scrolling layouts (${noNarrow}); "at AUTO in the scrolling layout, whose lists are 720 CSS px …, it is drawn only where 1D σ is not": ${cssTh[0]} > 720 ≥ ${cssTh[4]}`,
+    !!thr && thr.slice(1).map(Number).every((x, i) => x === cssTh[i]) && noNarrow && cssTh[0] > 720 && cssTh[4] <= 720 && readme.includes("so at AUTO in the scrolling layout, whose lists are 720 CSS px on windows of 1,350 to 2,700 px, it is drawn only where 1D σ is not"), { thr: thr?.slice(1), cssTh });
+  // the words the row quotes are the page's: the caption, a cell and its tooltip (Ruling 1's example), the head's part
+  // (Ruling 2's example, worked out by the page's rule on a list whose five largest add to it), TAIEX's line
+  type Cell = { text: string; tip: string };
+  const cell = typeof CB.contribCell === "function" ? (CB.contribCell as (r: object, by: Map<string, object>) => Cell)({ symbol: "AAA", weight: 8.53, pct1d: 2.04 }, new Map()) : null;
+  const AS = "2026-12-10", rows = [["AAA", 30, 1], ["BBB", 20, 1], ["CCC", 15, 1], ["DDD", 12, 1], ["EEE", 10, 0.7], ["FFF", 6, -2], ["GGG", 4, 3], ["HHH", 3, 0.5]].map(([symbol, weight, pct1d]) => ({ symbol, weight, pct1d, d: AS, close: 100 }));
+  const five = typeof CB.fiveOf === "function" ? (CB.fiveOf as (f: object) => { shown: boolean; text?: string })({ page: "ndx", phone: false, asOf: AS, live: null, rows, members: { n: 8 }, index: { lastAt: `${AS}T00:00:00Z`, pct: { d1: 1.2 } } }) : null;
+  const q = {
+    caption: readme.includes(`headed "${String(CB.CONTRIB)}", its mark and unit in each list's caption ("Top 15 by 1D · ${String(CB.CONTRIB_CAPTION)}")`),
+    cell: !!cell && readme.includes(`a cell "${cell.text}", "-0.05", or "0.00" with no sign where it rounds to zero, its tooltip "${cell.tip}"`),
+    part: !!five?.text && readme.includes(`MOVERS' head adds, after its line, "${five.text}"`),
+    taiex: readme.includes(`TAIEX's MOVERS says after its STAND-IN badge "${String(CB.TAIEX_PART)}"`),
+    dash: readme.includes("a dash where Nasdaq's list gives no market cap the Monitor can read for the member") && String(CB.CONTRIB_DASH_TIP) === "Nasdaq's list gives no market cap the Monitor can read for it",
+  };
+  ck(`the words the data sources' row quotes are the page's (lib/contrib.ts): ${Object.entries(q).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(q).every(Boolean), { q, cell, five });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

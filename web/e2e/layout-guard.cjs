@@ -440,6 +440,113 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
     }
   }
 
+  // IDX-3c (11 Dec 2026; C/idx-workorder.md §6.3, slice 10; the designer's W-10 rev 1): NASDAQ 100's MOVERS takes a last
+  // column, Contrib. (each member's 1D times its share of the caps in Nasdaq's list, in pp), with its mark and unit in each
+  // list's caption ("Top 15 by 1D · Contrib. in pp (E)"), and its head may end in the five largest's part. The column is
+  // drawn only where a list has room for its head, "CONTRIB.", and every other column's widest figure in both letter
+  // placements (W-10: "the width rule must count the head"; tokens.css `.mvwrap.cb`, a container query on the list's own
+  // width, its room from LAST, 1D, 1W and 1D σ, never from NAME or SECTOR), and where the answer carries 1D σ only beside
+  // it. Each place says which it expects with 1D σ in the answer and without it (a server of before, `om_mock_sigma` =
+  // "0"; its fourth and fifth items; sim/logic.test.ts [S10] holds each to the stylesheet's rule by arithmetic). Where it
+  // expects the column, the page with the widest figures (`om_mock_wide` = "1": contributions of ±10.00, and slice 9's
+  // figures) and the head's part (`om_mock_ndx_close`, ^NDX booked at -12.34%) is measured against the same page for a
+  // list whose rows carry no share (`om_mock_weight` = "none": rule S, the page as before): no figure or head past its
+  // cell's side that was not before, none in Contrib. at all; NAME and SECTOR at their shares; every name and sector
+  // whole without it whole with it; each caption on its one line; MOVERS' head as tall as before, the part drawn only
+  // where the whole line with it stands on one line; as many whole rows in view. Where it expects none, the one page
+  // draws no Contrib., no caption suffix, and no figure past its cell's side. The places: the scrolling layout at text S
+  // just above the threshold with 1D σ (1384x800, lists of 784.1 CSS px), text M at 1920x1080, text S at 1366x768 and AUTO
+  // at 1440x900 (lists of 773.5 and 720: none with 1D σ, drawn without it), text XL at 1440x900 (narrow lists: drawn
+  // without 1D σ only) and 1100x800 (neither); the one-screen layout (COMPACT) at 1920x1080 text S (736.1: just above), at
+  // 1700x1000 text M (narrow lists of 549.8, drawn with 1D σ), at 2560x1080 and 1440x900 at AUTO (615.3 and 463.2: drawn
+  // without 1D σ only).
+  console.log("\n[IDX-3c: NASDAQ 100's MOVERS with Contrib. only where a list has room for its head and the widest figures, against the same page whose rows carry no share; the head's part on one line or not drawn]");
+  {
+    const ROOM = () => {
+      const z = parseFloat(getComputedStyle(document.body).zoom) || 1, R = (e) => e.getBoundingClientRect();
+      const ink = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((q) => q.width > 0.5); return rs.length ? { l: Math.min(...rs.map((q) => q.left)), r: Math.max(...rs.map((q) => q.right)) } : null; };
+      const clipOf = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.overflowY !== "visible") return R(a); } return { top: 0, bottom: innerHeight }; };
+      const mv = document.querySelector('.panel[data-k="eq-movers"]'), aux = mv.querySelector(":scope > .phead .aux"), long = aux?.querySelector(":scope > .src-long"), opt = mv.querySelector(".src-opt");
+      const lineRects = (el) => { if (!el) return []; const rg = document.createRange(); rg.selectNodeContents(el); return [...rg.getClientRects()].filter((q) => q.width > 0 && q.height > 0); };
+      const lr = lineRects(long), longShown = !!long && getComputedStyle(long).display !== "none";
+      const out = { term: document.body.classList.contains("term"), spill: [], names: {}, sectors: {}, secShown: false, headH: Math.round((R(mv.querySelector(":scope > .phead")).height / z) * 10) / 10, wholeRows: 0, listW: [], spare: {}, shares: [], cols: [], caps: [], capH: [], cbCells: 0, cbCap: 0,
+        part: !!opt && opt.getClientRects().length > 0, partIn: !!opt, oneLine: !longShown || !lr.length || Math.max(...lr.map((q) => q.top)) < Math.min(...lr.map((q) => q.bottom)) - 0.5, auxTip: aux?.title ?? "" };
+      const note = (col, td, text) => { const pad = parseFloat(getComputedStyle(td).paddingLeft) + parseFloat(getComputedStyle(td).paddingRight), s = Math.round(((R(td).width - pad * z - (text.r - text.l)) / z) * 10) / 10; out.spare[col] = Math.min(out.spare[col] ?? 1e9, s); };
+      for (const w of mv.querySelectorAll(".mvwrap")) { const c = w.querySelector(".minih"); out.caps.push(c.innerText.trim()); out.capH.push(Math.round((R(c).height / z) * 10) / 10); out.cbCap = Math.max(out.cbCap, ...[...c.querySelectorAll(".c-cbcap")].map((e) => R(e).width)); }
+      for (const t of mv.querySelectorAll("table.eqmv")) {
+        out.listW.push(Math.round(R(t).width / z));
+        const ths = [...t.querySelectorAll("thead th")];
+        if (!out.shares.length) { out.shares = ths.filter((th) => R(th).width > 0).map((th) => [th.innerText.trim(), Math.round((R(th).width / R(t).width) * 10000) / 100]); out.cols = out.shares.map(([h]) => h); }
+        // a head past its cell's side: CONTRIB. is wider than its widest figure
+        for (const th of ths) { if (R(th).width < 0.5) continue; const text = ink(th); if (text) { note(`${th.innerText.trim()} head`, th, text); if (text.r > R(th).right + 0.5 || text.l < R(th).left - 0.5) out.spill.push(`MOVERS head ${th.innerText.trim()}`); } }
+        out.cbCells += [...t.querySelectorAll("td.c-cb")].filter((e) => R(e).width > 0).length;
+        const heads = ths.map((th) => th.innerText.trim()), clip = clipOf(t);
+        for (const tr of t.querySelectorAll("tbody tr")) {
+          const sym = tr.children[0].title.match(/\(([^()]+)\)$/)?.[1] ?? "?", rr = R(tr);
+          if (rr.top >= clip.top - 0.5 && rr.bottom <= clip.bottom + 0.5) out.wholeRows++;
+          [...tr.children].forEach((td, i) => {
+            if (R(td).width < 0.5) return;
+            const col = heads[i], text = ink(td);
+            if (td.classList.contains("c-nm")) out.names[sym] = td.scrollWidth <= td.clientWidth + 1;
+            else if (td.classList.contains("c-sec")) { out.secShown = true; out.sectors[sym] = td.scrollWidth <= td.clientWidth + 1; }
+            else if (text) { note(col, td, text); if (text.r > R(td).right + 0.5 || text.l < R(td).left - 0.5) out.spill.push(`MOVERS ${sym} ${col}`); }
+          });
+        }
+      }
+      return out;
+    };
+    // [label, [width, height], prefs, Contrib. drawn with 1D σ in the answer, drawn without it]
+    const PLACES = [
+      ["1384x800, text S, a list just above the threshold with 1D σ", [1384, 800], { size: "S", compact: false, v: 2 }, true, true],
+      ["1920x1080, text M", [1920, 1080], { size: "M", compact: false, v: 2 }, true, true],
+      ["1366x768, text S", [1366, 768], { size: "S", compact: false, v: 2 }, false, true],
+      ["C1 1440x900", [1440, 900], { size: "AUTO", compact: false, v: 2 }, false, true],
+      ["1440x900, text XL", [1440, 900], { size: "XL", compact: false, v: 2 }, false, true],
+      ["1100x800, text XL", [1100, 800], { size: "XL", compact: false, v: 2 }, false, false],
+      ["COMPACT 1920x1080, text S, a list just above the threshold with 1D σ", [1920, 1080], { size: "S", compact: true, v: 2 }, true, true],
+      ["COMPACT 1700x1000, text M, narrow lists", [1700, 1000], { size: "M", compact: true, v: 2 }, true, true],
+      ["COMPACT 2560x1080", [2560, 1080], { size: "AUTO", compact: true, v: 2 }, false, true],
+      ["COMPACT 1440x900", [1440, 900], { size: "AUTO", compact: true, v: 2 }, false, true],
+    ];
+    const CAPS = ["TOP 15 BY 1D", "BOTTOM 15 BY 1D"], SUFFIX = " · CONTRIB. IN PP (E)";
+    const room = (x) => Object.entries(x.spare).map(([k, v]) => `${k} ${v}`).join(", ");
+    for (const [label, [w, h], prefs, withSg, withoutSg] of PLACES) {
+      const look = async (sigma, weights) => {
+        const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+        await ctx.addInitScript(([pr, sg, wt]) => { try { localStorage.setItem("om_prefs", JSON.stringify(pr)); localStorage.setItem("om_idx", "1"); localStorage.setItem("om_mock_wide", "1"); localStorage.setItem("om_mock_ndx_close", JSON.stringify({ pct: -12.34 })); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); if (sg) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", "0"); if (wt) localStorage.removeItem("om_mock_weight"); else localStorage.setItem("om_mock_weight", "none"); } catch {} }, [prefs, sigma, weights]);
+        const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+        try {
+          await p.goto(MOCK + "#equities/ndx", { waitUntil: "networkidle" }); await p.waitForSelector('.panel[data-k="eq-screener"] table.secT tbody tr', { timeout: 20000 });
+          await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p);
+          return { ...(await p.evaluate(ROOM)), page: await p.evaluate(() => document.querySelector(".panel[data-k=\"eq-index\"] .phead .t")?.textContent ?? ""), errs };
+        } finally { await ctx.close(); }
+      };
+      const layout = (x) => (x.term ? "the one-screen layout" : "the scrolling layout");
+      const none = (a, sg) => a.page === "NASDAQ 100" && !a.cols.includes("CONTRIB.") && a.cbCells === 0 && a.cbCap === 0 && JSON.stringify(a.caps) === JSON.stringify(CAPS) && (sg || !a.cols.includes("1D σ")) && a.spill.length === 0 && a.errs.length === 0;
+      for (const sg of [true, false]) {
+        const want = sg ? withSg : withoutSg, kind = sg ? "with 1D σ in the answer" : "without 1D σ (a server of before)";
+        if (!want) {
+          const a = await look(sg, true);
+          ck(`${label}, ${kind}: ${layout(a)}; MOVERS ${a.listW.join(" + ")} CSS px a list: no Contrib. (${a.cols.join(" · ")}), no caption suffix ("${a.caps.join('", "')}"), no figure past its cell's side (${a.spill.length}); the head's part ${a.part ? "drawn, on one line" : "not drawn"} (${a.oneLine})`,
+            none(a, sg) && a.term === prefs.compact && a.oneLine, { term: a.term, cols: a.cols, caps: a.caps, cbCells: a.cbCells, cbCap: a.cbCap, spill: a.spill.slice(0, 6), errs: a.errs });
+          continue;
+        }
+        const a = await look(sg, true), z0 = await look(sg, false), lw = a.listW[0] ?? 0;
+        const newSpill = a.spill.filter((x) => !z0.spill.includes(x) || /CONTRIB\.$/.test(x));
+        const cutNames = Object.keys(z0.names).filter((s) => z0.names[s] && a.names[s] === false), cutSectors = Object.keys(z0.sectors).filter((s) => z0.sectors[s] && a.sectors[s] === false);
+        const share = (k) => a.shares.find(([x]) => x === k)?.[1] ?? null, sum = a.shares.reduce((s, [, v]) => s + v, 0);
+        const keepShares = (a.secShown ? Math.abs(((share("NAME") ?? 0) - 40) * lw / 100) <= 0.5 && Math.abs(((share("SECTOR") ?? 0) - 26) * lw / 100) <= 0.5 : Math.abs(((share("NAME") ?? 0) - 54.06) * lw / 100) <= 0.5) && Math.abs((sum - 100) * lw / 100) <= 1;
+        const order = a.cols.at(-1) === "CONTRIB." && (sg ? a.cols.at(-2) === "1D σ" : a.cols.at(-2) === "1W");
+        ck(`${label}, ${kind}: ${layout(a)}; MOVERS ${a.listW.join(" + ")} CSS px a list (${a.cols.join(" · ")}: ${a.shares.map(([, v]) => `${v}%`).join(" · ")}), Contrib. last; room left, CSS px: ${room(a)} (without the shares: ${room(z0)}); no figure or head past its cell's side that was not before (${newSpill.length}; ${z0.spill.length} without), none in Contrib.`,
+          a.page === "NASDAQ 100" && a.term === prefs.compact && order && a.cbCells === 30 && !z0.cols.includes("CONTRIB.") && z0.cbCells === 0 && newSpill.length === 0 && keepShares && a.errs.length === 0 && z0.errs.length === 0, { cols: a.cols, shares: a.shares, newSpill, errs: [...a.errs, ...z0.errs] });
+        ck(`${label}, ${kind}: every name and sector whole without the column whole with it (${cutNames.length} names, ${cutSectors.length} sectors newly cut); SECTOR ${a.secShown ? "shown" : "left out"} as before; each caption "${a.caps.join('", "')}" on its one line (${a.capH.join(", ")} px; ${z0.capH.join(", ")} before)`,
+          cutNames.length === 0 && cutSectors.length === 0 && a.secShown === z0.secShown && JSON.stringify(a.caps) === JSON.stringify(CAPS.map((c) => c + SUFFIX)) && JSON.stringify(z0.caps) === JSON.stringify(CAPS) && a.capH.every((x, i) => Math.abs(x - (z0.capH[i] ?? 0)) <= 0.5), { cutNames, cutSectors, caps: [a.caps, z0.caps], capH: [a.capH, z0.capH] });
+        ck(`${label}, ${kind}: MOVERS' head ${a.headH} px as before (${z0.headH}), the five largest's part ${a.part ? "drawn on its one line" : "left out (the whole line with it would take two)"} (one line: ${a.oneLine}; in the head's tooltip: ${/5 largest by cap share in Nasdaq's list together [+-]?\d+\.\d\d pp \(E\) of the Nasdaq 100's -12\.34%$/.test(a.auxTip)}); ${a.wholeRows} whole rows in view (${z0.wholeRows} before)`,
+          Math.abs(a.headH - z0.headH) <= 0.5 && a.oneLine && a.partIn && !z0.partIn && /5 largest by cap share in Nasdaq's list together [+-]?\d+\.\d\d pp \(E\) of the Nasdaq 100's -12\.34%$/.test(a.auxTip) && a.wholeRows >= z0.wholeRows, { a: { headH: a.headH, part: a.part, oneLine: a.oneLine, rows: a.wholeRows, tip: a.auxTip }, before: { headH: z0.headH, rows: z0.wholeRows } });
+      }
+    }
+  }
+
   console.log("\n[a stock's statements where they are wider than their box, walked: at rest, each press of ‹ earlier years, swipes of 40 px each way; no period drawn in part beside the names or at the right edge]");
   for (const s of FIN_WALKS) {
     const { ctx, p, errs } = await open(b, s);
