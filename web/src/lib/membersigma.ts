@@ -28,7 +28,8 @@ export const drawsMemberSigma = (phone: boolean, rows: ReadonlyArray<object>): b
 /** The cell, written as MARKETS writes 1D in σ ("+2.7σ"; "0.0σ" with no sign where it rounds to zero, D-36); "–" with no σ. */
 export const memberSigmaCell = (r: Pick<MemberSigmaRow, "z1d">): string => fmtSigma(r.z1d);
 
-/** The cell's tooltip: the changes it is measured against, "63 changes, 8 Sep 2026–10 Dec 2026" (the plan's, IDX-2);
+/** The cell's tooltip: the changes it is measured against, "63 changes, 11 Sep 2026–10 Dec 2026" (a New York member's
+ *  64 closes to 10 Dec, Thanksgiving out; the README's example);
  *  where the window's first close is not stored (fewer than 64 closes), up to when ("61 changes to 10 Dec 2026",
  *  C/ledger.md I2s-S9b). A dash's reason: none stored for the row's close (none yet, or the σ of an earlier close,
  *  I2s-S9a); too few changes stored, or changes that do not move, in MARKETS' words (lib/movers.ts); a σ but no 1D
