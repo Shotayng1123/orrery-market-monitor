@@ -10911,6 +10911,23 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const m = mergeClasses(LIVE.map((r) => ({ ...r }))), g = m.find((r) => r.symbol === "GOOGL") as (Row & { classes?: string[] }) | undefined;
       ck(`R3, R8: Alphabet's merged row: share ${g?.weight} (the larger, W_c), cap ${g?.mcap == null ? "–" : (g.mcap / 1e9).toFixed(1)} bn (the larger), turnover ${g?.turnover == null ? "–" : (g.turnover / 1e9).toFixed(1)} bn (both lines'), 1D ${g?.pct1d} and name "${g?.name}" (GOOGL's); its sector drawer's cap ${(m.filter((r) => r.sector === "Communication Services").reduce((a, r) => a + (r.mcap ?? 0), 0) / 1e9).toFixed(1)} bn`,
         !!g && g.weight === 8.46 && g.mcap === 3297.6e9 && g.turnover === 10e9 && g.pct1d === 1.02 && g.name === "Alphabet Inc." && (g.classes ?? []).join() === "GOOGL,GOOG", g);
+      // the more traded line the one with the smaller share (GOOG 8.35, 9.0 bn traded; GOOGL 8.46, 6.0 bn): the company's
+      // row is GOOG's, with GOOG's move, while its share and cap stay the larger line's, GOOGL's (W_c, M_c), in MOVERS'
+      // merged row and in the server's sectors, whose weights still add to 100 (the gaps P12 and P19/P20 of the first checks)
+      const lg = live({ gTurn: 9e9 }), mg = mergeClasses(lg.map((r) => ({ ...r }))).find((r) => (r.classes ?? []).includes("GOOGL")) as (Row & { classes?: string[] }) | undefined;
+      const secG = sectorsOf ? sectorsOf("NDX", lg) : [], cG = secG.find((x) => x.sector === "Communication Services"), T = 100 - 8.35;
+      const restC = rest.filter((r) => r.sector === "Communication Services"), wC = ((8.46 + restC.reduce((a, r) => a + (r.weight as number), 0)) * 100) / T;
+      const dC = (0.98 * 8.46 + restC.reduce((a, r) => a + (r.pct1d as number) * (r.weight as number), 0)) / (8.46 + restC.reduce((a, r) => a + (r.weight as number), 0));
+      ck(`R3, R8 and R7 where the more traded line has the smaller share (GOOG 8.35, 9.0 bn traded; GOOGL 8.46, 6.0 bn): the merged row is ${mg?.symbol}'s (${(mg?.classes ?? []).join(" + ")}), 1D ${mg?.pct1d}, its share ${mg?.weight} and cap ${mg?.mcap == null ? "–" : (mg.mcap / 1e9).toFixed(1)} bn GOOGL's, the larger; Communication Services' Wt % ${cG?.weight?.toFixed(4)} (GOOGL's 8.46 and the sector's other lines, × 100 / 91.65 = ${wC.toFixed(4)}), its 1D ${cG?.pct1d?.toFixed(6)} (GOOG's move at W_c: ${dC.toFixed(6)}); the sectors' Wt % add to ${secG.reduce((a, x) => a + (x.weight ?? 0), 0).toFixed(6)}`,
+        !!mg && mg.symbol === "GOOG" && (mg.classes ?? []).join() === "GOOG,GOOGL" && mg.pct1d === 0.98 && mg.weight === 8.46 && mg.mcap === 3297.6e9 && !!cG && Math.abs((cG.weight ?? 0) - wC) < 1e-9 && Math.abs((cG.pct1d ?? 0) - dC) < 1e-9 && Math.abs(secG.reduce((a, x) => a + (x.weight ?? 0), 0) - 100) < 1e-9,
+        { mg: mg && { symbol: mg.symbol, weight: mg.weight, mcap: mg.mcap, pct1d: mg.pct1d }, cG });
+      // HEAT MAP (computer and phone) and the sector drawer are drawn from MOVERS' merged rows: one tile and one drawer row
+      // per company (the gaps P24 and P25 of the first checks). Read off the views' source: this file loads no React
+      const eqv = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, eqp = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
+      const heats = [...`${eqv}\n${eqp}`.matchAll(/<HeatMap\b[^>]*>/g)].map((x) => x[0]), mergedOf = /const merged = useMemo\(\(\) => \(s \? mergeClasses\(s\.rows\) : \[\]\), \[s\]\);/;
+      const from = { merged: mergedOf.test(eqv) && mergedOf.test(eqp), heat: heats.length === 2 && heats.every((h) => /\srows=\{merged\}/.test(h)), drawer: /\n {2}const drawerRows = s && drawer \? merged\.filter\(\(r\) => \(r\.sector \?\? "Other"\) === drawer\) : \[\];\n/.test(eqv) && /<SectorDrawer\b[^>]*\srows=\{drawerRows\}/.test(eqv) && (eqv.match(/<SectorDrawer\b/g) ?? []).length === 1 };
+      ck(`R8: HEAT MAP, on the computer and the phone, and the sector drawer are drawn from MOVERS' merged rows (lib/classes.ts mergeClasses on the answer's rows), one tile and one row per company (${Object.entries(from).map(([k, v]) => `${k} ${v}`).join(", ")}; ${heats.join(" | ")})`,
+        Object.values(from).every(Boolean), { from, heats });
     }
 
     // ---- R10, W1 to W8: the words. The Contrib. head's tooltip always says each company counts once (the rule is the
@@ -10943,6 +10960,15 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const h = onceHere && sectorsOf ? { now: onceHere("NDX", LIVE, sectorsOf("NDX", LIVE)), old: onceHere("NDX", LIVE, mainSectors(LIVE)), none: onceHere("NDX", noPair, sectorsOf("NDX", noPair)), sp: onceHere("SP500", spP, sectorsOf("SP500", spP)) } : null;
       ck(`R10: the lines named only where the answer's sectors count each company once: the new server "${h?.now}", a server of before (main's sectors) ${JSON.stringify(h?.old)}, no company of two lines ${JSON.stringify(h?.none)}; S&P 500's fixture "${h?.sp}"`,
         !!h && h.now === "GOOGL and GOOG" && h.old === null && h.none === null && h.sp === "GOOGL and GOOG; FOXA and FOX; NWSA and NWS", h);
+      // a server of before whose sectors differ from the rule's by less than 1 in every figure (two small lines in a list of
+      // 101) is told apart all the same: the sectors are the rule's to the last digit, or the words stay today's (the gap
+      // P26 of the first checks: a tolerance of 1)
+      const small = live().map((r) => (r.symbol === "GOOG" ? { ...r, weight: 0.3, mcap: 30e9 } : r.symbol === "GOOGL" ? { ...r, weight: 0.31, mcap: 31e9 } : r));
+      const KS = ["weight", "mcapShare", "pct1d", "pct1w", "pct1m", "pct3m", "pct12m"] as const, newS = sectorsOf ? sectorsOf("NDX", small) : [], oldS = mainSectors(small);
+      const gap = Math.max(0, ...newS.flatMap((x) => { const y = oldS.find((o) => o.sector === x.sector); return KS.map((k) => (y && x[k] != null && y[k] != null ? Math.abs((x[k] as number) - (y[k] as number)) : 0)); }));
+      const hs = onceHere && sectorsOf ? { now: onceHere("NDX", small, newS), old: onceHere("NDX", small, oldS) } : null;
+      ck(`R10: a server of before whose sectors are within ${gap.toFixed(3)} of the rule's in every figure (GOOG 0.30 and GOOGL 0.31 in a list of ${small.length} lines) is told apart: the lines named with the rule's sectors ("${hs?.now}"), none with main's (${JSON.stringify(hs?.old)})`,
+        !!hs && hs.now === "GOOGL and GOOG" && hs.old === null && gap > 1e-3 && gap < 1 && newS.length === oldS.length, { hs, gap });
       const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string;
       const drawn = { here: /const here = useMemo\(\(\) => \(s \? onceHere\(s\.idx, s\.rows, s\.sectors\) : null\), \[s\]\);/.test(eq), sectors: eq.includes("title={sectorsTip(ix.stats, here)}"), w: eq.includes("const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);") };
       ck(`R10: EQUITIES draws them so (${Object.entries(drawn).map(([k, v]) => `${k} ${v}`).join(", ")})`, Object.values(drawn).every(Boolean), drawn);
