@@ -9897,7 +9897,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     // (lib/prefs.ts applyPrefs, with a stand-in window and page), among them the least window that draws it at AUTO
     {
       const P = await import("../web/src/lib/prefs.ts") as { applyPrefs: (p: { size: string; compact: boolean }, full: boolean) => boolean };
-      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, from = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS and SCREENER"), a = guard.indexOf("const PLACES = [", from), z = guard.indexOf("];", a);
+      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, from = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS"), a = guard.indexOf("const PLACES = [", from), z = guard.indexOf("];", a);
       let places: Array<[string, [number, number], { size: string; compact: boolean }]> = [];
       try { places = from > 0 && a > from && z > a ? (new Function(`return ${guard.slice(a + "const PLACES = ".length, z + 1)}`))() : []; } catch { places = []; }
       const g = globalThis as { window?: unknown; document?: unknown }, keepW = g.window, keepD = g.document, hadW = "window" in g, hadD = "document" in g;
@@ -9907,7 +9907,164 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         try { return { label, term: P.applyPrefs(p, false) }; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
       });
       ck(`I2b-W1: layout-guard's ${drawn.length} COMPACT places of the 1D σ block are each the one-screen layout, as README says (${drawn.map((d) => `${d.label}: ${d.term ? "one-screen" : "scrolling"}`).join("; ")}), the least window that draws it at AUTO (1179x540) among them`,
-        drawn.length === 4 && drawn.every((d) => d.term) && places.some(([, [w, h], p]) => p.compact && p.size === "AUTO" && w === 1179 && h === 540), drawn);
+        drawn.length === 3 && drawn.every((d) => d.term) && places.some(([, [w, h], p]) => p.compact && p.size === "AUTO" && w === 1179 && h === 540), drawn);
+    }
+    // P15 (a plant of the re-check: "!phone" taken out of useMemberSigma, and every check passed): the column on a
+    // computer only is the page's own pure rule (lib/membersigma.ts drawsMemberSigma), read here, and the hook is it
+    {
+      const draws = typeof MS.drawsMemberSigma === "function" ? MS.drawsMemberSigma as (phone: boolean, rows: ReadonlyArray<object>) => boolean : null;
+      const withSig = [{ z1d: 1.2, zN: 63 }, { z1d: null, zN: 59 }], before = [{ pct1d: 1 }, { pct1d: -1 }];
+      const eqSrc = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string;
+      const hook = /export const useMemberSigma = \(rows: StatRow\[\]\): boolean => drawsMemberSigma\(usePhone\(\), rows\);/.test(eqSrc);
+      ck(`P15: the column on a computer only, by the page's own rule: drawsMemberSigma(phone, rows) is ${draws ? draws(true, withSig) : "?"} on a phone for rows that carry σ, ${draws ? draws(false, withSig) : "?"} on a computer, ${draws ? draws(false, before) : "?"} for rows without; EQUITIES' hook (useMemberSigma) is drawsMemberSigma(usePhone(), rows) (${hook})`,
+        !!draws && !draws(true, withSig) && draws(false, withSig) && !draws(false, before) && !draws(true, before) && hook);
+    }
+    // M13 (a plant of the re-check: the tooltip's last close taken from the row's d rather than zTo, and every check
+    // passed): a row at its booked close is measured against the window that ends at the close before it, and its
+    // tooltip says that window's end
+    {
+      const closed = tipOf ? tipOf({ d: "2026-12-10", z1d: 0.8, zN: 63, zFrom: "2026-09-10", zTo: "2026-12-09" }) : "";
+      const closedShort = tipOf ? tipOf({ d: "2026-12-10", z1d: 0.8, zN: 61, zFrom: null, zTo: "2026-12-09" }) : "";
+      ck(`M13: a row at its close of 10 Dec measured against the 63 changes to 9 Dec says so: "${closed}"; with no first close stored: "${closedShort}"`,
+        closed === "63 changes, 10 Sep 2026–9 Dec 2026" && closedShort === "61 changes to 9 Dec 2026", { closed, closedShort });
+    }
+    // I2br-W2 (the re-check of the fix round of IDX-2σb, 11 Dec 2026, and the orchestrator's decision): MOVERS' 1D σ
+    // column is drawn only where a list has room for the widest figures the lists see, in both letter placements
+    // (e2e/placement.cjs: the installed fonts' fractional advances, and GitHub's, each letter a whole device pixel,
+    // round(advance × zoom) / zoom CSS px at a device scale of 1), as the guard judges a spill (0.5 px: a figure too long
+    // for its cell runs out of its far side from the padding edge, so it fits while its text, one side's padding and
+    // -0.5 come to no more than the cell). A list is a fixed table (table-layout: fixed) whose columns are shares of its
+    // width, and that width is the container (.mvwrap) a container query reads in the page's own CSS px (the text size
+    // works by zoom). So for each layout (the scrolling one; COMPACT's scrolling one; the one-screen one) and each form
+    // (wide, SECTOR shown; narrow, 560 px or less, SECTOR left out) the least width at which every figure fits is the
+    // largest, over the zooms that layout draws such a list at (lib/prefs.ts) and over the two placements, of a figure's
+    // need over its share; tokens.css draws the column from that width up, its room taken from LAST, 1D and 1W in
+    // shares in proportion to their figures; below it the list is live's (LAST 13%, 1D and 1W 10.5% each, no σ). The
+    // fonts: IBM Plex Mono's figures are 0.6 em; σ is not among its letters and comes from the system's monospace (on
+    // GitHub's runner and here DejaVu Sans Mono, 1233 of 2048 units). Each window from 721 to 3,840 px wide, at each text
+    // size, COMPACT or not (and COMPACT refused), is then drawn by the page's own rule (applyPrefs, with a stand-in window
+    // and page) and the stylesheet's, and must leave every figure whole wherever the column is drawn; each of the guard's
+    // places must expect what the stylesheet draws there.
+    {
+      const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string;
+      const P = await import("../web/src/lib/prefs.ts") as { SIZES: ReadonlyArray<{ k: string; z: number }>; applyPrefs: (p: { size: string; compact: boolean }, full: boolean) => boolean };
+      // (1) the numbers a list's width and a cell's room are worked out from, as tokens.css has them
+      const layoutRules = [
+        "#wrap{max-width:none;margin:0;padding:10px 12px 60px}", ".panel{background:var(--panel);border:1px solid var(--bord);", ".pbody{padding:8px 10px;",
+        ".msg2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}", "table.secT{width:100%;font-size:11px;", "table.secT td{padding:2px 4px;",
+        "body.cmp td{padding:2px 6px}", "body.cmp .pbody{padding:5px 8px}",
+        "body.term #wrap{max-width:none;width:100%;margin:0;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:4px 5px 4px}", "body.term #grid{gap:3px}",
+        "body.term .pbody{padding:2px 5px 3px}", "body.term table.secT{font-size:10px}", "body.term table.secT td{padding:0 3px;",
+        'body.term #grid[data-view="equities"]>.panel[data-k="eq-movers"]{grid-column:1 / span 8;', "table.mvT{table-layout:fixed;width:100%}", ".mvwrap{container-type:inline-size}",
+        "--mono:'IBM Plex Mono',",
+      ];
+      const missing = layoutRules.filter((r) => !css.includes(r));
+      ck(`I2br-W2: the numbers a list's width is worked out from are tokens.css's (${layoutRules.length - missing.length} of ${layoutRules.length} rules as read): the page's padding 12 + 12, a panel's border 1 + 1 and padding 10 + 10 (COMPACT 8 + 8), MOVERS' two lists 14 apart where each has 300, figures of 11 px with 4 px a side (COMPACT 6); one-screen: padding 5 + 5, twelve columns 3 apart of which MOVERS spans 8, a panel's padding 5 + 5, figures of 10 px with 3 a side; each list a fixed table read as a container`,
+        missing.length === 0, missing);
+      // (2) the widest figures the lists see, as the cells write them (the local copy's om_mock_wide, with the σ fields)
+      const M = await import("../web/src/lib/mock.ts") as { mockAction: (a: string, p: Record<string, string>) => unknown };
+      const gs = globalThis as { localStorage?: unknown }, hadLs = "localStorage" in gs, keepLs = gs.localStorage, store = new Map<string, string>([["om_mock_wide", "1"]]);
+      type Mv = { close: number; pct1d: number; pct1w: number; z1d?: number | null };
+      let mv: Mv[] = [];
+      gs.localStorage = { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) };
+      try { const a = M.mockAction("index_stats", { idx: "KOSPI200" }) as { movers: { top: Mv[]; bottom: Mv[] } }; mv = [...a.movers.top, ...a.movers.bottom]; } finally { if (hadLs) gs.localStorage = keepLs; else delete gs.localStorage; }
+      const PLEX = 0.6, DJV = 1233 / 2048, TOL = 0.5;
+      type Place = "installed" | "github"; type Col = "px" | "1d" | "1w" | "sg"; type Regime = "scroll" | "cmp" | "term";
+      const COLS: Col[] = ["px", "1d", "1w", "sg"], PLACES2: Place[] = ["installed", "github"];
+      const adv = (em: number, fs: number, z: number, p: Place) => (p === "installed" ? em * fs : Math.round(em * fs * z) / z);
+      const textW = (s: string, fs: number, z: number, p: Place) => [...s].reduce((a, ch) => a + adv(ch === "σ" ? DJV : PLEX, fs, z, p), 0);
+      const cellsOf: Record<Col, (r: Mv) => string> = { px: (r) => fmtNum(r.close, stockDecimals(r.close)), "1d": (r) => fmtPct(r.pct1d, 1), "1w": (r) => fmtPct(r.pct1w, 1), sg: (r) => fmtSigma(r.z1d ?? null) };
+      const widest = Object.fromEntries(COLS.map((c) => [c, mv.map(cellsOf[c]).reduce((a, s) => (textW(s, 11, 1, "installed") > textW(a, 11, 1, "installed") ? s : a), "")])) as Record<Col, string>;
+      const FS: Record<Regime, number> = { scroll: 11, cmp: 11, term: 10 }, PAD: Record<Regime, number> = { scroll: 4, cmp: 6, term: 3 };
+      const need = (c: Col, r: Regime, z: number, p: Place) => textW(widest[c], FS[r], z, p) + PAD[r] - TOL;
+      // a list's width, CSS px of the page, from the window's width over the zoom
+      const listW = (r: Regime, w: number) => { const inner = r === "term" ? 8 * ((w - 10 - 11 * 3) / 12) + 7 * 3 - 2 - 10 : w - 24 - 2 - (r === "cmp" ? 16 : 20); return inner >= 2 * 300 + 14 ? (inner - 14) / 2 : inner; };
+      ck(`I2br-W2: the widest figures (om_mock_wide, ${mv.length} movers): LAST "${widest.px}", 1D "${widest["1d"]}", 1W "${widest["1w"]}", 1D σ "${widest.sg}"`,
+        mv.length === 30 && widest.px === "1,234,567" && /^[+-]29\.9%$/.test(widest["1d"]) && widest["1w"] === "+123.4%" && /^[+-]12\.3σ$/.test(widest.sg), widest);
+      // (3) the stylesheet's rule: live's widths, the σ list's fallbacks (live's again: no column), and a container query
+      // per layout and form that draws the column, with its shares
+      const lv = /table\.mvT\.eqmv th\.c-nm\{width:([\d.]+)%\} table\.mvT\.eqmv th\.c-sec\{width:([\d.]+)%\} table\.mvT\.eqmv th\.c-px\{width:([\d.]+)%\} table\.mvT\.eqmv th\.c-ch\{width:([\d.]+)%\}/.exec(css);
+      const fb = /table\.mvT\.eqmv\.sg \.c-sg\{display:var\(--sg-on,none\)\}\s*table\.mvT\.eqmv\.sg th\.c-nm\{width:var\(--sg-nm,([\d.]+)%\)\} table\.mvT\.eqmv\.sg th\.c-px\{width:var\(--sg-px,([\d.]+)%\)\} table\.mvT\.eqmv\.sg th\.c-ch\{width:var\(--sg-1d,([\d.]+)%\)\} table\.mvT\.eqmv\.sg th\.c-ch\+th\.c-ch\{width:var\(--sg-1w,([\d.]+)%\)\}/.exec(css);
+      const live = lv ? { nm: +lv[1], sec: +lv[2], px: +lv[3], ch: +lv[4] } : null;
+      const REG: Record<string, Regime> = { "body:not(.cmp)": "scroll", "body.cmp:not(.term)": "cmp", "body.term": "term" };
+      const cq = [...css.matchAll(/@container \(([^)]*)\)\{(body[^ {]*) table\.mvT\.eqmv\.sg\{([^}]*)\}\}/g)].map((m) => {
+        const lo = /^width >= ([\d.]+)px$/.exec(m[1])?.[1] ?? /^([\d.]+)px <= width/.exec(m[1])?.[1] ?? null, hi = /width <= ([\d.]+)px$/.exec(m[1])?.[1] ?? null;
+        const decl = Object.fromEntries(m[3].split(";").filter((d) => d.trim()).map((d) => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()]));
+        return { regime: REG[m[2]] as Regime | undefined, cond: m[1], lo: lo == null ? null : Number(lo), hi: hi == null ? null : Number(hi), decl };
+      });
+      type Sh = Record<Col | "nm", number>;
+      const sharesOf = (d: Record<string, string>): Sh => ({ nm: parseFloat(d["--sg-nm"] ?? `${fb?.[1]}`), px: parseFloat(d["--sg-px"]), "1d": parseFloat(d["--sg-1d"]), "1w": parseFloat(d["--sg-1w"]), sg: parseFloat(d["--sg-sg"]) });
+      const ruleOf = (r: Regime, L: number) => cq.filter((x) => x.regime === r && (x.lo == null || L >= x.lo) && (x.hi == null || L <= x.hi));
+      const wideOf = (r: Regime) => cq.filter((x) => x.regime === r && x.hi == null), narrowOf = (r: Regime) => cq.filter((x) => x.regime === r && x.hi === 560);
+      const REGIMES: Regime[] = ["scroll", "cmp", "term"];
+      const shaped = REGIMES.every((r) => wideOf(r).length === 1 && narrowOf(r).length === 1 && cq.filter((x) => x.regime === r).length === 2 && (wideOf(r)[0].lo ?? 0) > 560 && [...wideOf(r), ...narrowOf(r)].every((x) => x.decl["--sg-on"] === "table-cell"));
+      const W0 = shaped ? sharesOf(wideOf("scroll")[0].decl) : null, N0 = shaped ? sharesOf(narrowOf("scroll")[0].decl) : null;
+      const same = (a: Sh, b: Sh | null) => !!b && (["nm", ...COLS] as const).every((k) => a[k] === b[k]);
+      const sumW = W0 && live ? W0.nm + live.sec + W0.px + W0["1d"] + W0["1w"] + W0.sg : 0, sumN = N0 ? N0.nm + N0.px + N0["1d"] + N0["1w"] + N0.sg : 0;
+      ck(`I2br-W2: tokens.css draws the column by the list's width (a container query on .mvwrap, no script): one wide rule and one narrow rule (≤ 560 px) for each layout (${cq.map((x) => `${x.regime ?? "?"} (${x.cond})`).join("; ") || "none"}); without one the list is live's (NAME ${fb?.[1]}%, LAST ${fb?.[2]}%, 1D ${fb?.[3]}%, 1W ${fb?.[4]}%, the column not drawn; live: ${live ? `${live.nm} · ${live.sec} · ${live.px} · ${live.ch}` : "?"}); the shares wide ${W0 ? `NAME ${W0.nm} · SECTOR ${live?.sec} · LAST ${W0.px} · 1D ${W0["1d"]} · 1W ${W0["1w"]} · 1D σ ${W0.sg}` : "?"} (sum ${Math.round(sumW * 100) / 100}), narrow ${N0 ? `NAME ${N0.nm} · LAST ${N0.px} · 1D ${N0["1d"]} · 1W ${N0["1w"]} · 1D σ ${N0.sg}` : "?"} (sum ${Math.round(sumN * 100) / 100}); the same in each layout; NAME and SECTOR live's (NAME ${N0?.nm}% narrow, not under live's 40 of 74)`,
+        !!live && !!fb && +fb[1] === live.nm && +fb[2] === live.px && +fb[3] === live.ch && +fb[4] === live.ch && shaped && !!W0 && !!N0 && W0.nm === live.nm && Math.abs(sumW - 100) < 1e-9 && Math.abs(sumN - 100) < 1e-9
+          && REGIMES.every((r) => same(sharesOf(wideOf(r)[0].decl), W0) && same(sharesOf(narrowOf(r)[0].decl), N0)) && N0.nm >= (100 * live.nm) / (100 - live.sec) && N0.nm - (100 * live.nm) / (100 - live.sec) < 0.01, cq.map((x) => [x.regime, x.cond, x.decl]));
+      // (4) the thresholds, worked out: the scrolling layouts draw a list under 720 px at a fixed text size or at AUTO's
+      // least zoom (0.9; above it AUTO's lists are about 720 px, (window over zoom − 60) / 2 at zoom window / 1500); the
+      // one-screen layout at a fixed size or at AUTO's zoom of its window, 0.9 to 3 in steps of 0.001
+      const fixedZ = P.SIZES.map((s) => s.z).filter((z) => z > 0), autoT = Array.from({ length: 2101 }, (_, i) => (900 + i) / 1000), autoS = Array.from({ length: 900 }, (_, i) => (901 + i) / 1000);
+      const ZS: Record<Regime, number[]> = { scroll: [...fixedZ, 0.9], cmp: [...fixedZ, 0.9], term: [...fixedZ, ...autoT] };
+      const exact = (sh: Sh | null, r: Regime, zs: number[]) => { let t = 0, at = 0, by = ""; if (sh) for (const z of zs) for (const p of PLACES2) for (const c of COLS) { const v = need(c, r, z, p) / (sh[c] / 100); if (v > t) { t = v; at = z; by = `${c} ${p}`; } } return { t, at, by }; };
+      const th = REGIMES.map((r) => ({ r, wide: exact(W0, r, ZS[r]), narrow: exact(N0, r, ZS[r]), wideLo: shaped ? wideOf(r)[0].lo : null, narrowLo: shaped ? narrowOf(r)[0].lo : null }));
+      const r2 = (x: number) => Math.round(x * 100) / 100;
+      // the one-screen layout's narrow lists are never too narrow: the least is 1,310 CSS px of page (W / zoom ≥ 1,310 to be
+      // drawn) at a fixed size or 0.9, and about 1,440 at AUTO above 0.9 (its zoom is the window's width over 1,440 or less)
+      const termNarrowFixed = exact(N0, "term", [...fixedZ, 0.9]), termNarrowAuto = exact(N0, "term", autoT.filter((z) => z > 0.9));
+      const autoScroll = exact(W0, "scroll", autoS), autoCmp = exact(W0, "cmp", autoS);
+      const thOk = th.every((x) => x.wideLo === Math.ceil(x.wide.t) && (x.r === "term" ? x.narrowLo == null : x.narrowLo === Math.ceil(x.narrow.t)));
+      ck(`I2br-W2: each threshold is the least whole CSS px at which the widest figures fit in both placements: ${th.map((x) => `${x.r} wide ${r2(x.wide.t)} (zoom ${x.wide.at}, ${x.wide.by}) → ${x.wideLo}, ${x.r === "term" ? "every narrow list (below)" : `narrow ${r2(x.narrow.t)} (zoom ${x.narrow.at}, ${x.narrow.by}) → ${x.narrowLo}`}`).join("; ")}; one-screen narrow lists need ${r2(termNarrowFixed.t)} at a fixed size or 0.9 (the least ${r2(listW("term", 1310))}) and ${r2(termNarrowAuto.t)} at AUTO above 0.9 (the least ${r2(listW("term", 1439))}); the scrolling layouts' AUTO lists above zoom 0.9 (${r2(listW("scroll", 1499))} px and more) need ${r2(autoScroll.t)}, COMPACT's ${r2(autoCmp.t)}`,
+        shaped && thOk && termNarrowFixed.t <= listW("term", 1310) && termNarrowAuto.t <= listW("term", 1439) && autoScroll.t <= listW("scroll", 1499) && autoCmp.t <= listW("cmp", 1499), th);
+      // (5) the shares in proportion to each column's widest figure: room over need the same in each column at the zoom
+      // and placement that binds (text S on GitHub for the scrolling layout), within 0.5%
+      const bind = W0 ? COLS.map((c) => (W0[c] / 100) / need(c, "scroll", 0.85, "github")) : [], nScale = W0 && N0 ? COLS.map((c) => N0[c] / W0[c]) : [];
+      ck(`I2br-W2: the column's room comes from LAST, 1D and 1W in proportion to their widest figures: share over need at text S on GitHub ${bind.map((v) => (v * 1000).toFixed(3)).join(" · ")} (‰ per px), the narrow form's shares the wide form's × ${nScale.map((v) => v.toFixed(4)).join(" · ")} (${N0 && live ? ((100 - N0.nm) / (100 - live.nm - live.sec)).toFixed(4) : "?"})`,
+        bind.length === 4 && Math.max(...bind) / Math.min(...bind) <= 1.005 && nScale.length === 4 && !!N0 && !!live && nScale.every((v) => Math.abs(v - (100 - N0.nm) / (100 - live.nm - live.sec)) < 0.002), { bind, nScale });
+      // (6) every window: the page's own rule (applyPrefs) gives the layout and zoom, the stylesheet's the column, and
+      // wherever it is drawn every figure must fit in both placements
+      const g = globalThis as { window?: unknown; document?: unknown }, keepW = g.window, keepD = g.document, hadW = "window" in g, hadD = "document" in g;
+      let zNow = 0;
+      const stand = (w: number, h: number) => {
+        g.window = { innerWidth: w, innerHeight: h, dispatchEvent: () => true };
+        g.document = { body: { style: { setProperty: (k: string, v: string) => { if (k === "--z") zNow = Number(v); } }, classList: { toggle: () => false, contains: () => false } } };
+      };
+      const fitsAt = (r: Regime, L: number, z: number) => {
+        const m = ruleOf(r, L);
+        if (m.length !== 1) return { drawn: false, ok: m.length === 0, short: m.length ? "two rules" : "" };
+        const sh = sharesOf(m[0].decl), short = COLS.flatMap((c) => PLACES2.filter((p) => (sh[c] / 100) * L < need(c, r, z, p) - 1e-9).map((p) => `${c} ${p}`));
+        return { drawn: true, ok: short.length === 0, short: short.join(", ") };
+      };
+      const HS = [540, 560, 600, 650, 700, 720, 733, 734, 768, 800, 864, 900, 1000, 1024, 1050, 1080, 1200, 1440, 1600, 2160];
+      const tally: Record<Regime, { drawn: number; not: number; least: number; most: number; bad: string[] }> = { scroll: { drawn: 0, not: 0, least: 1e9, most: 0, bad: [] }, cmp: { drawn: 0, not: 0, least: 1e9, most: 0, bad: [] }, term: { drawn: 0, not: 0, least: 1e9, most: 0, bad: [] } };
+      const see = (r: Regime, L: number, z: number, at: string) => { const f = fitsAt(r, L, z), t = tally[r]; if (f.drawn) { t.drawn++; t.least = Math.min(t.least, L); } else { t.not++; t.most = Math.max(t.most, L); } if (!f.ok && t.bad.length < 5) t.bad.push(`${at}: ${r2(L)} px, ${f.short}`); };
+      try {
+        for (let w = 721; w <= 3840; w++) for (const s of P.SIZES) {
+          stand(w, 900); P.applyPrefs({ size: s.k, compact: false }, false); const zs = zNow;
+          see("scroll", listW("scroll", w / zs), zs, `${w} ${s.k}`);
+          see("cmp", listW("cmp", w / zs), zs, `${w} ${s.k} COMPACT, scrolling`);   // COMPACT where the one-screen layout is not offered or is refused
+          for (const h of HS) { stand(w, h); if (P.applyPrefs({ size: s.k, compact: true }, false)) see("term", listW("term", w / zNow), zNow, `${w}x${h} ${s.k} COMPACT`); }
+        }
+      } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+      ck(`I2br-W2: every window from 721 to 3,840 px wide at every text size (heights ${HS[0]} to ${HS.at(-1)} for the one-screen layout) draws the column only where every figure fits in both placements: ${REGIMES.map((r) => `${r} drawn in ${tally[r].drawn} (lists from ${r2(tally[r].least)} px), not in ${tally[r].not}`).join("; ")}; ${REGIMES.reduce((a, r) => a + tally[r].bad.length, 0)} short`,
+        shaped && REGIMES.every((r) => tally[r].drawn > 0 && tally[r].bad.length === 0), REGIMES.map((r) => tally[r].bad));
+      // (7) the guard's places: what each expects (its fourth item) is what the stylesheet draws there, by the same
+      // arithmetic; text L at 1440x900 and 1366x768 and text M at 1280x720 expect no column; a place just above a threshold
+      const guard = readText(new URL("../web/e2e/layout-guard.cjs", import.meta.url), "utf8") as string, gFrom = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS"), ga = guard.indexOf("const PLACES = [", gFrom), gz = guard.indexOf("];", ga);
+      let places: Array<[string, [number, number], { size: string; compact: boolean }, boolean]> = [];
+      try { places = gFrom > 0 && ga > gFrom && gz > ga ? (new Function(`return ${guard.slice(ga + "const PLACES = ".length, gz + 1)}`))() : []; } catch { places = []; }
+      const seen = places.map(([label, [w, h], p, want]) => {
+        let term = false, z = 0;
+        try { stand(w, h); term = P.applyPrefs(p, false); z = zNow; } finally { if (hadW) g.window = keepW; else delete g.window; if (hadD) g.document = keepD; else delete g.document; }
+        const r: Regime = term ? "term" : p.compact ? "cmp" : "scroll", L = listW(r, w / z), f = fitsAt(r, L, z), lo = L > 560 ? (shaped ? wideOf(r)[0].lo : null) : (shaped ? narrowOf(r)[0].lo : null);
+        return { label, want, drawn: f.drawn, ok: f.ok, r, z, L: r2(L), lo, above: lo == null ? null : r2(L - lo) };
+      });
+      const noCol = ["1440x900, text L", "1366x768, text L", "1280x720, text M"].map((l) => seen.find((x) => x.label === l));
+      ck(`I2br-W2: each of layout-guard's ${seen.length} places of the 1D σ block expects what the stylesheet draws there: ${seen.map((x) => `${x.label}: ${x.r} at zoom ${x.z}, a list of ${x.L} px against ${x.lo ?? "no threshold"}${x.above != null ? ` (${x.above >= 0 ? "+" : ""}${x.above})` : ""}, ${x.drawn ? "drawn" : "none"}, expected ${x.want ? "drawn" : "none"}`).join("; ")}; text L at 1440x900 and 1366x768 and text M at 1280x720 expect none; ${seen.filter((x) => x.want && x.above != null && x.above >= 0 && x.above <= 2).length} places within 2 px above their threshold expect it`,
+        seen.length >= 10 && seen.every((x) => x.want === x.drawn && x.ok) && noCol.every((x) => !!x && !x.want) && seen.some((x) => x.want && x.above != null && x.above >= 0 && x.above <= 2), seen);
     }
   }
 

@@ -8,7 +8,8 @@
 // paragraph, the two switches, the statement as supabase/README.md quotes it): sim/logic.test.ts reads neither README,
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts; [ST] loads jobs/lib/statsrun.ts, which imports nothing
-// either), so jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
+// either; [S9] imports web/src/lib/membersigma.ts, whose two imports, lib/fmt.ts and lib/time.ts, import nothing), so
+// jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
 // and starts nothing (CI-3).
 import { existsSync, readdirSync, readdirSync as readDir, readFileSync as readText } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -16,6 +17,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import { termsBar as gateBar } from "../jobs/probes/lib.ts";
 import { MEMBERS_SOURCE, PERSONAL_USE_READ, PERSONAL_USE_TEXT } from "../web/src/lib/labels.ts";
+import { memberSigmaTip } from "../web/src/lib/membersigma.ts";
 import { LIMIT_TABLE } from "../supabase/functions/_shared/rules/pricelimit.ts";
 
 let pass = 0, fail = 0;
@@ -1490,6 +1492,64 @@ console.log("\n[MS] IDX-2σa (10 Dec 2026): what supabase/README.md and README.m
   const R = "And since 10 Dec 2026 (IDX-2σa, `member-sigma.test.cjs`) each index member's σ: every migration file applied in order and the σ file twice, adding eight columns and changing no row; the statistics job's and EQUITIES' route's own code run against it, each member's two windows `sigmaStats` on the closes the job pulled (booked after a close, and at their quotes during a session), at 59, 60 and 61 changes, with too few closes, for a Taipei name dated by its session and for a list of 1,201 names written in three parts of 500 rows; on the new database no request to Yahoo or to the database that the job of before did not make, and a write it refuses for any reason but a missing column stops the job as before; and rule S three ways.";
   ck(`supabase/README.md says what the eight columns hold, who writes them and what reads them, in the code's own names and figures (${S.filter((x) => supa.includes(x)).length} of ${S.length} sentences; the migration's columns ${cols.join(",") || "none"}, SIGMA_MIN ${min}; the code: ${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}), and README.md names the database check (${readme.includes(R)})`,
     S.every((x) => supa.includes(x)) && readme.includes(R) && min === 60 && Object.values(code).every(Boolean), { missing: S.filter((x) => !supa.includes(x)).map((x) => x.slice(0, 80)), readme: readme.includes(R), code });
+}
+
+console.log("\n[S9] IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3 slice 9, the re-check's R1, R2 and R3 and I2br-W2): what README.md says of the 1D σ column in MOVERS and SCREENER, held to layout-guard's places, the page's tooltip, the order of the columns and the stylesheet's widths");
+{
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const readme = src("README.md").replace(/\s+/g, " "), guard = src("web/e2e/layout-guard.cjs"), eq = src("web/src/views/Equities.tsx"), css = src("web/src/styles/tokens.css"), seed = src("supabase/migrations/20261107000002_seed.sql");
+  const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen"];
+  // R1 (a plant of the re-check: a place of the guard's sentence changed, and every check passed): the sentence names the
+  // guard's own places of the 1D σ block (its PLACES: window, text size, layout and whether the column is drawn), each
+  // as it is, and no more; written place by place, it no longer reads as every window at every size (the re-check's
+  // nine combinations), and 1179×540 is the least window that draws the one-screen layout at AUTO (said so)
+  const gFrom = guard.indexOf("[IDX-2σb: EQUITIES' MOVERS"), ga = guard.indexOf("const PLACES = [", gFrom), gz = guard.indexOf("];", ga);
+  let places: Array<[string, [number, number], { size: string; compact: boolean }, boolean]> = [];
+  try { places = gFrom > 0 && ga > gFrom && gz > ga ? (new Function(`return ${guard.slice(ga + "const PLACES = ".length, gz + 1)}`))() : []; } catch { places = []; }
+  const key = (oneScreen: boolean, size: string, w: string, col: boolean) => `${oneScreen ? "one-screen " : ""}${size === "AUTO" ? "AUTO" : `text ${size}`} ${w} ${col ? "drawn" : "none"}`;
+  const want = places.map(([, [w, h], p, col]) => key(p.compact, p.size, `${w}×${h}`, col)).sort();
+  const s0 = readme.indexOf("And since IDX-2σb (11 Dec 2026) it opens EQUITIES' MOVERS and SCREENER"), s1 = readme.indexOf("It also cuts, clips and covers", s0), said = s0 > 0 && s1 > s0 ? readme.slice(s0, s1) : "";
+  const yesAt = said.indexOf("Where it draws it,"), noAt = said.indexOf("Where it does not,");
+  const read = (part: string, col: boolean) => [...part.matchAll(/(in the one-screen layout )?at (AUTO|text (?:S|M|L|XL)) at ((?:\d{3,4}×\d{3,4}(?: \([^)]*\))?(?:,? and |, )?)+)/g)].flatMap((m) => [...m[3].matchAll(/\d{3,4}×\d{3,4}/g)].map((x) => key(!!m[1], m[2].replace("text ", ""), x[0], col)));
+  const got = yesAt > 0 && noAt > yesAt ? [...read(said.slice(yesAt, noAt), true), ...read(said.slice(noAt), false)].sort() : [];
+  const count = /with the widest figures the lists see \(`om_mock_wide`\) at (\w+) places, each of which says whether MOVERS draws the 1D σ column there/.exec(said)?.[1];
+  const least = said.includes("1179×540 (the least window that draws that layout at AUTO)") && !readme.includes("(the least window that draws it)");
+  ck(`R1: README's sentence on the guard names its ${places.length} places of the 1D σ block (it says "${count} places"), each with its window, text size, layout and whether the column is drawn, place by place (${got.length} named: ${got.join("; ") || "none"}); 1179×540 "the least window that draws that layout at AUTO" (${least})`,
+    places.length >= 10 && JSON.stringify(got) === JSON.stringify(want) && words.indexOf(count ?? "") === places.length && least, { missing: want.filter((x) => !got.includes(x)), extra: got.filter((x) => !want.includes(x)), count });
+  // R2 (a plant of the re-check: the example window's dates changed, and every check passed): the tooltip README quotes
+  // is the page's own words (lib/membersigma.ts memberSigmaTip) for its dates, and its count is the changes between
+  // them: a New York member's closes are NYSE's sessions, weekdays but the exchange's holidays (the seed's)
+  const ex = /The cell's tooltip names the changes it is measured against, "(\d+) changes, (\d{1,2} \w{3} \d{4})–(\d{1,2} \w{3} \d{4})" \(a New York member's\), or "([^"]+)" where the window's first close is not stored, and says why a dash is one \("([^"]+)"; "([^"]+)"\)/.exec(readme);
+  const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const iso = (s: string) => { const m = /^(\d{1,2}) (\w{3}) (\d{4})$/.exec(s); return m && MON.includes(m[2]) ? new Date(Date.UTC(+m[3], MON.indexOf(m[2]), +m[1])).toISOString().slice(0, 10) : ""; };
+  const hol = new Set([...seed.matchAll(/\('NYSE', '(\d{4}-\d\d-\d\d)', '(?:[^']|'')*', false\)/g)].map((m) => m[1]));
+  const from = ex ? iso(ex[2]) : "", to = ex ? iso(ex[3]) : "", n = ex ? Number(ex[1]) : NaN;
+  let closes = 0; const off: string[] = [];
+  if (from && to) for (let t = Date.parse(`${from}T00:00:00Z`); t <= Date.parse(`${to}T00:00:00Z`); t += 86400e3) { const d = new Date(t), day = d.toISOString().slice(0, 10); if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue; if (hol.has(day)) { off.push(day); continue; } closes++; }
+  const tip = ex ? memberSigmaTip({ d: to, z1d: 1, zN: n, zFrom: from, zTo: to }) : "", short = memberSigmaTip({ d: to || "2026-12-10", z1d: 1, zN: 61, zFrom: null, zTo: to || "2026-12-10" });
+  const dash59 = memberSigmaTip({ d: to || "2026-12-10", z1d: null, zN: 59 }), dashNone = memberSigmaTip({ d: to || "2026-12-10", z1d: null, zN: null });
+  ck(`R2: README's example tooltip "${ex ? `${ex[1]} changes, ${ex[2]}–${ex[3]}` : "?"}" (a New York member's) is the page's own words for it ("${tip}"), and ${closes} NYSE sessions from ${from || "?"} to ${to || "?"} (the seed's ${hol.size} holidays; ${off.join(", ") || "none"} in it) are ${closes - 1} changes; its fallback "${ex?.[4]}" and the dashes' "${ex?.[5]}" and "${ex?.[6]}" are the page's ("${short}", "${dash59}", "${dashNone}")`,
+    !!ex && hol.size >= 10 && `${ex[1]} changes, ${ex[2]}–${ex[3]}` === tip && closes - 1 === n && ex[4] === short && ex[5] === dash59 && ex[6] === dashNone, { ex: ex?.slice(1), tip, closes, short, dash59, dashNone });
+  // R3 (a plant of the re-check: MOVERS and SCREENER swapped in the sentence, and every check passed): where each table
+  // draws the column, as Equities.tsx draws it, head and cell
+  const ord = /MOVERS draws it after (\w+) in both lists, SCREENER after (\w+), sortable, on a computer only/.exec(readme);
+  const FIELD: Record<string, string> = { LAST: "close", "1D": "pct1d", "1W": "pct1w" }, esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const mvHead = !!ord && new RegExp(`>${esc(ord[1])}</th>\\s*\\{sigOn && <th className="c-sg"`).test(eq), mvCell = !!ord && !!FIELD[ord[1]] && new RegExp(`\\{fmtPct\\(r\\.${FIELD[ord[1]]}, 1\\)\\}</td>\\{sigOn && <td className=\\{\`num c-sg `).test(eq);
+  const scHead = !!ord && !!FIELD[ord[2]] && new RegExp(`\\{th\\("${FIELD[ord[2]]}", "${esc(ord[2])}"\\)\\}\\{sigOn && th\\("z1d", `).test(eq), scCell = !!ord && !!FIELD[ord[2]] && new RegExp(`\\{cell\\(r\\.${FIELD[ord[2]]}, \\d+\\)\\}\\{sigOn && <td className=\\{\`num \\$\\{signCls\\(r\\.z1d, 1\\)\\}\``).test(eq);
+  ck(`R3: README says MOVERS draws the column after ${ord?.[1]} and SCREENER after ${ord?.[2]}; Equities.tsx draws MOVERS' head and cell after ${ord?.[1]}'s (${mvHead}, ${mvCell}) and SCREENER's after ${ord?.[2]}'s (${scHead}, ${scCell})`,
+    !!ord && mvHead && mvCell && scHead && scCell, ord?.slice(1));
+  // I2br-W2: the widths README gives, from which MOVERS draws the column, and the shares there, are the stylesheet's
+  const thr = /MOVERS draws it only where a list has room for the widest figures the lists see[^.]*?: from (\d+) CSS px \(a list that leaves SECTOR out: from (\d+) to 560 px\); in COMPACT's scrolling layout (\d+) and (\d+); in the one-screen layout (\d+) and every narrow list\./.exec(readme);
+  const lo = (sel: string, narrow: boolean) => Number((narrow ? new RegExp(`@container \\((\\d+)px <= width <= 560px\\)\\{${esc(sel)} table\\.mvT\\.eqmv\\.sg\\{`) : new RegExp(`@container \\(width >= (\\d+)px\\)\\{${esc(sel)} table\\.mvT\\.eqmv\\.sg\\{`)).exec(css)?.[1] ?? NaN);
+  const termNarrow = /@container \(width <= 560px\)\{body\.term table\.mvT\.eqmv\.sg\{--sg-on:table-cell;/.test(css);
+  const cssTh = [lo("body:not(.cmp)", false), lo("body:not(.cmp)", true), lo("body.cmp:not(.term)", false), lo("body.cmp:not(.term)", true), lo("body.term", false)];
+  const shr = /There its room comes from LAST, 1D and 1W in proportion to their widest figures \(LAST ([\d.]+)%, 1D ([\d.]+)%, 1W ([\d.]+)%, 1D σ ([\d.]+)% beside NAME (\d+)% and SECTOR (\d+)%; NAME ([\d.]+)% where SECTOR is left out\)/.exec(readme);
+  const wideDecl = /@container \(width >= \d+px\)\{body:not\(\.cmp\) table\.mvT\.eqmv\.sg\{([^}]*)\}\}/.exec(css)?.[1] ?? "", narrowDecl = /@container \(\d+px <= width <= 560px\)\{body:not\(\.cmp\) table\.mvT\.eqmv\.sg\{([^}]*)\}\}/.exec(css)?.[1] ?? "";
+  const v = (decl: string, k: string) => parseFloat(new RegExp(`${k}:([\\d.]+)%`).exec(decl)?.[1] ?? "NaN");
+  const live = /table\.mvT\.eqmv th\.c-nm\{width:(\d+)%\} table\.mvT\.eqmv th\.c-sec\{width:(\d+)%\}/.exec(css);
+  const cssSh = [v(wideDecl, "--sg-px"), v(wideDecl, "--sg-1d"), v(wideDecl, "--sg-1w"), v(wideDecl, "--sg-sg"), Number(live?.[1]), Number(live?.[2]), v(narrowDecl, "--sg-nm")];
+  ck(`I2br-W2: README's widths from which MOVERS draws the column (${thr ? thr.slice(1).join(", ") : "none"}) are tokens.css's (${cssTh.join(", ")}; the one-screen layout's narrow rule has no least width: ${termNarrow}), and its shares (${shr ? shr.slice(1).join(" · ") : "none"}) the stylesheet's (${cssSh.join(" · ")})`,
+    !!thr && thr.slice(1).map(Number).every((x, i) => x === cssTh[i]) && termNarrow && !!shr && shr.slice(1).map(Number).every((x, i) => x === cssSh[i]), { thr: thr?.slice(1), cssTh, shr: shr?.slice(1), cssSh });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

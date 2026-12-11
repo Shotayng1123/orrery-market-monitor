@@ -334,27 +334,43 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
   if (ONLY) { await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); }
 
   // IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3, slice 9): EQUITIES' MOVERS and SCREENER take a sixth column, 1D σ,
-  // where the server sends each member's 1D in σ. Its room comes from LAST, 1D and 1W, never from NAME or SECTOR
-  // (tokens.css, `table.mvT.eqmv.sg`). Measured with the widest figures the lists see (`om_mock_wide` = "1", lib/mock.ts:
-  // a price of 1,234,567, a 1D of ±29.9%, a 1W of +123.4%, a 1D σ of ±12.3σ on the thirty movers) against the same page
-  // for an answer without the column (`om_mock_sigma` = "0", a server from before; the same widest figures, I2b-W1), in
-  // the scrolling layout at text S to XL and the least AUTO window, and in the one-screen layout (COMPACT) at four sizes,
-  // the least window that draws it among them (1179x540; the guard says each is drawn as it, body.term, I2b-W1): no
-  // figure past its own cell's side that was not past it without the column, and no 1D σ
-  // past its side at all; every name and every sector whole without it whole with it, the sector column where it was;
-  // MOVERS' head as tall as before and as many whole rows in view; SCREENER's box scrolling sideways only where it
-  // did without the column. The room left in each column is printed (CSS px, the least over the thirty rows).
-  console.log("\n[IDX-2σb: EQUITIES' MOVERS and SCREENER with the 1D σ column, the widest figures the lists see, against the same page without it]");
+  // where the server sends each member's 1D in σ. MOVERS draws it only where a list has room for the widest figures the
+  // lists see in both letter placements (the re-check's I2br-W2 and the orchestrator's decision, 11 Dec 2026: tokens.css,
+  // `table.mvT.eqmv.sg`, by the list's own width, a container query): there its room comes from LAST, 1D and 1W, never
+  // from NAME or SECTOR; below it the list is live's, its widths and no column. Each place says which it expects (its
+  // fourth item; sim/logic.test.ts [S9] holds each to the stylesheet's rule by arithmetic). Where it expects the column,
+  // the page with the widest figures (`om_mock_wide` = "1", lib/mock.ts: a price of 1,234,567, a 1D of ±29.9%, a 1W of
+  // +123.4%, a 1D σ of ±12.3σ on the thirty movers) is measured against the same page, with the same figures, for an
+  // answer without it (`om_mock_sigma` = "0", a server from before; I2b-W1): no figure past its own cell's side that was
+  // not past it without the column, and no 1D σ past its side at all; NAME and SECTOR at their shares; every name and
+  // every sector whole without it whole with it, the sector column where it was; MOVERS' head as tall as before and as
+  // many whole rows in view; SCREENER's box scrolling sideways only where it did without the column. Where it expects
+  // none, the one page (with the σ fields) must draw no 1D σ, with live's widths, and no figure past its cell's side:
+  // it fails if the column is drawn there. The room left in each column is printed (CSS px, the least over the thirty
+  // rows; negative where a figure runs into its cell's padding). The places: the scrolling layout at AUTO (1440x900,
+  // 1280x720, and 1179x540, a list just above the threshold at zoom 0.9), at text S just above the threshold (1112x800:
+  // the size at which GitHub's letters take most room, 7.06 CSS px), at text L at 1440x900, 1366x768 and text M at
+  // 1280x720 (lists of 596, 564 and 610 CSS px, under the threshold: no column), at text XL (1440x900, narrow lists, SECTOR
+  // left out), and the one-screen layout (COMPACT) at 1440x900, at the least window that draws it (1179x540) and at
+  // 2560x1080 (its lists wide, SECTOR shown); the guard says each is drawn as that layout (body.term, I2b-W1). Two places
+  // were left out when the threshold came in, so that the block loads no more pages than before (19, from 20): text S at
+  // 1440x900 (lists of 817 CSS px, far above it; the text S place above is the tight one) and COMPACT 1920x1080 (the
+  // one-screen layout of 1440x900 at zoom 4/3: the same 463-px lists, the same letters in both placements); COMPACT
+  // 1280x720 (zoom 0.9, as COMPACT 1179x540, whose lists are narrower) gave its place to 2560x1080.
+  console.log("\n[IDX-2σb: EQUITIES' MOVERS with the 1D σ column only where a list has room for the widest figures, against the same page without it; live's widths where it has not]");
   {
     const ROOM = () => {
       const z = parseFloat(getComputedStyle(document.body).zoom) || 1, R = (e) => e.getBoundingClientRect();
       const ink = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((q) => q.width > 0.5); return rs.length ? { l: Math.min(...rs.map((q) => q.left)), r: Math.max(...rs.map((q) => q.right)) } : null; };
       const clipOf = (el) => { for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) { const cs = getComputedStyle(a); if (cs.overflowY !== "visible") return R(a); } return { top: 0, bottom: innerHeight }; };
       const mv = document.querySelector('.panel[data-k="eq-movers"]'), sc = document.querySelector('.panel[data-k="eq-screener"]');
-      const out = { term: document.body.classList.contains("term"), spill: [], names: {}, sectors: {}, secShown: false, headH: Math.round((R(mv.querySelector(":scope > .phead")).height / z) * 10) / 10, wholeRows: 0, listW: [], spare: {}, scSide: 0 };
+      const out = { term: document.body.classList.contains("term"), spill: [], names: {}, sectors: {}, secShown: false, headH: Math.round((R(mv.querySelector(":scope > .phead")).height / z) * 10) / 10, wholeRows: 0, listW: [], spare: {}, scSide: 0, shares: [], sgW: 0 };
       const note = (col, td, text) => { const pad = parseFloat(getComputedStyle(td).paddingLeft) + parseFloat(getComputedStyle(td).paddingRight), s = Math.round(((R(td).width - pad * z - (text.r - text.l)) / z) * 10) / 10; out.spare[col] = Math.min(out.spare[col] ?? 1e9, s); };
       for (const t of mv.querySelectorAll("table.eqmv")) {
         out.listW.push(Math.round(R(t).width / z));
+        // each drawn column's share of its list, in per cent of the table's width (the first list's)
+        if (!out.shares.length) out.shares = [...t.querySelectorAll("thead th")].filter((th) => R(th).width > 0).map((th) => [th.innerText.trim(), Math.round((R(th).width / R(t).width) * 10000) / 100]);
+        out.sgW = Math.max(out.sgW, ...[...t.querySelectorAll(".c-sg")].map((e) => R(e).width));
         const heads = [...t.querySelectorAll("thead th")].map((th) => th.innerText.trim()), clip = clipOf(t);
         for (const tr of t.querySelectorAll("tbody tr")) {
           const sym = tr.children[0].title.match(/\(([^()]+)\)$/)?.[1] ?? "?", rr = R(tr);
@@ -374,14 +390,24 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
         [...tr.children].forEach((td, i) => { if (!td.classList.contains("num")) return; const text = ink(td); if (text && (text.r > R(td).right + 0.5 || text.l < R(td).left - 0.5)) out.spill.push(`SCREENER ${sym} ${sh[i]}`); }); }
       return out;
     };
+    // [label, [width, height], prefs, whether the 1D σ column is drawn there]
     const PLACES = [
-      ["C1 1440x900", [1440, 900], { size: "AUTO", compact: false, v: 2 }], ["C2 1280x720", [1280, 720], { size: "AUTO", compact: false, v: 2 }],
-      ["1179x540, the least AUTO window", [1179, 540], { size: "AUTO", compact: false, v: 2 }], ["C8 1440x900, text S", [1440, 900], { size: "S", compact: false, v: 2 }],
-      ["1440x900, text L", [1440, 900], { size: "L", compact: false, v: 2 }], ["1440x900, text XL", [1440, 900], { size: "XL", compact: false, v: 2 }],
-      ["COMPACT 1440x900", [1440, 900], { size: "AUTO", compact: true, v: 2 }], ["COMPACT 1280x720", [1280, 720], { size: "AUTO", compact: true, v: 2 }],
-      ["COMPACT 1920x1080", [1920, 1080], { size: "AUTO", compact: true, v: 2 }], ["COMPACT 1179x540, the least one-screen window", [1179, 540], { size: "AUTO", compact: true, v: 2 }],
+      ["C1 1440x900", [1440, 900], { size: "AUTO", compact: false, v: 2 }, true],
+      ["C2 1280x720", [1280, 720], { size: "AUTO", compact: false, v: 2 }, true],
+      ["1179x540 at AUTO, a list just above the threshold at zoom 0.9", [1179, 540], { size: "AUTO", compact: false, v: 2 }, true],
+      ["1112x800, text S, a list just above the threshold", [1112, 800], { size: "S", compact: false, v: 2 }, true],
+      ["1440x900, text L", [1440, 900], { size: "L", compact: false, v: 2 }, false],
+      ["1366x768, text L", [1366, 768], { size: "L", compact: false, v: 2 }, false],
+      ["1280x720, text M", [1280, 720], { size: "M", compact: false, v: 2 }, false],
+      ["1440x900, text XL", [1440, 900], { size: "XL", compact: false, v: 2 }, true],
+      ["COMPACT 1440x900", [1440, 900], { size: "AUTO", compact: true, v: 2 }, true],
+      ["COMPACT 1179x540, the least one-screen window", [1179, 540], { size: "AUTO", compact: true, v: 2 }, true],
+      ["COMPACT 2560x1080, the one-screen layout's wide lists", [2560, 1080], { size: "AUTO", compact: true, v: 2 }, true],
     ];
-    for (const [label, [w, h], prefs] of PLACES) {
+    const LIVE = [["NAME", 40], ["SECTOR", 26], ["LAST", 13], ["1D", 10.5], ["1W", 10.5]];
+    const shareOk = (got, want, w) => got.length === want.length && got.every(([h, s], i) => h === want[i][0] && Math.abs((s - want[i][1]) * w / 100) <= 0.5);
+    const room = (x) => Object.entries(x.spare).map(([k, v]) => `${k} ${v}`).join(", ");
+    for (const [label, [w, h], prefs, column] of PLACES) {
       const look = async (sigma) => {
         const ctx = await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
         await ctx.addInitScript(([pr, on]) => { try { localStorage.setItem("om_prefs", JSON.stringify(pr)); localStorage.setItem("om_mock_wide", "1"); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); if (on) localStorage.removeItem("om_mock_sigma"); else localStorage.setItem("om_mock_sigma", "0"); } catch {} }, [prefs, sigma]);
@@ -392,10 +418,23 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
           return { ...(await p.evaluate(ROOM)), cols: await p.evaluate(() => [...document.querySelectorAll("table.eqmv")][0] ? [...document.querySelectorAll("table.eqmv")[0].querySelectorAll("thead th")].filter((th) => th.getBoundingClientRect().width > 0).map((th) => th.innerText.trim()) : []), errs };
         } finally { await ctx.close(); }
       };
-      const a = await look(true), z0 = await look(false);
+      const layout = (x) => (x.term ? "the one-screen layout" : "the scrolling layout");
+      if (!column) {
+        // the list under the threshold: live's list, one page (with the σ fields in the answer)
+        const a = await look(true), lw = a.listW[0] ?? 0;
+        ck(`${label}: ${layout(a)}; MOVERS ${a.listW.join(" + ")} CSS px a list, under the threshold: no 1D σ column (${a.cols.join(" · ")}; the widest 1D σ cell ${Math.round(a.sgW)} px), live's widths (${a.shares.map(([k, v]) => `${k} ${v}%`).join(" · ")})`,
+          a.term === prefs.compact && !a.cols.includes("1D σ") && a.sgW === 0 && shareOk(a.shares, LIVE, lw) && a.errs.length === 0, { term: a.term, cols: a.cols, sgW: a.sgW, shares: a.shares, errs: a.errs });
+        ck(`${label}: no figure past its cell's side (${a.spill.length}); room left, CSS px: ${room(a)}`, a.spill.length === 0, a.spill.slice(0, 6));
+        continue;
+      }
+      const a = await look(true), z0 = await look(false), lw = a.listW[0] ?? 0;
       const newSpill = a.spill.filter((x) => !z0.spill.includes(x) || /1D σ$/.test(x));
       const cutNames = Object.keys(z0.names).filter((s) => z0.names[s] && a.names[s] === false), cutSectors = Object.keys(z0.sectors).filter((s) => z0.sectors[s] && a.sectors[s] === false);
-      ck(`${label}: ${a.term ? "the one-screen layout" : "the scrolling layout"}${prefs.compact ? ` (COMPACT; without the column: ${z0.term ? "one-screen" : "scrolling"})` : ""}; MOVERS ${a.listW.join(" + ")} CSS px a list (${a.cols.join(" · ")}); room left, CSS px: ${Object.entries(a.spare).map(([k, v]) => `${k} ${v}`).join(", ")} (without 1D σ: ${Object.entries(z0.spare).map(([k, v]) => `${k} ${v}`).join(", ")}); no figure past its cell's side that was not before (${newSpill.length}; ${z0.spill.length} without the column), no 1D σ past its side`, a.term === prefs.compact && z0.term === prefs.compact && a.cols.includes("1D σ") && !z0.cols.includes("1D σ") && newSpill.length === 0 && a.errs.length === 0 && z0.errs.length === 0, { term: [a.term, z0.term], newSpill: newSpill.slice(0, 6), before: z0.spill.slice(0, 3), errs: [...a.errs, ...z0.errs] });
+      // NAME and SECTOR keep their shares: 40% and 26% beside SECTOR; NAME 54.06% where the list leaves SECTOR out (40 of
+      // the 74 its SECTOR leaves, as without the column); the shares sum to the whole list
+      const share = (k) => a.shares.find(([x]) => x === k)?.[1] ?? null, sum = a.shares.reduce((s, [, v]) => s + v, 0);
+      const keepShares = (a.secShown ? Math.abs(((share("NAME") ?? 0) - 40) * lw / 100) <= 0.5 && Math.abs(((share("SECTOR") ?? 0) - 26) * lw / 100) <= 0.5 : Math.abs(((share("NAME") ?? 0) - 54.06) * lw / 100) <= 0.5) && Math.abs((sum - 100) * lw / 100) <= 1;
+      ck(`${label}: ${layout(a)}${prefs.compact ? ` (COMPACT; without the column: ${z0.term ? "one-screen" : "scrolling"})` : ""}; MOVERS ${a.listW.join(" + ")} CSS px a list (${a.cols.join(" · ")}: ${a.shares.map(([, v]) => `${v}%`).join(" · ")}); room left, CSS px: ${room(a)} (without 1D σ: ${room(z0)}); no figure past its cell's side that was not before (${newSpill.length}; ${z0.spill.length} without the column), no 1D σ past its side`, a.term === prefs.compact && z0.term === prefs.compact && a.cols.includes("1D σ") && !z0.cols.includes("1D σ") && keepShares && newSpill.length === 0 && a.errs.length === 0 && z0.errs.length === 0, { term: [a.term, z0.term], shares: a.shares, newSpill: newSpill.slice(0, 6), before: z0.spill.slice(0, 3), errs: [...a.errs, ...z0.errs] });
       ck(`${label}: every name and sector whole without the column whole with it (${Object.values(a.names).filter(Boolean).length} of ${Object.keys(a.names).length} names whole; ${cutNames.length} newly cut, ${cutSectors.length} sectors newly cut); SECTOR ${a.secShown ? "shown" : "left out"} as before`, cutNames.length === 0 && cutSectors.length === 0 && a.secShown === z0.secShown, { cutNames, cutSectors, sec: [a.secShown, z0.secShown] });
       ck(`${label}: MOVERS' head ${a.headH} px as before (${z0.headH}); ${a.wholeRows} whole rows in view (${z0.wholeRows} before); SCREENER's box ${a.scSide ? `scrolls ${a.scSide} px sideways (${z0.scSide} before)` : "does not scroll sideways"}`, Math.abs(a.headH - z0.headH) <= 0.5 && a.wholeRows >= z0.wholeRows && (z0.scSide > 1 || a.scSide <= 1), { a: { headH: a.headH, rows: a.wholeRows, side: a.scSide }, before: { headH: z0.headH, rows: z0.wholeRows, side: z0.scSide } });
     }

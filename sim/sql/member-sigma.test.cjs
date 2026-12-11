@@ -317,6 +317,29 @@ const rowsOf = async (idx) => (await W.pg.query(`select coalesce(json_agg(t orde
   ck(`a field is added, none renamed or removed: a row carries every field of before (${keysOld.filter((k) => k in (ac ?? {})).length} of ${keysOld.length}) and the eight (${SIG.filter((k) => k in (ac ?? {})).length}); the answer's own fields are those of before (${Object.keys(rc ?? {}).join(",")})`,
     !!ac && keysOld.every((k) => k in ac) && SIG.every((k) => k in ac) && Object.keys(rc).join(",") === "idx,asOf,live,quoteAt,mfAt,mfD,breadth,sectors,movers,shorts,rows,members");
 
+  // the re-check's gap (e), on the database itself: after 10 Dec's booking by a server of before (every row's σ still the
+  // close of 9 Dec's, from the booking before it: C/ledger.md I2s-S9a) and before the statistics job's first σ booking of
+  // the list (every σ column null: I2b-SIG-B1), the route's rows, MOVERS' among them, carry no number in z1d or zN; the
+  // page draws the column only where a row does (lib/membersigma.ts hasMemberSigma), so it draws none. 10 Dec's σ put
+  // back, the rows are as before, the column there again.
+  {
+    const pg0 = W.pg; W.pg = NEW;
+    const keep = await rowsOf("SP500");
+    const put = async (valOf) => { for (const r of keep) await W.pg.query(`update constituent_stats set ${SIG.map((c, i) => `${c} = $${i + 3}`).join(", ")} where idx = $1 and symbol = $2`, ["SP500", r.symbol, ...SIG.map((c) => valOf(r, c))]); };
+    const closed = async () => { at("2026-12-10T22:55:00Z"); setWorld("2026-12-10", "closed"); return route.fn("SP500"); };
+    const all = (ans) => [...(ans?.rows ?? []), ...mvAll(ans)], numbers = (ans) => all(ans).filter((r) => typeof r.z1d === "number" || typeof r.zN === "number").length;
+    const nulls = (ans) => all(ans).every((r) => DAY.every((c) => c in r && r[c] === null));
+    let stale = null, unbooked = null, back = null;
+    try {
+      await put((r, c) => stored(N.rows9, r.symbol)?.[c] ?? null); stale = await closed();
+      await put(() => null); unbooked = await closed();
+    } finally { await put((r, c) => r[c] ?? null); back = await closed(); W.pg = pg0; }
+    const staleTo = [...new Set((stale?.rows ?? []).map((r) => `${r.d}/${r.to63}`))].join(", ");
+    ck(`(e) the database with every row's σ an earlier close's (d/to63: ${staleTo}): the route's ${all(stale).length} rows carry no number in z1d or zN (${numbers(stale)}), all four null (${nulls(stale)}); with no σ booked (every σ column null): ${numbers(unbooked)} (${nulls(unbooked)}); 10 Dec's σ put back, each row's day in σ as before (${JSON.stringify((back?.rows ?? []).map(dayOf)) === JSON.stringify((rc?.rows ?? []).map(dayOf))}), a number in ${numbers(back)}`,
+      all(stale).length > 0 && (stale?.rows ?? []).every((r) => r.d === "2026-12-10" && r.to63 === "2026-12-09") && numbers(stale) === 0 && nulls(stale) && all(unbooked).length > 0 && numbers(unbooked) === 0 && nulls(unbooked)
+        && numbers(back) > 0 && JSON.stringify((back?.rows ?? []).map(dayOf)) === JSON.stringify((rc?.rows ?? []).map(dayOf)), { stale: all(stale).filter((r) => r.z1d != null || r.zN != null).map((r) => [r.symbol, r.z1d, r.zN]), unbooked: all(unbooked).filter((r) => r.z1d != null || r.zN != null).map((r) => [r.symbol, r.z1d, r.zN]) });
+  }
+
   console.log("\n[rule S: the new server on the database of before (every file but this one)]");
   const B1 = await databaseBefore(), O = await day(B1.pg), OB = await bigRun(B1.pg);
   const tailRe = /, Yahoo 429s \d+$/;

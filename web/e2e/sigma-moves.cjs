@@ -340,6 +340,28 @@ const AMBER = "rgb(255, 111, 97)", D = "\\d{1,2} [A-Z][a-z]{2} \\d{4}";
       }
       ck(`${name}: nothing runs off the page sideways; no page errors`, v.ox <= 0 && errs.length === 0, { ox: v.ox, errs }); await ctx.close();
     }
+    // I2br-W2 (the re-check of 11 Dec 2026, and the orchestrator's decision): MOVERS draws 1D σ only where a list has room
+    // for the widest figures in both letter placements (tokens.css, a container query on the list's own width); below it
+    // the list is live's, its widths (NAME 40% · SECTOR 26% · LAST 13% · 1D 10.5% · 1W 10.5%) and no column. The rule
+    // follows the window and the text size as they change, with no reload: 1440x900 at AUTO (lists of 720 CSS px), the
+    // window made 1100x800 (581: none) and 1440x900 again, then text L (596: none) and AUTO again
+    { const { ctx, p, errs } = await page(b, { viewport: { width: 1440, height: 900 } }, AUTO);
+      await go(p, "#equities/spx", "table.eqmv tbody tr"); await p.evaluate(() => { window.__sgMark = 1; });
+      const seen = async () => { await p.waitForTimeout(450); return p.evaluate(() => {
+        const z = parseFloat(getComputedStyle(document.body).zoom) || 1, ts = [...document.querySelectorAll("table.eqmv")], R = (e) => e.getBoundingClientRect();
+        return { mark: window.__sgMark === 1, lists: ts.map((t) => { const ths = [...t.querySelectorAll("thead th")].filter((th) => R(th).width > 0), tw = R(t).width;
+          return { w: Math.round(tw / z), heads: ths.map((th) => th.innerText.trim()).join(","), shares: ths.map((th) => Math.round((R(th).width / tw) * 10000) / 100), sg: [...t.querySelectorAll(".c-sg")].filter((e) => R(e).width > 0).length }; }) }; }); };
+      const pickSize = async (k) => { await p.locator(".pick", { has: p.locator('select[aria-label="Text size"]') }).locator("select").selectOption(k); };
+      const WITH = "NAME,SECTOR,LAST,1D,1W,1D σ", LIVE = "NAME,SECTOR,LAST,1D,1W", liveShares = (l) => l.shares.length === 5 && [40, 26, 13, 10.5, 10.5].every((v, i) => Math.abs((l.shares[i] - v) * l.w / 100) <= 0.5);
+      const drawn = (x) => x.lists.length === 2 && x.lists.every((l) => l.heads === WITH && l.sg === 16), none = (x) => x.lists.length === 2 && x.lists.every((l) => l.heads === LIVE && l.sg === 0 && liveShares(l));
+      const say = (x) => x.lists.map((l) => `${l.w} px: ${l.heads.replace(/,/g, " · ")}`)[0];
+      const s0 = await seen(); await p.setViewportSize({ width: 1100, height: 800 }); const s1 = await seen(); await p.setViewportSize({ width: 1440, height: 900 }); const s2 = await seen();
+      ck(`1440x900 → 1100x800 → 1440x900 at AUTO, no reload: MOVERS with 1D σ (${say(s0)}), without it and with live's widths (${say(s1)}; ${s1.lists[0]?.shares.join("/")}%), with it again (${say(s2)})`,
+        drawn(s0) && none(s1) && drawn(s2) && s2.mark, { s0, s1, s2 });
+      await pickSize("L"); const s3 = await seen(); await pickSize("AUTO"); const s4 = await seen();
+      ck(`1440x900, text AUTO → L → AUTO, no reload: without 1D σ at L, live's widths (${say(s3)}; ${s3.lists[0]?.shares.join("/")}%), with it again at AUTO (${say(s4)}); no page errors`,
+        none(s3) && drawn(s4) && s4.mark && errs.length === 0, { s3, s4, errs });
+      await ctx.close(); }
   }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();
