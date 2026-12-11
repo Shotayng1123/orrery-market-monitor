@@ -10699,7 +10699,7 @@ for (const t of W.tick) {
   globalThis.__dbrAdvance(7 * 3600e3);
   globalThis.__dbrCase(t);
   // (the minute's note kept where it holds no message of the database's: its fixed words are checked; the table stored)
-  try { const r = await (t.holidays ? TABLE.loadHolidays() : TICK.tableAndAlerts(new Date(), {})); out[t.key] = { status: 0, body: t.holidays ? Object.keys(r) : { rows: r.rows, note: r.note.includes("ZqDBRXs") ? "(a message)" : r.note, said: r.said }, stored: (globalThis.__dbrRows("snapshots").find((x) => x.key === "table") || {}).payload ?? null, asked: globalThis.__dbrSeen() }; }
+  try { const r = await (t.holidays ? TABLE.loadHolidays() : TICK.tableAndAlerts(new Date(), {})); out[t.key] = { status: 0, body: t.holidays ? Object.keys(r) : { rows: r.rows, note: r.note.includes("ZqDBRXs") ? "(a message)" : r.note, said: r.said }, stored: (globalThis.__dbrRows("snapshots").find((x) => x.key === "table") || {}).payload ?? null, alerted: globalThis.__dbrRows("alerts").map((x) => x.kind + " " + x.symbol).sort(), asked: globalThis.__dbrSeen() }; }
   catch (e) { out[t.key] = { threw: e && e.name === "DbFailure" ? "DbFailure" : "other", asked: globalThis.__dbrSeen() }; }
 }
 for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
@@ -10916,10 +10916,18 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       }),
       rpc: { fn_table_anchors: [STUCK_AT("USDJPY=X", 155, 150), STUCK_AT("^GSPC", 6000, 5900), STUCK_AT("^N225", 50000, 49000)], fn_table_stats: [{ symbol: "USDJPY=X", mean21: null, sd21: null, hi252: null, lo252: null, mean200: null, sd63: 0.2, n63: 63, from63: "2026-09-08", to63: "2026-12-10", sd63x: 0.2, n63x: 63, from63x: "2026-09-07", to63x: "2026-12-09" }] },
     };
+    // the same rows, Tokyo's newer quote moving +3.2% (50000 to 51600) against 63 changes of σ 1.6 (DB-R1's third fix
+    // round: the README says such a row keeps its 1D, its 1D in σ and its alerts where that read fails, and loses only
+    // its last session, and that the count is of every such row)
+    const STUCK_MOVE = {
+      tables: { ...STUCK.tables, quotes_latest: ((STUCK.tables as Record<string, unknown>).quotes_latest as Array<{ symbol: string; price: number }>).map((q) => (q.symbol === "^N225" ? { ...q, price: 51600 } : q)) },
+      rpc: { ...STUCK.rpc, fn_table_stats: [...STUCK.rpc.fn_table_stats, { symbol: "^N225", mean21: null, sd21: null, hi252: null, lo252: null, mean200: null, sd63: 1.6, n63: 63, from63: "2026-09-08", to63: "2026-12-10", sd63x: 1.6, n63x: 63, from63x: "2026-09-07", to63x: "2026-12-09" }] },
+    };
     const STUCK_CASES = [
       { key: "table, stuck rows, their earlier closes read", qs: "action=table", ...STUCK },
       { key: "table, stuck rows, the read of their earlier closes fails", qs: "action=table", ...STUCK, fail: { "GET prices_daily": "57014" } },
       { key: "table, stuck rows, the read of their earlier closes gets no answer", qs: "action=table", ...STUCK, fail: { "GET prices_daily": "throw" } },
+      { key: "table, stuck rows, a newer quote's move, the read of their earlier closes fails", qs: "action=table", ...STUCK_MOVE, fail: { "GET prices_daily": "57014" } },
     ];
     const AGAIN: Case = { key: "the same new sign-in, its account readable again, in the same minute", qs: "action=notes", user: NEWCOMER, tables: tbl(), sameMinute: true };
     const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c), ...STOCK_APART.map(({ want: _w, ...c }) => c), ...STUCK_CASES];
@@ -10931,6 +10939,8 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       { key: "tick: the futures' rolls fail", ...BUILT, fail: { "GET fut_rolls": "57014" } },
       { key: "tick: stuck rows, their earlier closes read", ...STUCK },
       { key: "tick: stuck rows, the read of their earlier closes fails", ...STUCK, fail: { "GET prices_daily": "57014" } },
+      { key: "tick: stuck rows, a newer quote's move, their earlier closes read", ...STUCK_MOVE },
+      { key: "tick: stuck rows, a newer quote's move, the read of their earlier closes fails", ...STUCK_MOVE, fail: { "GET prices_daily": "57014" } },
       { key: "the holiday rows, read", holidays: true, tables: tbl({ sessions_cal: [{ market: "TSE", d: "2027-12-31" }] }) },
       { key: "the holiday rows, the read fails", holidays: true, tables: tbl({ sessions_cal: [{ market: "TSE", d: "2027-12-31" }] }), fail: { "GET sessions_cal": "57014" } },
     ];
@@ -10982,12 +10992,12 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
     const near = (v: number | null | undefined, x: number) => v != null && Math.abs(v - x) < 0.005;
     const readOk = (rs: StuckRow[]) => near(at(rs, "USDJPY=X")?.pct.d1, 0.649) && at(rs, "USDJPY=X")?.closes.d1 === 154 && at(rs, "USDJPY=X")?.closeDates.d1 === "2026-12-09" && near(at(rs, "USDJPY=X")?.z1d, 3.247) && at(rs, "USDJPY=X")?.ls != null
       && near(at(rs, "^GSPC")?.pct.d1, 3.448) && near(at(rs, "^N225")?.pct.d1, 1) && at(rs, "^N225")?.ls != null;
-    const unknown = (rs: StuckRow[]) => ["USDJPY=X", "^GSPC"].every((s) => { const r = at(rs, s); return !!r && r.pct.d1 === null && r.chg.d1 === null && r.closes.d1 === null && r.closeDates.d1 === null && r.z1d === null && r.ls === null && r.pct.w1 != null; })
-      && near(at(rs, "^N225")?.pct.d1, 1) && at(rs, "^N225")?.ls === null;
+    const twoUnknown = (rs: StuckRow[]) => ["USDJPY=X", "^GSPC"].every((s) => { const r = at(rs, s); return !!r && r.pct.d1 === null && r.chg.d1 === null && r.closes.d1 === null && r.closeDates.d1 === null && r.z1d === null && r.ls === null && r.pct.w1 != null; });
+    const unknown = (rs: StuckRow[]) => twoUnknown(rs) && near(at(rs, "^N225")?.pct.d1, 1) && at(rs, "^N225")?.ls === null;
     const sr = (k: string) => o[k] as (DbrAns & { body?: { rows?: StuckRow[]; unread?: number } }) | undefined;
     const sRead = sr("table, stuck rows, their earlier closes read"), sFail = sr("table, stuck rows, the read of their earlier closes fails"), sNone = sr("table, stuck rows, the read of their earlier closes gets no answer");
     const shown = (r: StuckRow | undefined) => (r ? `${r.symbol} ${r.pct.d1 == null ? "none" : r.pct.d1.toFixed(2) + "%"}` : "no row");
-    ck(`a row whose previous close is its last booked close ("stuck"), the close before it read: the market table gives the true 1D (${["USDJPY=X", "^GSPC", "^N225"].map((x) => shown(at(rowsOf(sRead?.body), x))).join(", ")}), its σ and the last session; where that read fails (a statement timeout, or no answer) the table is still built, and those rows' 1D, its σ and the last session are unknown, none, never 0.00% (${["USDJPY=X", "^GSPC"].map((x) => shown(at(rowsOf(sFail?.body), x))).join(", ")}; ${shown(at(rowsOf(sNone?.body), "USDJPY=X"))}), Tokyo's 1D from its newer quote stands; the answer counts them (${sFail?.body?.unread ?? "no count"})`,
+    ck(`a row whose previous close is its last booked close ("stuck"), the close before it read: the market table gives the true 1D (${["USDJPY=X", "^GSPC", "^N225"].map((x) => shown(at(rowsOf(sRead?.body), x))).join(", ")}), its σ and the last session; where that read fails (a statement timeout, or no answer) the table is still built, the 1D of the two rows whose quote is not newer, its σ and their last session unknown, none, never 0.00% (${["USDJPY=X", "^GSPC"].map((x) => shown(at(rowsOf(sFail?.body), x))).join(", ")}; ${shown(at(rowsOf(sNone?.body), "USDJPY=X"))}), Tokyo's 1D from its newer quote stands and its last session is unknown; the answer counts all three rows (${sFail?.body?.unread ?? "no count"})`,
       sRead?.status === 200 && readOk(rowsOf(sRead.body)) && sRead.body?.unread === undefined && [sFail, sNone].every((a) => a?.status === 200 && unknown(rowsOf(a.body)) && a.body?.unread === 3),
       [sRead, sFail, sNone].map((a) => [a?.status, rowsOf(a?.body).map((r) => [r.symbol, r.pct.d1, r.closes.d1, r.z1d, r.ls == null ? null : "ls"]), a?.body?.unread]));
     // rule S: main's page (web/src/lib/fmt.ts and movers.ts as on main) shows an unknown 1D and its σ with its dash, and no
@@ -11001,10 +11011,25 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
     const tFail = o["tick: stuck rows, the read of their earlier closes fails"] as typeof tRead;
     const alertWrites = (a: DbrAns | undefined) => (a?.asked ?? []).filter((x) => /^POST alerts\b/.test(x)).length, snapWrites = (a: DbrAns | undefined) => (a?.asked ?? []).filter((x) => x.startsWith("POST snapshots")).length;
     const COUNT = ", earlier close not read for 3 of the table's rows";
-    ck(`the tick, that read failing, stores the table (${snapWrites(tFail)} write) with those rows unknown, raises no alert from them (${alertWrites(tFail)} written; read, the same minute raises the index's and the pair's: ${alertWrites(tRead)}), and its note and the words for a public log count them ("${(tFail?.body?.said ?? "").replace(/^.*?(, earlier[^,]*).*$/, "$1")}")`,
+    ck(`the tick, that read failing, stores the table (${snapWrites(tFail)} write) with the two rows whose quote is not newer unknown, raises no alert from them (${alertWrites(tFail)} written; read, the same minute raises the index's and the pair's: ${alertWrites(tRead)}), and its note and the words for a public log count every such row, Tokyo's included ("${(tFail?.body?.said ?? "").replace(/^.*?(, earlier[^,]*).*$/, "$1")}")`,
       !tFail?.threw && snapWrites(tFail) === 1 && unknown(rowsOf(tFail?.stored)) && alertWrites(tFail) === 0 && !tRead?.threw && snapWrites(tRead) === 1 && readOk(rowsOf(tRead?.stored)) && alertWrites(tRead) >= 1
         && !!tFail?.body?.note?.includes(COUNT) && !!tFail?.body?.said?.includes(COUNT) && !tRead?.body?.note?.includes("earlier close") && !tRead?.body?.said?.includes("earlier close"),
       { fail: [tFail?.threw, snapWrites(tFail), alertWrites(tFail), tFail?.body], read: [tRead?.threw, snapWrites(tRead), alertWrites(tRead), tRead?.body] });
+    // a stuck row whose quote is newer (DB-R1's third fix round, the README's words): where that read fails it keeps its
+    // 1D from the quote, its 1D in σ and its alert, as when the read answers, and loses only its last session; the rows
+    // whose quote is not newer stay unknown and raise none; every such row is counted, Tokyo's included
+    type MoveAns = DbrAns & { body?: { rows?: StuckRow[]; unread?: number; note?: string; said?: string }; stored?: { rows?: StuckRow[] } | null; alerted?: string[] };
+    const mRead = o["tick: stuck rows, a newer quote's move, their earlier closes read"] as MoveAns | undefined, mFail = o["tick: stuck rows, a newer quote's move, the read of their earlier closes fails"] as MoveAns | undefined;
+    const mTable = o["table, stuck rows, a newer quote's move, the read of their earlier closes fails"] as MoveAns | undefined;
+    const tokyo = (rs: StuckRow[]) => { const r = at(rs, "^N225"); return !!r && near(r.pct.d1, 3.2) && r.closes.d1 === 50000 && r.closeDates.d1 === "2026-12-10" && near(r.z1d, 2); };
+    const tokyoSaid = (rs: StuckRow[]) => { const r = at(rs, "^N225"); return r ? `${r.pct.d1 == null ? "none" : r.pct.d1.toFixed(2) + "%"} ${r.z1d == null ? "none" : r.z1d.toFixed(2) + "σ"} last session ${r.ls == null ? "none" : "drawn"}` : "no row"; };
+    ck(`a stuck row whose quote is newer keeps its 1D, its 1D in σ and its index alert where that read fails, and loses only its last session (read: ${tokyoSaid(rowsOf(mRead?.stored))}, alerts ${(mRead?.alerted ?? []).join(", ") || "none"}; fails: ${tokyoSaid(rowsOf(mFail?.stored))}, alerts ${(mFail?.alerted ?? []).join(", ") || "none"}; the route ${mTable?.status} ${tokyoSaid(rowsOf(mTable?.body))}), the other two rows unknown, and the count is of all three (${mTable?.body?.unread ?? "no count"})`,
+      !mRead?.threw && !mFail?.threw && tokyo(rowsOf(mRead?.stored)) && at(rowsOf(mRead?.stored), "^N225")?.ls != null && readOk(rowsOf(mRead?.stored).map((r) => (r.symbol === "^N225" ? { ...r, pct: { ...r.pct, d1: 1 } } : r)))
+        && tokyo(rowsOf(mFail?.stored)) && at(rowsOf(mFail?.stored), "^N225")?.ls === null && twoUnknown(rowsOf(mFail?.stored))
+        && JSON.stringify(mRead?.alerted) === JSON.stringify(["index ^GSPC", "index ^N225", "sigma USDJPY=X"]) && JSON.stringify(mFail?.alerted) === JSON.stringify(["index ^N225"])
+        && !!mFail?.body?.note?.includes(COUNT) && !!mFail?.body?.said?.includes(COUNT)
+        && mTable?.status === 200 && tokyo(rowsOf(mTable.body)) && at(rowsOf(mTable.body), "^N225")?.ls === null && twoUnknown(rowsOf(mTable.body)) && mTable.body?.unread === 3,
+      { read: [mRead?.threw, rowsOf(mRead?.stored).map((r) => [r.symbol, r.pct.d1, r.z1d, r.ls == null ? null : "ls"]), mRead?.alerted], fail: [mFail?.threw, rowsOf(mFail?.stored).map((r) => [r.symbol, r.pct.d1, r.z1d, r.ls == null ? null : "ls"]), mFail?.alerted, mFail?.body?.said], table: [mTable?.status, rowsOf(mTable?.body).map((r) => [r.symbol, r.pct.d1, r.z1d, r.ls == null ? null : "ls"]), mTable?.body?.unread] });
     // 2. selectCols' rule: it falls back only where a column is missing (Postgres's 42703, which PostgREST passes on for a
     // select of an unknown column, and PostgREST's own PGRST204, "Could not find the '…' column of '…' in the schema cache")
     const sc = (k: string) => o[`selectCols ${k}`];

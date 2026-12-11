@@ -99,9 +99,10 @@ export async function computeTableWith(db: TableDb, now: Date = new Date()): Pro
     // hours this read asks for 650 to 740 (most instruments' quotes are then the newer view); with one instrument's
     // closes unbooked for a week it passed 1,000, the newest dates were the ones left out, and those rows lost their
     // earlier close without a word. Ordered by day, then symbol, so that the pages do not overlap. A read that fails
-    // leaves the table built, and those rows unknown where they need that close (DB-R1's second fix round, 11 Dec 2026:
-    // until then their 1D was measured from the last close itself, 0.00%): no 1D, no 1D in σ, no last session, so no
-    // alert from them and a dash on the page; `unread` counts them for the minute's note.
+    // leaves the table built (DB-R1's second fix round, 11 Dec 2026): every such row has no last session, and one whose
+    // quote is not the newer view (its 1D needs that close) has no 1D and no 1D in σ either, so no alert from it and a
+    // dash on the page (until then that 1D was measured from the last close itself, 0.00%); one whose quote is newer
+    // keeps its 1D from the quote, its 1D in σ and its alerts. `unread` counts every such row for the minute's note.
     let prevRows: Array<{ symbol: string; d: string; close: number }> = [];
     try { prevRows = await selectAll<{ symbol: string; d: string; close: number }>(() => db.from("prices_daily").select("symbol,d,close").in("symbol", stuck.map((a) => a.symbol)).gte("d", from).order("d").order("symbol")); } catch { prevRows = []; prevUnread = true; }
     prevBy = prevCloses(prevRows, new Map(stuck.map((a) => [a.symbol, a.last_d as string])));
