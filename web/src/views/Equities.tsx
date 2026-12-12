@@ -20,14 +20,14 @@ import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
 import { aboveStartTip, SIGMA_1D_MEMBER, sigma1dMemberTip, breadthCaption, breadthTip, DRIVERS, indexName, MEMBERS_SOURCE, membersLine, membersShort, MKT_CAP, MKT_CAP_TIP, mcapShareTip, NO_SHORT_TEXT, NO_SHORT_TITLE, pastMembers, PERIOD, sectorsTip, VS_200D, VS_50D, weightTip } from "../lib/labels";
 import { PersonalUse } from "../components/PersonalUse";
-import { mergeClasses } from "../lib/classes";
+import { mergeClasses, onceHere } from "../lib/classes";
 import { RANGE_52W } from "./Market";
 import { sectorShort } from "../lib/sectors";
 import { RowLimit, useFitsLine } from "../components/LimitChip";
 import { useLimitChip, type Lim } from "../lib/limit";
 import { usePhone } from "../lib/phone";
 import { drawsMemberSigma, memberSigmaCell, memberSigmaTip } from "../lib/membersigma";
-import { CONTRIB, CONTRIB_CAPTION, CONTRIB_TIP, contribCell, drawsContrib, drawsTaiexPart, fiveOf, TAIEX_PART, TAIEX_PART_TIP, type ContribRow } from "../lib/contrib";
+import { CONTRIB, CONTRIB_CAPTION, contribCell, contribTip, drawsContrib, drawsTaiexPart, fiveOf, TAIEX_PART, TAIEX_PART_TIP, type ContribRow } from "../lib/contrib";
 import { Sig } from "../components/Sig";
 
 export { INDICES, type IndexId } from "../lib/indices";
@@ -179,12 +179,13 @@ function SectorFlow({ s, onSector }: { s: IndexStats; onSector: (sector: string)
   );
 }
 
-function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) => void }) {
+function Sectors({ s, onSector, here }: { s: IndexStats; onSector: (sector: string) => void; here: string | null }) {
   const hasW = s.sectors.some((x) => x.weight != null), hasM = s.sectors.some((x) => x.mcapShare != null);
   // each weight column says what it is (F-1, the designer's §2.2): Nikkei's published weights, or each sector's share of
   // the caps in Nasdaq's list (its head keeps "Wt %" while the owner's Q2 is open), and Yahoo's caps; the weights with no
-  // date, as live: the list's date is not theirs (B-1 of the check of IDX-1a-2)
-  const wTip = weightTip(s.idx), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx);
+  // date, as live: the list's date is not theirs (B-1 of the check of IDX-1a-2). `here` (C1-FIX): the lines of each
+  // company of two share classes the answer's sectors count once, named in the words (lib/classes.ts onceHere)
+  const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);
   return (
     <table className="secT">
       <thead><tr><th className="l">Sector</th><th>N</th>{hasW && <th title={wTip}>Wt %</th>}{hasM && <th title={mTip}>{MKT_CAP} %</th>}<th>1D</th><th>1W</th><th>1M</th><th>3M</th><th>12M</th><th title="Share of the sector's names above their 200-day average">&gt;200D</th></tr></thead>
@@ -203,8 +204,9 @@ function Sectors({ s, onSector }: { s: IndexStats; onSector: (sector: string) =>
  *  NAME or SECTOR. On NASDAQ 100's page (`cbOn`; IDX-3c, the designer's W-10 Ruling 1) a last column, Contrib.: each
  *  member's 1D times its share of the caps in Nasdaq's list, in pp, an estimate (lib/contrib.ts), its mark and unit in the
  *  list's caption; drawn, caption suffix and all, only where the list has room for it with its head (tokens.css,
- *  `.mvwrap.cb`), its room from LAST, 1D, 1W and 1D σ, never from NAME or SECTOR. On any other page neither the head,
- *  its tooltip, the caption's suffix nor a cell is in the page. */
+ *  `.mvwrap.cb`), its room from LAST, 1D, 1W and 1D σ, never from NAME or SECTOR; its head's tooltip says each company
+ *  counts once only where every member of the list is priced (lib/contrib.ts contribTip, C1F-1). On any other page
+ *  neither the head, its tooltip, the caption's suffix nor a cell is in the page. */
 function Movers({ rows, title, s, limOn, sigOn, cbOn, bySymbol }: { rows: Array<StatRow & { classes?: string[] }>; title: string; s: IndexStats; limOn: boolean; sigOn: boolean; cbOn: boolean; bySymbol: ReadonlyMap<string, ContribRow> }) {
   const live = s.live ? `today's quotes of ${fmtStamp(s.live.asOf)}` : null;
   return (
@@ -217,7 +219,7 @@ function Movers({ rows, title, s, limOn, sigOn, cbOn, bySymbol }: { rows: Array<
           <th className="c-ch" title={live ? `INTRADAY: today's move so far, from ${live}` : `Change from the previous close to the close of ${fmtDate(s.asOf)}`}>1D</th>
           <th className="c-ch" title={`Change over one week, to the close of ${fmtDate(s.asOf)}`}>1W</th>
           {sigOn && <th className="c-sg" title={sigma1dMemberTip(s.idx)}><Sig>{SIGMA_1D_MEMBER}</Sig></th>}
-          {cbOn && <th className="c-cb" title={CONTRIB_TIP}>{CONTRIB}</th>}
+          {cbOn && <th className="c-cb" title={contribTip(s.rows, s.members)}>{CONTRIB}</th>}
         </tr></thead>
         {/* the limit chip at the end of NAME (slice L-4; the designer's §3.1), laid over the cell so that no row or column
             changes, and only where the whole name stands beside it (components/LimitChip.tsx RowLimit, "line") */}
@@ -439,16 +441,19 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const noStats = <Empty title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</Empty>;
   const hasMcap = !!s?.rows.some((r) => r.mcap != null);
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
+  // SECTOR PERFORMANCE's words name a company of two share classes counted once only where the answer's sectors are the
+  // one rule's (C1-FIX R10: a server of before added each line, and its words stay as they were)
+  const here = useMemo(() => (s ? onceHere(s.idx, s.rows, s.sectors) : null), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 15), bottom: xs.slice(-15).reverse() }; }, [merged]);
   const drawerRows = s && drawer ? merged.filter((r) => (r.sector ?? "Other") === drawer) : [];
   const limOn = useRowLimits();
   const sigOn = useMemberSigma(s?.rows ?? []);
   // NASDAQ 100's contribution (IDX-3c, the designer's W-10): keyed on the page (`ix.id`), never on its list (NASDAQ COMP
   // reads the same list as a STAND-IN), on a computer only, where the rows carry the shares (rule S; lib/contrib.ts). The
-  // column's cells read each line by symbol (a row MOVERS merges adds its lines); MOVERS' head adds the five largest
-  // against the Nasdaq 100's own 1D (`main`, the market table's row panel 01 draws) only where every condition of W-10's
-  // Ruling 2 holds, and TAIEX's says why it has none (Ruling 3); each the last part of the whole line, the first thing the
-  // head leaves out (`.src-opt`, components/Panel.tsx useSourceFit), never in a short form
+  // column's cells read each line by symbol (a row MOVERS merges is its company once, C1-FIX); MOVERS' head adds the
+  // five largest companies against the Nasdaq 100's own 1D (`main`, the market table's row panel 01 draws) only where
+  // every condition of W-10's Ruling 2 holds, and TAIEX's says why it has none (Ruling 3); each the last part of the
+  // whole line, the first thing the head leaves out (`.src-opt`, components/Panel.tsx useSourceFit), never in a short form
   const phone = usePhone();
   const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);
   const bySymbol = useMemo(() => new Map<string, ContribRow>((s?.rows ?? []).map((r) => [r.symbol, r])), [s]);
@@ -468,7 +473,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={`${support.length} of 4`}>
         {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <Empty title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</Empty>}
       </Panel>
-      <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} /> : noStats}</Panel>
+      <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats, here)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} here={here} /> : noStats}</Panel>
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>

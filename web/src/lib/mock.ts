@@ -32,8 +32,10 @@
 //                                     and the part is not drawn (W-10 Ruling 2: a print is never enough)
 //   om_mock_weight = "none" | "dash"  NASDAQ 100's list with no share on any row (no Contrib. column: rule S), or the
 //                                     second best mover's share 0 (its cell a dash; the head part not drawn)
-//   om_mock_classes = "1" | "dash"    a second line of the best mover's company in NASDAQ 100's list, which MOVERS merges
-//                                     (its cell adds both lines), or that line's share 0 (the merged row's dash)
+//   om_mock_classes = "1" | "big" |   a second share class of the best mover's company in NASDAQ 100's list, carrying the
+//                     "dash"          whole company's cap as on live, which MOVERS merges (its cell the company once, C1-FIX)
+//                                     and SECTOR PERFORMANCE counts once; "big" that line the larger by cap but the less
+//                                     traded; "dash" that line's share 0 (the merged row's dash)
 //   om_limit = "1" with om_mock_now   the limit chip drawn (lib/limit.ts) and its stand-in day: 7203.T at its daily
 //                                     limit and off it, the Tokyo names' daily limits (below, "the limit chip")
 import { mockNameSet, mockStock } from "./mockStock";
@@ -51,6 +53,7 @@ import type { Hit } from "./candidates";
 import type { StockFeed, StockPage } from "./stock";
 import type { Lim, Limits } from "./limit";
 import { isSession, limitState, limitsOf as limitBand, prevSession, tseDay } from "./rules/pricelimit";
+import { sectorsOf } from "./rules/company";
 
 const MASTER: Array<Pick<TableRow, "symbol" | "name" | "cls" | "group" | "market" | "currency" | "decimals" | "order"> & { base: number; vol: number; proxyFor?: string; marketTab?: boolean; chart?: boolean }> = [
   { symbol: "^N225", name: "Nikkei 225", cls: "Equities", group: "equity", market: "TSE", currency: "JPY", decimals: 2, order: 1, base: 57000, vol: 0.013 },
@@ -710,6 +713,15 @@ export function mockAction(action: string, params: Record<string, string | numbe
         const p1 = sgn * (29.9 - k * 0.1); Object.assign(x, { close: 1234567, prev: 1234567 / (1 + p1 / 100), pct1d: p1, pct1w: sgn > 0 ? 123.4 : -55.5 });
         if (sigOn && !unbooked) Object.assign(x, { z1d: sgn * (12.34 - k * 0.01), zN: 63, zFrom: back(toOf(x.d), 63), zTo: toOf(x.d) });
       }
+      // NASDAQ 100's second line of one company (`om_mock_classes`, C1-FIX: the product manager's E1, modelled on live):
+      // a middle row made a second share class of the best mover's company, as Nasdaq's list names it ("Class C Capital
+      // Stock" after the company's name), its symbol with "B" after it, in its sector and industry, half its turnover, so
+      // that MOVERS merges the two and the best mover's line is the row's; each line carries the whole company's cap, in
+      // Yahoo's quote and in Nasdaq's list (the twin's share 0.987 of the other's). "big": the twin the larger by cap
+      // (1 / 0.987) but still the less traded; "dash": the twin's share 0
+      const cls = idx === "NDX" ? (() => { try { return localStorage.getItem("om_mock_classes"); } catch { return null; } })() : null;
+      const pair = (cls === "1" || cls === "dash" || cls === "big") && ord.length > 2 ? { best: ord[0], twin: ord[Math.floor(ord.length / 2)], f: cls === "big" ? 1 / 0.987 : 0.987 } : null;
+      if (pair) Object.assign(pair.twin, { name: `${pair.best.name} Class C Capital Stock`, symbol: `${pair.best.symbol}B`, sector: pair.best.sector, industry: pair.best.industry, turnover: pair.best.turnover * 0.5, mcap: cls === "big" ? pair.best.mcap * pair.f : pair.best.mcap });
       const sorted = [...rows].sort((a, b) => b.pct1d - a.pct1d);
       const by = new Map<string, typeof rows>(); for (const x of rows) by.set(x.sector, [...(by.get(x.sector) ?? []), x]);
       const avg = (xs: typeof rows, k: "pct1d" | "pct1w" | "pct1m" | "pct3m" | "pct12m") => xs.reduce((a, x) => a + x[k], 0) / xs.length;
@@ -717,16 +729,18 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const totT = sum(rows, "turnover"), totM = sum(rows, "mcap");
       // the Nasdaq 100's weight is each member's share of the caps in Nasdaq's list (constituents.ts), as the server keeps
       // it: here a share of the mock's caps, so that NASDAQ COMP draws its weight column (the designer's D-R14)
-      if (idx === "NDX") for (const x of rows) x.weight = (x.mcap / totM) * 100;
-      // NASDAQ 100's Contrib. (IDX-3c, lib/contrib.ts; e2e/sigma-moves.cjs, layout-guard.cjs, nothing-cut.cjs): a middle
-      // row made a second line of the best mover's company (`om_mock_classes`: its name, its symbol with "B" after it,
-      // half its turnover, so that MOVERS merges the two and the best mover stays the primary; "dash": that line's share
-      // 0), the thirty movers' contributions ±10.00 down to ±9.86 with `om_mock_wide` (the widest figures the column sees),
-      // and no share on any row (`om_mock_weight` = "none": rule S) or the second best mover's share 0 ("dash")
+      // (with a twin, each line's cap in Nasdaq's list: the twin's the best mover's × 0.987, or ÷ 0.987 with "big")
+      const nasdaqCap = (x: (typeof rows)[number]): number => (pair && x === pair.twin ? pair.best.mcap * pair.f : x.mcap);
+      const totN = rows.reduce((a, x) => a + nasdaqCap(x), 0);
+      if (idx === "NDX") for (const x of rows) x.weight = (nasdaqCap(x) / totN) * 100;
+      // NASDAQ 100's Contrib. (IDX-3c, lib/contrib.ts; e2e/sigma-moves.cjs, layout-guard.cjs, nothing-cut.cjs): the twin
+      // above (`om_mock_classes`), the thirty movers' contributions ±10.00 down to ±9.86 with `om_mock_wide` (the widest
+      // figures the column sees), and no share on any row (`om_mock_weight` = "none": rule S) or the second best mover's
+      // share 0 ("dash")
       if (idx === "NDX") {
         const pref = (k: string): string | null => { try { return localStorage.getItem(k); } catch { return null; } };
-        const cls = pref("om_mock_classes"), wt = pref("om_mock_weight");
-        if ((cls === "1" || cls === "dash") && ord.length > 2) { const best = ord[0], twin = ord[Math.floor(ord.length / 2)]; Object.assign(twin, { name: best.name, symbol: `${best.symbol}B`, turnover: best.turnover * 0.5 }); if (cls === "dash") twin.weight = 0; }
+        const wt = pref("om_mock_weight");
+        if (pair && cls === "dash") pair.twin.weight = 0;
         if (flag("om_mock_wide", "1")) for (let k = 0; k < Math.min(15, Math.floor(ord.length / 2)); k++) for (const x of [ord[k], ord[ord.length - 1 - k]]) x.weight = (100 * (10 - k * 0.01)) / Math.abs(x.pct1d);
         if (wt === "none") for (const x of rows) x.weight = null;
         else if (wt === "dash" && ord.length > 1) ord[1].weight = 0;
@@ -740,7 +754,8 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const flowAt = ((): { quoteAt?: string; mfAt?: string; mfD?: string } => { try { const v: unknown = JSON.parse(localStorage.getItem("om_mock_flow") ?? "null"); return v && typeof v === "object" ? v : {}; } catch { return {}; } })();
       return { idx, asOf: new Date(Date.now() - (liveNow ? 86400e3 : 0)).toISOString().slice(0, 10), live: liveNow ? { asOf: new Date(Date.now() - 7 * 60e3).toISOString(), n } : null, quoteAt: flowAt.quoteAt ?? pulled, mfAt: flowAt.mfAt ?? flowAt.quoteAt ?? pulled, mfD: flowAt.mfD ?? new Date().toISOString().slice(0, 10), rows, breadth: { n, adv: rows.filter((x) => x.pct1d > 0).length, dec: rows.filter((x) => x.pct1d < 0).length, above50: rows.filter((x) => x.close > x.dma50).length, above200: rows.filter((x) => x.close > x.dma200).length, newHi: 7, newLo: 12, over2: rows.filter((x) => x.pct1d >= 2).length, under2: rows.filter((x) => x.pct1d <= -2).length },
         ...(noMembers ? {} : { members: { n: twse ? n + 1 : n, asOf: new Date(Date.now() - 6 * 86400e3).toISOString().slice(0, 10) } }),
-        sectors: [...by.entries()].map(([sector, xs]) => ({ sector, n: xs.length, weight: idx === "NK225" || idx === "NDX" ? xs.reduce((a, x) => a + (x.weight ?? 0), 0) : null, pct1d: avg(xs, "pct1d"), pct1w: avg(xs, "pct1w"), pct1m: avg(xs, "pct1m"), pct3m: avg(xs, "pct3m"), pct12m: avg(xs, "pct12m"), above200: xs.filter((x) => x.close > x.dma200).length, mcapShare: (sum(xs, "mcap") / totM) * 100, turnover: sum(xs, "turnover"), turnoverShare: (sum(xs, "turnover") / totT) * 100, flow: sum(xs, "turnover") / sum(xs, "adv_turnover"), mfNet: sum(xs, "mf_net"), mfUp: sum(xs, "mf_up"), mfDown: sum(xs, "mf_down") })).sort((a, b) => b.pct1d - a.pct1d),
+        // with a twin, the server's sectors (_shared/rules/company.ts sectorsOf, its copy): the company once (C1-FIX R7)
+        sectors: pair ? sectorsOf(idx, rows) : [...by.entries()].map(([sector, xs]) => ({ sector, n: xs.length, weight: idx === "NK225" || idx === "NDX" ? xs.reduce((a, x) => a + (x.weight ?? 0), 0) : null, pct1d: avg(xs, "pct1d"), pct1w: avg(xs, "pct1w"), pct1m: avg(xs, "pct1m"), pct3m: avg(xs, "pct3m"), pct12m: avg(xs, "pct12m"), above200: xs.filter((x) => x.close > x.dma200).length, mcapShare: (sum(xs, "mcap") / totM) * 100, turnover: sum(xs, "turnover"), turnoverShare: (sum(xs, "turnover") / totT) * 100, flow: sum(xs, "turnover") / sum(xs, "adv_turnover"), mfNet: sum(xs, "mf_net"), mfUp: sum(xs, "mf_up"), mfDown: sum(xs, "mf_down") })).sort((a, b) => b.pct1d - a.pct1d),
         // short data as the server sends it (api/index.ts indexStats): FINRA's for the two US lists only; the Tokyo lists'
         // come from jp_shorts, and the other lists have none (SHORT INTEREST says why, IDX-4b)
         movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts: idx !== "SP500" && idx !== "NDX" ? null : { d: new Date().toISOString().slice(0, 10), avgRatio: 0.47, history: Array.from({ length: 240 }, (_, i) => ({ d: new Date(Date.now() - (240 - i) * 86400e3).toISOString().slice(0, 10), v: 0.42 + r() * 0.1 })), top: [...rows].sort((a, b) => (b.shortRatio ?? 0) - (a.shortRatio ?? 0)).slice(0, 15).map((x) => ({ symbol: x.symbol, name: x.name, ratio: x.shortRatio ?? 0 })) } };

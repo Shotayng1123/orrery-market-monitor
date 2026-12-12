@@ -3136,6 +3136,26 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const printed = legs.filter((j) => j.after?.if === "always()" && j.after?.run === "node e2e/widths.cjs" && j.after?.["working-directory"] === "web" && j.after?.["continue-on-error"] === "true");
     ck(`deploy-web.yml: each of the ${legs.length} browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
       legs.length === 6 && printed.length === 6 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-3", "test-installed", "test-2-installed", "test-3-installed"]), legs);
+    // 4b. (12 Dec 2026) each browser job drops the runner's apt sources that name packages.microsoft.com in the step right
+    // before Playwright installs Chromium's system packages: apt-get update stops that install when any one source fails,
+    // and on 12 Dec 2026 that host answered 403 to one job of run 48913548155 and to its re-run. The step's command, run
+    // on stand-in source files, removes Microsoft's (a .list and a deb822 .sources), keeps Ubuntu's, and passes where none
+    // names it or a file is missing
+    {
+      const DROP = "sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)";
+      const dropped = legs.map((l) => { const j = jobs.find((x) => x.name === l.name)!, i = j.steps.findIndex((s) => s.run === "npx playwright install --with-deps chromium"); return { name: l.name, ok: i > 0 && j.steps[i - 1].run === DROP && Object.keys(j.steps[i - 1]).length === 1 && j.steps.filter((s) => s.run === DROP).length === 1 }; });
+      const aptTmp = mkdtempSync(joinPath(tmpdir(), "orrery-apt-")), dir = joinPath(aptTmp, "sources.list.d");
+      mkdirSync(dir);
+      writeFileSync(joinPath(dir, "microsoft-prod.list"), "deb [arch=amd64] https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n");
+      writeFileSync(joinPath(dir, "microsoft-prod.sources"), "Types: deb\nURIs: https://packages.microsoft.com/ubuntu/26.04/prod\nSuites: resolute\n");
+      writeFileSync(joinPath(dir, "ubuntu.sources"), "Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: resolute\n");
+      const cmdOn = (root: string) => DROP.replace(/^sudo /, "").replace("/etc/apt/sources.list /etc/apt/sources.list.d", `${joinPath(root, "sources.list")} ${joinPath(root, "sources.list.d")}`);
+      const sh = (cmd: string) => spawnSync("bash", ["-e", "-c", cmd], { encoding: "utf8", timeout: 10e3 });
+      const r1 = sh(cmdOn(aptTmp)), left = readdirSync(dir).sort(), r2 = sh(cmdOn(aptTmp)), r3 = sh(cmdOn(joinPath(aptTmp, "none")));
+      rmSync(aptTmp, { recursive: true, force: true });
+      ck(`deploy-web.yml: each of the ${legs.length} browser jobs drops the apt sources naming packages.microsoft.com in the step right before Playwright's --with-deps install (${dropped.filter((d) => d.ok).length} of ${legs.length}); the command on stand-in files leaves ${JSON.stringify(left)} (exit ${r1.status}), and passes with none left to drop (exit ${r2.status}) and with no such folder (exit ${r3.status})`,
+        legs.length === 6 && dropped.every((d) => d.ok) && JSON.stringify(left) === JSON.stringify(["ubuntu.sources"]) && r1.status === 0 && r2.status === 0 && r3.status === 0, { dropped, left, err: [r1.stderr, r2.stderr, r3.stderr] });
+    }
     // 5. a part of any number prints its block: a run of part 3 that held header (were it ever moved there) prints it as
     // part 3, and a run of part 3 that holds none of the three says so in one line (test-3 and test-3-installed)
     const tmp3 = mkdtempSync(joinPath(tmpdir(), "orrery-widths3-"));
@@ -3425,7 +3445,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const src = readText(new URL("../supabase/functions/_shared/rules/pricelimit.ts", import.meta.url), "utf8");
     ck("the rule's file is pure: it imports nothing and reads no clock, network or store (the moment, the lists and the holidays are handed in)", !/^\s*(?:import|export\s[^\n]*\sfrom)\s/m.test(src) && !/new Date\(\s*\)|Date\.now\(|fetch\(|Deno\.|process\./.test(src));
     const cp = pageCopy("rules", ["limitrow.ts"]);
-    ck(`the page's copy of the rules (web/src/lib/rules/, ${cp.copies.length} file) is the server's files (supabase/functions/_shared/rules/) under one line that says so, as the paper engine's is: the stand-in rows and the server reach the same state (limitrow.ts, since L-2, is the server's alone)`, cp.files.join() === "pricelimit.ts" && cp.copies.join() === cp.files.join() && cp.differs.length === 0, cp);
+    ck(`the page's copy of the rules (web/src/lib/rules/, ${cp.copies.length} files) is the server's files (supabase/functions/_shared/rules/) under one line that says so, as the paper engine's is: the stand-in rows and the server reach the same state (limitrow.ts, since L-2, is the server's alone; company.ts since C1-FIX, 11 Dec 2026)`, cp.files.join() === "company.ts,pricelimit.ts" && cp.copies.join() === cp.files.join() && cp.differs.length === 0, cp);
 
     // pf_jpx's compare mode (P-L1, and the weekly re-read once L-1 merges): JPX's robots.txt and the daily price limits
     // page, nothing else, run offline with its fetch replaced. The page carries the table as JPX printed it on 21 Nov,
@@ -6886,7 +6906,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const LIVE = { chart: "Window start and the three-year chart: today's 200 members on each past day; a company that has left the index is not in them.", phone: "Start of each window: today's 200 members on each past day; a company that has left the index is not in it.", cap: "Breadth over three years, daily · today's 200 members", tip: "Each day counted over the index's members as of today: a company that has left the index is not in the line, and one that joined later counts from before it joined", a50: "Share of today's 200 members above their 50-day average at the start of the window (1D = latest session)", a200: "Share of today's 200 members above their 200-day average at the start of the window", mcap: "Each sector's share of the members' market caps from Yahoo Finance's quotes of 24 Nov 10:12 SGT" };
     const TWW = { chart: "Window start and the three-year chart: today's 40 companies on each past day; a company that has left the list is not in them.", phone: "Start of each window: today's 40 companies on each past day; a company that has left the list is not in it.", cap: "Breadth over three years, daily · today's 40 companies", tip: "Each day counted over TWSE's listed companies as of today: a company that has left the list is not in the line", a50: "Share of today's 40 companies above their 50-day average at the start of the window (1D = latest session)", a200: "Share of today's 40 companies above their 200-day average at the start of the window", mcap: "Each sector's share of the companies' market caps from Yahoo Finance's quotes of 24 Nov 10:12 SGT" };
     const viewCode = ["../web/src/views/Equities.tsx", "../web/src/views/EquitiesPhone.tsx"].map((rel) => readText(new URL(rel, import.meta.url), "utf8") as string).join("\n").replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
-    const drawnBy = [/\{pastMembers\(b\.n, true, s\.idx\)\}/, /\{pastMembers\(b\.n, false, s\.idx\)\}/, /title=\{breadthTip\(s\.idx\)\}>\{breadthCaption\(s\.breadth\?\.n \?\? s\.rows\.length, s\.idx\)\}/, /title=\{aboveStartTip\(b\.n, 50, s\.idx\)\}/, /title=\{aboveStartTip\(b\.n, 200, s\.idx\)\}/, /mcapShareTip\(s\.quoteAt \? fmtStamp\(s\.quoteAt\) : null, s\.idx\)/].map((re) => re.test(viewCode));
+    const drawnBy = [/\{pastMembers\(b\.n, true, s\.idx\)\}/, /\{pastMembers\(b\.n, false, s\.idx\)\}/, /title=\{breadthTip\(s\.idx\)\}>\{breadthCaption\(s\.breadth\?\.n \?\? s\.rows\.length, s\.idx\)\}/, /title=\{aboveStartTip\(b\.n, 50, s\.idx\)\}/, /title=\{aboveStartTip\(b\.n, 200, s\.idx\)\}/, /mcapShareTip\(s\.quoteAt \? fmtStamp\(s\.quoteAt\) : null, s\.idx(, here)?\)/].map((re) => re.test(viewCode));   // `here` since C1-FIX
     const leftover = viewCode.match(/today's \$\{[^}]*\} members|today's \{[^}]*\} members|left the index|over the index's members/g) ?? [];
     ck(`I4b-W1: beside TAIEX the breadth and cap words name TWSE's list's rows "companies" and what they leave "the list" (${bw ? `"${bw.TWSE.cap}", "${bw.TWSE.chart}", "${bw.TWSE.tip}", "${bw.TWSE.mcap.slice(0, 50)}…"` : "no such functions"}), never "members" or "the index"; every other list's as live; both pages draw them by these functions with the list's id (${drawnBy.filter(Boolean).length} of 6) and no such words of their own (${leftover.join("; ") || "none"})`,
       !!bw && JSON.stringify(bw.TWSE) === JSON.stringify(TWW) && Object.values(bw.TWSE).every((t) => !/\bmembers?\b|the index/.test(t)) && ["KOSPI200", "NDX", "SSE180", "NK225"].every((k) => JSON.stringify(bw[k]) === JSON.stringify(LIVE)) && drawnBy.every(Boolean) && leftover.length === 0, { bw, drawnBy, leftover });
@@ -7500,22 +7520,35 @@ globalThis.fetch = async (input, init) => {
     // share GOOG and GOOGL take of it together. (2) Gate T2: each list's rows with no sector, which FLOW BY SECTOR groups
     // as "Other" (api/index.ts, r.sector ?? "Other"), and their share of the list's turnover, the figure FLOW sums. The
     // list's id as the σ lines name it; no sector, no other member's symbol and no value but those numbers is printed
-    const ix = (idx: string, symbol: string, mcap: unknown, weight: unknown, sector: unknown, turnover: unknown) => ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), mcap, weight, sector, turnover });
+    // since C1-FIX each row carries its stored name (constituent_stats.name, which the part reads and never prints): an
+    // e-mail address, a person's name and a sentinel in every one, Alphabet's two lines named as Nasdaq's list leaves them
+    // (one company by R1) in IX_SAME and named apart (two companies) in IX_DIFF
+    const NM = (k: string) => `Zq${k}Xs Jane Roe <jane.roe.${k.toLowerCase()}@example.org>`, ALPHA = `${NM("ALPHA")} Inc.`;
+    const ix = (idx: string, symbol: string, mcap: unknown, weight: unknown, sector: unknown, turnover: unknown, name: unknown = NM(symbol.replace(/\W/g, ""))) => ({ idx, symbol, d: "2026-11-27", q_time: null, q_price: null, q_prev: null, quote_at: ago(30), mcap, weight, sector, turnover, name });
     const IX_SAME = [
-      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 3.8124e12, 6.12, "Communication Services", 4e9),
-      ix("NDX", "GOOGL", 3.8124e12, 6.12, "Communication Services", 5e9), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", 6e9),
+      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 3.8124e12, 6.12, "Communication Services", 4e9, `${ALPHA} Class C Capital Stock`),
+      ix("NDX", "GOOGL", 3.8124e12, 6.12, "Communication Services", 5e9, ALPHA), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", 6e9),
       ix("NDX", "NVDA", 4.5e12, 7.22, null, 8e9), ix("NDX", "ZQSYMNDX1", 2.0e12, 4.0, "ZqSECTORXs Jane Planted", 1e9), ix("NDX", "ZQSYMNDX2", "ZqCAPXs", "ZqWXs", null, "ZqTURNXs"),
       ix("TWSE", "2330.TW", 9.0e12, null, "Information Technology", 3.0e10), ix("TWSE", "2317.TW", 2.0e12, null, null, 1.0e10), ix("TWSE", "2308.TW", null, null, null, null),
       ix("TWSE", "ZQSYMTW1", 1.0e12, null, "ZqSECTOR2Xs", 1.0e10), ix("lowercase-list", "ZQSYMLC1", null, null, null, null),
     ];
     // GOOG's and GOOGL's caps and shares apart, MSFT's none, NVDA not in the list; and GOOGL not in the list
     const IX_DIFF = [
-      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9),
+      ix("NDX", "AAPL", 3.9002e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9, `${ALPHA} Class C Capital Stock`), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9, `${NM("OTHER")} Holdings`),
       ix("NDX", "MSFT", null, null, "Information Technology", 6e9), ix("NDX", "ZQSYMNDX1", 2.0e12, 4.0, "ZqSECTORXs Jane Planted", 1e9), ix("NDX", "ZQSYMNDX2", "ZqCAPXs", "ZqWXs", null, "ZqTURNXs"),
     ];
-    const IX_ONE = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", null), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", null)];
+    const IX_ONE = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", null, `${ALPHA} Class C Capital Stock`), ix("NDX", "MSFT", 3.6001e12, 5.78, "Information Technology", null)];
+    // C1-FIX: S&P 500 with Wikipedia's marks ("(Class A)") on two pairs and a company of three lines; A and AAPL (one
+    // symbol starts the other, the names differ), a row with no name and one whose name is not text are each a company of
+    // their own, as R1 has it; no NDX, so no GOOG line
+    const IX_SP = [
+      ix("SP500", "FOX", 1e10, null, null, 1e8, `${NM("FOX")} (Class B)`), ix("SP500", "FOXA", 1e10, null, null, 2e8, `${NM("FOX")} (Class A)`), ix("SP500", "NWS", 1e10, null, null, 1e8, `${NM("NWS")} (Class B)`),
+      ix("SP500", "NWSA", 1e10, null, null, 1e8, `${NM("NWS")} (Class A)`), ix("SP500", "BRK", 1e12, null, null, 1e9, NM("BRK")), ix("SP500", "BRK-A", 1e12, null, null, 1e9, `${NM("BRK")} Class A`),
+      ix("SP500", "BRK-B", 1e12, null, null, 1e9, `${NM("BRK")} Class B Stock`), ix("SP500", "A", 1e11, null, null, 1e9), ix("SP500", "AAPL", 4e12, null, null, 1e9),
+      ix("SP500", "GOOG", 3e12, null, null, 1e9, null), ix("SP500", "GOOGL", 3e12, null, null, 1e9, 12345),
+    ];
     const runIx = (rows: object[], only = "equities", over: object = {}) => runLive({ ...world, tables: { ...world.tables, constituent_stats: rows }, ...over } as typeof world, only);
-    const ixSame = runIx(IX_SAME), ixDiff = runIx(IX_DIFF), ixOne = runIx(IX_ONE);
+    const ixSame = runIx(IX_SAME), ixDiff = runIx(IX_DIFF), ixOne = runIx(IX_ONE), ixSp = runIx(IX_SP);
     const CAPS = "  NDX caps (US$ bn, as stored: Yahoo's, mcap): ", SHARES = "  NDX shares of the caps in Nasdaq's list (%, as stored: weight, which Contrib. uses): ", SECT = ` rows with no sector (FLOW's "Other"), `;
     const NEW_SAME = [
       `${CAPS}GOOG 3812.4, GOOGL 3812.4, MSFT 3600.1, AAPL 3900.2, NVDA 4500.0; the list's sum 21625.1 (6 of its 7 rows carry one); GOOG and GOOGL together 35.26% of the sum`,
@@ -7542,32 +7575,67 @@ globalThis.fetch = async (input, init) => {
       "  TWSE σ: 0 of 4 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
       "  (a list) σ: 0 of 1 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –",
     ];
-    const pSame = ixPart(ixSame), isNew = (l: string) => l.startsWith(CAPS) || l.startsWith(SHARES) || / sectors: \d+ of \d+ rows with no sector /.test(l);
+    // C1-FIX (R14): each list's companies of two or more lines by R1 (the shared rule, on the stored names) and the lines
+    // they hold, then NDX's GOOG and GOOGL, after the sectors lines and before the σ lines
+    const CO2 = " companies with two or more lines: ", GG = "  NDX GOOG and GOOGL: ";
+    const C1_SAME = [`  NDX${CO2}1 (2 lines)`, `  TWSE${CO2}0 (0 lines)`, `  (a list)${CO2}0 (0 lines)`, `${GG}one company`];
+    const C1_DIFF = [`  NDX${CO2}0 (0 lines)`, `${GG}two companies`], C1_ONE = [`  NDX${CO2}0 (0 lines)`, `${GG}not both in the list`], C1_SP = [`  SP500${CO2}3 (7 lines)`];
+    const isC1 = (l: string) => l.includes(CO2) || l.startsWith(GG);
+    const pSame = ixPart(ixSame), isNew = (l: string) => l.startsWith(CAPS) || l.startsWith(SHARES) || / sectors: \d+ of \d+ rows with no sector /.test(l) || isC1(l);
     ck(`LC-IDX2 (C1): the part "equities" prints, for five symbols fixed in the code, NDX's caps as stored (Yahoo's, mcap, US$ bn) and its shares of the caps in Nasdaq's list as stored (weight, which Contrib. uses), each list's sum over the rows that carry one and GOOG's and GOOGL's share of it together: GOOG and GOOGL alike ("${(pSame.find((l) => l.startsWith(CAPS)) ?? "no line").slice(CAPS.length, CAPS.length + 60)}…"), apart, a member missing (NVDA) or without a cap (MSFT) a dash, and GOOGL missing a dash for the two together (${[[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].filter(([p, n]) => n.slice(0, 2).every((l) => p.includes(l))).length} of 3 worlds as expected); exit ${[ixSame, ixDiff, ixOne].map((r) => r.status).join(", ")}`,
       [ixSame, ixDiff, ixOne].every((r) => r.status === 0) && [[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].every(([p, n]) => n.slice(0, 2).every((l) => p.includes(l)) && p.filter((l) => l.startsWith(CAPS) || l.startsWith(SHARES)).length === 2)
         && /\bconst IDX2_FIVE = \["GOOG", "GOOGL", "MSFT", "AAPL", "NVDA"\] as const;/.test(readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8")), { same: pSame.filter(isNew), diff: ixPart(ixDiff).filter(isNew), one: ixPart(ixOne).filter(isNew), err: ixSame.err.slice(0, 300) });
     ck(`LC-IDX2 (T2): for each list, its rows with no sector (FLOW BY SECTOR's "Other") and their share of the list's turnover, the list named as its σ line names it ("${(pSame.find((l) => / sectors: /.test(l) && l.startsWith("  TWSE")) ?? "no line").trim()}"; "(a list)" for an id not of the ids' form; a dash where the list has no turnover)`,
       [[pSame, NEW_SAME], [ixPart(ixDiff), NEW_DIFF], [ixPart(ixOne), NEW_ONE]].every(([p, n]) => JSON.stringify(p.filter((l) => / sectors: /.test(l))) === JSON.stringify(n.slice(2))) && !pSame.some((l) => /lowercase-list sectors/.test(l)), { same: pSame.filter((l) => / sectors: /.test(l)), diff: ixPart(ixDiff).filter((l) => / sectors: /.test(l)) });
-    ck(`LC-IDX2: a healthy run prints what it printed before, byte for byte, plus these ${NEW_SAME.length} lines after the lists' lines and before the σ lines (${pSame.length} lines; without the new ones the same as before: ${JSON.stringify(pSame.filter((l) => !isNew(l))) === JSON.stringify(BEFORE_SAME)})`,
-      JSON.stringify(pSame) === JSON.stringify([...BEFORE_SAME.slice(0, 3), ...NEW_SAME, ...BEFORE_SAME.slice(3)]), pSame);
+    ck(`LC-IDX2: a healthy run prints what it printed before, byte for byte, plus these ${NEW_SAME.length} lines (and C1-FIX's ${C1_SAME.length}) after the lists' lines and before the σ lines (${pSame.length} lines; without the new ones the same as before: ${JSON.stringify(pSame.filter((l) => !isNew(l))) === JSON.stringify(BEFORE_SAME)})`,
+      JSON.stringify(pSame) === JSON.stringify([...BEFORE_SAME.slice(0, 3), ...NEW_SAME, ...C1_SAME, ...BEFORE_SAME.slice(3)]), pSame);
+    // C1-FIX (R14, 11 Dec 2026): the gate of slice 11's switch, read off the same first read: by R1 as the page and the
+    // server run it (_shared/rules/company.ts companiesOf, imported), each list's companies of two or more lines and the
+    // lines they hold, and whether NDX's GOOG and GOOGL are one company: alike-named (Nasdaq's "… Class C Capital Stock"),
+    // named apart, GOOGL not in the list; S&P 500 with Wikipedia's "(Class A)" marks, a company of three lines, A beside
+    // AAPL, a row with no name and one whose name is not text
+    const lcSrcC1 = readText(new URL("../jobs/live_check.ts", import.meta.url), "utf8") as string;
+    const c1Of = (r: Run) => ixPart(r).filter(isC1), c1Want: Array<[string, Run, string[]]> = [["alike", ixSame, C1_SAME], ["apart", ixDiff, C1_DIFF], ["GOOGL missing", ixOne, C1_ONE], ["S&P 500", ixSp, C1_SP]];
+    ck(`C1-FIX (R14): the part "equities" prints, from its own first read, each list's companies of two or more lines by R1 (the shared rule, imported) and the lines they hold, and whether NDX's GOOG and GOOGL are one company: ${c1Want.map(([k, r]) => `${k} ${JSON.stringify(c1Of(r).map((l) => l.trim()))}`).join("; ")}; exit ${c1Want.map(([, r]) => r.status).join(", ")}`,
+      c1Want.every(([, r, w]) => r.status === 0 && JSON.stringify(c1Of(r)) === JSON.stringify(w)) && /^import \{ companiesOf \} from "\.\.\/supabase\/functions\/_shared\/rules\/company\.ts";$/m.test(lcSrcC1)
+        && JSON.stringify(ixPart(ixSp).filter((l) => !isC1(l)).slice(-2)) === JSON.stringify([`  SP500 sectors: 11 of 11${SECT}100.00% of the list's turnover`, "  SP500 σ: 0 of 11 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –"]),
+      c1Want.map(([k, r]) => ({ k, got: c1Of(r), err: r.err.slice(0, 200) })));
+    // C1-FIX (R14), the gaps the second checks found (12 Dec 2026): GOOG one company with a line that is not GOOGL (still
+    // "two companies"); rows with no name or a name that is not text, alike, each a company of its own; NDX's verdict read
+    // off NDX's rows alone (S&P 500's GOOG and GOOGL alike-named, NDX's apart); a company of four lines, whose names never
+    // reach a line; and a list's id of small letters and spaces printed as "(a list)"
+    const W_GX = [ix("NDX", "AAPL", 3.9e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9, `${ALPHA} Class C Capital Stock`), ix("NDX", "GOOGX", 1.9e12, 3.05, "Communication Services", 1e9, ALPHA), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9, `${NM("OTHER")} Holdings`)];
+    const W_NULL = [ix("NDX", "FOX", 1e10, 0.1, null, 1e8, 7), ix("NDX", "FOXA", 1e10, 0.1, null, 1e8, 7), ix("NDX", "GOOG", 1.9e12, 3.05, null, 4e9, null), ix("NDX", "GOOGL", 1.9e12, 3.05, null, 5e9, null)];
+    const W_X = [ix("NDX", "GOOG", 1.9e12, 3.05, null, 4e9, `${ALPHA} Class C Capital Stock`), ix("NDX", "GOOGL", 2.0e12, 3.21, null, 5e9, `${NM("OTHER")} Holdings`), ix("SP500", "GOOG", 3e12, null, null, 1e9, `${ALPHA} (Class C)`), ix("SP500", "GOOGL", 3e12, null, null, 1e9, `${ALPHA} (Class A)`)];
+    const W_FOUR = [ix("SP500", "QQQ", 1e11, null, null, 1e9, NM("QUAD")), ix("SP500", "QQQA", 1e11, null, null, 1e9, `${NM("QUAD")} (Class A)`), ix("SP500", "QQQB", 1e11, null, null, 1e9, `${NM("QUAD")} (Class B)`), ix("SP500", "QQQC", 1e11, null, null, 1e9, `${NM("QUAD")} (Class C)`), ix("jane roe list", "ZQSYMJR1", null, null, null, null)];
+    const c1More: Array<[string, Run, string[]]> = [
+      ["GOOG with GOOGX", runIx(W_GX), [`  NDX${CO2}1 (2 lines)`, `${GG}two companies`]], ["no names", runIx(W_NULL), [`  NDX${CO2}0 (0 lines)`, `${GG}two companies`]],
+      ["S&P 500 alike, NDX apart", runIx(W_X), [`  NDX${CO2}0 (0 lines)`, `  SP500${CO2}1 (2 lines)`, `${GG}two companies`]], ["four lines; a list's id in small letters", runIx(W_FOUR), [`  SP500${CO2}1 (4 lines)`, `  (a list)${CO2}0 (0 lines)`]],
+    ];
+    const c1MoreLeaks = c1More.flatMap(([, r]) => `${r.out}\n${r.err}`.split(/\r?\n/)).filter((l) => LEAK.test(l) || /Jane|Roe|example\.org|Class [A-C]|Capital Stock|Holdings|QUAD/.test(l) || (isC1(l) && /jane|roe/.test(l)));
+    ck(`C1-FIX (R14), more worlds: ${c1More.map(([k, r]) => `${k} ${JSON.stringify(c1Of(r).map((l) => l.trim()))}`).join("; ")}; ${c1MoreLeaks.length} lines of stdout or stderr carry a name or a sentinel; exit ${c1More.map(([, r]) => r.status).join(", ")}`,
+      c1More.every(([, r, w]) => r.status === 0 && JSON.stringify(c1Of(r)) === JSON.stringify(w)) && c1MoreLeaks.length === 0,
+      { got: c1More.map(([k, r]) => ({ k, got: c1Of(r), err: r.err.slice(0, 200) })), leaks: c1MoreLeaks.slice(0, 4).map((l) => l.trim().slice(0, 140)) });
     // the request list: the part asks what it asked before, two reads of constituent_stats in pages by its key, the first
     // with mcap, weight, sector and turnover added to its select; no request of its own
     const ASKED_BEFORE = ["GET /rest/v1/constituent_stats?select=idx,symbol,d,q_time,q_price,q_prev,quote_at&order=idx.asc,symbol.asc&offset=0&limit=1000", "GET /rest/v1/constituent_stats?select=idx,n63,sd63,to63,n63x,sd63x,to63x&order=idx.asc,symbol.asc&offset=0&limit=1000"];
-    const ASKED_NOW = [ASKED_BEFORE[0].replace("quote_at&", "quote_at,mcap,weight,sector,turnover&"), ASKED_BEFORE[1]], askedIx = ixSame.asked.map((l) => decodeURIComponent(l));
-    ck(`LC-IDX2: no new request: the part asks the two reads it asked before (${askedIx.length} requests), the first with mcap, weight, sector and turnover added to its select ("${(askedIx[0] ?? "").replace(/^.*select=([^&]*).*$/, "$1")}"), and selects no name column`,
+    // C1-FIX (R14): name added to the same select, the stored name the page is sent (constituent_stats.name), which R1
+    // reads; read and never printed (the print rules below)
+    const ASKED_NOW = [ASKED_BEFORE[0].replace("quote_at&", "quote_at,mcap,weight,sector,turnover,name&"), ASKED_BEFORE[1]], askedIx = ixSame.asked.map((l) => decodeURIComponent(l));
+    ck(`LC-IDX2: no new request: the part asks the two reads it asked before (${askedIx.length} requests), the first with mcap, weight, sector and turnover added to its select (LC-IDX2) and name (C1-FIX: the stored name the page is sent, which R1 reads; never printed) ("${(askedIx[0] ?? "").replace(/^.*select=([^&]*).*$/, "$1")}"), and no other name column`,
       JSON.stringify(askedIx) === JSON.stringify(ASKED_NOW) && JSON.stringify(ixSame.seen) === JSON.stringify(["GET /rest/v1/constituent_stats", "GET /rest/v1/constituent_stats"]), { askedIx, seen: ixSame.seen });
     // the print rules (a public log): no sentinel, no sector, no other member's symbol, no value from the answer but the
     // numbers asked; and a read that fails prints the part's own fixed words and nothing new
-    const ixAll = [ixSame, ixDiff, ixOne].flatMap((r) => `${r.out}\n${r.err}`.split(/\r?\n/)), ixLeaks = ixAll.filter((l) => LEAK.test(l) || /Jane|Planted|Communication Services|Information Technology|ZQSYM|2330\.TW|2317\.TW|2308\.TW/.test(l));
+    const ixAll = [ixSame, ixDiff, ixOne, ixSp].flatMap((r) => `${r.out}\n${r.err}`.split(/\r?\n/)), ixLeaks = ixAll.filter((l) => LEAK.test(l) || /Jane|Roe|Planted|Communication Services|Information Technology|ZQSYM|2330\.TW|2317\.TW|2308\.TW|example\.org|Class [A-C]|Capital Stock|Holdings/.test(l));
     const ixRef = runIx(IX_SAME, "equities", { errors: { ...world.errors, constituent_stats: { code: "42501", message: "permission denied for table constituent_stats ZqREFUSEXs", details: "ZqREFUSE2Xs", hint: null } } });
     const ixOther = runIx(IX_SAME, "alerts");
-    ck(`LC-IDX2: the print rules hold: no sector, no symbol of another member, no sentinel in any line of the three worlds (${ixLeaks.length} lines); a read that fails prints the part's own words alone ("${ixPart(ixRef).join(" | ").trim()}"); a run without the part prints none of the new lines (${ixOther.out.split("\n").filter(isNew).length})`,
+    ck(`LC-IDX2: the print rules hold: no sector, no symbol of another member, no name (since C1-FIX each row's stored name is read: an e-mail address, a person's name and a sentinel in each), no sentinel in any line of stdout or stderr of the four worlds (${ixLeaks.length} lines); a read that fails prints the part's own words alone ("${ixPart(ixRef).join(" | ").trim()}"); a run without the part prints none of the new lines (${ixOther.out.split("\n").filter(isNew).length})`,
       ixLeaks.length === 0 && JSON.stringify(ixPart(ixRef)) === JSON.stringify(["  could not be read (code 42501; message not printed: this log is public)"]) && ixRef.status === 0 && !`${ixRef.out}\n${ixRef.err}`.includes("ZqREFUSE") && ixOther.status === 0 && !ixOther.out.split("\n").some(isNew) && !ixOther.out.includes("== EQUITIES"), { leaks: ixLeaks.slice(0, 6).map((l) => l.trim().slice(0, 140)), ref: ixPart(ixRef) });
     // the gaps the checks of LC-IDX2 found (11 Dec 2026): a share or cap of 0 (what Nasdaq's unreadable cap becomes,
     // constituents.ts "|| 0") or below 0 counts nowhere, neither for a symbol nor in the sum and its count, as Contrib.
     // reads a share only above 0; and a list's id with small letters and a space (a name) never reaches a sectors line
     const IX_ZERO = [ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9), ix("NDX", "GOOGL", 0, 0, "Communication Services", 5e9), ix("NDX", "MSFT", -3.6e12, -5.78, null, 1e9), ix("Jane Doe list", "ZQSYMJD1", null, null, null, 2e9)];
-    const ixZero = runIx(IX_ZERO), pZero = ixPart(ixZero).filter(isNew);
+    const ixZero = runIx(IX_ZERO), pZero = ixPart(ixZero).filter((l) => isNew(l) && !isC1(l));
     const NEW_ZERO = [
       `${CAPS}GOOG 1900.0, GOOGL –, MSFT –, AAPL –, NVDA –; the list's sum 1900.0 (1 of its 3 rows carry one); GOOG and GOOGL together – of the sum`,
       `${SHARES}GOOG 3.05, GOOGL –, MSFT –, AAPL –, NVDA –; the list's sum 3.05 (1 of its 3 rows carry one); GOOG and GOOGL together – of the sum`,
@@ -8993,7 +9061,9 @@ for (const s of W.steps) {
     const lcWorld = (withTwse: boolean) => ({ at: TW_AT, columns: TW_COLS, tables: { constituent_stats: lcStats(withTwse), watchlists: [{ symbol: "2330.TW" }, { symbol: "7203.T" }, { symbol: "ZZZZ" }], job_runs: lcRuns, snapshots: [], bars_intraday: [] }, web: {}, quotes: QUOTES, spark: {}, steps: [] });
     // and its part "equities" alone (A's Q3, I4a2-F2a), in a world whose rows carry their companies' names (TWSE's in the
     // English or the Chinese that the statistics run writes), each with a quote, so that the part prints its sample lines
-    const EQ_NAMES: Record<string, string> = { "2330.TW": "TSMC", "2317.TW": "鴻海", "7203.T": "TOYOTA MOTOR", STZA: "Stand-in A Corp" };
+    // (since C1-FIX the part reads each row's stored name for R1 and prints none: STZA's carries an e-mail address, a
+    // person's name and a sentinel)
+    const EQ_NAMES: Record<string, string> = { "2330.TW": "TSMC", "2317.TW": "鴻海", "7203.T": "TOYOTA MOTOR", STZA: "Stand-in A Corp ZqEQNAMEXs Jane Roe <jane.roe@example.org>" };
     const eqRow = (idx: string, symbol: string, close: number, q_price: number, q_time: string, quote_at: string) => ({ ...st(idx, symbol, close), name: EQ_NAMES[symbol], q_price, q_prev: close, q_time, quote_at });
     const lcEqWorld = { at: TW_AT, columns: TW_COLS, tables: { constituent_stats: [eqRow("TWSE", "2330.TW", 1000, 1010, "2026-12-08T04:10:00Z", "2026-12-08T04:11:00Z"), eqRow("TWSE", "2317.TW", 200, 210, "2026-12-08T04:10:00Z", "2026-12-08T04:11:00Z"),
       eqRow("NK225", "7203.T", 3000, 3030, "2026-12-08T04:10:00Z", "2026-12-08T04:10:30Z"), eqRow("SP500", "STZA", 50, 52, "2026-12-07T20:59:00Z", "2026-12-07T21:00:00Z")], job_runs: [], snapshots: [] }, web: {}, quotes: {}, spark: {}, steps: [] };
@@ -9088,14 +9158,17 @@ for (const s of W.steps) {
     ck(`the live check's part "relay" prints TWSE's flow line whole, its TWD count among the clauses (${relayOut(lcWith).join(" / ")}), and the Nikkei 225's as before`,
       relayOut(lcWith).some((l) => l.endsWith("relay:flow:TWSE ok: TWSE: 1090 of 1092 quoted, 1090 of 1090 in TWD, alerts 0, Yahoo 429s 0")) && relayOut(lcWith).some((l) => l.endsWith("relay:flow:NK225 ok: NK225: 225 of 225 quoted, alerts 0, Yahoo 429s 0")), relayOut(lcWith));
 
-    // I4a2-F2a (A's Q3): part "equities" prints TWSE's line in a public log, so it selects no name column and its lines carry
-    // no company name: the list's id, counts, symbols, prices and times only
+    // I4a2-F2a (A's Q3): part "equities" prints TWSE's line in a public log, so its lines carry no company name: the list's
+    // id, counts, symbols, prices and times only. Since C1-FIX (11 Dec 2026, R14) it selects the stored name, `name` alone
+    // (the name the page is sent, on which R1 decides which lines are one company), and prints none of it: neither the
+    // names nor any part of them (an e-mail address, a person's name, a sentinel) on stdout or stderr
     const eqReads = lcEq.writes.filter((w) => w.table === "constituent_stats" && w.method === "GET");
     const eqCols = [...new Set(eqReads.flatMap((w) => w.q.filter(([a]) => a === "select").flatMap(([, b]) => b.split(","))))];
     const eqOut = lcEq.stdout.split("\n== ").find((x) => x.startsWith("EQUITIES: the lists")) ?? "", eqNamed = Object.values(EQ_NAMES).filter((n) => eqOut.includes(n));
     const eqLine = (start: string) => (eqOut.split("\n").find((l) => l.startsWith(start)) ?? "").trim();
-    ck(`the live check's part "equities" (a public log) selects no name column (${eqReads.length} read${eqReads.length === 1 ? "" : "s"} of constituent_stats, of ${eqCols.join(",") || "nothing"}) and prints no company name (${eqNamed.length} of the world's ${Object.keys(EQ_NAMES).length}${eqNamed.length ? `: ${eqNamed.join(", ")}` : ""}): "${eqLine("  TWSE: ")}"; "${eqLine("      2330.TW: ")}" (I4a2-F2a)`,
-      lcEq.status === 0 && eqReads.length >= 1 && eqCols.length > 0 && !eqCols.some((c) => /name|^\*$/i.test(c)) && eqNamed.length === 0 && /^ {2}TWSE: 2 names, closes of 2026-12-07; .*; 2 with a quote, /m.test(eqOut)
+    const eqSaid = `${lcEq.stdout}\n${lcEq.err}`, eqBits = ["ZqEQNAMEXs", "Jane Roe", "jane.roe@example.org", "Stand-in A Corp"].filter((b) => eqSaid.includes(b));
+    ck(`the live check's part "equities" (a public log) selects the stored name and no other name column (${eqReads.length} read${eqReads.length === 1 ? "" : "s"} of constituent_stats, of ${eqCols.join(",") || "nothing"}; C1-FIX: name, read for R1) and prints no company name (${eqNamed.length} of the world's ${Object.keys(EQ_NAMES).length}${eqNamed.length ? `: ${eqNamed.join(", ")}` : ""}) nor any part of one on stdout or stderr (${eqBits.length} of 4): "${eqLine("  TWSE: ")}"; "${eqLine("      2330.TW: ")}" (I4a2-F2a)`,
+      lcEq.status === 0 && eqReads.length >= 1 && eqCols.length > 0 && eqCols.includes("name") && !eqCols.some((c) => (/name/i.test(c) && c !== "name") || /^\*$/.test(c)) && eqNamed.length === 0 && eqBits.length === 0 && Object.values(EQ_NAMES).every((n) => !lcEq.err.includes(n)) && /^ {2}TWSE: 2 names, closes of 2026-12-07; .*; 2 with a quote, /m.test(eqOut)
         && /^ {6}2330\.TW: 1010 against 1000 \(1\.00%\), printed 2026-12-08 04:10 UTC, pulled 2026-12-08 04:11 UTC$/m.test(eqOut) && /^ {2}NK225: 1 names, /m.test(eqOut) && /^ {2}SP500: 1 names, /m.test(eqOut),
       { status: lcEq.status, err: lcEq.err.slice(0, 400), eqCols, eqNamed, eqOut: eqOut.slice(0, 1200) });
 
@@ -10275,7 +10348,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
     // (1) W-10's words, as the designer wrote them (Rulings 1 and 3)
     const WORDS: Record<string, string> = {
       CONTRIB_PAGE: "ndx", TAIEX_PAGE: "taiex", CONTRIB: "Contrib.", CONTRIB_CAPTION: "Contrib. in pp (E)",
-      CONTRIB_TIP: "Contribution: the member's 1D times its share of the market caps in Nasdaq's list, in percentage points, worked out by the Monitor. An estimate (E): the Nasdaq 100's own weights are not read. A dash where Nasdaq's list gives no market cap the Monitor can read for it. The panel's head adds together the contributions of the 5 largest by share of the market caps in Nasdaq's list, against the Nasdaq 100's move, only after the close: where the Nasdaq 100's row on MARKETS is at its booked close of the same day as the members' closes, and its 1D is 0.10% or more either way.",
+      // C1-FIX (11 Dec 2026): the designer's W1, each company counted once
+      CONTRIB_TIP: "Contribution: the member's 1D times its share of the market caps in Nasdaq's list, in percentage points, worked out by the Monitor. Each company counts once, in its share and in the caps it is a share of: one with two share classes in the list (GOOG and GOOGL) is one row, at the larger of its classes' caps, times the 1D on that row. An estimate (E): the Nasdaq 100's own weights are not read. A dash where Nasdaq's list gives no market cap the Monitor can read for it. The panel's head adds together the contributions of the 5 largest companies by share of the market caps in Nasdaq's list, against the Nasdaq 100's move, only after the close: where the Nasdaq 100's row on MARKETS is at its booked close of the same day as the members' closes, and its 1D is 0.10% or more either way.",
       CONTRIB_DASH_TIP: "Nasdaq's list gives no market cap the Monitor can read for it",
       TAIEX_PART: "contribution not shown: TWSE's total market value is not read",
       TAIEX_PART_TIP: "Contribution, each company's weight times its 1D, is not shown here: the Monitor would weight each company by its market cap over TWSE's total market value, which it does not read.",
@@ -10314,30 +10388,31 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       ck(`a dash where the row has no share above 0: null → "${nul?.text}" ("${nul?.tip}"), 0 → "${zero?.text}", none sent → "${gone?.text}"; no colour, no value`,
         [nul, zero, gone].every((c) => !!c && c.text === "–" && c.cls === "" && c.value === null && c.tip === WORDS.CONTRIB_DASH_TIP), { nul, zero, gone });
     }
-    // (5) C1 (the work order: whether NDX lines merge was not read): both cases. Nasdaq's names go through constituents.ts
-    // l.52's pattern, which leaves "Class C Capital Stock" in GOOG's name; the statistics job writes Yahoo's long name
-    // where it has one (istats.ts l.122 `c.name_en ?? c.name`), which can be the same for both lines. Unmerged, each line
-    // is its own row with its own share; merged (lib/classes.ts mergeClasses: the same name, one symbol the other's root),
-    // the row is the primary's, and its cell adds each line's share × that line's own 1D, read from the answer's rows
+    // (5) C1, settled by C1-FIX (11 Dec 2026; the live check of 11 Dec found each Alphabet line carrying the whole company's
+    // cap in Nasdaq's list): Nasdaq's names go through constituents.ts l.52's pattern, which leaves "Class C Capital Stock"
+    // in GOOG's name; the statistics job writes Yahoo's long name where it has one (istats.ts l.122 `c.name_en ?? c.name`),
+    // which can be the same for both lines. Either way the two lines are one company (lib/rules/company.ts R1) and MOVERS
+    // merges them into the more traded line's row, whose cell is the company's share counted once (the larger line's, over
+    // the caps with the other line taken out) times the row's own 1D; the other line's 1D is named, never added
     {
       const cons = readText(new URL("../supabase/functions/_shared/constituents.ts", import.meta.url), "utf8") as string;
       const pat = /name: r\.companyName\.replace\((\/[^\n]*?\/i), ""\)\.trim\(\)/.exec(cons)?.[1] ?? "";
       let strip: RegExp | null = null; try { strip = pat ? (new Function(`return ${pat}`))() as RegExp : null; } catch { strip = null; }
       const nmA = strip ? "Alphabet Inc. Class A Common Stock".replace(strip, "").trim() : "", nmC = strip ? "Alphabet Inc. Class C Capital Stock".replace(strip, "").trim() : "";
       const line = (symbol: string, name: string, weight: number | null, pct1d: number, turnover: number) => ({ symbol, name, weight, pct1d, turnover, mcap: 3.9e12, d: "2026-12-10", close: 300 });
-      const apart = mergeClasses([line("GOOGL", nmA, 2.1, 1.02, 9e9), line("GOOG", nmC, 1.95, 0.98, 6e9)]);
-      const byA = new Map<string, Line>(apart.map((r) => [r.symbol, r])), ca = apart.map((r) => cell(r, byA));
-      ck(`C1, Nasdaq's names (constituents.ts l.52's pattern ${pat || "not found"}): "${nmA}" and "${nmC}" are ${apart.length} rows, each its own share × its own 1D: ${ca.map((c) => `"${c?.text}" ("${c?.tip}")`).join(", ")}`,
-        apart.length === 2 && nmA === "Alphabet Inc." && nmC === "Alphabet Inc. Class C Capital Stock" && ca[0]?.text === "+0.02" && ca[0]?.tip === "2.10% of the market caps in Nasdaq's list × 1D +1.02%" && ca[1]?.text === "+0.02" && ca[1]?.tip === "1.95% of the market caps in Nasdaq's list × 1D +0.98%", { apart: apart.map((r) => [r.symbol, r.name]), ca });
-      const rows = [line("GOOG", "Alphabet Inc.", 1.95, 0.98, 6e9), line("GOOGL", "Alphabet Inc.", 2.1, 1.02, 9e9)], merged = mergeClasses(rows), by = new Map<string, Line>(rows.map((r) => [r.symbol, r]));
-      const m = merged.length === 1 ? merged[0] : null, cm = m ? cell(m, by) : null, want = (2.1 * 1.02) / 100 + (1.95 * 0.98) / 100;
-      ck(`C1, one name for both lines (Yahoo's): MOVERS merges them into ${merged.length} row, ${m?.symbol}'s (${(m?.classes ?? []).join(" + ")}), whose cell adds both lines: "${cm?.text}" (${cm?.value?.toFixed(5)} = ${want.toFixed(5)}; not the primary's share alone, nor the two shares × the primary's 1D), its tooltip "${cm?.tip}"`,
-        !!m && m.symbol === "GOOGL" && (m.classes ?? []).join() === "GOOGL,GOOG" && !!cm && cm.text === "+0.04" && Math.abs((cm.value ?? 0) - want) < 1e-12 && Math.abs((cm.value ?? 0) - (4.05 * 1.02) / 100) > 1e-6
-          && cm.tip === "GOOGL 2.10% × 1D +1.02% + GOOG 1.95% × 1D +0.98%, each % a share of the market caps in Nasdaq's list" && cm.cls === "up", { m, cm });
-      const byDash = new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOG" ? { ...r, weight: 0 } : r])), cd = m ? cell(m, byDash) : null;
-      const byGone = new Map<string, Line>([["GOOGL", rows[1]]]), cg = m ? cell(m, byGone) : null, byNo1d = new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOG" ? { ...r, pct1d: null } : r])), cn = m ? cell(m, byNo1d) : null;
-      ck(`C1: the merged row is a dash where one of its lines has no share above 0 ("${cd?.text}", "${cd?.tip}"), or no 1D ("${cn?.text}"), or is not in the answer ("${cg?.text}")`,
-        [cd, cg, cn].every((c) => !!c && c.text === "–" && c.cls === "" && c.value === null && c.tip === "GOOGL and GOOG: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D"), { cd, cg, cn });
+      const TIP = "GOOGL and GOOG, one company: 2.14% of the market caps in Nasdaq's list (each company once, at the larger of its classes' caps, GOOGL's) × GOOGL's 1D +1.02% (GOOG's +0.98%)", want = ((2.1 * 100) / (100 - 1.95) * 1.02) / 100;
+      for (const [label, a, c] of [["Nasdaq's names", nmA, nmC], ["one name for both lines (Yahoo's)", "Alphabet Inc.", "Alphabet Inc."]] as const) {
+        const rows = [line("GOOG", c, 1.95, 0.98, 6e9), line("GOOGL", a, 2.1, 1.02, 9e9)], merged = mergeClasses(rows), by = new Map<string, Line>(rows.map((r) => [r.symbol, r]));
+        const m = merged.length === 1 ? merged[0] : null, cm = m ? cell(m, by) : null;
+        ck(`C1, ${label} ("${a}", "${c}"; constituents.ts l.52's pattern ${pat || "not found"}): MOVERS merges them into ${merged.length} row, ${m?.symbol}'s (${(m?.classes ?? []).join(" + ")}), whose cell is the company once: "${cm?.text}" (${cm?.value?.toFixed(5)} = ${want.toFixed(5)}; not the two lines added, ${((2.1 * 1.02) / 100 + (1.95 * 0.98) / 100).toFixed(5)}), its tooltip "${cm?.tip}"`,
+          nmA === "Alphabet Inc." && nmC === "Alphabet Inc. Class C Capital Stock" && !!m && m.symbol === "GOOGL" && (m.classes ?? []).join() === "GOOGL,GOOG" && !!cm && cm.text === "+0.02" && Math.abs((cm.value ?? 0) - want) < 1e-12 && cm.tip === TIP && cm.cls === "up", { merged: merged.map((r) => [r.symbol, r.name]), cm });
+      }
+      const rows = [line("GOOG", "Alphabet Inc.", 1.95, 0.98, 6e9), line("GOOGL", "Alphabet Inc.", 2.1, 1.02, 9e9)], m = mergeClasses(rows)[0];
+      const byDash = new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOG" ? { ...r, weight: 0 } : r])), cd = cell(m, byDash);
+      const byGone = new Map<string, Line>([["GOOGL", rows[1]]]), cg = cell(m, byGone), cn = cell({ ...m, pct1d: null }, new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOGL" ? { ...r, pct1d: null } : r])));
+      const co = cell(m, new Map<string, Line>(rows.map((r) => [r.symbol, r.symbol === "GOOG" ? { ...r, pct1d: null } : r])));
+      ck(`C1: the merged row is a dash where one of its lines has no share above 0 ("${cd?.text}", "${cd?.tip}"), or is not in the answer ("${cg?.text}"), or its own line has no 1D ("${cn?.text}"); the other line with no 1D leaves the cell ("${co?.text}", "…${co?.tip.slice(-30)}")`,
+        [cd, cg, cn].every((c) => !!c && c.text === "–" && c.cls === "" && c.value === null && c.tip === "GOOGL and GOOG: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D") && co?.text === "+0.02" && co.tip.endsWith("× GOOGL's 1D +1.02% (GOOG's –)"), { cd, cg, cn, co });
     }
     // (6) the head part (Ruling 2): a list of eight whose shares add to 100, the five largest moving +1.00% (four) and
     // +0.70% (the fifth), the Nasdaq 100's row at its booked close of the members' day, +1.20%
@@ -10352,8 +10427,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const tip = "The 5 largest by share of the market caps in Nasdaq's list: AAA, BBB, CCC, DDD and EEE. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of 10 Dec 2026, the day of these members' closes.";
       ck(`Ruling 2's example: every condition holding, the head adds "${f?.shown ? f.text : why(f)}"; its tooltip "${f?.shown ? f.tip : ""}"`, !!f && f.shown && f.text === text && f.tip === tip, f);
       ck(`the part's figure is the five's contributions added, rounded only at the end: x = ${f?.shown ? f.x : "?"} (0.30 + 0.20 + 0.15 + 0.12 + 0.07), z = ${f?.shown ? f.z : "?"}`, !!f && f.shown && Math.abs(f.x - 0.84) < 1e-12 && f.z === 1.2, f);
-      // the five are taken over the answer's rows, one per line (never MOVERS' merged rows); rounding: shares of 0.004 pp
-      // each add up before rounding
+      // the five are taken over the answer's rows, by company (C1-FIX: rows with no name are each a company of their
+      // own); rounding: shares of 0.004 pp each add up before rounding
       const tiny = base8.map((r, i) => (i < 5 ? { ...r, pct1d: 0.0133 } : r)), ft = fv({ rows: tiny });
       ck(`rounded only at the end: five contributions of ${(30 * 0.0133) / 100}…${(10 * 0.0133) / 100} pp add to "${ft?.shown ? ft.text.match(/together (\S+) pp/)?.[1] : why(ft)}" (${ft?.shown ? ft.x.toFixed(6) : "?"}), not the sum of the rounded cells`, !!ft && ft.shown && ft.text.includes("together +0.01 pp (E)") && Math.abs(ft.x - (87 * 0.0133) / 100) < 1e-12, ft);
       // the sign rule on the part's figure (W-10 Ruling 2: "0.00 has no sign", as the cells, fmt.ts fmtSigned; the re-check
@@ -10365,14 +10440,15 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         fz.every((z) => !!z.f && z.f.shown && Math.abs(z.f.x - z.x) < 1e-12 && z.f.text.includes(" together 0.00 pp (E) of the Nasdaq 100's +1.20%") && !/[+-]0\.00 pp/.test(z.f.text)), fz.map((z) => ({ label: z.label, said: z.said, x: z.f?.shown ? z.f.x : null })));
     }
     // (7) R2-N3: the five in order of share, largest first, a tie by symbol, named "A, B, C, D and E"; the lines of one
-    // company each a row of their own
+    // company one of the five, once (C1-FIX)
     {
       const tie = [["ZZZ", 30], ["MMM", 20], ["BBB", 15], ["AAA", 12], ["QQQ", 10], ["PPP", 10], ["CCC", 3]].map(([symbol, weight]) => ({ symbol: symbol as string, weight: weight as number, pct1d: 1, d: AS, close: 100 }));
       const ft = fv({ rows: tie, members: { n: 7 } }), names = ft?.shown ? ft.five.map((r) => r.symbol).join(",") : "";
-      const goog = [["MSFT", 30], ["GOOGL", 20], ["GOOG", 19], ["AAPL", 15], ["AMZN", 10], ["META", 6]].map(([symbol, weight]) => ({ symbol: symbol as string, weight: weight as number, pct1d: 1, d: AS, close: 100 }));
+      // C1-FIX: the two lines of one company (R1: their names, as Nasdaq's list leaves them) are one of the five, once
+      const goog = [["MSFT", 30, "Microsoft Corporation"], ["GOOGL", 20, "Alphabet Inc."], ["GOOG", 19, "Alphabet Inc. Class C Capital Stock"], ["AAPL", 15, "Apple Inc."], ["AMZN", 10, "Amazon.com, Inc."], ["META", 6, "Meta Platforms, Inc."]].map(([symbol, weight, name]) => ({ symbol: symbol as string, name: name as string, weight: weight as number, pct1d: 1, d: AS, close: 100 }));
       const fg = fv({ rows: goog, members: { n: 6 } });
-      ck(`R2-N3: the five largest first, a tie at the fifth by symbol (PPP before QQQ at 10%): ${names}, "${ft?.shown ? /: ([^.]*)\./.exec(ft.tip)?.[1] : why(ft)}"; two lines of one company each a row: "${fg?.shown ? /: ([^.]*)\./.exec(fg.tip)?.[1] : why(fg)}"`,
-        names === "ZZZ,MMM,BBB,AAA,PPP" && !!ft && ft.shown && ft.tip.includes(": ZZZ, MMM, BBB, AAA and PPP. ") && !!fg && fg.shown && fg.tip.includes(": MSFT, GOOGL, GOOG, AAPL and AMZN. "), { ft, fg });
+      ck(`R2-N3: the five largest first, a tie at the fifth by symbol (PPP before QQQ at 10%): ${names}, "${ft?.shown ? /: ([^.]*)\./.exec(ft.tip)?.[1] : why(ft)}"; two lines of one company one of the five, once: "${fg?.shown ? /: ([^.]*)\./.exec(fg.tip)?.[1] : why(fg)}"`,
+        names === "ZZZ,MMM,BBB,AAA,PPP" && !!ft && ft.shown && ft.tip.includes(": ZZZ, MMM, BBB, AAA and PPP. ") && !!fg && fg.shown && fg.tip.includes(" each company once: MSFT, GOOGL (with GOOG), AAPL, AMZN and META. ") && Math.abs(fg.x - (100 * (30 + 20 + 15 + 10 + 6)) / 81 / 100) < 1e-12, { ft, fg });
     }
     // (8) each condition of Ruling 2 failing alone keeps the head as it is today, and says which (`why`)
     {
@@ -10438,7 +10514,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const src = {
         keyed: eq.includes("const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
         phone: /const phone = usePhone\(\);\s*\n\s*const cbOn = /.test(eq),
-        head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{CONTRIB_TIP\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
+        head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{contribTip\(s\.rows, s\.members\)\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
         caption: eq.includes('<div className="minih">{title}{cbOn && <span className="c-cbcap"> · {CONTRIB_CAPTION}</span>}</div>'),
         cell: /\{sigOn && <td className=\{`num c-sg \$\{signCls\(r\.z1d, 1\)\}`\} title=\{memberSigmaTip\(r\)\}>\{memberSigmaCell\(r\)\}<\/td>\}\{cbOn && \(\(\) => \{ const c = contribCell\(r, bySymbol\); return <td className=\{`num c-cb \$\{c\.cls\}`\} title=\{c\.tip\}>\{c\.text\}<\/td>; \}\)\(\)\}<\/tr>/.test(eq),
         part: eq.includes('<span className="src-opt" title={five.tip}> · {five.text}</span>') && eq.includes('<span className="src-opt" title={TAIEX_PART_TIP}> · {TAIEX_PART}</span>') && eq.includes('aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux}') && (eq.match(/moversPart/g) ?? []).length === 3,
@@ -10613,10 +10689,18 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
         const d0 = look({}), d1 = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2 }) }), dDay = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2, day: 1 }) }), dSmall = look({ om_mock_ndx_close: JSON.stringify({ pct: 0.09 }) });
         const dLive = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2 }), om_mock_live: "1" }), dNoMem = look({ om_mock_ndx_close: JSON.stringify({ pct: 1.2 }), om_mock_members: "0" });
         const wNone = look({ om_mock_weight: "none" }), wDash = look({ om_mock_weight: "dash", om_mock_ndx_close: JSON.stringify({ pct: 1.2 }) }), c1 = look({ om_mock_classes: "1" }), cDash = look({ om_mock_classes: "dash" }), wide = look({ om_mock_wide: "1" }), wideP = look({ om_mock_wide: "1", om_mock_ndx_close: JSON.stringify({ pct: -12.34 }) });
+        const cBig = look({ om_mock_classes: "big" });
         const by = (st: St) => new Map<string, Line>(st.rows.map((r) => [r.symbol, r]));
         const sumW = d0.st.rows.reduce((a, r) => a + (r.weight ?? 0), 0), ndx0 = d0.tb.rows.find((r) => r.symbol === "^NDX"), ndx1 = d1.tb.rows.find((r) => r.symbol === "^NDX");
         const mc1 = mergeClasses(c1.st.rows), m1 = mc1.find((r) => (r.classes ?? []).length > 1) ?? null, mcD = mergeClasses(cDash.st.rows), mD = mcD.find((r) => (r.classes ?? []).length > 1) ?? null;
         const cm1 = m1 ? cell(m1, by(c1.st)) : null, cmD = mD ? cell(mD, by(cDash.st)) : null;
+        // C1-FIX (A's E1): the twin models live, the whole company's share in Nasdaq's list on each line (within 1.3% of the
+        // other line's) and Yahoo's cap the same; "big" the twin the larger by cap but the less traded; the local copy's
+        // sectors then the one rule's, so the page names the lines in SECTOR PERFORMANCE's words (lib/classes.ts onceHere)
+        const { onceHere } = await import("../web/src/lib/classes.ts") as { onceHere?: (i: string, r: unknown, s: unknown) => string | null };
+        const pairOf = (st: St) => { const m = mergeClasses(st.rows).find((r) => (r.classes ?? []).length > 1); const [a, b] = (m?.classes ?? []).map((k) => st.rows.find((r) => r.symbol === k)); return { m, a, b }; };
+        const p1 = pairOf(c1.st), pB = pairOf(cBig.st), cmB = pB.m ? cell(pB.m, by(cBig.st)) : null;
+        const sumW1 = c1.st.rows.reduce((a, r) => a + (r.weight ?? 0), 0);
         const wideCells = [...wide.st.movers.top, ...wide.st.movers.bottom].map((r) => cell(r, by(wide.st))?.text ?? "");
         const dashMover = wDash.st.movers.top[1], dashCell = dashMover ? cell(dashMover, by(wDash.st)) : null;
         out = {
@@ -10624,7 +10708,9 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
           day: why(partOf(dDay)), small: why(partOf(dSmall)), live: why(partOf(dLive)), noMem: why(partOf(dNoMem)),
           none: [hasWeights ? hasWeights(wNone.st.rows) : null, wNone.st.rows.every((r) => r.weight === null), drawsContrib ? drawsContrib("ndx", false, wNone.st.rows) : null],
           dash: [dashCell?.text, dashCell?.tip === WORDS.CONTRIB_DASH_TIP, why(partOf(wDash))],
-          merged: [m1?.symbol, (m1?.classes ?? []).length, c1.st.movers.top[0]?.symbol === m1?.symbol, cm1?.text, /^\S+ [\d.]+% × 1D [+-][\d.]+% \+ \S+ [\d.]+% × 1D [+-][\d.]+%, each % a share of the market caps in Nasdaq's list$/.test(cm1?.tip ?? "")],
+          merged: [m1?.symbol, (m1?.classes ?? []).length, c1.st.movers.top[0]?.symbol === m1?.symbol, cm1?.text, /^\S+ and \S+, one company: [\d.]+% of the market caps in Nasdaq's list \(each company once, at the larger of its classes' caps, \S+'s\) × \S+'s 1D [+-][\d.]+% \(\S+'s (?:[+-]?[\d.]+%|–)\)$/.test(cm1?.tip ?? "")],
+          twin: [r2(sumW1), p1.a && p1.b && p1.a.weight && p1.b.weight ? r2((p1.b.weight / p1.a.weight) * 1000) / 1000 : null, p1.a?.mcap === p1.b?.mcap, p1.b?.name === `${p1.a?.name} Class C Capital Stock`, p1.b?.sector === p1.a?.sector, onceHere ? onceHere("NDX", c1.st.rows, (c1.st as unknown as { sectors: unknown }).sectors) : null, p1.a && p1.b ? `${p1.a.symbol} and ${p1.b.symbol}` : null],
+          big: [pB.m?.symbol, cBig.st.movers.top[0]?.symbol === pB.m?.symbol, (pB.b?.weight ?? 0) > (pB.a?.weight ?? 0), (pB.b?.mcap ?? 0) > (pB.a?.mcap ?? 0), (pB.b?.turnover ?? 0) < (pB.a?.turnover ?? 0), !!pB.b && (cmB?.tip ?? "").includes(`at the larger of its classes' caps, ${pB.b.symbol}'s) × ${pB.m?.symbol}'s 1D`)],
           mergedDash: [cmD?.text, /^\S+ and \S+: one of these lines has no market cap/.test(cmD?.tip ?? "")],
           wide: [wideCells.length, wideCells.filter((t) => t === "+10.00").length, wideCells.filter((t) => t === "-10.00").length, wideCells.every((t) => /^[+-]\d+\.\d\d$/.test(t) && t.length <= 6), (partOf(wideP) as { text?: string } | null)?.text ?? why(partOf(wideP))],
         };
@@ -10639,8 +10725,10 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const o = out as Record<string, never>;
       ck(`the local copy's NASDAQ 100 list: ${o.n} rows whose shares add to ${o.sumW}, every one above 0 (${o.every}); with the stand-in table's ^NDX a print ("${o.print}") the head part is not drawn (${o.p0}); with om_mock_ndx_close {pct: 1.2} its row is booked (${JSON.stringify(o.p1z)}) and the part drawn (${o.p1}: "${o.p1text}"); a day before (${o.day}), +0.09% (${o.small}), INTRADAY (${o.live}), no members (${o.noMem}) not`,
         o.n === 100 && Math.abs(o.sumW - 100) < 1e-6 && o.every === true && !/T00:00:00(\.000)?Z$/.test(o.print ?? "") && o.p0 === "booked" && o.p1 === "shown" && /of the Nasdaq 100's \+1\.20%$/.test(o.p1text ?? "") && o.day === "day" && o.small === "small" && o.live === "live" && o.noMem === "priced", out);
-      ck(`its switches: om_mock_weight "none" leaves every row without a share (rule S: no column, ${JSON.stringify(o.none)}); "dash" the second best mover's cell a dash with its tooltip, and the part not drawn (${JSON.stringify(o.dash)}); om_mock_classes "1" a merged best mover whose cell adds both lines (${JSON.stringify(o.merged)}), "dash" its dash (${JSON.stringify(o.mergedDash)}); om_mock_wide the movers' contributions ±10.00 down, and with ^NDX booked at -12.34% the part drawn, as e2e/layout-guard.cjs reads it (${JSON.stringify(o.wide)}); the other lists and the other table rows the same with them (${JSON.stringify(o.others)}, ${o.table})`,
+      ck(`its switches: om_mock_weight "none" leaves every row without a share (rule S: no column, ${JSON.stringify(o.none)}); "dash" the second best mover's cell a dash with its tooltip, and the part not drawn (${JSON.stringify(o.dash)}); om_mock_classes "1" a merged best mover whose cell is its company once (${JSON.stringify(o.merged)}), its twin the whole company's share and cap, Nasdaq's name, the sectors the one rule's (${JSON.stringify(o.twin)}), "big" the twin the larger by cap and the less traded (${JSON.stringify(o.big)}), "dash" its dash (${JSON.stringify(o.mergedDash)}); om_mock_wide the movers' contributions ±10.00 down, and with ^NDX booked at -12.34% the part drawn, as e2e/layout-guard.cjs reads it (${JSON.stringify(o.wide)}); the other lists and the other table rows the same with them (${JSON.stringify(o.others)}, ${o.table})`,
         JSON.stringify(o.none) === "[false,true,false]" && JSON.stringify(o.dash) === '["–",true,"weights"]' && (o.merged as unknown[])[1] === 2 && (o.merged as unknown[])[2] === true && /^\+/.test(String((o.merged as unknown[])[3])) && (o.merged as unknown[])[4] === true
+          && Math.abs(Number((o.twin as unknown[])[0]) - 100) < 1e-6 && (o.twin as unknown[])[1] === 0.987 && (o.twin as unknown[])[2] === true && (o.twin as unknown[])[3] === true && (o.twin as unknown[])[4] === true && !!(o.twin as unknown[])[5] && (o.twin as unknown[])[5] === (o.twin as unknown[])[6]
+          && JSON.stringify((o.big as unknown[]).slice(1)) === "[true,true,true,true,true]"
           && (o.mergedDash as unknown[])[0] === "–" && (o.mergedDash as unknown[])[1] === true && JSON.stringify((o.wide as unknown[]).slice(0, 4)) === "[30,1,1,true]" && /^5 largest by cap share in Nasdaq's list together [+-]\d+\.\d\d pp \(E\) of the Nasdaq 100's -12\.34%$/.test(String((o.wide as unknown[])[4])) && JSON.stringify(o.others) === "[true,true,true]" && o.table === true, out);
     }
     // (13) C2 (W-10 Ruling 3): TAIEX's line and its tooltip pass e2e/standin-words.cjs's rules as that file has them: nothing
@@ -10665,6 +10753,280 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       let e2e: { part: string; tip: string } | null = null;
       try { e2e = (new Function(`${lineOf("TAIEX_PART")}\n${lineOf("TAIEX_PART_TIP")}\nreturn { part: TAIEX_PART, tip: TAIEX_PART_TIP };`))(); } catch { e2e = null; }
       ck(`C2: e2e/standin-words.cjs looks on TAIEX's page for the designer's words, " · ${WORDS.TAIEX_PART}" and its tooltip (${e2e ? "read" : "not read"})`, !!e2e && e2e.part === ` · ${WORDS.TAIEX_PART}` && e2e.tip === WORDS.TAIEX_PART_TIP, e2e);
+    }
+  }
+
+  console.log("\n[C1F] C1-FIX (11 Dec 2026; the product manager's rules R1 to R13, the designer's words W1 to W9): every figure that shares out caps among a list's members counts a company once, however many share lines it has in the list (on live, 11 Dec 2026, run 48850851533, GOOG's and GOOGL's shares of the caps in Nasdaq's list were 8.35% and 8.46%, together 16.81%, beside MSFT's 8.28%): Contrib. and \"5 largest by cap share\", SECTOR PERFORMANCE's Wt %, Mkt cap % and moves, HEAT MAP, the sector drawer and MOVERS' rows; a line's move stays its own; a list with no company of two lines is as before, byte for byte");
+  {
+    // read through the modules, so that a rule not there yet fails its own checks and not the whole file; a file not there
+    // yet is said in fixed words (a job's log is public, and an error's message can carry a machine's path)
+    let CO: Record<string, unknown> = {}, coGone = false, PCO: Record<string, unknown> = {};
+    try { CO = await import("../supabase/functions/_shared/rules/company.ts") as Record<string, unknown>; } catch { coGone = true; }
+    try { PCO = await import("../web/src/lib/rules/company.ts") as Record<string, unknown>; } catch { PCO = {}; }
+    const CL = await import("../web/src/lib/classes.ts") as Record<string, unknown>;
+    const CB = await import("../web/src/lib/contrib.ts") as Record<string, unknown>;
+    const LB = await import("../web/src/lib/labels.ts") as Record<string, unknown>;
+    type Row = { symbol: string; name: string; sector: string | null; weight: number | null; mcap: number | null; turnover: number | null; adv_turnover: number | null; close: number; dma200: number | null; pct1d: number | null; pct1w: number | null; pct1m: number | null; pct3m: number | null; pct12m: number | null; mf_up: number | null; mf_down: number | null; mf_net: number | null; d: string };
+    type Cell = { text: string; cls: string; tip: string; value: number | null };
+    type Five = { shown: true; five: Array<{ symbol: string }>; x: number; z: number; text: string; tip: string } | { shown: false; why: string };
+    type Sec = { sector: string; n: number; weight: number | null; mcapShare: number | null; pct1d: number | null; pct1w: number | null; pct1m: number | null; pct3m: number | null; pct12m: number | null; above200: number; turnover: number; turnoverShare: number | null; flow: number | null; mfUp: number; mfDown: number; mfNet: number | null };
+    const fn = <T,>(o: Record<string, unknown>, k: string): T | null => (typeof o[k] === "function" ? o[k] as T : null);
+    const companiesOf = fn<(rows: ReadonlyArray<{ symbol: string; name?: string | null }>) => Array<Array<{ symbol: string }>>>(CO, "companiesOf");
+    const sameCompany = fn<(a: { symbol: string; name: string }, b: { symbol: string; name: string }) => boolean>(CO, "sameCompany");
+    const sectorsOf = fn<(idx: string, rows: ReadonlyArray<Row>) => Sec[]>(CO, "sectorsOf");
+    const pSame = fn<(a: { symbol: string; name: string }, b: { symbol: string; name: string }) => boolean>(PCO, "sameCompany");
+    const mergeClasses = CL.mergeClasses as <T extends { symbol: string; name: string }>(rows: T[]) => Array<T & { classes?: string[]; weight?: number | null; mcap?: number | null }>;
+    const clSame = CL.sameCompany as (a: { symbol: string; name: string }, b: { symbol: string; name: string }) => boolean;
+    const cellOf = CB.contribCell as (r: object, by: ReadonlyMap<string, object>) => Cell;
+    const fiveOf = CB.fiveOf as (f: object) => Five;
+    ck(`R1's rule is there, one for both sides (supabase/functions/_shared/rules/company.ts: companiesOf, sameCompany, sectorsOf; its page copy web/src/lib/rules/company.ts)${coGone ? " (supabase/functions/_shared/rules/company.ts could not be loaded)" : ""}`,
+      !!companiesOf && !!sameCompany && !!sectorsOf && !!pSame, Object.keys(CO));
+
+    // ---- L1: R1 on Wikipedia's S&P 500 list as the fixture keeps it (jobs/data/sp500.json, 503 lines), on Nasdaq's names
+    // as constituents.ts l.52's pattern leaves them, and on pairs that are not one company ----
+    const sp = (JSON.parse(readText(new URL("../jobs/data/sp500.json", import.meta.url), "utf8") as string) as { rows: Array<{ symbol: string; name: string; sector: string | null }> }).rows;
+    const pairsOf = (cs: Array<Array<{ symbol: string }>>): string[] => cs.filter((c) => c.length > 1).map((c) => c.map((l) => l.symbol).sort().join("+")).sort();
+    const WANT3 = ["FOX+FOXA", "GOOG+GOOGL", "NWS+NWSA"];
+    {
+      const cs = companiesOf ? companiesOf(sp) : [], merged = mergeClasses(sp.map((r) => ({ ...r }))), mp = merged.filter((r) => (r.classes ?? []).length > 1).map((r) => [...(r.classes ?? [])].sort().join("+")).sort();
+      // the same with each pair given one equal name (Yahoo's long name may be one name for both lines: not known here)
+      const one = sp.map((r) => ({ ...r, name: ({ GOOG: "Alphabet Inc.", GOOGL: "Alphabet Inc.", FOX: "Fox Corporation", FOXA: "Fox Corporation", NWS: "News Corp", NWSA: "News Corp" } as Record<string, string>)[r.symbol] ?? r.name }));
+      const cs1 = companiesOf ? companiesOf(one) : [];
+      const names = sp.filter((r) => ["GOOG", "GOOGL", "FOX", "FOXA", "NWS", "NWSA"].includes(r.symbol)).map((r) => `${r.symbol} "${r.name}"`).join(", ");
+      ck(`L1: on jobs/data/sp500.json (${sp.length} lines; ${names}) R1 finds ${cs.length} companies, those of two lines ${pairsOf(cs).join(", ") || "none"}, and no other; MOVERS' merge (lib/classes.ts mergeClasses) the same ${merged.length} rows and pairs (${mp.join(", ") || "none"}); with one equal name for each pair the same (${pairsOf(cs1).join(", ") || "none"})`,
+        sp.length === 503 && cs.length === 500 && JSON.stringify(pairsOf(cs)) === JSON.stringify(WANT3) && merged.length === 500 && JSON.stringify(mp) === JSON.stringify(WANT3) && cs1.length === 500 && JSON.stringify(pairsOf(cs1)) === JSON.stringify(WANT3), { cs: cs.length, pairs: pairsOf(cs), merged: merged.length, mp, one: pairsOf(cs1) });
+      const cons = readText(new URL("../supabase/functions/_shared/constituents.ts", import.meta.url), "utf8") as string;
+      const pat = /name: r\.companyName\.replace\((\/[^\n]*?\/i), ""\)\.trim\(\)/.exec(cons)?.[1] ?? "";
+      let strip: RegExp | null = null; try { strip = pat ? (new Function(`return ${pat}`))() as RegExp : null; } catch { strip = null; }
+      const nA = strip ? "Alphabet Inc. Class A Common Stock".replace(strip, "").trim() : "", nC = strip ? "Alphabet Inc. Class C Capital Stock".replace(strip, "").trim() : "";
+      const CASES: Array<[string, { symbol: string; name: string }, { symbol: string; name: string }, boolean]> = [
+        ["Nasdaq's names for GOOGL and GOOG", { symbol: "GOOGL", name: nA }, { symbol: "GOOG", name: nC }, true],
+        ["Wikipedia's (Class A) and (Class C)", { symbol: "GOOGL", name: "Alphabet Inc. (Class A)" }, { symbol: "GOOG", name: "Alphabet Inc. (Class C)" }, true],
+        ["one name for both (Yahoo's long name)", { symbol: "GOOG", name: "Alphabet Inc." }, { symbol: "GOOGL", name: "Alphabet Inc." }, true],
+        ["BRK-A and BRK-B", { symbol: "BRK-A", name: "Berkshire Hathaway" }, { symbol: "BRK-B", name: "Berkshire Hathaway" }, true],
+        ["A and AAPL (one symbol starts the other, the names differ)", { symbol: "A", name: "Agilent Technologies" }, { symbol: "AAPL", name: "Apple Inc." }, false],
+        ["005930.KS and 005935.KS (one name, no symbol relation)", { symbol: "005930.KS", name: "Samsung Electronics" }, { symbol: "005935.KS", name: "Samsung Electronics" }, false],
+        ["GOOG and GOOGL named apart", { symbol: "GOOG", name: "Alphabet Inc." }, { symbol: "GOOGL", name: "Alphabet Holdings" }, false],
+        ["a class mark of two letters", { symbol: "GOOG", name: "Alphabet Inc. Class CC Stock" }, { symbol: "GOOGL", name: "Alphabet Inc." }, false],
+        ["no name on either", { symbol: "GOOG", name: "" }, { symbol: "GOOGL", name: "" }, false],
+      ];
+      const got = CASES.map(([label, a, b, want]) => ({ label, want, srv: sameCompany ? sameCompany(a, b) && sameCompany(b, a) : null, page: pSame ? pSame(a, b) : null, cl: clSame(a, b) }));
+      ck(`L1: R1 by case, the server's copy, the page's copy and MOVERS' (lib/classes.ts) alike: ${got.map((g) => `${g.label}: ${g.srv ? "one company" : "two"}`).join("; ")} (Nasdaq's names "${nA}" and "${nC}")`,
+        nA === "Alphabet Inc." && nC === "Alphabet Inc. Class C Capital Stock" && got.every((g) => g.srv === g.want && g.page === g.want && g.cl === g.want), got.filter((g) => g.srv !== g.want || g.page !== g.want || g.cl !== g.want));
+      const cp = pageCopy("rules", ["limitrow.ts"]);
+      ck(`L1: the page's copy of the rule is the server's file under one line that says so (web/src/lib/rules/: ${cp.copies.join(", ") || "none"}), and MOVERS' merge runs it (lib/classes.ts imports sameCompany and companiesOf from ./rules/company)`,
+        cp.files.includes("company.ts") && cp.copies.includes("company.ts") && !cp.differs.includes("company.ts") && /from "\.\/rules\/company"/.test(readText(new URL("../web/src/lib/classes.ts", import.meta.url), "utf8") as string), cp);
+    }
+
+    // ---- the live-like NDX list (L3): the five live shares and Yahoo caps of 11 Dec 2026, 18:46 UTC, Nasdaq's names for
+    // Alphabet's two lines, and 96 lines that fill the list to 100.00, each below 7.80 (AMZN the largest of them, 5.00) ----
+    const AS = "2026-12-10";
+    const mk = (symbol: string, name: string, sector: string, weight: number | null, mcap: number | null, pct1d: number | null, turnover: number, k = 0): Row => ({ symbol, name, sector, weight, mcap, turnover, adv_turnover: turnover * 0.9, close: 100 + k, dma200: 90 + (k % 20), pct1d, pct1w: pct1d == null ? null : pct1d * 2, pct1m: pct1d == null ? null : pct1d * 3 - 1, pct3m: 2 + (k % 7), pct12m: 10 - (k % 11), mf_up: turnover * 0.6, mf_down: turnover * 0.4, mf_net: turnover * 0.2, d: AS });
+    const SECS = ["Information Technology", "Communication Services", "Consumer Discretionary", "Health Care", "Industrials", "Consumer Staples"];
+    const rest = Array.from({ length: 95 }, (_, i) => mk(`R${String(i).padStart(2, "0")}`, `Rest Company ${i}`, SECS[i % SECS.length], 49.63 / 95, 60e9 + i * 1e9, ((i * 37) % 23) / 10 - 1.1, 1e9 + i * 1e7, i));
+    const live = (o: { gTurn?: number; p?: Record<string, number> } = {}): Row[] => {
+      const p = { GOOGL: 1.02, GOOG: 0.98, MSFT: 2.04, AAPL: 1, NVDA: 1, AMZN: 1, ...(o.p ?? {}) };
+      return [mk("AAPL", "Apple Inc.", "Information Technology", 12.48, 4963.2e9, p.AAPL, 9e9), mk("AMZN", "Amazon.com, Inc.", "Consumer Discretionary", 5.0, 2400e9, p.AMZN, 7e9),
+        mk("GOOG", "Alphabet Inc. Class C Capital Stock", "Communication Services", 8.35, 3249.1e9, p.GOOG, o.gTurn ?? 4e9), mk("GOOGL", "Alphabet Inc.", "Communication Services", 8.46, 3297.6e9, p.GOOGL, 6e9),
+        mk("MSFT", "Microsoft Corporation", "Information Technology", 8.28, 3283.8e9, p.MSFT, 8e9), mk("NVDA", "NVIDIA Corporation", "Information Technology", 7.8, 3078.5e9, p.NVDA, 12e9), ...rest.map((r) => ({ ...r }))];
+    };
+    const LIVE = live(), byOf = (rows: Row[]) => new Map<string, Row>(rows.map((r) => [r.symbol, r]));
+    const sumW = LIVE.reduce((a, r) => a + (r.weight ?? 0), 0);
+    {
+      const cs = companiesOf ? companiesOf(LIVE) : [], g = cs.find((c) => c.some((l) => l.symbol === "GOOG"));
+      const m = mergeClasses(LIVE.map((r) => ({ ...r }))), mg = m.find((r) => (r.classes ?? []).includes("GOOG"));
+      ck(`L3: the live-like list (${LIVE.length} lines whose shares add to ${sumW.toFixed(2)}): R1 makes ${cs.length} companies, GOOGL and GOOG one (${g?.map((l) => l.symbol).join(" + ") ?? "not one"}); MOVERS merges them into one row, ${mg?.symbol ?? "none"}'s (the more traded), whose share is the larger of the two, ${mg?.weight}, and whose cap the larger of Yahoo's, ${mg?.mcap == null ? "–" : (mg.mcap / 1e9).toFixed(1)} bn (R3)`,
+        Math.abs(sumW - 100) < 1e-9 && cs.length === 100 && (g ?? []).map((l) => l.symbol).join() === "GOOGL,GOOG" && m.length === 100 && mg?.symbol === "GOOGL" && mg?.weight === 8.46 && mg?.mcap === 3297.6e9, { cs: cs.length, g, mg: mg && { symbol: mg.symbol, classes: mg.classes, weight: mg.weight, mcap: mg.mcap } });
+    }
+    // the cells of the worked example (R4, R5): D = 8.35, T = 91.65; AAPL 13.62, GOOGL (with GOOG) 9.23, MSFT 9.03, NVDA 8.51
+    {
+      const rows = LIVE, by = byOf(rows), m = mergeClasses(rows.map((r) => ({ ...r }))), at = (s: string) => m.find((r) => r.symbol === s)!;
+      const c = { GOOGL: cellOf(at("GOOGL"), by), MSFT: cellOf(at("MSFT"), by), AAPL: cellOf({ ...at("AAPL"), pct1d: 1 }, by), NVDA: cellOf({ ...at("NVDA"), pct1d: 1 }, by) };
+      const T = 100 - 8.35, s = { AAPL: (12.48 * 100) / T, GOOGL: (8.46 * 100) / T, MSFT: (8.28 * 100) / T, NVDA: (7.8 * 100) / T };
+      ck(`L3, R5: Alphabet's row "${c.GOOGL?.text}" (its share counted once, 9.23%, × GOOGL's 1D +1.02%; today's "+0.17" added both lines), its tooltip "${c.GOOGL?.tip}"`,
+        c.GOOGL?.text === "+0.09" && Math.abs((c.GOOGL.value ?? 0) - (s.GOOGL * 1.02) / 100) < 1e-6 && c.GOOGL.tip === "GOOGL and GOOG, one company: 9.23% of the market caps in Nasdaq's list (each company once, at the larger of its classes' caps, GOOGL's) × GOOGL's 1D +1.02% (GOOG's +0.98%)", c.GOOGL);
+      ck(`L3, R4: a company of one line, its share counted once: MSFT "${c.MSFT?.text}" ("${c.MSFT?.tip}"); AAPL at +1.00% "${c.AAPL?.tip}"; NVDA "${c.NVDA?.tip}" (× ${(100 / T).toFixed(4)})`,
+        c.MSFT?.text === "+0.18" && c.MSFT.tip === "9.03% of the market caps in Nasdaq's list (each company once) × 1D +2.04%" && Math.abs((c.MSFT.value ?? 0) - (s.MSFT * 2.04) / 100) < 1e-9
+          && c.AAPL?.tip === "13.62% of the market caps in Nasdaq's list (each company once) × 1D +1.00%" && c.NVDA?.tip === "8.51% of the market caps in Nasdaq's list (each company once) × 1D +1.00%" && c.AAPL.text === "+0.14" && c.NVDA.text === "+0.09", c);
+      // the more traded line the smaller: GOOG's row, the cap GOOGL's, the 1D GOOG's (R2, R3)
+      const rows2 = live({ gTurn: 9e9 }), by2 = byOf(rows2), m2 = mergeClasses(rows2.map((r) => ({ ...r }))), g2 = m2.find((r) => (r.classes ?? []).includes("GOOGL"));
+      const c2 = g2 ? cellOf(g2, by2) : null;
+      ck(`L3, R2 and R3: where GOOG is the more traded, the row is GOOG's (${g2?.symbol}), its share the larger line's (GOOGL's 9.23%) times GOOG's own 1D: "${c2?.text}", "${c2?.tip}"`,
+        g2?.symbol === "GOOG" && c2?.text === "+0.09" && Math.abs((c2.value ?? 0) - (s.GOOGL * 0.98) / 100) < 1e-9 && c2.tip === "GOOG and GOOGL, one company: 9.23% of the market caps in Nasdaq's list (each company once, at the larger of its classes' caps, GOOGL's) × GOOG's 1D +0.98% (GOOGL's +1.02%)", { g2: g2?.symbol, c2 });
+      // a dash with today's words: one line with no share, or the row's line with no 1D; the other line with no 1D is a dash
+      // in its bracket only
+      const d0 = cellOf(at("GOOGL"), byOf(rows.map((r) => (r.symbol === "GOOG" ? { ...r, weight: 0 } : r)))), d1 = cellOf({ ...at("GOOGL"), pct1d: null }, byOf(rows.map((r) => (r.symbol === "GOOGL" ? { ...r, pct1d: null } : r))));
+      const o1 = cellOf(at("GOOGL"), byOf(rows.map((r) => (r.symbol === "GOOG" ? { ...r, pct1d: null } : r))));
+      ck(`L3, R5: a dash where a line has no share ("${d0?.text}", "${d0?.tip}") or the row's line no 1D ("${d1?.text}"); the other line's missing 1D leaves the cell ("${o1?.text}", "${o1?.tip}")`,
+        [d0, d1].every((x) => x?.text === "–" && x.value === null && x.tip === "GOOGL and GOOG: one of these lines has no market cap in Nasdaq's list the Monitor can read, or no 1D") && o1?.text === "+0.09" && o1.tip.endsWith("× GOOGL's 1D +1.02% (GOOG's –)"), { d0, d1, o1 });
+    }
+    // the five (R6): AAPL, GOOGL (with GOOG), MSFT, NVDA and AMZN, x = Σ s_c × 1D / 100, rounded only at the end
+    const IN = (rows: Row[], o: object = {}) => ({ page: "ndx", phone: false, asOf: AS, live: null, rows, members: { n: rows.length }, index: { lastAt: `${AS}T00:00:00Z`, pct: { d1: 1.2 } }, ...o });
+    {
+      const all1 = live({ p: { GOOGL: 1, GOOG: 1, MSFT: 1 } }), f = fiveOf(IN(all1)), T = 100 - 8.35;
+      const want = ((12.48 + 8.46 + 8.28 + 7.8 + 5.0) * 100) / T / 100;
+      ck(`L3, R6: the five largest companies, each once: ${f.shown ? f.five.map((r) => r.symbol).join(", ") : f.why} (today's by line AAPL, GOOGL, GOOG, MSFT, NVDA); every line +1.00%: "${f.shown ? f.text : ""}" (x ${f.shown ? f.x.toFixed(6) : "?"} = ${want.toFixed(6)}); its tooltip "${f.shown ? f.tip : ""}"`,
+        f.shown && f.five.map((r) => r.symbol).join() === "AAPL,GOOGL,MSFT,NVDA,AMZN" && Math.abs(f.x - want) < 1e-12 && f.text === "5 largest by cap share in Nasdaq's list together +0.46 pp (E) of the Nasdaq 100's +1.20%"
+          && f.tip === "The 5 largest companies by share of the market caps in Nasdaq's list, each company once: AAPL, GOOGL (with GOOG), MSFT, NVDA and AMZN. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of 10 Dec 2026, the day of these members' closes.", f);
+      // its conditions read by company: a line with no share; the shares the rows lack against the fifth company's W_c
+      const noW = fiveOf(IN(all1.map((r) => (r.symbol === "GOOG" ? { ...r, weight: 0 } : r)))), lack = fiveOf(IN(all1.filter((r) => r.symbol !== "AMZN"), { members: { n: 100 } }));
+      const g1 = fiveOf(IN(live({ gTurn: 9e9, p: { GOOGL: 1, GOOG: 1, MSFT: 1 } })));
+      ck(`L3, R6: GOOG with no share holds the part back (${noW.shown ? "shown" : noW.why}); the rows lacking AMZN's 5.00 against the fifth company's share hold it back (${lack.shown ? "shown" : lack.why}); GOOG the more traded, the label "${g1.shown ? /: ([^.]*)\./.exec(g1.tip)?.[1] : g1.why}"`,
+        !noW.shown && noW.why === "weights" && !lack.shown && lack.why === "share" && g1.shown && g1.tip.includes("each company once: AAPL, GOOG (with GOOGL), MSFT, NVDA and AMZN. "), { noW, lack, g1: g1.shown ? g1.tip : g1 });
+    }
+
+    // ---- L2: a list with no company of two lines: the page's cells, the five and their words as main's (8a02903), byte for
+    // byte; the server's sectors as main's code, copied here as it stood, on the same rows ----
+    const mainSectors = (rows: ReadonlyArray<Row>) => {   // api/index.ts indexStats at 8a02903, l.388-399, unchanged
+      const bySector = new Map<string, Row[]>();
+      for (const r of rows) { const k = r.sector ?? "Other"; bySector.set(k, [...(bySector.get(k) ?? []), r]); }
+      const wavg = (xs: Row[], f: (r: Row) => number | null) => { let s = 0, w = 0; for (const r of xs) { const v = f(r); if (v == null) continue; const ww = r.weight ?? r.mcap ?? 1; s += v * ww; w += ww; } return w ? s / w : null; };
+      const totalTurn = rows.reduce((a, r) => a + (r.turnover ?? 0), 0), totalMcap = rows.reduce((a, r) => a + (r.mcap ?? 0), 0);
+      return [...bySector.entries()].map(([sector, xs]) => {
+        const turnover = xs.reduce((a, r) => a + (r.turnover ?? 0), 0), advT = xs.reduce((a, r) => a + (r.adv_turnover ?? 0), 0), mcap = xs.reduce((a, r) => a + (r.mcap ?? 0), 0);
+        return { sector, n: xs.length, weight: xs.some((r) => r.weight != null) ? xs.reduce((a, r) => a + (r.weight ?? 0), 0) : null, mcapShare: totalMcap ? (mcap / totalMcap) * 100 : null,
+          pct1d: wavg(xs, (r) => r.pct1d), pct1w: wavg(xs, (r) => r.pct1w), pct1m: wavg(xs, (r) => r.pct1m), pct3m: wavg(xs, (r) => r.pct3m), pct12m: wavg(xs, (r) => r.pct12m), above200: xs.filter((r) => r.dma200 != null && r.close > r.dma200).length,
+          turnover, turnoverShare: totalTurn ? (turnover / totalTurn) * 100 : null, flow: advT ? turnover / advT : null,
+          mfUp: xs.reduce((a, r) => a + (r.mf_up ?? 0), 0), mfDown: xs.reduce((a, r) => a + (r.mf_down ?? 0), 0), mfNet: xs.some((r) => r.mf_net != null) ? xs.reduce((a, r) => a + (r.mf_net ?? 0), 0) : null };
+      }).sort((a, b) => (b.pct1d ?? -1e9) - (a.pct1d ?? -1e9));
+    };
+    const noPair = LIVE.map((r) => (r.symbol === "GOOG" ? { ...r, symbol: "ZZZZ", name: "Zeta Holdings" } : r));   // NDX whose second Alphabet line is another company: no company of two lines
+    const spRows = (drop: boolean): Row[] => sp.filter((r) => !drop || !["GOOG", "FOX", "NWS"].includes(r.symbol)).map((r, i) => mk(r.symbol, r.name, r.sector, null, i % 17 === 0 ? null : 5e9 + ((i * 7919) % 997) * 1e9, i % 29 === 0 ? null : ((i * 31) % 19) / 4 - 2.2, 1e8 + i * 3e6, i));
+    const nkRows = (pair: boolean): Row[] => Array.from({ length: 30 }, (_, i) => mk(pair && i === 1 ? "1300A.T" : `${1300 + i * 37}.T`, pair && i === 1 ? "Stand-in Holdings" : `Stand-in ${i}`, ["Technology", "Financials", "Consumer Goods"][i % 3], 0.5 + ((i * 13) % 7) / 3, 2e11 + i * 1e10, ((i * 17) % 13) / 3 - 2, 1e9 + i * 1e7, i)).map((r, i) => (pair && i === 0 ? { ...r, symbol: "1300.T", name: "Stand-in Holdings", sector: "Financials" } : r));
+    {
+      const LISTS: Array<[string, string, Row[]]> = [["NDX", "NDX with one Alphabet line", noPair], ["SP500", "S&P 500 without GOOG, FOX and NWS", spRows(true)], ["NK225", "a Nikkei 225 of 30 lines", nkRows(false)], ["TOPIX", "every row without a cap or a move", spRows(true).slice(0, 40).map((r) => ({ ...r, mcap: null, pct1d: null }))]];
+      const same = LISTS.map(([idx, label, rows]) => { const before = JSON.stringify(rows), a = sectorsOf ? JSON.stringify(sectorsOf(idx, rows)) : "", b = JSON.stringify(mainSectors(rows)); return { label, same: a === b, kept: JSON.stringify(rows) === before, pairs: companiesOf ? companiesOf(rows).filter((c) => c.length > 1).length : -1 }; });
+      ck(`L2: the server's sectors on a list with no company of two lines are main's, byte for byte (${same.map((x) => `${x.label}: ${x.same ? "the same" : "NOT the same"}`).join("; ")}), and the rows are left as they were`,
+        !!sectorsOf && same.every((x) => x.same && x.kept && x.pairs === 0), same);
+      const by = byOf(noPair), m = mergeClasses(noPair.map((r) => ({ ...r }))), cells = m.map((r) => ({ r, c: cellOf(r, by) }));
+      const main = (r: Row) => { const w = r.weight, p = r.pct1d; if (!(typeof w === "number" && w > 0) || typeof p !== "number") return { text: "–", tip: typeof w === "number" && w > 0 ? "" : "Nasdaq's list gives no market cap the Monitor can read for it", value: null }; const v = (w * p) / 100; return { text: fmtSigned(v, 2), tip: `${fmtNum(w, 2)}% of the market caps in Nasdaq's list × 1D ${fmtPct(p, 2)}`, value: v }; };
+      const off = cells.filter(({ r, c }) => { const x = main(r); return c.text !== x.text || c.tip !== x.tip || c.value !== x.value; });
+      const f = fiveOf(IN(noPair, { members: { n: noPair.length } })), five = [...noPair].sort((a, b) => (b.weight as number) - (a.weight as number) || (a.symbol < b.symbol ? -1 : 1)).slice(0, 5);
+      const fx = five.reduce((a, r) => a + ((r.weight as number) * (r.pct1d as number)) / 100, 0);
+      ck(`L2: the page on that NDX list: each of the ${cells.length} cells main's figure, value and words (${off.length} not); the five main's (${f.shown ? f.five.map((r) => r.symbol).join(", ") : f.why}), x ${f.shown ? f.x : "?"} = ${fx}, its words today's ("${f.shown ? f.tip.slice(0, 60) : ""}…")`,
+        off.length === 0 && f.shown && f.five.map((r) => r.symbol).join() === five.map((r) => r.symbol).join() && f.x === fx && f.tip === `The 5 largest by share of the market caps in Nasdaq's list: ${five.slice(0, 4).map((r) => r.symbol).join(", ")} and ${five[4].symbol}. Their contributions added together, an estimate (E). The Nasdaq 100's 1D is its row's on MARKETS, at its booked close of 10 Dec 2026, the day of these members' closes.`, { off: off.slice(0, 3), f });
+    }
+
+    // ---- L4: the server's sectors over companies (R7), on the live-like list and on S&P 500's fixture with its three pairs ----
+    {
+      const sec = sectorsOf ? sectorsOf("NDX", LIVE) : [], T = 100 - 8.35, comm = sec.find((x) => x.sector === "Communication Services"), it = sec.find((x) => x.sector === "Information Technology");
+      const restComm = rest.filter((r) => r.sector === "Communication Services"), restIT = rest.filter((r) => r.sector === "Information Technology");
+      const wComm = ((8.46 + restComm.reduce((a, r) => a + (r.weight as number), 0)) * 100) / T, wIT = ((12.48 + 8.28 + 7.8 + restIT.reduce((a, r) => a + (r.weight as number), 0)) * 100) / T;
+      const tot = sec.reduce((a, x) => a + (x.weight ?? 0), 0), mainComm = mainSectors(LIVE).find((x) => x.sector === "Communication Services");
+      ck(`L4, R7: NDX's Wt % counts Alphabet once: Communication Services ${comm?.weight?.toFixed(3)} (GOOGL's 8.46 and the sector's other lines, × 100 / 91.65 = ${wComm.toFixed(3)}; main's ${mainComm?.weight?.toFixed(3)}, both lines), Information Technology ${it?.weight?.toFixed(3)} (× 1.0911: ${wIT.toFixed(3)}); the sectors add to ${tot.toFixed(9)} with every line priced; N still counts lines (${comm?.n})`,
+        !!comm && !!it && Math.abs((comm.weight ?? 0) - wComm) < 1e-9 && Math.abs((it.weight ?? 0) - wIT) < 1e-9 && Math.abs(tot - 100) < 1e-9 && comm.n === 2 + restComm.length, { comm, it, tot });
+      const mAll = LIVE.reduce((a, r) => a + (r.mcap ?? 0), 0) - 3249.1e9, mComm = 3297.6e9 + restComm.reduce((a, r) => a + (r.mcap ?? 0), 0);
+      ck(`L4, R7: Mkt cap % counts Alphabet's cap once (M_c, the larger of its lines' Yahoo caps): Communication Services ${comm?.mcapShare?.toFixed(4)} = ${((mComm / mAll) * 100).toFixed(4)} (its numerator 3,297.6 bn for Alphabet, not 6,546.7; the list's total less 3,249.1 bn); the sectors add to ${sec.reduce((a, x) => a + (x.mcapShare ?? 0), 0).toFixed(9)}`,
+        !!comm && Math.abs((comm.mcapShare ?? 0) - (mComm / mAll) * 100) < 1e-9 && Math.abs(sec.reduce((a, x) => a + (x.mcapShare ?? 0), 0) - 100) < 1e-9, comm);
+      // a sector's 1D is the weighted mean of its drawer's rows (MOVERS' merged rows), each at its share (NDX) or its cap
+      const drawer = (rows: Row[], k: "weight" | "mcap") => { const m = mergeClasses(rows.map((r) => ({ ...r }))); const by = new Map<string, number>(); for (const s of new Set(m.map((r) => r.sector ?? "Other"))) { const xs = m.filter((r) => (r.sector ?? "Other") === s && r.pct1d != null); const w = xs.reduce((a, r) => a + ((r[k] as number | null) ?? 0), 0); by.set(s, xs.reduce((a, r) => a + (r.pct1d as number) * ((r[k] as number | null) ?? 0), 0) / w); } return by; };
+      const dN = drawer(LIVE, "weight"), offN = sec.filter((x) => x.pct1d != null && Math.abs(x.pct1d - (dN.get(x.sector) ?? NaN)) > 1e-9);
+      const spP = spRows(false).map((r) => (r.mcap == null ? { ...r, mcap: 1e9 } : r)), secS = sectorsOf ? sectorsOf("SP500", spP) : [], dS = drawer(spP, "mcap"), offS = secS.filter((x) => x.pct1d != null && Math.abs(x.pct1d - (dS.get(x.sector) ?? NaN)) > 1e-9);
+      const mainS = mainSectors(spP), commS = secS.find((x) => x.sector === "Communication Services"), commMain = mainS.find((x) => x.sector === "Communication Services");
+      ck(`L4, R7: each sector's 1D is the mean of its drawer's rows (one per company), at its share on NDX (${sec.length - offN.length} of ${sec.length} sectors) and at its Yahoo cap on S&P 500 with GOOG, FOX and NWS beside their pairs (${secS.length - offS.length} of ${secS.length}); S&P 500's Communication Services 1D ${commS?.pct1d?.toFixed(6)}, main's ${commMain?.pct1d?.toFixed(6)}`,
+        sec.length > 0 && offN.length === 0 && secS.length > 0 && offS.length === 0 && !!commS && !!commMain && Math.abs((commS.pct1d ?? 0) - (commMain.pct1d ?? 0)) > 1e-9, { offN: offN.map((x) => [x.sector, x.pct1d, dN.get(x.sector)]), offS: offS.map((x) => [x.sector, x.pct1d, dS.get(x.sector)]) });
+      // a company of two lines whose row line has no 1D is left out of that period; the other line's move is never used
+      const noMove = live().map((r) => (r.symbol === "GOOGL" ? { ...r, pct1d: null } : r)), secNo = sectorsOf ? sectorsOf("NDX", noMove).find((x) => x.sector === "Communication Services") : null;
+      const others = noMove.filter((r) => r.sector === "Communication Services" && r.symbol !== "GOOG" && r.symbol !== "GOOGL"), wantNo = others.reduce((a, r) => a + (r.pct1d as number) * (r.weight as number), 0) / others.reduce((a, r) => a + (r.weight as number), 0);
+      ck(`L4, R7: a company whose row line (GOOGL) has no 1D is left out of the sector's 1D (${secNo?.pct1d?.toFixed(6)} = ${wantNo.toFixed(6)}), GOOG's own move never standing for it`, !!secNo && Math.abs((secNo.pct1d ?? 0) - wantNo) < 1e-9, secNo);
+      // NK225: Nikkei's published weights are each line's own: a planted pair's weights still add and its moves are each
+      // line's, as main; only Mkt cap % counts its Yahoo cap once
+      const nk = nkRows(true), a = sectorsOf ? sectorsOf("NK225", nk) : [], b = mainSectors(nk), pk = companiesOf ? companiesOf(nk).filter((c) => c.length > 1).map((c) => c.map((l) => l.symbol).join("+")) : [];
+      const fin = a.find((x) => x.sector === "Financials"), finB = b.find((x) => x.sector === "Financials");
+      ck(`L4: a Nikkei 225 pair planted (${pk.join(", ") || "none found"}): its published weights still add (Financials Wt % ${fin?.weight?.toFixed(4)}, main's ${finB?.weight?.toFixed(4)}) and the moves are main's in every sector (${a.filter((x) => b.some((y) => y.sector === x.sector && y.pct1d === x.pct1d && y.pct12m === x.pct12m)).length} of ${a.length}); its Mkt cap % counts its cap once (${fin?.mcapShare?.toFixed(4)} below main's ${finB?.mcapShare?.toFixed(4)})`,
+        pk.join() === "1300A.T+1300.T" || pk.join() === "1300.T+1300A.T" ? !!fin && !!finB && fin.weight === finB.weight && a.every((x) => b.some((y) => y.sector === x.sector && y.pct1d === x.pct1d && y.pct12m === x.pct12m && y.weight === x.weight)) && (fin.mcapShare ?? 0) < (finB.mcapShare ?? 0) - 1e-6 : false, { pk, fin, finB });
+      // the server's own route uses the one rule and sends its rows as they are (no new field)
+      const api = readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8") as string;
+      const route = { imports: /import \{[^}]*\bsectorsOf\b[^}]*\} from "\.\.\/_shared\/rules\/company\.ts";/.test(api), calls: /const sectors = sectorsOf\(idx, rows\);/.test(api), ownGone: !/const wavg = \(xs: StatRow\[\]/.test(api) && !/totalMcap = rows\.reduce/.test(api), rows: api.includes("return { idx, asOf, live, quoteAt, mfAt, mfD, breadth, sectors, movers: { top: sorted.slice(0, 15), bottom: sorted.slice(-15).reverse() }, shorts, rows, members };") };
+      ck(`L4: api/index.ts indexStats takes its sectors from the one rule (${Object.entries(route).map(([k, v]) => `${k} ${v}`).join(", ")}): its rows, movers and fields as before`, Object.values(route).every(Boolean), route);
+    }
+
+    // ---- R3, R8: MOVERS', HEAT MAP's and the drawer's rows: one per company, its cap the larger of its lines' (never added),
+    // its share the larger (W_c), its turnover and flows each line's added, its move and name its row line's ----
+    {
+      const m = mergeClasses(LIVE.map((r) => ({ ...r }))), g = m.find((r) => r.symbol === "GOOGL") as (Row & { classes?: string[] }) | undefined;
+      ck(`R3, R8: Alphabet's merged row: share ${g?.weight} (the larger, W_c), cap ${g?.mcap == null ? "–" : (g.mcap / 1e9).toFixed(1)} bn (the larger), turnover ${g?.turnover == null ? "–" : (g.turnover / 1e9).toFixed(1)} bn (both lines'), 1D ${g?.pct1d} and name "${g?.name}" (GOOGL's); its sector drawer's cap ${(m.filter((r) => r.sector === "Communication Services").reduce((a, r) => a + (r.mcap ?? 0), 0) / 1e9).toFixed(1)} bn`,
+        !!g && g.weight === 8.46 && g.mcap === 3297.6e9 && g.turnover === 10e9 && g.pct1d === 1.02 && g.name === "Alphabet Inc." && (g.classes ?? []).join() === "GOOGL,GOOG", g);
+      // the more traded line the one with the smaller share (GOOG 8.35, 9.0 bn traded; GOOGL 8.46, 6.0 bn): the company's
+      // row is GOOG's, with GOOG's move, while its share and cap stay the larger line's, GOOGL's (W_c, M_c), in MOVERS'
+      // merged row and in the server's sectors, whose weights still add to 100 (the gaps P12 and P19/P20 of the first checks)
+      const lg = live({ gTurn: 9e9 }), mg = mergeClasses(lg.map((r) => ({ ...r }))).find((r) => (r.classes ?? []).includes("GOOGL")) as (Row & { classes?: string[] }) | undefined;
+      const secG = sectorsOf ? sectorsOf("NDX", lg) : [], cG = secG.find((x) => x.sector === "Communication Services"), T = 100 - 8.35;
+      const restC = rest.filter((r) => r.sector === "Communication Services"), wC = ((8.46 + restC.reduce((a, r) => a + (r.weight as number), 0)) * 100) / T;
+      const dC = (0.98 * 8.46 + restC.reduce((a, r) => a + (r.pct1d as number) * (r.weight as number), 0)) / (8.46 + restC.reduce((a, r) => a + (r.weight as number), 0));
+      // and Mkt cap % takes M_c, GOOGL's cap (the larger), though the row shows GOOG's line (the gap N4 of the second checks)
+      const mcG = ((3297.6e9 + restC.reduce((a, r) => a + (r.mcap ?? 0), 0)) / (lg.reduce((a, r) => a + (r.mcap ?? 0), 0) - 3249.1e9)) * 100;
+      ck(`R7 where the more traded line has the smaller cap (GOOG 3,249.1 bn, 9.0 bn traded; GOOGL 3,297.6 bn): Communication Services' Mkt cap % ${cG?.mcapShare?.toFixed(4)} takes M_c, GOOGL's cap, not the row line's (${mcG.toFixed(4)}); the sectors' Mkt cap % add to ${secG.reduce((a, x) => a + (x.mcapShare ?? 0), 0).toFixed(6)}`,
+        !!cG && Math.abs((cG.mcapShare ?? 0) - mcG) < 1e-9 && Math.abs(secG.reduce((a, x) => a + (x.mcapShare ?? 0), 0) - 100) < 1e-9, cG);
+      ck(`R3, R8 and R7 where the more traded line has the smaller share (GOOG 8.35, 9.0 bn traded; GOOGL 8.46, 6.0 bn): the merged row is ${mg?.symbol}'s (${(mg?.classes ?? []).join(" + ")}), 1D ${mg?.pct1d}, its share ${mg?.weight} and cap ${mg?.mcap == null ? "–" : (mg.mcap / 1e9).toFixed(1)} bn GOOGL's, the larger; Communication Services' Wt % ${cG?.weight?.toFixed(4)} (GOOGL's 8.46 and the sector's other lines, × 100 / 91.65 = ${wC.toFixed(4)}), its 1D ${cG?.pct1d?.toFixed(6)} (GOOG's move at W_c: ${dC.toFixed(6)}); the sectors' Wt % add to ${secG.reduce((a, x) => a + (x.weight ?? 0), 0).toFixed(6)}`,
+        !!mg && mg.symbol === "GOOG" && (mg.classes ?? []).join() === "GOOG,GOOGL" && mg.pct1d === 0.98 && mg.weight === 8.46 && mg.mcap === 3297.6e9 && !!cG && Math.abs((cG.weight ?? 0) - wC) < 1e-9 && Math.abs((cG.pct1d ?? 0) - dC) < 1e-9 && Math.abs(secG.reduce((a, x) => a + (x.weight ?? 0), 0) - 100) < 1e-9,
+        { mg: mg && { symbol: mg.symbol, weight: mg.weight, mcap: mg.mcap, pct1d: mg.pct1d }, cG });
+      // HEAT MAP (computer and phone) and the sector drawer are drawn from MOVERS' merged rows: one tile and one drawer row
+      // per company (the gaps P24 and P25 of the first checks). Read off the views' source: this file loads no React
+      const eqv = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, eqp = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
+      const heats = [...`${eqv}\n${eqp}`.matchAll(/<HeatMap\b[^>]*>/g)].map((x) => x[0]), mergedOf = /const merged = useMemo\(\(\) => \(s \? mergeClasses\(s\.rows\) : \[\]\), \[s\]\);/;
+      const from = { merged: mergedOf.test(eqv) && mergedOf.test(eqp), heat: heats.length === 2 && heats.every((h) => /\srows=\{merged\}/.test(h)), drawer: /\n {2}const drawerRows = s && drawer \? merged\.filter\(\(r\) => \(r\.sector \?\? "Other"\) === drawer\) : \[\];\n/.test(eqv) && /<SectorDrawer\b[^>]*\srows=\{drawerRows\}/.test(eqv) && (eqv.match(/<SectorDrawer\b/g) ?? []).length === 1 };
+      ck(`R8: HEAT MAP, on the computer and the phone, and the sector drawer are drawn from MOVERS' merged rows (lib/classes.ts mergeClasses on the answer's rows), one tile and one row per company (${Object.entries(from).map(([k, v]) => `${k} ${v}`).join(", ")}; ${heats.join(" | ")})`,
+        Object.values(from).every(Boolean), { from, heats });
+    }
+
+    // ---- R10, W1 to W8: the words. The Contrib. head's tooltip always says each company counts once (the rule is the
+    // page's own); the sector tooltips add the clause only where the answer's sectors count a company of two lines once
+    // (the answer's rows hold one, and its sectors are the one rule's: a server of before keeps its own words) ----
+    {
+      const W1 = "Contribution: the member's 1D times its share of the market caps in Nasdaq's list, in percentage points, worked out by the Monitor. Each company counts once, in its share and in the caps it is a share of: one with two share classes in the list (GOOG and GOOGL) is one row, at the larger of its classes' caps, times the 1D on that row. An estimate (E): the Nasdaq 100's own weights are not read. A dash where Nasdaq's list gives no market cap the Monitor can read for it. The panel's head adds together the contributions of the 5 largest companies by share of the market caps in Nasdaq's list, against the Nasdaq 100's move, only after the close: where the Nasdaq 100's row on MARKETS is at its booked close of the same day as the members' closes, and its 1D is 0.10% or more either way.";
+      ck(`W1: the Contrib. head's tooltip, the designer's words ("${String(CB.CONTRIB_TIP).slice(0, 80)}…")`, CB.CONTRIB_TIP === W1, CB.CONTRIB_TIP);
+      // C1F-1: the answer's rows are the priced lines, and D is worked out from them alone, so a member with no price may be
+      // a company's other line, its cap still among the caps of the list: W1's sentence on each company counted once is
+      // drawn only where every member of the list is priced (pricedOf n = m, the five's own condition), and held back
+      // with GOOG unpriced (the case of the first checks: D = 0, GOOGL's share as stored), with any member unpriced, and
+      // where the list's count is not sent; the rest of W1 is drawn as it is
+      const tipOf = fn<(rows: ReadonlyArray<{ close?: number | null }>, members: { n: number } | null | undefined) => string>(CB, "contribTip"), ONCE = typeof CB.CONTRIB_ONCE === "string" ? CB.CONTRIB_ONCE : "";
+      const noGoog = LIVE.filter((r) => r.symbol !== "GOOG"), sansOnce = W1.replace(ONCE, "");
+      const tw = tipOf ? { all: tipOf(LIVE, { n: LIVE.length }), noGoog: tipOf(noGoog, { n: LIVE.length }), noClose: tipOf(LIVE.map((r) => (r.symbol === "R05" ? { ...r, close: null as unknown as number } : r)), { n: LIVE.length }), noCount: tipOf(LIVE, null) } : null;
+      const dNoGoog = (() => { const c = cellOf(noGoog.find((r) => r.symbol === "GOOGL")!, byOf(noGoog)); return c?.tip; })();
+      ck(`C1F-1: the head's tooltip says each company counts once only where every member is priced (${tw ? Object.entries(tw).map(([k, v]) => `${k}: ${v === W1 ? "W1" : v === sansOnce ? "W1 without the sentence" : "other"}`).join(", ") : "no contribTip"}); with GOOG unpriced GOOGL's cell is its share as stored ("${dNoGoog}"), so the sentence would be untrue there`,
+        !!tw && ONCE.length > 0 && W1.includes(ONCE) && sansOnce.length === W1.length - ONCE.length && !/counts once/.test(sansOnce) && tw.all === W1 && tw.noGoog === sansOnce && tw.noClose === sansOnce && tw.noCount === sansOnce && dNoGoog === "8.46% of the market caps in Nasdaq's list × 1D +1.02%", { tw, ONCE });
+      const st = LB.sectorsTip as (i: string, h?: string | null) => string, wt = LB.weightTip as (i: string, h?: string | null) => string | undefined, mt = LB.mcapShareTip as (t: string | null, i?: string, h?: string | null) => string;
+      const H = "GOOGL and GOOG";
+      const tips = { spx: st("SP500", H), ndx: st("NDX", H), nk: st("NK225", H), other: st("TOPIX", H), twse: st("TWSE", H), wNdx: wt("NDX", H), wNk: wt("NK225", H), m: mt("24 Nov 10:12 SGT", "NDX", H), mT: mt("24 Nov 10:12 SGT", "TWSE", H) };
+      const want = {
+        spx: "GICS sectors as Wikipedia's S&P 500 list gives them. Sector moves are weighted by market cap (Yahoo Finance), a company with two share classes in the list (here GOOGL and GOOG) counted once.",
+        ndx: "GICS sector names: from Wikipedia's S&P 500 list where the name is in it, else Yahoo Finance's classification mapped to GICS names. Sector moves weight each member by its share of the market caps in Nasdaq's list, a company with two share classes in the list (here GOOGL and GOOG) counted once.",
+        nk: "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by Nikkei's published weights.",
+        other: "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance), a company with two share classes in the list (here GOOGL and GOOG) counted once.",
+        twse: "GICS sector names from Yahoo Finance's classification. Sector moves are weighted by market cap (Yahoo Finance), a company with two share classes in the list (here GOOGL and GOOG) counted once.",
+        wNdx: "Each sector's share of the market caps in Nasdaq's list, a company with two share classes in the list (here GOOGL and GOOG) counted once; worked out by the Monitor. Sector moves are weighted by it. Not the Nasdaq 100's own weights, which are not read.",
+        wNk: "Nikkei's published weights, Nikkei 225 weights file",
+        m: "Each sector's share of the members' market caps from Yahoo Finance's quotes of 24 Nov 10:12 SGT, a company with two share classes in the list (here GOOGL and GOOG) counted once",
+        mT: "Each sector's share of the companies' market caps from Yahoo Finance's quotes of 24 Nov 10:12 SGT, a company with two share classes in the list (here GOOGL and GOOG) counted once",
+      } as Record<string, string>;
+      const off = Object.keys(want).filter((k) => (tips as Record<string, string | undefined>)[k] !== want[k]);
+      const plain = st("NDX") === st("NDX", null) && wt("NDX") === wt("NDX", null) && mt("x", "NDX") === mt("x", "NDX", null) && !/counted once/.test(st("SP500") + wt("NDX") + mt("x", "SP500"));
+      ck(`W6 to W8: where the answer's sectors count a company of two lines once, the tooltips say so, naming its lines (${Object.keys(want).length - off.length} of ${Object.keys(want).length} in the designer's words with the lines named); NK225's unchanged; no "member" in TWSE's; without such a company the words are today's (${plain})`,
+        off.length === 0 && plain && !/member/.test(tips.twse + tips.mT), off.map((k) => [k, (tips as Record<string, unknown>)[k]]));
+      // which: the lines named where the answer's rows hold a company of two or more and its sectors are the one rule's
+      const onceHere = fn<(idx: string, rows: ReadonlyArray<Row>, sectors: ReadonlyArray<Sec>) => string | null>(CL, "onceHere");
+      const spP = spRows(false).map((r) => (["GOOGL", "FOXA", "NWSA"].includes(r.symbol) ? { ...r, turnover: 9e12 } : r));
+      const h = onceHere && sectorsOf ? { now: onceHere("NDX", LIVE, sectorsOf("NDX", LIVE)), old: onceHere("NDX", LIVE, mainSectors(LIVE)), none: onceHere("NDX", noPair, sectorsOf("NDX", noPair)), sp: onceHere("SP500", spP, sectorsOf("SP500", spP)) } : null;
+      ck(`R10: the lines named only where the answer's sectors count each company once: the new server "${h?.now}", a server of before (main's sectors) ${JSON.stringify(h?.old)}, no company of two lines ${JSON.stringify(h?.none)}; S&P 500's fixture "${h?.sp}"`,
+        !!h && h.now === "GOOGL and GOOG" && h.old === null && h.none === null && h.sp === "GOOGL and GOOG; FOXA and FOX; NWSA and NWS", h);
+      // a server of before whose sectors differ from the rule's by less than 1 in every figure (two small lines in a list of
+      // 101) is told apart all the same: the sectors are the rule's to the last digit, or the words stay today's (the gap
+      // P26 of the first checks: a tolerance of 1)
+      const small = live().map((r) => (r.symbol === "GOOG" ? { ...r, weight: 0.3, mcap: 30e9 } : r.symbol === "GOOGL" ? { ...r, weight: 0.31, mcap: 31e9 } : r));
+      const KS = ["weight", "mcapShare", "pct1d", "pct1w", "pct1m", "pct3m", "pct12m"] as const, newS = sectorsOf ? sectorsOf("NDX", small) : [], oldS = mainSectors(small);
+      const gap = Math.max(0, ...newS.flatMap((x) => { const y = oldS.find((o) => o.sector === x.sector); return KS.map((k) => (y && x[k] != null && y[k] != null ? Math.abs((x[k] as number) - (y[k] as number)) : 0)); }));
+      const hs = onceHere && sectorsOf ? { now: onceHere("NDX", small, newS), old: onceHere("NDX", small, oldS) } : null;
+      ck(`R10: a server of before whose sectors are within ${gap.toFixed(3)} of the rule's in every figure (GOOG 0.30 and GOOGL 0.31 in a list of ${small.length} lines) is told apart: the lines named with the rule's sectors ("${hs?.now}"), none with main's (${JSON.stringify(hs?.old)})`,
+        !!hs && hs.now === "GOOGL and GOOG" && hs.old === null && gap > 1e-3 && gap < 1 && newS.length === oldS.length, { hs, gap });
+      const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string;
+      const drawn = { here: /const here = useMemo\(\(\) => \(s \? onceHere\(s\.idx, s\.rows, s\.sectors\) : null\), \[s\]\);/.test(eq), sectors: eq.includes("title={sectorsTip(ix.stats, here)}"), w: eq.includes("const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);") };
+      ck(`R10: EQUITIES draws them so (${Object.entries(drawn).map(([k, v]) => `${k} ${v}`).join(", ")})`, Object.values(drawn).every(Boolean), drawn);
+      // R11: Help's "Sector performance" row, both layouts
+      const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8") as string;
+      const W9 = `["Sector performance", "GICS sectors, weighted by Nikkei's published weights on the Nikkei 225, by each company's share of the market caps in Nasdaq's list on NASDAQ COMP, otherwise by market capitalisation (Yahoo Finance); a company with two share classes in a list (GOOG and GOOGL) counts once."]`;
+      ck(`R11, W9: Help's "Sector performance" row says how sectors are weighted on each list and that a company of two share classes counts once (no "index weight where published": NASDAQ COMP's weights are not published ones)`, help.includes(W9) && !help.includes("weighted by index weight where published"), help.match(/\["Sector performance", "[^"]*"\]/)?.[0]);
     }
   }
 
@@ -11272,14 +11634,16 @@ globalThis.fetch = async (input, init = {}) => {
       // LC-IDX2 (11 Dec 2026): the new lines of the part "equities" (NDX's caps and shares, each list's rows with no sector)
       // come from the part's own first read, so they keep DB-R1's rules: every request with the 20 s limit, the same two
       // requests as before; after a stop the part asks nothing and prints its head and "not asked" alone; a first read
-      // that runs out of time prints the part's own words and none of the new lines
-      const IXR = [{ idx: "NDX", symbol: "GOOG", d: "2026-12-10", mcap: 1.9e12, weight: 3.05, sector: null, turnover: 4e9 }, { idx: "NDX", symbol: "GOOGL", d: "2026-12-10", mcap: 2.0e12, weight: 3.21, sector: "Communication Services", turnover: 6e9 }];
-      const NEWL = /^ {2}NDX caps \(US\$ bn|^ {2}NDX shares of the caps|^ {2}\S+(?: list\))? sectors: \d+ of \d+ rows with no sector/;
+      // that runs out of time prints the part's own words and none of the new lines. Since C1-FIX (R14) the same read takes
+      // each row's stored name, for R1's lines (each list's companies of two or more lines; NDX's GOOG and GOOGL), and the
+      // same holds for them; the names (an e-mail address, a person's name, a sentinel) are printed nowhere
+      const IXR = [{ idx: "NDX", symbol: "GOOG", d: "2026-12-10", mcap: 1.9e12, weight: 3.05, sector: null, turnover: 4e9, name: "ZqDBRNAMEXs Jane Roe <jane.roe@example.org> Inc. Class C Capital Stock" }, { idx: "NDX", symbol: "GOOGL", d: "2026-12-10", mcap: 2.0e12, weight: 3.21, sector: "Communication Services", turnover: 6e9, name: "ZqDBRNAMEXs Jane Roe <jane.roe@example.org> Inc." }];
+      const NEWL = /^ {2}NDX caps \(US\$ bn|^ {2}NDX shares of the caps|^ {2}\S+(?: list\))? sectors: \d+ of \d+ rows with no sector|^ {2}\S+(?: list\))? companies with two or more lines: |^ {2}NDX GOOG and GOOGL: /;
       const eqOk = runLc(world({ rows: { constituent_stats: IXR } }), 60e3, "equities"), eqStop = runLc(world({ errors: { job_runs: T57014 }, rows: { constituent_stats: IXR } }), 60e3, "jobs,equities");
       const eqCut = runLc(world({ hang: "constituent_stats", rows: { constituent_stats: IXR } }), 30e3, "equities,alerts");
-      const newOf = (r: LcRun) => r.out.split("\n").filter((l) => NEWL.test(l));
-      ck(`LC-IDX2 keeps DB-R1's rules: its lines (${newOf(eqOk).length} in a healthy run: "${(newOf(eqOk)[2] ?? "none").trim()}") come from the part's two requests as before, each with the 20 s limit (${dbReqs(eqOk).join(" | ")}); after a stop the part says "${(next(eqStop, "== EQUITIES") ?? "").trim()}" and asks nothing (${dbReqs(eqStop).filter((l) => l.includes("constituent_stats")).length} requests of constituent_stats); a first read that runs out of time says "${(next(eqCut, "== EQUITIES") ?? "").trim()}", prints none of them (${newOf(eqCut).length}) and the part after it is not asked`,
-        eqOk.status === 0 && newOf(eqOk).length === 3 && newOf(eqOk)[2] === `  NDX sectors: 1 of 2 rows with no sector (FLOW's "Other"), 40.00% of the list's turnover` && JSON.stringify(dbReqs(eqOk)) === JSON.stringify(Array(2).fill("GET /rest/v1/constituent_stats limit 20000"))
+      const newOf = (r: LcRun) => r.out.split("\n").filter((l) => NEWL.test(l)), named = (r: LcRun) => /ZqDBRNAMEXs|Jane Roe|example\.org|Capital Stock/.test(`${r.out}\n${r.err}`);
+      ck(`LC-IDX2 keeps DB-R1's rules: its lines and C1-FIX's (${newOf(eqOk).length} in a healthy run: "${(newOf(eqOk)[2] ?? "none").trim()}", "${(newOf(eqOk)[4] ?? "none").trim()}"; no stored name printed: ${![eqOk, eqStop, eqCut].some(named)}) come from the part's two requests as before, each with the 20 s limit (${dbReqs(eqOk).join(" | ")}); after a stop the part says "${(next(eqStop, "== EQUITIES") ?? "").trim()}" and asks nothing (${dbReqs(eqStop).filter((l) => l.includes("constituent_stats")).length} requests of constituent_stats); a first read that runs out of time says "${(next(eqCut, "== EQUITIES") ?? "").trim()}", prints none of them (${newOf(eqCut).length}) and the part after it is not asked`,
+        eqOk.status === 0 && newOf(eqOk).length === 5 && newOf(eqOk)[2] === `  NDX sectors: 1 of 2 rows with no sector (FLOW's "Other"), 40.00% of the list's turnover` && JSON.stringify(newOf(eqOk).slice(3)) === JSON.stringify(["  NDX companies with two or more lines: 1 (2 lines)", "  NDX GOOG and GOOGL: one company"]) && ![eqOk, eqStop, eqCut].some(named) && JSON.stringify(dbReqs(eqOk)) === JSON.stringify(Array(2).fill("GET /rest/v1/constituent_stats limit 20000"))
           && eqStop.status === 0 && next(eqStop, "== EQUITIES") === NOT_ASKED && newOf(eqStop).length === 0 && !dbReqs(eqStop).some((l) => l.includes("constituent_stats"))
           && eqCut.status === 0 && next(eqCut, "== EQUITIES") === `  could not be read (no answer within 20 s; ${HID})` && newOf(eqCut).length === 0 && next(eqCut, "== alerts of") === NOT_ASKED && dbReqs(eqCut).length === 1, { ok: told(eqOk), stop: told(eqStop), cut: told(eqCut), okNew: newOf(eqOk) });
       // the minute's note on stuck rows whose earlier close could not be read (_shared/tick.ts): printed, a count in fixed

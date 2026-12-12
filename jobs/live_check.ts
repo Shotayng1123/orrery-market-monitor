@@ -1,6 +1,8 @@
 // A read-only look at the live database (Shota, 19 Nov 2026): what the jobs last did, whether EQUITIES has
 // today's quotes (and, since IDX-3c, how many of each list's rows carry a usable σ; since LC-IDX2, how many have no sector,
-// and NDX's stored caps and shares of five symbols written here), the alerts of the last two days, the reasons for big moves and what they cost, how much of the
+// and NDX's stored caps and shares of five symbols written here; since C1-FIX, how many companies of two or more share
+// lines each list holds by the page's and the server's one rule, from the stored names, which are read and never
+// printed), the alerts of the last two days, the reasons for big moves and what they cost, how much of the
 // EDINET DB allowance is used, and how many results dates of each list carry Yahoo's mark. It changes nothing. It
 // prints market data and counts only: no email address, no watchlist's name, no account detail.
 // The log of a job on GitHub is public. job_runs, source_status and GitHub's answers keep errors' own messages on
@@ -31,6 +33,7 @@ import { quotes } from "../supabase/functions/_shared/yahoo.ts";
 import { feedFor, headlineQuery, instrumentPage, INSTRUMENT_COLS, tableRow } from "../supabase/functions/_shared/pagefeed.ts";
 import type { InstrumentDef } from "../supabase/functions/_shared/instrstats.ts";
 import { SIGMA_MIN, usableSd } from "../supabase/functions/_shared/sigma.ts";
+import { companiesOf } from "../supabase/functions/_shared/rules/company.ts";
 
 const now = Date.now();
 const age = (iso: string | null | undefined): string => { if (!iso) return "never"; const m = Math.round((now - Date.parse(iso)) / 60000); return m < 120 ? `${m} min ago` : m < 2880 ? `${(m / 60).toFixed(1)} h ago` : `${Math.round(m / 1440)} days ago`; };
@@ -275,9 +278,10 @@ async function main(): Promise<void> {
 
   await part("equities", "EQUITIES: the lists, their booked closes and today's quotes", async () => {
     // mcap, weight, sector and turnover since LC-IDX2 (below): four more columns of the same read, all of them older than
-    // q_time's, so a database that answered this read before answers it now
-    const rows: Array<{ idx: string; symbol: string; d: string; q_time: string | null; q_price: number | null; q_prev: number | null; quote_at: string | null; mcap: unknown; weight: unknown; sector: unknown; turnover: unknown }> = [];
-    for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,symbol,d,q_time,q_price,q_prev,quote_at,mcap,weight,sector,turnover").order("idx").order("symbol").range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
+    // q_time's, so a database that answered this read before answers it now; name since C1-FIX (below), a column as old
+    // as the table, read and never printed
+    const rows: Array<{ idx: string; symbol: string; d: string; q_time: string | null; q_price: number | null; q_prev: number | null; quote_at: string | null; mcap: unknown; weight: unknown; sector: unknown; turnover: unknown; name: unknown }> = [];
+    for (let from = 0; ; from += 1000) { const page = must(await sb.from("constituent_stats").select("idx,symbol,d,q_time,q_price,q_prev,quote_at,mcap,weight,sector,turnover,name").order("idx").order("symbol").range(from, from + 999)) as typeof rows; rows.push(...page); if (page.length < 1000) break; }
     const by = new Map<string, typeof rows>();
     for (const r of rows) { const a = by.get(r.idx) ?? []; a.push(r); by.set(r.idx, a); }
     for (const [idx, rs] of [...by].sort()) {
@@ -314,6 +318,24 @@ async function main(): Promise<void> {
     for (const [idx, rs] of [...by].sort()) {
       const none = rs.filter((r) => r.sector == null), turn = (xs: typeof rs): number => xs.reduce((a, r) => a + (num(r.turnover) ?? 0), 0), all = turn(rs);
       console.log(`  ${/^[A-Z][A-Z0-9]{1,9}$/.test(idx) ? idx : "(a list)"} sectors: ${none.length} of ${rs.length} rows with no sector (FLOW's "Other"), ${all > 0 ? `${((turn(none) / all) * 100).toFixed(2)}%` : "–"} of the list's turnover`);
+    }
+    // C1-FIX (11 Dec 2026), from the same first read: no request of its own. A company with two or more share lines in a
+    // list counts once in every share of caps the page and the server work out, and which lines are one company is decided
+    // by one rule, _shared/rules/company.ts R1 (companiesOf: one symbol extends the other or both share a root, and the
+    // names are equal once one trailing share-class mark is taken off each), run here as the server and the page run it.
+    // Its name is constituent_stats.name: the name api/index.ts indexStats sends the page with each row and on which the
+    // page's MOVERS, HEAT MAP and Contrib. and the server's SECTOR PERFORMANCE run R1; istats.ts writes it (the English
+    // name from Yahoo where the sectors job has set one, else the list's own). So, for each list, how many companies R1
+    // finds with two or more lines and how many lines they hold, and for NDX whether GOOG and GOOGL are one company.
+    // Names are read, never printed: counts, the list's id as the σ lines name it, and fixed words of this file only
+    const coOf = (rs: typeof rows) => companiesOf(rs.map((r) => ({ symbol: String(r.symbol), name: typeof r.name === "string" ? r.name : null })));
+    for (const [idx, rs] of [...by].sort()) {
+      const many = coOf(rs).filter((c) => c.length > 1);
+      console.log(`  ${/^[A-Z][A-Z0-9]{1,9}$/.test(idx) ? idx : "(a list)"} companies with two or more lines: ${many.length} (${many.reduce((a, c) => a + c.length, 0)} lines)`);
+    }
+    if (ndx) {
+      const both = ["GOOG", "GOOGL"].every((s) => ndx.some((r) => r.symbol === s)), one = coOf(ndx).some((c) => c.some((l) => l.symbol === "GOOG") && c.some((l) => l.symbol === "GOOGL"));
+      console.log(`  NDX GOOG and GOOGL: ${!both ? "not both in the list" : one ? "one company" : "two companies"}`);
     }
     // LC-σ (IDX-3c, 11 Dec 2026): each list's stored σ (IDX-2σa's columns, written by istats.ts), in counts and dates
     // only: the rows whose σ to their close is usable by MARKETS' rule (sigma.ts usableSd: at least SIGMA_MIN changes, a
