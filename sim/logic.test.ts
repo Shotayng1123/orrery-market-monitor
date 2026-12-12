@@ -3136,6 +3136,26 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const printed = legs.filter((j) => j.after?.if === "always()" && j.after?.run === "node e2e/widths.cjs" && j.after?.["working-directory"] === "web" && j.after?.["continue-on-error"] === "true");
     ck(`deploy-web.yml: each of the ${legs.length} browser jobs (${legs.map((j) => j.name).join(", ")}) runs node e2e/widths.cjs in web/ in the step right after its run, with if: always() and continue-on-error (${printed.length} of ${legs.length})`,
       legs.length === 6 && printed.length === 6 && JSON.stringify(legs.map((j) => j.name)) === JSON.stringify(["test", "test-2", "test-3", "test-installed", "test-2-installed", "test-3-installed"]), legs);
+    // 4b. (12 Dec 2026) each browser job drops the runner's apt sources that name packages.microsoft.com in the step right
+    // before Playwright installs Chromium's system packages: apt-get update stops that install when any one source fails,
+    // and on 12 Dec 2026 that host answered 403 to one job of run 48913548155 and to its re-run. The step's command, run
+    // on stand-in source files, removes Microsoft's (a .list and a deb822 .sources), keeps Ubuntu's, and passes where none
+    // names it or a file is missing
+    {
+      const DROP = "sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)";
+      const dropped = legs.map((l) => { const j = jobs.find((x) => x.name === l.name)!, i = j.steps.findIndex((s) => s.run === "npx playwright install --with-deps chromium"); return { name: l.name, ok: i > 0 && j.steps[i - 1].run === DROP && Object.keys(j.steps[i - 1]).length === 1 && j.steps.filter((s) => s.run === DROP).length === 1 }; });
+      const aptTmp = mkdtempSync(joinPath(tmpdir(), "orrery-apt-")), dir = joinPath(aptTmp, "sources.list.d");
+      mkdirSync(dir);
+      writeFileSync(joinPath(dir, "microsoft-prod.list"), "deb [arch=amd64] https://packages.microsoft.com/ubuntu/26.04/prod resolute main\n");
+      writeFileSync(joinPath(dir, "microsoft-prod.sources"), "Types: deb\nURIs: https://packages.microsoft.com/ubuntu/26.04/prod\nSuites: resolute\n");
+      writeFileSync(joinPath(dir, "ubuntu.sources"), "Types: deb\nURIs: http://archive.ubuntu.com/ubuntu\nSuites: resolute\n");
+      const cmdOn = (root: string) => DROP.replace(/^sudo /, "").replace("/etc/apt/sources.list /etc/apt/sources.list.d", `${joinPath(root, "sources.list")} ${joinPath(root, "sources.list.d")}`);
+      const sh = (cmd: string) => spawnSync("bash", ["-e", "-c", cmd], { encoding: "utf8", timeout: 10e3 });
+      const r1 = sh(cmdOn(aptTmp)), left = readdirSync(dir).sort(), r2 = sh(cmdOn(aptTmp)), r3 = sh(cmdOn(joinPath(aptTmp, "none")));
+      rmSync(aptTmp, { recursive: true, force: true });
+      ck(`deploy-web.yml: each of the ${legs.length} browser jobs drops the apt sources naming packages.microsoft.com in the step right before Playwright's --with-deps install (${dropped.filter((d) => d.ok).length} of ${legs.length}); the command on stand-in files leaves ${JSON.stringify(left)} (exit ${r1.status}), and passes with none left to drop (exit ${r2.status}) and with no such folder (exit ${r3.status})`,
+        legs.length === 6 && dropped.every((d) => d.ok) && JSON.stringify(left) === JSON.stringify(["ubuntu.sources"]) && r1.status === 0 && r2.status === 0 && r3.status === 0, { dropped, left, err: [r1.stderr, r2.stderr, r3.stderr] });
+    }
     // 5. a part of any number prints its block: a run of part 3 that held header (were it ever moved there) prints it as
     // part 3, and a run of part 3 that holds none of the three says so in one line (test-3 and test-3-installed)
     const tmp3 = mkdtempSync(joinPath(tmpdir(), "orrery-widths3-"));

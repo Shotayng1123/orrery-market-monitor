@@ -47,6 +47,10 @@ jobs:
   # the widths that portfolio (part 1), letter-placement and header (part 2) measured, at most 80 lines with the job's
   # placement on the first (web/e2e/widths.cjs; the suites run on stand-in data), to be set beside the same block from a
   # run on the engineer's machine (README.md, "Tests"); part 3 holds none of them, and its two jobs say so in one line.
+  # Before Playwright installs Chromium's system packages (`--with-deps`, which runs apt-get update), each of the six jobs
+  # drops the runner's apt sources that name packages.microsoft.com: Chromium's packages come from Ubuntu's archive, and
+  # apt-get update stops the install when any one source fails. On 12 Dec 2026 that host answered 403 to test-installed
+  # of run 48913548155 and to its re-run (pull request #109), while the other five jobs' installs read it.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -61,6 +65,7 @@ jobs:
             jobs/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: node e2e/run.cjs --part=1
@@ -94,6 +99,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: node e2e/run.cjs --part=2
@@ -125,6 +131,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: node e2e/run.cjs --part=3
@@ -157,6 +164,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: node e2e/run.cjs --part=1
@@ -188,6 +196,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: node e2e/run.cjs --part=2
@@ -219,6 +228,7 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
       - run: node e2e/run.cjs --part=3
