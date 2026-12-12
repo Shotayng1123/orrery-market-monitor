@@ -7580,6 +7580,22 @@ globalThis.fetch = async (input, init) => {
       c1Want.every(([, r, w]) => r.status === 0 && JSON.stringify(c1Of(r)) === JSON.stringify(w)) && /^import \{ companiesOf \} from "\.\.\/supabase\/functions\/_shared\/rules\/company\.ts";$/m.test(lcSrcC1)
         && JSON.stringify(ixPart(ixSp).filter((l) => !isC1(l)).slice(-2)) === JSON.stringify([`  SP500 sectors: 11 of 11${SECT}100.00% of the list's turnover`, "  SP500 σ: 0 of 11 rows with a usable σ to their close (n63 ≥ 60, sd63 > 0), the newest window ending –; 0 with one to the close before it (n63x ≥ 60, sd63x > 0), the newest ending –"]),
       c1Want.map(([k, r]) => ({ k, got: c1Of(r), err: r.err.slice(0, 200) })));
+    // C1-FIX (R14), the gaps the second checks found (12 Dec 2026): GOOG one company with a line that is not GOOGL (still
+    // "two companies"); rows with no name or a name that is not text, alike, each a company of its own; NDX's verdict read
+    // off NDX's rows alone (S&P 500's GOOG and GOOGL alike-named, NDX's apart); a company of four lines, whose names never
+    // reach a line; and a list's id of small letters and spaces printed as "(a list)"
+    const W_GX = [ix("NDX", "AAPL", 3.9e12, 6.26, "Information Technology", 7e9), ix("NDX", "GOOG", 1.9e12, 3.05, "Communication Services", 4e9, `${ALPHA} Class C Capital Stock`), ix("NDX", "GOOGX", 1.9e12, 3.05, "Communication Services", 1e9, ALPHA), ix("NDX", "GOOGL", 2.0e12, 3.21, "Communication Services", 5e9, `${NM("OTHER")} Holdings`)];
+    const W_NULL = [ix("NDX", "FOX", 1e10, 0.1, null, 1e8, 7), ix("NDX", "FOXA", 1e10, 0.1, null, 1e8, 7), ix("NDX", "GOOG", 1.9e12, 3.05, null, 4e9, null), ix("NDX", "GOOGL", 1.9e12, 3.05, null, 5e9, null)];
+    const W_X = [ix("NDX", "GOOG", 1.9e12, 3.05, null, 4e9, `${ALPHA} Class C Capital Stock`), ix("NDX", "GOOGL", 2.0e12, 3.21, null, 5e9, `${NM("OTHER")} Holdings`), ix("SP500", "GOOG", 3e12, null, null, 1e9, `${ALPHA} (Class C)`), ix("SP500", "GOOGL", 3e12, null, null, 1e9, `${ALPHA} (Class A)`)];
+    const W_FOUR = [ix("SP500", "QQQ", 1e11, null, null, 1e9, NM("QUAD")), ix("SP500", "QQQA", 1e11, null, null, 1e9, `${NM("QUAD")} (Class A)`), ix("SP500", "QQQB", 1e11, null, null, 1e9, `${NM("QUAD")} (Class B)`), ix("SP500", "QQQC", 1e11, null, null, 1e9, `${NM("QUAD")} (Class C)`), ix("jane roe list", "ZQSYMJR1", null, null, null, null)];
+    const c1More: Array<[string, Run, string[]]> = [
+      ["GOOG with GOOGX", runIx(W_GX), [`  NDX${CO2}1 (2 lines)`, `${GG}two companies`]], ["no names", runIx(W_NULL), [`  NDX${CO2}0 (0 lines)`, `${GG}two companies`]],
+      ["S&P 500 alike, NDX apart", runIx(W_X), [`  NDX${CO2}0 (0 lines)`, `  SP500${CO2}1 (2 lines)`, `${GG}two companies`]], ["four lines; a list's id in small letters", runIx(W_FOUR), [`  SP500${CO2}1 (4 lines)`, `  (a list)${CO2}0 (0 lines)`]],
+    ];
+    const c1MoreLeaks = c1More.flatMap(([, r]) => `${r.out}\n${r.err}`.split(/\r?\n/)).filter((l) => LEAK.test(l) || /Jane|Roe|example\.org|Class [A-C]|Capital Stock|Holdings|QUAD/.test(l) || (isC1(l) && /jane|roe/.test(l)));
+    ck(`C1-FIX (R14), more worlds: ${c1More.map(([k, r]) => `${k} ${JSON.stringify(c1Of(r).map((l) => l.trim()))}`).join("; ")}; ${c1MoreLeaks.length} lines of stdout or stderr carry a name or a sentinel; exit ${c1More.map(([, r]) => r.status).join(", ")}`,
+      c1More.every(([, r, w]) => r.status === 0 && JSON.stringify(c1Of(r)) === JSON.stringify(w)) && c1MoreLeaks.length === 0,
+      { got: c1More.map(([k, r]) => ({ k, got: c1Of(r), err: r.err.slice(0, 200) })), leaks: c1MoreLeaks.slice(0, 4).map((l) => l.trim().slice(0, 140)) });
     // the request list: the part asks what it asked before, two reads of constituent_stats in pages by its key, the first
     // with mcap, weight, sector and turnover added to its select; no request of its own
     const ASKED_BEFORE = ["GET /rest/v1/constituent_stats?select=idx,symbol,d,q_time,q_price,q_prev,quote_at&order=idx.asc,symbol.asc&offset=0&limit=1000", "GET /rest/v1/constituent_stats?select=idx,n63,sd63,to63,n63x,sd63x,to63x&order=idx.asc,symbol.asc&offset=0&limit=1000"];
@@ -10918,6 +10934,10 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const secG = sectorsOf ? sectorsOf("NDX", lg) : [], cG = secG.find((x) => x.sector === "Communication Services"), T = 100 - 8.35;
       const restC = rest.filter((r) => r.sector === "Communication Services"), wC = ((8.46 + restC.reduce((a, r) => a + (r.weight as number), 0)) * 100) / T;
       const dC = (0.98 * 8.46 + restC.reduce((a, r) => a + (r.pct1d as number) * (r.weight as number), 0)) / (8.46 + restC.reduce((a, r) => a + (r.weight as number), 0));
+      // and Mkt cap % takes M_c, GOOGL's cap (the larger), though the row shows GOOG's line (the gap N4 of the second checks)
+      const mcG = ((3297.6e9 + restC.reduce((a, r) => a + (r.mcap ?? 0), 0)) / (lg.reduce((a, r) => a + (r.mcap ?? 0), 0) - 3249.1e9)) * 100;
+      ck(`R7 where the more traded line has the smaller cap (GOOG 3,249.1 bn, 9.0 bn traded; GOOGL 3,297.6 bn): Communication Services' Mkt cap % ${cG?.mcapShare?.toFixed(4)} takes M_c, GOOGL's cap, not the row line's (${mcG.toFixed(4)}); the sectors' Mkt cap % add to ${secG.reduce((a, x) => a + (x.mcapShare ?? 0), 0).toFixed(6)}`,
+        !!cG && Math.abs((cG.mcapShare ?? 0) - mcG) < 1e-9 && Math.abs(secG.reduce((a, x) => a + (x.mcapShare ?? 0), 0) - 100) < 1e-9, cG);
       ck(`R3, R8 and R7 where the more traded line has the smaller share (GOOG 8.35, 9.0 bn traded; GOOGL 8.46, 6.0 bn): the merged row is ${mg?.symbol}'s (${(mg?.classes ?? []).join(" + ")}), 1D ${mg?.pct1d}, its share ${mg?.weight} and cap ${mg?.mcap == null ? "–" : (mg.mcap / 1e9).toFixed(1)} bn GOOGL's, the larger; Communication Services' Wt % ${cG?.weight?.toFixed(4)} (GOOGL's 8.46 and the sector's other lines, × 100 / 91.65 = ${wC.toFixed(4)}), its 1D ${cG?.pct1d?.toFixed(6)} (GOOG's move at W_c: ${dC.toFixed(6)}); the sectors' Wt % add to ${secG.reduce((a, x) => a + (x.weight ?? 0), 0).toFixed(6)}`,
         !!mg && mg.symbol === "GOOG" && (mg.classes ?? []).join() === "GOOG,GOOGL" && mg.pct1d === 0.98 && mg.weight === 8.46 && mg.mcap === 3297.6e9 && !!cG && Math.abs((cG.weight ?? 0) - wC) < 1e-9 && Math.abs((cG.pct1d ?? 0) - dC) < 1e-9 && Math.abs(secG.reduce((a, x) => a + (x.weight ?? 0), 0) - 100) < 1e-9,
         { mg: mg && { symbol: mg.symbol, weight: mg.weight, mcap: mg.mcap, pct1d: mg.pct1d }, cG });
