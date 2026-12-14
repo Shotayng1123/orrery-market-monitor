@@ -5,7 +5,7 @@
 import { db } from "./db.ts";
 import { fetchText } from "./http.ts";
 import { keyStats, quotes, type ChartSeries, type KeyStats } from "./yahoo.ts";
-import { barsFromRead, benchmarksFor, dailyBars, dailyRead, limitFactsFor, quoteFor } from "./assets.ts";
+import { barsFromRead, benchmarksFor, dailyBars, dailyRead, limitFactsRead, quoteFor, type LimitFactsRead } from "./assets.ts";
 import { LIMIT_LISTS, pagePrint, rowLimitState, stockLimitFields } from "./rules/limitrow.ts";
 import { FEED_DAYS, feedFor, pageOrQuote, type StockFeed } from "./pagefeed.ts";
 import { avgTurnover, betaCorr, keyVolume, maxDrawdown, perfRows, range52w, realisedVol, type Bar } from "./stockstats.ts";
@@ -72,12 +72,15 @@ function guided(fin: Fin | null, id: FinLine): number | null {
 
 // ---- big moves and their reasons (large companies only) ----
 const USD_PAIR: Record<string, string> = { JPY: "USDJPY=X", KRW: "KRW=X", HKD: "HKD=X", CNY: "CNY=X" };
-/** Units of a currency per US dollar from the market table's quotes; null for a currency the table does not follow. */
-async function perUsd(ccy: string | null): Promise<number | null> {
+/** Units of a currency per US dollar from the market table's quotes; null for a currency the table does not follow.
+ *  Where the read of the rate fails, `unread` is told "size" (DB-R2a, 14 Dec 2026): the size is not known, and the
+ *  page is answered as before, with no big moves. */
+async function perUsd(ccy: string | null, unread?: Set<Unread>): Promise<number | null> {
   if (ccy === "USD") return 1;
   const pair = ccy ? USD_PAIR[ccy] : undefined;
   if (!pair) return null;
-  const { data } = await db.from("quotes_latest").select("price").eq("symbol", pair).maybeSingle();
+  const { data, error } = await db.from("quotes_latest").select("price").eq("symbol", pair).maybeSingle();
+  if (error) unread?.add("size");
   const v = (data as { price: number } | null)?.price;
   return v && v > 0 ? v : null;
 }
@@ -89,9 +92,9 @@ type MoveOut = BigMove & { text: string; status: "found" | "not_found" | "queued
 /** The big moves of a large company with the reason stored for each. A move of the last twelve months with no
  *  reason yet is put on the queue for the job that finds them (jobs/move_causes.ts) and shown as being looked up.
  *  Where the store is not there (a database from before this change) the moves are shown without reasons. */
-async function movesFor(symbol: string, q: { name: string | null; exchange: string | null; currency: string | null; marketCap: number | null }, sector: string | null, own: Bar[], bench: { name: string; bars: Bar[] } | null): Promise<{ eligible: boolean; rule: MoveRule; sizes?: { day: number; large: number; small: number }; rows: MoveOut[] }> {
+async function movesFor(symbol: string, q: { name: string | null; exchange: string | null; currency: string | null; marketCap: number | null }, sector: string | null, own: Bar[], bench: { name: string; bars: Bar[] } | null, unread?: Set<Unread>): Promise<{ eligible: boolean; rule: MoveRule; sizes?: { day: number; large: number; small: number }; rows: MoveOut[] }> {
   const rule = MOVE_RULE;
-  if (!isLargeCap(q.marketCap, q.currency, q.currency === "JPY" ? 1 : await perUsd(q.currency))) return { eligible: false, rule, rows: [] };
+  if (!isLargeCap(q.marketCap, q.currency, q.currency === "JPY" ? 1 : await perUsd(q.currency, unread))) return { eligible: false, rule, rows: [] };
   const now = Date.now() / 1000;
   // a session still in progress is not yet a day's move
   const market = marketById(stockMarket(symbol) ?? ""), state = market ? marketState(market, new Date()) : "CLOSED";
@@ -127,6 +130,21 @@ export { FEED_ALERTS, FEED_DAYS, FEED_NEWS, type StockFeed } from "./pagefeed.ts
 /** `holidays`: the holiday rows the order ticket reads (api/index.ts heldHolidays), for KEY DATA's 60-day volume of a
  *  Tokyo or New York name (A7, stockstats.ts keyVolume); without them, or where they cannot be read, that figure is
  *  not worked out, as the ticket says of a name whose 60 sessions the calendar does not reach. */
+/** The parts of a stock's answer whose read of the Monitor's database failed (DB-R2a, 14 Dec 2026), in this order, sent
+ *  as `unread` only where there is one, so that the page says so rather than show a part as empty: "lists" its index
+ *  memberships, sector and industry; "short" its short data, where nothing else gives it; "limits" a Tokyo name's daily
+ *  limits, where the name is on a list that has them or the lists were not read; "size" the exchange rate its size is
+ *  measured with (the page draws nothing of it: no big moves, as before). */
+export type Unread = "lists" | "short" | "limits" | "size";
+export const UNREAD_ORDER: Unread[] = ["lists", "short", "limits", "size"];
+/** Whether a Tokyo name's limits were not read: where its lists were read, a name on a list with limits whose row or
+ *  holiday rows failed; where they were not, a name whose row was found (it is on such a list) or whose row failed.
+ *  Never where the database is from before the chip's columns. */
+export function limitsUnread(lr: LimitFactsRead | null, listsRead: boolean, placed: boolean): boolean {
+  if (!lr || lr.out) return false;
+  return listsRead ? placed && (lr.rowFailed || lr.holFailed) : lr.rowFailed || lr.found;
+}
+
 export async function stockPage(symbol: string, o: { holidays?: () => Promise<Holidays> } = {}) {
   if (!symbol) throw new Error("symbol required");
   // a Monitor instrument has its own page (a yield read from an official curve has no quote to ask for), and so does
@@ -135,17 +153,19 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
   if ("instrument" in first) return first.instrument;
   const q = first.stock;
   const benchmarks = benchmarksFor(symbol), jp = /\.T$/.test(symbol), equity = q.quoteType === "EQUITY", venue = venueOfSymbol(symbol);
-  const [{ data: con }, read, benches, fin, ks, feed, lf, hol] = await Promise.all([
+  const unread = new Set<Unread>();
+  const [{ data: con, error: conErr }, read, benches, fin, ks, feed, lr, hol] = await Promise.all([
     db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5),   // TWSE's list on no screen until IDX-10 (IDX-4a-1)
     soft(dailyRead(symbol), null as ChartSeries | null, "price history"),
     Promise.all(benchmarks.map((b) => soft(dailyBars(b.symbol), [] as Bar[], `${b.name} history`))),
     equity ? finFor(symbol, q.currency, jp ? edinetStatements : undefined, q.earningsAt) : Promise.resolve({ fin: null, note: "Statements are available for equities only." }),
     equity ? soft(keyStats(symbol), null as KeyStats | null, "key statistics") : Promise.resolve(null),
     soft(feedFor(db, symbol), { days: FEED_DAYS, news: [], alerts: [], error: "the headlines and alerts could not be read" } as StockFeed, "news and alerts"),
-    jp ? limitFactsFor(symbol) : Promise.resolve(null),
+    jp ? limitFactsRead(symbol) : Promise.resolve(null),
     venue && o.holidays ? soft(o.holidays(), { through: null } as Holidays, "holiday rows") : Promise.resolve({ through: null } as Holidays),
   ]);
-  const own = read ? barsFromRead(read) : [];
+  const own = read ? barsFromRead(read) : [], lf = lr?.facts ?? null;
+  if (conErr) unread.add("lists");
   const member = (con ?? []).find((c) => c.sector) ?? (con ?? [])[0] ?? null;
   // KEY DATA's average daily volume and value: the 20-day figures by the old rule (stockstats.ts avgTurnover); the
   // 60-day ones of a Tokyo or New York name by the order ticket's rule over the same read (A7: keyVolume; `rule`,
@@ -153,13 +173,14 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
   // value alone), and of a name listed elsewhere, which no ticket takes, by the old rule (no `rule`)
   const d20 = avgTurnover(own, 20);
   const d60 = venue ? keyVolume(venue, new Date(), read ? barsOf(read, venue) : null, hol) : avgTurnover(own, 60);
-  const moves = equity ? await soft(movesFor(symbol, q, member?.sector ?? null, own, benchmarks.length ? { name: benchmarks[0].name, bars: benches[0] } : null), { eligible: false, rule: "classic" as MoveRule, rows: [] as MoveOut[] }, "big moves") : { eligible: false, rule: "classic" as MoveRule, rows: [] as MoveOut[] };
+  const moves = equity ? await soft(movesFor(symbol, q, member?.sector ?? null, own, benchmarks.length ? { name: benchmarks[0].name, bars: benches[0] } : null, unread), { eligible: false, rule: "classic" as MoveRule, rows: [] as MoveOut[] }, "big moves") : { eligible: false, rule: "classic" as MoveRule, rows: [] as MoveOut[] };
 
   // short interest: Japan = the positions of 0.5% and above reported to the exchange; elsewhere the exchange-reported
   // short interest Yahoo republishes, with FINRA's daily short-volume share beside it where there is one
   let short: Record<string, unknown> | null = null;
   if (jp) {
-    const { data } = await db.from("jp_short_positions").select("d,holder,ratio,shares").eq("code", symbol.replace(/\.T$/, "")).gte("d", new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10)).order("d", { ascending: false }).limit(200);
+    const { data, error } = await db.from("jp_short_positions").select("d,holder,ratio,shares").eq("code", symbol.replace(/\.T$/, "")).gte("d", new Date(Date.now() - 60 * 86400e3).toISOString().slice(0, 10)).order("d", { ascending: false }).limit(200);
+    if (error) unread.add("short");
     if (data?.length) {
       const seen = new Map<string, { holder: string; ratio: number; shares: number | null; d: string }>();
       for (const r of data) if (!seen.has(r.holder)) seen.set(r.holder, { holder: r.holder, ratio: r.ratio, shares: r.shares ?? null, d: r.d });
@@ -168,13 +189,15 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
       short = { kind: "jpx", d: data[0].d, ratio: live.reduce((a, x) => a + x.ratio, 0), shares, daysToCover: shares != null && d60.shares ? shares / d60.shares : null, holders: live.map(({ holder, ratio, d }) => ({ holder, ratio, d })) };
     }
   } else {
-    let finra: { d: string; ratio: number } | null = null;
+    let finra: { d: string; ratio: number } | null = null, finraFailed = false;
     if (/^[A-Z.-]+$/.test(symbol)) {
-      const { data } = await db.from("short_volume").select("d,ratio").eq("symbol", symbol).order("d", { ascending: false }).limit(1);
+      const { data, error } = await db.from("short_volume").select("d,ratio").eq("symbol", symbol).order("d", { ascending: false }).limit(1);
+      if (error) finraFailed = true;
       if (data?.length) finra = { d: data[0].d, ratio: data[0].ratio };
     }
     if (ks?.sharesShort != null) short = { kind: "interest", d: isoDay(ks.dateShortInterest), shares: ks.sharesShort, pctFloat: ks.shortPercentOfFloat == null ? null : ks.shortPercentOfFloat * 100, pctOut: ks.sharesPercentSharesOut == null ? null : ks.sharesPercentSharesOut * 100, daysToCover: ks.shortRatio, prior: ks.sharesShortPriorMonth, priorDate: isoDay(ks.sharesShortPreviousMonthDate), finra };
     else if (finra) short = { kind: "finra", ...finra };
+    else if (finraFailed) unread.add("short");
   }
 
   // share counts. Japan: the company's own count in its latest 決算短信 (treasury shares included, and shown
@@ -199,6 +222,7 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
   // the limit chip (L-2): a placed Tokyo name's daily limits for the page's own quote, on the row the lists read
   // (rules/limitrow.ts); a name not placed, or a database from before the chip's columns, gets neither field
   const placed = new Set((con ?? []).some((c: { idx: string }) => LIMIT_LISTS.includes(c.idx)) ? [symbol] : []);
+  if (jp && limitsUnread(lr, !conErr, placed.size > 0)) unread.add("limits");
   const limit = lf ? rowLimitState(lf.stat, symbol, pagePrint(q), { members: placed, holidays: lf.holidays, now: new Date() }) : null;
 
   return {
@@ -215,5 +239,6 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
     val, fin: f, finNote: fin.note,
     feed,   // since 20 Nov 2026; a page from before ignores it, and the page shows no NEWS panel without it
     ...stockLimitFields(limit),   // `limits` and, at a limit, `lim` (since 24 Nov 2026; no page reads them yet)
+    ...(unread.size ? { unread: UNREAD_ORDER.filter((u) => unread.has(u)) } : {}),   // DB-R2a (14 Dec 2026)
   };
 }

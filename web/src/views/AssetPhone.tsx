@@ -16,8 +16,8 @@ import { avgTurnover, avgVolume, JPX_REPORTS_FILE, LARGEST_FALL, MKT_CAP, NEWS, 
 import { SourceLine } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
 import { KeyCard } from "../components/KeyCard";
-import { limitsLine } from "../lib/limit";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveRule, siteOf, volumeWords, whyText, type MoveRow, type StockPage } from "../lib/stock";
+import { limitsLine, useLimitChip } from "../lib/limit";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, moveRule, NOT_READ, SECTOR_NOT_READ, siteOf, volumeWords, whyText, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
 import { fmtResultsDate, resultsWords } from "../lib/results";
@@ -45,6 +45,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));
   // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
   const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
+  const limitOn = useLimitChip();   // Key data's "Daily limits: not read" is behind the chip's switch, as the line it stands for (DB-R2a)
   const lx = lm.limits ? limitsLine(lm.limits, a.data?.asOf) : null;   // Key data's daily limits (slice L-3b), of the print's session: JPX's credit on the line, a tap for the whole of it
   if (a.error === "unknown action") return <AssetPhoneLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
@@ -73,7 +74,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
     <div className="mp">
       <header className="mp-head doc">{backBtn}<Star symbol={d.symbol} name={d.name} /></header>
       <div className="mp-doc asset">
-        <div className="meta"><span>{d.symbol}</span>{d.exchange && <span>{d.exchange}</span>}{d.sector && <span>{d.sector}</span>}{ccy && <span>{ccy}</span>}</div>
+        <div className="meta"><span>{d.symbol}</span>{d.exchange && <span>{d.exchange}</span>}{d.sector && <span>{d.sector}</span>}{isUnread(d, "lists") && <span id="st-lists-unread">{SECTOR_NOT_READ}</span>}{ccy && <span>{ccy}</span>}</div>
         <h1>{d.name}</h1>
       </div>
       <div className="mp-picks">
@@ -115,6 +116,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
             {prof && <KV k="Annual report" sub={prof.doc ? undefined : prof.none}>{prof.doc ? <a href={prof.doc.href} target="_blank" rel="noreferrer" id="st-yuho" title={prof.doc.tip}>有報 {prof.label} ↗</a> : `有報 ${prof.label}`}</KV>}
             {/* the daily limits last (slice L-3b), below every row of live: none leaves the first view for them */}
             {lx && <KV k={<LimitsLabel x={lx} tap>{lx.label}</LimitsLabel>}><span id="st-limits" className="wv">{lx.value}</span></KV>}
+            {!lx && limitOn && isUnread(d, "limits") && <KV k="Daily limits"><span id="st-limits" className="wv">{NOT_READ}</span></KV>}
           </tbody></table>
         </div>
       </Section>

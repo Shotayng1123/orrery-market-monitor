@@ -8,7 +8,7 @@ import { fetchText } from "./http.ts";
 import type { Bar } from "./stockstats.ts";
 import type { Fin } from "./fin.ts";
 import { legacyStatements } from "./finsrc.ts";
-import { selectAll } from "./paging.ts";
+import { missingColumn, selectAll } from "./paging.ts";
 import { HOLIDAY_SOURCES } from "./sessions.ts";
 import { LIMIT_COLS, LIMIT_LISTS, type LimitStat } from "./rules/limitrow.ts";
 
@@ -151,21 +151,39 @@ export async function relativeLine(symbol: string, indexSeries: Array<{ t: numbe
  *  ahead (a month's last sessions). null when they cannot be read, or end within a month of today: the rule would take a
  *  holiday for a session, so no chip is worked out then. */
 export async function tseHolidays(now: Date = new Date()): Promise<Set<string> | null> {
+  return (await tseHolidaysRead(now)).set;
+}
+/** The same rows, and whether their read failed (DB-R2a, 14 Dec 2026): `set` null with `failed` false where the
+ *  calendar ends within a month (no read is made), with `failed` true where the read failed. */
+export async function tseHolidaysRead(now: Date = new Date()): Promise<{ set: Set<string> | null; failed: boolean }> {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  if (day(now.getTime() + 31 * 86400e3) > (HOLIDAY_SOURCES.TSE?.through ?? "")) return null;
-  const { data, error } = await db.from("sessions_cal").select("d").eq("market", "TSE").gte("d", day(now.getTime() - 90 * 86400e3)).lte("d", day(now.getTime() + 60 * 86400e3));
-  return error ? null : new Set(((data ?? []) as Array<{ d: string }>).map((r) => r.d));
+  if (day(now.getTime() + 31 * 86400e3) > (HOLIDAY_SOURCES.TSE?.through ?? "")) return { set: null, failed: false };
+  try {
+    const { data, error } = await db.from("sessions_cal").select("d").eq("market", "TSE").gte("d", day(now.getTime() - 90 * 86400e3)).lte("d", day(now.getTime() + 60 * 86400e3));
+    return error ? { set: null, failed: true } : { set: new Set(((data ?? []) as Array<{ d: string }>).map((r) => r.d)), failed: false };
+  } catch { return { set: null, failed: true }; }
 }
 /** The stock page's limits read the row the lists read: a Tokyo name's Nikkei 225 or TOPIX row of constituent_stats (the
  *  newest booked close, then the newest quote; null where it has none), with the holiday rows. null where those cannot
  *  be read, or the database is from before the chip's columns: the page is then answered as before. */
 export async function limitFactsFor(symbol: string): Promise<{ stat: LimitStat | null; holidays: Set<string> } | null> {
-  if (!/\.T$/.test(symbol)) return null;
-  try {
-    const [rows, holidays] = await Promise.all([selectAll<LimitStat>(() => db.from("constituent_stats").select("symbol,d,close,prev,q_price,q_prev,q_time,volume," + LIMIT_COLS.join(",")).eq("symbol", symbol).in("idx", [...LIMIT_LISTS]).order("idx")), tseHolidays()]);
-    const stat = rows.sort((a, b) => b.d.localeCompare(a.d) || (b.q_time ?? "").localeCompare(a.q_time ?? ""))[0] ?? null;
-    return holidays ? { stat, holidays } : null;
-  } catch { return null; }
+  return (await limitFactsRead(symbol)).facts;
+}
+/** The same facts, and what their reads found (DB-R2a, 14 Dec 2026), for the stock page's `unread`: `rowFailed` where
+ *  the read of the row failed, `holFailed` where the read of the holiday rows failed, `found` where the row was read and
+ *  is there, `out` where the database is from before the chip's columns (then nothing is said, as before). */
+export interface LimitFactsRead { facts: { stat: LimitStat | null; holidays: Set<string> } | null; rowFailed: boolean; holFailed: boolean; found: boolean; out: boolean }
+export async function limitFactsRead(symbol: string): Promise<LimitFactsRead> {
+  const none: LimitFactsRead = { facts: null, rowFailed: false, holFailed: false, found: false, out: false };
+  if (!/\.T$/.test(symbol)) return none;
+  const [row, hol] = await Promise.all([
+    selectAll<LimitStat>(() => db.from("constituent_stats").select("symbol,d,close,prev,q_price,q_prev,q_time,volume," + LIMIT_COLS.join(",")).eq("symbol", symbol).in("idx", [...LIMIT_LISTS]).order("idx"))
+      .then((rows) => ({ rows, e: null as unknown }), (e: unknown) => ({ rows: [] as LimitStat[], e })),
+    tseHolidaysRead(),
+  ]);
+  if (row.e) return { ...none, rowFailed: !missingColumn(row.e), holFailed: hol.failed, out: missingColumn(row.e) };
+  const stat = row.rows.sort((a, b) => b.d.localeCompare(a.d) || (b.q_time ?? "").localeCompare(a.q_time ?? ""))[0] ?? null;
+  return { facts: hol.set ? { stat, holidays: hol.set } : null, rowFailed: false, holFailed: hol.failed, found: stat != null, out: false };
 }
 
 export async function quoteFor(symbol: string) {

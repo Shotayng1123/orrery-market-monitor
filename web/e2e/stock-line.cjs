@@ -236,6 +236,53 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
         await ctx.close();
       }
     }
+    // [DBR2a] DB-R2a (14 Dec 2026): a stock whose sector, industry and memberships ("lists"), short data ("short") or
+    // daily limits ("limits") could not be read from the Monitor's database (the mock's `om_mock_unread` answers as the
+    // server does then) says so, never drawing them as empty: the head's line "sector, indices not read" (the phone
+    // layout's line under the name "sector not read"), SHORT INTEREST "Short data not read" and KEY DATA's Short interest
+    // "not read", KEY DATA's Daily limits "not read" with the chip's switch on (`om_limit` "1"). The head is never taller
+    // than the same stock's with its lists read (B-2 of the first DB-R2a, 12 Dec: the classic phone layout's head grew by
+    // up to two lines), in the classic phone layout and the phone layout at 320, 375 and 430 px, in AUTO and XL; no
+    // sideways scroll; no page error
+    {
+      const UNREAD = JSON.stringify({ "7203.T": ["lists", "short", "limits"], AAPL: ["lists", "short"] });
+      const look = (p, phoneLayout) => p.evaluate((phoneLayout) => {
+        const R = (e) => (e ? e.getBoundingClientRect() : null), on = (e) => !!e && e.getClientRects().length > 0 && getComputedStyle(e).display !== "none";
+        const hd = phoneLayout ? document.querySelector(".mp-doc .meta") : document.querySelector(".panel[data-k='st-chart'] > .phead");
+        const un = document.querySelector("#st-lists-unread"), hr = R(hd), ur = R(un);
+        const whole = !!ur && !!hr && on(un) && ur.left >= hr.left - 0.5 && ur.right <= hr.right + 0.5 && ur.top >= hr.top - 0.5 && ur.bottom <= hr.bottom + 0.5;
+        const rows = [...document.querySelectorAll("tr")].map((r) => r.textContent.replace(/\s+/g, " ").trim());
+        const shortRow = rows.find((t) => /^Short interest/.test(t)) ?? null, lim = document.querySelector("#st-limits");
+        const sp = document.querySelector(".panel[data-k='st-short']");
+        return { headH: hr ? hr.height : null, unread: un ? un.textContent : null, whole, members: !!document.querySelector("#st-members"), shortRow, limits: lim ? lim.textContent : null,
+          shortPanel: sp ? sp.textContent.replace(/\s+/g, " ").trim().slice(0, 140) : null, sideways: document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth };
+      }, phoneLayout);
+      const got = [];
+      for (const phoneLayout of [false, true]) for (const [w, h] of [[320, 568], [375, 667], [430, 932]]) for (const size of ["AUTO", "XL"]) {
+        const ctx = await b.newContext({ ...devices["iPhone 13"], viewport: { width: w, height: h }, deviceScaleFactor: 1 });
+        await ctx.addInitScript(([at, prefs, phone]) => { try { localStorage.setItem("om_mock_now", at); localStorage.setItem("om_prefs", JSON.stringify(prefs)); localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_paper", "0"); localStorage.setItem("om_phone_v2", phone); localStorage.setItem("om_limit", "1"); } catch {} }, [TOKYO_OPEN, { size, v: 2 }, phoneLayout ? "1" : "0"]);
+        const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+        const sel = phoneLayout ? ".mp-doc .meta" : ".panel[data-k='st-chart'] .phead .aux";
+        for (const sym of ["7203.T", "AAPL"]) {
+          const at = {};
+          for (const unread of [false, true]) {
+            await p.goto(`${MOCK}#asset/${sym}`, { waitUntil: "networkidle" });
+            await p.evaluate(([u, v]) => { if (u) localStorage.setItem("om_mock_unread", v); else localStorage.removeItem("om_mock_unread"); }, [unread, UNREAD]);
+            await p.reload({ waitUntil: "networkidle" });
+            await p.waitForSelector(sel, { timeout: 20000 }); await p.addStyleTag({ content: "#mockbar{display:none!important}" }); await settle(p, 300);
+            at[unread ? "un" : "read"] = await look(p, phoneLayout);
+          }
+          const r = at.read, u = at.un, jp = sym === "7203.T";
+          const words = phoneLayout ? "sector not read" : "sector, indices not read";
+          const shortOk = phoneLayout ? /not read$/.test(u?.shortRow ?? "") : /not read$/.test(u?.shortRow ?? "") && /SHORT INTEREST.*Short data not read/.test(u?.shortPanel ?? "");
+          const ok = !!r && !!u && u.unread === words && u.whole && !u.members && u.headH <= r.headH + 0.5 && shortOk && (jp ? u.limits === "not read" : u.limits === null) && r.unread === null && u.sideways <= 0 && r.sideways <= 0 && errs.length === 0;
+          got.push(`${phoneLayout ? "phone" : "classic"} ${w} ${size} ${sym} ${r ? Math.round(r.headH) : "?"}→${u ? Math.round(u.headH) : "?"} px`);
+          ck(`[DBR2a] the ${phoneLayout ? "phone" : "classic phone"} layout at ${w} px ${size}, ${sym} with its ${jp ? "lists, short data and limits" : "lists and short data"} not read: "${u?.unread}" whole on its ${phoneLayout ? "line under the name" : "head"}, no memberships; the head ${u ? Math.round(u.headH * 10) / 10 : "?"} px, not taller than with its lists read (${r ? Math.round(r.headH * 10) / 10 : "?"} px); Short interest "${(u?.shortRow ?? "").slice(-8)}"${phoneLayout ? "" : `, SHORT INTEREST says "Short data not read"`}; Daily limits ${jp ? `"${u?.limits}"` : "none (not a Tokyo name)"}; with every part read nothing says "not read"; no sideways scroll`, ok, { r, u, errs });
+        }
+        await ctx.close();
+      }
+      console.log(`    [DBR2a] the head with every part read → with its parts not read: ${got.join("; ")}`);
+    }
   } finally { await b.close(); }
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed");
   process.exit(fails ? 1 : 0);

@@ -586,7 +586,11 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   credit adding at most one line to the head, and in the classic phone layout, for names of 37 to 51 characters at
   320 and 390 px, the line on a row of its own under the name with every part that is never left out whole inside the
   window and the panel, no part split over two lines, and a name wider than its row ending with an ellipsis inside the
-  panel, its tooltip whole.
+  panel, its tooltip whole. Since DB-R2a (14 Dec 2026, `[DBR2a]`): a stock whose sector, industry and memberships, short
+  data or daily limits could not be read from the Monitor's database (the mock's `om_mock_unread`) says "sector,
+  indices not read" on its head ("sector not read" under the name in the phone layout), "Short data not read" in SHORT
+  INTEREST and "not read" on KEY DATA's Short interest and Daily limits lines, its head never taller than with its lists
+  read, in the classic phone layout and the phone layout at 320, 375 and 430 px in AUTO and XL.
   `portfolio`, `phone-portfolio` and `source-lines` also check the "personal use" lines, which are live on the published
   page, and `local-copy` opens the built site on both layouts to check the state the page's switch says: with it off,
   for an account outside the preview list, a server of before the preview and nobody signed in, six tabs, no

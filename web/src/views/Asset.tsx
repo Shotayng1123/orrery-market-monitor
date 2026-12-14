@@ -18,9 +18,9 @@ import { avgTurnover, avgVolume, LARGEST_FALL, MEMBERS_CREDITED_ON_STOCK, MEMBER
 import { PersonalUse } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
 import { KeyCard } from "../components/KeyCard";
-import { limitsLine } from "../lib/limit";
+import { limitsLine, useLimitChip } from "../lib/limit";
 import { usePhone } from "../lib/phone";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, moveParts, moveRule, noDocWhy, periodDoc, siteOf, volumeWords, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, LISTS_NOT_READ, moveParts, moveRule, noDocWhy, NOT_READ, NOT_READ_TIP, periodDoc, siteOf, volumeWords, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
 import { fmtResultsDate, resultsTip, resultsWords } from "../lib/results";
 import { AssetViewLegacy, stockMarketOf } from "./AssetLegacy";
 import { InstrumentView } from "./Instrument";
@@ -69,6 +69,7 @@ export function StockLine({ d }: { d: StockPage }) {
     <>
       <Star symbol={d.symbol} name={d.name} /> <span className="sp">{d.symbol}</span>
       {d.exchange && part(d.exchange, 3)}{d.sector && part(d.sector, 2)}{d.industry && part(d.industry, 1)}
+      {isUnread(d, "lists") && <span data-drop={2} title={NOT_READ_TIP("Its sector, industry and index memberships")}><span className="sd"> · </span><span className="sp" id="st-lists-unread">{LISTS_NOT_READ}</span></span>}
       {d.indices.length > 0 && <><span className="sd"> · </span><span className="sp" id="st-members" title={membersCredit(d.indices)}>{d.indices.join(", ")}</span><MembersBy indices={d.indices} part /></>}
       {part("Yahoo Finance")}
     </>
@@ -77,6 +78,7 @@ export function StockLine({ d }: { d: StockPage }) {
 /** What the short figure is, in a few words, by its source. */
 export function shortLine(d: StockPage): { label: string; value: string; title: string } {
   const s = d.short;
+  if (!s && isUnread(d, "short")) return { label: "Short interest", value: NOT_READ, title: NOT_READ_TIP("Its short data") };   // DB-R2a
   if (!s) return { label: "Short interest", value: "–", title: "No short data reported for this name" };
   if (s.kind === "jpx") return { label: "Short interest (reported)", value: `${(s.ratio * 100).toFixed(2)}%${s.daysToCover != null ? ` · ${s.daysToCover.toFixed(1)}d` : ""}`, title: `Sum of the short positions of 0.5% of shares or more reported to the exchange, as of ${fmtDate(s.d)}; smaller positions are not disclosed. Days = those shares over the average daily volume (60d).` };
   if (s.kind === "interest") return { label: "Short interest", value: s.shares == null ? "–" : `${fmtCount(s.shares)}${s.pctFloat != null ? ` · ${s.pctFloat.toFixed(1)}% of float` : ""}`, title: `Shares sold short as of ${fmtDate(s.d)} (exchange-reported, twice a month; via Yahoo Finance)` };
@@ -151,6 +153,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   // for the whole line, as a phone has no tooltip
   const phone = usePhone();
   const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick, !phone);
+  const limitOn = useLimitChip();   // KEY DATA's "Daily limits: not read" is behind the chip's switch, as the line it stands for (DB-R2a)
   if (a.error === "unknown action") return <AssetViewLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   if (!symbol) return <Panel no="01" title="ASSET" span={12}><Empty title="No symbol">Use the search box at the top right.</Empty></Panel>;
@@ -257,6 +260,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
               {/* the daily limits last (slices L-3, L-3b): below every row of live, so that none leaves the first view for them (at
                   text M at 1,280 x 720 and at the one-screen floor a row after "Day's range" pushed out rows live shows) */}
               {lx && <KV k={<LimitsLabel x={lx} tap={phone}>{lx.label}</LimitsLabel>} title={lx.tip}><span id="st-limits">{lx.value.replace(" JPY", "\u00a0JPY")}</span></KV>}
+              {!lx && limitOn && isUnread(d, "limits") && <KV k="Daily limits" title={NOT_READ_TIP("Its daily limits")}><span id="st-limits">{NOT_READ}</span></KV>}
             </tbody></table>
             </div>
           </Panel>}
@@ -266,7 +270,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
             </Panel>
           )}
           {on("short") && <Panel no={no("short")} k="st-short" title="SHORT INTEREST" span={4} auxShort={s?.kind === "jpx" ? <SrcParts parts={["JPX", <PersonalUse key="pu" />]} /> : undefined} aux={s ? (s.kind === "jpx" ? <span id="st-short-src">JPX short-position reports · <PersonalUse /></span> : s.kind === "interest" ? "exchange-reported · Yahoo Finance" : "FINRA") : ""}>
-            {!s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
+            {!s && isUnread(d, "short") ? <Empty title="Short data not read">{NOT_READ_TIP("The short data")}</Empty> : !s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
               <table className="secT" id="st-short"><tbody>
                 <tr><td className="l"><b>Reported positions (0.5% and above) · <span className="nb">{fmtDate(s.d)}</span></b></td><td className="num"><b>{(s.ratio * 100).toFixed(2)}%</b></td></tr>
                 <tr><td className="l mut">Shares · days of avg daily volume (60d)</td><td className="num">{fmtCount(s.shares)} · {s.daysToCover == null ? "–" : s.daysToCover.toFixed(1)}</td></tr>
