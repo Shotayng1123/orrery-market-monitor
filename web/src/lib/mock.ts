@@ -657,6 +657,23 @@ function emptyAnswer(action: string, params: Record<string, string | number | bo
 const mockFeed = (): Health["feed"] => { let stale = false; try { stale = localStorage.getItem("om_mock_stale") === "1"; } catch { /* no storage */ } return stale ? { expected: true, ok: false, newest: new Date(Date.now() - 99 * 60e3).toISOString(), symbol: "USDJPY=X", lateMin: 99 } : { expected: true, ok: true, newest: new Date(Date.now() - 60e3).toISOString(), symbol: "USDJPY=X", lateMin: 1 }; };
 export const mockHealth = (): Health => ({ ok: true, at: new Date().toISOString(), tick: { lastAt: new Date().toISOString(), ageMin: 1, ok: true, note: "mock" }, daily: { lastAt: new Date().toISOString(), ok: true, note: "mock" }, feed: mockFeed(), sources: [{ name: "mock", lastOk: new Date().toISOString(), lastError: null }], holidays: mockHolidays(), holidaysVerified: true });
 
+/** DB-R2a (14 Dec 2026): `om_mock_unread` in this browser's storage (JSON: symbol → parts, "lists", "short", "limits",
+ *  "size") answers a stock's page as the server does where those reads of the database failed: the parts named in
+ *  `unread`, and left out of the answer (no sector, industry or memberships; no short data; no limits). web/e2e/stock-line.cjs [DBR2a]. */
+function unreadAs<T extends StockPage>(symbol: string, d: T): T {
+  let parts: string[] = [];
+  try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_unread") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; if (Array.isArray(x)) parts = x.filter((v): v is string => typeof v === "string"); } catch { /* none */ }
+  if (!parts.length) return d;
+  // a Tokyo name with limits whose lists were not read has its limits not read too, as the server says (stock.ts limitsUnread)
+  const named = parts.includes("lists") && d.limits ? [...parts, "limits"] : parts;
+  const out: T = { ...d, unread: (["lists", "short", "limits", "size"] as const).filter((u) => named.includes(u)) };
+  if (parts.includes("lists")) { out.sector = null; out.industry = null; out.indices = []; }
+  if (parts.includes("short")) out.short = null;
+  if (parts.includes("limits") || parts.includes("lists")) { delete out.limits; delete out.lim; }
+  if (parts.includes("size")) out.moves = { eligible: false, rule: d.moves.rule, rows: [] };
+  return out;
+}
+
 export function mockAction(action: string, params: Record<string, string | number | boolean | undefined> | undefined): unknown {
   if (bare(action)) return { rows: [] };
   if (emptyMode() && action !== "stock" && action !== "asset") return emptyAnswer(action, params);   // a stock's page is not a tab: as usual
@@ -770,7 +787,7 @@ export function mockAction(action: string, params: Record<string, string | numbe
       const pts = limSeries(sym, "12M", dailySeries(sym, 300)), st = mockStock(sym, pts[pts.length - 1].v, pts, mockHolidays(Date.parse("2026-01-03T00:00:00Z")));   // the price the mock chart ends at, and its days for the marks
       // with the clock set (om_mock_now), its quote's time by its exchange's hours: its last close while that is shut
       const pr = clockSet() ? printAt(stockMarket(sym), Date.now()) : null;
-      return withLimit(sym, { ...st, ...(pr ? { asOf: pr.lastAt } : {}), feed: stockFeed(sym) });
+      return unreadAs(sym, withLimit(sym, { ...st, ...(pr ? { asOf: pr.lastAt } : {}), feed: stockFeed(sym) }));
     }
     case "asset": {
       const symbol = String(params?.symbol ?? "7203.T"); const r = rng(seedOf(symbol)); const jp = /\.T$/.test(symbol);

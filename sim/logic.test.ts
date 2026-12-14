@@ -11339,6 +11339,27 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       { key: "stock: its short volume fails (read apart)", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET short_volume": "57014" }, want: (a) => a.status === 200 },
       { key: "stock: the exchange rate for its size fails (read apart)", qs: "action=stock&symbol=005930.KS", tables: STOCK, fail: { "GET quotes_latest": "57014" }, want: (a) => a.status === 200 && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === false },
     ];
+    // DB-R2a (14 Dec 2026): each part of the stock page whose read of the database fails is named in `unread`, so that
+    // the page says it was not read rather than draw it as empty ("lists", "short", "limits", "size", in that order);
+    // a page whose reads all answer carries no `unread`, and a database from before the chip's columns says nothing
+    const LIM_ROW = { symbol: "7203.T", idx: "NK225", d: "2026-12-10", close: 2990, prev: 2980, q_price: 3000, q_prev: 2990, q_time: "2026-12-11T06:00:00Z", volume: 1e7, q_high: null, q_low: null, prev_vol: null, prev2_vol: null, prev_qt: null, lim_run: null, lim_d: null };
+    const STOCK_LIM = LISTED({ ...(STOCK as unknown as { [k: string]: unknown[] }), constituent_stats: [LIM_ROW], sessions_cal: [{ market: "TSE", d: "2026-12-31" }] });
+    const un = (a: { body?: unknown }) => (a.body as { unread?: unknown } | undefined)?.unread;
+    const isUn = (want: string[] | undefined) => (a: { status?: number; body?: unknown }) => a.status === 200 && JSON.stringify(un(a)) === JSON.stringify(want);
+    const STOCK_UNREAD: Array<Case & { want: (a: { status?: number; body?: unknown }) => boolean; says: string }> = [
+      { key: "stock (DB-R2a): a Tokyo name, every read answered", says: "none", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, want: (a) => isUn(undefined)(a) && !!(a.body as { limits?: unknown }).limits },
+      { key: "stock (DB-R2a): a US name, every read answered", says: "none", qs: "action=stock&symbol=AAPL", tables: STOCK, want: isUn(undefined) },
+      { key: "stock (DB-R2a): a Seoul name, every read answered", says: "none", qs: "action=stock&symbol=005930.KS", tables: STOCK, want: isUn(undefined) },
+      { key: "stock (DB-R2a): its lists fail, its limits row there", says: "lists, limits", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, fail: { "GET constituents": "57014" }, want: isUn(["lists", "limits"]) },
+      { key: "stock (DB-R2a): its lists fail, no limits row", says: "lists", qs: "action=stock&symbol=7203.T", tables: STOCK, fail: { "GET constituents": "57014" }, want: isUn(["lists"]) },
+      { key: "stock (DB-R2a): its lists and its limits row fail", says: "lists, limits", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, fail: { "GET constituents": "57014", "GET constituent_stats": "57014" }, want: isUn(["lists", "limits"]) },
+      { key: "stock (DB-R2a): Tokyo's short positions fail", says: "short", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, fail: { "GET jp_short_positions": "57014" }, want: isUn(["short"]) },
+      { key: "stock (DB-R2a): its limits row fails", says: "limits", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, fail: { "GET constituent_stats": "57014" }, want: (a) => isUn(["limits"])(a) && !(a.body as { limits?: unknown }).limits },
+      { key: "stock (DB-R2a): the holiday rows fail", says: "limits", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, fail: { "GET sessions_cal": "57014" }, want: (a) => isUn(["limits"])(a) && !(a.body as { limits?: unknown }).limits },
+      { key: "stock (DB-R2a): a database before the chip's columns", says: "none", qs: "action=stock&symbol=7203.T", tables: STOCK_LIM, lacks: { constituent_stats: ["lim_run"] }, want: (a) => isUn(undefined)(a) && !(a.body as { limits?: unknown }).limits },
+      { key: "stock (DB-R2a): a US name's short volume fails", says: "short", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET short_volume": "57014" }, want: (a) => isUn(["short"])(a) && (a.body as { short?: unknown }).short === null },
+      { key: "stock (DB-R2a): the exchange rate for its size fails", says: "size", qs: "action=stock&symbol=005930.KS", tables: STOCK, fail: { "GET quotes_latest": "57014" }, want: (a) => isUn(["size"])(a) && (a.body as { moves?: { eligible?: boolean } }).moves?.eligible === false },
+    ];
     // the callers of selectCols (and the alerts' own fallback) on a database from before their columns, and at a statement timeout
     const OLD_DB: Array<Case & { reads: string; sets: number; want: (a: { status?: number; body?: unknown }) => boolean }> = [
       { key: "index_stats, a database before the σ columns", qs: "action=index_stats&idx=SP500", tables: tbl({ constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), lacks: { constituent_stats: ["sd63"] }, reads: "GET constituent_stats", sets: 2, want: (a) => a.status === 200 && (a.body as { rows?: unknown[] }).rows?.length === 1 },
@@ -11380,7 +11401,7 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       { key: "table, stuck rows, a newer quote's move, the read of their earlier closes fails", qs: "action=table", ...STUCK_MOVE, fail: { "GET prices_daily": "57014" } },
     ];
     const AGAIN: Case = { key: "the same new sign-in, its account readable again, in the same minute", qs: "action=notes", user: NEWCOMER, tables: tbl(), sameMinute: true };
-    const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c), ...STOCK_APART.map(({ want: _w, ...c }) => c), ...STUCK_CASES];
+    const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c), ...STOCK_APART.map(({ want: _w, ...c }) => c), ...STOCK_UNREAD.map(({ want: _w, says: _s, ...c }) => c), ...STUCK_CASES];
     // the tick's table (and the holiday rows it is built with): stored where it is built whole; where a read of it fails,
     // the minute fails and nothing is stored (the page keeps the last table, with its own as-of time)
     const TICKS = [
@@ -11435,6 +11456,9 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
     const apartBad = STOCK_APART.filter((c) => !c.want(o[c.key] ?? {}));
     ck(`the stock page is read apart, as on main: each of ${STOCK_APART.length} reads of its own made to fail (its lists, Tokyo's short positions, the short volume, the exchange rate for its size) leaves its part out and the page answers 200 (${STOCK_APART.map((c) => o[c.key]?.status).join(", ")})`,
       apartBad.length === 0, apartBad.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 120)}`));
+    const unBad = STOCK_UNREAD.filter((c) => !c.want(o[c.key] ?? {}));
+    ck(`DB-R2a: the stock page names each part whose read failed in \`unread\` and answers 200, and a page whose reads all answer names none (${STOCK_UNREAD.length - unBad.length} of ${STOCK_UNREAD.length}: ${STOCK_UNREAD.map((c) => `${c.says}${JSON.stringify(un(o[c.key] ?? {})) === JSON.stringify(c.says === "none" ? undefined : c.says.split(", ")) ? "" : " ✗"}`).join("; ")})`,
+      unBad.length === 0, unBad.map((c) => `${c.key}: ${o[c.key]?.status} unread ${JSON.stringify(un(o[c.key] ?? {}))} limits ${JSON.stringify((o[c.key]?.body as { limits?: unknown } | undefined)?.limits ?? null).slice(0, 80)} ${JSON.stringify(o[c.key]?.threw ?? "")}`));
     // the stuck rows (DBR1r-S1): their earlier close read, or not; the route's answer and the tick's stored table and note
     type StuckRow = { symbol: string; pct: Record<string, number | null>; chg: Record<string, number | null>; closes: Record<string, number | null>; closeDates: Record<string, string | null>; z1d: number | null; ls: { z?: number | null } | null; marketTab?: boolean; lastAt?: string | null };
     const rowsOf = (b: unknown): StuckRow[] => ((b as { rows?: StuckRow[] } | null)?.rows ?? []);

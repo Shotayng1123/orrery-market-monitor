@@ -181,7 +181,21 @@ export interface StockPage {
   /** The limit chip's fields (since 24 Nov 2026, slice L-2; drawn since L-3 behind its switch, lib/limit.ts): `limits`
    *  for a placed Tokyo name every day, `lim` while the page's own print is at its daily limit. */
   limits?: Limits; lim?: Lim;
+  /** The parts whose read of the Monitor's database failed (since DB-R2a, 14 Dec 2026; supabase/functions/_shared/stock.ts
+   *  Unread): the page says each was not read, where it would otherwise draw it as empty. */
+  unread?: Unread[];
 }
+
+/** DB-R2a (14 Dec 2026): a part of the stock page whose read of the Monitor's database failed is said to be not read,
+ *  never drawn as empty ("no short data", no memberships): "lists" its sector, industry and memberships, "short" its
+ *  short data, "limits" a Tokyo name's daily limits; "size" (the exchange rate its size is measured with) is not drawn,
+ *  as before: no big moves. Each part is read again at the page's next update. */
+export type Unread = "lists" | "short" | "limits" | "size";
+export const isUnread = (d: { unread?: readonly string[] } | null | undefined, u: Unread): boolean => !!d?.unread?.includes(u);
+export const NOT_READ = "not read";
+export const LISTS_NOT_READ = "sector, indices not read";   // the head's line on a computer and in the classic layout
+export const SECTOR_NOT_READ = "sector not read";           // the phone layout's line under the name, which shows the sector alone
+export const NOT_READ_TIP = (what: string): string => `${what} could not be read from the Monitor's database; it is read again at the page's next update.`;
 
 /** KEY DATA's 60-day average daily volume and value as the server sends them. Since A7 (8 Dec 2026) a Tokyo or New
  *  York name's carry `rule` "x3": the order ticket's rule (supabase/functions/_shared/stockstats.ts keyVolume), with
