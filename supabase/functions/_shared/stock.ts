@@ -138,11 +138,13 @@ export { FEED_ALERTS, FEED_DAYS, FEED_NEWS, type StockFeed } from "./pagefeed.ts
 export type Unread = "lists" | "short" | "limits" | "size";
 export const UNREAD_ORDER: Unread[] = ["lists", "short", "limits", "size"];
 /** Whether a Tokyo name's limits were not read: where its lists were read, a name on a list with limits whose row or
- *  holiday rows failed; where they were not, a name whose row was found (it is on such a list) or whose row failed.
- *  Never where the database is from before the chip's columns. */
+ *  holiday rows failed; where they were not, a name whose row failed, or whose row was found (it is on such a list) and
+ *  whose limits could have been worked out (the holiday rows read, or failed; not where the calendar ends within a
+ *  month, when no limits are drawn with the lists read either). Never where the database is from before the chip's
+ *  columns. */
 export function limitsUnread(lr: LimitFactsRead | null, listsRead: boolean, placed: boolean): boolean {
   if (!lr || lr.out) return false;
-  return listsRead ? placed && (lr.rowFailed || lr.holFailed) : lr.rowFailed || lr.found;
+  return listsRead ? placed && (lr.rowFailed || lr.holFailed) : lr.rowFailed || (lr.found && (lr.facts != null || lr.holFailed));
 }
 
 export async function stockPage(symbol: string, o: { holidays?: () => Promise<Holidays> } = {}) {

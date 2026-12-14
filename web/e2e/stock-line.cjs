@@ -253,7 +253,7 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
         const whole = !!ur && !!hr && on(un) && ur.left >= hr.left - 0.5 && ur.right <= hr.right + 0.5 && ur.top >= hr.top - 0.5 && ur.bottom <= hr.bottom + 0.5;
         const rows = [...document.querySelectorAll("tr")].map((r) => r.textContent.replace(/\s+/g, " ").trim());
         const shortRow = rows.find((t) => /^Short interest/.test(t)) ?? null, lim = document.querySelector("#st-limits");
-        const sp = document.querySelector(".panel[data-k='st-short']");
+        const sp = phoneLayout ? document.querySelector("#st-short")?.closest("section, .mp-sec") ?? document.querySelector("#st-short") : document.querySelector(".panel[data-k='st-short']");
         return { headH: hr ? hr.height : null, unread: un ? un.textContent : null, whole, members: !!document.querySelector("#st-members"), shortRow, limits: lim ? lim.textContent : null,
           shortPanel: sp ? sp.textContent.replace(/\s+/g, " ").trim().slice(0, 140) : null, sideways: document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth };
       }, phoneLayout);
@@ -274,10 +274,10 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
           }
           const r = at.read, u = at.un, jp = sym === "7203.T";
           const words = phoneLayout ? "sector not read" : "sector, indices not read";
-          const shortOk = phoneLayout ? /not read$/.test(u?.shortRow ?? "") : /not read$/.test(u?.shortRow ?? "") && /SHORT INTEREST.*Short data not read/.test(u?.shortPanel ?? "");
+          const shortOk = /not read$/.test(u?.shortRow ?? "") && /Short data not read/.test(u?.shortPanel ?? "") && !/No short data/.test(u?.shortPanel ?? "");
           const ok = !!r && !!u && u.unread === words && u.whole && !u.members && u.headH <= r.headH + 0.5 && shortOk && (jp ? u.limits === "not read" : u.limits === null) && r.unread === null && u.sideways <= 0 && r.sideways <= 0 && errs.length === 0;
           got.push(`${phoneLayout ? "phone" : "classic"} ${w} ${size} ${sym} ${r ? Math.round(r.headH) : "?"}→${u ? Math.round(u.headH) : "?"} px`);
-          ck(`[DBR2a] the ${phoneLayout ? "phone" : "classic phone"} layout at ${w} px ${size}, ${sym} with its ${jp ? "lists, short data and limits" : "lists and short data"} not read: "${u?.unread}" whole on its ${phoneLayout ? "line under the name" : "head"}, no memberships; the head ${u ? Math.round(u.headH * 10) / 10 : "?"} px, not taller than with its lists read (${r ? Math.round(r.headH * 10) / 10 : "?"} px); Short interest "${(u?.shortRow ?? "").slice(-8)}"${phoneLayout ? "" : `, SHORT INTEREST says "Short data not read"`}; Daily limits ${jp ? `"${u?.limits}"` : "none (not a Tokyo name)"}; with every part read nothing says "not read"; no sideways scroll`, ok, { r, u, errs });
+          ck(`[DBR2a] the ${phoneLayout ? "phone" : "classic phone"} layout at ${w} px ${size}, ${sym} with its ${jp ? "lists, short data and limits" : "lists and short data"} not read: "${u?.unread}" whole on its ${phoneLayout ? "line under the name" : "head"}, no memberships; the head ${u ? Math.round(u.headH * 10) / 10 : "?"} px, not taller than with its lists read (${r ? Math.round(r.headH * 10) / 10 : "?"} px); Short interest "${(u?.shortRow ?? "").slice(-8)}", its ${phoneLayout ? "card" : "panel"} "Short data not read" (never "No short data"); Daily limits ${jp ? `"${u?.limits}"` : "none (not a Tokyo name)"}; with every part read nothing says "not read"; no sideways scroll`, ok, { r, u, errs });
         }
         await ctx.close();
       }

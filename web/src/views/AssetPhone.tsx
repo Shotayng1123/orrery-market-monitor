@@ -17,7 +17,7 @@ import { SourceLine } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
 import { KeyCard } from "../components/KeyCard";
 import { limitsLine, useLimitChip } from "../lib/limit";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, moveRule, NOT_READ, SECTOR_NOT_READ, siteOf, volumeWords, whyText, type MoveRow, type StockPage } from "../lib/stock";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, moveRule, NOT_READ, NOT_READ_TIP, SECTOR_NOT_READ, siteOf, volumeWords, whyText, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
 import { fmtResultsDate, resultsWords } from "../lib/results";
@@ -171,7 +171,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
 
       <Section title="Short interest" aux={s ? (s.kind === "jpx" ? <SourceLine short="JPX reports" full={JPX_REPORTS_FILE} /> : s.kind === "interest" ? "exchange-reported" : "FINRA") : ""} card={false}>
         <div className="mp-card pad" id="st-short">
-          {!s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
+          {!s && isUnread(d, "short") ? <Empty title="Short data not read">{NOT_READ_TIP("The short data")}</Empty> : !s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
             <table className="mp-t left kv"><tbody>
               <KV k={<b>Reported positions (0.5% and above)</b>} sub={fmtDate(s.d)}><b>{(s.ratio * 100).toFixed(2)}%</b></KV>
               <KV k="Shares" sub={s.daysToCover != null ? `${s.daysToCover.toFixed(1)} days of avg daily volume (60d)` : undefined}>{fmtCount(s.shares)}</KV>

@@ -664,7 +664,9 @@ function unreadAs<T extends StockPage>(symbol: string, d: T): T {
   let parts: string[] = [];
   try { const o: unknown = JSON.parse(localStorage.getItem("om_mock_unread") ?? "null"); const x = o && typeof o === "object" ? (o as Record<string, unknown>)[symbol] : null; if (Array.isArray(x)) parts = x.filter((v): v is string => typeof v === "string"); } catch { /* none */ }
   if (!parts.length) return d;
-  const out: T = { ...d, unread: (["lists", "short", "limits", "size"] as const).filter((u) => parts.includes(u)) };
+  // a Tokyo name with limits whose lists were not read has its limits not read too, as the server says (stock.ts limitsUnread)
+  const named = parts.includes("lists") && d.limits ? [...parts, "limits"] : parts;
+  const out: T = { ...d, unread: (["lists", "short", "limits", "size"] as const).filter((u) => named.includes(u)) };
   if (parts.includes("lists")) { out.sector = null; out.industry = null; out.indices = []; }
   if (parts.includes("short")) out.short = null;
   if (parts.includes("limits") || parts.includes("lists")) { delete out.limits; delete out.lim; }
