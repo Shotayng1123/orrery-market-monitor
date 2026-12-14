@@ -275,9 +275,17 @@ const face = async (p, css) => { if (!css) return; await p.addStyleTag({ content
           const r = at.read, u = at.un, jp = sym === "7203.T";
           const words = phoneLayout ? "sector not read" : "sector, indices not read";
           const shortOk = /not read$/.test(u?.shortRow ?? "") && /Short data not read/.test(u?.shortPanel ?? "") && !/No short data/.test(u?.shortPanel ?? "");
-          const ok = !!r && !!u && u.unread === words && u.whole && !u.members && u.headH <= r.headH + 0.5 && shortOk && (jp ? u.limits === "not read" : u.limits === null) && r.unread === null && u.sideways <= 0 && r.sideways <= 0 && errs.length === 0;
+          // what does not hold, by name and value, so that a failure on GitHub says it in the job's log (its lines are cut)
+          const bad = !r || !u ? ["no page"] : [
+            u.unread === words ? "" : `words "${u.unread}"`, u.whole ? "" : "words not whole in the head", u.members ? "memberships drawn" : "",
+            u.headH <= r.headH + 0.5 ? "" : `head ${Math.round(u.headH * 10) / 10} > ${Math.round(r.headH * 10) / 10} px`, shortOk ? "" : `short "${(u.shortRow ?? "").slice(-12)}" / "${(u.shortPanel ?? "").slice(0, 60)}"`,
+            (jp ? u.limits === "not read" : u.limits === null) ? "" : `limits "${u.limits}"`, r.unread === null ? "" : "read page says not read",
+            // no sideways scroll the page with every part read does not have (B-2's rule: never worse than read)
+            u.sideways <= Math.max(0, r.sideways) ? "" : `sideways ${u.sideways} px (read ${r.sideways})`, errs.length ? `errors ${errs.join(" | ").slice(0, 120)}` : "",
+          ].filter(Boolean);
+          const ok = bad.length === 0;
           got.push(`${phoneLayout ? "phone" : "classic"} ${w} ${size} ${sym} ${r ? Math.round(r.headH) : "?"}→${u ? Math.round(u.headH) : "?"} px`);
-          ck(`[DBR2a] the ${phoneLayout ? "phone" : "classic phone"} layout at ${w} px ${size}, ${sym} with its ${jp ? "lists, short data and limits" : "lists and short data"} not read: "${u?.unread}" whole on its ${phoneLayout ? "line under the name" : "head"}, no memberships; the head ${u ? Math.round(u.headH * 10) / 10 : "?"} px, not taller than with its lists read (${r ? Math.round(r.headH * 10) / 10 : "?"} px); Short interest "${(u?.shortRow ?? "").slice(-8)}", its ${phoneLayout ? "card" : "panel"} "Short data not read" (never "No short data"); Daily limits ${jp ? `"${u?.limits}"` : "none (not a Tokyo name)"}; with every part read nothing says "not read"; no sideways scroll`, ok, { r, u, errs });
+          ck(`[DBR2a]${bad.length ? ` NOT HELD: ${bad.join("; ")}. Held:` : ""} the ${phoneLayout ? "phone" : "classic phone"} layout at ${w} px ${size}, ${sym} with its ${jp ? "lists, short data and limits" : "lists and short data"} not read: "${u?.unread}" whole on its ${phoneLayout ? "line under the name" : "head"}, no memberships; the head ${u ? Math.round(u.headH * 10) / 10 : "?"} px, not taller than with its lists read (${r ? Math.round(r.headH * 10) / 10 : "?"} px); Short interest "${(u?.shortRow ?? "").slice(-8)}", its ${phoneLayout ? "card" : "panel"} "Short data not read" (never "No short data"); Daily limits ${jp ? `"${u?.limits}"` : "none (not a Tokyo name)"}; with every part read nothing says "not read"; no sideways scroll it has not with every part read (${r ? r.sideways : "?"} → ${u ? u.sideways : "?"} px)`, ok, { r, u, errs });
         }
         await ctx.close();
       }
