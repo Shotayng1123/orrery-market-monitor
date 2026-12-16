@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from "react";
-import { api, apiConfigured, getToken, tokenId } from "./api";
+import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
 import { keepGet, keepKey, keepSet } from "./keep";
-import { BACK_EVENT, keptShown } from "./net";
+import { BACK_EVENT, keptShown, refusalOver, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
 
 /** `keptAt`: set when `data` is not a fresh answer but what this screen last received (lib/keep.ts), with the
- *  time it was received. */
-export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null }
+ *  time it was received. `gotAt`: when the data on screen was received, kept or fresh; `refused`: the server answered
+ *  the last request with an error, its database's ("db") or another ("server"), not a missing connection (DB-R2b). */
+export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null }
+
+/** Why a request failed, as the bar says it (DB-R2b, 16 Dec 2026): null where it did not get through (the bar says
+ *  there is no connection), the sign-in has ended, or it failed in the page (an answer cut off while it was read is
+ *  the connection's, not the server's words). */
+export function refusedBy(e: unknown): Exclude<NotFresh, "slow"> | null {
+  if (!(e instanceof ApiError)) return null;
+  if (e.status === 0 || e.status === 401) return null;
+  return e.message === DB_UNREAD ? "db" : "server";
+}
 
 // Dev-only synthetic feed (`VITE_DEV_MOCK=1 npm run dev`); compiled out of production builds.
 export const DEV_MOCK = import.meta.env.DEV && import.meta.env.VITE_DEV_MOCK === "1";
@@ -24,9 +34,12 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   const [state, set] = useState<ApiState<T>>({ data: null, error: null, loading: !!action && (apiConfigured || DEV_MOCK), keptAt: null });
   const key = JSON.stringify(params ?? {});
   const [again, setAgain] = useState(0);
-  const waiting = useRef(false);
+  const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
-  useEffect(() => { const f = () => { if (waiting.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  wasRefused.current = state.error != null && state.refused != null;
+  // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
+  // dropped it, and each refused panel answered set the others asking again)
+  useEffect(() => { const f = () => { if (waiting.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   useEffect(() => {
     if (!action) return;
     if (DEV_MOCK) {
@@ -39,25 +52,40 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     let alive = true, answered = false;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
     const asked = getToken(), kk = NOT_KEPT.has(action) ? null : keepKey(tokenId(asked), action, params);
-    const fill = async (error: string | null, loading: boolean) => {
+    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null) => {
       const kept = kk ? await keepGet<T>(kk) : null;
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
-      set((s) => (s.data != null ? { ...s, error: error ?? s.error, loading } : kept ? { data: kept.data, error, loading, keptAt: kept.at } : { ...s, error: error ?? s.error, loading }));
+      const why = error != null ? { refused } : {};
+      set((s) => (s.data != null ? { ...s, ...why, error: error ?? s.error, loading } : kept ? { data: kept.data, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null } : { ...s, ...why, error: error ?? s.error, loading }));
     };
     // "no answer yet" is counted from the end of the opening: while it plays the answers are held on purpose
     let slow: ReturnType<typeof setTimeout> | undefined;
     const arm = () => { if (alive && !answered) slow = setTimeout(() => { if (!answered) void fill(null, true); }, SLOW_MS); }, w = held();
     if (w) void w.then(arm); else arm();
     set((s) => ({ ...s, loading: true }));
+    onItsWay.current = true;
     api<T>(action, params)
-      .then((d) => { answered = true; clearTimeout(slow); if (alive) set({ data: d, error: null, loading: false, keptAt: null }); if (kk && getToken() === asked) keepSet(kk, d); })
-      .catch((e: unknown) => { answered = true; clearTimeout(slow); if (alive) void fill(e instanceof Error ? e.message : String(e), false); });
-    return () => { alive = false; clearTimeout(slow); };
+      .then((d) => {
+        answered = true; clearTimeout(slow); if (alive) onItsWay.current = false;
+        if (alive) set({ data: d, error: null, loading: false, keptAt: null, gotAt: Date.now(), refused: null });
+        if (kk && getToken() === asked) keepSet(kk, d);
+        // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
+        // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
+        // panel that was never refused says nothing of the others, so a route that keeps failing is not asked again
+        // with every answer of the rest
+        if (alive && wasRefused.current) { wasRefused.current = false; waiting.current = false; refusalOver(); }
+      })
+      .catch((e: unknown) => { answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e)); } });
+    return () => { alive = false; onItsWay.current = false; clearTimeout(slow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, key, tick, again]);
-  // the connection bar (components/FootBars.tsx) says when any panel is showing kept data
+  // the connection bar (components/FootBars.tsx) says when any panel is showing kept data, and since DB-R2b also when a
+  // panel keeps data on screen because the server refused its refresh with an error (until then nothing said so)
   const id = useRef(Symbol("panel"));
-  const keptAt = state.keptAt ?? null;
-  useEffect(() => { keptShown(id.current, keptAt); const me = id.current; return () => keptShown(me, null); }, [keptAt]);
+  const keptAt = state.keptAt ?? null, refused = state.error != null ? state.refused ?? null : null;
+  // a panel that asks nothing now (its piece closed: Research's report when a note is opened) has no part in the bar
+  // (the review of DB-R2b: the bar stayed until the tab was left)
+  const at = !action ? null : keptAt ?? (refused && state.data != null ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
+  useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
   return state;
 }

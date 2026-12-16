@@ -11,7 +11,8 @@ import { PERIODS, type PeriodKey, type TableRow } from "../lib/types";
 import { marketOf } from "../lib/sessions";
 import { rowState, rowStateWords, stateWord } from "../lib/opens";
 import { shortName } from "../lib/short";
-import { cellBp, cellPct, CurvePanel, levelOf, RANGE_52W, RANGE_52W_TIP, rollTip, SIGMA_1D_TIP, SIGMA_1M, SIGMA_1M_TIP } from "./Market";
+import { cellBp, cellPct, CurvePanel, levelOf, RANGE_52W, RANGE_52W_TIP, rollTip, SIGMA_1D_TIP, SIGMA_1M, SIGMA_1M_TIP, staleAsOf } from "./Market";
+import { notUpdatedTip } from "../lib/net";
 import { asOfCell, fmtDate, isOfficialRow, rowAsOf, rowAsOfTitle } from "../lib/time";
 import { classLabel, delayed, LAST_SESSION, MOVERS_SIGMA, PERIOD, SIGMA_1D, TAB, TODAY, VS_200D } from "../lib/labels";
 import { cellDay, columnTip, commonWindow, dayWords, hasLastSession, lastLine, lastTip, moveParts, moversInSigma, rowDayTip, showsLast, sigmaOf, SIGMA_LINE, SIGMA_QUIET, staleDay, STRIP_N, todayTip, type SigmaMode } from "../lib/movers";
@@ -124,7 +125,7 @@ const NOTE_FRESH_MS = 36 * 3600e3;
  *  with, at its right, the day of a move that is not today's; its third the change, or "last session -2.2σ" while a
  *  currency's or a future's day is under three hours old. What the figure is and where it is worked out from is a note
  *  under the lists (the designer's verdict on D-14: with the note above them no list row reached a phone's first screen). */
-function SigmaCards({ rows, asOf, mode, onMode }: { rows: TableRow[]; asOf: string | null; mode: SigmaMode; onMode: (m: SigmaMode) => void }) {
+function SigmaCards({ rows, asOf, failed, mode, onMode }: { rows: TableRow[]; asOf: string | null; failed: string | null; mode: SigmaMode; onMode: (m: SigmaMode) => void }) {
   const pick = hasLastSession(rows), m: SigmaMode = pick ? mode : "today";
   const top = moversInSigma(rows, STRIP_N, m);
   if (!top.length && !pick) return null;
@@ -132,7 +133,7 @@ function SigmaCards({ rows, asOf, mode, onMode }: { rows: TableRow[]; asOf: stri
   return (
     <section className="mp-sec" id="mk-sigma">
       <h2>
-        <span><Sig>{MOVERS_SIGMA}</Sig></span>{asOf && <span className="aux">as of {fmtStampSafe(asOf)}</span>}
+        <span><Sig>{MOVERS_SIGMA}</Sig></span>{asOf && <span className={`aux${failed ? " warn" : ""}`} id="mk-sigma-asof" title={failed ? notUpdatedTip(failed) : undefined}>as of {fmtStampSafe(asOf)}</span>}
         {pick && (
           <span className="mp-seg" id="mk-sgpick" role="group" aria-label="Which move each card shows">
             {(["today", "last"] as const).map((k) => <button type="button" key={k} data-mode={k} className={m === k ? "on" : undefined} aria-pressed={m === k} onClick={() => onMode(k)}>{k === "today" ? TODAY : LAST_SESSION}</button>)}
@@ -170,6 +171,7 @@ export function MarketPhone({ tick }: { tick: number }) {
   const [open, setOpen] = useEntryState<string | null>("open", null);
   const [mode, setMode] = useEntryState<SigmaMode>("sigma", "today");
   const rows = (table.data?.rows ?? []).filter((r) => r.marketTab !== false).sort((a, b) => a.order - b.order);   // the curated table set
+  const failed = table.data && table.error ? table.error : null;   // the rows on screen, and their last refresh refused (DB-R2b)
   const groups = new Map<string, TableRow[]>();
   for (const r of rows) groups.set(r.cls, [...(groups.get(r.cls) ?? []), r]);
   const pick = hasLastSession(rows), m: SigmaMode = pick ? mode : "today";
@@ -182,9 +184,9 @@ export function MarketPhone({ tick }: { tick: number }) {
   // 375 x 667 (that is an iPhone SE's whole screen: four rows need 648 px, and a browser on that phone leaves less).
   return (
     <Screen title={TAB.market} slim={strip}
-      sub={<>{table.data ? (strip ? null : <>as of {fmtStampSafe(table.data.asOf)}</>) : table.error ? <span className="warn">{table.error}</span> : "loading…"}{DEV_MOCK && <span className="badge est">MOCK</span>}</>}
+      sub={<>{table.data ? (strip ? null : <span id="mk-asof" {...staleAsOf(failed)}>as of {fmtStampSafe(table.data.asOf)}</span>) : table.error ? <span className="warn">{table.error}</span> : "loading…"}{DEV_MOCK && <span className="badge est">MOCK</span>}</>}
       right={<Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} title="The change shown on every line: from the close at the start of this period to the last print (bp for yields)" />}>
-      <SigmaCards rows={rows} asOf={table.data?.asOf ?? null} mode={mode} onMode={setMode} />
+      <SigmaCards rows={rows} asOf={table.data?.asOf ?? null} failed={failed} mode={mode} onMode={setMode} />
       {/* the morning note's line stands above the list and comes from an answer of its own: until that answer has come,
           Back holds the list where it stood (lib/nav.ts; B-33's fault: the line arrived after the rows, and the browser
           kept the rows on screen by moving the page, 44 px from where it was left) */}

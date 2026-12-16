@@ -45,6 +45,10 @@ export function tokenId(token: string | null): string | null {
   try { const body = token.split(".")[0]; return (JSON.parse(atob(body.replace(/-/g, "+").replace(/_/g, "/"))) as { id?: string }).id ?? null; } catch { return null; }
 }
 
+/** The server's words when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD, DB-R1): the
+ *  same words here, so a screen can say so instead of calling it a slow connection (DB-R2b; sim/logic.test.ts holds the
+ *  two the same). */
+export const DB_UNREAD = "the Monitor's database could not be read";
 /** `body`: the server's whole answer to a refused request, where it sent more than its sentence (the paper
  *  portfolio's form: which fields it refuses). */
 export class ApiError extends Error { constructor(public status: number, message: string, public body?: unknown) { super(message); } }

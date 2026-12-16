@@ -7,6 +7,7 @@ import type { SigmaWindow } from "../components/SigmaChart";
 import { CurveChart, spread } from "../components/CurveChart";
 import { useApi, DEV_MOCK } from "../lib/useApi";
 import { fmtPct, fmtChg, fmtLevel, fmtSigma, fmtStampSafe, isYield, signCls } from "./shared";
+import { notUpdatedTip } from "../lib/net";
 import { cellBp, cellPct } from "../lib/fmt";
 import { pageHash } from "../lib/indices";
 import { openAsset } from "../components/CompanyCard";
@@ -23,6 +24,12 @@ import { ClosedNow } from "../components/ClosedNow";
 import { filterCurve } from "../lib/curveTenors";
 import { shortName } from "../lib/short";
 import { Sig } from "../components/Sig";
+
+/** An as-of whose table's last refresh failed while it kept its rows (DB-R2b, 16 Dec 2026): in the colour of a warning,
+ *  with the failure in its title. The words stay as they were, so no head grows; the bar at the foot gives the reason
+ *  on every screen (components/FootBars.tsx). Until then the as-of of a table refused for a quarter of an hour (the
+ *  stall of 11 Dec 2026) read as any other. */
+export const staleAsOf = (failed: string | null): { className?: string; title?: string } => (failed ? { className: "warn", title: notUpdatedTip(failed) } : {});
 
 /** The words of the table's statistics, the same on every screen that shows them (the designer's D-11, 19 Nov 2026;
  *  the glossary, lib/labels.ts): "σ vs 1M avg" (upper-cased, a σ would read as the sum sign Σ, so the glyph keeps its
@@ -222,7 +229,7 @@ function SigmaPick({ mode, onMode }: { mode: SigmaMode; onMode: (m: SigmaMode) =
  *  Today, "last session -2.2σ" in place of the change and the level while a currency's or a CME future's day is under
  *  three hours old (lib/movers.ts). In the one-screen layout a cell takes two lines: the name and the σ, then the day
  *  and the change. */
-function SigmaStrip({ rows, loading, asOf, mode, onMode }: { rows: TableRow[]; loading: boolean; asOf: string | null; mode: SigmaMode; onMode: (m: SigmaMode) => void }) {
+function SigmaStrip({ rows, loading, asOf, failed, mode, onMode }: { rows: TableRow[]; loading: boolean; asOf: string | null; failed: string | null; mode: SigmaMode; onMode: (m: SigmaMode) => void }) {
   const pick = hasLastSession(rows), m: SigmaMode = pick ? mode : "today", now = new Date();
   const top = moversInSigma(rows, STRIP_N, m), win = commonWindow(top, m);
   // what the cells show changes with the choice; a yield's cell now names its day, so the head no longer says when an
@@ -230,7 +237,7 @@ function SigmaStrip({ rows, loading, asOf, mode, onMode }: { rows: TableRow[]; l
   const what = m === "last" ? "each instrument's last completed day ÷ σ of the 63 daily changes before it" : pick ? "the day's change ÷ σ of its daily changes, 63 sessions" : "today's change ÷ σ of daily changes, 63 sessions · official-curve yields once their day is booked";
   // the head names when its figures are as of, as the phone's does (the designer's §3.3; the reviewer's S1)
   return (
-    <Panel no="01" k="sigma" title={upperSigma(MOVERS_SIGMA)} after={pick ? <SigmaPick mode={m} onMode={onMode} /> : undefined} aux={<>{what}{asOf ? <> · <span id="mk-sigma-asof">as of {fmtStampSafe(asOf)}</span></> : null}{DEV_MOCK && <span className="badge est">MOCK</span>}</>}>
+    <Panel no="01" k="sigma" title={upperSigma(MOVERS_SIGMA)} after={pick ? <SigmaPick mode={m} onMode={onMode} /> : undefined} aux={<>{what}{asOf ? <> · <span id="mk-sigma-asof" {...staleAsOf(failed)}>as of {fmtStampSafe(asOf)}</span></> : null}{DEV_MOCK && <span className="badge est">MOCK</span>}</>}>
       {top.length ? (
         <>
           <div className="sgstrip" id="mk-sigma" data-mode={m} data-ls={pick ? "" : undefined}>
@@ -264,14 +271,15 @@ export function MarketView({ tick }: { tick: number }) {
   const [sgMode, setSgMode] = useEntryState<SigmaMode>("sigma", "today");
   const all = table.data?.rows ?? [];
   const rows = all.filter((r) => r.marketTab !== false);   // the curated table; every instrument keeps a chart below
+  const failed = table.data && table.error ? table.error : null;   // the rows on screen, and their last refresh refused (DB-R2b)
   // one screen, or a phone: charts for the table set only (on a phone every instrument's chart made a page twenty thousand pixels long)
   const compact = typeof document !== "undefined" && (document.body.classList.contains("term") || window.innerWidth <= 720);
   const by = (g: string) => (compact ? rows : all).filter((r) => r.group === g && r.chart !== false).sort((a, b) => a.order - b.order);
   const selector = <PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />;
   return (
     <>
-      <SigmaStrip rows={rows} loading={!table.data && !table.error} asOf={table.data?.asOf ?? null} mode={sgMode} onMode={setSgMode} />
-      <Panel no="02" k="mkt" title="MARKETS" aux={table.data ? <>as of {fmtStampSafe(table.data.asOf)} · Yahoo Finance, US Treasury, MOF{DEV_MOCK && <span className="badge est">MOCK</span>}</> : table.error ? <span className="warn">{table.error}</span> : "loading…"}>
+      <SigmaStrip rows={rows} loading={!table.data && !table.error} asOf={table.data?.asOf ?? null} failed={failed} mode={sgMode} onMode={setSgMode} />
+      <Panel no="02" k="mkt" title="MARKETS" aux={table.data ? <><span id="mk-asof" {...staleAsOf(failed)}>as of {fmtStampSafe(table.data.asOf)}</span> · Yahoo Finance, US Treasury, MOF{DEV_MOCK && <span className="badge est">MOCK</span>}</> : table.error ? <span className="warn">{table.error}</span> : "loading…"}>
         {/* which of the table's markets are shut, and when each opens, on screen without a hover (the designer's D-62) */}
         {rows.length > 0 && <ClosedNow id="mk-opens" rows={rows.map(panelRowOf)} />}
         {rows.length ? <div className="mktbox"><MarketsTable rows={rows} /></div> : <Empty title="Awaiting the data feed">{table.error ?? "The market table fills once the Monitor backend is deployed and its first daily history run has completed."}</Empty>}
