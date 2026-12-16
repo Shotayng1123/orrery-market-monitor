@@ -20,6 +20,18 @@ const emit = () => window.dispatchEvent(new Event(EVENT));
 
 /** A request reached the server (whatever it answered). */
 export function netOk(): void { if (failing) { failing = false; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
+/** After a refused panel is answered, the next one answered does not set the others asking again before this time:
+ *  one wave of answers when the database comes back asks each panel left waiting once, and a route that keeps failing
+ *  is not asked again with every answer of the rest (the review of DB-R2b, 16 Dec 2026). */
+const REFUSAL_GAP_MS = 10_000;
+let refusalOverAt = -Infinity;
+/** A panel whose refresh the server had refused is answered (lib/useApi.ts): the server serves again, so the panels
+ *  still waiting ask again now (BACK_EVENT), at most once in REFUSAL_GAP_MS. */
+export function refusalOver(): void {
+  const now = Date.now();
+  if (now - refusalOverAt < REFUSAL_GAP_MS) return;
+  refusalOverAt = now; window.dispatchEvent(new Event(BACK_EVENT));
+}
 /** A request did not get through. */
 export function netFail(): void { if (!failing) { failing = true; emit(); } }
 /** A panel starts (`at`: when the data it shows was received) or stops (null) showing data that is not a fresh

@@ -11,7 +11,7 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {} };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
@@ -21,6 +21,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if (net.mode === "slow") await new Promise((res) => setTimeout(res, 4000));
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
+  net.by[a] = (net.by[a] ?? 0) + 1; if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));   // requests per action; an answer held back (ms)
   if (net.mode === "dberr" && net.dbActs.includes(a)) { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
   // DB-R2b: a server that answers with an error of another kind (a gateway's page, not the Monitor's JSON)
   if (net.mode === "srverr" && a === "table") return r.fulfill({ status: 502, contentType: "text/html", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "<html><body>Bad gateway</body></html>" });
@@ -33,6 +34,9 @@ const DB_BAR = /^The Monitor's database could not be read\. Data from \d{1,2} [A
 const asofs = (p) => p.evaluate(() => { const ref = document.createElement("span"); ref.style.color = "var(--warn)"; document.body.appendChild(ref); const w = getComputedStyle(ref).color; ref.remove();
   return [...document.querySelectorAll("#mk-asof, #mk-sigma-asof")].map((e) => ({ id: e.id, warn: e.classList.contains("warn") && getComputedStyle(e).color === w, cls: e.className, color: getComputedStyle(e).color, title: e.getAttribute("title") ?? "", text: e.textContent })); });
 const marked = (a, re) => a.length > 0 && a.every((x) => x.warn && re.test(x.title)), unmarked = (a) => a.length > 0 && a.every((x) => !x.warn && !/\bwarn\b/.test(x.cls) && !x.title);
+// the bar's time as the page writes it (lib/time.ts fmtStamp, in Singapore's time): "16 Dec 13:37 SGT"
+const stamp = (ms) => { const d = new Date(ms + 8 * 3600e3); return `${d.getUTCDate()} ${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getUTCMonth()]} ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")} SGT`; };
+const since = (b) => Object.fromEntries(Object.keys(net.by).filter((k) => (net.by[k] ?? 0) > (b[k] ?? 0)).map((k) => [k, net.by[k] - (b[k] ?? 0)]));
 const headH = (p) => p.evaluate(() => document.querySelector('.panel[data-k="mkt"] .phead')?.getBoundingClientRect().height ?? null);
 // the first row's text, long enough to hold its level after the longest state line ("Last print 09:44 · session 08:00–10:30
 // SGT, scheduled" in Tokyo's morning: at 60 characters the level was cut off, and the checks failed in those hours only)
@@ -89,10 +93,10 @@ const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = index
     net.mode = "dberr"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
     const s1 = await level(p), k1 = await keptTable(p), b1 = await bars(p), a1 = await asofs(p);
     // DB-R2b: until 16 Dec 2026 no bar said so, and the screen read as up to date (the stall of 11 Dec)
-    ck(`a refresh answered so keeps what Markets shows and its kept copy (the same level; the kept entry's time and level unchanged); the bar says the database could not be read, with the time of the data on screen, and the as-of is marked as not updated (${a1.map((x) => x.id).join(", ") || "none on screen"})`, net.dberr > e0 && s0 != null && s1 === s0 && !!k0 && !!k1 && k1.at === k0.at && k1.last === k0.last && DB_BAR.test(b1.net ?? "") && b1.cls === "db" && marked(a1, /could not be read/), { s0, s1, k0, k1, b1, a1, asked: net.dberr - e0 });
+    ck(`a refresh answered so keeps what Markets shows and its kept copy (the same level; the kept entry's time and level unchanged); the bar says the database could not be read, with the time of the data on screen, and the as-of is marked as not updated (${a1.map((x) => x.id).join(", ") || "none on screen"})`, net.dberr > e0 && s0 != null && s1 === s0 && !!k0 && !!k1 && k1.at === k0.at && k1.last === k0.last && DB_BAR.test(b1.net ?? "") && !!k0 && (b1.net ?? "").endsWith(`Data from ${stamp(k0.at)}.`) && b1.cls === "db" && marked(a1, /could not be read/), { s0, s1, k0, k1, b1, a1, want: k0 && stamp(k0.at), asked: net.dberr - e0 });
     await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(2500);
     const s2 = await level(p), k2 = await keptTable(p), b2 = await bars(p);
-    ck("a screen opened while the server answers so shows the last data it received, with the time of that data, and keeps it; the bar says the database could not be read, never a slow connection", !!k0 && s2 != null && s2 === k0.last && DB_BAR.test(b2.net ?? "") && b2.cls === "db" && k2?.at === k0.at, { s2, k0, k2, b2 });
+    ck("a screen opened while the server answers so shows the last data it received, with the time of that data, and keeps it; the bar says the database could not be read, never a slow connection", !!k0 && s2 != null && s2 === k0.last && DB_BAR.test(b2.net ?? "") && (b2.net ?? "").endsWith(`Data from ${stamp(k0.at)}.`) && b2.cls === "db" && k2?.at === k0.at, { s2, k0, k2, b2, want: k0 && stamp(k0.at) });
     net.mode = "ok"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
     const s3 = await level(p), b3 = await bars(p), a3 = await asofs(p); ck("once the database answers again a fresh answer replaces it, the bar goes and the as-of is plain again", s3 != null && s2 != null && s3 > s2 && b3.net === null && unmarked(a3), { s2, s3, b3, a3 });
     net.mode = "srverr"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
@@ -134,16 +138,33 @@ const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = index
     // DB-R2b (16 Dec 2026): the laptop's table and its yield curves while the database cannot be read, and after
     console.log("\n[a laptop: the server answers that its database could not be read]");
     await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500);
-    const h0 = await headH(q), g0 = await level(q);
-    net.dbActs = ["table", "curve"]; net.mode = "dberr"; await q.locator("#nxt").click(); await q.waitForTimeout(2500);
+    const h0 = await headH(q), g0 = await level(q), kt = await keptTable(q);
+    net.dbActs = ["table", "curve", "alerts"]; net.mode = "dberr"; await q.locator("#nxt").click(); await q.waitForTimeout(2500);
     const g1 = await level(q), bd1 = await bars(q), ad1 = await asofs(q), h1 = await headH(q);
-    ck("a refresh answered so keeps the table; the bar says the database could not be read with the time of that data; both as-ofs are marked as not updated, in colour only (MARKETS' head is as tall as before)", g0 != null && g1 === g0 && DB_BAR.test(bd1.net ?? "") && bd1.cls === "db" && marked(ad1, /could not be read/) && ad1.length === 2 && h0 != null && h1 === h0, { g0, g1, bd1, ad1, h0, h1 });
+    ck("a refresh answered so keeps the table; the bar says the database could not be read with the time of that data; both as-ofs are marked as not updated, in colour only (MARKETS' head is as tall as before)", g0 != null && g1 === g0 && DB_BAR.test(bd1.net ?? "") && !!kt && (bd1.net ?? "").endsWith(`Data from ${stamp(kt.at)}.`) && bd1.cls === "db" && marked(ad1, /could not be read/) && ad1.length === 2 && h0 != null && h1 === h0, { g0, g1, bd1, want: kt && stamp(kt.at), ad1, h0, h1 });
     await q.reload({ waitUntil: "load" }); await q.waitForSelector("#topbar"); await q.waitForTimeout(2500);
     const bd2 = await bars(q); ck("opened while it answers so: the last data, and the bar says the database could not be read, never a slow connection", DB_BAR.test(bd2.net ?? "") && bd2.cls === "db" && (await level(q)) != null, bd2);
-    const c0 = net.curve; net.mode = "ok"; await q.locator("#nxt").click(); await q.waitForTimeout(2500);
-    const bd3 = await bars(q), ad3 = await asofs(q);
-    ck("once the database answers again, the yield curves (asked every half hour) ask again at once with the table, the bar goes and the as-ofs are plain", net.curve - c0 >= 2 && bd3.net === null && unmarked(ad3), { curves: net.curve - c0, bd3, ad3 });
-    net.dbActs = ["table"]; ck("no page errors on the laptop", e2.length === 0, e2); await c2.close(); }
+    // the alerts' answer is held back 400 ms, so it is still on its way when the table's answer comes: a panel whose
+    // request is on its way is not asked again (the review of DB-R2b: each answer of a refused panel set the others
+    // asking again, about N²/2 requests to a database that had just come back)
+    const c0 = net.curve, b0 = { ...net.by }; net.hold = { alerts: 400 }; net.mode = "ok"; await q.locator("#nxt").click(); await q.waitForTimeout(2500); net.hold = {};
+    const bd3 = await bars(q), ad3 = await asofs(q), asked = since(b0);
+    ck(`once the database answers again, the yield curves (asked every half hour) ask again at once with the table, the bar goes and the as-ofs are plain; each refused panel is asked once (${JSON.stringify(asked)})`, net.curve - c0 === 2 && asked.curve === 2 && asked.table === 1 && asked.alerts === 1 && bd3.net === null && unmarked(ad3), { curves: net.curve - c0, asked, bd3, ad3 });
+    net.dbActs = ["table"];
+    // a refused panel that leaves the screen takes its part of the bar with it (the review of DB-R2b: Research's report,
+    // refused, then a note opened in its place: the bar said the database could not be read until the tab was left)
+    console.log("\n[a laptop: Research, a report refused, then a note opened in its place]");
+    await q.goto(PREVIEW + "#research", { waitUntil: "networkidle" }); await q.waitForSelector("table.repT tbody tr.click"); await q.waitForTimeout(600);
+    const pieces = q.locator("table.repT tbody tr.click"), nPieces = await pieces.count(), open = async (i) => { const b = { ...net.by }; await pieces.nth(i).click(); await q.waitForTimeout(500); return since(b); };
+    const reps = []; let noteAt = -1;
+    for (let i = 0; i < nPieces && (reps.length < 2 || noteAt < 0); i++) { const a = await open(i); if (a.report) reps.push(i); else if (a.note && noteAt < 0) noteAt = i; }
+    let rb1 = null, rb2 = null;
+    if (reps.length === 2 && noteAt >= 0) {
+      await open(reps[0]); net.dbActs = ["report"]; net.mode = "dberr"; await open(reps[1]); await q.waitForTimeout(600); rb1 = await bars(q);
+      await open(noteAt); await q.waitForTimeout(600); rb2 = await bars(q); net.mode = "ok"; net.dbActs = ["table"];
+    }
+    ck(`a report whose opening is refused keeps the one on screen and the bar says so; a note opened in its place takes that away (pieces: ${nPieces}, reports at ${reps.join(", ")}, a note at ${noteAt})`, DB_BAR.test(rb1?.net ?? "") && rb2?.net === null, { rb1, rb2, reps, noteAt });
+    ck("no page errors on the laptop", e2.length === 0, e2); await c2.close(); }
 
   // The 1-minute tour (slice 11, the designer's work order §7.4): a page of the worker's scope that is not the app's. The
   // worker before it answered every page of its scope from the network and kept the answer under the app's own key, so
