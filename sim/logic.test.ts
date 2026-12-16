@@ -11459,6 +11459,14 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
     const unBad = STOCK_UNREAD.filter((c) => !c.want(o[c.key] ?? {}));
     ck(`DB-R2a: the stock page names each part whose read failed in \`unread\` and answers 200, and a page whose reads all answer names none (${STOCK_UNREAD.length - unBad.length} of ${STOCK_UNREAD.length}: ${STOCK_UNREAD.map((c) => `${c.says}${JSON.stringify(un(o[c.key] ?? {})) === JSON.stringify(c.says === "none" ? undefined : c.says.split(", ")) ? "" : " ✗"}`).join("; ")})`,
       unBad.length === 0, unBad.map((c) => `${c.key}: ${o[c.key]?.status} unread ${JSON.stringify(un(o[c.key] ?? {}))} limits ${JSON.stringify((o[c.key]?.body as { limits?: unknown } | undefined)?.limits ?? null).slice(0, 80)} ${JSON.stringify(o[c.key]?.threw ?? "")}`));
+    // DB-R2b (16 Dec 2026): the page tells the server's answer that its database could not be read by these words, so its
+    // copy (web/src/lib/api.ts) must be the server's own (_shared/paging.ts): a copy that differs by one letter would make
+    // the bar call a stall "The Monitor's server answered with an error." and never name the database
+    {
+      const web = /^export const DB_UNREAD = "([^"]+)";$/m.exec(readText(new URL("../web/src/lib/api.ts", import.meta.url), "utf8") as string)?.[1] ?? null;
+      const server = /^export const DB_UNREAD = "([^"]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/paging.ts", import.meta.url), "utf8") as string)?.[1] ?? null;
+      ck(`DB-R2b: the page's words for the server's answer that its database could not be read are the server's own ("${web}")`, web != null && web === server && web === DB_UNREAD, { web, server });
+    }
     // the stuck rows (DBR1r-S1): their earlier close read, or not; the route's answer and the tick's stored table and note
     type StuckRow = { symbol: string; pct: Record<string, number | null>; chg: Record<string, number | null>; closes: Record<string, number | null>; closeDates: Record<string, string | null>; z1d: number | null; ls: { z?: number | null } | null; marketTab?: boolean; lastAt?: string | null };
     const rowsOf = (b: unknown): StuckRow[] => ((b as { rows?: StuckRow[] } | null)?.rows ?? []);

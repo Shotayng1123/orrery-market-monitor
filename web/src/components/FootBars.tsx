@@ -1,11 +1,17 @@
-import { useNet } from "../lib/net";
+import { useNet, type NotFresh } from "../lib/net";
 import { useUpdate } from "../lib/update";
 import { fmtStamp } from "../lib/time";
 import { lateText, useFeedStopped } from "../lib/feed";
 
+/** The connection bar's sentence by why the data in view is not fresh (lib/net.ts): since DB-R2b (16 Dec 2026) it says
+ *  that the server's database could not be read, or that the server answered with an error, where until then it called
+ *  every one of these a slow connection (the stall of 11 Dec 2026). */
+export const NOT_FRESH_WORDS: Record<NotFresh, string> = { db: "The Monitor's database could not be read.", server: "The Monitor's server answered with an error.", slow: "Slow connection." };
+
 /** The bars at the foot of every screen, sign-in included (above the tab bar on a phone):
- *  - the connection: shown when the server cannot be reached, or when a panel is showing what it last received
- *    instead of a fresh answer (lib/useApi.ts, lib/keep.ts), with the time of that data;
+ *  - the connection: shown when the server cannot be reached, when a panel is showing what it last received instead
+ *    of a fresh answer (lib/useApi.ts, lib/keep.ts), or when the server refused a panel's refresh with an error and
+ *    the panel keeps what it had (DB-R2b), with the time of that data;
  *  - the price feed: shown when no price has arrived for the markets that are open (lib/feed.ts), with the time
  *    of the last one, so that nobody reads an old screen as a live one;
  *  - "A new version is ready" when a newer build than this page has been published (lib/update.ts). Update loads
@@ -17,9 +23,9 @@ export function FootBars() {
   return (
     <div id="footbars">
       {conn && (
-        <div id="netbar" role="status" className={net.offline ? "off" : "slow"}>
+        <div id="netbar" role="status" className={net.offline ? "off" : net.why === "slow" || net.why == null ? "slow" : "db"}>
           <i aria-hidden="true" />
-          <span>{net.offline ? "No connection." : "Slow connection."}{net.keptAt != null ? ` Data from ${fmtStamp(net.keptAt)}.` : ""}</span>
+          <span>{net.offline ? "No connection." : NOT_FRESH_WORDS[net.why ?? "slow"]}{net.keptAt != null ? ` Data from ${fmtStamp(net.keptAt)}.` : ""}</span>
         </div>
       )}
       {feed && !net.offline && (

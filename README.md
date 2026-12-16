@@ -328,7 +328,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   account by verification email, the manager's accounts list, the
   home-screen line and the sheet it opens, the new-version bar, opening without a connection (the tour's page and film
   left to the network, the app's own page still the one kept, also after the first visit that brings a new worker, the
-  app's or the tour's), notifications (with the kinds a device receives and its σ line), a tab that fails
+  app's or the tour's), a server whose database cannot be read or that answers with another error (since DB-R2b, 16 Dec
+  2026: the bar at the foot names which, never a slow connection, with the time of the data on screen; MARKETS' as-of
+  in the warning's colour; the yield curves asked again as soon as a refused screen is answered), notifications (with
+  the kinds a device receives and its σ line), a tab that fails
   while it is drawn (it says so in its own space; the header and the other tabs stay), the welcome email as its
   reader sees it, a price feed that has stopped (the bar and the DATA chip say so) and an answer kept long after it
   came (`stale-feed`: a row called live then carries no LIVE mark now, its line on a phone follows its market's session,

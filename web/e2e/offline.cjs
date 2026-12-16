@@ -11,7 +11,7 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0 };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
@@ -21,8 +21,19 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if (net.mode === "slow") await new Promise((res) => setTimeout(res, 4000));
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
-  if (net.mode === "dberr" && a === "table") { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
-  if (a === "login") return ok({ token }); if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") return ok(table()); return r.fallback(); }); };
+  if (net.mode === "dberr" && net.dbActs.includes(a)) { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
+  // DB-R2b: a server that answers with an error of another kind (a gateway's page, not the Monitor's JSON)
+  if (net.mode === "srverr" && a === "table") return r.fulfill({ status: 502, contentType: "text/html", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "<html><body>Bad gateway</body></html>" });
+  if (a === "curve") { net.curve++; return ok({ current: null, ghost: null }); }
+  if (a === "login") return ok({ token }); if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") { const t = table(); if (net.z) t.rows[2].z1d = 1.8; return ok(t); } return r.fallback(); }); };
+// DB-R2b (16 Dec 2026): the bar's words where the server answered but could not serve the screen, and the MARKETS as-of
+// marked as not updated (#mk-asof, #mk-sigma-asof: each one on screen has the class warn and a title naming the failure)
+const DB_BAR = /^The Monitor's database could not be read\. Data from \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT\.$/, SRV_BAR = /^The Monitor's server answered with an error\. Data from \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT\.$/;
+// warn: the class, and the colour drawn is the warning's (the phone's strip head greys its as-of with a rule of its own)
+const asofs = (p) => p.evaluate(() => { const ref = document.createElement("span"); ref.style.color = "var(--warn)"; document.body.appendChild(ref); const w = getComputedStyle(ref).color; ref.remove();
+  return [...document.querySelectorAll("#mk-asof, #mk-sigma-asof")].map((e) => ({ id: e.id, warn: e.classList.contains("warn") && getComputedStyle(e).color === w, cls: e.className, color: getComputedStyle(e).color, title: e.getAttribute("title") ?? "", text: e.textContent })); });
+const marked = (a, re) => a.length > 0 && a.every((x) => x.warn && re.test(x.title)), unmarked = (a) => a.length > 0 && a.every((x) => !x.warn && !/\bwarn\b/.test(x.cls) && !x.title);
+const headH = (p) => p.evaluate(() => document.querySelector('.panel[data-k="mkt"] .phead')?.getBoundingClientRect().height ?? null);
 // the first row's text, long enough to hold its level after the longest state line ("Last print 09:44 · session 08:00–10:30
 // SGT, scheduled" in Tokyo's morning: at 60 characters the level was cut off, and the checks failed in those hours only)
 const first = (p) => p.evaluate(() => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"); return r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160) : null; });
@@ -76,13 +87,25 @@ const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = index
   console.log("\n[the server answers that its database could not be read]");
   { await p.waitForSelector(".mp-row"); const s0 = await level(p), k0 = await keptTable(p), e0 = net.dberr;
     net.mode = "dberr"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
-    const s1 = await level(p), k1 = await keptTable(p), b1 = await bars(p);
-    ck("a refresh answered so keeps what Markets shows and its kept copy (the same level; the kept entry's time and level unchanged), with no bar", net.dberr > e0 && s0 != null && s1 === s0 && !!k0 && !!k1 && k1.at === k0.at && k1.last === k0.last && b1.net === null, { s0, s1, k0, k1, b1, asked: net.dberr - e0 });
+    const s1 = await level(p), k1 = await keptTable(p), b1 = await bars(p), a1 = await asofs(p);
+    // DB-R2b: until 16 Dec 2026 no bar said so, and the screen read as up to date (the stall of 11 Dec)
+    ck(`a refresh answered so keeps what Markets shows and its kept copy (the same level; the kept entry's time and level unchanged); the bar says the database could not be read, with the time of the data on screen, and the as-of is marked as not updated (${a1.map((x) => x.id).join(", ") || "none on screen"})`, net.dberr > e0 && s0 != null && s1 === s0 && !!k0 && !!k1 && k1.at === k0.at && k1.last === k0.last && DB_BAR.test(b1.net ?? "") && b1.cls === "db" && marked(a1, /could not be read/), { s0, s1, k0, k1, b1, a1, asked: net.dberr - e0 });
     await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(2500);
     const s2 = await level(p), k2 = await keptTable(p), b2 = await bars(p);
-    ck("a screen opened while the server answers so shows the last data it received, with the time of that data, and keeps it", !!k0 && s2 != null && s2 === k0.last && /Data from /.test(b2.net ?? "") && k2?.at === k0.at, { s2, k0, k2, b2 });
+    ck("a screen opened while the server answers so shows the last data it received, with the time of that data, and keeps it; the bar says the database could not be read, never a slow connection", !!k0 && s2 != null && s2 === k0.last && DB_BAR.test(b2.net ?? "") && b2.cls === "db" && k2?.at === k0.at, { s2, k0, k2, b2 });
     net.mode = "ok"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
-    const s3 = await level(p), b3 = await bars(p); ck("once the database answers again a fresh answer replaces it, and the bar goes", s3 != null && s2 != null && s3 > s2 && b3.net === null, { s2, s3, b3 }); }
+    const s3 = await level(p), b3 = await bars(p), a3 = await asofs(p); ck("once the database answers again a fresh answer replaces it, the bar goes and the as-of is plain again", s3 != null && s2 != null && s3 > s2 && b3.net === null && unmarked(a3), { s2, s3, b3, a3 });
+    net.mode = "srverr"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
+    const s4 = await level(p), b4 = await bars(p), a4 = await asofs(p);
+    ck("a refresh the server answers with an error of another kind (a gateway's 502 page) keeps what Markets shows, and the bar says the server answered with an error, never a slow connection", s4 === s3 && SRV_BAR.test(b4.net ?? "") && b4.cls === "db" && marked(a4, /Bad response \(502\)/), { s3, s4, b4, a4 });
+    net.mode = "ok"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
+    const b5 = await bars(p); ck("and once it answers again the bar goes", b5.net === null, b5);
+    // the phone's σ strip carries the screen's as-of when it shows (a row with a σ): its head greys the as-of with a rule
+    // of its own, so the warning's colour is checked there too
+    net.z = true; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForSelector("#mk-sigma .aux"); await p.waitForTimeout(600);
+    net.mode = "dberr"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500); const a6 = await asofs(p), b6 = await bars(p);
+    net.mode = "ok"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500); const a7 = await asofs(p), b7 = await bars(p); net.z = false;
+    ck(`the same with the phone's σ strip on screen: its as-of (${a6.map((x) => x.id).join(", ")}) is drawn in the warning's colour (${a6[0]?.color}), then plain again (${a7[0]?.color})`, a6.length === 1 && a6[0].id === "mk-sigma-asof" && marked(a6, /could not be read/) && DB_BAR.test(b6.net ?? "") && unmarked(a7) && b7.net === null, { a6, a7, b6, b7 }); }
 
   console.log("\n[a new version is not held back by the kept page]");
   { const original = fs.readFileSync(INDEX, "utf8");
@@ -107,7 +130,20 @@ const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = index
     await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); const d1 = await level(q);
     net.mode = "down"; await c2.setOffline(true); await q.reload({ waitUntil: "load" }); await q.waitForSelector("#topbar"); await q.waitForTimeout(1200); const d2 = await level(q), bb = await bars(q);
     const pos = await q.evaluate(() => { const r = document.querySelector("#footbars").getBoundingClientRect(); return { mid: Math.round((r.left + r.right) / 2), vw: innerWidth, bottom: Math.round(r.bottom), vh: innerHeight }; }); await q.screenshot({ path: "off-laptop.png" });
-    ck("the desktop table opens without a connection with its last data, the bar centred at the foot of the window", d1 != null && d2 === d1 && /^No connection\. Data from /.test(bb.net ?? "") && Math.abs(pos.mid - pos.vw / 2) <= 2 && pos.bottom <= pos.vh && e2.length === 0, { d1, d2, bb, pos, e2 }); net.mode = "ok"; await c2.close(); }
+    ck("the desktop table opens without a connection with its last data, the bar centred at the foot of the window", d1 != null && d2 === d1 && /^No connection\. Data from /.test(bb.net ?? "") && Math.abs(pos.mid - pos.vw / 2) <= 2 && pos.bottom <= pos.vh && e2.length === 0, { d1, d2, bb, pos, e2 }); net.mode = "ok"; await c2.setOffline(false);
+    // DB-R2b (16 Dec 2026): the laptop's table and its yield curves while the database cannot be read, and after
+    console.log("\n[a laptop: the server answers that its database could not be read]");
+    await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500);
+    const h0 = await headH(q), g0 = await level(q);
+    net.dbActs = ["table", "curve"]; net.mode = "dberr"; await q.locator("#nxt").click(); await q.waitForTimeout(2500);
+    const g1 = await level(q), bd1 = await bars(q), ad1 = await asofs(q), h1 = await headH(q);
+    ck("a refresh answered so keeps the table; the bar says the database could not be read with the time of that data; both as-ofs are marked as not updated, in colour only (MARKETS' head is as tall as before)", g0 != null && g1 === g0 && DB_BAR.test(bd1.net ?? "") && bd1.cls === "db" && marked(ad1, /could not be read/) && ad1.length === 2 && h0 != null && h1 === h0, { g0, g1, bd1, ad1, h0, h1 });
+    await q.reload({ waitUntil: "load" }); await q.waitForSelector("#topbar"); await q.waitForTimeout(2500);
+    const bd2 = await bars(q); ck("opened while it answers so: the last data, and the bar says the database could not be read, never a slow connection", DB_BAR.test(bd2.net ?? "") && bd2.cls === "db" && (await level(q)) != null, bd2);
+    const c0 = net.curve; net.mode = "ok"; await q.locator("#nxt").click(); await q.waitForTimeout(2500);
+    const bd3 = await bars(q), ad3 = await asofs(q);
+    ck("once the database answers again, the yield curves (asked every half hour) ask again at once with the table, the bar goes and the as-ofs are plain", net.curve - c0 >= 2 && bd3.net === null && unmarked(ad3), { curves: net.curve - c0, bd3, ad3 });
+    net.dbActs = ["table"]; ck("no page errors on the laptop", e2.length === 0, e2); await c2.close(); }
 
   // The 1-minute tour (slice 11, the designer's work order §7.4): a page of the worker's scope that is not the app's. The
   // worker before it answered every page of its scope from the network and kept the answer under the app's own key, so
