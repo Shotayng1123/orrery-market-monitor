@@ -1505,7 +1505,10 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's
   const p1 = partsOf("PART_ONE"), p2 = partsOf("PART_TWO");
   const wired5 = lg.includes("const PART = ({ 2: 2 })[process.env.LAYOUT_GUARD_PART] ?? 1;") && /^process\.env\.LAYOUT_GUARD_PART = "2";\nrequire\("\.\/layout-guard\.cjs"\);$/m.test(lg2)
     && run.includes('{ name: "layout-guard-2", needs: ["mock"] }') && p1.includes("layout-guard") && !p1.includes("layout-guard-2") && p2.includes("layout-guard-2");
-  const gated = ['  if (PART === 1) for (const s of SIZES) {', `  if (PART === 2) console.log("\\n[IDX-2σb: EQUITIES' MOVERS`, `  if (PART === 2) console.log("\\n[IDX-3c: NASDAQ 100's MOVERS`, "  if (PART === 2) { await b.close();"].map((x) => lg.includes(x));
+  // each MOVERS block's heading and its opening line both behind the gate (the review of OFF-5: with only the headings held,
+  // a block opened by a bare "{" again would run in both halves and this check still pass)
+  const movers = (tag: string) => new RegExp(`\\n  if \\(PART === 2\\) console\\.log\\("\\\\n\\[${tag}[^\\n]*\\n  if \\(PART === 2\\) \\{\\n`).test(lg);
+  const gated = [lg.includes("  if (PART === 1) for (const s of SIZES) {"), movers("IDX-2σb: EQUITIES' MOVERS"), movers("IDX-3c: NASDAQ 100's MOVERS"), lg.includes("  if (PART === 2) { await b.close();")];
   ck(`OFF-5: layout-guard's checks are two suites, layout-guard in part 1 and layout-guard-2 in part 2 (${wired5}); the sizes, each MOVERS block and the part-2 exit behind their gates (${gated.join(", ")}); the README gives the halves as 160 and 76`,
     wired5 && gated.every(Boolean) && flat.includes("`layout-guard` (160) and `layout-guard-2` (76)"), { wired5, gated, p1: p1.length, p2: p2.length });
 }
