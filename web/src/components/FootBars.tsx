@@ -8,6 +8,8 @@ import { useWatchNotice } from "../lib/watch";
  *  that the server's database could not be read, or that the server answered with an error, where until then it called
  *  every one of these a slow connection (the stall of 11 Dec 2026). */
 export const NOT_FRESH_WORDS: Record<NotFresh, string> = { db: "The Monitor's database could not be read.", server: "The Monitor's server answered with an error.", slow: "Slow connection." };
+/** The connection bar's sentence when the server cannot be reached (Help's "The connection bar" quotes these words). */
+export const NO_CONNECTION_WORDS = "No connection.";
 
 /** The bars at the foot of every screen, sign-in included (above the tab bar on a phone):
  *  - the connection: shown when the server cannot be reached, when a panel is showing what it last received instead
@@ -29,7 +31,7 @@ export function FootBars() {
       {conn && (
         <div id="netbar" role="status" className={net.offline ? "off" : net.why === "slow" || net.why == null ? "slow" : "db"}>
           <i aria-hidden="true" />
-          <span>{net.offline ? "No connection." : NOT_FRESH_WORDS[net.why ?? "slow"]}{net.keptAt != null ? ` Data from ${fmtStamp(net.keptAt)}.` : ""}</span>
+          <span>{net.offline ? NO_CONNECTION_WORDS : NOT_FRESH_WORDS[net.why ?? "slow"]}{net.keptAt != null ? ` Data from ${fmtStamp(net.keptAt)}.` : ""}</span>
         </div>
       )}
       {unsaved && (
