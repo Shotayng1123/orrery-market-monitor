@@ -11,7 +11,7 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [] };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
@@ -23,6 +23,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
   net.by[a] = (net.by[a] ?? 0) + 1; if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));   // requests per action; an answer held back (ms)
+  net.answeredAt = Date.now();   // the server's last answer to the page, whatever it says (NC-1's check)
   if (net.mode === "dberr" && net.dbActs.includes(a)) { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
   // DB-R2b: a server that answers with an error of another kind (a gateway's page, not the Monitor's JSON)
   if (net.mode === "srverr" && a === "table") return r.fulfill({ status: 502, contentType: "text/html", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "<html><body>Bad gateway</body></html>" });
@@ -71,7 +72,6 @@ const record = () => {
 (async () => { const b = await chromium.launch();
   console.log("\n[a phone: first visit with a connection]");
   const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await api(p);
-  const t0 = Date.now();   // nothing on screen is older than this (NC-1's check below)
   await p.goto(PREVIEW, { waitUntil: "networkidle" }); await p.waitForSelector(".gatewrap .modal");
   await p.locator("#g-id").fill("reader@example.com"); await p.locator("#g-pw").fill("a-password"); await p.locator(".gatewrap button.go").tap(); await p.waitForSelector(".mp-row"); await p.waitForTimeout(2500);
   const sw = await p.evaluate(async (CACHE) => ({ controlled: !!navigator.serviceWorker.controller, kept: (await (await caches.open(CACHE)).keys()).map((r) => r.url.replace(location.origin + "/orrery-market-monitor/", "/")) }), CACHE);
@@ -85,12 +85,14 @@ const record = () => {
   const keys = await keptCount(p); ck(`what the screens received is kept on the device, per account (${keys?.length} entries)`, Array.isArray(keys) && keys.some((k) => k === "reader@example.com|table|{}") && keys.some((k) => /^reader@example\.com\|news\|/.test(k)) && !keys.some((k) => /\|search\|/.test(k)), keys);
 
   console.log("\n[the connection goes]");
-  net.mode = "down"; await ctx.setOffline(true); const before = await level(p);
-  // NC-1 (20 Dec 2026): lost while the screen shows its own answers, the bar gives the time of the oldest of them at once.
-  // Until then it said "No connection." alone: it gave a time only for kept copies, drawn after a reload
-  { await p.waitForTimeout(800); const bl = await bars(p), t1 = Date.now(), m = /^No connection\. Data from (\d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT)\.$/.exec(bl.net ?? ""), may = new Set();
-    for (let t = t0; t <= t1 + 60e3; t += 60e3) may.add(`${stamp(Math.min(t, t1))}`);
-    ck(`the connection lost while the screen shows its own answers: the bar says so at once, with the time of the data on screen (${m?.[1] ?? "none"})`, !!m && may.has(m[1]) && bl.cls === "off" && before != null, { bl, may: [...may], before }); }
+  net.mode = "down"; const last = net.answeredAt;
+  // NC-1 (20 Dec 2026): lost while the screens show their own answers, the bar says when the server last answered the
+  // page, at once. Until then it said "No connection." alone: it gave a time only for kept copies, drawn after a reload.
+  // The check waits into a minute after that answer's (or the next second's, when the page took it), so that the time cannot be the reading's
+  while ([stamp(last), stamp(last + 1000)].includes(stamp(Date.now()))) await p.waitForTimeout(250);
+  await ctx.setOffline(true); const before = await level(p);
+  { await p.waitForTimeout(800); const bl = await bars(p), now = stamp(Date.now()), m = /^No connection\. Last answer at (\d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT)\.$/.exec(bl.net ?? ""), want = [stamp(last), stamp(last + 1000)];
+    ck(`the connection lost while the screens show their own answers: the bar says so at once, with when the server last answered the page (${m?.[1] ?? "none"}, read at ${now})`, !!m && want.includes(m[1]) && m[1] !== now && bl.cls === "off" && before != null, { bl, want, now, before }); }
   await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(1200);
   const l2 = await level(p), b2 = await bars(p); await p.screenshot({ path: "off-phone.png" });
   ck(`the app opens without a connection (the page comes from the device): ${BAR_ITEMS} items in the bar, as the page's switch says`, (await p.locator("#pnav a").count()) === BAR_ITEMS && (await p.evaluate(() => document.body.classList.contains("pv2"))));

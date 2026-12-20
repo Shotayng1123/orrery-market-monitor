@@ -24,15 +24,16 @@ export const NO_CONNECTION_WORDS = "No connection.";
  *    it and keeps the tab the reader was on. */
 export function FootBars() {
   const net = useNet(), upd = useUpdate(), feed = useFeedStopped(), unsaved = useWatchNotice();
-  // with no connection, the time of the oldest data on screen, kept or fresh (NC-1); else that of the data not fresh
-  const conn = net.offline || net.keptAt != null, dataAt = net.offline ? net.shownAt ?? net.keptAt : net.keptAt;
+  // with no connection and nothing kept in view, when the server last answered this page (NC-1): the screens show what
+  // they had then
+  const conn = net.offline || net.keptAt != null, lastAt = net.offline && net.keptAt == null ? net.lastAt : null;
   if (!conn && !upd.id && !feed && !unsaved) return null;
   return (
     <div id="footbars">
       {conn && (
         <div id="netbar" role="status" className={net.offline ? "off" : net.why === "slow" || net.why == null ? "slow" : "db"}>
           <i aria-hidden="true" />
-          <span>{net.offline ? NO_CONNECTION_WORDS : NOT_FRESH_WORDS[net.why ?? "slow"]}{dataAt != null ? ` Data from ${fmtStamp(dataAt)}.` : ""}</span>
+          <span>{net.offline ? NO_CONNECTION_WORDS : NOT_FRESH_WORDS[net.why ?? "slow"]}{net.keptAt != null ? ` Data from ${fmtStamp(net.keptAt)}.` : lastAt != null ? ` Last answer at ${fmtStamp(lastAt)}.` : ""}</span>
         </div>
       )}
       {unsaved && (

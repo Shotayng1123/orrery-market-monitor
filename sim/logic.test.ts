@@ -11546,7 +11546,7 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
         keepSet: (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); },
         keepClear: async () => { calls.keepClear++; store.clear(); },
       };
-      const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, dataShown: () => undefined, netOk: () => undefined, netFail: () => undefined }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
+      const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, netOk: () => undefined, netFail: () => undefined }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
       const standInFetch = async () => new Response(answerNext.body == null ? "" : JSON.stringify(answerNext.body), { status: answerNext.status, headers: { "content-type": "application/json" } });
       const load = (code: string, mods: Record<string, unknown>) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "fetch", "localStorage", "sessionStorage", "window", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, ENV, standInFetch, local, session, win); return module.exports; };
       const apiMod = load(apiJs, { "./keep": keep, "./net": netMod, "./hold": holdMod });

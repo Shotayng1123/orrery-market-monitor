@@ -331,7 +331,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   app's or the tour's), a server whose database cannot be read or that answers with another error (since DB-R2b, 16 Dec
   2026: the bar at the foot names which, never a slow connection, with the time of the data on screen; MARKETS' as-of
   in the warning's colour; the yield curves asked again as soon as a refused screen is answered), a connection lost while the screens show
-  their own answers (since NC-1, 20 Dec 2026: the bar gives at once the time of the oldest data on screen, where it
+  their own answers (since NC-1, 20 Dec 2026: the bar says at once when the server last answered the page, where it
   said "No connection." alone), a watchlist star
   whose change the server does not save or whose list it cannot read (since WS-1, 20 Dec 2026: after a refusal the list
   is read again and the star shows what it holds, and a line at the foot says what was not saved and why, in the page's
