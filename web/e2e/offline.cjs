@@ -116,7 +116,12 @@ const record = () => {
   // main's code. They now wait for the bar to go (at most 15 s) and set it against when the connection came back and
   // when the page asked: "at once" is within 10 s, where the page's own rhythm is a minute or more (half an hour for the
   // yield curves), and both curves are among the asks
-  await p.locator("#pnav a", { hasText: "Market" }).tap(); await p.waitForSelector(".mp-row"); net.mode = "ok"; const tBack = Date.now(); await ctx.setOffline(false);
+  // Playwright's setOffline(false) sends the page no "online" event (on 20 Dec, in 7 runs of 7 with the page's processor
+  // slowed 4 times, none came and navigator.onLine read true throughout), so the page asked again only when a request
+  // made while it was off happened to come back: the browser's event is sent here, as a browser sends it (other steps of
+  // this suite, and phone-frame's, send theirs the same way). With the processor slowed 4 times from the first page, the
+  // old step failed 7 runs of 10 with nothing asked (OFF-4)
+  await p.locator("#pnav a", { hasText: "Market" }).tap(); await p.waitForSelector(".mp-row"); net.mode = "ok"; const tBack = Date.now(); await ctx.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event("online")));
   const back = await p.waitForFunction((l2) => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"), m = r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160).match(/57,0\d\d/) : null;
     return !document.querySelector("#netbar") && !!m && Number(m[0].replace(",", "")) > l2; }, l2, { timeout: 15000, polling: 100 }).then(() => Date.now() - tBack, () => null);
   const asks = net.log.filter((x) => x.at >= tBack), firstAsk = asks.length ? asks[0].at - tBack : null, curvesAsked = asks.filter((x) => x.a === "curve").length;
