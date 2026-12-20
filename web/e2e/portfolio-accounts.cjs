@@ -175,8 +175,13 @@ const book = (keys) => keys.filter((k) => /\|pf_/.test(k));
     // and the last answer still stands in for a lost connection, from memory, while the tab lives
     srv.script.pf_get = (_c, r) => { void r.abort("failed"); return "handled"; };
     await hop(p, "portfolio/all", "#pf-list"); await hop(p, `portfolio/${ID(1)}`, "#pf-overview");
-    const offline = await p.evaluate(() => ({ line: document.querySelector("#pf-kept")?.textContent ?? null, name: document.querySelector("#pf-switch .n")?.textContent ?? null }));
+    const offline = await p.evaluate(() => ({ line: document.querySelector("#pf-kept")?.textContent ?? null, name: document.querySelector("#pf-switch .n")?.textContent ?? null, bar: document.querySelector("#netbar")?.textContent ?? null }));
     ck(`without a connection the book is still shown from what this tab last read: "${(offline.line ?? "").slice(0, 44)}…"`, /^Offline: what this device last read, as of /.test(offline.line ?? "") && offline.name === "Tokyo L/S" && book(await keptKeys(p)).length === 0 && errs.length === 0, { offline, errs });
+    // the second review of NC-1 (20 Dec 2026): the bar gives the time of that kept book, as the book's own line does; it gave
+    // the server's last answer to another read, newer than the book shown
+    const asOf = /as of (\d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT)/.exec(offline.line ?? "")?.[1] ?? null;
+    // (only this read is cut off, so the page may count the others' answers: "No connection" or "Slow connection")
+    ck(`and the bar at the foot gives that book's time ("${offline.bar}")`, asOf != null && [`No connection. Data from ${asOf}.`, `Slow connection. Data from ${asOf}.`].includes(offline.bar), { asOf, bar: offline.bar });
     await ctx.close();
   }
   {

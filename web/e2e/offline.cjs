@@ -11,7 +11,7 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [] };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
@@ -23,6 +23,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
   net.by[a] = (net.by[a] ?? 0) + 1; if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));   // requests per action; an answer held back (ms)
+  net.answeredAt = Date.now(); net.firstAnsweredAt ??= net.answeredAt;   // the server's first and last answers to the page, whatever they say (NC-1's check)
   if (net.mode === "dberr" && net.dbActs.includes(a)) { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
   // DB-R2b: a server that answers with an error of another kind (a gateway's page, not the Monitor's JSON)
   if (net.mode === "srverr" && a === "table") return r.fulfill({ status: 502, contentType: "text/html", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "<html><body>Bad gateway</body></html>" });
@@ -84,7 +85,19 @@ const record = () => {
   const keys = await keptCount(p); ck(`what the screens received is kept on the device, per account (${keys?.length} entries)`, Array.isArray(keys) && keys.some((k) => k === "reader@example.com|table|{}") && keys.some((k) => /^reader@example\.com\|news\|/.test(k)) && !keys.some((k) => /\|search\|/.test(k)), keys);
 
   console.log("\n[the connection goes]");
-  net.mode = "down"; await ctx.setOffline(true); const before = await level(p);
+  // NC-1 (20 Dec 2026): lost while the screens show their own answers, the bar says when the server last answered the
+  // page, at once. Until then it said "No connection." alone: it gave a time only for kept copies, drawn after a reload.
+  // The page's answers so far came within seconds of each other: it is answered once more in a later minute (its refresh
+  // when the browser says it is online), and the check waits into a minute after that answer's (or the next second's,
+  // when the page took it), so that the time can be told from the first answer's and from the reading's (the second
+  // review of NC-1: a bar that kept the first answer's time passed the check before)
+  { const first = net.firstAnsweredAt; while (stamp(Date.now()) === stamp(first)) await p.waitForTimeout(250);
+    await p.evaluate(() => window.dispatchEvent(new Event("online"))); for (let k = 0; k < 40 && stamp(net.answeredAt) === stamp(first); k++) await p.waitForTimeout(250); await p.waitForTimeout(600); }
+  net.mode = "down"; const last = net.answeredAt, firstAt = net.firstAnsweredAt;
+  while ([stamp(last), stamp(last + 1000)].includes(stamp(Date.now()))) await p.waitForTimeout(250);
+  await ctx.setOffline(true); const before = await level(p);
+  { await p.waitForTimeout(800); const bl = await bars(p), now = stamp(Date.now()), m = /^No connection\. Last answer at (\d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT)\.$/.exec(bl.net ?? ""), want = [stamp(last), stamp(last + 1000)];
+    ck(`the connection lost while the screens show their own answers: the bar says so at once, with when the server last answered the page (${m?.[1] ?? "none"}; first answered at ${stamp(firstAt)}, read at ${now})`, !!m && want.includes(m[1]) && m[1] !== now && m[1] !== stamp(firstAt) && bl.cls === "off" && before != null, { bl, want, now, first: stamp(firstAt), before }); }
   await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(1200);
   const l2 = await level(p), b2 = await bars(p); await p.screenshot({ path: "off-phone.png" });
   ck(`the app opens without a connection (the page comes from the device): ${BAR_ITEMS} items in the bar, as the page's switch says`, (await p.locator("#pnav a").count()) === BAR_ITEMS && (await p.evaluate(() => document.body.classList.contains("pv2"))));

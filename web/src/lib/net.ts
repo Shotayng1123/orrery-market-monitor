@@ -18,8 +18,15 @@ const EVENT = "om:net";
 export const BACK_EVENT = "om:back";
 const emit = () => window.dispatchEvent(new Event(EVENT));
 
-/** A request reached the server (whatever it answered). */
-export function netOk(): void { if (failing) { failing = false; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
+// NC-1 (20 Dec 2026): when the server last answered this page, whatever it answered and for whichever screen (the paper
+// portfolio's reads included). With no connection the bar gives it: nothing on screen is newer, and until then a
+// connection lost while the screens showed their own answers said "No connection." alone. (Its first version gave the
+// oldest data any panel held, which the review of NC-1 found could be a panel that draws nothing.) Its second review: the
+// time is the answer's arrival (`at`), not the end of a hold while the opening plays, and every way the page asks the
+// server counts (api.ts api(), post() for the sign-in and the accounts box, authInfo()).
+let lastAnswerAt: number | null = null;
+/** A request reached the server (whatever it answered), its answer arriving at `at`. */
+export function netOk(at: number = Date.now()): void { lastAnswerAt = Math.max(lastAnswerAt ?? at, at); if (failing) { failing = false; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
 /** After a refused panel is answered, the next one answered does not set the others asking again before this time:
  *  one wave of answers when the database comes back asks each panel left waiting once, and a route that keeps failing
  *  is not asked again with every answer of the rest (the review of DB-R2b, 16 Dec 2026). */
@@ -42,12 +49,13 @@ export function keptShown(id: symbol, at: number | null, why: NotFresh = "slow")
   if (k?.at !== at || k.why !== why) { kept.set(id, { at, why }); emit(); }
 }
 
-/** `keptAt`: the oldest data in view that is not a fresh answer; `why`: the reason the bar gives, the server's database
- *  first, then another error of the server, then a slow answer. */
-export interface NetState { offline: boolean; keptAt: number | null; why: NotFresh | null }
+/** `keptAt`: the oldest data in view that is not a fresh answer; `lastAt`: when the server last answered this page
+ *  (the bar's time when there is no connection and nothing kept is in view); `why`: the reason the bar gives, the
+ *  server's database first, then another error of the server, then a slow answer. */
+export interface NetState { offline: boolean; keptAt: number | null; lastAt: number | null; why: NotFresh | null }
 const read = (): NetState => {
   const v = [...kept.values()], has = (w: NotFresh) => v.some((k) => k.why === w);
-  return { offline: failing || navigator.onLine === false, keptAt: v.length ? Math.min(...v.map((k) => k.at)) : null, why: has("db") ? "db" : has("server") ? "server" : v.length ? "slow" : null };
+  return { offline: failing || navigator.onLine === false, keptAt: v.length ? Math.min(...v.map((k) => k.at)) : null, lastAt: lastAnswerAt, why: has("db") ? "db" : has("server") ? "server" : v.length ? "slow" : null };
 };
 export function useNet(): NetState {
   const [s, setS] = useState(read);

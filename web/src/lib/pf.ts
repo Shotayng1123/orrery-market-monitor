@@ -10,6 +10,7 @@
 // finds in the account, takes its kept answer with it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, onSignInEnd, remembered, tokenId } from "./api";
+import { keptShown } from "./net";
 import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
@@ -167,5 +168,9 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
     return () => { alive = false; };
   }, [action, key, tick, again]);
   const reload = useCallback(() => setAgain((n) => n + 1), []);
+  // a kept copy on screen is the bar's kept data, with its time (the second review of NC-1: until then the bar gave the
+  // server's last answer to another screen, newer than the book shown)
+  const id = useRef(Symbol("pf-read")), keptOn = s.data != null ? s.keptAt : null;
+  useEffect(() => { keptShown(id.current, keptOn); const me = id.current; return () => keptShown(me, null); }, [keptOn]);
   return { ...s, reload };
 }
