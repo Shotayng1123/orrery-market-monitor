@@ -4,13 +4,18 @@
 
 /** A read of the database that failed (DB-R1, 11 Dec 2026): the database's own words stay in `message`, for the jobs that
  *  log them as before, and its code in `code` (Postgres's, PostgREST's, or "" for a request that got no answer). The api
- *  function answers one with `DB_UNREAD` alone (api/index.ts), never with the message. */
+ *  function answers one with `DB_UNREAD` alone (api/index.ts), never with the message; one marked `write` (a write that
+ *  failed, `dbWrite`: DB-W1, 20 Dec 2026) with `DB_UNWRITTEN`. */
 export class DbFailure extends Error {
   readonly code: string;
-  constructor(e: { message?: unknown; code?: unknown }) { super(String(e.message ?? "")); this.name = "DbFailure"; this.code = typeof e.code === "string" ? e.code : ""; }
+  readonly write: boolean;
+  constructor(e: { message?: unknown; code?: unknown }, write = false) { super(String(e.message ?? "")); this.name = "DbFailure"; this.code = typeof e.code === "string" ? e.code : ""; this.write = write; }
 }
 /** What the page is told when a read of the database fails: fixed words, the same for every route. */
 export const DB_UNREAD = "the Monitor's database could not be read";
+/** And when a write to it fails (DB-W1, 20 Dec 2026: until then the database's own message, which can name a private
+ *  table, a column or a constraint, or for push_unsub's delete the words of a read). */
+export const DB_UNWRITTEN = "the Monitor's database could not be written to";
 /** The two answers that mean a column the read asks for is not in the database: Postgres's own (42703, which PostgREST
  *  passes on for a select of an unknown column: sim/sql/alerts-limit.test.cjs, limit-inputs.test.cjs and member-sigma.test.cjs
  *  meet it on PGlite) and PostgREST's (PGRST204, "Could not find the '…' column of '…' in the schema cache", which
@@ -22,6 +27,15 @@ export const missingColumn = (e: unknown): boolean => { const c = (e as { code?:
 export async function dbRead<R extends { error: { message?: unknown; code?: unknown } | null }>(q: PromiseLike<R>): Promise<R> {
   const r = await q;
   if (r.error) throw new DbFailure(r.error);
+  return r;
+}
+
+/** A write's answer as it is; a failed one throws a `DbFailure` marked as a write (DB-W1), so the api function answers
+ *  it with `DB_UNWRITTEN`. email_code_issue, the RPC that records a sign-up's code, is a write here: where it fails,
+ *  nothing of it was written (email_code_check, which reads a code and counts the try, stays a read: accounts.ts tryCode). */
+export async function dbWrite<R extends { error: { message?: unknown; code?: unknown } | null }>(q: PromiseLike<R>): Promise<R> {
+  const r = await q;
+  if (r.error) throw new DbFailure(r.error, true);
   return r;
 }
 

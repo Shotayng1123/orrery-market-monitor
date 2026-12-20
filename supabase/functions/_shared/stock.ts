@@ -162,7 +162,7 @@ export async function stockPage(symbol: string, o: { holidays?: () => Promise<Ho
     Promise.all(benchmarks.map((b) => soft(dailyBars(b.symbol), [] as Bar[], `${b.name} history`))),
     equity ? finFor(symbol, q.currency, jp ? edinetStatements : undefined, q.earningsAt) : Promise.resolve({ fin: null, note: "Statements are available for equities only." }),
     equity ? soft(keyStats(symbol), null as KeyStats | null, "key statistics") : Promise.resolve(null),
-    soft(feedFor(db, symbol), { days: FEED_DAYS, news: [], alerts: [], error: "the headlines and alerts could not be read" } as StockFeed, "news and alerts"),
+    soft(feedFor(db, symbol), { days: FEED_DAYS, news: [], alerts: [], error: "the headlines and the alerts" } as StockFeed, "news and alerts"),
     jp ? limitFactsRead(symbol) : Promise.resolve(null),
     venue && o.holidays ? soft(o.holidays(), { through: null } as Holidays, "holiday rows") : Promise.resolve({ through: null } as Holidays),
   ]);

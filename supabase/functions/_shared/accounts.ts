@@ -15,7 +15,7 @@
 // sign-in with the old shared password (MONITOR_PASSWORD), which then has to be changed: nobody can claim the
 // manager's email by signing up first.
 import { db } from "./db.ts";
-import { DbFailure, dbRead } from "./paging.ts";
+import { DbFailure, dbRead, dbWrite } from "./paging.ts";
 import { signToken, type TokenPayload } from "./auth.ts";
 import { clientIp, json, siteUrl, timingSafeEqual } from "./http.ts";
 import { mailReady, mailSetup, sendMail } from "./mail.ts";
@@ -103,8 +103,7 @@ export async function signupStart(req: Request): Promise<Response> {
   const email = cleanEmail(b.email);
   if (!email) return json(req, { error: "Enter a valid email address" }, 400);
   const no = await taken(email), code = newCode();
-  const { data, error } = await db.rpc("email_code_issue", { p_email: email, p_hash: no ? NO_CODE : await codeHash(codeSecret(), email, code), p_ip: ip, p_ttl_min: CODE_TTL_MIN, p_gap_sec: RESEND_GAP_SEC, p_per_email_hour: PER_EMAIL_HOUR, p_per_ip_hour: PER_IP_HOUR, p_per_day: PER_DAY_ALL });
-  if (error) return json(req, { error: error.message }, 500);
+  const { data } = await dbWrite(db.rpc("email_code_issue", { p_email: email, p_hash: no ? NO_CODE : await codeHash(codeSecret(), email, code), p_ip: ip, p_ttl_min: CODE_TTL_MIN, p_gap_sec: RESEND_GAP_SEC, p_per_email_hour: PER_EMAIL_HOUR, p_per_ip_hour: PER_IP_HOUR, p_per_day: PER_DAY_ALL }));
   const r = ((data ?? []) as Array<{ status: string; wait_sec: number }>)[0];
   const refused = sendRefusal(r?.status ?? "", r?.wait_sec ?? 0);
   if (refused) return json(req, { error: refused.error, why: r?.status ?? "", resendSec: RESEND_GAP_SEC, ...(refused.waitSec ? { waitSec: refused.waitSec } : {}) }, refused.status);
@@ -184,8 +183,7 @@ export async function signupFinish(req: Request): Promise<Response> {
   if (no) return json(req, { error: no === "off" ? OFF : TAKEN }, no === "off" ? 403 : 409);
   // the address is theirs: open the account (an older sign-up still waiting for approval is taken over by its owner)
   const at = new Date().toISOString(), remember = b.remember === true;
-  const { error } = await db.from("accounts").upsert({ email, ...(await newHash(pw)), role: "user", status: "active", must_change: false, tokens_after: at, verified_at: at, last_seen: at, logins: 1 }, { onConflict: "email" });
-  if (error) return json(req, { error: error.message }, 500);
+  await dbWrite(db.from("accounts").upsert({ email, ...(await newHash(pw)), role: "user", status: "active", must_change: false, tokens_after: at, verified_at: at, last_seen: at, logins: 1 }, { onConflict: "email" }));
   forget(email);
   const token = await signToken(email, ttlOf(remember));
   await db.from("login_attempts").insert({ ip, ok: true });
@@ -210,8 +208,7 @@ export async function signup(req: Request): Promise<Response> {
   // an address that already has an account gets the same answer and nothing is changed: the form must not tell a
   // stranger whose address is registered (their own password still works; a forgotten one is reset by the manager)
   if (email === managerEmail() || (await getAccount(email))) return json(req, { ok: true, pending: true });
-  const { error } = await db.from("accounts").insert({ email, ...(await newHash(pw)), role: "user", status: "pending" });
-  if (error) return json(req, { error: error.message }, 500);
+  await dbWrite(db.from("accounts").insert({ email, ...(await newHash(pw)), role: "user", status: "pending" }));
   return json(req, { ok: true, pending: true });
 }
 
@@ -229,8 +226,7 @@ export async function login(req: Request): Promise<Response> {
     // the manager's first sign-in: the old shared password proves who it is, and has to be replaced straight away
     const shared = Deno.env.get("MONITOR_PASSWORD") ?? "";
     if (!shared || !timingSafeEqual(shared, pw)) return await fail();
-    const { error } = await db.from("accounts").insert({ email, ...(await newHash(pw)), role: "manager", status: "active", must_change: true });
-    if (error) return json(req, { error: error.message }, 500);
+    await dbWrite(db.from("accounts").insert({ email, ...(await newHash(pw)), role: "manager", status: "active", must_change: true }));
     a = await getAccount(email);
   }
   if (!a || !timingSafeEqual(await hashPw(pw, unhex(a.pw_salt), a.pw_iter), a.pw_hash)) return await fail();
@@ -260,8 +256,7 @@ export async function changePassword(req: Request, a: Account): Promise<Response
   if (bad) return json(req, { error: bad }, 400);
   if (next === cur) return json(req, { error: "The new password must differ from the current one" }, 400);
   const at = new Date();
-  const { error } = await db.from("accounts").update({ ...(await newHash(next)), must_change: false, tokens_after: at.toISOString() }).eq("email", a.email);
-  if (error) return json(req, { error: error.message }, 500);
+  await dbWrite(db.from("accounts").update({ ...(await newHash(next)), must_change: false, tokens_after: at.toISOString() }).eq("email", a.email));
   forget(a.email);
   const remember = b.remember === true;
   return json(req, { ok: true, token: await signToken(a.email, ttlOf(remember)), expiresIn: ttlOf(remember) });
@@ -317,8 +312,7 @@ export async function adminSet(req: Request, me: Account): Promise<Response> {
       patch = { ...(await newHash(temp)), must_change: true, tokens_after: now }; break;
     default: return json(req, { error: "op: approve, enable, disable or reset" }, 400);
   }
-  const { error } = await db.from("accounts").update(patch).eq("email", target.email);
-  if (error) return json(req, { error: error.message }, 500);
+  await dbWrite(db.from("accounts").update(patch).eq("email", target.email));
   forget(target.email);
   // a switched-off account gets no more alerts on its phone; its watchlist stays for when it is switched on again
   if (b.op === "disable") await db.from("push_subs").delete().eq("user_id", target.email);

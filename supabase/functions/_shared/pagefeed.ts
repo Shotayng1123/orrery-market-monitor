@@ -5,7 +5,7 @@
 // own client, to run the same reads against the live tables after a deploy. Nothing here asks EDINET DB, and no
 // big-move look-up is queued for an instrument; the only outside reads are a quote and daily bars from Yahoo, through
 // readers the caller hands in.
-import { selectAll } from "./paging.ts";
+import { DB_UNREAD, selectAll } from "./paging.ts";
 import { futuresInfo, INSTRUMENT_QUOTES, instrumentFigures, isOfficial, legacyStockFields, type FuturesInfo, type InstrumentDef, type InstrumentFigures, type QuoteLike, type RowLike } from "./instrstats.ts";
 import { isFuture } from "./futures.ts";
 import { EVENTS_AHEAD_DAYS, EVENTS_BACK_DAYS, INSTR_FEED_DAYS, eventCurrencies, eventsFor, matchHeadlines, newsWords, wordsPg, type EventRow } from "./instrfeed.ts";
@@ -27,7 +27,7 @@ export interface StockFeed {
   days: number;
   news: Array<{ id: number; publishedAt: string; source: string; title: string; url: string; category: string | null }>;
   alerts: Array<{ id: number; at: string; kind: string; pct: number | null; market: string; msg: string; url: string | null; sigma?: number | null; note?: string | null }>;
-  error?: string;   // a table could not be read: what it said (the other's rows are still sent)
+  error?: string;   // a table could not be read: which ("the headlines", "the alerts", or both: DB-W1, 20 Dec 2026; until then what the database said); the other's rows are still sent
 }
 const NEWS_COLS = "id,published_at,source,title,url,category", ALERT_COLS = "id,at,kind,pct,market,msg,url,sigma,note";
 const headline = (r: Record<string, unknown>): StockFeed["news"][number] => ({ id: r.id as number, publishedAt: r.published_at as string, source: r.source as string, title: r.title as string, url: r.url as string, category: (r.category as string | null) ?? null });
@@ -35,7 +35,9 @@ const alertRow = (a: Record<string, unknown>): StockFeed["alerts"][number] => ({
   ...(a.kind === "sigma" ? { sigma: (a.sigma as number | null) ?? null, note: (a.note as string | null) ?? null } : {}) });
 /** The alerts on a symbol since `since`, newest first (the same order the page lists them in). */
 const alertsOf = (db: Db, symbol: string, since: string) => db.from("alerts").select(ALERT_COLS).eq("symbol", symbol).gte("at", since).order("at", { ascending: false }).order("id", { ascending: false }).limit(FEED_ALERTS);
-const failed = (nw: { error?: { message: string } | null }, al: { error?: { message: string } | null }): string => [nw.error ? `headlines: ${nw.error.message}` : null, al.error ? `alerts: ${al.error.message}` : null].filter(Boolean).join("; ");
+/** Which of the two reads failed, in the page's words (NEWS: "Not everything could be read: the headlines."), never the
+ *  database's own (DB-W1, 20 Dec 2026). */
+const failed = (nw: { error?: unknown }, al: { error?: unknown }): string => [nw.error ? "the headlines" : null, al.error ? "the alerts" : null].filter(Boolean).join(" and ");
 
 /** A stock's NEWS: the headlines whose tickers name it and the alerts on it, over the last 90 days. */
 export async function feedFor(db: Db, symbol: string, now: number = Date.now()): Promise<StockFeed> {
@@ -76,7 +78,8 @@ export async function eventsOf(db: Db, ccys: string[], now: number = Date.now())
   if (!ccys.length) return { ccys, from, to, rows: [] };
   const list = ccys.join(",");
   const { data, error } = await db.from("econ_events").select("id,at,country,currency,title,impact,forecast,previous,actual,better,kind,source").gte("at", from).lte("at", to).or(`currency.in.(${list}),country.in.(${list})`).order("at").limit(600);
-  return { ccys, from, to, rows: eventsFor((data ?? []) as EventRow[], ccys, from, to), ...(error ? { error: error.message } : {}) };
+  // (a read that fails: the rows it has, none, and the fixed words of a read, never the database's own: DB-W1)
+  return { ccys, from, to, rows: eventsFor((data ?? []) as EventRow[], ccys, from, to), ...(error ? { error: DB_UNREAD } : {}) };
 }
 /** The headline query by an instrument's words: one pattern for PostgreSQL's ~* (PostgREST's `imatch`), whole words
  *  any case (instrfeed.ts wordsPg); or, where a database refuses the pattern, each word as a plain part of the title
@@ -134,7 +137,7 @@ export async function instrumentPage(deps: InstrumentDeps, symbol: string, def: 
     def ? soft(tableRow(db, symbol), null, "market table") : Promise.resolve(null),
     def ? soft(storedCloses(db, symbol, now), [] as Bar[], "stored closes") : soft(deps.dailyBars(symbol), [] as Bar[], "price history"),
     soft(eventsOf(db, ccys, now), { ccys, from: "", to: "", rows: [], error: "the calendar could not be read" }, "calendar"),
-    soft(instrFeed(db, symbol, words, now), { days: INSTR_FEED_DAYS, news: [], alerts: [], error: "the headlines and alerts could not be read" } as StockFeed, "news and alerts"),
+    soft(instrFeed(db, symbol, words, now), { days: INSTR_FEED_DAYS, news: [], alerts: [], error: "the headlines and the alerts" } as StockFeed, "news and alerts"),
     fut ? soft(futuresOf(db, symbol), null, "futures record") : Promise.resolve(null),
   ]);
   const rolls = (rec?.rolls ?? []).map((r) => ({ d: r.d, prevClose: r.prev_close }));

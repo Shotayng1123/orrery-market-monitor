@@ -49,6 +49,9 @@ export function tokenId(token: string | null): string | null {
  *  same words here, so a screen can say so instead of calling it a slow connection (DB-R2b; sim/logic.test.ts holds the
  *  two the same). */
 export const DB_UNREAD = "the Monitor's database could not be read";
+/** And when a write to it failed (DB_UNWRITTEN there, DB-W1, 20 Dec 2026; until then the database's own message): the
+ *  account forms show the server's words as they are, and the watchlist's star keeps these in its line (lib/watch.ts). */
+export const DB_UNWRITTEN = "the Monitor's database could not be written to";
 /** `body`: the server's whole answer to a refused request, where it sent more than its sentence (the paper
  *  portfolio's form: which fields it refuses). */
 export class ApiError extends Error { constructor(public status: number, message: string, public body?: unknown) { super(message); } }

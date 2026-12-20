@@ -1,7 +1,7 @@
 // api — everything the page reads, one function, `?action=`. Sign-in issues an HMAC token; every other action
 // needs it as a bearer. The research desk publishes with POST report_put and the x-report-secret header.
 import { db, selectAll } from "../_shared/db.ts";
-import { DB_UNREAD, DbFailure, dbRead, missingColumn, selectCols } from "../_shared/paging.ts";
+import { DB_UNREAD, DB_UNWRITTEN, DbFailure, dbRead, dbWrite, missingColumn, selectCols } from "../_shared/paging.ts";
 import { bearer, verifyToken } from "../_shared/auth.ts";
 import { accountFor, adminSet, adminUsers, authInfo, changePassword, login, mailTest, signup, signupFinish, signupStart, signupVerify } from "../_shared/accounts.ts";
 import { corsHeaders, json, timingSafeEqual } from "../_shared/http.ts";
@@ -157,12 +157,11 @@ Deno.serve(async (req) => {
         const b = (await req.json().catch(() => ({}))) as { symbol?: string; on?: boolean; name?: string };
         const symbol = String(b.symbol ?? "").trim().slice(0, 24);
         if (!/^[A-Za-z0-9^.=&-]{1,24}$/.test(symbol)) return json(req, { error: "bad symbol" }, 400);
-        if (b.on === false) { const { error } = await db.from("watchlists").delete().eq("user_id", user.id).eq("symbol", symbol); if (error) return json(req, { error: error.message }, 500); }
+        if (b.on === false) await dbWrite(db.from("watchlists").delete().eq("user_id", user.id).eq("symbol", symbol));
         else {
           const { count } = await dbRead(db.from("watchlists").select("*", { count: "exact", head: true }).eq("user_id", user.id));
           if ((count ?? 0) >= 200) return json(req, { error: "A watchlist holds up to 200 names" }, 400);
-          const { error } = await db.from("watchlists").upsert({ user_id: user.id, symbol, name: b.name ? String(b.name).slice(0, 120) : null }, { onConflict: "user_id,symbol" });
-          if (error) return json(req, { error: error.message }, 500);
+          await dbWrite(db.from("watchlists").upsert({ user_id: user.id, symbol, name: b.name ? String(b.name).slice(0, 120) : null }, { onConflict: "user_id,symbol" }));
         }
         const { data } = await dbRead(db.from("watchlists").select("symbol").eq("user_id", user.id));
         return json(req, { symbols: (data ?? []).map((r) => r.symbol) });
@@ -176,8 +175,9 @@ Deno.serve(async (req) => {
   } catch (e) {
     // a read of the database that failed (DB-R1, 11 Dec 2026): fixed words, never the database's own, and never an
     // empty list or an empty answer in its place (_shared/paging.ts dbRead), so the page keeps what it shows and its kept
-    // copy, as for any answer that fails (web/src/lib/useApi.ts)
-    if (e instanceof DbFailure) return json(req, { error: DB_UNREAD }, 500);
+    // copy, as for any answer that fails (web/src/lib/useApi.ts); a write that failed (DB-W1, 20 Dec 2026: dbWrite) has
+    // its own fixed words
+    if (e instanceof DbFailure) return json(req, { error: e.write ? DB_UNWRITTEN : DB_UNREAD }, 500);
     return json(req, { error: e instanceof Error ? e.message : String(e) }, 500);
   }
 });
