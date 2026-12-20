@@ -21,10 +21,12 @@ const emit = () => window.dispatchEvent(new Event(EVENT));
 // NC-1 (20 Dec 2026): when the server last answered this page, whatever it answered and for whichever screen (the paper
 // portfolio's reads included). With no connection the bar gives it: nothing on screen is newer, and until then a
 // connection lost while the screens showed their own answers said "No connection." alone. (Its first version gave the
-// oldest data any panel held, which the review of NC-1 found could be a panel that draws nothing.)
+// oldest data any panel held, which the review of NC-1 found could be a panel that draws nothing.) Its second review: the
+// time is the answer's arrival (`at`), not the end of a hold while the opening plays, and every way the page asks the
+// server counts (api.ts api(), post() for the sign-in and the accounts box, authInfo()).
 let lastAnswerAt: number | null = null;
-/** A request reached the server (whatever it answered). */
-export function netOk(): void { lastAnswerAt = Date.now(); if (failing) { failing = false; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
+/** A request reached the server (whatever it answered), its answer arriving at `at`. */
+export function netOk(at: number = Date.now()): void { lastAnswerAt = Math.max(lastAnswerAt ?? at, at); if (failing) { failing = false; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
 /** After a refused panel is answered, the next one answered does not set the others asking again before this time:
  *  one wave of answers when the database comes back asks each panel left waiting once, and a route that keeps failing
  *  is not asked again with every answer of the rest (the review of DB-R2b, 16 Dec 2026). */

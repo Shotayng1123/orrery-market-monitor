@@ -11584,6 +11584,27 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       answerNext = { status: 401, body: { error: "unauthorised" } }; p1.refresh(); await settle();
       ck("where the old server answered a failed read with an empty list, the page put \"nothing\" in place of the notes and over its kept copy; where it answered 401 (a sign-in whose account could not be read), the page signed out and emptied every kept copy: what the server's error answer now spares it",
         JSON.stringify(s4.data) === '{"rows":[]}' && JSON.stringify(kept4?.data) === '{"rows":[]}' && calls.keepClear === 1 && store.size === 0 && events.includes("om:unauth") && local.getItem("om_token") === null, { s4, kept4, calls, events });
+      // NC-1 (20 Dec 2026): with no connection the bar says when the server last answered the page. web/src/lib/net.ts as
+      // written, and api.ts on it: an answer held while the opening plays counts at its arrival, not at the hold's end,
+      // and the answers to the sign-in (post) and to how an account is opened (authInfo) count as the server's answers
+      // (the second review of NC-1: only api() counted, and at the hold's end)
+      {
+        const ReactStub = { useState: (i: unknown) => [typeof i === "function" ? (i as () => unknown)() : i, () => undefined], useEffect: () => undefined };
+        const netReal = load(js("net.ts"), { react: ReactStub }) as { useNet: () => { lastAt: number | null } };
+        let release: () => void = () => undefined, holding = true;
+        const gate = new Promise<void>((res) => { release = res; }), holdCtl = { held: () => (holding ? gate : null) };
+        const apiReal = load(apiJs, { "./keep": keep, "./net": netReal, "./hold": holdCtl }) as { api: (a: string) => Promise<unknown>; login: (e: string, p: string, r: boolean) => Promise<unknown>; authInfo: () => Promise<unknown> };
+        answerNext = { status: 200, body: { rows: [] } };
+        const tAsk = Date.now(), asked = apiReal.api("notes"); await new Promise((res) => setTimeout(res, 60));
+        const tEnd = Date.now(); holding = false; release(); await asked;
+        const held = netReal.useNet().lastAt;
+        ck(`NC-1: an answer held while the opening plays counts at its arrival (${held == null ? "none" : `${held - tAsk} ms after the ask`}), not at the hold's end (${tEnd - tAsk} ms)`, held != null && held >= tAsk && held < tEnd, { held, tAsk, tEnd });
+        await new Promise((res) => setTimeout(res, 5)); const t2 = Date.now();
+        answerNext = { status: 400, body: { error: "That password is not right." } }; await apiReal.login("reader@example.com", "wrong", false); const afterLogin = netReal.useNet().lastAt;
+        await new Promise((res) => setTimeout(res, 5)); const t3 = Date.now();
+        answerNext = { status: 200, body: { signup: "approval", codeMin: 15, resendSec: 60 } }; await apiReal.authInfo(); const afterInfo = netReal.useNet().lastAt;
+        ck("NC-1: a refused sign-in and the question how an account is opened count as the server's answers", afterLogin != null && afterLogin >= t2 && afterInfo != null && afterInfo >= t3, { t2, afterLogin, t3, afterInfo });
+      }
     }
     // 4. The live check (jobs/live_check.ts), run as the program on GitHub runs it ([BO]'s way: node with tsx, a file
     // loaded first that answers PostgREST from the world's rows, answers every other address with a failure, refuses every

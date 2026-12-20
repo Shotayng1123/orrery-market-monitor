@@ -72,9 +72,10 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
   let r: Response;
   try { r = await fetch(url(action, params), { ...init, headers }); }
   catch { await later(); netFail(); throw new ApiError(0, "No connection to the Monitor's server"); }
+  const arrived = Date.now();   // when the server answered: a hold while the opening plays does not move it (NC-1)
   const text = r.status === 401 ? "" : await r.text();
   await later();
-  netOk();
+  netOk(arrived);
   if (r.status === 401) { clearToken(); window.dispatchEvent(new Event("om:unauth")); throw new ApiError(401, "Signed out"); }
   let body: unknown = null;
   try { body = text ? JSON.parse(text) : null; } catch { throw new ApiError(r.status, `Bad response (${r.status})`); }
@@ -88,6 +89,7 @@ async function post(action: string, body: unknown, auth = false): Promise<{ stat
   const token = auth ? getToken() : null;
   if (token) headers.authorization = `Bearer ${token}`;
   const r = await fetch(url(action), { method: "POST", headers, body: JSON.stringify(body) });
+  netOk();   // the server answered (the sign-in, the accounts box): its time is the bar's with no connection (NC-1)
   return { status: r.status, j: (await r.json().catch(() => ({}))) as Record<string, unknown> };
 }
 const failed = (status: number, j: Record<string, unknown>, what: string): string => (typeof j.error === "string" ? j.error : status === 429 ? "Too many attempts; wait ten minutes" : `${what} failed (${status})`);
@@ -111,6 +113,7 @@ export async function authInfo(): Promise<AuthInfo> {
   if (!apiConfigured) return BY_APPROVAL;
   try {
     const r = await fetch(url("auth_info"), { headers: { accept: "application/json" } });
+    netOk();
     if (!r.ok) return BY_APPROVAL;
     const j = (await r.json()) as Partial<AuthInfo>;
     const n = (v: unknown, d: number) => (typeof v === "number" && v > 0 ? v : d);
