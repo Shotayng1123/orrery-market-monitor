@@ -4,6 +4,7 @@
 // Run from web/:  node e2e/run.cjs accounts   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const { routes } = require("./harness.cjs");
+const { watchRoutes, state: watch } = require("./watchdata.cjs");
 const GATE = "http://localhost:5183/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const tokenFor = (id) => Buffer.from(JSON.stringify({ id })).toString("base64") + ".sig";
@@ -255,4 +256,27 @@ const signedInAs = (id) => ({ fn: (t) => { try { if (!sessionStorage.getItem("se
       const v = await p.evaluate(() => ({ line: document.querySelector("#mailline")?.textContent ?? null, head: document.querySelector(".acct-adm .minih").textContent, test: !!document.querySelector("#mailtest"), rows: document.querySelectorAll(".acct-adm tbody tr").length }));
       ck(want ? `the manager is told why accounts still wait for approval (${mail ? "a mistake in the set-up, named" : "no sender set up"})` : "a server from before this change: the list as it was, with no line about email", v.rows === 2 && /1 waiting for approval/.test(v.head) && !v.test && (want ? want.test(v.line ?? "") : v.line === null), v); await ctx.close(); }
   }
+  // The watchlist's stars belong to the sign-in they were read for (the review of WS-1, 20 Dec 2026): after the server
+  // answered 401 the stars said "could not be read (Signed out)" once signed in again, and an account signed in after
+  // another in the same tab was shown the other's stars
+  console.log("\n[the watchlist's stars and the sign-in they were read for]");
+  { const srv = standIn("approval", { me: "reader.one@example.com" }); const { ctx, p, errs } = await open(b, DESK, srv, { hash: "#watch" });
+    await watchRoutes(p); watch.syms = ["7203.T", "NVDA"]; watch.extra = []; watch.fail = { watch_syms: "unauth" };
+    const stars = () => p.evaluate(() => [...document.querySelectorAll("#grid .star")].map((e) => ({ cls: e.className, text: e.textContent, row: e.closest("tr")?.textContent.slice(0, 40) ?? null })));
+    const read = () => (p.__asked ?? []).filter((a) => a === "watch_syms").length;
+    const signIn = async (id) => { await p.locator("#g-id").fill(id); await p.locator("#g-pw").fill("a-password"); await p.locator(".gatewrap button.go").click(); };
+    // signed in, the page asks for the list, the server answers 401, and the sign-in ends: the sign-in screen again
+    await signIn("reader.one@example.com"); for (let i = 0; i < 150 && read() === 0; i++) await p.waitForTimeout(100);
+    await p.waitForSelector(".gatewrap .modal", { timeout: 10000 }).catch(() => null); await p.waitForTimeout(600);
+    const out = await p.evaluate(() => !!document.querySelector(".gatewrap .modal"));
+    watch.fail = {}; const n0 = read();
+    await signIn("reader.one@example.com"); await p.waitForSelector("#grid .star", { timeout: 15000 }).catch(() => null); await p.waitForTimeout(900);
+    const s1 = await stars();
+    ck("signed in again after the server answered 401 for the list: the list is read again, and the stars show it", out && read() === n0 + 1 && s1.length === 2 && s1.every((x) => /\bon\b/.test(x.cls) && !/\bunk\b/.test(x.cls)), { out, asked: read() - n0, s1 });
+    await p.locator("#userchip").click(); await p.locator("button.go.ghost", { hasText: "SIGN OUT" }).first().click(); await p.waitForSelector(".gatewrap .modal"); await p.waitForTimeout(400);
+    watch.syms = ["AAPL"]; const n1 = read();
+    await signIn("reader.two@example.com"); await p.waitForSelector("#grid .star", { timeout: 15000 }).catch(() => null); await p.waitForTimeout(900);
+    const s2 = await stars();
+    ck("another account signed in after a sign-out in the same tab: its own list is read, and its stars are its own", read() === n1 + 1 && s2.length === 1 && /Apple/.test(s2[0].row ?? "") && /\bon\b/.test(s2[0].cls) && errs.length === 0, { asked: read() - n1, s2, errs });
+    watch.fail = {}; await ctx.close(); }
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

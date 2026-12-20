@@ -1,9 +1,9 @@
 // The signed-in user's watchlist: the symbols they have starred. Kept on the server (so the laptop and the
-// phone agree), loaded once per session and shared by every star on the page. In the dev server's mock feed
+// phone agree), loaded once per sign-in and shared by every star on the page. In the dev server's mock feed
 // (VITE_DEV_MOCK=1) the list is the mock's, kept in this browser (lib/mock.ts), so the star, the add box and
 // removal can be tried in the local copy.
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, ApiError, DB_UNREAD, onSignInEnd } from "./api";
 import { DEV_MOCK } from "./useApi";
 import { mockWatchSet, mockWatchSyms } from "./mock";
 
@@ -12,47 +12,96 @@ let symbols: Set<string> | null = null;
 // as an empty one, and every star said its name was not on it)
 let readErr: string | null = null;
 let loading: Promise<void> | null = null;
+// the sign-in the list was read for: an answer that comes after that sign-in has ended is not used
+let gen = 0;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
-const errText = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
+/** Why, in the page's words: the server's own where it explains a refusal (a 4xx: "Unknown symbol X"), fixed words
+ *  for its database or another fault (a 5xx's text can be its database driver's: the review of WS-1), the
+ *  connection's where there is none. */
+function why(e: unknown): string {
+  if (!(e instanceof ApiError)) return e instanceof Error ? e.message : String(e);
+  if (e.status === 0 || e.status === 401 || e.message === DB_UNREAD) return e.message;
+  return e.status >= 500 ? "the Monitor's server answered with an error" : e.message;
+}
+const readList = (): Promise<{ symbols: string[] }> => (DEV_MOCK ? Promise.resolve(mockWatchSyms()) : api<{ symbols: string[] }>("watch_syms"));
 
 function load(): Promise<void> {
-  loading ??= (DEV_MOCK ? Promise.resolve(mockWatchSyms()) : api<{ symbols: string[] }>("watch_syms")).then((r) => { symbols = new Set(r.symbols); readErr = null; emit(); }).catch((e: unknown) => { symbols = new Set(); readErr = errText(e); loading = null; emit(); });
+  const g = gen;
+  loading ??= readList().then((r) => { if (g !== gen) return; symbols = new Set(r.symbols); readErr = null; emit(); })
+    .catch((e: unknown) => { if (g !== gen) return; symbols = new Set(); readErr = why(e); loading = null; emit(); });
   return loading;
 }
 
-/** Asks for the list again where it could not be read (a star pressed while it says so). */
-export function rereadWatch(): void { if (readErr != null && !loading) void load(); }
+// The list is the sign-in's: when it ends, what was read is dropped and the next sign-in reads its own (the review of
+// WS-1: after a 401 the stars said "could not be read (Signed out)" once signed in again, and an account signed in
+// after another in the same tab was shown the other's stars)
+onSignInEnd(() => { gen++; symbols = null; readErr = null; loading = null; clearNotice(); emit(); });
 
-/** Adds or removes a symbol. The star flips at once and is put back if the server refuses. */
+/** Asks for the list again where it could not be read (a star pressed while it says so); if it still cannot be read,
+ *  the line at the foot says so, as the star's own words show only where a pointer can rest on it. */
+export function rereadWatch(): void {
+  if (readErr == null || loading) return;
+  const g = gen;
+  void load().then(() => { if (g === gen && readErr != null) say(`Your watchlist could not be read. ${sentence(readErr)} Its stars show no state until it is.`, null); });
+}
+/** Whether the list could not be read (the add box then does not say "Added" for a name that may have been on it). */
+export const watchUnread = (): boolean => readErr != null;
+
+/** Adds or removes a symbol: the star flips at once. A refusal does not say whether the change was written (the server
+ *  reads the list back after writing it, and that read can be what failed), so the list is then asked for again and
+ *  the stars show what it holds; where it cannot be read, only this symbol is put back (not the whole list as it was
+ *  before: a change that ended meanwhile stays). Returns why it was not saved, or null when it was. */
 export async function setWatched(symbol: string, on: boolean, name?: string): Promise<string | null> {
-  const before = new Set(symbols ?? []);
-  symbols = new Set(before); if (on) symbols.add(symbol); else symbols.delete(symbol);
-  emit();
+  const g = gen, put = (want: boolean) => { symbols = new Set(symbols ?? []); if (want) symbols.add(symbol); else symbols.delete(symbol); emit(); };
+  put(on);
   try {
     const r = DEV_MOCK ? mockWatchSet(symbol, on, name) : await api<{ symbols: string[] }>("watch_set", undefined, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ symbol, on, name }) });
-    symbols = new Set(r.symbols); readErr = null; emit();
+    if (g !== gen) return null;
+    symbols = new Set(r.symbols); readErr = null; emit(); clearNotice(symbol);
     return null;
-  } catch (e) { symbols = before; emit(); return errText(e); }
+  } catch (e) {
+    if (g !== gen) return null;
+    const err = why(e);
+    try {
+      const r = await readList();
+      if (g !== gen) return null;
+      symbols = new Set(r.symbols); readErr = null; emit();
+      if (symbols.has(symbol) === on) { clearNotice(symbol); return null; }   // it was written after all
+    } catch {
+      if (g === gen) put(!on);
+    }
+    return err;
+  }
 }
 
 // ---- the line at the foot that says a star's change was not saved, and why (FootBars' #watchbar), for six seconds
 // (WS-1: until then the star went back without a word) ----
 export const NOT_SAVED_MS = 6000;
-let notice: string | null = null, noticeTimer: ReturnType<typeof setTimeout> | undefined;
+// n: a new line each time, so that the same words said again are announced again (the review of WS-1)
+let notice: { text: string; symbol: string | null; n: number } | null = null, noticeN = 0, noticeTimer: ReturnType<typeof setTimeout> | undefined;
 const noticeSubs = new Set<() => void>();
+const noticeEmit = () => noticeSubs.forEach((f) => f());
 /** An error's words as a sentence: "the Monitor's database could not be read" -> "The Monitor's database could not be read." */
 const sentence = (s: string): string => { const t = s.trim().replace(/[.\s]+$/, ""); return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : ""; };
+function say(text: string, symbol: string | null): void {
+  notice = { text, symbol, n: ++noticeN }; noticeEmit();
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { notice = null; noticeEmit(); }, NOT_SAVED_MS);
+}
+/** Takes the line down: all of it, or only where it speaks of this symbol (a later change of it was saved, and the line
+ *  would say the opposite of the star: the review of WS-1). */
+function clearNotice(symbol?: string): void {
+  if (!notice || (symbol !== undefined && notice.symbol !== symbol)) return;
+  clearTimeout(noticeTimer); notice = null; noticeEmit();
+}
 /** The words for a change the server did not save: `on` is what was asked (true: add it). */
 export const notSavedWords = (symbol: string, on: boolean, name: string | undefined, error: string): string =>
   `Not saved: ${name ? `${name} (${symbol})` : symbol} is still ${on ? "not on" : "on"} your watchlist. ${sentence(error)}`.trim();
-export function notSaved(symbol: string, on: boolean, name: string | undefined, error: string): void {
-  notice = notSavedWords(symbol, on, name, error); noticeSubs.forEach((f) => f());
-  clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(() => { notice = null; noticeSubs.forEach((f) => f()); }, NOT_SAVED_MS);
-}
-/** The line's words while it is up, else null. */
-export function useWatchNotice(): string | null {
+export function notSaved(symbol: string, on: boolean, name: string | undefined, error: string): void { say(notSavedWords(symbol, on, name, error), symbol); }
+/** The line while it is up (its words and its number), else null. */
+export function useWatchNotice(): { text: string; n: number } | null {
   const [, set] = useState(0);
   useEffect(() => { const f = () => set((n) => n + 1); noticeSubs.add(f); return () => { noticeSubs.delete(f); }; }, []);
   return notice;
