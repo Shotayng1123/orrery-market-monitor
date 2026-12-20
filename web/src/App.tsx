@@ -176,21 +176,25 @@ export default function App() {
   }, []);
 
   const refreshing = useRef(false);
-  // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick: every panel has just asked
-  // for itself as it was drawn (OPEN-1, 20 Dec 2026: until then health's answer moved it, each panel the tick drives was
-  // asked again within a quarter of a second, and an answer still on its way was dropped)
+  // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick where health answers: every
+  // panel has just asked for itself as it was drawn (OPEN-1, 20 Dec 2026: until then health's answer moved it, each panel
+  // that takes the tick itself, not a slower rhythm of it, was asked again as soon as health answered, and an answer still
+  // on its way was dropped). Where health did not answer, the panels' own asks most likely failed too, and it moves the
+  // tick as before, so they ask again at once (the review of OPEN-1: a Home Screen app opened with no connection that
+  // comes back while its opening plays)
   const refresh = useCallback(async (start = false) => {
     if (!signedIn || !apiConfigured) return;
     // one at a time: the loop asks again every second while a refresh is due, and a slow answer must not start a second one
     if (refreshing.current) return;
     refreshing.current = true;
+    let answered = false;
     try {
-      const h = await api<Health>("health");
+      const h = await api<Health>("health"); answered = true;
       setHealth(h); setHealthErr(null); feedFrom(h);
       if (h.holidays) setHolidays(h.holidays); else noHolidays();   // an answer without a calendar: a next open is then the scheduled one
     } catch (e) { setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays(); }   // no calendar: a next open is then the scheduled one (lib/opens.ts)
     finally { refreshing.current = false; }
-    setUpdatedAt(new Date()); if (!start) setTick((t) => t + 1);
+    setUpdatedAt(new Date()); if (!start || !answered) setTick((t) => t + 1);
     window.dispatchEvent(new Event(REFRESH_EVENT));   // a refused panel asks again at each refresh (BR-1)
     setHit(true); setTimeout(() => setHit(false), 2000);
     nextAt.current = Date.now() + (anyOpen() ? OPEN_INTERVAL : CLOSED_INTERVAL) * 1000;
