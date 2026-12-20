@@ -223,7 +223,14 @@ const record = () => {
 
   console.log("\n[a laptop]");
   { const c2 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c2.addInitScript((t) => { try { if (!localStorage.getItem("om_token")) localStorage.setItem("om_token", t); } catch {} }, token); const q = await c2.newPage(); const e2 = []; q.on("pageerror", (e) => e2.push(e.message)); await api(q);
-    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); const d1 = await level(q);
+    // OPEN-1 (20 Dec 2026): a page that opens asks each panel once. The table's answer is held 700 ms, so it is still on its
+    // way when the first refresh's health answer comes; until then that answer moved the refresh count, every panel
+    // driven by it was asked again, and an answer still on its way was dropped
+    const t0 = Date.now(); net.hold = { table: 700 };
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); net.hold = {}; const d1 = await level(q);
+    const opened = net.log.filter((x) => x.at >= t0), n = (a) => opened.filter((x) => x.a === a).length;
+    ck(`a page that opens asks each panel once: the table (its answer still on its way when health's comes) and the alerts once each, as health (${JSON.stringify({ table: n("table"), alerts: n("alerts"), health: n("health") })}), and the table is drawn`,
+      n("table") === 1 && n("alerts") === 1 && n("health") === 1 && d1 != null, { asked: opened.map((x) => `${x.a}+${x.at - t0}`), d1 });
     net.mode = "down"; await c2.setOffline(true); await q.reload({ waitUntil: "load" }); await q.waitForSelector("#topbar"); await q.waitForTimeout(1200); const d2 = await level(q), bb = await bars(q);
     const pos = await q.evaluate(() => { const r = document.querySelector("#footbars").getBoundingClientRect(); return { mid: Math.round((r.left + r.right) / 2), vw: innerWidth, bottom: Math.round(r.bottom), vh: innerHeight }; }); await q.screenshot({ path: "off-laptop.png" });
     ck("the desktop table opens without a connection with its last data, the bar centred at the foot of the window", d1 != null && d2 === d1 && /^No connection\. Data from /.test(bb.net ?? "") && Math.abs(pos.mid - pos.vw / 2) <= 2 && pos.bottom <= pos.vh && e2.length === 0, { d1, d2, bb, pos, e2 }); net.mode = "ok"; await c2.setOffline(false);
