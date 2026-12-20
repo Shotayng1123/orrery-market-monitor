@@ -123,7 +123,7 @@ const record = () => {
     const tableOut = net.held.find((h) => h.a === "table")?.out ?? null, round = tableOut == null ? [] : net.held.filter((h) => h.at <= tableOut);
     const curves = round.filter((h) => h.a === "curve"), lastOut = round.length && round.every((h) => h.out != null) ? Math.max(...round.map((h) => h.out)) : null;
     const goneAt = went ? dr.origin + dr.bar[dr.bar.length - 1].t : null, freshAt = fresh ? dr.origin + fresh.t : null, lag = goneAt != null && lastOut != null ? Math.round(goneAt - lastOut) : null;
-    ck(`the fresh answers replace the kept data as they arrive, the table's and then the yield curves' (asked once the table's rows are drawn), and the bar goes with the last of them (${lag} ms after it was let go)`,
+    ck(`the fresh answers replace the kept data as they arrive, the table's and then the yield curves' (asked once the table's rows are drawn), and the bar goes with the last of them (${lag != null ? `${lag} ms after it was let go` : !went ? "it did not go in 15 s" : `it went while ${round.filter((h) => h.out == null).length} of the ${round.length} were still held`})`,
       went && l5 != null && l5 > l3 && b5.net === null && fresh != null && fresh.v > l3 && freshAt >= tableOut - 20 && curves.length === 2 && lag != null && lag >= -20 && lag <= 1000,
       { went, l3, l5, b5, fresh, freshAt, tableOut, lag, round: round.map((h) => ({ a: h.a, country: h.country, at: h.at - (round[0]?.at ?? 0), out: h.out == null ? null : h.out - (round[0]?.at ?? 0) })), bar: dr.bar.map((x) => ({ t: fromAsk(x), v: x.v && x.v.cls })) }); }
 

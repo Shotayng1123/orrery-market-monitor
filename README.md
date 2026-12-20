@@ -613,7 +613,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `cd web && npm run e2e` starts the test servers it needs and runs them all, up to three suites at a time (two of
   the dev servers' and one of the built site's, whose suites queue behind each other): about
   28 minutes on the engineer's machine (the whole run for the 73 suites and 5,489 checks of P-2.1, the Home Screen
-  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c, L-4, IDX-1a-2, IDX-1c, L-5, IDX-1a-3, A7, L-6, IDX-4b and its fix round's split of `standin-words`, OFF-1's split of `index-room`, IDX-2σb, IDX-3c, OFF-2's checks in `header-wide`, DB-R1's in `offline` and `stale-feed`, C1-FIX's in `sigma-moves` and `phone-equities`, DB-R2a's in `stock-line` and DB-R2b's in `offline` together is not timed in one run: GitHub runs every suite in both placements
+  frame, slice 11, W-1, P-2.2, P-2.3a, L-3, P-2.4a, L3-T's split of `limit-chip`, L-3b and its fixes, NAV-TOP, L-3c, L-4, IDX-1a-2, IDX-1c, L-5, IDX-1a-3, A7, L-6, IDX-4b and its fix round's split of `standin-words`, OFF-1's split of `index-room`, IDX-2σb, IDX-3c, OFF-2's checks in `header-wide`, DB-R1's in `offline` and `stale-feed`, C1-FIX's in `sigma-moves` and `phone-equities`, DB-R2a's in `stock-line`, DB-R2b's in `offline` and OFF-3's in `offline` together is not timed in one run: GitHub runs every suite in both placements
   (since slice 8), and since that was calibrated (pull request #55) the engineer runs only the suites a slice touches;
   `phone-frame` took 195 to 237 s with its 7 more checks of the order ticket, in five runs with other work on the
   machine (the one-minute load 1.6 to 13.9 at a run's start or end; not timed on a quiet machine), 184 to 195 s
@@ -856,6 +856,31 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   asked for after about 00:18:15 loaded; in 31 later runs on two cores whose requests were timed, one of them beside
   the same checks of the repository that ran beside it then, every request to Google took under 7.3 s and every one
   to the dev server under 11.3 s, and what held those pages is not shown.
+  `offline` failed its first try in 13 of its 120 runs in the last 60 runs of `deploy-web` before OFF-3 (pull
+  requests' and main's, 1 to 16 Dec 2026, in `test-2` and `test-2-installed`), and passed its second each time. In 12
+  the phone's slow connection (every answer held 4 s) failed "the fresh answer replaces it when it arrives, and the bar
+  goes": the table's level was the fresh one and the bar still said "Slow connection."; in 1 (run 48345681979, 9 Dec)
+  the check before it found the kept level and the bar already up at its read, 800 ms after `#topbar`. The table's
+  kept copy is drawn 1.5 s after the page asks (`SLOW_MS`, `web/src/lib/useApi.ts`), and only then does the phone's
+  Markets draw the yield curves' panel (once the table has rows), which asks for its two curves; their kept copies join
+  the bar 1.5 s after the table's and their answers come 1.5 s after its answer, and the bar goes with the last of
+  them. The checks read the screen 800, 2,300 and 5,500 ms after `#topbar`, so the last read came with the curves'
+  answers, with no margin: on the engineer's machine on 20 Dec, idle, the bar went 6 to 25 ms before that read in 16
+  runs of 16; with the page's processor slowed 6 times from the slow reload on (Chromium's own throttle) and four busy
+  loops on the machine's four cores, the check failed 3 runs of 15 with the job's values, and 0 of 15 with the curves
+  answered at once. The first check's failure was not seen there (0 of 173 runs: `#topbar` was seen at most 338 ms after
+  the page asked, where about 700 ms would fail it). Since OFF-3 the page keeps its own record of when it asked and
+  when it drew the first row's level and the bar (`record` in the suite, added before that reload and on only while the
+  tab's sessionStorage holds its key), the route records when it had each request and let its answer go, and the three
+  checks set the one against the other: nothing drawn until 1.5 s after the page asks for the table; the kept level and
+  the slow bar before the fresh level; the fresh level after the table's answer is let go, both curves among the first
+  answers, and the bar gone after the last of them is let go and within 1 s of it. With that load, the old checks and
+  the new one after the other, the old failed 6 runs of 20 and the new none (the level drawn 1,529 to 1,604 ms after the
+  page asked, the bar gone 8 to 110 ms after the last answer was let go). With the curves' kept copies kept out of the
+  bar the old checks pass and the new third fails ("it went while 2 of the 7 were still held"); with `SLOW_MS` at
+  1,000 the old pass and the new first fails (the level at 1,008 ms). Still 40 checks. With the throttle on from the
+  page's first load instead (rates 3 to 6), "the page asks again at once" of the connection coming back failed in some
+  runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it.
   Needs Playwright's browser once: `npx playwright install chromium`.
 - **Logic checks** (`sim/logic.test.ts`): exchange sessions (the page's and the server's copies give the same
   state for every market, and when a closed market next opens: across each change of clocks, a Friday close, a
