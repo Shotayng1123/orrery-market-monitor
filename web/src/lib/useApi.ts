@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
 import { keepGet, keepKey, keepSet } from "./keep";
-import { BACK_EVENT, keptShown, refusalOver, type NotFresh } from "./net";
+import { BACK_EVENT, dataShown, keptShown, refusalOver, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
 
@@ -87,5 +87,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // (the review of DB-R2b: the bar stayed until the tab was left)
   const at = !action ? null : keptAt ?? (refused && state.data != null ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
   useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
+  // when the data on screen was received, kept or fresh: with no connection the bar gives the oldest (NC-1)
+  const shownAt = action && state.data != null ? state.gotAt ?? null : null;
+  useEffect(() => { dataShown(id.current, shownAt); }, [shownAt]);
+  useEffect(() => { const me = id.current; return () => dataShown(me, null); }, []);
   return state;
 }

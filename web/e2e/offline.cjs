@@ -71,6 +71,7 @@ const record = () => {
 (async () => { const b = await chromium.launch();
   console.log("\n[a phone: first visit with a connection]");
   const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await api(p);
+  const t0 = Date.now();   // nothing on screen is older than this (NC-1's check below)
   await p.goto(PREVIEW, { waitUntil: "networkidle" }); await p.waitForSelector(".gatewrap .modal");
   await p.locator("#g-id").fill("reader@example.com"); await p.locator("#g-pw").fill("a-password"); await p.locator(".gatewrap button.go").tap(); await p.waitForSelector(".mp-row"); await p.waitForTimeout(2500);
   const sw = await p.evaluate(async (CACHE) => ({ controlled: !!navigator.serviceWorker.controller, kept: (await (await caches.open(CACHE)).keys()).map((r) => r.url.replace(location.origin + "/orrery-market-monitor/", "/")) }), CACHE);
@@ -85,6 +86,11 @@ const record = () => {
 
   console.log("\n[the connection goes]");
   net.mode = "down"; await ctx.setOffline(true); const before = await level(p);
+  // NC-1 (20 Dec 2026): lost while the screen shows its own answers, the bar gives the time of the oldest of them at once.
+  // Until then it said "No connection." alone: it gave a time only for kept copies, drawn after a reload
+  { await p.waitForTimeout(800); const bl = await bars(p), t1 = Date.now(), m = /^No connection\. Data from (\d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT)\.$/.exec(bl.net ?? ""), may = new Set();
+    for (let t = t0; t <= t1 + 60e3; t += 60e3) may.add(`${stamp(Math.min(t, t1))}`);
+    ck(`the connection lost while the screen shows its own answers: the bar says so at once, with the time of the data on screen (${m?.[1] ?? "none"})`, !!m && may.has(m[1]) && bl.cls === "off" && before != null, { bl, may: [...may], before }); }
   await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(1200);
   const l2 = await level(p), b2 = await bars(p); await p.screenshot({ path: "off-phone.png" });
   ck(`the app opens without a connection (the page comes from the device): ${BAR_ITEMS} items in the bar, as the page's switch says`, (await p.locator("#pnav a").count()) === BAR_ITEMS && (await p.evaluate(() => document.body.classList.contains("pv2"))));

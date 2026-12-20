@@ -42,12 +42,26 @@ export function keptShown(id: symbol, at: number | null, why: NotFresh = "slow")
   if (k?.at !== at || k.why !== why) { kept.set(id, { at, why }); emit(); }
 }
 
-/** `keptAt`: the oldest data in view that is not a fresh answer; `why`: the reason the bar gives, the server's database
- *  first, then another error of the server, then a slow answer. */
-export interface NetState { offline: boolean; keptAt: number | null; why: NotFresh | null }
+// NC-1 (20 Dec 2026): per panel with data on screen, kept or fresh, when that data was received. With no connection the
+// bar gives the oldest of these: until then it gave a time only for kept copies, so a connection lost while the screens
+// showed their own answers said "No connection." alone, the time of what was on screen nowhere
+const shown = new Map<symbol, number>();
+const oldestShown = (): number | null => (shown.size ? Math.min(...shown.values()) : null);
+let shownMin: number | null = null;
+/** A panel shows data received at `at`, or none (null). */
+export function dataShown(id: symbol, at: number | null): void {
+  if (at == null) shown.delete(id); else shown.set(id, at);
+  const m = oldestShown();
+  if (m !== shownMin) { shownMin = m; emit(); }
+}
+
+/** `keptAt`: the oldest data in view that is not a fresh answer; `shownAt`: the oldest data in view, fresh or not (the
+ *  bar's time when there is no connection); `why`: the reason the bar gives, the server's database first, then another
+ *  error of the server, then a slow answer. */
+export interface NetState { offline: boolean; keptAt: number | null; shownAt: number | null; why: NotFresh | null }
 const read = (): NetState => {
   const v = [...kept.values()], has = (w: NotFresh) => v.some((k) => k.why === w);
-  return { offline: failing || navigator.onLine === false, keptAt: v.length ? Math.min(...v.map((k) => k.at)) : null, why: has("db") ? "db" : has("server") ? "server" : v.length ? "slow" : null };
+  return { offline: failing || navigator.onLine === false, keptAt: v.length ? Math.min(...v.map((k) => k.at)) : null, shownAt: oldestShown(), why: has("db") ? "db" : has("server") ? "server" : v.length ? "slow" : null };
 };
 export function useNet(): NetState {
   const [s, setS] = useState(read);
