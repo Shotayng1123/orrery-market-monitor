@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { DEV_MOCK } from "./useApi";
 import { mockAction } from "./mock";
-import { setWatched } from "./watch";
+import { setWatched, watchUnread } from "./watch";
 
 export interface Hit { symbol: string; name: string; kind: string; note: string }
 
@@ -54,9 +54,11 @@ export function useAddBox(has: (symbol: string) => boolean): AddBox {
   const setText = (v: string) => { setTextRaw(v); setMsg(null); setSel(-1); };
   const addHit = async (h: Hit) => {
     if (has(h.symbol)) { setMsg({ kind: "ok", text: `${h.name} (${h.symbol}) is already in your list` }); return; }
-    const err = await setWatched(h.symbol, true, h.name);
+    // where the list could not be read, the name may have been on it: the words then say only what is now true (the
+    // review of WS-1: "Added" was said of a name that was there)
+    const unread = watchUnread(), err = await setWatched(h.symbol, true, h.name);
     if (err) setMsg({ kind: "err", text: err });
-    else { setTextRaw(""); setSel(-1); setMsg({ kind: "ok", text: `Added ${h.name} (${h.symbol})` }); }
+    else { setTextRaw(""); setSel(-1); setMsg({ kind: "ok", text: unread ? `${h.name} (${h.symbol}) is on your watchlist` : `Added ${h.name} (${h.symbol})` }); }
   };
   const submit = async () => {
     if (!typed) return;

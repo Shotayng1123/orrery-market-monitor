@@ -121,6 +121,75 @@ const measure = async (p, taps) => { await p.evaluate(() => { document.querySele
       await routes(p); await watchRoutes(p, { empty: true }); await p.goto(FAKE + "?phone=new#watch", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-sec"); await p.waitForTimeout(900);
       const e = await p.evaluate(() => ({ sub: document.querySelector(".mp-asof").textContent, empties: [...document.querySelectorAll(".mp-sec .empty b")].map((x) => x.textContent) }));
       ck("an empty watchlist: every section says so and how to add names, nothing breaks", e.sub === "0 names" && e.empties.length === 5 && e.empties[0] === "Your watchlist is empty" && errs.length === 0, { e, errs }); await ctx.close(); }
+    // WS-1 (20 Dec 2026): a star's change the server does not save, and a list it cannot read. Until then the star went
+    // back without a word, and a list that could not be read drew every star unlit, as if no name were on it. The checks
+    // of its review: the line taken down when a later change of the name is saved, a 500 after the change was written,
+    // a 500 in the database driver's words, two changes at once, the same refusal said again, an unread list's re-read
+    // that fails, and the add box with an unread list
+    console.log(`\n[WATCHLIST: a change not saved, a list not read, ${dev}]`);
+    { const ctx = await b.newContext({ ...devices[dev] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      state.syms = ["7203.T", "NVDA"]; state.extra = ["AVGO"]; state.fail = {}; await routes(p); await watchRoutes(p);
+      await p.goto(FAKE + "?phone=new#watch", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(800);
+      const my = sec(p, "My names"), star = (n) => my.locator(".mp-row", { hasText: n }).locator(".star"), lit = (n) => star(n).evaluate((e) => e.classList.contains("on"));
+      const foot = () => p.evaluate(() => { const w = document.querySelector("#watchbar"); if (!w) return null; const r = w.getBoundingClientRect(), n = document.querySelector("#pnav").getBoundingClientRect(), ref = document.createElement("span"); ref.style.color = "var(--warn)"; document.body.appendChild(ref); const warn = getComputedStyle(ref).color; ref.remove();
+        return { text: w.textContent, role: w.getAttribute("role"), inside: r.left >= 0 && r.right <= innerWidth && r.bottom <= n.top - 4, warn: getComputedStyle(w).borderTopColor === warn }; });
+      const again = async (syms) => { state.syms = syms; state.fail = {}; await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(800); };
+      // whether a name is on the page's own list, as the add box's candidates say it ("In your list" or "Add")
+      const inList = async (typed, name) => { const box = p.locator("#wl-add"); await box.fill(typed); await p.waitForSelector("#wl-cands .mp-cand .n"); await p.waitForTimeout(300);
+        const a = await p.locator("#wl-cands .mp-cand", { hasText: name }).first().locator(".a").textContent(); await box.fill(""); await p.waitForTimeout(300); return a; };
+      const sets0 = (p.__sets ?? []).length, before = await lit("Toyota Motor");
+      state.fail.watch_set = "db"; await star("Toyota Motor").tap(); await p.waitForSelector("#watchbar", { timeout: 5000 }).catch(() => null); const up = Date.now(); await p.waitForTimeout(300);
+      const f1 = await foot(), lit1 = await lit("Toyota Motor"), rows1 = await my.locator(".mp-row").count();
+      ck("a removal the server does not save (its database could not be read): the star is lit again, the name stays, and a line at the foot says what was not saved and why, above the tab bar", before && (p.__sets ?? []).length === sets0 + 1 && lit1 && rows1 === 3 && f1?.text === "Not saved: Toyota Motor Corp (7203.T) is still on your watchlist. The Monitor's database could not be read." && f1.role === "alert" && f1.inside && f1.warn, { before, lit1, rows1, f1 });
+      const gone = await p.waitForSelector("#watchbar", { state: "detached", timeout: 9000 }).then(() => Date.now() - up, () => null);
+      ck(`the line goes after six seconds (${gone} ms after it came)`, gone != null && gone >= 5500 && gone <= 6900, { gone });
+      state.fail.watch_set = "down"; await star("Toyota Motor").tap(); await p.waitForSelector("#watchbar", { timeout: 5000 }).catch(() => null); await p.waitForTimeout(300);
+      const f2 = await foot(), lit2 = await lit("Toyota Motor");
+      ck("with no connection: the star is lit again and the line says so", lit2 && f2?.text === "Not saved: Toyota Motor Corp (7203.T) is still on your watchlist. No connection to the Monitor's server." && f2.inside, { lit2, f2 });
+      await p.evaluate(() => { window.__wb = document.querySelector("#watchbar"); }); await star("Toyota Motor").tap(); await p.waitForTimeout(700);
+      const re = await p.evaluate(() => { const w = document.querySelector("#watchbar"); return { now: !!w, fresh: !!w && w !== window.__wb, text: w?.textContent ?? null }; });
+      ck("the same refusal again while the line is up: a new line with the same words, so that it is announced again", re.now && re.fresh && re.text === f2?.text, re);
+      state.fail.watch_set = "raw"; await star("Toyota Motor").tap(); await p.waitForTimeout(700); const f2r = await foot();
+      ck("a 500 in the database driver's own words: the line gives the page's words for a server fault, never the driver's", f2r?.text === "Not saved: Toyota Motor Corp (7203.T) is still on your watchlist. The Monitor's server answered with an error." && (await lit("Toyota Motor")), f2r);
+      state.fail = {}; await star("Toyota Motor").tap(); await p.waitForTimeout(400); const f2s = await foot();
+      ck("the same removal then saved: the line that said the name was still on the list goes at once", f2s === null && !state.syms.includes("7203.T"), { f2s, syms: state.syms });
+      // a name MY NAMES shows that the stars' list does not hold: its star is unlit, and adding it is refused
+      await again(["7203.T", "NVDA"]); state.fail.watch_set = "db"; const lit3a = await lit("Broadcom"); await star("Broadcom").tap(); await p.waitForTimeout(700);
+      const f3 = await foot(), lit3 = await lit("Broadcom");
+      ck("an addition the server does not save: the star is unlit again and the line says the name is still not on the list", !lit3a && !lit3 && f3?.text === "Not saved: Broadcom Inc. (AVGO) is still not on your watchlist. The Monitor's database could not be read." && (p.__sets ?? []).at(-1)?.symbol === "AVGO" && (p.__sets ?? []).at(-1)?.on === true, { lit3a, lit3, f3 });
+      // two changes at once: Toyota's removal refused after NVDA's is saved. Until the review the refusal put back the
+      // whole list as it was before Toyota's tap, NVDA with it
+      await again(["7203.T", "NVDA"]); state.fail.watch_set = (bd) => (bd.symbol === "7203.T" ? { mode: "db", ms: 900 } : null);
+      await star("Toyota Motor").tap(); await p.waitForTimeout(100); await star("NVIDIA").tap(); await p.waitForTimeout(1800);
+      const lit4 = await lit("Toyota Motor"), f4 = await foot(), nv = await inList("nvid", "NVIDIA");
+      ck("two changes at once, the first refused after the second was saved: each star shows the server's list (Toyota lit, NVIDIA off it), and the line speaks of Toyota", lit4 && nv === "Add" && f4?.text === "Not saved: Toyota Motor Corp (7203.T) is still on your watchlist. The Monitor's database could not be read." && !state.syms.includes("NVDA"), { lit4, nv, f4, syms: state.syms });
+      // a 500 after the change was written (the server's read of the list after writing it failed): the page asks for the
+      // list, finds the change made, and says nothing was refused
+      await again(["7203.T", "NVDA"]); state.fail.watch_set = "dbAfter"; await star("Toyota Motor").tap(); await p.waitForTimeout(1200);
+      const f5 = await foot(), toy = await inList("7203", "Toyota Motor");
+      ck("a 500 after the change was written: the list is asked for again, the star shows the change made, and no line says it was not", f5 === null && toy === "Add" && !state.syms.includes("7203.T") && p.__asked.filter((x) => x === "watch_syms").length >= 2, { f5, toy, syms: state.syms });
+      ck("no page errors", errs.length === 0, errs); state.fail = {}; state.extra = []; await ctx.close(); }
+    { const ctx = await b.newContext({ ...devices[dev] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message));
+      state.syms = ["7203.T", "NVDA"]; state.fail = { watch_syms: "db" }; await routes(p); await watchRoutes(p);
+      await p.goto(FAKE + "?phone=new#watch", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(800);
+      const stars = () => p.evaluate(() => { const ref = document.createElement("span"); ref.style.color = "var(--warn)"; document.body.appendChild(ref); const warn = getComputedStyle(ref).color; ref.remove();
+        return [...document.querySelectorAll(".mp-row.starred .star")].map((e) => ({ cls: e.className, text: e.textContent, title: e.getAttribute("title"), warn: getComputedStyle(e).color === warn })); });
+      const toyota = () => sec(p, "My names").locator(".mp-row", { hasText: "Toyota Motor" }).locator(".star"), syms = () => p.__asked.filter((a) => a === "watch_syms").length;
+      const s1 = await stars();
+      ck("a list the server cannot read: no star says a name is off the list; each is a ? in the warning's colour and says the list could not be read", s1.length === 2 && s1.every((x) => /\bunk\b/.test(x.cls) && !/\bon\b/.test(x.cls) && x.text === "?" && x.warn && x.title === "Your watchlist could not be read (the Monitor's database could not be read). Press to read it again."), s1);
+      const asked1 = syms(); await toyota().tap(); await p.waitForSelector("#watchbar", { timeout: 5000 }).catch(() => null); await p.waitForTimeout(200);
+      const w1 = await p.evaluate(() => document.querySelector("#watchbar")?.textContent ?? null), s1b = await stars();
+      ck("pressing one while it still cannot be read: the list is asked for again, and the line at the foot says it still could not be read (a phone shows no title)", syms() === asked1 + 1 && w1 === "Your watchlist could not be read. The Monitor's database could not be read. Its stars show no state until it is." && s1b.every((x) => x.text === "?"), { w1, asked: syms() - asked1 });
+      state.fail = {}; const asked0 = syms(), sets0 = (p.__sets ?? []).length;
+      await toyota().tap(); await p.waitForTimeout(900);
+      const s2 = await stars();
+      ck("pressing one asks for the list again and changes nothing on it: once read, both stars are lit", syms() === asked0 + 1 && (p.__sets ?? []).length === sets0 && s2.length === 2 && s2.every((x) => /\bon\b/.test(x.cls) && !/\bunk\b/.test(x.cls)), { s2, asked: syms() - asked0 });
+      // the add box while the list cannot be read: a name that was on it is not said to be "Added"
+      state.fail = { watch_syms: "db" }; await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector(".mp-row.starred"); await p.waitForTimeout(800);
+      await p.locator("#wl-add").fill("7203"); await p.waitForSelector("#wl-cands .mp-cand .n"); await p.waitForTimeout(300); await p.locator("#wl-cands .mp-cand", { hasText: "Toyota Motor" }).first().tap(); await p.waitForTimeout(900);
+      const m = await p.locator("#wl-msg").textContent().catch(() => null), s3 = await stars();
+      ck("the add box with an unread list: adding a name that was on it says it is on the list, not that it was added, and the stars then show the list", m === "Toyota Motor Corp (7203.T) is on your watchlist" && s3.length === 2 && s3.every((x) => /\bon\b/.test(x.cls)) && errs.length === 0, { m, s3, errs });
+      state.fail = {}; await ctx.close(); }
   }
   // The note under MY NAMES (W-1's check, 24 Nov 2026): when an index member came to show today's print, the note was
   // made true at four lines (five at 375 px on whole px) where live's took two (three), and with one name RESULTS

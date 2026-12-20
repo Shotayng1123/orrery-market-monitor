@@ -2,6 +2,7 @@ import { useNet, type NotFresh } from "../lib/net";
 import { useUpdate } from "../lib/update";
 import { fmtStamp } from "../lib/time";
 import { lateText, useFeedStopped } from "../lib/feed";
+import { useWatchNotice } from "../lib/watch";
 
 /** The connection bar's sentence by why the data in view is not fresh (lib/net.ts): since DB-R2b (16 Dec 2026) it says
  *  that the server's database could not be read, or that the server answered with an error, where until then it called
@@ -14,18 +15,27 @@ export const NOT_FRESH_WORDS: Record<NotFresh, string> = { db: "The Monitor's da
  *    the panel keeps what it had (DB-R2b), with the time of that data;
  *  - the price feed: shown when no price has arrived for the markets that are open (lib/feed.ts), with the time
  *    of the last one, so that nobody reads an old screen as a live one;
+ *  - "Not saved: …" for six seconds when the server did not save a watchlist star's change, with why, or "Your
+ *    watchlist could not be read" when a star pressed to read it again finds it still cannot be (lib/watch.ts; WS-1,
+ *    20 Dec 2026). A new line each time, so the same words said again are announced again;
  *  - "A new version is ready" when a newer build than this page has been published (lib/update.ts). Update loads
  *    it and keeps the tab the reader was on. */
 export function FootBars() {
-  const net = useNet(), upd = useUpdate(), feed = useFeedStopped();
+  const net = useNet(), upd = useUpdate(), feed = useFeedStopped(), unsaved = useWatchNotice();
   const conn = net.offline || net.keptAt != null;
-  if (!conn && !upd.id && !feed) return null;
+  if (!conn && !upd.id && !feed && !unsaved) return null;
   return (
     <div id="footbars">
       {conn && (
         <div id="netbar" role="status" className={net.offline ? "off" : net.why === "slow" || net.why == null ? "slow" : "db"}>
           <i aria-hidden="true" />
           <span>{net.offline ? "No connection." : NOT_FRESH_WORDS[net.why ?? "slow"]}{net.keptAt != null ? ` Data from ${fmtStamp(net.keptAt)}.` : ""}</span>
+        </div>
+      )}
+      {unsaved && (
+        <div id="watchbar" role="alert" key={unsaved.n}>
+          <i aria-hidden="true" />
+          <span>{unsaved.text}</span>
         </div>
       )}
       {feed && !net.offline && (
