@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
 import { keepGet, keepKey, keepSet } from "./keep";
-import { BACK_EVENT, keptShown, refusalOver, type NotFresh } from "./net";
+import { BACK_EVENT, keptShown, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
 
@@ -40,6 +40,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
   // dropped it, and each refused panel answered set the others asking again)
   useEffect(() => { const f = () => { if (waiting.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  // a panel whose last refresh the server refused asks again at each of the app's refreshes, not only at its own turn
+  // (BR-1: Research's lists every ten refreshes, the yield curves every thirty, kept the bar up that long)
+  useEffect(() => { const f = () => { if (wasRefused.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
   useEffect(() => {
     if (!action) return;
     if (DEV_MOCK) {

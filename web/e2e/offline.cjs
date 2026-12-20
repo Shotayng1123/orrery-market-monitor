@@ -11,7 +11,7 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null, log: [] };
+const net = { srvActs: ["table"], mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null, log: [] };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
@@ -26,7 +26,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   net.answeredAt = Date.now(); net.firstAnsweredAt ??= net.answeredAt;   // the server's first and last answers to the page, whatever they say (NC-1's check)
   if (net.mode === "dberr" && net.dbActs.includes(a)) { net.dberr++; return r.fulfill({ status: 500, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify({ error: DB_UNREAD }) }); }
   // DB-R2b: a server that answers with an error of another kind (a gateway's page, not the Monitor's JSON)
-  if (net.mode === "srverr" && a === "table") return r.fulfill({ status: 502, contentType: "text/html", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "<html><body>Bad gateway</body></html>" });
+  if (net.mode === "srverr" && net.srvActs.includes(a)) return r.fulfill({ status: 502, contentType: "text/html", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: "<html><body>Bad gateway</body></html>" });
   if (a === "curve") { net.curve++; return ok({ current: null, ghost: null }); }
   if (a === "login") return ok({ token }); if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") { const t = table(); if (net.z) t.rows[2].z1d = 1.8; return ok(t); } return r.fallback(); }); };
 // DB-R2b (16 Dec 2026): the bar's words where the server answered but could not serve the screen, and the MARKETS as-of
@@ -185,6 +185,17 @@ const record = () => {
     ck("a refresh the server answers with an error of another kind (a gateway's 502 page) keeps what Markets shows, and the bar says the server answered with an error, never a slow connection", s4 === s3 && SRV_BAR.test(b4.net ?? "") && b4.cls === "db" && marked(a4, /Bad response \(502\)/), { s3, s4, b4, a4 });
     net.mode = "ok"; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(2500);
     const b5 = await bars(p); ck("and once it answers again the bar goes", b5.net === null, b5);
+    // BR-1 (20 Dec 2026): a part the server refused asks again at each of the page's refreshes, whatever its own rhythm.
+    // The yield curves (asked every thirty refreshes) are refused with a gateway's 502 page as the screen opens, the rest
+    // answered: they show their kept copies and the bar names the error. Once the server serves again, one refresh of the
+    // page asks for them and the bar goes; until then they waited for their thirtieth refresh, the bar up all along
+    { net.srvActs = ["curve"]; net.mode = "srverr"; await p.reload({ waitUntil: "load" }); await p.waitForSelector(".mp-row");
+      await p.waitForFunction(() => /server answered with an error/.test(document.querySelector("#netbar")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => null);
+      const bc = await bars(p); net.mode = "ok"; net.srvActs = ["table"]; const c0 = net.by.curve ?? 0;
+      await p.evaluate(() => window.dispatchEvent(new Event("online")));   // the page's refresh, as when the browser says it is online
+      const goneIn = await p.waitForFunction(() => !document.querySelector("#netbar"), null, { timeout: 10000, polling: 100 }).then(() => true, () => false);
+      ck(`a part the server refused (the yield curves, asked every thirty refreshes) asks again at the page's next refresh once it serves, and the bar goes (${(net.by.curve ?? 0) - c0} asked)`,
+        SRV_BAR.test(bc.net ?? "") && goneIn && (net.by.curve ?? 0) - c0 >= 2, { bc, goneIn, asked: (net.by.curve ?? 0) - c0, now: await bars(p) }); }
     // the phone's σ strip carries the screen's as-of when it shows (a row with a σ): its head greys the as-of with a rule
     // of its own, so the warning's colour is checked there too
     net.z = true; await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForSelector("#mk-sigma .aux"); await p.waitForTimeout(600);
