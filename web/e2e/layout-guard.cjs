@@ -36,6 +36,12 @@
 // XL text and the one-screen (COMPACT) layout join when increment I-9 fixes them (the designer's D-06 and D-21).
 // With GUARD_CLOCK set, the same guard runs with the local copy's clock at that moment (layout-guard-closed: a weekend,
 // when each closed market's line carries when it opens).
+// Two suites run this file, as index-room.cjs's halves do (LAYOUT_GUARD_PART, since OFF-5, 20 Dec 2026): `layout-guard`,
+// this file alone, every screen at every size, the alert list, the statements' walks and the proofs that it fails (160
+// checks); `layout-guard-2` (e2e/layout-guard-2.cjs) EQUITIES' MOVERS at IDX-2σb's eleven places and IDX-3c's ten (76).
+// In one suite it took 259 to 354 s of the runner's 360 (median 300) in the 73 part-1 jobs on GitHub from 11 to 20 Dec
+// 2026, since IDX-2σb's and IDX-3c's checks joined it, and in #116's run (20 Dec, `test`) its first try was stopped at
+// 360 s and its second took 359 s: it keeps one core busy and its time follows its runner's (README.md, "Tests").
 // Run from web/:  node e2e/run.cjs layout-guard   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
@@ -48,6 +54,9 @@ const ONLY = process.env.GUARD_SCREENS ? process.env.GUARD_SCREENS.split(",").fi
 // GUARD_EXPECT (JSON, screen → selector): a screen's measure counts only where that selector is drawn and no "No such
 // paper portfolio", "loading…", unreadable list or failed tab is on screen (layout-guard-portfolio; PC-9, 22 Nov 2026)
 const EXPECT = process.env.GUARD_EXPECT ? JSON.parse(process.env.GUARD_EXPECT) : null;
+// LAYOUT_GUARD_PART: this file run alone checks every screen at every size, the alert list, the statements' walks and the
+// proofs (the suite layout-guard); "2" (e2e/layout-guard-2.cjs) EQUITIES' MOVERS of IDX-2σb and IDX-3c (OFF-5)
+const PART = ({ 2: 2 })[process.env.LAYOUT_GUARD_PART] ?? 1;
 // (and since IDX-4b SHANGHAI COMP's EQUITIES page, a STAND-IN page: live's badge after the phone's as-of words and in
 // a computer's panel heads, and SHORT INTEREST's empty panel with its reason)
 const SCREENS = ONLY ?? ["market", "news", "research", "equities", "equities/sse", "rates", "watch", "asset/NVDA", "asset/7203.T"];
@@ -296,7 +305,7 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
 
 (async () => { const b = await chromium.launch();
   const knownSeen = new Map();
-  for (const s of SIZES) {
+  if (PART === 1) for (const s of SIZES) {
     // a size kept for some screens (D-51's windows: a stock's page) is left out of a run of other screens
     const screens = (s.screens ? SCREENS.filter((h) => s.screens.includes(h)) : SCREENS).filter((h) => !(s.skip ?? []).includes(h));
     if (!screens.length) continue;
@@ -329,8 +338,8 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
     }
     ck("no page errors", errs.length === 0, errs); await ctx.close();
   }
-  console.log("\n  known, under 44 px until the increment named (the designer's plan review, I-22):");
-  for (const [i, n] of [...knownSeen.entries()].sort((a, c) => a[0] - c[0])) console.log(`    · ${KNOWN_TAPS[i].why}: ${n} seen`);
+  if (PART === 1) { console.log("\n  known, under 44 px until the increment named (the designer's plan review, I-22):");
+    for (const [i, n] of [...knownSeen.entries()].sort((a, c) => a[0] - c[0])) console.log(`    · ${KNOWN_TAPS[i].why}: ${n} seen`); }
   if (ONLY) { await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); }
 
   // IDX-2σb (11 Dec 2026; C/idx-workorder.md §6.3, slice 9): EQUITIES' MOVERS and SCREENER take a sixth column, 1D σ,
@@ -357,8 +366,8 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
   // 1440x900 (lists of 817 CSS px, far above it; the text S place above is the tight one) and COMPACT 1920x1080 (the
   // one-screen layout of 1440x900 at zoom 4/3: the same 463-px lists, the same letters in both placements); COMPACT
   // 1280x720 (zoom 0.9, as COMPACT 1179x540, whose lists are narrower) gave its place to 2560x1080.
-  console.log("\n[IDX-2σb: EQUITIES' MOVERS with the 1D σ column only where a list has room for the widest figures, against the same page without it; live's widths where it has not]");
-  {
+  if (PART === 2) console.log("\n[IDX-2σb: EQUITIES' MOVERS with the 1D σ column only where a list has room for the widest figures, against the same page without it; live's widths where it has not]");
+  if (PART === 2) {
     const ROOM = () => {
       const z = parseFloat(getComputedStyle(document.body).zoom) || 1, R = (e) => e.getBoundingClientRect();
       const ink = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((q) => q.width > 0.5); return rs.length ? { l: Math.min(...rs.map((q) => q.left)), r: Math.max(...rs.map((q) => q.right)) } : null; };
@@ -462,8 +471,8 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
   // without 1D σ only) and 1100x800 (neither); the one-screen layout (COMPACT) at 1920x1080 text S (736.1: just above), at
   // 1700x1000 text M (narrow lists of 549.8, drawn with 1D σ), at 2560x1080 and 1440x900 at AUTO (615.3 and 463.2: drawn
   // without 1D σ only).
-  console.log("\n[IDX-3c: NASDAQ 100's MOVERS with Contrib. only where a list has room for its head and the widest figures, against the same page whose rows carry no share; the head's part on one line or not drawn]");
-  {
+  if (PART === 2) console.log("\n[IDX-3c: NASDAQ 100's MOVERS with Contrib. only where a list has room for its head and the widest figures, against the same page whose rows carry no share; the head's part on one line or not drawn]");
+  if (PART === 2) {
     const ROOM = () => {
       const z = parseFloat(getComputedStyle(document.body).zoom) || 1, R = (e) => e.getBoundingClientRect();
       const ink = (el) => { const rg = document.createRange(); rg.selectNodeContents(el); const rs = [...rg.getClientRects()].filter((q) => q.width > 0.5); return rs.length ? { l: Math.min(...rs.map((q) => q.left)), r: Math.max(...rs.map((q) => q.right)) } : null; };
@@ -548,6 +557,9 @@ const span = (s) => (s.shown.length ? `${s.shown[0]}–${s.shown[s.shown.length 
       }
     }
   }
+
+  // layout-guard-2 ends here: the statements' walks and the proofs are layout-guard's (OFF-5)
+  if (PART === 2) { await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); }
 
   console.log("\n[a stock's statements where they are wider than their box, walked: at rest, each press of ‹ earlier years, swipes of 40 px each way; no period drawn in part beside the names or at the right edge]");
   for (const s of FIN_WALKS) {
