@@ -893,7 +893,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   bar the old checks pass and the new third fails ("it went while 2 of the 7 were still held"); with `SLOW_MS` at
   1,000 the old pass and the new first fails (the level at 1,008 ms), both again after the review's fixes. Still 40 checks. With the throttle on from the
   page's first load instead (rates 3 to 6), "the page asks again at once" of the connection coming back failed in some
-  runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it.
+  runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it. That was the CDP session
+  the throttle is set through, not the slowing: with one attached, a page reloaded without a connection reads itself
+  online and gets no "online" event (the review of OFF-4, below). OFF-3's own runs attach it only at the slow
+  connection's reload, which has a connection.
   It failed its first try once, in `test-2` of #115's run 50636503707 on 20 Dec (the page had asked 8 times and the table
   was fresh; the bar still said "Slow connection." at the step's one read, 2.5 s after the connection came back), after
   142 runs of `offline` on GitHub from 1 to 20 Dec without; the job's log does not show why the bar had not gone. The
