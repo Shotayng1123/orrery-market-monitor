@@ -893,7 +893,25 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   bar the old checks pass and the new third fails ("it went while 2 of the 7 were still held"); with `SLOW_MS` at
   1,000 the old pass and the new first fails (the level at 1,008 ms), both again after the review's fixes. Still 40 checks. With the throttle on from the
   page's first load instead (rates 3 to 6), "the page asks again at once" of the connection coming back failed in some
-  runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it.
+  runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it. That was the CDP session
+  the throttle is set through, not the slowing: with one attached, a page reloaded without a connection reads itself
+  online and gets no "online" event (the review of OFF-4, below). OFF-3's own runs attach it only at the slow
+  connection's reload, which has a connection.
+  It failed its first try once, in `test-2` of #115's run 50636503707 on 20 Dec (the page had asked 8 times and the table
+  was fresh; the bar still said "Slow connection." at the step's one read, 2.5 s after the connection came back), after
+  142 runs of `offline` on GitHub from 1 to 20 Dec without; the job's log does not show why the bar had not gone. The
+  review of OFF-4 found that the step did not check what it said: the tap on Market came back at once, as the Rates
+  tab's rows are `.mp-row` too, so the Market tab was drawn, and asked for its table, notes and curves, only after the
+  connection was back, and a page with neither of App's "online" handlers passed it. Since OFF-4 the Market tab is drawn
+  first, its kept level on screen and its curves asked for and refused while there is no connection; the browser's own
+  "online" event follows `setOffline(false)`; and the checks wait for the bar to go (at most 15 s) against when the
+  connection came back and when the page asked (the route logs each request): asked within 10 s (its own rhythm is a
+  minute or more), both yield curves among the asks. On the engineer's machine the page asked 3 to 5 ms after the
+  connection came back (the account and the server's health on the event, then the alerts, both curves, the table and
+  the notes) and the bar went 105 to 107 ms after; the page without App's "online" handlers asked nothing in 15 s and
+  failed both checks, 2 runs of 2. (A first version of OFF-4 slowed the page's processor through a CDP session to
+  measure, which makes a page reloaded without a connection read itself online and get no "online" event; its account
+  of the cause was wrong and is not kept.) Still 41 checks.
   Needs Playwright's browser once: `npx playwright install chromium`.
 - **Logic checks** (`sim/logic.test.ts`): exchange sessions (the page's and the server's copies give the same
   state for every market, and when a closed market next opens: across each change of clocks, a Friday close, a

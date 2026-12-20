@@ -11,12 +11,12 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null, log: [] };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
-const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action");
+const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action"); net.log.push({ a, at: Date.now() });   // every request, when it reached this handler (OFF-4)
   if (net.mode === "down") return r.abort("internetdisconnected");
   // each answer held, with when this handler had its request and when it let the answer go (Date.now(), this machine's clock)
   if (net.mode === "slow") { const h = { a, country: new URL(r.request().url()).searchParams.get("country"), at: Date.now(), out: null }; net.held.push(h); await new Promise((res) => setTimeout(res, 4000)); h.out = Date.now(); }
@@ -110,9 +110,27 @@ const record = () => {
   ck("Rates, never opened before: its pairs and yields come from the kept market table; the policy rates, never received, say there is no connection", (await p.locator(".mp-row").count()) >= 2 && empty.some((t) => /No connection to the Monitor's server/.test(t)) && errs.length === 0, { rows: await p.locator(".mp-row").count(), empty, errs });
 
   console.log("\n[the connection comes back]");
-  await p.locator("#pnav a", { hasText: "Market" }).tap(); await p.waitForSelector(".mp-row"); net.mode = "ok"; const c0 = net.calls; await ctx.setOffline(false); await p.waitForTimeout(2500);
-  const l3 = await level(p), b3 = await bars(p); ck("the page asks again at once: fresh data, the bar goes", net.calls > c0 && l3 != null && l3 > l2 && b3.net === null, { l2, l3, b3, asked: net.calls - c0 });
-  ck("panels that refresh only every half hour (the yield curves) asked again too: nothing on screen is kept data any more", (await p.evaluate(() => document.querySelector("#netbar") === null)) && net.calls - c0 >= 4, { asked: net.calls - c0 });
+  // OFF-4 (20 Dec 2026): until then these checks read the screen once, 2.5 s after the connection came back, and the first
+  // failed its first try in test-2 of #115's run 50636503707 (the page had asked 8 times and the table was fresh; the bar
+  // still said "Slow connection."); the job's log does not show why the bar had not gone. And the asks they counted were
+  // not the page's answer to the connection: the tap on Market came back at once (the Rates tab's rows are .mp-row too),
+  // so the Market tab was drawn, and asked for its table, notes and curves, only after the connection was back, and a page
+  // that does nothing when it comes back passed (the review of OFF-4). Now the Market tab is drawn first, its curves asked
+  // for and refused, with the kept level on screen; the browser's own "online" event follows setOffline(false); and the
+  // checks wait for the bar to go (at most 15 s) against when the connection came back and when the page asked: within
+  // 10 s, where its own rhythm is a minute or more (half an hour for the yield curves), both curves among the asks
+  const tTap = Date.now(); await p.locator("#pnav a", { hasText: "Market" }).tap();
+  await p.waitForFunction((l2) => { const r = document.querySelector(".mp-row"), m = r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160).match(/57,0\d\d/) : null;
+    return location.hash.startsWith("#market") && !!document.querySelector("#mk-asof") && !!m && Number(m[0].replace(",", "")) === l2 && document.querySelectorAll(".cgrid .mtile.cp").length === 2; }, l2, { timeout: 15000, polling: 100 });
+  for (let k = 0; k < 60 && net.log.filter((x) => x.a === "curve" && x.at >= tTap).length < 2; k++) await p.waitForTimeout(100);
+  const curvesBefore = net.log.filter((x) => x.a === "curve" && x.at >= tTap).length; await p.waitForTimeout(300);
+  net.mode = "ok"; const tBack = Date.now(); await ctx.setOffline(false);
+  const back = await p.waitForFunction((l2) => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"), m = r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160).match(/57,0\d\d/) : null;
+    return !document.querySelector("#netbar") && !!m && Number(m[0].replace(",", "")) > l2; }, l2, { timeout: 15000, polling: 100 }).then(() => Date.now() - tBack, () => null);
+  const asks = net.log.filter((x) => x.at >= tBack), firstAsk = asks.length ? asks[0].at - tBack : null, curvesAsked = asks.filter((x) => x.a === "curve").length;
+  const l3 = await level(p), b3 = await bars(p);
+  ck(`the page asks again at once (${firstAsk} ms after the connection came back): fresh data, the bar goes (${back == null ? "not within 15 s" : `${back} ms`})`, curvesBefore >= 2 && firstAsk != null && firstAsk <= 10000 && back != null && l3 != null && l3 > l2 && b3.net === null, { l2, l3, b3, curvesBefore, firstAsk, back, asked: asks.map((x) => `${x.a} +${x.at - tBack}`) });
+  ck(`panels that refresh only every half hour (the yield curves) asked again too (${curvesAsked}): nothing on screen is kept data any more`, back != null && curvesAsked >= 2 && b3.net === null, { curvesAsked, asked: asks.map((x) => x.a) });
 
   console.log("\n[a slow connection]");
   // Every answer is held 4 s. The table's kept copy is drawn 1.5 s after the page asks (SLOW_MS in src/lib/useApi.ts), and
