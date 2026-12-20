@@ -754,8 +754,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   the proofs that it fails) in part 1, where it was, and `layout-guard-2` (76: EQUITIES' MOVERS at IDX-2σb's eleven
   places and IDX-3c's ten) in part 2, the lightest part, after `one-format` (in the runner's list, after
   `layout-guard`). On the engineer's machine on 20 Dec the whole took 282 to 291 s in four runs (both placements) and
-  the halves 157 to 158 s and 131 to 133 s, 0.540 to 0.562 and 0.451 to 0.470 of it; the halves' check lines are the
-  whole's, line for line. Scaled so from each job's own time on GitHub (11 to 20 Dec) and replayed through the runner's
+  the halves 157 to 158 s and 131 to 133 s, 0.540 to 0.562 and 0.451 to 0.470 of it; the halves' 160 and 76 check
+  lines, put back in the whole's order, are main's whole run's 236 line for line (the counts of texts and boxes probed
+  aside, which differ from run to run of the whole too). Scaled so from each job's own time on GitHub (11 to 20 Dec) and replayed through the runner's
   order and lanes: the halves take 142 to 194 s and 119 to 162 s (at most 202 s and 169 s on the slowest runner seen);
   `layout-guard-2` starts 108 to 174 s into part 2, after `phone-equities` (three pages at once) has ended; the parts
   take 15.0 to 19.9 min of suites (part 1; 15.9 to 21.2 before), 15.3 to 19.7 min (part 2; 14.3 to 18.3 before) and
