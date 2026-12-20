@@ -2,7 +2,7 @@
 // subscribed devices by the tick, within a minute of being written. Off until the server holds a VAPID key pair
 // (VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY; supabase/README.md).
 import { db, selectAll } from "./db.ts";
-import { DbFailure, dbRead, dbWrite } from "./paging.ts";
+import { dbRead, dbWrite } from "./paging.ts";
 import { limReoffer, notesFor, prefsFromBody, pushedLimWith, PUSH_LINES, PUSH_SCOPES, sigmaReaches, type AlertLite, type Note, type PushScope } from "./pushrules.ts";
 import { pushEndpointOk, sendPush, type KeyPair } from "./webpush.ts";
 import { LIMIT_ALERTS } from "./alertlimit.ts";
@@ -102,9 +102,9 @@ export async function pushSubscribe(userId: string, b: Body, ua: string | null):
   return { status: 200, body: { on: true, scope, ...(prefs.kinds ? { kinds: prefs.kinds } : {}), ...(prefs.sigmaLine != null ? { sigmaLine: prefs.sigmaLine } : {}) } };
 }
 export async function pushUnsubscribe(userId: string, b: Body): Promise<{ on: boolean; scope: null; kinds: null; sigmaLine: null }> {
-  // (a delete that fails throws, never "off" for a subscription still stored: DB-R1, 11 Dec 2026)
-  const { error } = await db.from("push_subs").delete().eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId);
-  if (error) throw new DbFailure(error);
+  // (a delete that fails throws, never "off" for a subscription still stored: DB-R1, 11 Dec 2026; answered with the
+  // fixed words of a write since DB-W1, 20 Dec 2026, until then those of a read)
+  await dbWrite(db.from("push_subs").delete().eq("endpoint", String(b.endpoint ?? "")).eq("user_id", userId));
   return { on: false, scope: null, kinds: null, sigmaLine: null };
 }
 /** A notification to this device only, so its owner sees that they arrive. */

@@ -14,7 +14,7 @@ export class DbFailure extends Error {
 /** What the page is told when a read of the database fails: fixed words, the same for every route. */
 export const DB_UNREAD = "the Monitor's database could not be read";
 /** And when a write to it fails (DB-W1, 20 Dec 2026: until then the database's own message, which can name a private
- *  table, a column or a constraint). */
+ *  table, a column or a constraint, or for push_unsub's delete the words of a read). */
 export const DB_UNWRITTEN = "the Monitor's database could not be written to";
 /** The two answers that mean a column the read asks for is not in the database: Postgres's own (42703, which PostgREST
  *  passes on for a select of an unknown column: sim/sql/alerts-limit.test.cjs, limit-inputs.test.cjs and member-sigma.test.cjs
@@ -31,8 +31,8 @@ export async function dbRead<R extends { error: { message?: unknown; code?: unkn
 }
 
 /** A write's answer as it is; a failed one throws a `DbFailure` marked as a write (DB-W1), so the api function answers
- *  it with `DB_UNWRITTEN`. A call that both reads and writes in one statement (an RPC) is a write here: where it fails,
- *  nothing of it was written. */
+ *  it with `DB_UNWRITTEN`. email_code_issue, the RPC that records a sign-up's code, is a write here: where it fails,
+ *  nothing of it was written (email_code_check, which reads a code and counts the try, stays a read: accounts.ts tryCode). */
 export async function dbWrite<R extends { error: { message?: unknown; code?: unknown } | null }>(q: PromiseLike<R>): Promise<R> {
   const r = await q;
   if (r.error) throw new DbFailure(r.error, true);

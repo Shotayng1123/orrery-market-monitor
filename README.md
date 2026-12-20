@@ -341,8 +341,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   own words, for six seconds, taken down when a later change of the name is saved; where the list was not read each
   star is a ? in the warning's colour, and pressing one reads the list again, the line saying if it still cannot be;
   the list belongs to the sign-in it was read for; since DB-W1, 20 Dec 2026, a write the server's database did not take
-  is said in the server's fixed words, "The Monitor's database could not be written to.", which until then were the
-  database's own message), notifications (with
+  is said in the server's fixed words, "The Monitor's database could not be written to.", where until then the line
+  said "The Monitor's server answered with an error."), notifications (with
   the kinds a device receives and its σ line), a tab that fails
   while it is drawn (it says so in its own space; the header and the other tabs stay), the welcome email as its
   reader sees it, a price feed that has stopped (the bar and the DATA chip say so) and an answer kept long after it
