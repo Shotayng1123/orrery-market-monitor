@@ -11,14 +11,15 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {} };
+const net = { mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [] };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action");
   if (net.mode === "down") return r.abort("internetdisconnected");
-  if (net.mode === "slow") await new Promise((res) => setTimeout(res, 4000));
+  // each answer held, with when this handler had its request and when it let the answer go (Date.now(), this machine's clock)
+  if (net.mode === "slow") { const h = { a, country: new URL(r.request().url()).searchParams.get("country"), at: Date.now(), out: null }; net.held.push(h); await new Promise((res) => setTimeout(res, 4000)); h.out = Date.now(); }
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
   if (r.request().method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET,POST,OPTIONS" } });
   net.by[a] = (net.by[a] ?? 0) + 1; if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));   // requests per action; an answer held back (ms)
@@ -46,6 +47,24 @@ const bars = (p) => p.evaluate(() => ({ net: document.querySelector("#netbar")?.
 // the kept copy of the market table (its key ends "|table|{}"): when it was received and its first row's level
 const keptTable = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep"); r.onerror = () => res(null); r.onsuccess = () => { try { const st = r.result.transaction("api").objectStore("api"), ks = st.getAllKeys(); ks.onsuccess = () => { const k = ks.result.map(String).find((x) => /\|table\|\{\}$/.test(x)); if (!k) return res(null); const g = st.get(k); g.onsuccess = () => res(g.result ? { at: g.result.at, last: g.result.data?.rows?.[0]?.last ?? null } : null); g.onerror = () => res(null); }; ks.onerror = () => res(null); } catch { res(null); } }; }));
 const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep"); r.onsuccess = () => { try { const q = r.result.transaction("api").objectStore("api").getAllKeys(); q.onsuccess = () => res(q.result.map(String)); q.onerror = () => res(null); } catch { res([]); } }; r.onerror = () => res(null); }));
+// The screen's own record of what it drew when (performance.now(), the page's clock, from the start of the document): the
+// first row's level and the bar, at each change, and when the page asked the server for each action. A read from the
+// test comes as late as the test is in asking; a record does not. It runs only while the tab's sessionStorage holds
+// "om-e2e-drawn" (set around the slow connection's reload), so no other step's page carries it.
+const record = () => {
+  try { if (sessionStorage.getItem("om-e2e-drawn") !== "1") return; } catch { return; }
+  const d = window.__drawn = { level: [], bar: [], asked: [] }, t = () => performance.now();
+  const f = window.fetch;
+  window.fetch = function (input, init) { const u = typeof input === "string" ? input : input instanceof URL ? input.href : input?.url ?? ""; const m = /\/fakeapi\?(.*)$/.exec(u); if (m) d.asked.push({ t: t(), a: new URLSearchParams(m[1]).get("action") }); return f.call(this, input, init); };
+  const look = () => {
+    const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"), m = r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160).match(/57,0\d\d/) : null, v = m ? Number(m[0].replace(",", "")) : null;
+    const n = document.querySelector("#netbar"), bar = n ? { text: n.textContent, cls: n.className } : null;
+    const L = d.level[d.level.length - 1], B = d.bar[d.bar.length - 1];
+    if (!L || L.v !== v) d.level.push({ t: t(), v });
+    if (!B || (B.v?.text ?? null) !== (bar?.text ?? null) || (B.v?.cls ?? null) !== (bar?.cls ?? null)) d.bar.push({ t: t(), v: bar });
+  };
+  new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+};
 (async () => { const b = await chromium.launch();
   console.log("\n[a phone: first visit with a connection]");
   const ctx = await b.newContext({ ...devices["iPhone 13"] }); const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await api(p);
@@ -80,11 +99,33 @@ const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = index
   ck("panels that refresh only every half hour (the yield curves) asked again too: nothing on screen is kept data any more", (await p.evaluate(() => document.querySelector("#netbar") === null)) && net.calls - c0 >= 4, { asked: net.calls - c0 });
 
   console.log("\n[a slow connection]");
-  net.mode = "slow"; await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar"); await p.waitForTimeout(800);
-  ck("for the first second and a half the screen waits for a fresh answer", (await level(p)) === null && (await bars(p)).net === null, { first: await first(p), bars: await bars(p) });
-  await p.waitForTimeout(1500); const l4 = await level(p), b4 = await bars(p);
-  ck("then it shows the last data and says the connection is slow", l4 === l3 && !!b4.net && /^Slow connection\. Data from /.test(b4.net) && b4.cls === "slow", { l3, l4, b4 });
-  await p.waitForTimeout(3200); const l5 = await level(p), b5 = await bars(p); ck("the fresh answer replaces it when it arrives, and the bar goes", l5 != null && l5 > l4 && b5.net === null, { l4, l5, b5 }); net.mode = "ok";
+  // Every answer is held 4 s. The table's kept copy is drawn 1.5 s after the page asks (SLOW_MS in src/lib/useApi.ts), and
+  // only then are the yield curves asked (MarketPhone draws their panel once the table has rows), so their kept copies
+  // come 1.5 s after the table's and their answers 1.5 s after its answer: the bar goes with the last of them. Until
+  // 20 Dec 2026 these checks read the screen at fixed times after #topbar (800, 2,300 and 5,500 ms), the last with no
+  // margin against the curves' answers: `offline` failed its first try in 13 of 120 runs on GitHub from 1 to 16 Dec 2026,
+  // 12 at the third check (the table fresh, the bar still up) and 1 at the first (the bar up at 800 ms, #topbar seen
+  // late). They now set the screen's own record (`record` above) against when the page asked and when each answer was
+  // let go (net.held).
+  { await p.addInitScript(record); await p.evaluate(() => sessionStorage.setItem("om-e2e-drawn", "1")); net.held = [];
+    net.mode = "slow"; await p.reload({ waitUntil: "load" }); await p.waitForSelector("#topbar");
+    // until the bar has come and gone: the last of the answers is let go about 5.5 s after the page asks
+    const went = await p.waitForFunction(() => { const d = window.__drawn; return !!d && d.bar.some((x) => x.v) && d.bar[d.bar.length - 1].v === null; }, null, { timeout: 15000, polling: 50 }).then(() => true, () => false);
+    const dr = await p.evaluate(() => ({ ...(window.__drawn ?? { level: [], bar: [], asked: [] }), origin: performance.timeOrigin }));
+    await p.evaluate(() => sessionStorage.removeItem("om-e2e-drawn"));
+    const l5 = await level(p), b5 = await bars(p); net.mode = "ok";
+    const asked = dr.asked.find((x) => x.a === "table")?.t ?? null, fromAsk = (x) => (x == null || asked == null ? null : Math.round(x.t - asked));
+    const kept = dr.level.find((x) => x.v != null) ?? null, slowBar = dr.bar.find((x) => x.v) ?? null, fresh = dr.level.find((x) => x.v != null && x.v !== l3) ?? null;
+    ck(`for the first second and a half the screen waits for a fresh answer: nothing is drawn until 1.5 s after the page asks (its level at ${fromAsk(kept)} ms, the bar at ${fromAsk(slowBar)} ms)`, asked != null && kept != null && slowBar != null && fromAsk(kept) >= 1490 && fromAsk(slowBar) >= 1490, { asked, kept, slowBar, level: dr.level.slice(0, 4), bar: dr.bar.slice(0, 4) });
+    ck("then it shows the last data and says the connection is slow", kept?.v === l3 && !!slowBar && /^Slow connection\. Data from \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT\.$/.test(slowBar.v.text) && slowBar.v.cls === "slow" && fresh != null && kept.t < fresh.t && slowBar.t < fresh.t, { l3, kept, slowBar, fresh });
+    // the screen's first answers: those asked before the table's was let go (the health answer then moves the tick, and the
+    // table and the alerts are asked again; those panels show fresh data by then, so they have no part in the bar)
+    const tableOut = net.held.find((h) => h.a === "table")?.out ?? null, round = tableOut == null ? [] : net.held.filter((h) => h.at <= tableOut);
+    const curves = round.filter((h) => h.a === "curve"), lastOut = round.length && round.every((h) => h.out != null) ? Math.max(...round.map((h) => h.out)) : null;
+    const goneAt = went ? dr.origin + dr.bar[dr.bar.length - 1].t : null, freshAt = fresh ? dr.origin + fresh.t : null, lag = goneAt != null && lastOut != null ? Math.round(goneAt - lastOut) : null;
+    ck(`the fresh answers replace the kept data as they arrive, the table's and then the yield curves' (asked once the table's rows are drawn), and the bar goes with the last of them (${lag} ms after it was let go)`,
+      went && l5 != null && l5 > l3 && b5.net === null && fresh != null && fresh.v > l3 && freshAt >= tableOut - 20 && curves.length === 2 && lag != null && lag >= -20 && lag <= 1000,
+      { went, l3, l5, b5, fresh, freshAt, tableOut, lag, round: round.map((h) => ({ a: h.a, country: h.country, at: h.at - (round[0]?.at ?? 0), out: h.out == null ? null : h.out - (round[0]?.at ?? 0) })), bar: dr.bar.map((x) => ({ t: fromAsk(x), v: x.v && x.v.cls })) }); }
 
   // DB-R1: a server whose database cannot be read answers 500 with fixed words (supabase/functions/api/index.ts), where
   // before it answered some routes with an empty list, which the page drew and kept in place of what it had
