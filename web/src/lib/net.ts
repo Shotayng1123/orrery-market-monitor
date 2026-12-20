@@ -16,6 +16,11 @@ const EVENT = "om:net";
  *  server had refused gets its answer (lib/useApi.ts): panels still showing kept data, or an error, ask again at once
  *  instead of waiting for their own turn, which for some is half an hour. */
 export const BACK_EVENT = "om:back";
+/** Fired at each of the app's refreshes (App.tsx: once a minute, OPEN_INTERVAL and CLOSED_INTERVAL): a panel
+ *  whose last refresh the server refused asks again then, whatever its own rhythm (BR-1, 20 Dec 2026: Research's lists,
+ *  asked every ten refreshes, and the yield curves, every thirty, kept the bar up that long after the server was back,
+ *  also where they were not drawn). */
+export const REFRESH_EVENT = "om:refresh";
 const emit = () => window.dispatchEvent(new Event(EVENT));
 
 // NC-1 (20 Dec 2026): when the server last answered this page, whatever it answered and for whichever screen (the paper

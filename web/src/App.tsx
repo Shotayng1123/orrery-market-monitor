@@ -7,6 +7,7 @@ import { Gate } from "./auth/Gate";
 import { takeVerifyLink } from "./lib/verify";
 import { api, apiConfigured, getToken, signOutHere, tokenId, type Me } from "./lib/api";
 import { keepClear } from "./lib/keep";
+import { REFRESH_EVENT } from "./lib/net";
 import { AccountModal, ChangePassword } from "./auth/Account";
 import { Logo } from "./components/Logo";
 import { DEV_MOCK } from "./lib/useApi";
@@ -187,11 +188,13 @@ export default function App() {
     } catch (e) { setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays(); }   // no calendar: a next open is then the scheduled one (lib/opens.ts)
     finally { refreshing.current = false; }
     setUpdatedAt(new Date()); setTick((t) => t + 1);
+    window.dispatchEvent(new Event(REFRESH_EVENT));   // a refused panel asks again at each refresh (BR-1)
     setHit(true); setTimeout(() => setHit(false), 2000);
     nextAt.current = Date.now() + (anyOpen() ? OPEN_INTERVAL : CLOSED_INTERVAL) * 1000;
   }, [signedIn]);
 
-  // The refresh loop: 60 s while any market is open, 10 min otherwise; the countdown chip shows the wait.
+  // The refresh loop: every 60 s, whether a market is open or not (OPEN_INTERVAL and CLOSED_INTERVAL above; until BR-1 this
+  // comment said 10 min with every market shut, which was no longer so); the countdown chip shows the wait.
   // The loop only looks at the clock: it changes no state until a refresh is due. Until 19 Nov 2026 it stored the
   // seconds left every second, which drew the whole Monitor again every second: every table and every chart on
   // the tab in view, on a phone's battery (and it rebuilt the stock page's chart each time, see SigmaChart).
