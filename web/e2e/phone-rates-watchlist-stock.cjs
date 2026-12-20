@@ -151,6 +151,9 @@ const measure = async (p, taps) => { await p.evaluate(() => { document.querySele
       ck("the same refusal again while the line is up: a new line with the same words, so that it is announced again", re.now && re.fresh && re.text === f2?.text, re);
       state.fail.watch_set = "raw"; await star("Toyota Motor").tap(); await p.waitForTimeout(700); const f2r = await foot();
       ck("a 500 in the database driver's own words: the line gives the page's words for a server fault, never the driver's", f2r?.text === "Not saved: Toyota Motor Corp (7203.T) is still on your watchlist. The Monitor's server answered with an error." && (await lit("Toyota Motor")), f2r);
+      // DB-W1 (20 Dec 2026): a write the server's database did not take is answered with its own fixed words, which the line keeps
+      state.fail.watch_set = "unwritten"; await star("Toyota Motor").tap(); await p.waitForTimeout(700); const f2w = await foot();
+      ck("a removal whose write the database did not take (DB-W1): the line gives the server's fixed words for it", f2w?.text === "Not saved: Toyota Motor Corp (7203.T) is still on your watchlist. The Monitor's database could not be written to." && f2w.inside && (await lit("Toyota Motor")), f2w);
       state.fail = {}; await star("Toyota Motor").tap(); await p.waitForTimeout(400); const f2s = await foot();
       ck("the same removal then saved: the line that said the name was still on the list goes at once", f2s === null && !state.syms.includes("7203.T"), { f2s, syms: state.syms });
       // a name MY NAMES shows that the stars' list does not hold: its star is unlit, and adding it is refused

@@ -3,7 +3,7 @@
 // (VITE_DEV_MOCK=1) the list is the mock's, kept in this browser (lib/mock.ts), so the star, the add box and
 // removal can be tried in the local copy.
 import { useEffect, useState } from "react";
-import { api, ApiError, DB_UNREAD, onSignInEnd } from "./api";
+import { api, ApiError, DB_UNREAD, DB_UNWRITTEN, onSignInEnd } from "./api";
 import { DEV_MOCK } from "./useApi";
 import { mockWatchSet, mockWatchSyms } from "./mock";
 
@@ -17,12 +17,13 @@ let gen = 0;
 const subs = new Set<() => void>();
 const emit = () => subs.forEach((f) => f());
 
-/** Why, in the page's words: the server's own where it explains a refusal (a 4xx: "Unknown symbol X"), fixed words
- *  for its database or another fault (a 5xx's text can be its database driver's: the review of WS-1), the
- *  connection's where there is none. */
+/** Why, in the page's words: the server's own where it explains a refusal (a 4xx: "Unknown symbol X") or names its
+ *  database (its fixed words for a read or a write that failed: DB-R1, DB-W1), fixed words for another fault (a 5xx's
+ *  text could be its database driver's on a server from before DB-W1: the review of WS-1), the connection's where
+ *  there is none. */
 function why(e: unknown): string {
   if (!(e instanceof ApiError)) return e instanceof Error ? e.message : String(e);
-  if (e.status === 0 || e.status === 401 || e.message === DB_UNREAD) return e.message;
+  if (e.status === 0 || e.status === 401 || e.message === DB_UNREAD || e.message === DB_UNWRITTEN) return e.message;
   return e.status >= 500 ? "the Monitor's server answered with an error" : e.message;
 }
 const readList = (): Promise<{ symbols: string[] }> => (DEV_MOCK ? Promise.resolve(mockWatchSyms()) : api<{ symbols: string[] }>("watch_syms"));

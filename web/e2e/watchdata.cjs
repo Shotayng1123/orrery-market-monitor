@@ -5,8 +5,8 @@ const { S } = require("./standin.cjs");
 const ALL = S.watch.rows;
 // what the server's search answers: a part of a symbol or of a name, whatever its case
 const search = (q) => { const t = String(q || "").trim().toLowerCase(); return t ? S.watch.search.filter((x) => x.symbol.toLowerCase().includes(t) || x.name.toLowerCase().includes(t)) : []; };
-// fail (WS-1): an action's answer replaced: "db" by the server's own 500 when its database could not be read, "raw" by a
-// 500 with its database driver's words, "dbAfter" (watch_set) by that 500 after the change was written (the server's read
+// fail (WS-1): an action's answer replaced: "db" by the server's own 500 when its database could not be read, "unwritten"
+// by its 500 when a write to it failed (DB-W1), "raw" by a 500 with its database driver's words, "dbAfter" (watch_set) by that 500 after the change was written (the server's read
 // of the list after writing it failed), "unauth" by a 401, "down" by no connection. An entry may be a function of the
 // request's body that gives one of these or { mode, ms } (the answer held ms first), or null for the usual answer.
 // extra: symbols MY NAMES shows that the stars' list does not hold (as when another device has just removed one)
@@ -27,6 +27,7 @@ async function watchRoutes(p, { empty = false } = {}) {
     if (ms) await new Promise((res) => setTimeout(res, ms));
     if (mode === "down") return r.abort("internetdisconnected");
     if (mode === "db") return ok({ error: "the Monitor's database could not be read" }, 500);
+    if (mode === "unwritten") return ok({ error: "the Monitor's database could not be written to" }, 500);
     if (mode === "raw") return ok({ error: "Database client error. Retrying the connection." }, 500);
     if (mode === "unauth") return ok({ error: "unauthorised" }, 401);
     if (mode === "dbAfter" && body) { state.syms = body.on ? [...new Set([...state.syms, body.symbol])] : state.syms.filter((x) => x !== body.symbol); return ok({ error: "the Monitor's database could not be read" }, 500); }

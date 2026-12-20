@@ -91,7 +91,7 @@ import { readFileSync, readdirSync, statSync as fileStat } from "node:fs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
-import { createDecipheriv, createECDH, createHash, generateKeyPairSync, hkdfSync } from "node:crypto";
+import { createDecipheriv, createECDH, createHash, generateKeyPairSync, hkdfSync, pbkdf2Sync } from "node:crypto";
 import { builtinModules, createRequire } from "node:module";
 import { dirname, join as joinPath, resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -1414,7 +1414,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       ck(`and the alerts on it over the same days, newest first (by time, then by id), at most ${FEED_ALERTS}`, has(al, "eq", "symbol", "7203.T") && has(al, "gte", "at", ago(90)) && JSON.stringify(opOf(al, "order")) === JSON.stringify([["at", { ascending: false }], ["id", { ascending: false }]]) && has(al, "limit", FEED_ALERTS), al);
       ck("the rows in the page's shape: a headline's time, publisher, title, address and category; an alert's kind, move, market and message", f.days === 90 && f.news.length === 4 && f.news[0].publishedAt === "2026-11-19T23:00:00Z" && f.news[0].source === "Nikkei Asia" && f.news[1].category === null && f.alerts[0].kind === "index" && f.alerts[0].pct === -3.2 && f.alerts[0].url === null && !("error" in f) && asked.length === 2, f);
       failAlerts = true; const g = await feedFor(stub(answer).db, "7203.T", T0); failAlerts = false;
-      ck(`a table that cannot be read says which and why, and the other's rows still come ("${g.error}")`, g.error === "alerts: permission denied (stand-in)" && g.news.length === 4 && g.alerts.length === 0, g);
+      ck(`a table that cannot be read says which, in the page's words and never the database's (DB-W1, 20 Dec 2026: until then "alerts: " and its message), and the other's rows still come ("${g.error}")`, g.error === "the alerts" && !JSON.stringify(g).includes("permission denied") && g.news.length === 4 && g.alerts.length === 0, g);
     }
     // an instrument's headlines: one pattern, or plain parts where the pattern is refused; whole words either way
     {
@@ -11034,6 +11034,8 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
   {
     // The words of the error answer (supabase/functions/_shared/paging.ts DB_UNREAD), held here as the page receives them
     const DB_UNREAD = "the Monitor's database could not be read", SENT = "ZqDBRXs";
+    // and of a write that fails (_shared/paging.ts DB_UNWRITTEN, DB-W1)
+    const DB_UNWRITTEN = "the Monitor's database could not be written to";
     // 1. The api function through its own handler, as a page asks it, signed in, in a process of its own: Node with tsx, a
     // file loaded first that stands in for Deno, the clock, Yahoo and PostgREST (no socket), as [SP] does. Each case is a
     // world of its own: the tables it names (none but the account otherwise), and the reads made to fail, by "METHOD
@@ -11400,8 +11402,41 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       { key: "table, stuck rows, the read of their earlier closes gets no answer", qs: "action=table", ...STUCK, fail: { "GET prices_daily": "throw" } },
       { key: "table, stuck rows, a newer quote's move, the read of their earlier closes fails", qs: "action=table", ...STUCK_MOVE, fail: { "GET prices_daily": "57014" } },
     ];
+    // DB-W1 (20 Dec 2026): the writes whose failure was answered with the database's own message (api/index.ts
+    // watch_set, _shared/accounts.ts, _shared/push.ts pushSubscribe), each made to fail where it is written (`at`, which
+    // the case must reach): every one answers 500 with the fixed words for a write. The password the account of
+    // change_password has is "standin-password-1", hashed as the function hashes it (PBKDF2, SHA-256, 32 bytes)
+    const PWD = { pw_salt: "00", pw_iter: 1, pw_hash: pbkdf2Sync("standin-password-1", Buffer.from("00", "hex"), 1, 32, "sha256").toString("hex") };
+    const WRITES: Array<Case & { at: string }> = [
+      { key: "watch_set: adding a name", at: "POST watchlists", qs: "action=watch_set", method: "POST", body: { symbol: "MSFT", on: true }, tables: tbl(WATCHED), fail: { "POST watchlists": "57014" } },
+      { key: "watch_set: adding a name (no answer)", at: "POST watchlists", qs: "action=watch_set", method: "POST", body: { symbol: "MSFT", on: true }, tables: tbl(WATCHED), fail: { "POST watchlists": "throw" } },
+      { key: "watch_set: removing a name", at: "DELETE watchlists", qs: "action=watch_set", method: "POST", body: { symbol: "AAPL", on: false }, tables: tbl(WATCHED), fail: { "DELETE watchlists": "57014" } },
+      { key: "push_sub: the device's row", at: "POST push_subs", qs: "action=push_sub", method: "POST", body: DEVICE, tables: tbl(), fail: { "POST push_subs": "57014" } },
+      { key: "signup_start: the code's row", at: "RPC email_code_issue", qs: "action=signup_start", method: "POST", body: { email: "{addr}" }, env: MAIL, tables: tbl(), fail: { "RPC email_code_issue": "57014" } },
+      { key: "signup_finish: the new account", at: "POST accounts", qs: "action=signup_finish", method: "POST", body: { email: "{addr}", code: "123456", password: "standin-password-1" }, tables: tbl(), rpc: { email_code_check: [{ status: "ok", tries_left: 5 }] }, fail: { "POST accounts": "57014" } },
+      { key: "signup: the account that waits for approval", at: "POST accounts", qs: "action=signup", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, tables: tbl(), fail: { "POST accounts": "57014" } },
+      { key: "login: the manager's first sign-in", at: "POST accounts", qs: "action=login", method: "POST", body: { email: "{addr}", password: "standin-password-1" }, env: { MONITOR_MANAGER_EMAIL: "{addr}", MONITOR_PASSWORD: "standin-password-1" }, tables: tbl(), fail: { "POST accounts": "57014" } },
+      { key: "change_password: the new password", at: "PATCH accounts", qs: "action=change_password", method: "POST", body: { current: "standin-password-1", next: "standin-password-2" }, tables: tbl({ accounts: [{ ...ACC(USER), ...PWD }, ACC(NEWCOMER)] }), fail: { "PATCH accounts": "57014" } },
+      { key: "admin_set: approving an account", at: "PATCH accounts", qs: "action=admin_set", method: "POST", body: { email: "{addr}", op: "approve" }, user: MGR, tables: { ...STAFF(), accounts: [...STAFF().accounts, { ...ACC("{addr}"), status: "pending" }] }, fail: { "PATCH accounts": "57014" } },
+    ];
+    // DB-W1: the reads the stock and instrument pages keep apart (a part whose read fails is left out and said, and the
+    // page answers), whose words were the database's own: NEWS names the part that was not read, an instrument's
+    // calendar has the fixed words of a read
+    const feedOf = (a: { body?: unknown }) => (a.body as { feed?: { error?: unknown } } | undefined)?.feed?.error;
+    const CAL = tbl({ instruments: [TI] });
+    const FEED_UNREAD: Array<Case & { want: (a: { status?: number; body?: unknown }) => boolean; says: string }> = [
+      { key: "stock (DB-W1): its headlines fail", says: "the headlines", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET news_items": "57014" }, want: (a) => a.status === 200 && feedOf(a) === "the headlines" },
+      { key: "stock (DB-W1): its alerts fail", says: "the alerts", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET alerts": "57014" }, want: (a) => a.status === 200 && feedOf(a) === "the alerts" },
+      { key: "stock (DB-W1): both fail", says: "the headlines and the alerts", qs: "action=stock&symbol=AAPL", tables: STOCK, fail: { "GET news_items": "57014", "GET alerts": "throw" }, want: (a) => a.status === 200 && feedOf(a) === "the headlines and the alerts" },
+      { key: "instrument (DB-W1): its headlines fail", says: "the headlines", qs: "action=stock&symbol=%5EN225", tables: CAL, fail: { "GET news_items": "57014" }, want: (a) => a.status === 200 && feedOf(a) === "the headlines" },
+      { key: "instrument (DB-W1): its calendar fails", says: DB_UNREAD, qs: "action=stock&symbol=%5EN225", tables: CAL, fail: { "GET econ_events": "57014" },
+        want: (a) => a.status === 200 && (a.body as { instrument?: { events?: { error?: unknown; rows?: unknown[] } } } | undefined)?.instrument?.events?.error === DB_UNREAD && (a.body as { instrument?: { events?: { rows?: unknown[] } } }).instrument?.events?.rows?.length === 0 },
+      { key: "instrument (DB-W1): every read answered", says: "nothing", qs: "action=stock&symbol=%5EN225", tables: CAL,
+        want: (a) => a.status === 200 && feedOf(a) === undefined && (a.body as { instrument?: { events?: { error?: unknown } } } | undefined)?.instrument?.events?.error === undefined },
+    ];
     const AGAIN: Case = { key: "the same new sign-in, its account readable again, in the same minute", qs: "action=notes", user: NEWCOMER, tables: tbl(), sameMinute: true };
-    const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c), ...STOCK_APART.map(({ want: _w, ...c }) => c), ...STOCK_UNREAD.map(({ want: _w, says: _s, ...c }) => c), ...STUCK_CASES];
+    const cases: Case[] = [...FAILS.flatMap((c) => (c.user === NEWCOMER && c.fail?.["GET accounts"] === "57014" ? [c, AGAIN] : [c])), ...EMPTY.map(({ want: _w, ...c }) => c), ...OLD_DB.map(({ want: _w, reads: _r, sets: _s, ...c }) => c), ...STOCK_APART.map(({ want: _w, ...c }) => c), ...STOCK_UNREAD.map(({ want: _w, says: _s, ...c }) => c), ...STUCK_CASES,
+      ...WRITES.map(({ at: _a, ...c }) => c), ...FEED_UNREAD.map(({ want: _w, says: _s, ...c }) => c)];
     // the tick's table (and the holiday rows it is built with): stored where it is built whole; where a read of it fails,
     // the minute fails and nothing is stored (the page keeps the last table, with its own as-of time)
     const TICKS = [
@@ -11438,6 +11473,14 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       notUnread.length === 0, notUnread.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 90)}`));
     const leaked = Object.entries(o).filter(([, a]) => JSON.stringify(a.body ?? "").includes(SENT)).map(([k]) => k);
     ck("no answer carries the database's message (or anything of the failed request): fixed words only", leaked.length === 0 && Object.keys(o).length > 0, leaked);
+    // DB-W1 (20 Dec 2026): a write that fails, where it is written, answers 500 with the fixed words for a write (until
+    // then the database's own message), and the page parts kept apart say which part was not read
+    const notWritten = WRITES.filter((c) => !(o[c.key]?.status === 500 && JSON.stringify(o[c.key]?.body) === JSON.stringify({ error: DB_UNWRITTEN }) && (o[c.key]?.asked ?? []).some((x) => x === c.at || x.startsWith(c.at + " "))));
+    ck(`DB-W1: a write that fails answers an error with fixed words: each of ${WRITES.length} writes of the routes made to fail where they write (${[...new Set(WRITES.map((c) => c.qs.replace("action=", "")))].join(", ")}) answers 500 {"error": "${DB_UNWRITTEN}"}, never the database's own message (${WRITES.length - notWritten.length} of ${WRITES.length})`,
+      notWritten.length === 0, notWritten.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 90)}; reached ${c.at}: ${(o[c.key]?.asked ?? []).some((x) => x === c.at || x.startsWith(c.at + " "))}`));
+    const feedBad = FEED_UNREAD.filter((c) => !c.want(o[c.key] ?? {}));
+    ck(`DB-W1: the stock and instrument pages answer 200 where a part of their own fails, and say which part in the page's words, never the database's (${FEED_UNREAD.length - feedBad.length} of ${FEED_UNREAD.length}: ${FEED_UNREAD.map((c) => `${c.key.replace(/ \(DB-W1\)/, "")}: "${c.says}"`).join("; ")})`,
+      feedBad.length === 0, feedBad.map((c) => `${c.key}: ${o[c.key]?.status} feed ${JSON.stringify(feedOf(o[c.key] ?? {}))} events ${JSON.stringify((o[c.key]?.body as { instrument?: { events?: { error?: unknown } } } | undefined)?.instrument?.events?.error)} ${JSON.stringify(o[c.key]?.threw ?? "")}`));
     const notEmpty = EMPTY.filter((c) => !c.want(o[c.key] ?? {}));
     ck(`a read that finds no rows still answers as before: an empty list, a null, "no tick yet", a 404 "not found" for no such report, a 401 for no such account (${EMPTY.length - notEmpty.length} of ${EMPTY.length})`,
       notEmpty.length === 0, notEmpty.map((c) => `${c.key}: ${o[c.key]?.status} ${JSON.stringify(o[c.key]?.body ?? o[c.key]?.threw).slice(0, 120)}`));
@@ -11466,6 +11509,10 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
       const web = /^export const DB_UNREAD = "([^"]+)";$/m.exec(readText(new URL("../web/src/lib/api.ts", import.meta.url), "utf8") as string)?.[1] ?? null;
       const server = /^export const DB_UNREAD = "([^"]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/paging.ts", import.meta.url), "utf8") as string)?.[1] ?? null;
       ck(`DB-R2b: the page's words for the server's answer that its database could not be read are the server's own ("${web}")`, web != null && web === server && web === DB_UNREAD, { web, server });
+      // DB-W1: and for a write that fails (the watchlist's star keeps them in its line at the foot, lib/watch.ts)
+      const webW = /^export const DB_UNWRITTEN = "([^"]+)";$/m.exec(readText(new URL("../web/src/lib/api.ts", import.meta.url), "utf8") as string)?.[1] ?? null;
+      const serverW = /^export const DB_UNWRITTEN = "([^"]+)";$/m.exec(readText(new URL("../supabase/functions/_shared/paging.ts", import.meta.url), "utf8") as string)?.[1] ?? null;
+      ck(`DB-W1: the page's words for the server's answer that its database could not be written to are the server's own ("${webW}")`, webW != null && webW === serverW && webW === DB_UNWRITTEN, { webW, serverW });
     }
     // the stuck rows (DBR1r-S1): their earlier close read, or not; the route's answer and the tick's stored table and note
     type StuckRow = { symbol: string; pct: Record<string, number | null>; chg: Record<string, number | null>; closes: Record<string, number | null>; closeDates: Record<string, string | null>; z1d: number | null; ls: { z?: number | null } | null; marketTab?: boolean; lastAt?: string | null };

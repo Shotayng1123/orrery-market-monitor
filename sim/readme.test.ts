@@ -1724,7 +1724,24 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
   ck(`each of the other ${apart.length} routes is named in its list of routes read apart, with its reason (${apart.length - noReason.length} of ${apart.length}), and it names no route that is not one of them or that answers the words`,
     apart.length > 0 && noReason.length === 0 && strayApart.length === 0 && reasons.has("PF_ACTIONS"), { noReason: noReason.map((a) => [a, ran.out[a]?.status, JSON.stringify(ran.out[a]?.body ?? ran.out[a]?.threw).slice(0, 80)]), strayApart });
   const leak = actions.filter((a) => JSON.stringify(ran.out[a]?.body ?? "").includes(SENT));
-  ck(`no route's answer carries the database's message, but the stock page's NEWS, as on main, which its reason names (${leak.join(", ") || "none"})`, leak.every((a) => a === "stock") && /the database's own words in NEWS/.test(why("stock") ?? ""), leak);
+  ck(`no route's answer carries the database's message, the stock page's NEWS included since DB-W1 (20 Dec 2026), which its reason says (${leak.join(", ") || "none"})`, leak.length === 0 && /NEWS saying which of the two was not read, since DB-W1 in the page's words and until then in the database's own/.test(why("stock") ?? ""), leak);
+  // DB-W1 (20 Dec 2026): the routes the README names as answering a failed write with the write's words are those whose
+  // writes sim/logic.test.ts [DBR] makes fail (its WRITES), the words are the server's, and the one route it says still
+  // answers the database's own message (report_put) is the only answer in these files that does
+  {
+    const w1 = /\n- Since DB-W1 \(20 Dec 2026\) [^\n]*/.exec(sup)?.[0] ?? "";
+    const wWords = /export const DB_UNWRITTEN = "([^"]+)";/.exec(paging)?.[1] ?? "";
+    const wList = /\(in the watchlist star's line at the foot, the account forms and the Notifications panel\): (.*?)\. The page's copy/.exec(w1)?.[1] ?? "";
+    const wNamed = [...new Set([...wList.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]))].sort();
+    const wBlock = /const WRITES: Array<Case & \{ at: string \}> = \[([\s\S]*?)\n    \];/.exec(logic)?.[1] ?? "";
+    const wCases = [...new Set([...wBlock.matchAll(/qs: "action=([a-z_]+)"/g)].map((m) => m[1]))].sort();
+    ck(`DB-W1: the README's routes whose failed write answers "${wWords}" are the ${wCases.length} whose writes sim/logic.test.ts [DBR] makes fail (it names ${wNamed.length}: ${wNamed.join(", ")})`,
+      !!wWords && w1.includes(`"${wWords}"`) && wCases.length >= 8 && JSON.stringify(wNamed) === JSON.stringify(wCases), { wNamed, wCases, words: wWords });
+    const raw = /\{ error: [A-Za-z]+\.message \}/g, files = ["api/index.ts", "_shared/accounts.ts", "_shared/push.ts", "_shared/pagefeed.ts", "_shared/stock.ts"];
+    const left = files.flatMap((f) => [...src(f).matchAll(raw)].map(() => f)), put = fn(api, "async function reportPut(req: Request): Promise<Response> {");
+    ck(`DB-W1: the one answer of these files still with the database's message is report_put's, which the README names (${left.join(", ")})`,
+      left.length === 1 && left[0] === "api/index.ts" && /\{ error: error\.message \}/.test(put) && w1.includes("`report_put` still answers its one caller, the research desk, behind its secret, with the database's own message"), left);
+  }
   ck(`the sign-in form shows the fixed words while the database cannot be read, not "Wrong email or password" (login answers ${ran.out.login?.status}), and the README says so`,
     unread.includes("login") && bullet.includes(`While the database cannot be read, the sign-in form shows these words, not "Wrong email or password"`), { login: ran.out.login, said: bullet.includes("the sign-in form shows these words") });
   // 3. the parts still read apart, and the market table's stuck rows
