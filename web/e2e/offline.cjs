@@ -112,21 +112,24 @@ const record = () => {
   console.log("\n[the connection comes back]");
   // OFF-4 (20 Dec 2026): until then these checks read the screen once, 2.5 s after the connection came back, and the first
   // failed its first try in test-2 of #115's run 50636503707 (the page had asked 8 times and the table was fresh; the bar
-  // still said "Slow connection."), as the step had in local runs with the page's processor slowed (rates 3 to 6) on
-  // main's code. They now wait for the bar to go (at most 15 s) and set it against when the connection came back and
-  // when the page asked: "at once" is within 10 s, where the page's own rhythm is a minute or more (half an hour for the
-  // yield curves), and both curves are among the asks
-  // Playwright's setOffline(false) sends the page no "online" event (on 20 Dec, in 7 runs of 7 with the page's processor
-  // slowed 4 times, none came and navigator.onLine read true throughout), so the page asked again only when a request
-  // made while it was off happened to come back: the browser's event is sent here, as a browser sends it (other steps of
-  // this suite, and phone-frame's, send theirs the same way). With the processor slowed 4 times from the first page, the
-  // old step failed 7 runs of 10 with nothing asked (OFF-4)
-  await p.locator("#pnav a", { hasText: "Market" }).tap(); await p.waitForSelector(".mp-row"); net.mode = "ok"; const tBack = Date.now(); await ctx.setOffline(false); await p.evaluate(() => window.dispatchEvent(new Event("online")));
+  // still said "Slow connection."); the job's log does not show why the bar had not gone. And the asks they counted were
+  // not the page's answer to the connection: the tap on Market came back at once (the Rates tab's rows are .mp-row too),
+  // so the Market tab was drawn, and asked for its table, notes and curves, only after the connection was back, and a page
+  // that does nothing when it comes back passed (the review of OFF-4). Now the Market tab is drawn first, its curves asked
+  // for and refused, with the kept level on screen; the browser's own "online" event follows setOffline(false); and the
+  // checks wait for the bar to go (at most 15 s) against when the connection came back and when the page asked: within
+  // 10 s, where its own rhythm is a minute or more (half an hour for the yield curves), both curves among the asks
+  const tTap = Date.now(); await p.locator("#pnav a", { hasText: "Market" }).tap();
+  await p.waitForFunction((l2) => { const r = document.querySelector(".mp-row"), m = r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160).match(/57,0\d\d/) : null;
+    return location.hash.startsWith("#market") && !!document.querySelector("#mk-asof") && !!m && Number(m[0].replace(",", "")) === l2 && document.querySelectorAll(".cgrid .mtile.cp").length === 2; }, l2, { timeout: 15000, polling: 100 });
+  for (let k = 0; k < 60 && net.log.filter((x) => x.a === "curve" && x.at >= tTap).length < 2; k++) await p.waitForTimeout(100);
+  const curvesBefore = net.log.filter((x) => x.a === "curve" && x.at >= tTap).length; await p.waitForTimeout(300);
+  net.mode = "ok"; const tBack = Date.now(); await ctx.setOffline(false);
   const back = await p.waitForFunction((l2) => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"), m = r ? r.textContent.replace(/\s+/g, " ").trim().slice(0, 160).match(/57,0\d\d/) : null;
     return !document.querySelector("#netbar") && !!m && Number(m[0].replace(",", "")) > l2; }, l2, { timeout: 15000, polling: 100 }).then(() => Date.now() - tBack, () => null);
   const asks = net.log.filter((x) => x.at >= tBack), firstAsk = asks.length ? asks[0].at - tBack : null, curvesAsked = asks.filter((x) => x.a === "curve").length;
   const l3 = await level(p), b3 = await bars(p);
-  ck(`the page asks again at once (${firstAsk} ms after the connection came back): fresh data, the bar goes (${back == null ? "not within 15 s" : `${back} ms`})`, firstAsk != null && firstAsk <= 10000 && back != null && l3 != null && l3 > l2 && b3.net === null, { l2, l3, b3, firstAsk, back, asked: asks.length });
+  ck(`the page asks again at once (${firstAsk} ms after the connection came back): fresh data, the bar goes (${back == null ? "not within 15 s" : `${back} ms`})`, curvesBefore >= 2 && firstAsk != null && firstAsk <= 10000 && back != null && l3 != null && l3 > l2 && b3.net === null, { l2, l3, b3, curvesBefore, firstAsk, back, asked: asks.map((x) => `${x.a} +${x.at - tBack}`) });
   ck(`panels that refresh only every half hour (the yield curves) asked again too (${curvesAsked}): nothing on screen is kept data any more`, back != null && curvesAsked >= 2 && b3.net === null, { curvesAsked, asked: asks.map((x) => x.a) });
 
   console.log("\n[a slow connection]");

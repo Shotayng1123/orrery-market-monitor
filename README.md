@@ -895,18 +895,20 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   page's first load instead (rates 3 to 6), "the page asks again at once" of the connection coming back failed in some
   runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it.
   It failed its first try once, in `test-2` of #115's run 50636503707 on 20 Dec (the page had asked 8 times and the table
-  was fresh; the bar still said "Slow connection."), after 142 runs of `offline` on GitHub from 1 to 20 Dec without. The
-  step restores the connection with Playwright's `setOffline(false)`, which sends the page no "online" event: in 7
-  instrumented runs of 7 with the page's processor slowed 4 times none came, and `navigator.onLine` read true throughout.
-  The page then asked again only when a request made without a connection happened to come back (it does unslowed; with
-  the slowing, nothing was asked until its next refresh). With the slowing from the first page, main's step failed 7
-  runs of 10 with nothing asked. Since OFF-4 the step sends the event after the connection returns, as a browser does and
-  as this suite's database step and `phone-frame` already did, and the checks wait for the bar to go (at most 15 s)
-  against when the connection came back and when the page asked (the route logs each request): asked within 10 s (its
-  own rhythm is a minute or more), both yield curves among the asks. With the slowing the new step passed 10 runs of 10
-  (asked 9 to 30 ms after, the bar gone 122 to 249 ms after) where main's failed 7 of 10, alternately. A page that does
-  not answer the event (both of App's "online" handlers taken out) fails it in 2 runs of 3 with the slowing; unslowed it
-  passes, as the request that comes back does the asking. Still 41 checks.
+  was fresh; the bar still said "Slow connection." at the step's one read, 2.5 s after the connection came back), after
+  142 runs of `offline` on GitHub from 1 to 20 Dec without; the job's log does not show why the bar had not gone. The
+  review of OFF-4 found that the step did not check what it said: the tap on Market came back at once, as the Rates
+  tab's rows are `.mp-row` too, so the Market tab was drawn, and asked for its table, notes and curves, only after the
+  connection was back, and a page with neither of App's "online" handlers passed it. Since OFF-4 the Market tab is drawn
+  first, its kept level on screen and its curves asked for and refused while there is no connection; the browser's own
+  "online" event follows `setOffline(false)`; and the checks wait for the bar to go (at most 15 s) against when the
+  connection came back and when the page asked (the route logs each request): asked within 10 s (its own rhythm is a
+  minute or more), both yield curves among the asks. On the engineer's machine the page asked 3 to 5 ms after the
+  connection came back (the account and the server's health on the event, then the alerts, both curves, the table and
+  the notes) and the bar went 105 to 107 ms after; the page without App's "online" handlers asked nothing in 15 s and
+  failed both checks, 2 runs of 2. (A first version of OFF-4 slowed the page's processor through a CDP session to
+  measure, which makes a page reloaded without a connection read itself online and get no "online" event; its account
+  of the cause was wrong and is not kept.) Still 41 checks.
   Needs Playwright's browser once: `npx playwright install chromium`.
 - **Logic checks** (`sim/logic.test.ts`): exchange sessions (the page's and the server's copies give the same
   state for every market, and when a closed market next opens: across each change of clocks, a Friday close, a
