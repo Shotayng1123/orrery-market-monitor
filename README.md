@@ -860,7 +860,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   requests' and main's, 1 to 16 Dec 2026, in `test-2` and `test-2-installed`), and passed its second each time. In 12
   the phone's slow connection (every answer held 4 s) failed "the fresh answer replaces it when it arrives, and the bar
   goes": the table's level was the fresh one and the bar still said "Slow connection."; in 1 (run 48345681979, 9 Dec)
-  the check before it found the kept level and the bar already up at its read, 800 ms after `#topbar`. The table's
+  the first check found the kept level and the bar already up at its read, 800 ms after `#topbar`. The table's
   kept copy is drawn 1.5 s after the page asks (`SLOW_MS`, `web/src/lib/useApi.ts`), and only then does the phone's
   Markets draw the yield curves' panel (once the table has rows), which asks for its two curves; their kept copies join
   the bar 1.5 s after the table's and their answers come 1.5 s after its answer, and the bar goes with the last of
@@ -870,15 +870,19 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   loops on the machine's four cores, the check failed 3 runs of 15 with the job's values, and 0 of 15 with the curves
   answered at once. The first check's failure was not seen there (0 of 173 runs: `#topbar` was seen at most 338 ms after
   the page asked, where about 700 ms would fail it). Since OFF-3 the page keeps its own record of when it asked and
-  when it drew the first row's level and the bar (`record` in the suite, added before that reload and on only while the
-  tab's sessionStorage holds its key), the route records when it had each request and let its answer go, and the three
-  checks set the one against the other: nothing drawn until 1.5 s after the page asks for the table; the kept level and
-  the slow bar before the fresh level; the fresh level after the table's answer is let go, both curves among the first
+  when it drew the first row's level and the bar (`record` in the suite: a document starts it only while the tab's
+  sessionStorage holds its key, set around that reload, and the step stops it once it has read it), the route records
+  when it had each request and let its answer go, and the three checks set the one against the other: the table's kept
+  level drawn no sooner than 1,450 ms after the page asks for the table and the bar no sooner than 1,450 ms after the
+  page's first ask (each panel arms its own 1.5 s timer just before it asks, and any panel showing a kept copy puts up
+  the bar: the alerts, in the top bar, ask a few ms before the table, and in the review of OFF-3 a 20 ms stall of the
+  page after their ask failed a correct page 3 runs of 3 while the bar was counted from the table's ask, and passed 3 of
+  3 since); the kept level and the slow bar before the fresh level; the fresh level after the table's answer is let go, both curves among the first
   answers, and the bar gone after the last of them is let go and within 1 s of it. With that load, the old checks and
   the new one after the other, the old failed 6 runs of 20 and the new none (the level drawn 1,529 to 1,604 ms after the
   page asked, the bar gone 8 to 110 ms after the last answer was let go). With the curves' kept copies kept out of the
   bar the old checks pass and the new third fails ("it went while 2 of the 7 were still held"); with `SLOW_MS` at
-  1,000 the old pass and the new first fails (the level at 1,008 ms). Still 40 checks. With the throttle on from the
+  1,000 the old pass and the new first fails (the level at 1,008 ms), both again after the review's fixes. Still 40 checks. With the throttle on from the
   page's first load instead (rates 3 to 6), "the page asks again at once" of the connection coming back failed in some
   runs on that machine (the page asked nothing within 2.5 s); GitHub's 120 runs never failed it.
   Needs Playwright's browser once: `npx playwright install chromium`.

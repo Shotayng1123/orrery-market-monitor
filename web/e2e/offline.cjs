@@ -49,8 +49,10 @@ const keptTable = (p) => p.evaluate(() => new Promise((res) => { const r = index
 const keptCount = (p) => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep"); r.onsuccess = () => { try { const q = r.result.transaction("api").objectStore("api").getAllKeys(); q.onsuccess = () => res(q.result.map(String)); q.onerror = () => res(null); } catch { res([]); } }; r.onerror = () => res(null); }));
 // The screen's own record of what it drew when (performance.now(), the page's clock, from the start of the document): the
 // first row's level and the bar, at each change, and when the page asked the server for each action. A read from the
-// test comes as late as the test is in asking; a record does not. It runs only while the tab's sessionStorage holds
-// "om-e2e-drawn" (set around the slow connection's reload), so no other step's page carries it.
+// test comes as late as the test is in asking; a record does not. A document starts it only while the tab's
+// sessionStorage holds "om-e2e-drawn" (set around the slow connection's reload), and the step stops it once it has read
+// the record (window.__drawnStop: the page's own fetch back, the observer off), so no other step's page carries it
+// (the review of OFF-3: the document of that reload carried it into the next step's first check).
 const record = () => {
   try { if (sessionStorage.getItem("om-e2e-drawn") !== "1") return; } catch { return; }
   const d = window.__drawn = { level: [], bar: [], asked: [] }, t = () => performance.now();
@@ -63,7 +65,8 @@ const record = () => {
     if (!L || L.v !== v) d.level.push({ t: t(), v });
     if (!B || (B.v?.text ?? null) !== (bar?.text ?? null) || (B.v?.cls ?? null) !== (bar?.cls ?? null)) d.bar.push({ t: t(), v: bar });
   };
-  new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  const o = new MutationObserver(look); o.observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+  window.__drawnStop = () => { o.disconnect(); window.fetch = f; delete window.__drawnStop; };
 };
 (async () => { const b = await chromium.launch();
   console.log("\n[a phone: first visit with a connection]");
@@ -112,11 +115,17 @@ const record = () => {
     // until the bar has come and gone: the last of the answers is let go about 5.5 s after the page asks
     const went = await p.waitForFunction(() => { const d = window.__drawn; return !!d && d.bar.some((x) => x.v) && d.bar[d.bar.length - 1].v === null; }, null, { timeout: 15000, polling: 50 }).then(() => true, () => false);
     const dr = await p.evaluate(() => ({ ...(window.__drawn ?? { level: [], bar: [], asked: [] }), origin: performance.timeOrigin }));
-    await p.evaluate(() => sessionStorage.removeItem("om-e2e-drawn"));
+    const stopped = await p.evaluate(() => { const on = typeof window.__drawnStop === "function"; window.__drawnStop?.(); sessionStorage.removeItem("om-e2e-drawn"); return on && window.__drawnStop === undefined && !/d\.asked\.push/.test(String(window.fetch)); });
     const l5 = await level(p), b5 = await bars(p); net.mode = "ok";
+    // Each panel arms its own 1.5 s timer just before it asks, and any panel showing a kept copy puts up the bar: the
+    // alerts (in the top bar, asked a few ms before the table) can be first. So the table's level is counted from the
+    // table's ask and the bar from the page's first ask (the review of OFF-3: counted from the table's, a 20 ms stall of
+    // the page after the alerts' ask failed a correct page, the bar at 1,485 ms), each at least 1,450 ms: 50 ms for a stall
+    // between a timer armed and its ask.
     const asked = dr.asked.find((x) => x.a === "table")?.t ?? null, fromAsk = (x) => (x == null || asked == null ? null : Math.round(x.t - asked));
+    const firstAsk = dr.asked.length ? dr.asked.reduce((x, y) => (y.t < x.t ? y : x)) : null, fromFirst = (x) => (x == null || firstAsk == null ? null : Math.round(x.t - firstAsk.t));
     const kept = dr.level.find((x) => x.v != null) ?? null, slowBar = dr.bar.find((x) => x.v) ?? null, fresh = dr.level.find((x) => x.v != null && x.v !== l3) ?? null;
-    ck(`for the first second and a half the screen waits for a fresh answer: nothing is drawn until 1.5 s after the page asks (its level at ${fromAsk(kept)} ms, the bar at ${fromAsk(slowBar)} ms)`, asked != null && kept != null && slowBar != null && fromAsk(kept) >= 1490 && fromAsk(slowBar) >= 1490, { asked, kept, slowBar, level: dr.level.slice(0, 4), bar: dr.bar.slice(0, 4) });
+    ck(`for the first second and a half the screen waits for a fresh answer: nothing is drawn until 1.5 s after the page asks (the table's level ${fromAsk(kept)} ms after the page asks for the table, the bar ${fromFirst(slowBar)} ms after its first ask, for ${firstAsk?.a ?? "nothing"})`, asked != null && kept != null && slowBar != null && fromAsk(kept) >= 1450 && fromFirst(slowBar) >= 1450, { asked, firstAsk, kept, slowBar, level: dr.level.slice(0, 4), bar: dr.bar.slice(0, 4) });
     ck("then it shows the last data and says the connection is slow", kept?.v === l3 && !!slowBar && /^Slow connection\. Data from \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT\.$/.test(slowBar.v.text) && slowBar.v.cls === "slow" && fresh != null && kept.t < fresh.t && slowBar.t < fresh.t, { l3, kept, slowBar, fresh });
     // the screen's first answers: those asked before the table's was let go (the health answer then moves the tick, and the
     // table and the alerts are asked again; those panels show fresh data by then, so they have no part in the bar)
@@ -124,8 +133,8 @@ const record = () => {
     const curves = round.filter((h) => h.a === "curve"), lastOut = round.length && round.every((h) => h.out != null) ? Math.max(...round.map((h) => h.out)) : null;
     const goneAt = went ? dr.origin + dr.bar[dr.bar.length - 1].t : null, freshAt = fresh ? dr.origin + fresh.t : null, lag = goneAt != null && lastOut != null ? Math.round(goneAt - lastOut) : null;
     ck(`the fresh answers replace the kept data as they arrive, the table's and then the yield curves' (asked once the table's rows are drawn), and the bar goes with the last of them (${lag != null ? `${lag} ms after it was let go` : !went ? "it did not go in 15 s" : `it went while ${round.filter((h) => h.out == null).length} of the ${round.length} were still held`})`,
-      went && l5 != null && l5 > l3 && b5.net === null && fresh != null && fresh.v > l3 && freshAt >= tableOut - 20 && curves.length === 2 && lag != null && lag >= -20 && lag <= 1000,
-      { went, l3, l5, b5, fresh, freshAt, tableOut, lag, round: round.map((h) => ({ a: h.a, country: h.country, at: h.at - (round[0]?.at ?? 0), out: h.out == null ? null : h.out - (round[0]?.at ?? 0) })), bar: dr.bar.map((x) => ({ t: fromAsk(x), v: x.v && x.v.cls })) }); }
+      went && stopped && l5 != null && l5 > l3 && b5.net === null && fresh != null && fresh.v > l3 && freshAt >= tableOut - 20 && curves.length === 2 && lag != null && lag >= -20 && lag <= 1000,
+      { went, stopped, l3, l5, b5, fresh, freshAt, tableOut, lag, round: round.map((h) => ({ a: h.a, country: h.country, at: h.at - (round[0]?.at ?? 0), out: h.out == null ? null : h.out - (round[0]?.at ?? 0) })), bar: dr.bar.map((x) => ({ t: fromAsk(x), v: x.v && x.v.cls })) }); }
 
   // DB-R1: a server whose database cannot be read answers 500 with fixed words (supabase/functions/api/index.ts), where
   // before it answered some routes with an empty list, which the page drew and kept in place of what it had
