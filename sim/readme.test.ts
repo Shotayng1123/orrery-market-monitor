@@ -1731,7 +1731,7 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
   {
     const w1 = /\n- Since DB-W1 \(20 Dec 2026\) [^\n]*/.exec(sup)?.[0] ?? "";
     const wWords = /export const DB_UNWRITTEN = "([^"]+)";/.exec(paging)?.[1] ?? "";
-    const wList = /, never with the database's own message: (.*?)\. Until then each but `push_unsub`/.exec(w1)?.[1] ?? "";
+    const wList = /, never with the database's own message: (.*?)\. Their other writes stay best effort, as before/.exec(w1)?.[1] ?? "";
     const wNamed = [...new Set([...wList.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]))].sort();
     const wBlock = /const WRITES: Array<Case & \{ at: string \}> = \[([\s\S]*?)\n    \];/.exec(logic)?.[1] ?? "";
     const wCases = [...new Set([...wBlock.matchAll(/qs: "action=([a-z_]+)"/g)].map((m) => m[1]))].sort();
