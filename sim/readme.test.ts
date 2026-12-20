@@ -1495,6 +1495,19 @@ console.log("\n[ST] ST-1 (8 Dec 2026): what README.md says of TOPIX's and TWSE's
     && run.includes('{ name: "index-room-2", needs: ["mock"] }') && JSON.parse(PART_ONE).includes("index-room-2") && !JSON.parse(PART_ONE).includes("index-room");
   ck(`OFF-1: index-room's 41 checks are two suites, index-room-2 run in part 1 and index-room in part 3 (${wired}); the file's layouts split ${halves.join(" and ")}, ${halves.reduce((a, b) => a + b, 0)} in all, as the README gives them`,
     wired && halves.length === 2 && halves[0] + halves[1] === 41 && flat.includes(`\`index-room\` (${halves[0]}) and \`index-room-2\` (${halves[1]})`), { wired, halves });
+  // OFF-5 (20 Dec 2026): layout-guard took 259 to 354 s of a suite's 360 on GitHub from 11 to 20 Dec, and in #116's run its
+  // first try was stopped at 360 s; its checks are two suites since, as index-room's are: layout-guard, the file alone
+  // (every screen at every size, the alert list, the statements' walks, the proofs), and layout-guard-2 in part 2
+  // (EQUITIES' MOVERS of IDX-2σb and IDX-3c). Held here: the file's parts wired as the README says, each MOVERS block and
+  // the part-2 exit behind its gate, and the README's counts of the halves (the browser runs print them)
+  const lg = src("layout-guard.cjs"), lg2 = src("layout-guard-2.cjs");
+  const partsOf = (n: string): string[] => { try { return JSON.parse(new RegExp(`^const ${n} = (\\[[^\\]]*\\]);$`, "m").exec(run)?.[1] ?? "[]"); } catch { return []; } };
+  const p1 = partsOf("PART_ONE"), p2 = partsOf("PART_TWO");
+  const wired5 = lg.includes("const PART = ({ 2: 2 })[process.env.LAYOUT_GUARD_PART] ?? 1;") && /^process\.env\.LAYOUT_GUARD_PART = "2";\nrequire\("\.\/layout-guard\.cjs"\);$/m.test(lg2)
+    && run.includes('{ name: "layout-guard-2", needs: ["mock"] }') && p1.includes("layout-guard") && !p1.includes("layout-guard-2") && p2.includes("layout-guard-2");
+  const gated = ['  if (PART === 1) for (const s of SIZES) {', `  if (PART === 2) console.log("\\n[IDX-2σb: EQUITIES' MOVERS`, `  if (PART === 2) console.log("\\n[IDX-3c: NASDAQ 100's MOVERS`, "  if (PART === 2) { await b.close();"].map((x) => lg.includes(x));
+  ck(`OFF-5: layout-guard's checks are two suites, layout-guard in part 1 and layout-guard-2 in part 2 (${wired5}); the sizes, each MOVERS block and the part-2 exit behind their gates (${gated.join(", ")}); the README gives the halves as 160 and 76`,
+    wired5 && gated.every(Boolean) && flat.includes("`layout-guard` (160) and `layout-guard-2` (76)"), { wired5, gated, p1: p1.length, p2: p2.length });
 }
 
 console.log("\n[MS] IDX-2σa (10 Dec 2026): what supabase/README.md and README.md say of each index member's σ, held to the migration, sigma.ts, the statistics job, EQUITIES' route and sim/sql/member-sigma.test.cjs");

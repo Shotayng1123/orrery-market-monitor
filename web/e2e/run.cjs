@@ -70,6 +70,7 @@ const SUITES = [
   { name: "units-labels", needs: ["mock", "standin"] },
   { name: "one-format", needs: ["mock", "standin"] },
   { name: "layout-guard", needs: ["mock"] },
+  { name: "layout-guard-2", needs: ["mock"] },
   { name: "layout-guard-instruments", needs: ["mock"] },
   { name: "instrument-pages", needs: ["mock", "standin"] },
   { name: "nothing-cut", needs: ["mock", "standin"] },
@@ -155,8 +156,19 @@ const SUITES = [
 // (README.md, "Tests"): the halves take at most 138 s and 149 s; index-room-2 starts 680 to 735 s after standin-words
 // ends (407 to 437 s when standin-words takes both its tries) and standin-words-2 791 to 806 s after index-room (507 to
 // 518 s); the parts take 20.4 to 20.8 min of suites (part 1) and 20.3 to 20.4 min (part 3).
+// layout-guard, which keeps one core busy, took 259 to 354 s of its 360 (median 300) in the 73 part-1 jobs of 11 to 20
+// Dec 2026, since IDX-2σb's 30 checks and IDX-3c's 46 joined it on 11 Dec (130 to 180 s before), and in #116's run
+// (20 Dec, test) its first try was stopped at 360 s and its second took 359 s; its time follows its runner's (0.153 to
+// 0.171 of the rest of its job's suites, r 0.988). Since OFF-5 its checks are two suites, with no check added or left
+// out: layout-guard (160) in part 1, where it was, and layout-guard-2 (76: EQUITIES' MOVERS of IDX-2σb and IDX-3c) in
+// part 2, the lightest part, after one-format (in SUITES, after layout-guard). Estimated from each job's own times on
+// GitHub, 11 to 20 Dec, and the halves' shares of the whole on the engineer's machine (0.549 and 0.458), replayed
+// through this runner's order and lanes (README.md, "Tests"): the halves take 142 to 194 s and 119 to 162 s (at most
+// 202 s and 169 s on the slowest runner seen); layout-guard-2 starts 108 to 174 s into part 2, after phone-equities
+// has ended; the parts take 15.0 to 19.9 min of suites (part 1; 15.9 to 21.2 before), 15.3 to 19.7 min (part 2; 14.3 to
+// 18.3 before) and 15.6 to 21.8 min (part 3, unchanged), at most 22.8 min with a half taking both its tries.
 const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
-const PART_TWO = ["header", "instrument-pages", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
+const PART_TWO = ["header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {
   1: (n) => PART_ONE.includes(n),
