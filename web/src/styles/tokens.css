@@ -967,6 +967,7 @@ body.pv2 .tourhead .chip-sm,body.pv2 .tourplay{font-size:13px;padding:10px 13px;
 .star{cursor:pointer;color:var(--mut);font-size:12px;line-height:1;user-select:none}
 .star:hover{color:var(--amber)}
 .star.on{color:#f2c94c}
+.star.unk,.star.unk:hover{color:var(--warn)}
 .nwtk{flex:none;display:inline-flex;gap:4px;max-width:46%;overflow:hidden}
 .nwtk .tk{border:1px solid #17635c;color:var(--cyan);border-radius:3px;padding:0 5px;font-size:9.5px;line-height:1.55;cursor:pointer;white-space:nowrap}
 .nwtk .tk:hover{background:rgba(31,209,193,.14)}
@@ -1603,6 +1604,8 @@ body.pv2 .modal.acct h3 .x{display:inline-flex;align-items:center;justify-conten
 #feedbar b{color:#fff;font-weight:700}
 #netbar i{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 #netbar.slow i{background:var(--mut)}
+#watchbar{gap:9px;padding:9px 14px;border:1px solid var(--warn)}
+#watchbar i{flex:0 0 auto;width:8px;height:8px;border-radius:50%;background:var(--warn)}
 body.pv2 #footbars{bottom:calc(70px + env(safe-area-inset-bottom,0px))}
 body.pv2 #footbars>div{font-size:14px}
 body.pv2 #updbar{padding:6px 6px 6px 14px}
