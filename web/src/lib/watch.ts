@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, DB_UNREAD, DB_UNWRITTEN, onSignInEnd } from "./api";
 import { DEV_MOCK } from "./useApi";
+import { BACK_EVENT, backsSoFar, REFRESH_EVENT } from "./net";
 import { mockWatchSet, mockWatchSyms } from "./mock";
 
 let symbols: Set<string> | null = null;
@@ -12,6 +13,12 @@ let symbols: Set<string> | null = null;
 // as an empty one, and every star said its name was not on it)
 let readErr: string | null = null;
 let loading: Promise<void> | null = null;
+// WS-2 (21 Dec 2026): the last read got no answer (no connection, or its answer cut off), not a refusal
+let readNone = false;
+// how many times a change of a name (setWatched) has put the server's own list in place: a read begun before that ends
+// with an older list, or a refusal, and is not used (the review of WS-2: a read on its way while a name was added put
+// every star back to "?", or the name's star unlit for the visit)
+let written = 0;
 // the sign-in the list was read for: an answer that comes after that sign-in has ended is not used
 let gen = 0;
 const subs = new Set<() => void>();
@@ -28,11 +35,47 @@ function why(e: unknown): string {
 }
 const readList = (): Promise<{ symbols: string[] }> => (DEV_MOCK ? Promise.resolve(mockWatchSyms()) : api<{ symbols: string[] }>("watch_syms"));
 
-function load(): Promise<void> {
-  const g = gen;
-  loading ??= readList().then((r) => { if (g !== gen) return; symbols = new Set(r.symbols); readErr = null; emit(); })
-    .catch((e: unknown) => { if (g !== gen) return; symbols = new Set(); readErr = why(e); loading = null; emit(); });
+// `retry`: this read is the ask again below (WS-2), which does not ask again in its turn
+function load(retry = false): Promise<void> {
+  const g = gen, backs = backsSoFar(), w = written;
+  // the list read: the line at the foot that said it could not be (rereadWatch) goes with it, a name's line stays (the
+  // re-check of WS-2: it said "Its stars show no state" for up to six seconds above lit stars)
+  loading ??= readList().then((r) => { if (g !== gen) return; if (w !== written) { loading = null; return; } symbols = new Set(r.symbols); readErr = null; readNone = false; emit(); clearNotice(null); })
+    .catch((e: unknown) => {
+      if (g !== gen) return; loading = null;
+      if (w !== written) return;
+      const none = !(e instanceof ApiError) || e.status === 0;
+      // WS-2: no answer, and the connection came back while the read was on its way: that return found it on its way
+      // and asked nothing, so it asks again now, once (as lib/useApi.ts, NET-2); what was on screen stays meanwhile
+      if (none && !retry && backsSoFar() !== backs) return load(true);
+      // a failure that changes nothing (the list still unread, for the same reason) tells no one: each telling moves
+      // useWatch's version, and WATCHLIST's list and feed, asked by it, would ask again, and their answers, each a
+      // return of the connection, would read this again (the WS-2 check: a loop of a few milliseconds while it got no
+      // answer)
+      const err = why(e), same = readErr === err && symbols != null && symbols.size === 0;
+      if (!same) symbols = new Set();
+      readErr = err; readNone = none; if (!same) emit();
+    });
   return loading;
+}
+
+// WS-2 (21 Dec 2026): a list that could not be read is asked for again as a panel is (lib/useApi.ts), not only when a
+// star is pressed (WS-1) or a name is changed (setWatched below: its answer is the whole list): where it got no answer,
+// when the connection comes back (BACK_EVENT whose count moved, or an "online"); where the server refused it, where a
+// panel it had refused is answered (refusalOver's BACK_EVENT, the count unmoved), not at the connection's return
+// (NET-2b: asked again there, a refusal and a request that gets no answer set each other asking); and either way at
+// each of the page's refreshes (REFRESH_EVENT, as BR-1, once a minute). Until
+// then every star stayed a "?" and a headline named none of the list's names until a star was pressed or a name added.
+// Listened for once, from the first page that draws a star or the list
+let listening = false;
+function listen(): void {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  let seen = backsSoFar();
+  const again = () => { if (readErr != null && !loading) void load(); };
+  window.addEventListener(BACK_EVENT, () => { const conn = backsSoFar() !== seen; seen = backsSoFar(); if (conn === readNone) again(); });
+  window.addEventListener(REFRESH_EVENT, again);
+  window.addEventListener("online", () => { if (readNone) again(); });
 }
 
 // The list is the sign-in's: when it ends, what was read is dropped and the next sign-in reads its own (the review of
@@ -41,11 +84,13 @@ function load(): Promise<void> {
 onSignInEnd(() => { gen++; symbols = null; readErr = null; loading = null; clearNotice(); emit(); });
 
 /** Asks for the list again where it could not be read (a star pressed while it says so); if it still cannot be read,
- *  the line at the foot says so, as the star's own words show only where a pointer can rest on it. */
+ *  the line at the foot says so, as the star's own words show only where a pointer can rest on it. A read already on
+ *  its way (one of WS-2's, at a refresh or the connection's return) is the press's read: the line follows its end (the
+ *  review of WS-2: until then the press asked nothing and nothing was said). */
 export function rereadWatch(): void {
-  if (readErr == null || loading) return;
+  if (readErr == null) return;
   const g = gen;
-  void load().then(() => { if (g === gen && readErr != null) say(`Your watchlist could not be read. ${sentence(readErr)} Its stars show no state until it is.`, null); });
+  void (loading ?? load()).then(() => { if (g === gen && readErr != null) say(`Your watchlist could not be read. ${sentence(readErr)} Its stars show no state until it is.`, null); });
 }
 /** Whether the list could not be read (the add box then does not say "Added" for a name that may have been on it). */
 export const watchUnread = (): boolean => readErr != null;
@@ -60,16 +105,18 @@ export async function setWatched(symbol: string, on: boolean, name?: string): Pr
   try {
     const r = DEV_MOCK ? mockWatchSet(symbol, on, name) : await api<{ symbols: string[] }>("watch_set", undefined, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ symbol, on, name }) });
     if (g !== gen) return null;
-    symbols = new Set(r.symbols); readErr = null; emit(); clearNotice(symbol);
+    written++; symbols = new Set(r.symbols); readErr = null; emit(); clearNotice(symbol); clearNotice(null);
     return null;
   } catch (e) {
     if (g !== gen) return null;
     const err = why(e);
     try {
-      const r = await readList();
+      // as a read of the list (load above): not used where another change put the server's list in place meanwhile (the
+      // re-check of WS-2: a refused change's read, answered after a later change's, put the older list back)
+      const w0 = written, r = await readList();
       if (g !== gen) return null;
-      symbols = new Set(r.symbols); readErr = null; emit();
-      if (symbols.has(symbol) === on) { clearNotice(symbol); return null; }   // it was written after all
+      if (w0 === written) { written++; symbols = new Set(r.symbols); readErr = null; emit(); clearNotice(null); }
+      if (symbols?.has(symbol) === on) { clearNotice(symbol); return null; }   // it was written after all
     } catch {
       if (g === gen) put(!on);
     }
@@ -92,8 +139,9 @@ function say(text: string, symbol: string | null): void {
   noticeTimer = setTimeout(() => { notice = null; noticeEmit(); }, NOT_SAVED_MS);
 }
 /** Takes the line down: all of it, or only where it speaks of this symbol (a later change of it was saved, and the line
- *  would say the opposite of the star: the review of WS-1). */
-function clearNotice(symbol?: string): void {
+ *  would say the opposite of the star: the review of WS-1), or (null) only where it says the list could not be read
+ *  (the list has been read since: the re-check of WS-2). */
+function clearNotice(symbol?: string | null): void {
   if (!notice || (symbol !== undefined && notice.symbol !== symbol)) return;
   clearTimeout(noticeTimer); notice = null; noticeEmit();
 }
@@ -114,7 +162,7 @@ export function useWatch(): { has: (s: string) => boolean; list: string[]; ready
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const f = () => setVersion((v) => v + 1);
-    subs.add(f);
+    subs.add(f); listen();
     if (!symbols) void load();
     return () => { subs.delete(f); };
   }, []);
