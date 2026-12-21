@@ -120,7 +120,7 @@ async function movesFor(symbol: string, q: { name: string | null; exchange: stri
   });
   if (queue.length) {
     const { error: e } = await db.from("move_causes").upsert(queue, { onConflict: "symbol,kind,d", ignoreDuplicates: true });
-    if (e) console.log("stock: queueing moves:", e.message); else await db.rpc("move_causes_kick");
+    if (e) console.log("stock: queueing moves:", noAddress(e.message)); else await db.rpc("move_causes_kick");
   }
   return { eligible: true, rule, ...(rule === "swings" ? { sizes: { day: SWING_D1, large: SWING_PCT, small: SWING_PCT_2 } } : {}), rows };
 }

@@ -26,10 +26,19 @@ export const sourceFailed = (what: string) => (e: unknown): never => { console.l
  *  api's own file writes no log line for that reason, RT-10). Until ERR-1 its message was the answer, and nothing logged
  *  it; ERR-1 as first written left no trace of it anywhere (its review, SRV-2). */
 export function faultLogged(action: string, e: unknown): void {
-  let at = "";
-  if (e instanceof Error) for (const l of (e.stack ?? "").split("\n").slice(1)) {   // (the first line is the message)
-    const m = /^\s*at (?:([\w$.<>\[\] ]+?) )?\(?(?:[^()\s]*\/)?([^/()\s]+\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l);
-    if (m) { at = ` at ${m[1] ? m[1] + " " : ""}${m[2]}:${m[3]}`; break; }
-  }
-  console.log(`api: ${/^[a-z_]{1,40}$/.test(action) ? action : "(no action)"}: ${e instanceof Error ? e.name : `a thrown ${typeof e}`}${at}`);
+  const route = /^[a-z_]{1,40}$/.test(action) ? action : "(no action)";
+  try {
+    const name = e instanceof Error && typeof e.name === "string" && /^[A-Za-z]{1,40}$/.test(e.name) ? e.name : e instanceof Error ? "an error" : `a thrown ${typeof e}`;
+    let at = "";
+    if (e instanceof Error && typeof e.stack === "string" && typeof e.message === "string") {
+      // the frames start after the head, "<name>: <message>", which can run over several lines: a line of the message is
+      // never read as a frame (the re-check of ERR-1's review, SRV-R3); a frame's file is a file's name, nothing else
+      for (const l of e.stack.split("\n").slice(e.message.split("\n").length)) {
+        const m = /^\s*at (?:([\w$.<>\[\]]+(?: [\w$.<>\[\]]+)?) )?\(?(?:[^()\s]*\/)?([\w.-]+\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l);
+        if (m) { at = ` at ${m[1] ? m[1] + " " : ""}${m[2]}:${m[3]}`; break; }
+      }
+    }
+    console.log(`api: ${route}: ${name}${at}`);
+  } catch { console.log(`api: ${route}: a fault`); }   // (an error whose stack or name cannot be read: SRV-R2)
 }
+

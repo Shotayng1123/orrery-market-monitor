@@ -51,7 +51,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
           <button type="button" className="mp-back" onClick={back}>&#8249; All titles</button>
           {(r || n) && <button type="button" className="mp-act" title="Print this piece or save it as a PDF" onClick={() => window.print()}>PDF</button>}
         </header>
-        <article className="mp-doc">
+        <article className="mp-doc" data-piece={sel.key}>
           <div className="meta"><span className={`kchip k-${sel.kind.toLowerCase()}`}>{sel.kind}</span><span>{pieceDate(sel.d)}</span>{r?.meta?.author && <span>{r.meta.author}</span>}{n && <span>written {fmtStampSafe(n.generatedAt)}</span>}</div>
           <h1>{sel.title}</h1>
           {r ? (

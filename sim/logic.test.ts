@@ -71,6 +71,7 @@ import * as pfPresets from "../supabase/functions/_shared/pf/presets.ts";
 import * as pfView from "../supabase/functions/_shared/pf/view.ts";
 import * as pfWords from "../supabase/functions/_shared/pf/words.ts";
 import { failedTitle } from "../web/src/lib/failed.ts";
+import { faultLogged } from "../supabase/functions/_shared/fault.ts";
 import * as pfMoney from "../supabase/functions/_shared/pf/money.ts";
 import { parseAmount as pfAmount, fmtFull as pfFull, fmtShort as pfShort } from "../supabase/functions/_shared/pf/money.ts";
 import { LIMIT_WAIT_MS, PF_ACTIONS, pfRoute, type PfDeps } from "../supabase/functions/_shared/pf/route.ts";
@@ -11912,6 +11913,24 @@ globalThis.fetch = async (input, init = {}) => {
       const faultLine = ownLines.filter((l) => l.startsWith("api: ")), said = er.log.split("\n").filter((l) => l.includes("Invalid time value"));
       ck(`ERR-1: a fault of the server's own logs its route, its kind and where in the code it arose, not its message (${JSON.stringify(faultLine)}; the message in ${said.length} lines)`,
         faultLine.length === 1 && /^api: stock: RangeError at \S(.*\S)? \S+\.ts:\d+$/.test(faultLine[0]) && said.length === 0, { faultLine, said: said.slice(0, 3) });
+      // the line itself (_shared/fault.ts faultLogged), for errors no route throws today: never a word of the message, a
+      // line of it that looks like a frame included, and never a throw of its own, whatever the error (the re-check of
+      // ERR-1's review, SRV-R2 and SRV-R3: a stack that is not a string, or whose reading throws, made it throw, and the
+      // request then got no answer)
+      {
+        const got: string[] = [], keep = console.log;
+        const odd = new Error("not shown"); Object.defineProperty(odd, "stack", { get() { throw new Error("no stack"); } });
+        const cases: Array<[string, () => void]> = [["a RangeError", () => faultLogged("stock", new RangeError("Invalid time value"))], ["a stack that is not a string", () => faultLogged("stock", Object.assign(new Error("not shown"), { stack: 123 }))],
+          ["a message whose second line looks like a frame", () => faultLogged("stock", new Error("bad\n    at x (alice@example.com.ts:1:1)\n    at y (/srv/crumb=SECRET.ts:2:2)"))], ["a thrown string", () => faultLogged("stock", "the words of a string")],
+          ["a route of no such name", () => faultLogged("Stock<script>", new TypeError("not shown"))], ["a stack whose reading throws", () => faultLogged("stock", odd)]];
+        const threw: string[] = [];
+        console.log = (...a: unknown[]) => { got.push(a.map(String).join(" ")); };
+        try { for (const [w, f] of cases) { try { f(); } catch { threw.push(w); } } } finally { console.log = keep; }
+        const want = [/^api: stock: RangeError at \S+ logic\.test\.ts:\d+$|^api: stock: RangeError at logic\.test\.ts:\d+$/, /^api: stock: Error$/, /^api: stock: Error at \S+ logic\.test\.ts:\d+$|^api: stock: Error at logic\.test\.ts:\d+$/, /^api: stock: a thrown string$/, /^api: \(no action\): TypeError at /, /^api: stock: a fault$/];
+        const said = got.filter((l) => /Invalid time value|not shown|alice|example|crumb|SECRET|the words of|script/.test(l));
+        ck(`ERR-1: a fault's log line holds its route, its kind and its place only, and never throws (${got.length} lines: ${JSON.stringify(got)})`,
+          threw.length === 0 && got.length === want.length && want.every((re, i) => re.test(got[i] ?? "")) && said.length === 0, { threw, got, said });
+      }
       // the page's title for a failure (web/src/lib/failed.ts): "Not found" only where the server says there is no such
       // thing (a 404; a server from before ERR-1 answered an unknown symbol 500 with the words the server still sends)
       const titles: Array<[{ error: string | null; missing?: boolean }, string]> = [[{ error: "no quote for ZZZZQ", missing: true }, "Not found"], [{ error: "not found", missing: true }, "Not found"], [{ error: "no quote for ZZZZQ" }, "Not found"],

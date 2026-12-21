@@ -17,10 +17,11 @@ const box = (p, sel) => p.evaluate((sel) => { const all = [...document.querySele
 // a failed read is asked again at the page's other answers (NET-2), so the box is read until it says what is wanted
 // (or 8 s pass), and once more a second later: it must still say it
 const settle = async (p, sel, want) => { let v; for (const t0 = Date.now(); Date.now() - t0 < 8000; await p.waitForTimeout(150)) { v = await box(p, sel); if (v.title === want) break; } await p.waitForTimeout(1000); const again = await box(p, sel); return { ...again, steady: again.title === v.title && again.line === v.line }; };
-// every frame drawn: what is on screen (`sel`: RESEARCH's selected row, else the stock panel's title, else the address)
-// and the box's title and line
+// every frame drawn: what is on screen (`sel`: on a computer RESEARCH's selected row or the stock panel's title; on a
+// phone the piece or symbol its screen is drawn for, never the address, which changes a task before the screen does) and
+// the box's title and line
 const record = (p, boxSel) => p.evaluate((boxSel) => { window.__frames = []; const tick = () => { const e = document.querySelector(boxSel), t = e?.querySelector("b")?.textContent ?? null;
-  window.__frames.push({ sel: (document.querySelector("table.repT tr.sel")?.textContent ?? document.querySelector(".panel .phead .t")?.textContent ?? location.hash).replace(/\s+/g, " ").trim(), title: t, line: e ? e.textContent.slice((t ?? "").length).replace(/\s+/g, " ").trim() : null });
+  window.__frames.push({ sel: (document.querySelector("table.repT tr.sel")?.textContent ?? document.querySelector(".panel .phead .t")?.textContent ?? document.querySelector("[data-piece]")?.getAttribute("data-piece") ?? document.querySelector(".mp[data-symbol]")?.getAttribute("data-symbol") ?? "").replace(/\s+/g, " ").trim(), title: t, line: e ? e.textContent.slice((t ?? "").length).replace(/\s+/g, " ").trim() : null });
   if (window.__frames.length < 600) requestAnimationFrame(tick); }; requestAnimationFrame(tick); }, boxSel);
 const FAILED = new Set(["Not read", "Not found"]);
 const fresh = async (b, opts) => {

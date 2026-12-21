@@ -47,9 +47,12 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // listen (a return before then is not the panel's: it asks for itself just after)
   const failed = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(0);
   // `of`: the request the state is of (action and params), set as it is asked. In the drawing just after the screen asks
-  // for another piece or symbol, before that ask is made, the state is still the earlier one's, its error included: that
-  // drawing reads "loading", not the earlier one's failure under the new one's name (ERR-1's review: one frame of RESEARCH
-  // titled the newly opened piece "Not found" over the last one's words, and the stock page a new symbol so)
+  // for another piece or symbol, before that ask is made, the state is still the earlier one's: that drawing reads
+  // "loading", as the next does, so that a screen that shows a failure only when nothing is loading does not show the
+  // earlier one's under the new one's name (ERR-1's review: one frame of RESEARCH titled the newly opened piece "Not found"
+  // over the last one's words, and the stock page a new symbol so). Its error is left as it is, as the next drawing has it
+  // (its re-check: a panel that shows its error whatever is loading flickered, and the stock page's test of a server from
+  // before it, "unknown action", lost its page for a drawing)
   const of = useRef<string | null>(null);
   // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
   // dropped it, and each refused panel answered set the others asking again).
@@ -125,5 +128,5 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // (the review of DB-R2b: the bar stayed until the tab was left)
   const at = !action ? null : keptAt ?? (refused && state.data != null ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
   useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
-  return action && of.current !== `${action}|${key}` ? { ...state, error: null, loading: true, missing: false } : state;
+  return action && of.current !== `${action}|${key}` && !state.loading ? { ...state, loading: true } : state;
 }
