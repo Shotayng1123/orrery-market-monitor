@@ -244,6 +244,13 @@ const record = () => {
     const re = net.log.filter((x) => x.at >= t1), m = (a) => re.filter((x) => x.a === a).length;
     ck(`where the first refresh's health gets no answer, the count moves as before: the table and the alerts ask again at once (${JSON.stringify({ table: m("table"), alerts: m("alerts"), health: m("health") })})`,
       m("table") === 2 && m("alerts") === 2 && m("health") === 1, re.map((x) => `${x.a}+${x.at - t1}`));
+    // the re-check of OPEN-1: health answered with an error (its database could not be read) is an answer: the panels' asks
+    // reached the server too, so the count stays and each is asked once (a refused one asks again at each refresh, BR-1)
+    await q.waitForTimeout(1500); const t2 = Date.now(); net.dbActs = ["health"]; net.mode = "dberr";
+    await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); net.mode = "ok"; net.dbActs = ["table"];
+    const rf = net.log.filter((x) => x.at >= t2), k = (a) => rf.filter((x) => x.a === a).length;
+    ck(`where the first refresh's health is answered with an error, the server did answer: the count stays, and the table and the alerts are asked once each (${JSON.stringify({ table: k("table"), alerts: k("alerts"), health: k("health") })})`,
+      k("table") === 1 && k("alerts") === 1 && k("health") === 1, rf.map((x) => `${x.a}+${x.at - t2}`));
     // DB-R2b (16 Dec 2026): the laptop's table and its yield curves while the database cannot be read, and after
     console.log("\n[a laptop: the server answers that its database could not be read]");
     await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500);
