@@ -8,13 +8,14 @@ import { useWatchNotice } from "../lib/watch";
  *  that the server's database could not be read, or that the server answered with an error, where until then it called
  *  every one of these a slow connection (the stall of 11 Dec 2026). */
 export const NOT_FRESH_WORDS: Record<NotFresh, string> = { db: "The Monitor's database could not be read.", server: "The Monitor's server answered with an error.", slow: "Slow connection." };
-/** The connection bar's sentence when the server cannot be reached (Help's "The connection bar" quotes these words). */
+/** The connection bar's sentence when this device is offline or the page's last request got no answer: the server cannot
+ *  be reached, or a part of it did not answer (Help's "The connection bar" quotes these words). */
 export const NO_CONNECTION_WORDS = "No connection.";
 
 /** The bars at the foot of every screen, sign-in included (above the tab bar on a phone):
- *  - the connection: shown when the server cannot be reached, when a panel is showing what it last received instead
- *    of a fresh answer (lib/useApi.ts, lib/keep.ts), or when the server refused a panel's refresh with an error and
- *    the panel keeps what it had (DB-R2b), with the time of that data;
+ *  - the connection: shown when this device is offline or the page's last request got no answer, when a panel is
+ *    showing what it last received instead of a fresh answer (lib/useApi.ts, lib/keep.ts), or when the server refused
+ *    a panel's refresh with an error and the panel keeps what it had (DB-R2b), with the time of that data;
  *  - the price feed: shown when no price has arrived for the markets that are open (lib/feed.ts), with the time
  *    of the last one, so that nobody reads an old screen as a live one;
  *  - "Not saved: …" for six seconds when the server did not save a watchlist star's change, with why, or "Your

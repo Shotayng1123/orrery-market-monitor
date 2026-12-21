@@ -9,17 +9,32 @@
 // where some of the page's requests got no answer and others were refused, the two set each other asking for as long as
 // their answers took turns, at each refresh, and since NET-2 (a panel's failure counted the moment it fails) also as the
 // page opened. Checked so it fails on the page of NET-2 and on the page before it.
+// NET-3: the rest of the page follows the connection's return too, each checked so it fails on the page before NET-3:
+// (1) health that gets no answer while the rest of the page is answered (no "online" comes): the DATA chip's ✕ stood until
+// the next minute; (2) the sign-in's own read (`me`), asked again only on an "online": the account chip signed out at once
+// and an account in the paper book's preview list had six tabs for the whole visit; (3) the paper portfolio's reads
+// (lib/pf.ts useRead), which had no path from BACK_EVENT: what the device last read, and the bar, until their own turn five
+// refreshes on; (4) an answer cut off while it is read (lib/api.ts: r.text() threw before the opening's hold and before
+// netFail), drawn under the opening, and with no BACK_EVENT to follow it, until the panel's own turn.
 // Run from web/:  node e2e/run.cjs back-online   (the runner starts the built site this needs; see e2e/run.cjs)
-const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
+const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs"); const http = require("http");
 const PREVIEW = "http://localhost:5187/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // the stand-in server: every request logged when it reaches the handler (`log`) and when its answer goes (`out`).
 // downActs: these get no answer; failOnce: the next N of an action get none (an exact count, not a flag cleared by
 // polling); park: the next N of an action wait until the check lets them go (`go`), answered or with no answer; hold: ms;
+// cut: the next N of an action are cut off while they are read (`cutSrv` below); me: what `me` adds to its answer (the
+// paper book's preview: paperPreview); books: the paper portfolio's list (pf_list);
 // dbActs: these are refused with the database's words (500, as the server answers when its database cannot be read)
-const net = { mode: "ok", downActs: [], failOnce: {}, hold: {}, park: {}, parked: {}, dbActs: [], log: [], out: [], table: 0 };
-const reset = () => { net.mode = "ok"; net.downActs = []; net.failOnce = {}; net.hold = {}; net.park = {}; for (const k in net.parked) for (const g of net.parked[k]) g("abort"); net.parked = {}; net.dbActs = []; };
+const net = { mode: "ok", downActs: [], failOnce: {}, hold: {}, park: {}, parked: {}, cut: {}, me: {}, books: [], dbActs: [], log: [], out: [], table: 0 };
+const reset = () => { net.mode = "ok"; net.downActs = []; net.failOnce = {}; net.hold = {}; net.park = {}; for (const k in net.parked) for (const g of net.parked[k]) g("abort"); net.parked = {}; net.cut = {}; net.me = {}; net.books = []; net.dbActs = []; };
+// an answer cut off while it is read (NET-3): its head and the start of its body, then the connection closed (the page's
+// fetch resolves, and r.text() rejects with a TypeError). A server of its own, on a port the system gives, to which the
+// stand-in hands the request on (route.continue with its address: the page sees its own address)
+const cutSrv = http.createServer((rq, rs) => { rs.writeHead(200, { "content-type": "application/json", "content-length": "5000" }); rs.write('{"rows":[{"a":1'); setTimeout(() => rs.socket.destroy(), 60); });
+// a paper book, as the list (pf_list) gives it (lib/pf/types.ts BookRow)
+const BOOK = { id: "b1", name: "Test book", kind: "AR", start: "ar-ls-jp", base: "JPY", startingNav: 100000000, fx: null, targetX: 1, targetVol: 10, reference: "", blend: null, ladderBase: "guarded", ladder: { cut1: 5, cap1: 50, cut2: 10, cap2: 25, out: 15, cooling: 20, deadline: 60 }, houseMultiple: 1, valuation: "close", status: "open", createdAt: new Date(Date.now() - 86400e3).toISOString(), startedOn: new Date(Date.now() - 86400e3).toISOString().slice(0, 10) };
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 // a market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
@@ -29,11 +44,14 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if ((net.failOnce[a] ?? 0) > 0) { net.failOnce[a]--; return r.abort("internetdisconnected"); }
   if ((net.park[a] ?? 0) > 0) { net.park[a]--; const how = await new Promise((res) => { (net.parked[a] ??= []).push(res); }); if (how === "abort") return r.abort("internetdisconnected"); }
   if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));
+  if ((net.cut[a] ?? 0) > 0) { net.cut[a]--; net.out.push({ a, at: Date.now(), cut: true }); return r.continue({ url: `http://127.0.0.1:${cutSrv.address().port}/?action=${a}` }); }
   net.out.push({ a, at: Date.now() });
   if (net.dbActs.includes(a)) return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "the Monitor's database could not be read" }) });
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(x) });
   if (a === "curve") return ok({ current: null, ghost: null });
-  if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") return ok(table()); return r.fallback(); }); };
+  if (a === "pf_list") return ok({ rows: net.books, cap: 5, open: net.books.length });
+  if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false, ...net.me }); if (a === "table") return ok(table()); return r.fallback(); }); };
+const cutAt = (t, a) => net.out.filter((x) => x.at >= t && x.cut && (!a || x.a === a)).length;
 const go = (a, how) => { const g = net.parked[a] ?? []; net.parked[a] = []; for (const f of g) f(how); return g.length; };
 const level = (p) => p.evaluate(() => { const r = document.querySelector(".mp-row, table.mkt tbody tr:not(.cls)"); const m = r ? r.textContent.replace(/\s+/g, " ").match(/57,0\d\d/) : null; return m ? Number(m[0].replace(",", "")) : null; });
 const bars = (p) => p.evaluate(() => ({ net: document.querySelector("#netbar")?.textContent ?? null, cls: document.querySelector("#netbar")?.className ?? null }));
@@ -58,16 +76,23 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   await p.goto(PREVIEW, { waitUntil: "domcontentloaded" }); const played = await p.waitForSelector("#opening canvas", { timeout: 8000 }).then(() => true, () => false); await p.touchscreen.tap(195, 400); await gone(p, 3000);
   await p.waitForSelector(".mp-row"); await p.waitForTimeout(2500); return { ctx, p, errs, played }; };
 
-(async () => { const b = await chromium.launch();
+(async () => { await new Promise((r) => cutSrv.listen(0, "127.0.0.1", r)); const b = await chromium.launch();
   console.log("\n[(i) a laptop: the connection comes back while a refresh's health is on its way]");
   { const { c, q, errs } = await laptop(b);
     await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(1500);
-    // the refresh-now chip's refresh, its health held until the check lets it go: with no answer, answered, or (the
-    // control) with no answer and the "online" after the refresh has ended
-    for (const kind of ["fail", "answered", "control"]) {
+    // the refresh-now chip's refresh, its health held until the check lets it go: with no answer, with no answer and a new
+    // sign-in token of the same account meanwhile (a password change, lib/api.ts: the re-check of NET-3 found its "online"
+    // dropped where the refresh compared the token itself), answered, or (the control) with no answer and the "online"
+    // after the refresh has ended
+    const token2 = token.replace(/\.sig$/, ".sig2");
+    for (const kind of ["fail", "password", "answered", "control"]) {
       const h0 = await hlth(q);
       net.park.health = 1; await q.locator("#nxt").click(); const parked = await until(() => (net.parked.health ?? []).length > 0, 5000);
       if (kind !== "control") await q.evaluate(() => window.dispatchEvent(new Event("online")));
+      if (kind === "password") await q.evaluate((t) => localStorage.setItem("om_token", t), token2);
+      // (NET-3: in the control the table's and the alerts' asks get no answer too, so that no answer comes before the
+      // "online" (BACK_EVENT would ask health itself) and the "online" alone asks it)
+      if (kind === "control") net.failOnce = { table: 1, alerts: 1 };
       await q.waitForTimeout(300); const tRel = Date.now(); go("health", kind === "answered" ? "answer" : "abort");
       if (kind === "control") { await q.waitForTimeout(300); await q.evaluate(() => window.dispatchEvent(new Event("online"))); }
       // the chip is read once health's next answer has gone (the review of NET-2: read at once, its first poll saw the chip
@@ -79,8 +104,9 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
         ck(`health gets no answer after the connection came back while it was on its way: it is asked again at once and, with its answer, the DATA chip is ok, not a ✕ until the next minute (${JSON.stringify(n)})`, parked && !!h0?.cls.includes("hl-ok") && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h0, h1, trail: trail(tRel), errs });
         ck(`  and that ask is health's alone: the tick moved once (the table and the alerts asked once each), health asked once more (${JSON.stringify(n)})`, n.table === 1 && n.alerts === 1 && n.health === 1, { n, trail: trail(tRel) });
       }
+      if (kind === "password") ck(`  and where a password change gave this browser a new token of the same account while health was on its way: health is still asked again and the DATA chip is ok (${JSON.stringify(n)})`, parked && !!h0?.cls.includes("hl-ok") && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h0, h1, trail: trail(tRel), errs });
       if (kind === "answered") ck(`health answered after the connection came back while it was on its way: nothing more is asked (health none after it, the table and the alerts once each) (${JSON.stringify(n)})`, parked && ok && n.health === 0 && n.table === 1 && n.alerts === 1, { n, trail: trail(tRel) });
-      if (kind === "control") ck(`the "online" after the refresh has ended: health is asked at once and, with its answer, the DATA chip is ok, as before (${JSON.stringify(n)})`, parked && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h1, trail: trail(tRel) });
+      if (kind === "control") ck(`the "online" after the refresh has ended: health is asked at once and, with its answer, the DATA chip is ok, as before (${JSON.stringify(n)})`, parked && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1 && n.health === 1, { n, h1, trail: trail(tRel) });
       await q.waitForTimeout(1500);
     }
     // health and the ask after it both get no answer: still one tick move, so the panels' answers are not dropped
@@ -176,5 +202,153 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     const back = await until(async () => (await bars(q)).net === null && outN(tL, "curve") >= 1 && outN(tL, "series") >= 1, 8000, 100);
     ck(`  once the server serves again, a refresh brings every panel back and the bar goes within 8 s (answers since: curves ${outN(tL, "curve")}, charts ${outN(tL, "series")}, table ${outN(tL, "table")}, alerts ${outN(tL, "alerts")})`, back, { bar: await bars(q), trail: trail(tB) });
     ck("no page errors", errs.length === 0, errs); reset(); await q.waitForTimeout(300); await c.close(); }
+
+  console.log("\n[NET-3 (1) a laptop: health gets no answer while the rest of the refresh is answered, and no \"online\" comes]");
+  { const { c, q, errs } = await laptop(b);
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(1500);
+    // the refresh-now chip's refresh: health's ask gets no answer (BACK_EVENT is armed), the table's and the alerts' asks
+    // after it are answered (BACK_EVENT fires); the chip is read once health's next answer has gone
+    const h0 = await hlth(q); net.failOnce = { health: 1 }; const t0 = Date.now(); await q.locator("#nxt").click();
+    const after = await until(() => asked(t0, "health") >= 1 && outN(t0, "table") >= 1, 5000);
+    const next = await until(() => outN(t0, "health") >= 1, 8000), ok = next && (await dataOk(q, 8000)); await q.waitForTimeout(2000);
+    const n = { health: asked(t0, "health"), healthOut: outN(t0, "health"), table: asked(t0, "table"), alerts: asked(t0, "alerts") }, h1 = await hlth(q);
+    ck(`health gets no answer at a refresh whose other asks are answered (no "online"): it is asked again once the next answer comes and, with its answer, the DATA chip is ok within 8 s, not a ✕ until the next minute (${JSON.stringify(n)})`, after && !!h0?.cls.includes("hl-ok") && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h0, h1, trail: trail(t0), errs });
+    ck(`  once: health asked twice at most (the refresh's and one more), the table and the alerts once each (${JSON.stringify(n)})`, n.health <= 2 && n.table === 1 && n.alerts === 1, { n, trail: trail(t0) });
+    // a health route that keeps failing: one more ask for the refresh, not one at each later answer (the alerts' answer is
+    // held, so it comes after the second ask has failed)
+    await q.waitForTimeout(1500); net.downActs = ["health"]; net.hold = { alerts: 600 }; const t1 = Date.now(); await q.locator("#nxt").click(); await q.waitForTimeout(4000); net.downActs = []; net.hold = {};
+    const k = { health: asked(t1, "health"), table: asked(t1, "table"), alerts: asked(t1, "alerts") }, h2 = await hlth(q);
+    ck(`  where health keeps getting no answer it is asked twice at most for the refresh, the table and the alerts once each, and the DATA chip says ✕ (${JSON.stringify(k)})`, k.health <= 2 && k.table === 1 && k.alerts === 1 && !!h2?.cls.includes("hl-bad"), { k, h2, trail: trail(t1) });
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-3 (1) the Home Screen app's opening on a flaky link: health gets no answer, the rest is answered]");
+  { const { ctx, p, errs } = await homeApp(b);
+    net.failOnce = { health: 1 }; const tR = Date.now();
+    await p.reload({ waitUntil: "domcontentloaded" }); const pl = await p.waitForSelector("#opening canvas", { timeout: 8000 }).then(() => true, () => false);
+    const before = await until(() => asked(tR, "health") >= 1 && outN(tR, "table") >= 1, 5000); await at(p, 2.0);
+    const tTap = Date.now(); await p.touchscreen.tap(195, 400);
+    const next = await until(() => outN(tTap, "health") >= 1, 8000), ok = next && (await dataOk(p, 8000)); await p.waitForTimeout(1500);
+    const n = { health: asked(tTap, "health"), table: asked(tTap, "table") };
+    ck(`the opening played; before its end health got no answer and the table was answered; health is asked again at its end and the DATA chip is ok within 8 s (${JSON.stringify(n)})`, pl && before && ok, { n, h: await hlth(p), trail: trail(tR) });
+    ck(`  the table asked once after the opening's end (one tick move), health once at most (${JSON.stringify(n)})`, n.table === 1 && n.health <= 1, { n, trail: trail(tTap) });
+    ck("no page errors", errs.length === 0, errs); reset(); await ctx.close(); }
+
+  console.log("\n[NET-3 (2) a laptop: the sign-in's own read (me) gets no answer as the page opens, the rest answered, no \"online\"]");
+  { const { c, q, errs } = await laptop(b);
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(1500);
+    // health's and the table's answers held, so they come after me's failure (BACK_EVENT)
+    const tabs = () => q.evaluate(() => [...document.querySelectorAll("#nav a")].map((a) => a.textContent));
+    for (const preview of [false, true]) {
+      net.me = preview ? { paperPreview: true } : {}; net.failOnce = { me: 1 }; net.hold = { health: 400, table: 400 }; const tR = Date.now();
+      await q.reload({ waitUntil: "load" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)");
+      const again = await until(() => outN(tR, "me") >= 1, 8000); net.hold = {}; await q.waitForTimeout(1500);
+      const nMe = asked(tR, "me"), t = await tabs();
+      if (preview) {
+        ck(`an account in the paper book's preview list: me is asked again once the next answer comes, and its seventh tab is drawn within 8 s, not six tabs for the whole visit (${nMe} asks; ${t.join(" · ")})`, again && t.length === 7 && t.includes("PORTFOLIO"), { nMe, t, trail: trail(tR) });
+      } else {
+        await q.locator("#userchip").click(); await q.waitForTimeout(800);
+        const box = await q.evaluate(() => ({ account: !!document.querySelector(".modal.acct"), signIn: !!document.querySelector(".gatewrap"), token: localStorage.getItem("om_token") != null }));
+        ck(`me is asked again once the next answer comes (${nMe} asks), and the account chip then opens the account box, not a sign-out at the first click`, again && box.account && !box.signIn && box.token, { nMe, box, trail: trail(tR) });
+        if (box.account) { await q.keyboard.press("Escape"); await q.locator(".modal.acct .x").click().catch(() => undefined); }
+        if (!box.token) await q.evaluate((t) => localStorage.setItem("om_token", t), token);
+      }
+      ck(`  me asked twice at most (${nMe})`, nMe <= 2, { trail: trail(tR) });
+    }
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-3 (3) the paper portfolio, an account in its preview list: the list's read gets no answer, then the connection's return]");
+  { const { c, q, errs } = await laptop(b); net.me = { paperPreview: true }; net.books = [BOOK];
+    await q.goto(PREVIEW + "#portfolio", { waitUntil: "networkidle" }); await q.waitForSelector("#pf-list tbody tr", { timeout: 8000 }); await q.waitForTimeout(1000);
+    // the list's ask gets no answer as the page opens: what this device last read stands, and the bar; health's answer,
+    // held until then, comes after it (the connection is back: BACK_EVENT)
+    net.downActs = ["pf_list"]; net.park = { health: 1 }; const tR = Date.now(); await q.reload({ waitUntil: "load" });
+    const failed = await until(async () => asked(tR, "pf_list") >= 1 && (net.parked.health ?? []).length >= 1 && !!(await q.$("#pf-kept")), 8000); net.downActs = [];
+    await q.waitForTimeout(500); const k0 = await q.evaluate(() => document.querySelector("#pf-kept")?.textContent ?? null), b0 = await bars(q);
+    const tRel = Date.now(); go("health", "answer");
+    const ok = await until(async () => asked(tRel, "pf_list") >= 1 && !(await q.$("#pf-kept")) && (await bars(q)).net === null, 8000, 100); await q.waitForTimeout(1000);
+    ck(`the list's read got no answer and shows what this device last read ("${k0}"; "${b0.net}"); once health is answered the list is asked again, and the kept line and the bar go within 8 s, not at the list's own turn five refreshes on`, failed && ok, { k: await q.evaluate(() => document.querySelector("#pf-kept")?.textContent ?? null), bar: await bars(q), trail: trail(tR), errs });
+    ck(`  once: the list asked once after health's answer (${asked(tRel, "pf_list")})`, asked(tRel, "pf_list") <= 1, { trail: trail(tRel) });
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-3 (2) the Home Screen app: the sign-in's own read (me) gets no answer as the opening plays, the rest answered]");
+  { const { ctx, p, errs } = await homeApp(b);
+    // me's failure is let go first when the opening ends (lib/hold.ts) and the next answer, the connection's return
+    // (BACK_EVENT), comes before me has its failure in hand: me asks again at once because the connection's count moved
+    // while it was on its way (App.tsx), not at a later return, which may not come (the review of NET-3)
+    await p.waitForTimeout(1000); net.failOnce = { me: 1 }; const tR = Date.now();
+    await p.reload({ waitUntil: "domcontentloaded" }); const pl = await p.waitForSelector("#opening canvas", { timeout: 8000 }).then(() => true, () => false);
+    const failed = await until(() => asked(tR, "me") >= 1 && (net.failOnce.me ?? 0) === 0 && outN(tR, "table") >= 1, 5000); await at(p, 2.0);
+    const tTap = Date.now(); await p.touchscreen.tap(195, 400);
+    const again = await until(() => outN(tTap, "me") >= 1, 8000); await p.waitForTimeout(1000);
+    ck(`the opening played, me got no answer under it and the table was answered; at its end me is asked again and answered within 8 s, not left unanswered for the visit (${asked(tTap, "me")} asks after the tap)`, pl && failed && again, { trail: trail(tR) });
+    ck(`  once: me asked once after the opening's end (${asked(tTap, "me")})`, asked(tTap, "me") <= 1, { trail: trail(tTap) });
+    ck("no page errors", errs.length === 0, errs); reset(); await ctx.close(); }
+
+  console.log("\n[NET-3 (3) the paper portfolio: the connection comes back while the list's read is on its way, and it then gets no answer]");
+  { const { c, q, errs } = await laptop(b); net.me = { paperPreview: true }; net.books = [BOOK];
+    await q.goto(PREVIEW + "#portfolio", { waitUntil: "networkidle" }); await q.waitForSelector("#pf-list tbody tr", { timeout: 8000 }); await q.waitForTimeout(1000);
+    // the list's read waits as the page opens (nothing of it on screen yet); then a refresh whose health gets no answer and
+    // whose alerts are answered: the connection comes back (BACK_EVENT) while the list's read is on its way, so that return
+    // asks nothing of it; the read then gets no answer, and asks again at once (lib/pf.ts), the next ask waiting in turn
+    net.park = { pf_list: 1 }; const tR = Date.now(); await q.reload({ waitUntil: "load" });
+    const parked = await until(() => (net.parked.pf_list ?? []).length >= 1, 8000); await q.waitForTimeout(1500);
+    net.failOnce = { health: 1 }; const tF = Date.now(); await q.locator("#nxt").click();
+    const back = await until(() => asked(tF, "health") >= 1 && (net.failOnce.health ?? 0) === 0 && outN(tF, "alerts") >= 1, 8000); await q.waitForTimeout(500);
+    net.park = { pf_list: 1 }; const tA = Date.now(); go("pf_list", "abort");
+    // meanwhile what this device last read is on screen, as it was before NET-3 (the review of NET-3: "loading…" until then)
+    const meanwhile = await until(async () => asked(tA, "pf_list") >= 1 && !!(await q.$("#pf-kept")), 8000, 100);
+    const k1 = await q.evaluate(() => document.querySelector("#pf-kept")?.textContent ?? null);
+    ck(`the list's read got no answer after the connection came back while it was on its way: it is asked again at once, and meanwhile what this device last read is on screen, not "loading…" (${asked(tA, "pf_list")} asks; "${k1}")`, parked && back && meanwhile, { parked, back, trail: trail(tR) });
+    const tB = Date.now(); go("pf_list");
+    const fresh = await until(async () => !(await q.$("#pf-kept")) && (await bars(q)).net === null && !!(await q.$("#pf-list tbody tr")), 8000, 100); await q.waitForTimeout(500);
+    ck(`  with its answer the kept line and the bar go within 8 s, the list asked once (${asked(tA, "pf_list")})`, fresh && asked(tA, "pf_list") <= 1, { bar: await bars(q), trail: trail(tB) });
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-3 (4) a laptop: a yield curve's answer is cut off while it is read as the page opens, the next answers after it]");
+  { const { c, q, errs } = await laptop(b);
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2000);
+    net.cut = { curve: 1 }; net.hold = { health: 600, table: 600 }; const tR = Date.now(); await q.reload({ waitUntil: "load" });
+    const cut = await until(() => cutAt(tR, "curve") === 1, 5000);
+    const ok = await until(async () => asked(tR, "curve") >= 3 && (await bars(q)).net === null, 8000, 100); net.hold = {}; await q.waitForTimeout(800);
+    ck(`one curve's answer is cut off while it is read and the table and health are answered after it: that curve is asked again and the bar goes within 8 s, not at the curves' own turn half an hour on (${asked(tR, "curve")} asks; "${(await bars(q)).net}")`, cut && ok, { trail: trail(tR), errs });
+    ck(`  once: the curves asked three times in all (${asked(tR, "curve")})`, asked(tR, "curve") <= 3, { trail: trail(tR) });
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-3 (4) the Home Screen app: the table's answer is cut off while it is read, as the opening plays]");
+  { const { ctx, p, errs } = await homeApp(b);
+    await p.waitForTimeout(1500); const l0 = await level(p);
+    // the alerts' answer held 400 ms, so it is let go after the cut table's failure when the opening ends (lib/hold.ts) and
+    // is the connection's return that asks the table again (the review of NET-3: without it, the return came from the
+    // yield curves, which a phone asks only once the kept rows are drawn)
+    net.cut = { table: 1 }; net.hold = { alerts: 400 }; const tR = Date.now();
+    await p.reload({ waitUntil: "domcontentloaded" }); const pl = await p.waitForSelector("#opening canvas", { timeout: 8000 }).then(() => true, () => false);
+    const cut = await until(() => cutAt(tR, "table") === 1, 5000); await at(p, 2.0);
+    const under = await p.evaluate(() => document.querySelectorAll(".mp-row").length);
+    const tTap = Date.now(); await p.touchscreen.tap(195, 400);
+    const ok = await until(async () => { const l = await level(p); return l != null && l > l0 && (await bars(p)).net === null; }, 8000, 100); await p.waitForTimeout(1000);
+    const n = { table: asked(tTap, "table") };
+    ck(`the opening played and the table's answer was cut off while it was read: nothing is drawn underneath before the opening's end, as with any other answer (${under} rows)`, pl && cut && under === 0, { under, trail: trail(tR) });
+    ck(`the table is asked again at the opening's end and shows a fresh level, with no bar, within 8 s (kept ${l0}), not the kept copy until the next minute`, ok && n.table >= 1, { n, l: await level(p), bar: await bars(p), trail: trail(tTap) });
+    ck(`  once: the table asked once after the opening's end (${JSON.stringify(n)})`, n.table <= 1, { trail: trail(tTap) });
+    ck("no page errors", errs.length === 0, errs); reset(); await ctx.close(); }
+
+  console.log("\n[NET-3 (2) the server refuses me as the page opens (its database), then serves again]");
+  { const { c, q, errs } = await laptop(b);
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(1500);
+    net.dbActs = ["me", "table"]; const tR = Date.now(); await q.reload({ waitUntil: "load" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2000);
+    const n0 = asked(tR, "me"); net.dbActs = []; const t1 = Date.now(); await q.locator("#nxt").click();
+    const again = await until(() => outN(t1, "me") >= 1, 8000); await q.waitForTimeout(800);
+    await q.locator("#userchip").click(); await q.waitForTimeout(800);
+    const box = await q.evaluate(() => ({ account: !!document.querySelector(".modal.acct"), signIn: !!document.querySelector(".gatewrap"), token: localStorage.getItem("om_token") != null }));
+    ck(`me refused as the page opens is asked again at the next refresh once the server serves (${n0}, then ${asked(t1, "me")}), and the account chip then opens the account box, not a sign-out at the first click`, n0 <= 2 && again && box.account && !box.signIn && box.token, { box, trail: trail(tR) });
+    if (box.account) { await q.keyboard.press("Escape"); await q.locator(".modal.acct .x").click().catch(() => undefined); }
+    if (!box.token) { await q.evaluate((t) => localStorage.setItem("om_token", t), token); await q.reload({ waitUntil: "networkidle" }); }
+    // a server that keeps refusing me: asked once a refresh, never at each return of the connection (the alerts never
+    // answered and the table's answer held 300 ms, so an answer follows a failure at each refresh: the review of NET-3 found
+    // that without them no return came, and a me asked at each return passed; on such a page it was asked 10 times)
+    await q.waitForTimeout(1000); net.dbActs = ["me"]; net.downActs = ["alerts"]; net.hold = { table: 300 }; const t2 = Date.now(); await q.reload({ waitUntil: "load" }); await q.waitForTimeout(2000);
+    for (let k = 0; k < 3; k++) { await q.locator("#nxt").click(); await q.waitForTimeout(2000); }
+    ck(`  where the server keeps refusing me it is asked at the open and once a refresh, the page's first included (${asked(t2, "me")} asks with 3 refreshes)`, asked(t2, "me") <= 5, { trail: trail(t2) });
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

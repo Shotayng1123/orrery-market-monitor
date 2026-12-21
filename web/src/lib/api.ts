@@ -76,7 +76,19 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
   try { r = await fetch(url(action, params), { ...init, headers }); }
   catch { await later(); netFail(); throw new ApiError(0, "No connection to the Monitor's server"); }
   const arrived = Date.now();   // when the server answered: a hold while the opening plays does not move it (NC-1)
-  const text = r.status === 401 ? "" : await r.text();
+  // NET-3 (21 Dec 2026): an answer cut off while it was read (the connection lost in the middle of it) is no answer, as
+  // one that never came: held while the opening plays, the connection counted as failing (so its return is a BACK_EVENT
+  // that asks the screen again), and the same error. Until then the browser's own error went straight to the screen, in
+  // the middle of the opening, and the bar never heard of it. It is not the bar's last answer either (NC-1: nothing of it
+  // could be read; and netOk would call the connection back at once each time, with a route whose answers are always cut
+  // off). Such a route is then as one whose requests never get through (the review of NET-3): its screen asks again at
+  // the next answer of another (BACK_EVENT), so about once a refresh, and the bar says "No connection." after it.
+  // post() and authInfo() below still read a cut-off answer as an answer (their netOk comes first; not changed here)
+  let text = "";
+  if (r.status !== 401) {
+    try { text = await r.text(); }
+    catch { await later(); netFail(); throw new ApiError(0, "No connection to the Monitor's server"); }
+  }
   await later();
   netOk(arrived);
   if (r.status === 401) { clearToken(); window.dispatchEvent(new Event("om:unauth")); throw new ApiError(401, "Signed out"); }

@@ -81,7 +81,10 @@ const SUITES = [
   { name: "tour", needs: ["mock", "built"] },
   // NET-2 (21 Dec 2026): the connection's return never missed (App.tsx's "online" during a refresh, useApi's failure in
   // hand before BACK_EVENT); on the built site, whose opening plays in the Home Screen app; in PART_TWO with the built
-  // site's other suites (part 3 builds no site)
+  // site's other suites (part 3 builds no site). NET-3 (21 Dec 2026): its checks grew from 26 to 58 and its time on the
+  // engineer's machine from 65 s to 140 s (part 2's suites took 929 s and 961 s in pull request #122's jobs, before it;
+  // 971 s and 1,058 s with its first 51 checks, back-online 124 s and 125 s there; 954 s and 1,157 s with 57, back-online
+  // 135 s and 140 s)
   { name: "back-online", needs: ["built"] },
   { name: "sigma-moves", needs: ["mock", "standin"] },
   { name: "page-top", needs: ["mock", "standin"] },
