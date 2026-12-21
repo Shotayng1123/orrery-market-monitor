@@ -30,8 +30,16 @@ const emit = () => window.dispatchEvent(new Event(EVENT));
 // time is the answer's arrival (`at`), not the end of a hold while the opening plays, and every way the page asks the
 // server counts (api.ts api(), post() for the sign-in and the accounts box, authInfo()).
 let lastAnswerAt: number | null = null;
+// NET-2 (21 Dec 2026): how many times in this visit the connection has come back (failing turned false: BACK_EVENT from
+// netOk; refusalOver's does not count, it is the server's database, not the connection). A panel notes it when it asks
+// (lib/useApi.ts): where its request then gets no answer and the count has moved meanwhile, BACK_EVENT was fired before
+// the panel had its failure in hand (the answers held while the opening plays, lib/hold.ts, are let go together: a
+// failure, then a later request's answer), and the panel asks again at once instead of at its own turn.
+let backs = 0;
+/** How many times the connection has come back in this visit (NET-2). */
+export const backsSoFar = (): number => backs;
 /** A request reached the server (whatever it answered), its answer arriving at `at`. */
-export function netOk(at: number = Date.now()): void { lastAnswerAt = Math.max(lastAnswerAt ?? at, at); if (failing) { failing = false; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
+export function netOk(at: number = Date.now()): void { lastAnswerAt = Math.max(lastAnswerAt ?? at, at); if (failing) { failing = false; backs++; emit(); window.dispatchEvent(new Event(BACK_EVENT)); } }
 /** After a refused panel is answered, the next one answered does not set the others asking again before this time:
  *  one wave of answers when the database comes back asks each panel left waiting once, and a route that keeps failing
  *  is not asked again with every answer of the rest (the review of DB-R2b, 16 Dec 2026). */
