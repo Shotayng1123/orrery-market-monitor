@@ -39,11 +39,19 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   wasRefused.current = state.error != null && state.refused != null;
   // NET-2 (21 Dec 2026): `failed`: the last request failed, set as it fails; `waiting` follows the drawing, which waits for
   // the kept copy to be read (lib/keep.ts), and a BACK_EVENT fired meanwhile found the panel neither waiting nor on its way.
-  // `askedAgain`: the next ask is NET-2's ask again below, which does not ask again in its turn
-  const failed = useRef(false), askedAgain = useRef(false);
+  // `askedAgain`: the next ask is NET-2's ask again below, which does not ask again in its turn.
+  // NET-2b (21 Dec 2026): `refusedLast`: the last request was refused (the server answered it with an error), set as it is;
+  // `backsSeen`: the connection's returns (lib/net.ts backsSoFar) at this panel's last BACK_EVENT
+  const failed = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(backsSoFar());
   // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
-  // dropped it, and each refused panel answered set the others asking again)
-  useEffect(() => { const f = () => { if ((waiting.current || failed.current) && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  // dropped it, and each refused panel answered set the others asking again).
+  // NET-2b: a refused panel is asked again at the database's return (refusalOver's BACK_EVENT, the count unmoved) and at
+  // each refresh (REFRESH_EVENT below), not at the connection's: the server answered it, and the connection's return says
+  // nothing of it. Asked again at the connection's too, refused panels and a request that gets no answer set each other
+  // asking without end (each refusal that came after that failure was a return of the connection): since NET-2 set
+  // `failed` as a request fails, 475 requests in 8 s on MARKETS with its alerts and table never answered and its yield
+  // curves and series refused, where the page before NET-2 made 9 (e2e/back-online.cjs)
+  useEffect(() => { const f = () => { const conn = backsSoFar() !== backsSeen.current; backsSeen.current = backsSoFar(); if ((waiting.current || failed.current) && !onItsWay.current && !(conn && refusedLast.current)) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   // a panel whose last refresh the server refused asks again at each of the app's refreshes, not only at its own turn
   // (BR-1: Research's lists every ten refreshes, the yield curves every thirty, kept the bar up that long)
   useEffect(() => { const f = () => { if (wasRefused.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
@@ -75,7 +83,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     onItsWay.current = true;
     api<T>(action, params)
       .then((d) => {
-        answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; }
+        answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
         if (alive) set({ data: d, error: null, loading: false, keptAt: null, gotAt: Date.now(), refused: null });
         if (kk && getToken() === asked) keepSet(kk, d);
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
@@ -93,7 +101,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // (OPEN-1: the first refresh's health got no answer); `onItsWay` stays set until that ask is made
         // (an answer cut off while it was read throws the page's own error, not an ApiError: it got no answer either)
         if (!retry && (!(e instanceof ApiError) || e.status === 0) && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
-        onItsWay.current = false; failed.current = true;
+        onItsWay.current = false; failed.current = true; refusedLast.current = refusedBy(e) != null;   // NET-2b
         void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e));
       });
     return () => { alive = false; onItsWay.current = false; clearTimeout(slow); };
