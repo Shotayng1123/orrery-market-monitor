@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
 import { keepGet, keepKey, keepSet } from "./keep";
-import { BACK_EVENT, keptShown, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
+import { BACK_EVENT, backsSoFar, keptShown, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
 
@@ -37,13 +37,18 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
   wasRefused.current = state.error != null && state.refused != null;
+  // NET-2 (21 Dec 2026): `failed`: the last request failed, set as it fails; `waiting` follows the drawing, which waits for
+  // the kept copy to be read (lib/keep.ts), and a BACK_EVENT fired meanwhile found the panel neither waiting nor on its way.
+  // `askedAgain`: the next ask is NET-2's ask again below, which does not ask again in its turn
+  const failed = useRef(false), askedAgain = useRef(false);
   // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
   // dropped it, and each refused panel answered set the others asking again)
-  useEffect(() => { const f = () => { if (waiting.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  useEffect(() => { const f = () => { if ((waiting.current || failed.current) && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   // a panel whose last refresh the server refused asks again at each of the app's refreshes, not only at its own turn
   // (BR-1: Research's lists every ten refreshes, the yield curves every thirty, kept the bar up that long)
   useEffect(() => { const f = () => { if (wasRefused.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
   useEffect(() => {
+    const retry = askedAgain.current; askedAgain.current = false;   // NET-2: this ask is the ask again below
     if (!action) return;
     if (DEV_MOCK) {
       // as with real answers: nothing is put on screen while the opening plays
@@ -66,10 +71,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     const arm = () => { if (alive && !answered) slow = setTimeout(() => { if (!answered) void fill(null, true); }, SLOW_MS); }, w = held();
     if (w) void w.then(arm); else arm();
     set((s) => ({ ...s, loading: true }));
+    const backs = backsSoFar();   // NET-2: how many times the connection had come back when this was asked
     onItsWay.current = true;
     api<T>(action, params)
       .then((d) => {
-        answered = true; clearTimeout(slow); if (alive) onItsWay.current = false;
+        answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; }
         if (alive) set({ data: d, error: null, loading: false, keptAt: null, gotAt: Date.now(), refused: null });
         if (kk && getToken() === asked) keepSet(kk, d);
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
@@ -78,7 +84,18 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // with every answer of the rest
         if (alive && wasRefused.current) { wasRefused.current = false; waiting.current = false; refusalOver(); }
       })
-      .catch((e: unknown) => { answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e)); } });
+      .catch((e: unknown) => {
+        answered = true; clearTimeout(slow);
+        if (!alive) return;
+        // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel
+        // on its way and asked nothing, so it asks again now, once (an ask again that also gets none waits, as before, for the
+        // next BACK_EVENT or its turn). Through `again`, so that it is one ask with a tick moved in the same burst
+        // (OPEN-1: the first refresh's health got no answer); `onItsWay` stays set until that ask is made
+        // (an answer cut off while it was read throws the page's own error, not an ApiError: it got no answer either)
+        if (!retry && (!(e instanceof ApiError) || e.status === 0) && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
+        onItsWay.current = false; failed.current = true;
+        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e));
+      });
     return () => { alive = false; onItsWay.current = false; clearTimeout(slow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [action, key, tick, again]);

@@ -175,14 +175,14 @@ export default function App() {
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const refreshing = useRef(false);
+  const refreshing = useRef(false), onlineMeanwhile = useRef(false);
   // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick where health is answered,
   // with its figures or with an error: every panel has just asked for itself as it was drawn (OPEN-1, 20 Dec 2026: until
   // then health's answer moved it, each panel that takes the tick itself, not a slower rhythm of it, was asked again as
   // soon as health answered, and an answer still on its way was dropped). Where health gets no answer, the panels' own
   // asks most likely got none either, and it moves the tick as before, so they ask again at once (the review of OPEN-1:
   // a Home Screen app opened with no connection that comes back while its opening plays)
-  const refresh = useCallback(async (start = false) => {
+  const refresh = useCallback(async (start = false, followUp = false) => {
     if (!signedIn || !apiConfigured) return;
     // one at a time: the loop asks again every second while a refresh is due, and a slow answer must not start a second one
     if (refreshing.current) return;
@@ -199,10 +199,17 @@ export default function App() {
       setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays();   // no calendar: a next open is then the scheduled one (lib/opens.ts)
     }
     finally { refreshing.current = false; }
-    setUpdatedAt(new Date()); if (!start || !answered) setTick((t) => t + 1);
-    window.dispatchEvent(new Event(REFRESH_EVENT));   // a refused panel asks again at each refresh (BR-1)
+    setUpdatedAt(new Date()); if (!followUp && (!start || !answered)) setTick((t) => t + 1);
+    if (!followUp) window.dispatchEvent(new Event(REFRESH_EVENT));   // a refused panel asks again at each refresh (BR-1)
     setHit(true); setTimeout(() => setHit(false), 2000);
     nextAt.current = Date.now() + (anyOpen() ? OPEN_INTERVAL : CLOSED_INTERVAL) * 1000;
+    // NET-2 (21 Dec 2026): the connection came back while this refresh was on its way, and its health got no answer:
+    // health is asked again now, once, as a follow-up that moves no tick and sends no REFRESH_EVENT (this refresh has
+    // just moved the tick, so each panel that takes it asked again after the connection came back; a second move would
+    // ask them again and drop those answers). Until then the "online" was dropped here (one at a time) and health's
+    // failure, the DATA chip's ✕, stood until the next minute's refresh. Where health was answered, this refresh has
+    // done what the "online" asked
+    if (onlineMeanwhile.current) { onlineMeanwhile.current = false; if (!answered) void refresh(false, true); }
   }, [signedIn]);
 
   // The refresh loop: every 60 s, whether a market is open or not (OPEN_INTERVAL and CLOSED_INTERVAL above; until BR-1 this
@@ -222,7 +229,10 @@ export default function App() {
   }, [signedIn, refresh]);
 
   // back on a connection: ask again at once instead of waiting out the minute
-  useEffect(() => { const f = () => void refresh(); window.addEventListener("online", f); return () => window.removeEventListener("online", f); }, [refresh]);
+  // NET-2: one that comes while a refresh is on its way is noted for its end (the loop's every second and the refresh-now
+  // chip are not: that refresh's answer is the one they ask for). Only while signed in, and a sign-in or sign-out forgets
+  // it (the cross-check of NET-2: a note left from before a sign-out would ask health with no token)
+  useEffect(() => { if (!signedIn) return; const f = () => { if (refreshing.current) onlineMeanwhile.current = true; else void refresh(); }; window.addEventListener("online", f); return () => { window.removeEventListener("online", f); onlineMeanwhile.current = false; }; }, [refresh, signedIn]);
 
   const setPrefs = (p: Prefs) => { setPrefsState(p); savePrefs(p); };
   // signing out also ends this device's notifications: they belong to the account, and it is leaving this browser
