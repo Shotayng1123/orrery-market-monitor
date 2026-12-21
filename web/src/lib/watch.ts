@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, DB_UNREAD, DB_UNWRITTEN, onSignInEnd } from "./api";
 import { DEV_MOCK } from "./useApi";
+import { BACK_EVENT, backsSoFar, REFRESH_EVENT } from "./net";
 import { mockWatchSet, mockWatchSyms } from "./mock";
 
 let symbols: Set<string> | null = null;
@@ -12,6 +13,8 @@ let symbols: Set<string> | null = null;
 // as an empty one, and every star said its name was not on it)
 let readErr: string | null = null;
 let loading: Promise<void> | null = null;
+// WS-2 (21 Dec 2026): the last read got no answer (no connection, or its answer cut off), not a refusal
+let readNone = false;
 // the sign-in the list was read for: an answer that comes after that sign-in has ended is not used
 let gen = 0;
 const subs = new Set<() => void>();
@@ -28,11 +31,42 @@ function why(e: unknown): string {
 }
 const readList = (): Promise<{ symbols: string[] }> => (DEV_MOCK ? Promise.resolve(mockWatchSyms()) : api<{ symbols: string[] }>("watch_syms"));
 
-function load(): Promise<void> {
-  const g = gen;
-  loading ??= readList().then((r) => { if (g !== gen) return; symbols = new Set(r.symbols); readErr = null; emit(); })
-    .catch((e: unknown) => { if (g !== gen) return; symbols = new Set(); readErr = why(e); loading = null; emit(); });
+// `retry`: this read is the ask again below (WS-2), which does not ask again in its turn
+function load(retry = false): Promise<void> {
+  const g = gen, backs = backsSoFar();
+  loading ??= readList().then((r) => { if (g !== gen) return; symbols = new Set(r.symbols); readErr = null; readNone = false; emit(); })
+    .catch((e: unknown) => {
+      if (g !== gen) return; loading = null;
+      const none = !(e instanceof ApiError) || e.status === 0;
+      // WS-2: no answer, and the connection came back while the read was on its way: that return found it on its way
+      // and asked nothing, so it asks again now, once (as lib/useApi.ts, NET-2); what was on screen stays meanwhile
+      if (none && !retry && backsSoFar() !== backs) return load(true);
+      // a failure that changes nothing (the list still unread, for the same reason) tells no one: each telling moves
+      // useWatch's version, and WATCHLIST's list and feed, asked by it, would ask again, and their answers, each a return
+      // of the connection, would read this again (the WS-2 check: a loop of a few milliseconds while it got no answer)
+      const err = why(e), same = readErr === err && symbols != null && symbols.size === 0;
+      if (!same) symbols = new Set();
+      readErr = err; readNone = none; if (!same) emit();
+    });
   return loading;
+}
+
+// WS-2 (21 Dec 2026): a list that could not be read is asked for again as a panel is (lib/useApi.ts), not only when a
+// star is pressed (WS-1): where it got no answer, when the connection comes back (BACK_EVENT whose count moved, or an
+// "online"); where the server refused it, where a panel it had refused is answered (refusalOver's BACK_EVENT, the count
+// unmoved), not at the connection's return (NET-2b: asked again there, a refusal and a request that gets no answer set
+// each other asking); and either way at each of the page's refreshes (REFRESH_EVENT, as BR-1, once a minute). Until
+// then every star stayed a "?" and a headline named none of the list's names until a star was pressed. Listened for
+// once, from the first page that draws a star or the list
+let listening = false;
+function listen(): void {
+  if (listening || typeof window === "undefined") return;
+  listening = true;
+  let seen = backsSoFar();
+  const again = () => { if (readErr != null && !loading) void load(); };
+  window.addEventListener(BACK_EVENT, () => { const conn = backsSoFar() !== seen; seen = backsSoFar(); if (conn === readNone) again(); });
+  window.addEventListener(REFRESH_EVENT, again);
+  window.addEventListener("online", () => { if (readNone) again(); });
 }
 
 // The list is the sign-in's: when it ends, what was read is dropped and the next sign-in reads its own (the review of
@@ -114,7 +148,7 @@ export function useWatch(): { has: (s: string) => boolean; list: string[]; ready
   const [version, setVersion] = useState(0);
   useEffect(() => {
     const f = () => setVersion((v) => v + 1);
-    subs.add(f);
+    subs.add(f); listen();
     if (!symbols) void load();
     return () => { subs.delete(f); };
   }, []);

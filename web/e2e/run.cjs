@@ -84,7 +84,7 @@ const SUITES = [
   // site's other suites (part 3 builds no site). NET-3 (21 Dec 2026): its checks grew from 26 to 58 and its time on the
   // engineer's machine from 65 s to 140 s (part 2's suites took 929 s and 961 s in pull request #122's jobs, before it;
   // 971 s and 1,058 s with its first 51 checks, back-online 124 s and 125 s there; 954 s and 1,157 s with 57, back-online
-  // 135 s and 140 s)
+  // 135 s and 140 s; 969 s and 1,185 s with 58, back-online 139 s and 145 s). WS-2 (21 Dec 2026): 63 checks, 153 s here
   { name: "back-online", needs: ["built"] },
   { name: "sigma-moves", needs: ["mock", "standin"] },
   { name: "page-top", needs: ["mock", "standin"] },
