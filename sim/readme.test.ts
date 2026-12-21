@@ -1769,7 +1769,8 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
   const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8"), app = readText(new URL("../web/src/App.tsx", import.meta.url), "utf8");
   const HELP = " DATA ✕ without the red bar: the Monitor could not make its own check (no connection to its server, its database could not be read, or another fault on the server), so it cannot say whether new prices are arriving.";
   const helpFacts = { help: help.includes(`The source has stopped sending; the figures on screen are as of the time the bar gives.${HELP}"]`), okAlways: /\n  return \{\n    ok: true,\n/.test(fn(api, "async function health() {")),
-    caught: app.includes("} catch (e) { setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays(); }"), bad: app.includes(`healthErr ? "bad" : !health ? "unk" : feedStopped ? "bad"`) };
+    // (since OPEN-1, 20 Dec 2026, the catch first marks an error answer as an answer; it still marks every failure so)
+    caught: /\} catch \(e\) \{[^}]*?\n\s*setHealthErr\(e instanceof Error \? e\.message : String\(e\)\); feedFrom\(null\); noHolidays\(\);/.test(app), bad: app.includes(`healthErr ? "bad" : !health ? "unk" : feedStopped ? "bad"`) };
   ck(`Help's "No new prices" says what DATA ✕ without the red bar means, and the page draws it so: ${Object.entries(helpFacts).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(helpFacts).every(Boolean), helpFacts);
 }
 
