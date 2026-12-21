@@ -83,7 +83,9 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
   // could be read; and netOk would call the connection back at once each time, with a route whose answers are always cut
   // off). Such a route is then as one whose requests never get through (the review of NET-3): its screen asks again at
   // the next answer of another (BACK_EVENT), so about once a refresh, and the bar says "No connection." after it.
-  // post() and authInfo() below still read a cut-off answer as an answer (their netOk comes first; not changed here)
+  // post() below does the same since NET-4 (no answer, or one cut off, is netFail and these words; nothing of it is held,
+  // as post() is not asked while the opening plays, and nothing asks it again: its caller says so to the reader).
+  // authInfo() reads its answer whole before it counts it (netOk), and raises no bar where it has none (see there)
   let text = "";
   if (r.status !== 401) {
     try { text = await r.text(); }
@@ -91,7 +93,20 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
   }
   await later();
   netOk(arrived);
-  if (r.status === 401) { clearToken(); window.dispatchEvent(new Event("om:unauth")); throw new ApiError(401, "Signed out"); }
+  // a 401 for a sign-in that has been replaced since this was sent is not the sign-in now in place, and does not clear it
+  // (the review of NET-4: a password change whose answer was the connection's return set App's health, asked at once at
+  // that return, before the new token was stored, going with the old one, and its 401 signed the reader out right after
+  // the change). Replaced by a new token of the same account (a password change), it is asked again with it; by another
+  // account's sign-in (another tab), it is not asked for that account (the re-check of NET-4: a star's change made for
+  // one account was written in the other's list)
+  if (r.status === 401) {
+    const now = getToken();
+    if (token && now && now !== token) {
+      if (tokenId(now) === tokenId(token)) return api<T>(action, params, init);
+      throw new ApiError(401, "Signed out");
+    }
+    clearToken(); window.dispatchEvent(new Event("om:unauth")); throw new ApiError(401, "Signed out");
+  }
   let body: unknown = null;
   try { body = text ? JSON.parse(text) : null; } catch { throw new ApiError(r.status, `Bad response (${r.status})`); }
   if (!r.ok) throw new ApiError(r.status, (body as { error?: string } | null)?.error ?? `HTTP ${r.status}`, body);
@@ -99,13 +114,27 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
 }
 
 type Result = { ok: true } | { ok: false; error: string };
+// NET-4 (21 Dec 2026): the sign-in's, the sign-up's and the account box's requests (post) count the connection as api()
+// does: an answer is the server's once it has been read whole (netOk, NC-1's time: its arrival), and one that never came
+// or was cut off while it was read is no answer (netFail, so the bar says so and its return is a BACK_EVENT), said in the
+// page's words. Until then the server had answered as soon as the head came: a sign-in whose answer was cut off said
+// "Sign-in failed (200)" and the bar heard nothing, and one that got no answer at all said the browser's own words
+// ("Failed to fetch", "Load failed") and the bar heard nothing either
+const NO_ANSWER = "No connection to the Monitor's server";
 async function post(action: string, body: unknown, auth = false): Promise<{ status: number; j: Record<string, unknown> }> {
   const headers: Record<string, string> = { "content-type": "application/json" };
   const token = auth ? getToken() : null;
   if (token) headers.authorization = `Bearer ${token}`;
-  const r = await fetch(url(action), { method: "POST", headers, body: JSON.stringify(body) });
-  netOk();   // the server answered (the sign-in, the accounts box): its time is the bar's with no connection (NC-1)
-  return { status: r.status, j: (await r.json().catch(() => ({}))) as Record<string, unknown> };
+  let r: Response;
+  try { r = await fetch(url(action), { method: "POST", headers, body: JSON.stringify(body) }); }
+  catch { netFail(); throw new ApiError(0, NO_ANSWER); }
+  const arrived = Date.now();
+  let text: string;
+  try { text = await r.text(); } catch { netFail(); throw new ApiError(0, NO_ANSWER); }
+  netOk(arrived);   // the server answered (the sign-in, the accounts box): its time is the bar's with no connection (NC-1)
+  let j: Record<string, unknown> = {};
+  try { const v: unknown = text ? JSON.parse(text) : {}; if (v && typeof v === "object") j = v as Record<string, unknown>; } catch { /* not JSON: an empty answer, as before */ }
+  return { status: r.status, j };
 }
 const failed = (status: number, j: Record<string, unknown>, what: string): string => (typeof j.error === "string" ? j.error : status === 429 ? "Too many attempts; wait ten minutes" : `${what} failed (${status})`);
 
@@ -126,11 +155,18 @@ export interface AuthInfo { signup: "email" | "approval"; codeMin: number; resen
 const BY_APPROVAL: AuthInfo = { signup: "approval", codeMin: 15, resendSec: 60 };
 export async function authInfo(): Promise<AuthInfo> {
   if (!apiConfigured) return BY_APPROVAL;
+  // NET-4: the answer is counted (netOk) once it has been read whole; one cut off while it was read is not an answer. No
+  // answer raises no bar here, as before: the sign-in screen asks this once, and nothing would ask it again to take the
+  // bar down (the review of NET-4: a lost question left "No connection." standing after the connection was back). The
+  // sign-up then offers the manager's approval for the visit, as it did
+  let r: Response, text: string;
+  try { r = await fetch(url("auth_info"), { headers: { accept: "application/json" } }); } catch { return BY_APPROVAL; }
+  const arrived = Date.now();
+  try { text = await r.text(); } catch { return BY_APPROVAL; }
+  netOk(arrived);
+  if (!r.ok) return BY_APPROVAL;
   try {
-    const r = await fetch(url("auth_info"), { headers: { accept: "application/json" } });
-    netOk();
-    if (!r.ok) return BY_APPROVAL;
-    const j = (await r.json()) as Partial<AuthInfo>;
+    const j = JSON.parse(text) as Partial<AuthInfo>;
     const n = (v: unknown, d: number) => (typeof v === "number" && v > 0 ? v : d);
     return { signup: j.signup === "email" ? "email" : "approval", codeMin: n(j.codeMin, 15), resendSec: n(j.resendSec, 60) };
   } catch { return BY_APPROVAL; }
