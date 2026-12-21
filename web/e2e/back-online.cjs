@@ -132,9 +132,10 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   await p.waitForSelector(".mp-row"); await p.waitForTimeout(2500); return { ctx, p, errs, played }; };
 
 // BACK_ONLINE_PART (NET-5, 21 Dec 2026): two suites run this file, as layout-guard.cjs's halves do: `back-online`, NET-2's
-// to NET-4's checks (74), and `back-online-2`, NET-5's and its reviews' (60), each far inside the runner's six minutes;
+// to NET-4's checks (74), and `back-online-2`, NET-5's and its reviews' (68), each far inside the runner's six minutes;
 // with NET-5's first 40 checks in one suite the whole took 289 s on the engineer's machine, where GitHub's runs of the 74
-// took 180 to 184 s against 177 s here; `back-online-2` takes 176 s here with its 60. This file run alone runs the first.
+// took 180 to 184 s against 177 s here; `back-online-2` took 176 s here with 60 (184 and 186 s in pull request #127's
+// first run on GitHub) and 202 s with its 68. This file run alone runs the first.
 const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
 (async () => { await new Promise((r) => cutSrv.listen(0, "127.0.0.1", r)); const b = await chromium.launch();
   const hash = (q) => q.evaluate(() => location.hash);
@@ -747,9 +748,9 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     net.downActs = ["push_state"]; net.hold = { push_key: 40 }; await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector(".mp-row", { timeout: 8000 }); await p.waitForTimeout(1500);
     const t0 = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("om:notify"))); await p.waitForTimeout(5000);
     const k0 = asked(t0, "push_key"), s0 = asked(t0, "push_state"), open0 = !!(await p.$(".modal.ntf"));
-    await p.keyboard.press("Escape"); await p.waitForTimeout(300); const t1 = Date.now(); await p.waitForTimeout(4000); const k1 = asked(t1, "push_key");
-    ck(`the window and the offer on the phone's watchlist, push_state with no answer: ${k0} push_key and ${s0} push_state in the window's first 5 s (open: ${open0}), and ${k1} push_key in the 4 s after it closes (at most 4, 4 and 2: they do not set each other asking)`,
-      open0 && k0 <= 4 && s0 <= 4 && k1 <= 2, { k0, s0, k1, trail: trail(t0).slice(0, 400) });
+    const t1 = Date.now(); await p.keyboard.press("Escape"); await p.waitForTimeout(4300); const k1 = asked(t1, "push_key");
+    ck(`the window and the offer on the phone's watchlist, push_state with no answer: ${k0} push_key and ${s0} push_state in the window's first 5 s (open: ${open0}), and ${k1} push_key in the 4 s from its closing, the offer reading once again (at most 4, 4, and 1 or 2: they do not set each other asking)`,
+      open0 && k0 <= 4 && s0 <= 4 && k1 >= 1 && k1 <= 2, { k0, s0, k1, trail: trail(t0).slice(0, 400) });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
   // readers-4: the window closed while its read was out: a read lost after that asks nothing for it
   { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c.grantPermissions(["notifications"], { origin: new URL(PREVIEW).origin });
@@ -772,6 +773,16 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     net.dbActs = ["pf_order"]; const tC = Date.now(); await q.locator("#pf-o-cancel").click();
     const said = await until(async () => /could not be read/.test((await page()).err ?? ""), 8000, 100); await q.waitForTimeout(500); const p0 = await page();
     ck(`a cancel the server made, then the order's read refused: "${p0.err}" in the order's place, with no CANCEL (${p0.cancel}), not the order as it was, WORKING, with nothing to say the read failed`, said && p0.cancel === null && !/WORKING/.test(p0.drawer ?? ""), { p0, trail: trail(tC) });
+    // then the order's next read at the book's turn gets no answer: it says the page needs the server, not the answer from
+    // before the cancel, WORKING (the re-check of the review, readers-B3)
+    net.dbActs = []; net.downActs = ["pf_order"]; const tN = Date.now(); for (let k = 0; k < 8 && asked(tN, "pf_order") === 0; k++) { await q.locator("#nxt").click(); await q.waitForTimeout(700); }
+    await until(async () => /needs the server/.test((await page()).err ?? ""), 8000, 100); await q.waitForTimeout(500); const p1 = await page();
+    ck(`  and its next read with no answer (${asked(tN, "pf_order")} asked): "${p1.err}", not the answer from before the cancel ("${p1.drawer}")`, asked(tN, "pf_order") >= 1 && /needs the server/.test(p1.err ?? "") && !/WORKING/.test(p1.drawer ?? "") && p1.cancel === null, { p1, trail: trail(tN) });
+    // a cancel the server makes, its order's read then with no answer: the page says it needs the server, not WORKING
+    reset(); net.me = { paperPreview: true }; net.pf = true;
+    await q.goto(PREVIEW + `#portfolio/${PF.id}/orders/1`, { waitUntil: "networkidle" }); await q.reload({ waitUntil: "networkidle" }); await until(async () => (await page()).cancel === "live", 8000, 100); await q.waitForTimeout(1500);
+    net.downActs = ["pf_order"]; await q.locator("#pf-o-cancel").click(); await until(async () => /needs the server/.test((await page()).err ?? ""), 8000, 100); await q.waitForTimeout(800); const p2 = await page();
+    ck(`a cancel the server made, then the order's read with no answer: "${p2.err}", not the order as it was before the cancel ("${p2.drawer}")`, /needs the server/.test(p2.err ?? "") && !/WORKING/.test(p2.drawer ?? "") && p2.cancel === null, { p2 });
     reset(); net.me = { paperPreview: true }; net.pf = true; net.pfMissing = ["2"];
     // an order the server does not have, then another opened: no drawing of the new one carries the last one's words
     await q.goto(PREVIEW + `#portfolio/${PF.id}/orders/2`, { waitUntil: "networkidle" }); await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("#pf-working tr[data-order='1']", { timeout: 8000 });
@@ -796,8 +807,17 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     await box.press("ArrowDown"); await box.press("ArrowDown"); await box.press("Enter"); await q.waitForTimeout(600); const h2 = await hash(q);
     ck(`"toy" listed, then "toyo" typed, its names on their way: the list says "searching …" (${JSON.stringify(l1)}), not "toy"'s names; once they are in, the row the arrows reach is the one opened (${h2})`, l1.length === 1 && /searching/.test(l1[0] ?? "") && h2 === "#asset/8015.T", { l1, h2 });
     await home(); net.hold = {};
-    net.emptySearch = true; await box.fill("toyota"); await q.waitForTimeout(1500); const l3 = await list(); net.emptySearch = false;
-    ck(`a search answered with nothing at all: the list does not say "searching …" for good (${JSON.stringify(l3)})`, !l3.some((x) => /searching/.test(x)) && errs.length === 0, { l3, errs });
+    // the same search asked again (a space typed after "toy"), its names already listed: the row the arrows reach opens at once
+    await box.fill("toy"); await until(async () => (await list()).length === 4, 5000, 100);
+    net.hold = { search: 1500 }; await box.press(" "); await box.press("ArrowDown"); await box.press("ArrowDown"); await box.press("Enter"); await q.waitForTimeout(500); const h5 = await hash(q);
+    ck(`"toy" listed, a space typed (the same search asked again) and the third row chosen with the arrows: Enter opens it at once (${h5}), not the first row once the answer comes`, h5 === "#asset/8015.T", { h5 });
+    await home(); net.hold = {};
+    net.emptySearch = true; await box.fill("toyota"); await q.waitForTimeout(1500); await box.press("Enter"); await q.waitForTimeout(1200); const l3 = await list(), h3 = await hash(q); net.emptySearch = false;
+    ck(`a search answered with nothing at all reads as no names: Enter acts at once, opening the text typed as before (${h3}), and nothing says "searching …" (${JSON.stringify(l3)})`, h3 === "#asset/TOYOTA" && !l3.some((x) => /searching/.test(x)) && errs.length === 0, { l3, h3, errs });
+    await home();
+    net.downActs = ["search"]; const tS = Date.now(); await box.fill("toyota"); await until(() => asked(tS, "search") >= 1, 5000); await q.waitForTimeout(800); const l6 = await list();
+    await q.evaluate(() => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); document.activeElement?.blur(); }); await q.waitForTimeout(300); await q.keyboard.press("/"); await q.waitForTimeout(400); const l7 = await list(); net.downActs = [];
+    ck(`a search that could not be made says so in the list (${JSON.stringify(l6)}), and again when the reader comes back to the box (${JSON.stringify(l7)})`, l6.some((x) => /could not be made/.test(x)) && l7.some((x) => /could not be made/.test(x)), { l6, l7 });
     await home();
     net.hold = { search: 1200 }; await box.fill("toyota"); await box.press("Escape"); await q.waitForTimeout(2200); const l4 = await list();
     ck(`Escape before the names come: the list stays closed when they do (${JSON.stringify(l4)})`, l4.length === 0, { l4 });
@@ -820,6 +840,11 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     net.hold = {}; await box.fill(""); await q.waitForTimeout(300); net.downActs = ["search"]; const t6 = Date.now(); await box.fill("toyota"); await until(() => asked(t6, "search") >= 1, 5000); await q.waitForTimeout(800); await add.click(); await q.waitForTimeout(800);
     const s6 = net.sets.map((x) => x.symbol), m6 = await msg();
     ck(`ADD while the names are on their way: nothing is added by a guess (${JSON.stringify(s5)}), and once they are in it says to choose one ("${m5}"); ADD where they could not be looked up adds nothing and says why ("${m6}")`, s5.length === 0 && /Choose one/.test(m5 ?? "") && s6.length === 0 && /could not be looked up/.test(m6 ?? ""), { s5, m5, s6, m6 });
+    // an ADD waiting for the names is taken back as a waiting Enter is: by Escape, or by a click elsewhere (the re-check)
+    net.downActs = []; net.hold = { search: 1200 }; await box.fill(""); await q.waitForTimeout(300); net.sets = []; await box.fill("NVDA"); await add.click(); await q.keyboard.press("Escape"); await q.waitForTimeout(2000); const s7 = net.sets.map((x) => x.symbol);
+    await box.fill(""); await q.waitForTimeout(300); await box.fill("toyota"); await add.click(); await q.evaluate(() => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); document.activeElement?.blur(); }); await q.waitForTimeout(2000); const m8 = await msg();
+    ck(`an ADD waiting for the names is taken back by Escape (${JSON.stringify(s7)} added) or by a click elsewhere ("${m8}": no "choose one" with no list on screen)`, s7.length === 0 && !/Choose one/.test(m8 ?? ""), { s7, m8 });
+    net.hold = {};
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
   // the checks' review, F2: a window's read still on its way at a return is not asked again (useAsk's `out`). (Its other
   // rule, that refusalOver's BACK_EVENT asks nothing, cannot be seen alone: a read that got no answer has made the next
@@ -846,6 +871,22 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(300);
     net.downActs = []; const tR = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(() => asked(tR, "search") >= 1, 5000); await p.waitForTimeout(1200); const c0 = await cands();
     await p.locator("#wl-add").focus(); const c1 = await until(cands, 3000, 100);
+    // (the re-check) a lookup that fails after the field was left: its failure and the names asked again wait too
+    await p.locator("#wl-add").fill(""); await p.waitForTimeout(300);
+    net.park = { search: 1 }; const tL = Date.now(); await p.locator("#wl-add").fill("toyota"); await until(() => (net.parked.search ?? []).length >= 1, 5000);
+    await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(200); go("search", "abort"); await p.waitForTimeout(800); const c2 = await cands();
+    const tR2 = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(() => asked(tR2, "search") >= 1, 5000); await p.waitForTimeout(1200); const c3 = await cands();
+    ck(`a lookup that fails after the phone's field was left: neither its failure (card: ${c2}) nor the names asked again at the return (card: ${c3}) are drawn under the field while the reader is away`, (net.parked.search ?? []).length === 0 && !c2 && !c3 && asked(tR2, "search") >= 1, { trail: trail(tL) });
+    // Add after a failed lookup: it says why, and the names asked again at the return are listed for it to point to
+    await p.locator("#wl-add").fill(""); await p.waitForTimeout(300);
+    net.downActs = ["search"]; const tA = Date.now(); await p.locator("#wl-add").fill("toyota"); await until(() => asked(tA, "search") >= 1, 5000); await p.waitForTimeout(800);
+    await p.locator(".mp-add .mp-act").tap(); await p.waitForTimeout(500); const mA = await p.evaluate(() => document.querySelector("#wl-msg")?.textContent ?? null);
+    net.downActs = []; const tR3 = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(() => asked(tR3, "search") >= 1, 5000); await p.waitForTimeout(1200); const c4 = await cands();
+    ck(`Add after a failed lookup on the phone says why ("${mA}"), and the names asked again at the return are listed under the field (card: ${c4})`, /could not be looked up/.test(mA ?? "") && c4, { mA, c4 });
+    // Escape takes back a press waiting for the names, as on a computer
+    await p.locator("#wl-add").fill(""); await p.waitForTimeout(300); net.hold = { search: 1200 }; net.sets = [];
+    await p.locator("#wl-add").fill("NVDA"); await p.locator("#wl-add").press("Enter"); await p.keyboard.press("Escape"); await p.waitForTimeout(2000); const sE = net.sets.map((x) => x.symbol); net.hold = {};
+    ck(`on the phone's add box Escape takes back a press waiting for the names (${JSON.stringify(sE)} added)`, sE.length === 0, { sE });
     ck(`the phone's add box left while its names could not be looked up: asked again at the connection's return (${asked(tR, "search")}), its names wait for the field (card drawn: ${c0}) and show when it is entered again (${c1})`, asked(tR, "search") >= 1 && !c0 && c1, { trail: trail(tR) });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
   }

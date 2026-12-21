@@ -31,7 +31,10 @@ export function Search() {
   useEffect(() => { if (!term) return; setSel(0); if (document.activeElement === inp.current && !closed.current) setOpen(true); }, [hits, term]);
   const enter = (waited = false) => {
     if (!typed) return;
-    if (busy || !fresh) { setWant(true); setOpen(true); return; }   // the list says "searching …" meanwhile
+    // the list says "searching …" meanwhile; where the names shown are already those of what is typed (a space added, a
+    // letter typed and taken back: the same search asked again) the row the arrows reached is opened at once (the re-check
+    // of NET-5's review, S2-backspace: Enter waited and then opened the first row)
+    if (!fresh || (busy && !shown.length)) { setWant(true); setOpen(true); return; }
     setWant(false);
     if (failed) { setOpen(true); return; }   // no page for a guess: the list says the search could not be made
     go(shown[waited ? 0 : sel] ?? { symbol: typed.toUpperCase(), name: typed, kind: "", note: "" });
@@ -53,7 +56,7 @@ export function Search() {
     <div id="search" ref={box}>
       {/* the one-screen header's box is 88 px wide whatever the tabs (the designer's notes of 22 Nov 2026, revision 2): "Search" in
           it; its label and tooltip say the rest */}
-      <input ref={inp} type="text" value={q} placeholder={termMode() ? "Search" : "Search stocks, bonds, currencies"} aria-label="Search stocks, bonds, currencies" title="Search stocks, bonds, currencies (key /)" onChange={(e) => { setQ(e.target.value); setWant(false); closed.current = false; }} onBlur={() => setWant(false)} onFocus={() => shown.length && setOpen(true)}
+      <input ref={inp} type="text" value={q} placeholder={termMode() ? "Search" : "Search stocks, bonds, currencies"} aria-label="Search stocks, bonds, currencies" title="Search stocks, bonds, currencies (key /)" onChange={(e) => { setQ(e.target.value); setWant(false); closed.current = false; }} onBlur={() => setWant(false)} onFocus={() => { if (shown.length || busy || (fresh && failed)) setOpen(true); }}
         onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); } else if (e.key === "Enter") { e.preventDefault(); enter(); } else if (e.key === "Escape") { setOpen(false); setWant(false); closed.current = true; } }} />
       {!q && <kbd className="skey" aria-hidden="true" title="Press / to search">/</kbd>}
       {open && (shown.length > 0 || busy || (fresh && !!failed)) && (

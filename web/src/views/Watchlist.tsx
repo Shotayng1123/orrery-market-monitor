@@ -150,7 +150,8 @@ export function WatchlistView({ tick }: { tick: number }) {
               </div>
             )}
           </span>
-          <span className="chip-sm" onClick={() => void box.submit()}>ADD</span>
+          {/* (the box keeps the focus, so that Escape or a click elsewhere takes back an ADD waiting for the names: the re-check of NET-5's review) */}
+          <span className="chip-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => void box.submit()}>ADD</span>
           {box.msg && <span id="wl-msg" className={box.msg.kind === "err" ? "warn" : "mut"}>{box.msg.text}</span>}
         </div>
         {/* the markets of my names that are shut, each with when it opens, in SGT (the owner's request of 20 Nov 2026):

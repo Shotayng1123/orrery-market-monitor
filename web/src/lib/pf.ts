@@ -191,7 +191,10 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
         // what this device keeps of it stay (DC-3 of the second review of P-1)
         if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string") forgetBook(q.id);
         const kept = kk && err.status === 0 ? await held<T>(kk) : null;
-        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
+        // (one order's own page keeps no answer through a failure, as before NET-5: with no kept copy to date it, an earlier
+        // answer brought back by a later read with no answer showed a cancelled order WORKING; the re-check of NET-5's
+        // review, readers-B3. It says "Offline: an order's page needs the server." or the refusal instead)
+        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 || action === "pf_order" ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
       });
     return () => { alive = false; onItsWay.current = false; };
   }, [action, key, tick, again]);
