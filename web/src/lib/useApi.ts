@@ -102,7 +102,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // on its way and asked nothing, so it asks again now, once (an ask again that also gets none waits, as before, for the
         // next BACK_EVENT or its turn). Through `again`, so that it is one ask with a tick moved in the same burst
         // (OPEN-1: the first refresh's health got no answer); `onItsWay` stays set until that ask is made
-        // (an answer cut off while it was read throws the page's own error, not an ApiError: it got no answer either)
+        // (an answer cut off while it was read is no answer either: lib/api.ts, NET-3)
         if (!retry && (!(e instanceof ApiError) || e.status === 0) && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
         onItsWay.current = false; failed.current = true; refusedLast.current = refusedBy(e) != null;   // NET-2b
         void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e));

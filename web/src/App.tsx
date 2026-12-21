@@ -7,7 +7,7 @@ import { Gate } from "./auth/Gate";
 import { takeVerifyLink } from "./lib/verify";
 import { api, ApiError, apiConfigured, getToken, signOutHere, tokenId, type Me } from "./lib/api";
 import { keepClear } from "./lib/keep";
-import { REFRESH_EVENT } from "./lib/net";
+import { BACK_EVENT, backsSoFar, REFRESH_EVENT } from "./lib/net";
 import { AccountModal, ChangePassword } from "./auth/Account";
 import { Logo } from "./components/Logo";
 import { DEV_MOCK } from "./lib/useApi";
@@ -115,12 +115,26 @@ export default function App() {
     if (who !== previewOf.current) { previewOf.current = who; setServerPreview(false); }
     if (!token || DEV_BYPASS) { setMe(null); return; }
     if (DEV_MOCK) { setMe({ email: "preview@mock.local", role: "manager", mustChange: false }); return; }
-    let live = true, answered = false;
-    const ask = () => { api<Me>("me").then((m) => { if (!live) return; answered = true; setMe(m); setServerPreview(m.paperPreview); }).catch(() => { /* a 401 signs out through om:unauth */ }); };
+    // NET-3 (21 Dec 2026): asked again as a panel is (lib/useApi.ts): where its last ask got no answer, when the connection
+    // comes back without an "online" too (BACK_EVENT: a flaky link, the opening's burst of answers), and at once, once, where
+    // the connection came back while that ask was on its way (its count moved, lib/net.ts, NET-2); where the server refused
+    // it (its database's stall), at each of the page's refreshes (REFRESH_EVENT, BR-1), not at BACK_EVENT (a refusal is an
+    // answer: asked again at each, it and a route that never answers would set each other asking). Until then it was asked
+    // again on an "online" alone, and the visit went on without it: the account chip signed out at its first click, and an
+    // account in the paper book's preview list had six tabs. None while one is on its way (`out`); a 401 signs out through
+    // om:unauth
+    let live = true, answered = false, last: "none" | "refused" | null = null, out = 0;
+    const ask = (retry = false) => {
+      const backs = backsSoFar(); out++;
+      api<Me>("me").then((m) => { out--; if (!live) return; answered = true; setMe(m); setServerPreview(m.paperPreview); })
+        .catch((e: unknown) => { out--; if (!live || answered) return; last = !(e instanceof ApiError) || e.status === 0 ? "none" : "refused"; if (last === "none" && !retry && out === 0 && backsSoFar() !== backs) ask(true); });
+    };
     const again = () => { if (!answered) ask(); };
+    const back = () => { if (!answered && last === "none" && out === 0) ask(); };
+    const turn = () => { if (!answered && last === "refused" && out === 0) ask(); };
     ask();
-    window.addEventListener("online", again);
-    return () => { live = false; window.removeEventListener("online", again); };
+    window.addEventListener("online", again); window.addEventListener(BACK_EVENT, back); window.addEventListener(REFRESH_EVENT, turn);
+    return () => { live = false; window.removeEventListener("online", again); window.removeEventListener(BACK_EVENT, back); window.removeEventListener(REFRESH_EVENT, turn); };
   }, [token]);
   // an address of the paper book opened before that word came (a bookmark of #portfolio) is read again once it has;
   // one of an account without it opens MARKETS, as any unknown address does
@@ -175,7 +189,10 @@ export default function App() {
     window.addEventListener("keydown", onKey); return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const refreshing = useRef(false), onlineMeanwhile = useRef(false);
+  // `healthAskedAt` (NET-3, 21 Dec 2026): how many times the connection had come back (lib/net.ts backsSoFar) when the
+  // refresh on its way asked health; `healthNoneAt`: the same for the last refresh, where its health got no answer (null
+  // where it was answered, or health has been asked again since). A sign-in or sign-out forgets both (BACK_EVENT below)
+  const refreshing = useRef(false), onlineMeanwhile = useRef(false), healthAskedAt = useRef<number | null>(null), healthNoneAt = useRef<number | null>(null);
   // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick where health is answered,
   // with its figures or with an error: every panel has just asked for itself as it was drawn (OPEN-1, 20 Dec 2026: until
   // then health's answer moved it, each panel that takes the tick itself, not a slower rhythm of it, was asked again as
@@ -188,6 +205,7 @@ export default function App() {
     if (refreshing.current) return;
     refreshing.current = true;
     let answered = false;
+    healthAskedAt.current = backsSoFar();
     try {
       const h = await api<Health>("health"); answered = true;
       setHealth(h); setHealthErr(null); feedFrom(h);
@@ -208,8 +226,16 @@ export default function App() {
     // just moved the tick, so each panel that takes it asked again after the connection came back; a second move would
     // ask them again and drop those answers). Until then the "online" was dropped here (one at a time) and health's
     // failure, the DATA chip's ✕, stood until the next minute's refresh. Where health was answered, this refresh has
-    // done what the "online" asked
-    if (onlineMeanwhile.current) { onlineMeanwhile.current = false; if (!answered) void refresh(false, true); }
+    // done what the "online" asked.
+    // NET-3 (21 Dec 2026): the same where the connection came back without an "online" (BACK_EVENT, its count moved: a
+    // flaky link, the opening's burst of answers, lib/hold.ts) while health was on its way, and it then got no answer;
+    // where it comes back later, the BACK_EVENT listener below asks. Once: a follow-up that gets no answer waits for the
+    // next refresh (health asked at most twice a refresh where its route never answers and the others do)
+    const at = healthAskedAt.current; healthAskedAt.current = null;
+    const back = !followUp && at != null && backsSoFar() !== at, again = !answered && (onlineMeanwhile.current || back);
+    onlineMeanwhile.current = false;
+    healthNoneAt.current = answered || followUp || again ? null : at;
+    if (again) void refresh(false, true);
   }, [signedIn]);
 
   // The refresh loop: every 60 s, whether a market is open or not (OPEN_INTERVAL and CLOSED_INTERVAL above; until BR-1 this
@@ -233,6 +259,16 @@ export default function App() {
   // chip are not: that refresh's answer is the one they ask for). Only while signed in, and a sign-in or sign-out forgets
   // it (the cross-check of NET-2: a note left from before a sign-out would ask health with no token)
   useEffect(() => { if (!signedIn) return; const f = () => { if (refreshing.current) onlineMeanwhile.current = true; else void refresh(); }; window.addEventListener("online", f); return () => { window.removeEventListener("online", f); onlineMeanwhile.current = false; }; }, [refresh, signedIn]);
+  // NET-3 (21 Dec 2026): the connection's return without an "online" (BACK_EVENT, lib/net.ts) after a refresh whose health
+  // got no answer: health is asked again at once, as the follow-up above (no tick moved: that refresh moved it, and each
+  // panel that takes it asked again), instead of the DATA chip's ✕ standing until the next minute. Only a return of the
+  // connection (its count moved): refusalOver's BACK_EVENT is the server's database, and says nothing of health. A refresh
+  // on its way asks at its own end (above). Only while signed in; a sign-in or sign-out forgets it
+  useEffect(() => {
+    if (!signedIn) return;
+    const f = () => { const at = healthNoneAt.current; if (at != null && at !== backsSoFar() && !refreshing.current) { healthNoneAt.current = null; void refresh(false, true); } };
+    window.addEventListener(BACK_EVENT, f); return () => { window.removeEventListener(BACK_EVENT, f); healthAskedAt.current = null; healthNoneAt.current = null; };
+  }, [refresh, signedIn]);
 
   const setPrefs = (p: Prefs) => { setPrefsState(p); savePrefs(p); };
   // signing out also ends this device's notifications: they belong to the account, and it is leaving this browser

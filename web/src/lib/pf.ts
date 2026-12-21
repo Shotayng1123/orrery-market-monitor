@@ -10,7 +10,7 @@
 // finds in the account, takes its kept answer with it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, getToken, onSignInEnd, remembered, tokenId } from "./api";
-import { keptShown } from "./net";
+import { BACK_EVENT, backsSoFar, keptShown } from "./net";
 import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
@@ -149,23 +149,38 @@ export interface Read<T> { data: T | null; error: PfError | null; loading: boole
 export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders", query: Query | null, tick: number | string): Read<T> {
   const [s, set] = useState<{ data: T | null; error: PfError | null; loading: boolean; keptAt: number | null }>({ data: null, error: null, loading: query != null, keptAt: null });
   const [again, setAgain] = useState(0), key = query ? JSON.stringify(query) : null, last = useRef<string | null>(null);
+  // NET-3 (21 Dec 2026): as a panel of the other tabs (lib/useApi.ts, NET-2): a read that got no answer asks again when the
+  // connection comes back (BACK_EVENT, lib/net.ts), not at its own turn (the list and a book every five refreshes), and its
+  // kept copy goes with its part of the bar. Until then it had no such path. `none`: the last read got no answer, set as
+  // it fails (the kept copy is read after it); a read on its way is not asked again (`onItsWay`: its answer is coming);
+  // `askedAgain`: the next read is the ask again below, which does not ask again. A refusal is an answer: it waits for
+  // RETRY or its turn, as before
+  const none = useRef(false), onItsWay = useRef(false), askedAgain = useRef(false);
+  useEffect(() => { const f = () => { if (none.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   useEffect(() => {
+    const retry = askedAgain.current; askedAgain.current = false;   // NET-3: this read is the ask again below
     if (key == null) return;
     let alive = true;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
     const asked = getToken(), q = JSON.parse(key) as Query, kk = MOCK ? null : keepKey(tokenId(asked), action, q);
     if (last.current !== `${action}|${key}`) { last.current = `${action}|${key}`; set({ data: null, error: null, loading: true, keptAt: null }); }   // another book: not the last one's rows
+    const backs = backsSoFar();   // NET-3: how many times the connection had come back when this was asked
+    onItsWay.current = true;
     call<T>(action, q)
-      .then((d) => { if (alive) set({ data: d, error: null, loading: false, keptAt: null }); if (kk && getToken() === asked) hold(kk, d); })
+      .then((d) => { if (alive) { onItsWay.current = false; none.current = false; set({ data: d, error: null, loading: false, keptAt: null }); } if (kk && getToken() === asked) hold(kk, d); })
       .catch(async (e: unknown) => {
         const err = e instanceof PfError ? e : new PfError(0, String(e));
+        // NET-3: no answer, and the connection came back while this read was on its way: its BACK_EVENT found it on its way
+        // and asked nothing, so it asks again now, once (as lib/useApi.ts); `onItsWay` stays set until that read is made
+        if (alive && err.status === 0 && !retry && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
+        if (alive) { onItsWay.current = false; none.current = err.status === 0; }
         // no longer a book of this account; not when the server's paper switch is off (its own sentence): the book and
         // what this device keeps of it stay (DC-3 of the second review of P-1)
         if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string") forgetBook(q.id);
         const kept = kk && err.status === 0 ? await held<T>(kk) : null;
         if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
       });
-    return () => { alive = false; };
+    return () => { alive = false; onItsWay.current = false; };
   }, [action, key, tick, again]);
   const reload = useCallback(() => setAgain((n) => n + 1), []);
   // a kept copy on screen is the bar's kept data, with its time (the second review of NC-1: until then the bar gave the
