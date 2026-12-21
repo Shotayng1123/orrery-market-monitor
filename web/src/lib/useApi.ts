@@ -41,17 +41,18 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // the kept copy to be read (lib/keep.ts), and a BACK_EVENT fired meanwhile found the panel neither waiting nor on its way.
   // `askedAgain`: the next ask is NET-2's ask again below, which does not ask again in its turn.
   // NET-2b (21 Dec 2026): `refusedLast`: the last request was refused (the server answered it with an error), set as it is;
-  // `backsSeen`: the connection's returns (lib/net.ts backsSoFar) at this panel's last BACK_EVENT
-  const failed = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(backsSoFar());
+  // `backsSeen`: the connection's returns (lib/net.ts backsSoFar) at this panel's last BACK_EVENT, or when it began to
+  // listen (a return before then is not the panel's: it asks for itself just after)
+  const failed = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(0);
   // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
   // dropped it, and each refused panel answered set the others asking again).
-  // NET-2b: a refused panel is asked again at the database's return (refusalOver's BACK_EVENT, the count unmoved) and at
-  // each refresh (REFRESH_EVENT below), not at the connection's: the server answered it, and the connection's return says
-  // nothing of it. Asked again at the connection's too, refused panels and a request that gets no answer set each other
-  // asking without end (each refusal that came after that failure was a return of the connection): since NET-2 set
-  // `failed` as a request fails, 475 requests in 8 s on MARKETS with its alerts and table never answered and its yield
-  // curves and series refused, where the page before NET-2 made 9 (e2e/back-online.cjs)
-  useEffect(() => { const f = () => { const conn = backsSoFar() !== backsSeen.current; backsSeen.current = backsSoFar(); if ((waiting.current || failed.current) && !onItsWay.current && !(conn && refusedLast.current)) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  // NET-2b: a refused panel is asked again where another panel the server refused is answered (refusalOver's BACK_EVENT,
+  // the count unmoved) and at each refresh (REFRESH_EVENT below), not at the connection's return: the server answered it,
+  // and the connection's return says nothing of it. The first answer after a request that got no answer is such a return,
+  // a refusal too, so until then refused panels and a request that got no answer set each other asking for as long as
+  // their answers took turns: a burst at each refresh, and since NET-2 (`failed`, set as a request fails) also as the
+  // page opened, where some of the page's requests got no answer and others were refused (e2e/back-online.cjs)
+  useEffect(() => { backsSeen.current = backsSoFar(); const f = () => { const conn = backsSoFar() !== backsSeen.current; backsSeen.current = backsSoFar(); if ((waiting.current || failed.current) && !onItsWay.current && !(conn && refusedLast.current)) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   // a panel whose last refresh the server refused asks again at each of the app's refreshes, not only at its own turn
   // (BR-1: Research's lists every ten refreshes, the yield curves every thirty, kept the bar up that long)
   useEffect(() => { const f = () => { if (wasRefused.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
