@@ -17,7 +17,7 @@
 // refreshes on; (4) an answer cut off while it is read (lib/api.ts: r.text() threw before the opening's hold and before
 // netFail), drawn under the opening, and with no BACK_EVENT to follow it, until the panel's own turn.
 // WS-2 (21 Dec 2026): the watchlist's list of starred names (lib/watch.ts), which until then was read again only when a
-// star was pressed, is read again as a panel is; checked so it fails on the page before WS-2.
+// star was pressed or a name added, is read again as a panel is; checked so it fails on the page before WS-2.
 // Run from web/:  node e2e/run.cjs back-online   (the runner starts the built site this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs"); const http = require("http");
 const PREVIEW = "http://localhost:5187/orrery-market-monitor/";
@@ -56,6 +56,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if (a === "pf_list") return ok({ rows: net.books, cap: 5, open: net.books.length });
   // the watchlist (WS-2): its list, one row on WATCHLIST for it, and nothing in its feed
   if (a === "watch_syms") return ok({ symbols: ["7203.T"] });
+  if (a === "watch_set") { const w = JSON.parse(r.request().postData() || "{}"); return ok({ symbols: w.on ? ["7203.T", w.symbol] : ["7203.T"] }); }
   if (a === "watch_list") return ok({ rows: [WROW] });
   if (a === "watch_feed") return ok({ alerts: [], news: [], research: [] });
   if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false, ...net.me }); if (a === "table") return ok(table()); return r.fallback(); }); };
@@ -363,20 +364,42 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   { const { c, q, errs } = await laptop(b);
     const star = () => q.evaluate(() => { const e = document.querySelector(".star"); return e ? { cls: e.className, text: e.textContent } : null; });
     await q.goto(PREVIEW + "#watch", { waitUntil: "networkidle" }); await q.waitForSelector(".star.on", { timeout: 8000 }); await q.waitForTimeout(1000);
-    // no answer as the page opens, and health's answer, held until then, comes after it (the connection's return, with no
-    // "online"): the list is read again, and its star is lit, not a "?" until a star is pressed
-    net.downActs = ["watch_syms"]; net.park = { health: 1 }; const tR = Date.now(); await q.reload({ waitUntil: "load" });
-    const unread = await until(async () => asked(tR, "watch_syms") >= 1 && (net.parked.health ?? []).length >= 1 && !!(await q.$(".star.unk")), 8000); net.downActs = [];
-    const s0 = await star(); const tRel = Date.now(); go("health", "answer");
+    // no answer as the page opens; the page's first refresh ends (its read again then gets no answer either), and the
+    // table's answer, held until then, comes after it: the connection's return with no "online" and no refresh (the
+    // review of WS-2: a return at the first refresh's health was also that refresh's end, which read it anyway). The
+    // fault is lifted and the table let go together, so a read on its way then is counted after
+    net.downActs = ["watch_syms"]; net.park = { table: 1 }; const tR = Date.now(); await q.reload({ waitUntil: "load" });
+    const unread = await until(async () => asked(tR, "watch_syms") >= 1 && outN(tR, "health") >= 1 && (net.parked.table ?? []).length >= 1 && !!(await q.$(".star.unk")), 8000);
+    await q.waitForTimeout(800); const s0 = await star();
+    net.downActs = []; const tRel = Date.now(); go("table", "answer");
     const lit = await until(async () => outN(tRel, "watch_syms") >= 1 && !!(await q.$(".star.on")), 8000, 100); await q.waitForTimeout(800);
-    ck(`no answer for the list of starred names ("${s0?.text}"): once the connection is back it is read again and the star is lit within 8 s, not a "?" until a star is pressed (${asked(tRel, "watch_syms")} reads)`, unread && lit, { s0, s1: await star(), trail: trail(tR) });
-    ck(`  once after health's answer (${asked(tRel, "watch_syms")}); before it, while it got no answer, read at most once for each of the page's few other answers, not in a loop with WATCHLIST's own list and feed, which follow each change of it (${asked(tR, "watch_syms", tRel)} reads in ${tRel - tR} ms)`, asked(tRel, "watch_syms") <= 1 && asked(tR, "watch_syms", tRel) <= 8, { trail: trail(tR).slice(0, 600) });
+    ck(`no answer for the list of starred names ("${s0?.text}"): once the connection is back it is read again and the star is lit within 8 s, not a "?" until a star is pressed or a name added (${asked(tRel, "watch_syms")} reads)`, unread && lit, { s0, s1: await star(), trail: trail(tR) });
+    ck(`  once after the table's answer (${asked(tRel, "watch_syms")}); before it, while it got no answer, read at most once for each of the page's few other answers, not in a loop with WATCHLIST's own list and feed, which follow each change of it (${asked(tR, "watch_syms", tRel)} reads in ${tRel - tR} ms)`, asked(tRel, "watch_syms") <= 1 && asked(tR, "watch_syms", tRel) <= 10, { trail: trail(tR).slice(0, 600) });
     // refused as the page opens (its database); the server then serves: the next refresh reads it again
     await q.waitForTimeout(500); net.dbActs = ["watch_syms"]; const tD = Date.now(); await q.reload({ waitUntil: "load" });
     const refused = await until(async () => asked(tD, "watch_syms") >= 1 && !!(await q.$(".star.unk")), 8000); await q.waitForTimeout(1000);
     net.dbActs = []; const tF = Date.now(); await q.locator("#nxt").click();
     const lit2 = await until(async () => outN(tF, "watch_syms") >= 1 && !!(await q.$(".star.on")), 8000, 100);
     ck(`the list refused as the page opens: once the server serves, the next refresh reads it again and the star is lit (${asked(tF, "watch_syms")} reads)`, refused && lit2, { s: await star(), trail: trail(tD) });
+    // refused again, a refresh's read on its way (its refusal 3 s on), and a "?" pressed meanwhile: the press is that
+    // read's, and when it is refused the line at the foot says so (the review of WS-2: the press asked nothing, and
+    // nothing was said)
+    await q.waitForTimeout(500); net.dbActs = ["watch_syms"]; const tP = Date.now(); await q.reload({ waitUntil: "load" });
+    await until(async () => !!(await q.$(".star.unk")), 8000); await q.waitForTimeout(1000);
+    net.hold = { watch_syms: 3000 }; const tN = Date.now(); await q.locator("#nxt").click();
+    const onWay = await until(() => asked(tN, "watch_syms") >= 1, 5000); await q.waitForTimeout(300);
+    await q.locator(".star.unk").first().click();
+    const said = await until(async () => /Your watchlist could not be read/.test(await q.evaluate(() => document.querySelector("#watchbar")?.textContent ?? "")), 8000, 100);
+    ck(`a "?" pressed while a refresh's read of the list is on its way waits for that read, and the line at the foot says it still cannot be read (${asked(tN, "watch_syms")} reads)`, onWay && said, { bar: await q.evaluate(() => document.querySelector("#watchbar")?.textContent ?? null), trail: trail(tP) });
+    // and a name added through the add box while such a read is on its way: the write's answer is the server's list, and
+    // the older read's refusal, which comes after it, does not put the stars back to "?"
+    await q.waitForTimeout(4000); net.hold = { watch_syms: 3000 }; const tA = Date.now(); await q.locator("#nxt").click();
+    await until(() => asked(tA, "watch_syms") >= 1, 5000); await q.waitForTimeout(300);
+    await q.locator("#wl-add").fill("NVDA"); await q.locator("#wl-add").press("Enter");
+    const added = await until(() => outN(tA, "watch_set") >= 1, 5000); await q.waitForTimeout(4000);
+    const sA = await star();
+    ck(`a name added while a read of the list is on its way: the stars show the write's list, not a "?" again when that older read is refused ("${sA?.text}")`, added && sA?.cls.includes("on"), { sA, trail: trail(tA) });
+    net.hold = {}; net.dbActs = [];
     // a server that keeps refusing it, beside a route that never answers (each refresh then has a return of the
     // connection): read at each refresh, never at each return
     await q.waitForTimeout(500); net.dbActs = ["watch_syms"]; net.downActs = ["alerts"]; net.hold = { watch_list: 300 }; const t2 = Date.now(); await q.reload({ waitUntil: "load" }); await q.waitForTimeout(2000);
