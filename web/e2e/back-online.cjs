@@ -80,12 +80,16 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   console.log("\n[(i) a laptop: the connection comes back while a refresh's health is on its way]");
   { const { c, q, errs } = await laptop(b);
     await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(1500);
-    // the refresh-now chip's refresh, its health held until the check lets it go: with no answer, answered, or (the
-    // control) with no answer and the "online" after the refresh has ended
-    for (const kind of ["fail", "answered", "control"]) {
+    // the refresh-now chip's refresh, its health held until the check lets it go: with no answer, with no answer and a new
+    // sign-in token of the same account meanwhile (a password change, lib/api.ts: the re-check of NET-3 found its "online"
+    // dropped where the refresh compared the token itself), answered, or (the control) with no answer and the "online"
+    // after the refresh has ended
+    const token2 = token.replace(/\.sig$/, ".sig2");
+    for (const kind of ["fail", "password", "answered", "control"]) {
       const h0 = await hlth(q);
       net.park.health = 1; await q.locator("#nxt").click(); const parked = await until(() => (net.parked.health ?? []).length > 0, 5000);
       if (kind !== "control") await q.evaluate(() => window.dispatchEvent(new Event("online")));
+      if (kind === "password") await q.evaluate((t) => localStorage.setItem("om_token", t), token2);
       // (NET-3: in the control the table's and the alerts' asks get no answer too, so that no answer comes before the
       // "online" (BACK_EVENT would ask health itself) and the "online" alone asks it)
       if (kind === "control") net.failOnce = { table: 1, alerts: 1 };
@@ -100,6 +104,7 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
         ck(`health gets no answer after the connection came back while it was on its way: it is asked again at once and, with its answer, the DATA chip is ok, not a ✕ until the next minute (${JSON.stringify(n)})`, parked && !!h0?.cls.includes("hl-ok") && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h0, h1, trail: trail(tRel), errs });
         ck(`  and that ask is health's alone: the tick moved once (the table and the alerts asked once each), health asked once more (${JSON.stringify(n)})`, n.table === 1 && n.alerts === 1 && n.health === 1, { n, trail: trail(tRel) });
       }
+      if (kind === "password") ck(`  and where a password change gave this browser a new token of the same account while health was on its way: health is still asked again and the DATA chip is ok (${JSON.stringify(n)})`, parked && !!h0?.cls.includes("hl-ok") && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h0, h1, trail: trail(tRel), errs });
       if (kind === "answered") ck(`health answered after the connection came back while it was on its way: nothing more is asked (health none after it, the table and the alerts once each) (${JSON.stringify(n)})`, parked && ok && n.health === 0 && n.table === 1 && n.alerts === 1, { n, trail: trail(tRel) });
       if (kind === "control") ck(`the "online" after the refresh has ended: health is asked at once and, with its answer, the DATA chip is ok, as before (${JSON.stringify(n)})`, parked && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1 && n.health === 1, { n, h1, trail: trail(tRel) });
       await q.waitForTimeout(1500);

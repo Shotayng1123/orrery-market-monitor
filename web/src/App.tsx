@@ -192,7 +192,7 @@ export default function App() {
   // `healthAskedAt` (NET-3, 21 Dec 2026): how many times the connection had come back (lib/net.ts backsSoFar) when the
   // refresh on its way asked health; `healthNoneAt`: the same for the last refresh, where its health got no answer (null
   // where it was answered, or health has been asked again since). A sign-in or sign-out forgets the second (BACK_EVENT
-  // below); a refresh that ends under another sign-in than it began with asks nothing again (its end, below)
+  // below); a refresh that ends under another account's sign-in than it began with, or none, asks nothing again (its end)
   const refreshing = useRef(false), onlineMeanwhile = useRef(false), healthAskedAt = useRef<number | null>(null), healthNoneAt = useRef<number | null>(null);
   // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick where health is answered,
   // with its figures or with an error: every panel has just asked for itself as it was drawn (OPEN-1, 20 Dec 2026: until
@@ -206,7 +206,7 @@ export default function App() {
     if (refreshing.current) return;
     refreshing.current = true;
     let answered = false;
-    const tok = getToken();   // NET-3: the sign-in this refresh asks for (its end asks nothing again for another)
+    const tok = tokenId(getToken());   // NET-3: the account this refresh asks for (its end asks nothing again for another)
     healthAskedAt.current = backsSoFar();
     try {
       const h = await api<Health>("health"); answered = true;
@@ -233,11 +233,12 @@ export default function App() {
     // flaky link, the opening's burst of answers, lib/hold.ts) while health was on its way, and it then got no answer;
     // where it comes back later, the BACK_EVENT listener below asks. Once: a follow-up that gets no answer waits for the
     // next refresh (health asked at most twice a refresh where its route never answers and the others do). Nothing again
-    // where the sign-in changed while this refresh was on its way (the review of NET-3: the sign-out's own forgetting, in
-    // the listener's cleanup below, also ran at the mount React makes twice in development, and dropped this refresh's
-    // note while it was on its way, so the page's first refresh never asked health again on the development servers)
+    // where the account signed in changed while this refresh was on its way (the review of NET-3: the sign-out's own
+    // forgetting, in the listener's cleanup below, also ran at the mount React makes twice in development, and dropped
+    // this refresh's note while it was on its way, so the page's first refresh never asked health again on the
+    // development servers)
     const at = healthAskedAt.current; healthAskedAt.current = null;
-    const same = getToken() === tok;
+    const same = tokenId(getToken()) === tok;   // the account's, not the token's: a password change gives a new token
     const back = same && !followUp && at != null && backsSoFar() !== at, again = same && !answered && (onlineMeanwhile.current || back);
     onlineMeanwhile.current = false;
     healthNoneAt.current = !same || answered || followUp || again ? null : at;
