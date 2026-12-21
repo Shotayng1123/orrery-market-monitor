@@ -70,6 +70,7 @@ import * as pfCal from "../supabase/functions/_shared/pf/calendar.ts";
 import * as pfPresets from "../supabase/functions/_shared/pf/presets.ts";
 import * as pfView from "../supabase/functions/_shared/pf/view.ts";
 import * as pfWords from "../supabase/functions/_shared/pf/words.ts";
+import { failedTitle } from "../web/src/lib/failed.ts";
 import * as pfMoney from "../supabase/functions/_shared/pf/money.ts";
 import { parseAmount as pfAmount, fmtFull as pfFull, fmtShort as pfShort } from "../supabase/functions/_shared/pf/money.ts";
 import { LIMIT_WAIT_MS, PF_ACTIONS, pfRoute, type PfDeps } from "../supabase/functions/_shared/pf/route.ts";
@@ -8404,7 +8405,11 @@ for (const s of W.steps) {
     // pin as it was (loadUniverse b64c628f7d105795, earnings 7d5409d5bc44ebd2, earnings 1 5a73040cc2d33193, earnings 60
     // f5a718b38725ff4f, watch_list da1383c7c1d22c38). The answers stay main's, byte for byte (MAIN_SHA unchanged): the
     // world's twins are stored with the list first in NAME_ORDER first, as the calendar and the companies now take them.
-    const MAIN_SHA = "d00d1e81a86d5b55b7e1f10425837d75c439d6ae81dc2d93b5df9ef169ca27dc";
+    // ERR-1 (21 Dec 2026) changes 14 answers' notes and nothing else, in both worlds (measured: main's answers and this
+    // tree's, compared field by field): the 7 stock pages' FINANCIALS note (finNote) and the 7 hover cards' statements
+    // note, "statements unavailable: HTTP 404 https://…" (the world's Yahoo has no statements) to "statements
+    // unavailable: Yahoo Finance could not be read". MAIN_SHA was d00d1e81a86d5b55 until then.
+    const MAIN_SHA = "6ef679967f08850c52586d0434325be43f6900b15016e467b6ce23bc58e26442";
     const MAIN_REQ: Record<string, [number, string]> = {
       "import": [0, "e3b0c44298fc1c14"], "loadUniverse": [2, "6636d1f22a471f7a"], "search Electronics": [4, "05269100b0e8529f"], "search 2330": [3, "8bf5d4a1d92c2cb8"],
       "search Toyota": [3, "89e9a4183631ba2a"], "earnings": [1, "a5cebcdc85c4fe77"], "earnings 1": [1, "15bc32e066f15432"], "earnings 60": [1, "58c60226ddb0cd8d"],
@@ -8690,7 +8695,7 @@ for (const file of ["morning_note.ts", "weekly_strategy.ts"]) {
     ck(`a watched Taiwan stock's alert keeps the name it has today, the one it was watched under (${al(withW).join("; ")}); a watched TOPIX name keeps its list's English name, not the one it was watched under; the alerts as without TWSE's rows (A-5)`,
       withW.alerts.find((a) => a.symbol === "2330.TW")?.name === WATCHED_AS && withW.alerts.find((a) => a.symbol === "5838.T")?.name === "Rakuten Bank" && JSON.stringify(withW.alerts) === JSON.stringify(sevenW.alerts) && same("scan") && same("scan NY"), { with: al(withW), without: al(sevenW) });
     // the seven lists alone: every reader's answer is main's, byte for byte, and TWSE's rows change none of them
-    ck(`on the seven lists every reader answers as main c0b65bf does, byte for byte (sha256 ${spSha(sevenW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}), and with TWSE's rows the same (${spSha(withW).slice(0, 16)})`, spSha(sevenW) === MAIN_SHA && spSha(withW) === MAIN_SHA,
+    ck(`on the seven lists every reader answers as main c0b65bf does, byte for byte but ERR-1's 14 statements notes (sha256 ${spSha(sevenW).slice(0, 16)}, main's ${MAIN_SHA.slice(0, 16)}), and with TWSE's rows the same (${spSha(withW).slice(0, 16)})`, spSha(sevenW) === MAIN_SHA && spSha(withW) === MAIN_SHA,
       { seven: spSha(sevenW), with: spSha(withW), differ: Object.keys(sevenW.out).filter((k) => !same(k)) });
     // each reader's requests, as sent, in order (the database's and Yahoo's): with the one parameter idx=neq.TWSE taken
     // out of each database request that has it, the list main sends, of the same length, in both worlds. A filter added to
@@ -11073,6 +11078,8 @@ const test = (row, col, cond) => {
   if (op === "eq") return x === v; if (op === "neq") return x != null && x !== v;
   if (op === "in") return x != null && v.replace(/^\(|\)$/g, "").split(",").map((s) => s.replace(/^"|"$/g, "")).includes(x);
   if (op === "gte") return x != null && x >= v; if (op === "gt") return x != null && x > v; if (op === "lte") return x != null && x <= v; if (op === "lt") return x != null && x < v;
+  // (ERR-1: health's read of the last daily run, "daily:%")
+  if (op === "like") return x != null && new RegExp("^" + v.split("").map((ch) => (ch === "%" || ch === "*" ? ".*" : /[A-Za-z0-9_:-]/.test(ch) ? ch : "\\" + ch)).join("") + "$").test(x);
   return true;
 };
 async function rest(u, init) {
@@ -11114,6 +11121,19 @@ globalThis.fetch = async (input, init = {}) => {
   const u = new URL(raw);
   if (u.hostname === "standin.invalid") return rest(u, init);
   rec.push("OUT " + u.hostname);
+  // ERR-1's failures, as a case names them (C.yahoo, "<part>-<how>"): Yahoo's cookie, crumb, quote, chart or statements
+  // answering 429 ("-429"), getting no answer ("-cut": Deno's words, which carry the request's address, the quote's with
+  // its crumb) or none within its limit ("-late": AbortSignal's TimeoutError); "all-but-crumb": every request to Yahoo
+  // but the cookie's and the crumb's gets no answer; "statements-one": its statements answer one line, a year's revenue;
+  // the push service getting no answer or none within its limit ("push-cut", "push-late")
+  const Y = C.yahoo || "", cut = () => new TypeError("error sending request for url (" + raw + "): client error (Connect): tcp connect error: Connection refused (os error 111)"), late = () => new DOMException("Signal timed out.", "TimeoutError");
+  if (u.hostname === "fcm.googleapis.com" && Y === "push-cut") throw cut();
+  if (u.hostname === "fcm.googleapis.com" && Y === "push-late") throw late();
+  const part = !u.hostname.endsWith("yahoo.com") ? "" : u.hostname === "fc.yahoo.com" ? "cookie" : u.pathname.includes("/v1/test/getcrumb") ? "crumb" : u.pathname.includes("/v7/finance/quote") ? "quote" : u.pathname.includes("/v8/finance/chart") ? "chart" : u.pathname.includes("fundamentals-timeseries") ? "statements" : "other";
+  if (part && Y === part + "-429") return new Response("Too Many Requests", { status: 429 });
+  if (part && (Y === part + "-cut" || (Y === "all-but-crumb" && part !== "cookie" && part !== "crumb"))) throw cut();
+  if (part && Y === part + "-late") throw late();
+  if (part === "statements" && Y === "statements-one") { const ty = (u.searchParams.get("type") || "").split(","); return new Response(JSON.stringify({ timeseries: { result: ty.filter((t) => t === "annualTotalRevenue").map((t) => ({ meta: { type: [t] }, [t]: [{ asOfDate: "2026-03-31", periodType: "12M", currencyCode: "JPY", reportedValue: { raw: 4.5e13 } }] })) } }), { status: 200 }); }
   if (u.hostname === "fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=standin; Path=/" } });
   if (u.pathname.includes("/v1/test/getcrumb")) return new Response("standin-crumb", { status: 200 });
   const syms = (u.searchParams.get("symbols") || "").split(",").filter(Boolean);
@@ -11760,6 +11780,125 @@ globalThis.fetch = async (input, init = {}) => {
         NOTE_LINES.every((l) => notes.out.includes(l + "\n")), notes.out.split("\n").filter((l) => l.startsWith("    2026")));
       const said = [slow, hung, other, pfOut, srcOut, stall, inline, inlineCut, notes].flatMap((r) => `${r.out}\n${r.err}`.split("\n")).filter((l) => /ZqLCXs|statement timeout|does not exist|permission denied/.test(l));
       ck("and none of these runs prints a message of the database's", said.length === 0, said.slice(0, 5));
+    }
+    // ERR-1 (21 Dec 2026): what the page is told when a route fails for a reason that is not its database's. Until then
+    // the catch-all answered 500 with the failure's own message: for the stock page, the hover card and a chart, Yahoo's
+    // ("yahoo quote: HTTP 429") or the runtime's, whose words carry the request's address, the quote's with its crumb;
+    // FINANCIALS' note and the hover card's statements note carried the statements' address; SEND A TEST the device's push
+    // address; health the jobs' failed addresses and crumbs. A world of its own (its quotes, BADT and the one-line
+    // statements, touch no other case), with the stand-in's failures named per case (C.yahoo)
+    console.log("\n[ERR] ERR-1 (21 Dec 2026): a route that fails for a reason other than its database's answers fixed words: 502 where Yahoo Finance could not be read, 404 \"no quote for …\" for a symbol it does not know, 500 for the server's own fault, never the failure's own words; FINANCIALS', SEND A TEST's and health's words carry no address and no crumb");
+    {
+      const SOURCE_UNREAD = "Yahoo Finance could not be read", FAULT = "the Monitor's server met an error of its own and could not answer", PUSH_UNREACHED = "The push service could not be reached; try again in a minute";
+      const NOT_READ = `statements unavailable: ${SOURCE_UNREAD}`, EDB_NOT_READ = "EDINET DB could not be read";
+      // a VAPID pair and a device's keys made for this run (none is kept in the repository)
+      const vp = generateKeyPairSync("ec", { namedCurve: "prime256v1" }).privateKey.export({ format: "jwk" }) as { x: string; y: string; d: string };
+      const VAPID = { VAPID_PUBLIC_KEY: b64u(new Uint8Array([4, ...unb64u(vp.x), ...unb64u(vp.y)])), VAPID_PRIVATE_KEY: vp.d };
+      const ua = createECDH("prime256v1"); ua.generateKeys();
+      const DEV = { id: 1, user_id: USER, endpoint: "https://fcm.googleapis.com/fcm/send/standin-device-token", p256dh: b64u(new Uint8Array(ua.getPublicKey())), auth: b64u(new Uint8Array(16).map((_, k) => k * 7 + 1)), scope: "all", kinds: null, sigma_line: null, fails: 0 };
+      const TEST = { qs: "action=push_test", method: "POST", body: { endpoint: DEV.endpoint } };
+      const RECENT = "2026-12-11T11:00:00Z";
+      type ErrCase = Case & { yahoo?: string };
+      // (health first: the world's clock moves seven hours a case, and health lists a source's last error for a week)
+      const E: ErrCase[] = [
+        { key: "health, the jobs' words with an address and a crumb", qs: "action=health", tables: tbl({
+          job_runs: [{ job: "tick", at: "2026-12-11T12:05:00Z", ok: false, detail: "quotes_latest: canceling statement due to statement timeout" }, { job: "daily:flow", at: RECENT, ok: false, detail: "quotes: error sending request for url (https://query2.finance.yahoo.com/v7/finance/quote?symbols=AAPL&crumb=standin-crumb-of-a-job): client error (Connect)" }],
+          source_status: [{ name: "yahoo", last_ok: null, last_error: "spark: HTTP 429 https://query2.finance.yahoo.com/v8/finance/spark?symbols=%5EN225&crumb=standin-crumb-of-a-job", last_error_at: RECENT }] }) },
+        { key: "health, the jobs' runs with no words", qs: "action=health", tables: tbl({ job_runs: [{ job: "tick", at: "2026-12-11T12:09:00Z", ok: true, detail: null }, { job: "daily:flow", at: RECENT, ok: true, detail: null }], source_status: [{ name: "yahoo", last_ok: RECENT, last_error: null, last_error_at: null }] }) },
+        { key: "health, a failed tick with no words", qs: "action=health", tables: tbl({ job_runs: [{ job: "tick", at: "2026-12-11T12:09:00Z", ok: false, detail: null }] }) },
+        { key: "stock, Yahoo's quote answers 429", qs: "action=stock&symbol=AAPL", tables: ASSET, yahoo: "quote-429" },
+        { key: "stock, Yahoo's crumb answers 429", qs: "action=stock&symbol=AAPL", tables: ASSET, yahoo: "crumb-429" },
+        { key: "stock, Yahoo's quote gets no answer", qs: "action=stock&symbol=AAPL", tables: ASSET, yahoo: "quote-cut" },
+        { key: "stock, Yahoo's quote gets none within its limit", qs: "action=stock&symbol=AAPL", tables: ASSET, yahoo: "quote-late" },
+        { key: "asset, Yahoo's quote answers 429", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET, yahoo: "quote-429" },
+        { key: "series, Yahoo's chart answers 429", qs: "action=series&symbol=AAPL&range=12M", tables: ASSET, yahoo: "chart-429" },
+        { key: "series, Yahoo's chart gets no answer", qs: "action=series&symbol=AAPL&range=1D", tables: ASSET, yahoo: "chart-cut" },
+        { key: "series, a symbol Yahoo's chart does not know", qs: "action=series&symbol=AAPL&range=12M", tables: ASSET },
+        { key: "stock, a symbol Yahoo does not know", qs: "action=stock&symbol=ZZZZQ", tables: ASSET },
+        { key: "asset, a symbol Yahoo does not know", qs: "action=asset&symbol=ZZZZQ&lite=1", tables: ASSET },
+        { key: "stock, no symbol", qs: "action=stock&symbol=", tables: ASSET },
+        { key: "asset, no symbol", qs: "action=asset&symbol=&lite=1", tables: ASSET },
+        { key: "stock, a fault of the server's own", qs: "action=stock&symbol=BADT", tables: ASSET },
+        { key: "stock, its statements not read", qs: "action=stock&symbol=AAPL", tables: ASSET },
+        { key: "asset, its statements not read", qs: "action=asset&symbol=AAPL&lite=1", tables: ASSET },
+        { key: "stock, EDINET DB not read", qs: "action=stock&symbol=7203.T", tables: ASSET, env: { EDINETDB_API_KEY: "standin-edb-key" } },
+        { key: "stock, EDINET DB not read, Yahoo's statements stand in", qs: "action=stock&symbol=7203.T", tables: ASSET, env: { EDINETDB_API_KEY: "standin-edb-key" }, yahoo: "statements-one" },
+        { key: "stock, no EDINET DB key", qs: "action=stock&symbol=7203.T", tables: ASSET },
+        { key: "push_test, the push service gets no answer", ...TEST, tables: tbl({ push_subs: [DEV] }), env: VAPID, yahoo: "push-cut" },
+        { key: "push_test, the push service answers none within its limit", ...TEST, tables: tbl({ push_subs: [DEV] }), env: VAPID, yahoo: "push-late" },
+        { key: "push_test, the server's key", ...TEST, tables: tbl({ push_subs: [DEV] }) },
+        { key: "push_test, the device's stored keys", ...TEST, tables: tbl({ push_subs: [{ ...DEV, p256dh: "c3RhbmRpbmtleQ" }] }), env: VAPID },
+      ];
+      const Q = (price: number, ccy: string, name: string, ex: string, at: number) => ({ regularMarketPrice: price, regularMarketPreviousClose: price * 0.99, currency: ccy, quoteType: "EQUITY", longName: name, fullExchangeName: ex, regularMarketTime: at, marketCap: 1e12, regularMarketVolume: 1e7 });
+      const errWorld = { at: "2026-12-11T12:10:00Z", user: USER, cases: E, tick: [], quotes: {
+        AAPL: Q(230, "USD", "Apple Inc.", "NasdaqGS", Date.parse("2026-12-11T12:00:00Z") / 1000), "7203.T": Q(3000, "JPY", "Toyota Motor Corporation", "Tokyo", Date.parse("2026-12-11T06:00:00Z") / 1000),
+        // a quote whose time no date can hold: the page's assembly throws a RangeError, a fault of the server's own
+        BADT: Q(10, "USD", "Bad Time Inc.", "NYSE", 1e13) } };
+      const errTmp = mkdtempSync(joinPath(tmpdir(), "orrery-err-"));
+      let er: { status: number | null; err: string; log: string; out: Record<string, DbrAns>; said: string[] };
+      try {
+        writeFileSync(joinPath(errTmp, "pre.cjs"), DBR_PRE); writeFileSync(joinPath(errTmp, "program.mjs"), DBR_PROGRAM); writeFileSync(joinPath(errTmp, "empty.cjs"), "module.exports = {};\n"); writeFileSync(joinPath(errTmp, "world.json"), JSON.stringify(errWorld));
+        const r = spawnSync(process.execPath, ["--require", joinPath(errTmp, "pre.cjs"), "--import", "tsx", joinPath(errTmp, "program.mjs")], { cwd: dbrJobs, encoding: "utf8", timeout: 180e3, env: { ...process.env, DBR_WORLD: joinPath(errTmp, "world.json"), DBR_STUBS: errTmp, DBR_SEEN: joinPath(errTmp, "seen.json"), DBR_ROOT: dbrRoot } });
+        try { er = { status: r.status, err: (r.stderr || "").slice(0, 1500), log: r.stdout || "", ...(JSON.parse(readFileSync(joinPath(errTmp, "seen.json"), "utf8") as string) as { out: Record<string, DbrAns>; said: string[] }) }; }
+        catch { er = { status: r.status, err: (r.stderr || "").slice(0, 1500), log: r.stdout || "", out: {}, said: [] }; }
+      } finally { rmSync(errTmp, { recursive: true, force: true }); }
+      const eo = er.out, body = (k: string) => eo[k]?.body as Record<string, unknown> | undefined, is = (k: string, st: number, error: string) => eo[k]?.status === st && JSON.stringify(eo[k]?.body) === JSON.stringify({ error });
+      const shown = (k: string) => `${eo[k]?.status} ${JSON.stringify(eo[k]?.body ?? eo[k]?.threw).slice(0, 110)}`;
+      ck(`ERR-1: the world ran to its end with no network: ${E.length} cases asked through the api's own handler, each answered (exit ${er.status})`,
+        er.status === 0 && er.said.length === 0 && E.every((c) => typeof eo[c.key]?.status === "number"), { status: er.status, err: er.err, said: er.said, threw: E.filter((c) => typeof eo[c.key]?.status !== "number").map((c) => [c.key, eo[c.key]?.threw]) });
+      const yq = E.filter((c) => c.qs === "action=stock&symbol=AAPL" && /quote|crumb/.test(c.yahoo ?? "")).map((c) => c.key), yqBad = yq.filter((k) => !is(k, 502, SOURCE_UNREAD));
+      ck(`ERR-1: the stock page, Yahoo's quote failing (its quote or its crumb answering 429, no answer, none within its limit), answers 502 {"error": "${SOURCE_UNREAD}"}, never Yahoo's words or the request's (${yq.length - yqBad.length} of ${yq.length})`,
+        yqBad.length === 0, yqBad.map((k) => `${k}: ${shown(k)}`));
+      // (no address or crumb in any answer; health alone keeps the jobs' own words, the owner's diagnostics)
+      const SECRET = /crumb=(?!…)|standin-crumb|yahoo\.com|fcm\.googleapis|standin-device|edinetdb\.jp|https?:\/\//, RAW = /Signal timed out|error sending request|HTTP \d{3}|yahoo quote|crumb failed|bad public key|bad subscription keys|Invalid time value/;
+      const leakOf = (c: ErrCase) => { const t = JSON.stringify(eo[c.key]?.body ?? ""); return SECRET.exec(t)?.[0] ?? (c.qs === "action=health" ? undefined : RAW.exec(t)?.[0]); };
+      const leaks = E.filter((c) => leakOf(c) !== undefined).map((c) => c.key);
+      ck(`ERR-1: no answer of these ${E.length} carries an address or a crumb, and none but health's the failure's own words (${leaks.join("; ") || "none"})`, leaks.length === 0 && Object.keys(eo).length >= E.length,
+        leaks.map((k) => `${k}: ${leakOf(E.find((c) => c.key === k)!)} in ${JSON.stringify(eo[k]?.body).slice(0, 160)}`));
+      const yo = ["asset, Yahoo's quote answers 429", "series, Yahoo's chart answers 429", "series, Yahoo's chart gets no answer"];
+      ck(`ERR-1: the hover card (Yahoo's quote answering 429) and a chart of a name that is not one of the Monitor's (Yahoo's chart answering 429, or getting no answer) answer 502 the same words (${yo.map(shown).join("; ")}); a symbol Yahoo's chart does not know still answers 404 "unknown symbol" (${shown("series, a symbol Yahoo's chart does not know")})`,
+        yo.every((k) => is(k, 502, SOURCE_UNREAD)) && is("series, a symbol Yahoo's chart does not know", 404, "unknown symbol"), yo.concat("series, a symbol Yahoo's chart does not know").map((k) => `${k}: ${shown(k)}`));
+      const unknown = ["stock, a symbol Yahoo does not know", "asset, a symbol Yahoo does not know"], none = ["stock, no symbol", "asset, no symbol"];
+      ck(`ERR-1: a symbol Yahoo does not know answers 404 "no quote for ZZZZQ", the page's words kept (until then 500), and no symbol 400 "symbol required" (${unknown.concat(none).map(shown).join("; ")})`,
+        unknown.every((k) => is(k, 404, "no quote for ZZZZQ")) && none.every((k) => is(k, 400, "symbol required")), unknown.concat(none).map((k) => `${k}: ${shown(k)}`));
+      ck(`ERR-1: a fault of the server's own (a quote whose time no date can hold) answers 500 {"error": "${FAULT}"}, the paper book's words for its own (${shown("stock, a fault of the server's own")})`,
+        is("stock, a fault of the server's own", 500, FAULT) && pfWords.SERVER_FAULT === FAULT, shown("stock, a fault of the server's own"));
+      // FINANCIALS' note (the stock page's finNote, and the "fuller source" line in its notes) and the hover card's
+      // statements note: the source's own failure in fixed words; EDINET DB's two of its own (no key, the day's allowance
+      // used up) kept as they are
+      const fin = (k: string) => body(k)?.finNote as string | undefined, fuller = (k: string) => ((body(k)?.fin as { notes?: string[] } | undefined)?.notes ?? []).filter((n) => /fuller source/.test(n));
+      const stmt = (body("asset, its statements not read")?.statements as { note?: string } | undefined)?.note;
+      const finWant: Array<[string, string | undefined, string]> = [["stock", fin("stock, its statements not read"), NOT_READ], ["hover card", stmt, NOT_READ], ["EDINET DB not read", fin("stock, EDINET DB not read"), `${EDB_NOT_READ}; ${NOT_READ}`],
+        ["no EDINET DB key", fin("stock, no EDINET DB key"), `no EDINET DB key is set; ${NOT_READ}`]];
+      ck(`ERR-1: FINANCIALS' note and the hover card's say which source could not be read in fixed words, never its address (${finWant.map(([w, got]) => `${w}: "${got}"`).join("; ")}), and where Yahoo stands in for EDINET DB the line says so ("${fuller("stock, EDINET DB not read, Yahoo's statements stand in")[0]}")`,
+        finWant.every(([, got, want]) => got === want) && JSON.stringify(fuller("stock, EDINET DB not read, Yahoo's statements stand in")) === JSON.stringify([`The fuller source could not be used (${EDB_NOT_READ}); it is tried again tomorrow.`]),
+        { notes: finWant.map(([w, got, want]) => [w, got, want]), fuller: fuller("stock, EDINET DB not read, Yahoo's statements stand in") });
+      // SEND A TEST: the push service that did not answer is worth another try; a fault of the server's key or of the
+      // device's stored keys is not, and is the server's
+      const pushOff = ["push_test, the push service gets no answer", "push_test, the push service answers none within its limit"], pushOwn = ["push_test, the server's key", "push_test, the device's stored keys"];
+      ck(`ERR-1: SEND A TEST, the push service not answering (no answer, none within its limit), answers 502 "${PUSH_UNREACHED}"; a fault of the server's key or of the device's stored keys 500 the server's words (${pushOff.concat(pushOwn).map(shown).join("; ")})`,
+        pushOff.every((k) => is(k, 502, PUSH_UNREACHED)) && pushOwn.every((k) => is(k, 500, FAULT)), pushOff.concat(pushOwn).map((k) => `${k}: ${shown(k)}`));
+      // health: the jobs' own words (the owner's diagnostics), with any address and crumb taken out; null as before
+      type Hl = { tick?: { note?: string | null }; daily?: { note?: string | null }; sources?: Array<{ name: string; lastError: string | null }> };
+      const h1 = body("health, the jobs' words with an address and a crumb") as Hl | undefined, h2 = body("health, the jobs' runs with no words") as Hl | undefined, h3 = body("health, a failed tick with no words") as Hl | undefined;
+      const yErr = h1?.sources?.find((s) => s.name === "yahoo")?.lastError;
+      ck(`ERR-1: health keeps the jobs' own words but their addresses and crumbs (daily: "${h1?.daily?.note}"; a source's last error: "${yErr}"; a failed tick's database message whole: "${h1?.tick?.note}"), and a run with no words answers as before (${JSON.stringify([h2?.tick?.note, h2?.daily?.note, h3?.tick?.note])})`,
+        h1?.daily?.note === "daily:flow: quotes: error sending request for url ((address)): client error (Connect)" && yErr === "spark: HTTP 429 (address)" && h1?.tick?.note === "last run failed: quotes_latest: canceling statement due to statement timeout"
+          && eo["health, the jobs' runs with no words"]?.status === 200 && h2?.tick?.note === null && h2?.daily?.note === "daily:flow: null" && h2?.sources?.find((s) => s.name === "yahoo")?.lastError === null && eo["health, a failed tick with no words"]?.status === 200 && h3?.tick?.note === "last run failed: null",
+        { h1: [eo["health, the jobs' words with an address and a crumb"]?.status, h1?.tick, h1?.daily, h1?.sources], h2: [eo["health, the jobs' runs with no words"]?.status, h2?.tick, h2?.daily], h3: [eo["health, a failed tick with no words"]?.status, h3?.tick] });
+      // the cause is kept for the owner in the server's log (the api's catch-all logs nothing: RT-10), with no address and no crumb
+      const ownLines = er.log.split("\n").filter((l) => /^(asset: \S+ (quote|\S+ series|statements):|stock: \S+ (statements|EDINET DB):|push_test:)/.test(l));
+      const has = (re: RegExp) => ownLines.some((l) => re.test(l)), dirty = ownLines.filter((l) => /crumb=(?!…)|standin-crumb|standin-device|https?:\/\//.test(l));
+      ck(`ERR-1: each such failure's own words go to the server's log, with its address and crumb taken out (${ownLines.length} lines, e.g. "${ownLines.find((l) => l.startsWith("asset: AAPL quote:")) ?? "none"}"; ${dirty.length} with an address or a crumb)`,
+        has(/^asset: AAPL quote: yahoo quote: HTTP 429$/) && has(/^asset: AAPL 1D series: /) && has(/^stock: AAPL statements: /) && has(/^stock: 7203\.T EDINET DB: /) && has(/^asset: AAPL statements: /) && has(/^push_test: /) && dirty.length === 0,
+        { lines: ownLines.slice(0, 12), dirty });
+      // the page's title for a failure (web/src/lib/failed.ts): "Not found" only where the server says there is no such
+      // thing (a 404; a server from before ERR-1 answered an unknown symbol 500 with the words the server still sends)
+      const titles: Array<[{ error: string | null; missing?: boolean }, string]> = [[{ error: "no quote for ZZZZQ", missing: true }, "Not found"], [{ error: "not found", missing: true }, "Not found"], [{ error: "no quote for ZZZZQ" }, "Not found"],
+        [{ error: DB_UNREAD }, "Not read"], [{ error: "No connection to the Monitor's server" }, "Not read"], [{ error: SOURCE_UNREAD }, "Not read"], [{ error: FAULT }, "Not read"], [{ error: "unknown symbol" }, "Not read"]];
+      const assetsTs = readText(new URL("../supabase/functions/_shared/assets.ts", import.meta.url), "utf8") as string;
+      ck(`ERR-1: the page titles a failed read "Not found" only where the server says there is no such thing, "Not read" for any other (${titles.map(([s, w]) => `${s.missing ? "404 " : ""}"${s.error}": ${failedTitle(s)}${failedTitle(s) === w ? "" : " ✗"}`).join("; ")}), and the server's words for an unknown symbol are those it matches`,
+        titles.every(([s, w]) => failedTitle(s) === w) && assetsTs.includes("if (!q) throw new PageError(404, `no quote for ${symbol}`);"), titles.map(([s, w]) => [s, failedTitle(s), w]));
     }
   }
 

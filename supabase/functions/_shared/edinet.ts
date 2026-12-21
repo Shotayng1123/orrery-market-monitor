@@ -18,6 +18,8 @@ import { edinetCodeOf, edinetFin, edinetWaiting } from "./finsrc.ts";
 import type { Fin } from "./fin.ts";
 
 const EDB = "https://edinetdb.jp/v1";
+/** Its two failures in the page's words, which the stock page's FINANCIALS shows as they are (stock.ts finFor). */
+export const EDB_NO_KEY = "no EDINET DB key is set", EDB_USED_UP = "today's EDINET DB allowance is used up";
 const HOUR = 3600e3, DAY = 86400e3;
 const DAILY_BUDGET = Number(Deno.env.get("EDINETDB_DAILY_BUDGET") ?? "90");
 /** The provider's day is Japan's (its limit returns at 00:00 JST), so the count is kept per JST day. */
@@ -33,7 +35,7 @@ async function spend(n: number): Promise<boolean> {
   return true;
 }
 async function ask(path: string, apiKey: string): Promise<unknown> {
-  if (!(await spend(1))) throw new Error("today's EDINET DB allowance is used up");
+  if (!(await spend(1))) throw new Error(EDB_USED_UP);
   return JSON.parse(await fetchText(`${EDB}${path}`, { headers: { "x-api-key": apiKey, accept: "application/json" } }, 30000)) as unknown;
 }
 
@@ -69,7 +71,7 @@ async function codeFor(sec: string, apiKey: string): Promise<string> {
  *  the annual answer cannot be had: the caller then lets another source stand in and says why. */
 export async function edinetStatements(symbol: string): Promise<Fin | null> {
   const apiKey = Deno.env.get("EDINETDB_API_KEY");
-  if (!apiKey) throw new Error("no EDINET DB key is set");
+  if (!apiKey) throw new Error(EDB_NO_KEY);
   const code = await codeFor(symbol.replace(/\.T$/, ""), apiKey);
   if (!code) return null;
   const now = Date.now();

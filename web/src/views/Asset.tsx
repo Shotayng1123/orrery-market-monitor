@@ -9,6 +9,7 @@ import { Star } from "../components/Star";
 import { StockNews } from "../components/StockNews";
 import { ScreenChips, screensOf, type ScreenSection } from "../components/ScreenChips";
 import { useApi } from "../lib/useApi";
+import { failedTitle } from "../lib/failed";
 import { termMode } from "../lib/prefs";
 import type { TableRow } from "../lib/types";
 import { pageLive } from "../lib/opens";
@@ -157,7 +158,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   if (a.error === "unknown action") return <AssetViewLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   if (!symbol) return <Panel no="01" title="ASSET" span={12}><Empty title="No symbol">Use the search box at the top right.</Empty></Panel>;
-  if (!d) return <Panel no="01" title={symbol.toUpperCase()} span={12}>{a.error && !a.loading ? <Empty title="Not found">{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</Panel>;
+  if (!d) return <Panel no="01" title={symbol.toUpperCase()} span={12}>{a.error && !a.loading ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</Panel>;
   // a currency, a yield, a commodity, a future or an index: its own page (I-4, 20 Nov 2026); a server from before that
   // day sends a stock's answer for every name, and the page then shows it as it always did
   if (isInstrumentPage(d)) return <InstrumentView key={d.symbol} d={d} tick={tick} />;

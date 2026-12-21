@@ -8,7 +8,7 @@ import { held } from "./hold";
 /** `keptAt`: set when `data` is not a fresh answer but what this screen last received (lib/keep.ts), with the
  *  time it was received. `gotAt`: when the data on screen was received, kept or fresh; `refused`: the server answered
  *  the last request with an error, its database's ("db") or another ("server"), not a missing connection (DB-R2b). */
-export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null }
+export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean }
 
 /** Why a request failed, as the bar says it (DB-R2b, 16 Dec 2026): null where it did not get through (the bar says
  *  there is no connection; since NET-3 an answer cut off while it was read too, lib/api.ts), the sign-in has ended, or
@@ -71,11 +71,12 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     let alive = true, answered = false;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
     const asked = getToken(), kk = NOT_KEPT.has(action) ? null : keepKey(tokenId(asked), action, params);
-    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null) => {
+    // `missing`: the server answered 404, there is no such thing (ERR-1: lib/failed.ts titles it "Not found")
+    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null, missing = false) => {
       const kept = kk ? await keepGet<T>(kk) : null;
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
-      const why = error != null ? { refused } : {};
-      set((s) => (s.data != null ? { ...s, ...why, error: error ?? s.error, loading } : kept ? { data: kept.data, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null } : { ...s, ...why, error: error ?? s.error, loading }));
+      const why = error != null ? { refused, missing } : {};
+      set((s) => (s.data != null ? { ...s, ...why, error: error ?? s.error, loading } : kept ? { data: kept.data, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: error != null && missing } : { ...s, ...why, error: error ?? s.error, loading }));
     };
     // "no answer yet" is counted from the end of the opening: while it plays the answers are held on purpose
     let slow: ReturnType<typeof setTimeout> | undefined;
@@ -87,7 +88,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     api<T>(action, params)
       .then((d) => {
         answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
-        if (alive) set({ data: d, error: null, loading: false, keptAt: null, gotAt: Date.now(), refused: null });
+        if (alive) set({ data: d, error: null, loading: false, keptAt: null, gotAt: Date.now(), refused: null, missing: false });
         if (kk && getToken() === asked) keepSet(kk, d);
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
@@ -105,7 +106,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // (an answer cut off while it was read is no answer either: lib/api.ts, NET-3)
         if (!retry && (!(e instanceof ApiError) || e.status === 0) && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
         onItsWay.current = false; failed.current = true; refusedLast.current = refusedBy(e) != null;   // NET-2b
-        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e));
+        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e), e instanceof ApiError && e.status === 404);
       });
     return () => { alive = false; onItsWay.current = false; clearTimeout(slow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

@@ -5,6 +5,7 @@ import { Pick } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { Screen } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
+import { failedTitle } from "../lib/failed";
 import { pageScroll, scrollToY } from "../lib/scroller";
 import type { Note, Report } from "../lib/types";
 import { fmtStampSafe } from "./shared";
@@ -40,6 +41,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
   // never the piece opened before under this title (a refresh keeps the last payload until the new one lands)
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
+  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && !cur.loading;   // ERR-1, as Research.tsx
 
   if (sel) {
     const sources = r ? r.meta?.sources ?? [] : n ? n.sources : [];
@@ -62,7 +64,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
               <div className="ntabs">{n.pack ? (n.pack.kind === "weekly" ? <WeeklyTables pack={n.pack} /> : <Overnight pack={n.pack} />) : <Empty title="No data pack with this note" />}</div>
               {n.sections.map((s) => <div key={s.heading}><h3>{s.heading}</h3><Md text={s.md} sources={sources} /></div>)}
             </div>
-          ) : <Empty title="Loading">{rep.error ?? note.error ?? ""}</Empty>}
+          ) : <Empty title={failed ? failedTitle(cur) : "Loading"}>{failed ? cur.error : ""}</Empty>}
           {sources.length > 0 && <div className="src"><b>Sources</b><ol>{sources.map((s) => <li key={s.n} value={s.n}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ol></div>}
           {(r || n) && <button type="button" className="mp-more" onClick={back}>&#8249; All titles</button>}
         </article>

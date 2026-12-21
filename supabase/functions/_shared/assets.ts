@@ -11,6 +11,7 @@ import { legacyStatements } from "./finsrc.ts";
 import { missingColumn, selectAll } from "./paging.ts";
 import { HOLIDAY_SOURCES } from "./sessions.ts";
 import { LIMIT_COLS, LIMIT_LISTS, type LimitStat } from "./rules/limitrow.ts";
+import { noAddress, PageError, SOURCE_UNREAD, sourceFailed } from "./fault.ts";
 
 export interface SeriesOut { symbol: string; res: "1m" | "15m" | "1h" | "1d"; points: Array<{ t: number; v: number; q?: number | null }>; asOf: string | null; shownFrom?: string; source?: string }
 type Pt = { t: number; v: number; q: number | null };
@@ -63,6 +64,9 @@ export async function yahooSeries(symbol: string, range: string): Promise<Series
   const points = daily.filter((p) => p.t >= from);
   return { symbol, res: "1d", shownFrom: new Date(Date.now() - days * 86400e3).toISOString().slice(0, 10), points, asOf: points.length ? new Date(points[points.length - 1].t * 1000).toISOString().slice(0, 10) : null, source: "yahoo" };
 }
+
+/** A non-instrument's series as the page's routes ask for it (api series()): a failed read is SourceFailure (ERR-1). */
+export const pageSeries = (symbol: string, range: string): Promise<SeriesOut> => yahooSeries(symbol, range).catch(sourceFailed(`asset: ${symbol} ${range} series`));
 
 /** Home index for the relative line, by suffix. */
 export function homeIndex(symbol: string): { symbol: string; name: string } {
@@ -130,7 +134,7 @@ export async function statementsFor(symbol: string, currency: string | null): Pr
   if (data && Date.now() - Date.parse(data.fetched_at) < 7 * 86400e3) return data.payload as Statements;
   let st: Statements;
   try { st = await yahooStatements(symbol, currency); }
-  catch (err) { st = { source: null, currency, unit: "1", annual: [], quarterly: [], forecast: null, note: `statements unavailable: ${err instanceof Error ? err.message : err}`, asOf: null }; }
+  catch (err) { console.log(`asset: ${symbol} statements:`, noAddress(err instanceof Error ? err.message : String(err))); st = { source: null, currency, unit: "1", annual: [], quarterly: [], forecast: null, note: `statements unavailable: ${SOURCE_UNREAD}`, asOf: null }; }
   await db.from("asset_cache").upsert({ key, payload: st as unknown as Record<string, unknown>, fetched_at: new Date().toISOString() });
   return st;
 }
@@ -187,7 +191,7 @@ export async function limitFactsRead(symbol: string): Promise<LimitFactsRead> {
 }
 
 export async function quoteFor(symbol: string) {
-  const q = (await quotes([symbol]))[symbol];
-  if (!q) throw new Error(`no quote for ${symbol}`);
+  const q = (await quotes([symbol]).catch(sourceFailed(`asset: ${symbol} quote`)))[symbol];
+  if (!q) throw new PageError(404, `no quote for ${symbol}`);
   return q;
 }

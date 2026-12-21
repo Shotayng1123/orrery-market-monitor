@@ -1772,6 +1772,37 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
     // (since OPEN-1, 20 Dec 2026, the catch first marks an error answer as an answer; it still marks every failure so)
     caught: /\} catch \(e\) \{[^}]*?\n\s*setHealthErr\(e instanceof Error \? e\.message : String\(e\)\); feedFrom\(null\); noHolidays\(\);/.test(app), bad: app.includes(`healthErr ? "bad" : !health ? "unk" : feedStopped ? "bad"`) };
   ck(`Help's "No new prices" says what DATA ✕ without the red bar means, and the page draws it so: ${Object.entries(helpFacts).map(([k, v]) => `${k} ${v}`).join(", ")}`, Object.values(helpFacts).every(Boolean), helpFacts);
+  // ERR-1 (21 Dec 2026): the README's routes whose failed read of Yahoo Finance answers 502 with its fixed words are
+  // those that do so where every request to Yahoo but its cookie's and its crumb's gets no answer (so the quote's
+  // request, crumb and all, is made and fails) and the database answers; no route's answer carries an address or a crumb
+  console.log("\n[ERR] ERR-1 (21 Dec 2026): every route of the api function, asked where Yahoo Finance cannot be read, answers its fixed words or what it answered before, never an address or a crumb; supabase/README.md's list of the routes that answer 502 is theirs");
+  {
+    const fault = src("_shared/fault.ts"), push = src("_shared/push.ts"), pfw = src("_shared/pf/words.ts");
+    const e1 = /\n- Since ERR-1 \(21 Dec 2026\) [^\n]*/.exec(sup)?.[0] ?? "";
+    const yWords = /export const SOURCE_UNREAD = "([^"]+)";/.exec(fault)?.[1] ?? "", pWords = /export const PUSH_UNREACHED = "([^"]+)";/.exec(push)?.[1] ?? "", fWords = /export const SERVER_FAULT = "([^"]+)";/.exec(pfw)?.[1] ?? "";
+    const yList = new RegExp(`the routes whose read of Yahoo Finance fails answer 502 "${esc(yWords)}" \\(\`_shared/fault\\.ts\` SOURCE_UNREAD, SourceFailure\\): ((?:\`[a-z_]+\`, )*\`[a-z_]+\` and \`[a-z_]+\`);`).exec(e1)?.[1] ?? "";
+    const yNamed = [...yList.matchAll(/`([a-z_]+)`/g)].map((m) => m[1]).sort();
+    const yCases = actions.map((a) => { const k = ASK[a] ?? {}; return { key: a, qs: `action=${a}${k.qs ? "&" + k.qs : ""}${pf.includes(a) ? "&id=1" : ""}`, ...(k.method ? { method: k.method } : {}), ...(k.body !== undefined ? { body: k.body } : {}), user: k.user ?? USER,
+      env: { ...(k.env ?? {}), ...(pf.includes(a) ? { PF_PREVIEW_EMAILS: USER } : {}) }, tables: { accounts: [ACC(USER), ACC(MGR, "manager")], watchlists: [{ user_id: USER, symbol: "AAPL", name: null }] }, yahoo: "all-but-crumb" }; });
+    let yRan: { status: number | null; out: Record<string, Ans>; said: string[]; err: string } = { status: null, out: {}, said: [], err: "" };
+    const yTmp = mkdtempSync(joinPath(tmpdir(), "orrery-err-routes-"));
+    try {
+      writeFileSync(joinPath(yTmp, "pre.cjs"), PRE); writeFileSync(joinPath(yTmp, "program.mjs"), PROGRAM); writeFileSync(joinPath(yTmp, "empty.cjs"), "module.exports = {};\n"); writeFileSync(joinPath(yTmp, "world.json"), JSON.stringify({ ...world, cases: yCases }));
+      const r = spawnSync(process.execPath, ["--require", joinPath(yTmp, "pre.cjs"), "--import", "tsx", joinPath(yTmp, "program.mjs")], { cwd: fileURLToPath(new URL("../jobs/", import.meta.url)), encoding: "utf8", timeout: 180e3,
+        env: { ...process.env, DBR_WORLD: joinPath(yTmp, "world.json"), DBR_STUBS: yTmp, DBR_SEEN: joinPath(yTmp, "seen.json"), DBR_ROOT: fileURLToPath(new URL("../", import.meta.url)).replace(/\/$/, "") } });
+      try { yRan = { status: r.status, err: (r.stderr || "").slice(0, 800), ...(JSON.parse(readText(joinPath(yTmp, "seen.json"), "utf8")) as { out: Record<string, Ans>; said: string[] }) }; } catch { yRan = { status: r.status, out: {}, said: [], err: (r.stderr || "").slice(0, 800) }; }
+    } finally { rmSync(yTmp, { recursive: true, force: true }); }
+    const yAsked = (a: string) => (yRan.out[a] as { asked?: string[] } | undefined)?.asked ?? [];
+    const y502 = actions.filter((a) => yRan.out[a]?.status === 502 && JSON.stringify(yRan.out[a]?.body) === JSON.stringify({ error: yWords })).sort();
+    ck(`ERR-1: the world ran with no network and every one of the function's ${actions.length} routes answered, the stock page's ask of Yahoo made and failing (exit ${yRan.status})`,
+      yRan.status === 0 && yRan.said.length === 0 && actions.every((a) => typeof yRan.out[a]?.status === "number") && yAsked("stock").includes("OUT query2.finance.yahoo.com"), { status: yRan.status, err: yRan.err, said: yRan.said, missing: actions.filter((a) => typeof yRan.out[a]?.status !== "number") });
+    ck(`ERR-1: the README's routes that answer 502 "${yWords}" are the ${y502.length} that do so where Yahoo cannot be read (it names ${yNamed.length}: ${yNamed.join(", ")})`,
+      !!yWords && yNamed.length >= 3 && JSON.stringify(yNamed) === JSON.stringify(y502), { yNamed, y502, other5xx: actions.filter((a) => (yRan.out[a]?.status ?? 0) >= 500 && !y502.includes(a)).map((a) => [a, yRan.out[a]?.status, JSON.stringify(yRan.out[a]?.body).slice(0, 80)]) });
+    const yLeak = actions.filter((a) => /crumb=|standin-crumb|yahoo\.com|https?:\/\/|error sending request/.test(JSON.stringify(yRan.out[a]?.body ?? "")));
+    ck(`ERR-1: no route's answer carries an address, a crumb or the failure's own words where Yahoo cannot be read (${yLeak.join(", ") || "none"})`, yLeak.length === 0 && actions.every((a) => !!yRan.out[a]), yLeak.map((a) => [a, JSON.stringify(yRan.out[a]?.body).slice(0, 120)]));
+    ck(`ERR-1: the README's words for SEND A TEST and for the server's own fault are the code's ("${pWords}"; "${fWords}"), and it names the checks`,
+      !!pWords && !!fWords && e1.includes(`\`push_test\` answers 502 "${pWords}"`) && e1.includes(`any other fault answers 500 "${fWords}"`) && e1.includes("`sim/logic.test.ts` [ERR] measures each answer") && /\n {6}const E: ErrCase\[\] = \[/.test(logic), { pWords, fWords, has: !!e1 });
+  }
 }
 
 console.log("\n[C1F] C1-FIX (11 Dec 2026): what README.md and supabase/README.md say of a company with two share classes in a list, counted once in Contrib., \"5 largest by cap share\", SECTOR PERFORMANCE, HEAT MAP and the sector drawer, held to the one rule (supabase/functions/_shared/rules/company.ts) and the page's words");

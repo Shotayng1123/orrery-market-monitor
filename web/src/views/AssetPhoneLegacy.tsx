@@ -7,6 +7,7 @@ import { Star } from "../components/Star";
 import { money } from "../components/CompanyCard";
 import { Section, Stat } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
+import { failedTitle } from "../lib/failed";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
@@ -33,7 +34,7 @@ export function AssetPhoneLegacy({ symbol, tick }: { symbol: string; tick: numbe
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
   if (!d) return (
     <div className="mp"><header className="mp-head doc">{backBtn}</header>
-      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error ? <Empty title="Not found">{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
+      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && !a.loading ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
     </div>
   );
   const dec = d.price != null && d.price >= 1000 ? 0 : 2;
