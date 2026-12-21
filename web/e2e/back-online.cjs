@@ -18,6 +18,8 @@
 // netFail), drawn under the opening, and with no BACK_EVENT to follow it, until the panel's own turn.
 // WS-2 (21 Dec 2026): the watchlist's list of starred names (lib/watch.ts), which until then was read again only when a
 // star was pressed or a name added, is read again as a panel is; checked so it fails on the page before WS-2.
+// NET-4 (21 Dec 2026): the sign-in's requests (lib/api.ts post, authInfo) count an answer cut off while it is read, or
+// none, as no answer, as the page's other requests do; checked so it fails on the page before NET-4.
 // Run from web/:  node e2e/run.cjs back-online   (the runner starts the built site this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs"); const http = require("http");
 const PREVIEW = "http://localhost:5187/orrery-market-monitor/";
@@ -55,6 +57,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if (a === "curve") return ok({ current: null, ghost: null });
   if (a === "pf_list") return ok({ rows: net.books, cap: 5, open: net.books.length });
   // the watchlist (WS-2): its list, one row on WATCHLIST for it, and nothing in its feed
+  if (a === "login") return ok({ token });   // NET-4: a sign-in answered
   if (a === "watch_syms") return ok({ symbols: ["7203.T"] });
   if (a === "watch_set") { const w = JSON.parse(r.request().postData() || "{}"); return ok({ symbols: w.on ? ["7203.T", w.symbol] : ["7203.T"] }); }
   if (a === "watch_list") return ok({ rows: [WROW] });
@@ -413,6 +416,28 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     await q.waitForTimeout(500); net.dbActs = ["watch_syms"]; net.downActs = ["alerts"]; net.hold = { watch_list: 300 }; const t2 = Date.now(); await q.reload({ waitUntil: "load" }); await q.waitForTimeout(2000);
     for (let k = 0; k < 3; k++) { await q.locator("#nxt").click(); await q.waitForTimeout(2000); }
     ck(`  where the server keeps refusing it, it is read at the open and once a refresh, the page's first included (${asked(t2, "watch_syms")} reads with 3 refreshes)`, asked(t2, "watch_syms") <= 5, { trail: trail(t2) });
+    ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-4 the sign-in screen: the sign-up's question and a sign-in's answer cut off while they are read]");
+  { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = await c.newPage(); const errs = []; q.on("pageerror", (e) => errs.push(e.message)); await api(q);
+    const errLine = () => q.evaluate(() => document.querySelector(".gatewrap .err")?.textContent ?? null);
+    // the sign-up's question (auth_info, lib/api.ts authInfo) cut off as the sign-in screen opens: no answer, and the
+    // bar says so, where it said nothing
+    net.cut = { auth_info: 1 }; const t0 = Date.now(); await q.goto(PREVIEW, { waitUntil: "load" }); await q.waitForSelector("#g-id", { timeout: 8000 });
+    const cut0 = await until(() => cutAt(t0, "auth_info") === 1, 5000); await q.waitForTimeout(800); const b0 = await bars(q);
+    ck(`the sign-up's question cut off while it is read, as the sign-in screen opens: the bar says there is no connection ("${b0.net}"), where it said nothing`, cut0 && /^No connection\./.test(b0.net ?? ""), { b0, trail: trail(t0) });
+    // a sign-in whose answer is cut off while it is read: the page's words for no answer, not "Sign-in failed (200)"
+    net.cut = { login: 1 }; await q.fill("#g-id", "reader@example.com"); await q.fill("#g-pw", "password123"); const t1 = Date.now(); await q.click(".gatewrap button.go");
+    const said = await until(async () => /No connection to the Monitor's server/.test((await errLine()) ?? ""), 8000, 100); const e1 = await errLine(), b1 = await bars(q);
+    ck(`a sign-in whose answer is cut off while it is read says there is no connection ("${e1}"), not "Sign-in failed (200)", and so does the bar ("${b1.net}")`, cutAt(t1, "login") === 1 && said && /^No connection\./.test(b1.net ?? ""), { e1, b1, trail: trail(t1) });
+    // a sign-in that gets no answer at all: the same words, not the browser's own ("Failed to fetch")
+    net.failOnce = { login: 1 }; const tN = Date.now(); await q.click(".gatewrap button.go");
+    const saidN = await until(async () => asked(tN, "login") >= 1 && (net.failOnce.login ?? 0) === 0 && /No connection to the Monitor's server/.test((await errLine()) ?? ""), 8000, 100); const eN = await errLine();
+    ck(`  and one that gets no answer at all says the same ("${eN}"), not the browser's own words`, saidN, { eN, trail: trail(tN) });
+    // the next try is answered: signed in, the page opens, and the bar goes
+    const t2 = Date.now(); await q.click(".gatewrap button.go");
+    const inn = await until(async () => !!(await q.$("#topbar")) && (await bars(q)).net === null, 10000, 100);
+    ck(`  the next try, answered, signs in: the page opens and the bar goes`, inn && outN(t2, "login") === 1, { bar: await bars(q), trail: trail(t2).slice(0, 300) });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();

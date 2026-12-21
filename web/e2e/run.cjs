@@ -86,7 +86,8 @@ const SUITES = [
   // 971 s and 1,058 s with its first 51 checks, back-online 124 s and 125 s there; 954 s and 1,157 s with 57, back-online
   // 135 s and 140 s; 969 s and 1,185 s with 58, back-online 139 s and 145 s). WS-2 (21 Dec 2026): 66 checks, 165 s
   // here (63 in pull request #124's first run: back-online 152 s and 153 s, part 2's suites 973 s and 961 s; 65 in its
-  // second: 168 s and 167 s, 980 s and 964 s)
+  // second: 168 s and 167 s, 980 s and 964 s; 66 in its last: 165 s and 166 s, 995 s and 1,051 s). NET-4 (21 Dec
+  // 2026): 71 checks, 167 s here
   { name: "back-online", needs: ["built"] },
   { name: "sigma-moves", needs: ["mock", "standin"] },
   { name: "page-top", needs: ["mock", "standin"] },
