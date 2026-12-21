@@ -5,7 +5,7 @@ import { CrashSwitch, TabGuard } from "./components/TabGuard";
 import { unloadedTab } from "./components/PortfolioUnloaded";
 import { Gate } from "./auth/Gate";
 import { takeVerifyLink } from "./lib/verify";
-import { api, apiConfigured, getToken, signOutHere, tokenId, type Me } from "./lib/api";
+import { api, ApiError, apiConfigured, getToken, signOutHere, tokenId, type Me } from "./lib/api";
 import { keepClear } from "./lib/keep";
 import { REFRESH_EVENT } from "./lib/net";
 import { AccountModal, ChangePassword } from "./auth/Account";
@@ -176,18 +176,30 @@ export default function App() {
   }, []);
 
   const refreshing = useRef(false);
-  const refresh = useCallback(async () => {
+  // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick where health is answered,
+  // with its figures or with an error: every panel has just asked for itself as it was drawn (OPEN-1, 20 Dec 2026: until
+  // then health's answer moved it, each panel that takes the tick itself, not a slower rhythm of it, was asked again as
+  // soon as health answered, and an answer still on its way was dropped). Where health gets no answer, the panels' own
+  // asks most likely got none either, and it moves the tick as before, so they ask again at once (the review of OPEN-1:
+  // a Home Screen app opened with no connection that comes back while its opening plays)
+  const refresh = useCallback(async (start = false) => {
     if (!signedIn || !apiConfigured) return;
     // one at a time: the loop asks again every second while a refresh is due, and a slow answer must not start a second one
     if (refreshing.current) return;
     refreshing.current = true;
+    let answered = false;
     try {
-      const h = await api<Health>("health");
+      const h = await api<Health>("health"); answered = true;
       setHealth(h); setHealthErr(null); feedFrom(h);
       if (h.holidays) setHolidays(h.holidays); else noHolidays();   // an answer without a calendar: a next open is then the scheduled one
-    } catch (e) { setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays(); }   // no calendar: a next open is then the scheduled one (lib/opens.ts)
+    } catch (e) {
+      // a server that answered with an error has answered (the panels' asks reached it too, and a refused one asks again at
+      // each refresh: REFRESH_EVENT below); only a request that got no answer (status 0) counts as none (the re-check of OPEN-1)
+      if (e instanceof ApiError && e.status !== 0) answered = true;
+      setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays();   // no calendar: a next open is then the scheduled one (lib/opens.ts)
+    }
     finally { refreshing.current = false; }
-    setUpdatedAt(new Date()); setTick((t) => t + 1);
+    setUpdatedAt(new Date()); if (!start || !answered) setTick((t) => t + 1);
     window.dispatchEvent(new Event(REFRESH_EVENT));   // a refused panel asks again at each refresh (BR-1)
     setHit(true); setTimeout(() => setHit(false), 2000);
     nextAt.current = Date.now() + (anyOpen() ? OPEN_INTERVAL : CLOSED_INTERVAL) * 1000;
@@ -202,7 +214,7 @@ export default function App() {
   useEffect(() => {
     if (!signedIn || !apiConfigured) { setPolling(false); return; }
     setPolling(true);
-    void refresh();
+    void refresh(true);
     const t = setInterval(() => {
       if (nextAt.current != null && Math.round((nextAt.current - Date.now()) / 1000) <= 0) void refresh();
     }, 1000);

@@ -11,13 +11,13 @@ const CACHE = /const CACHE = "([^"]+)"/.exec(fs.readFileSync(require("path").joi
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // a stand-in market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
-const net = { srvActs: ["table"], mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null, log: [] };
+const net = { srvActs: ["table"], downActs: [], mode: "ok", calls: 0, table: 0, dberr: 0, curve: 0, dbActs: ["table"], z: false, by: {}, hold: {}, held: [], answeredAt: null, firstAnsweredAt: null, log: [] };
 // DB-R1 (11 Dec 2026): the server's answer when its database could not be read (supabase/functions/_shared/paging.ts DB_UNREAD)
 const DB_UNREAD = "the Monitor's database could not be read";
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => { net.calls++; const a = new URL(r.request().url()).searchParams.get("action"); net.log.push({ a, at: Date.now() });   // every request, when it reached this handler (OFF-4)
-  if (net.mode === "down") return r.abort("internetdisconnected");
+  if (net.mode === "down" || net.downActs.includes(a)) return r.abort("internetdisconnected");   // downActs: these alone get no answer (the review of OPEN-1)
   // each answer held, with when this handler had its request and when it let the answer go (Date.now(), this machine's clock)
   if (net.mode === "slow") { const h = { a, country: new URL(r.request().url()).searchParams.get("country"), at: Date.now(), out: null }; net.held.push(h); await new Promise((res) => setTimeout(res, 4000)); h.out = Date.now(); }
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, body: JSON.stringify(x) });
@@ -158,8 +158,9 @@ const record = () => {
     const kept = dr.level.find((x) => x.v != null) ?? null, slowBar = dr.bar.find((x) => x.v) ?? null, fresh = dr.level.find((x) => x.v != null && x.v !== l3) ?? null;
     ck(`for the first second and a half the screen waits for a fresh answer: nothing is drawn until 1.5 s after the page asks (the table's level ${fromAsk(kept)} ms after the page asks for the table, the bar ${fromFirst(slowBar)} ms after its first ask, for ${firstAsk?.a ?? "nothing"})`, asked != null && kept != null && slowBar != null && fromAsk(kept) >= 1450 && fromFirst(slowBar) >= 1450, { asked, firstAsk, kept, slowBar, level: dr.level.slice(0, 4), bar: dr.bar.slice(0, 4) });
     ck("then it shows the last data and says the connection is slow", kept?.v === l3 && !!slowBar && /^Slow connection\. Data from \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT\.$/.test(slowBar.v.text) && slowBar.v.cls === "slow" && fresh != null && kept.t < fresh.t && slowBar.t < fresh.t, { l3, kept, slowBar, fresh });
-    // the screen's first answers: those asked before the table's was let go (the health answer then moves the tick, and the
-    // table and the alerts are asked again; those panels show fresh data by then, so they have no part in the bar)
+    // the screen's first answers: those asked before the table's was let go (until OPEN-1, 20 Dec 2026, the health answer
+    // then moved the tick, and the table and the alerts were asked again; those panels showed fresh data by then, so they
+    // had no part in the bar; since OPEN-1 nothing is asked again then, and the filter keeps every ask of the round)
     const tableOut = net.held.find((h) => h.a === "table")?.out ?? null, round = tableOut == null ? [] : net.held.filter((h) => h.at <= tableOut);
     const curves = round.filter((h) => h.a === "curve"), lastOut = round.length && round.every((h) => h.out != null) ? Math.max(...round.map((h) => h.out)) : null;
     const goneAt = went ? dr.origin + dr.bar[dr.bar.length - 1].t : null, freshAt = fresh ? dr.origin + fresh.t : null, lag = goneAt != null && lastOut != null ? Math.round(goneAt - lastOut) : null;
@@ -223,10 +224,33 @@ const record = () => {
 
   console.log("\n[a laptop]");
   { const c2 = await b.newContext({ viewport: { width: 1440, height: 900 } }); await c2.addInitScript((t) => { try { if (!localStorage.getItem("om_token")) localStorage.setItem("om_token", t); } catch {} }, token); const q = await c2.newPage(); const e2 = []; q.on("pageerror", (e) => e2.push(e.message)); await api(q);
-    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); const d1 = await level(q);
+    // OPEN-1 (20 Dec 2026): a page that opens asks each panel once. The table's answer is held 700 ms, so it is still on its
+    // way when the first refresh's health answer comes; until then that answer moved the refresh count, each panel that
+    // takes the count itself (the table, the alerts) was asked again, and an answer still on its way was dropped
+    const t0 = Date.now(); net.hold = { table: 700 };
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); net.hold = {}; const d1 = await level(q);
+    const opened = net.log.filter((x) => x.at >= t0), n = (a) => opened.filter((x) => x.a === a).length;
+    ck(`a page that opens asks each panel once: the table (its answer still on its way when health's comes) and the alerts once each, as health (${JSON.stringify({ table: n("table"), alerts: n("alerts"), health: n("health") })}), and the table is drawn`,
+      n("table") === 1 && n("alerts") === 1 && n("health") === 1 && d1 != null, { asked: opened.map((x) => `${x.a}+${x.at - t0}`), d1 });
     net.mode = "down"; await c2.setOffline(true); await q.reload({ waitUntil: "load" }); await q.waitForSelector("#topbar"); await q.waitForTimeout(1200); const d2 = await level(q), bb = await bars(q);
     const pos = await q.evaluate(() => { const r = document.querySelector("#footbars").getBoundingClientRect(); return { mid: Math.round((r.left + r.right) / 2), vw: innerWidth, bottom: Math.round(r.bottom), vh: innerHeight }; }); await q.screenshot({ path: "off-laptop.png" });
     ck("the desktop table opens without a connection with its last data, the bar centred at the foot of the window", d1 != null && d2 === d1 && /^No connection\. Data from /.test(bb.net ?? "") && Math.abs(pos.mid - pos.vw / 2) <= 2 && pos.bottom <= pos.vh && e2.length === 0, { d1, d2, bb, pos, e2 }); net.mode = "ok"; await c2.setOffline(false);
+    // the review of OPEN-1: where the first refresh's health gets no answer, the page's own asks most likely got none either
+    // (a Home Screen app opened with no connection), so the count moves as before and each panel that takes it asks again
+    // (the connection's return just above sends the page its "online" event, and its refresh asks health at once: that ask
+    // is let finish first, so the window counts the reloaded page's asks alone)
+    await q.waitForTimeout(1500); const t1 = Date.now(); net.downActs = ["health"];
+    await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); net.downActs = [];
+    const re = net.log.filter((x) => x.at >= t1), m = (a) => re.filter((x) => x.a === a).length;
+    ck(`where the first refresh's health gets no answer, the count moves as before: the table and the alerts ask again at once (${JSON.stringify({ table: m("table"), alerts: m("alerts"), health: m("health") })})`,
+      m("table") === 2 && m("alerts") === 2 && m("health") === 1, re.map((x) => `${x.a}+${x.at - t1}`));
+    // the re-check of OPEN-1: health answered with an error (its database could not be read) is an answer: the panels' asks
+    // reached the server too, so the count stays and each is asked once (a refused one asks again at each refresh, BR-1)
+    await q.waitForTimeout(1500); const t2 = Date.now(); net.dbActs = ["health"]; net.mode = "dberr";
+    await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); net.mode = "ok"; net.dbActs = ["table"];
+    const rf = net.log.filter((x) => x.at >= t2), k = (a) => rf.filter((x) => x.a === a).length;
+    ck(`where the first refresh's health is answered with an error, the server did answer: the count stays, and the table and the alerts are asked once each (${JSON.stringify({ table: k("table"), alerts: k("alerts"), health: k("health") })})`,
+      k("table") === 1 && k("alerts") === 1 && k("health") === 1, rf.map((x) => `${x.a}+${x.at - t2}`));
     // DB-R2b (16 Dec 2026): the laptop's table and its yield curves while the database cannot be read, and after
     console.log("\n[a laptop: the server answers that its database could not be read]");
     await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500);
