@@ -191,10 +191,11 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
         // what this device keeps of it stay (DC-3 of the second review of P-1)
         if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string") forgetBook(q.id);
         const kept = kk && err.status === 0 ? await held<T>(kk) : null;
-        // (one order's own page keeps no answer through a refusal: a later read with no answer brought it back, WORKING after
-        // a cancel, with nothing to date it; the re-check of NET-5's review, readers-B3. A read with no answer keeps the
-        // answer on screen, with the bar, but where a cancel has outdated it: components/pf/Orders.tsx)
-        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 || (action === "pf_order" && err.status !== 0) ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
+        // (one order's own page keeps no answer through a failure, as before NET-5, where it was read once: it says it needs
+        // the server, or that the server refused the read, until a read gets through. An answer held through a failure had
+        // no kept copy to date it, and came back WORKING after a cancel the server had made, with a live CANCEL; the
+        // re-check of NET-5's review and its last checks, readers-B3 and orders-outdated-click-time)
+        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 || action === "pf_order" ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
       });
     return () => { alive = false; onItsWay.current = false; };
   }, [action, key, tick, again]);

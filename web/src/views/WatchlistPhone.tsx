@@ -57,7 +57,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   return (
     <Screen title={TAB.watch} sub={list.data ? `${rows.length} name${rows.length === 1 ? "" : "s"}${rows.length ? " · times in SGT" : ""}` : list.error ? <span className="warn">{list.error}</span> : "loading…"} right={<Pick label={PERIOD} value={k} options={KEYS} onChange={setK} />}>
       <form className="mp-add" onSubmit={(e) => { e.preventDefault(); pressed.current = true; setAway(false); void box.submit(); }}>
-        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => { box.setText(e.target.value); pressed.current = false; setAway(false); }} onFocus={() => { inField.current = true; pressed.current = false; setAway(false); }} onBlur={() => { inField.current = false; box.drop(); if (box.failed) setAway(true); }}
+        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => { box.setText(e.target.value); pressed.current = false; setAway(false); }} onFocus={() => { inField.current = true; pressed.current = false; setAway(false); }} onBlur={() => { inField.current = false; pressed.current = false; box.drop(); if (box.failed) setAway(true); }}
           onKeyDown={(e) => { if (e.key === "Escape") box.drop(); }} />
         <button type="submit" className="mp-act">Add</button>
       </form>

@@ -132,10 +132,10 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   await p.waitForSelector(".mp-row"); await p.waitForTimeout(2500); return { ctx, p, errs, played }; };
 
 // BACK_ONLINE_PART (NET-5, 21 Dec 2026): two suites run this file, as layout-guard.cjs's halves do: `back-online`, NET-2's
-// to NET-4's checks (74), and `back-online-2`, NET-5's and its reviews' (72), each far inside the runner's six minutes;
+// to NET-4's checks (74), and `back-online-2`, NET-5's and its reviews' (73), each far inside the runner's six minutes;
 // with NET-5's first 40 checks in one suite the whole took 289 s on the engineer's machine, where GitHub's runs of the 74
 // took 180 to 184 s against 177 s here; `back-online-2` took 176 s here with 60 (184 and 186 s in pull request #127's
-// first run on GitHub), 202 s with 68 and 217 s with its 72. This file run alone runs the first.
+// first run on GitHub), 202 s with 68 and 218 s with its 73. This file run alone runs the first.
 const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
 (async () => { await new Promise((r) => cutSrv.listen(0, "127.0.0.1", r)); const b = await chromium.launch();
   const hash = (q) => q.evaluate(() => location.hash);
@@ -769,11 +769,13 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     const page = () => q.evaluate(() => { const x = document.querySelector("#pf-o-cancel"); return { drawer: document.querySelector("#pf-order")?.textContent.replace(/\s+/g, " ").trim().slice(0, 90) ?? null, err: document.querySelector("#pf-o-error")?.textContent ?? null, cancel: x ? (x.disabled ? "disabled" : "live") : null }; });
     await q.goto(PREVIEW + `#portfolio/${PF.id}/orders`, { waitUntil: "networkidle" }); await q.waitForSelector("#pf-working tr[data-order='1']", { timeout: 8000 }); await q.waitForTimeout(1000);
     await q.locator("#pf-working tr[data-order='1'] a").click(); await until(async () => (await page()).cancel === "live", 8000, 100); await q.waitForTimeout(1500);
-    // (the final check of the re-check) one read at the book's turn with no answer: the order stays on screen, with the bar
+    // one read at the book's turn with no answer: the page says it needs the server, never an answer it cannot date (an
+    // answer held through such a read came back WORKING after a cancel, with a live CANCEL: the last checks of the
+    // re-check), and the order is back at the next answer
     net.downActs = ["pf_order"]; const tT = Date.now(); for (let k = 0; k < 8 && asked(tT, "pf_order") === 0; k++) { await q.locator("#nxt").click(); await q.waitForTimeout(700); }
     await q.waitForTimeout(1200); const pT = await page();
-    ck(`a read of the open order at the book's turn with no answer (${asked(tT, "pf_order")} asked) leaves the order on screen ("${(pT.drawer ?? "").slice(0, 40)}"), not "Offline" in its place ("${pT.err}")`, asked(tT, "pf_order") >= 1 && /WORKING/.test(pT.drawer ?? "") && pT.err === null, { pT, trail: trail(tT) });
-    net.downActs = []; await q.locator("#nxt").click(); await until(async () => (await page()).cancel === "live", 8000, 100); await q.waitForTimeout(800);
+    net.downActs = []; await q.locator("#nxt").click(); const backT = await until(async () => (await page()).cancel === "live", 8000, 100); await q.waitForTimeout(800);
+    ck(`a read of the open order at the book's turn with no answer (${asked(tT, "pf_order")} asked): "${pT.err}" in its place, no CANCEL (${pT.cancel}), and the order back at the next answer (${backT})`, asked(tT, "pf_order") >= 1 && /needs the server/.test(pT.err ?? "") && pT.cancel === null && backT, { pT, trail: trail(tT) });
     // a cancel the server makes, and the order's read after it refused: it says so in the order's place, no CANCEL
     net.dbActs = ["pf_order"]; const tC = Date.now(); await q.locator("#pf-o-cancel").click();
     const said = await until(async () => /could not be read/.test((await page()).err ?? ""), 8000, 100); await q.waitForTimeout(500); const p0 = await page();
@@ -904,6 +906,11 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     await p.locator(".mp-add .mp-act").tap(); await p.waitForTimeout(300); go("search", "abort"); await p.waitForTimeout(800);
     const tR4 = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(() => asked(tR4, "search") >= 1, 5000); await p.waitForTimeout(1200); const c5 = await cands();
     ck(`Add pressed on the phone while the lookup was out, which then failed: the names asked again at the return are listed under the field (card: ${c5})`, c5 && asked(tR4, "search") >= 1, { trail: trail(tB) });
+    // a press from the keyboard (Go) while the lookup is out, taken back by leaving the field: a failure after that waits too
+    await p.locator("#wl-add").fill(""); await p.waitForTimeout(300);
+    net.park = { search: 1 }; await p.locator("#wl-add").fill("toyota"); await until(() => (net.parked.search ?? []).length >= 1, 5000);
+    await p.locator("#wl-add").press("Enter"); await p.evaluate(() => document.activeElement?.blur()); await p.waitForTimeout(200); go("search", "abort"); await p.waitForTimeout(800); const c6 = await cands();
+    ck(`a press from the phone's keyboard while the lookup was out, taken back by leaving the field: its failure is not drawn under the field while the reader is away (card: ${c6})`, !c6, { c6 });
     // Escape takes back a press waiting for the names, as on a computer
     await p.locator("#wl-add").fill(""); await p.waitForTimeout(300); net.hold = { search: 1200 }; net.sets = [];
     await p.locator("#wl-add").fill("NVDA"); await p.locator("#wl-add").press("Enter"); await p.keyboard.press("Escape"); await p.waitForTimeout(2000); const sE = net.sets.map((x) => x.symbol); net.hold = {};

@@ -16,7 +16,7 @@
 // market that has working orders and is not in a session, in the sentence the ticket says ("Tokyo is closed (holiday):
 // from Tue 24 Nov's opening auction, 09:00 JST"), and the same sentence on the order's own page. The server makes the
 // sentence at each read; a server of before sends none.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Panel } from "../Panel";
 import { Section } from "../PhoneKit";
 import { Drawer, flash, href, Muted } from "./shared";
@@ -47,7 +47,6 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   // and, as the book's other reads, where it got no answer, when the connection comes back (NET-5, lib/pf.ts useRead:
   // until then it was asked once, and "Offline" stood for good). An answer stays on screen while the next is on its way
   const n = /^[1-9]\d{0,8}$/.test(section) ? Number(section) : null;
-  const outdated = useRef<OrderAnswer | null>(null);
   const one = useRead<OrderAnswer>("pf_order", n == null ? null : { id: book.id, order: String(n) }, `${tick}|${again}`);
   const oneError = (e: PfError): string => (e.status === 404 ? serverWords(e) + "." : failureWords(e, { offline: "Offline: an order's page needs the server.", signedOut: "Signed out: sign in again.", refused: (w) => `The order could not be read: ${w}.` }));
 
@@ -62,12 +61,12 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   const cancel = (o: OrderRow) => {
     if (busy != null || off || hold) return;
     setBusy(o.id); setMsg(null);
-    pfOrderCancel(book.id, o.id).then(() => { if (o.id === n) outdated.current = one.data; flash(`Paper order cancelled · ${orderWords(o)}`); setHold(true); setAgain((k) => k + 1); })
+    pfOrderCancel(book.id, o.id).then(() => { flash(`Paper order cancelled · ${orderWords(o)}`); setHold(true); setAgain((k) => k + 1); })
       // an answer that never came may be of a cancel that was made: the page says what it knows, and the list says which.
       // NET-5: the list and the order are read again now, and where that gets no answer, when the connection comes back
       // (lib/pf.ts useRead), so the page shows the order's state once the server answers, as it says; until then the order's
       // page showed WORKING with CANCEL for good, and the list waited for its turn, five refreshes on
-      .catch((e: unknown) => { setMsg(failureWords(e, { offline: "No answer from the server: the cancel may not have been made. This page shows the order's state once the server answers.", signedOut: "Signed out: sign in again. The order was not cancelled.", refused: (w) => `Not cancelled: ${w}. Nothing was changed.` })); if (e instanceof PfError && e.status === 0) { if (o.id === n) outdated.current = one.data; setAgain((k) => k + 1); } })
+      .catch((e: unknown) => { setMsg(failureWords(e, { offline: "No answer from the server: the cancel may not have been made. This page shows the order's state once the server answers.", signedOut: "Signed out: sign in again. The order was not cancelled.", refused: (w) => `Not cancelled: ${w}. Nothing was changed.` })); if (e instanceof PfError && e.status === 0) setAgain((k) => k + 1); })
       .finally(() => setBusy(null));
   };
   const cancelBtn = (o: OrderRow, id?: string) => <button type="button" className="pf-cancel" id={id} data-cancel={o.id} disabled={off || busy != null || hold} onClick={() => cancel(o)}>{phone ? "Cancel" : "CANCEL"}</button>;
@@ -76,15 +75,11 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   // ---- one order ----
   // (the order's own: for a moment after another order is opened, the read still holds the last one's answer)
   const ready = n != null && one.data?.order.id === n ? one.data : null, o1 = ready?.order ?? null;
-  // (a read the server refused says so in the order's place, as before NET-5, even where an earlier answer is held: after a
-  // cancel the server answered, a refused read of the order left it drawn WORKING with CANCEL; NET-5's review, readers-2.
-  // A read that got no answer keeps the answer on screen, with the bar, as the book's other reads do, but one a cancel has
-  // outdated: `staleOne` below)
+  // (a read that failed says so in the order's place, as before NET-5: the read keeps no answer through a failure, lib/pf.ts
+  // useRead; after a cancel the server answered, a refused read had left it drawn WORKING with CANCEL; NET-5's review,
+  // readers-2)
   const refusedOne = one.error != null && one.error.status !== 0;
-  // the answer held when a cancel was made, or may have been (its answer lost): outdated, it is not drawn again, the order
-  // reading "loading…" or what its next read met until a fresh answer comes (the re-check of NET-5's review, readers-B3)
-  const staleOne = one.data != null && one.data === outdated.current;
-  const detail: ReactNode = n == null ? null : !o1 || refusedOne || staleOne ? (one.error ? <p className="pf-err" id="pf-o-error">{oneError(one.error)}</p> : <Muted>loading…</Muted>) : (() => {
+  const detail: ReactNode = n == null ? null : !o1 || refusedOne ? (one.error ? <p className="pf-err" id="pf-o-error">{oneError(one.error)}</p> : <Muted>loading…</Muted>) : (() => {
     const s = o1.sized, cross = o1.ccy !== book.base && s.askedLocal != null, ageAt = Math.max(0, Math.round((Date.parse(o1.at) - Date.parse(o1.price.at)) / 60e3));
     // the amount the size came to, where the entry was not that amount itself
     const came = s.askedBase == null ? "" : o1.by === "base" ? (cross ? ` (= ${money(o1.ccy, s.askedLocal!)})` : "") : ` (${money(book.base, s.askedBase)}${cross ? ` = ${money(o1.ccy, s.askedLocal!)}` : ""})`;
@@ -101,7 +96,7 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
       </div>
     );
   })();
-  const head = o1 && !refusedOne && !staleOne ? `${orderWords(o1)} · ${o1.state.toUpperCase()}` : null;   // (no state of an earlier answer over a refusal, or one a cancel outdated)
+  const head = o1 && !refusedOne ? `${orderWords(o1)} · ${o1.state.toUpperCase()}` : null;   // (no state of an earlier answer over a refusal)
 
   // ---- the lists ----
   const d = list.data, rows = d?.orders ?? [], working = rows.filter((o) => o.state === "working");
