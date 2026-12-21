@@ -32,7 +32,7 @@ const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString
 // paper book's preview: paperPreview); books: the paper portfolio's list (pf_list);
 // dbActs: these are refused with the database's words (500, as the server answers when its database cannot be read)
 const net = { mode: "ok", downActs: [], failOnce: {}, hold: {}, park: {}, parked: {}, cut: {}, me: {}, books: [], dbActs: [], log: [], out: [], table: 0 };
-const reset = () => { net.mode = "ok"; net.downActs = []; net.failOnce = {}; net.hold = {}; net.park = {}; for (const k in net.parked) for (const g of net.parked[k]) g("abort"); net.parked = {}; net.cut = {}; net.me = {}; net.books = []; net.dbActs = []; };
+const reset = () => { net.mode = "ok"; net.downActs = []; net.failOnce = {}; net.hold = {}; net.park = {}; for (const k in net.parked) for (const g of net.parked[k]) g("abort"); net.parked = {}; net.refuseTok = null; net.refused401 = 0; net.cut = {}; net.me = {}; net.books = []; net.dbActs = []; };
 // an answer cut off while it is read (NET-3): its head and the start of its body, then the connection closed (the page's
 // fetch resolves, and r.text() rejects with a TypeError). A server of its own, on a port the system gives, to which the
 // stand-in hands the request on (route.continue with its address: the page sees its own address)
@@ -46,6 +46,7 @@ const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE",
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => {
   const a = new URL(r.request().url()).searchParams.get("action"); net.log.push({ a, at: Date.now() });
+  if (net.refuseTok && (r.request().headers().authorization ?? "") === `Bearer ${net.refuseTok}`) { net.refused401 = (net.refused401 ?? 0) + 1; return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Signed out" }) }); }
   if (net.mode === "down" || net.downActs.includes(a)) return r.abort("internetdisconnected");
   if ((net.failOnce[a] ?? 0) > 0) { net.failOnce[a]--; return r.abort("internetdisconnected"); }
   if ((net.park[a] ?? 0) > 0) { net.park[a]--; const how = await new Promise((res) => { (net.parked[a] ??= []).push(res); }); if (how === "abort") return r.abort("internetdisconnected"); }
@@ -58,6 +59,8 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if (a === "pf_list") return ok({ rows: net.books, cap: 5, open: net.books.length });
   // the watchlist (WS-2): its list, one row on WATCHLIST for it, and nothing in its feed
   if (a === "login") return ok({ token });   // NET-4: a sign-in answered
+  // NET-4: a password changed: a new token, and from then the old one is refused with a 401 (the server's tokens_after)
+  if (a === "change_password") { net.refuseTok = token; return ok({ token: token.replace(/\.sig$/, ".sig-new") }); }
   if (a === "watch_syms") return ok({ symbols: ["7203.T"] });
   if (a === "watch_set") { const w = JSON.parse(r.request().postData() || "{}"); return ok({ symbols: w.on ? ["7203.T", w.symbol] : ["7203.T"] }); }
   if (a === "watch_list") return ok({ rows: [WROW] });
@@ -418,26 +421,46 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     ck(`  where the server keeps refusing it, it is read at the open and once a refresh, the page's first included (${asked(t2, "watch_syms")} reads with 3 refreshes)`, asked(t2, "watch_syms") <= 5, { trail: trail(t2) });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
 
-  console.log("\n[NET-4 the sign-in screen: the sign-up's question and a sign-in's answer cut off while they are read]");
+  console.log("\n[NET-4 the sign-in screen and the account box: a request cut off while it is read, or not answered]");
   { const c = await b.newContext({ viewport: { width: 1440, height: 900 } }); const q = await c.newPage(); const errs = []; q.on("pageerror", (e) => errs.push(e.message)); await api(q);
-    const errLine = () => q.evaluate(() => document.querySelector(".gatewrap .err")?.textContent ?? null);
-    // the sign-up's question (auth_info, lib/api.ts authInfo) cut off as the sign-in screen opens: no answer, and the
-    // bar says so, where it said nothing
-    net.cut = { auth_info: 1 }; const t0 = Date.now(); await q.goto(PREVIEW, { waitUntil: "load" }); await q.waitForSelector("#g-id", { timeout: 8000 });
-    const cut0 = await until(() => cutAt(t0, "auth_info") === 1, 5000); await q.waitForTimeout(800); const b0 = await bars(q);
-    ck(`the sign-up's question cut off while it is read, as the sign-in screen opens: the bar says there is no connection ("${b0.net}"), where it said nothing`, cut0 && /^No connection\./.test(b0.net ?? ""), { b0, trail: trail(t0) });
+    const errLine = (sel) => q.evaluate((sel) => document.querySelector(sel)?.textContent ?? null, sel);
+    // each sign-in from a fresh sign-in screen with no bar, so the bar each raises is its own (the review of NET-4)
+    const fresh = async () => { await q.goto(PREVIEW, { waitUntil: "load" }); await q.waitForSelector("#g-id", { timeout: 8000 }); await q.waitForTimeout(500);
+      await q.fill("#g-id", "reader@example.com"); await q.fill("#g-pw", "password123"); return (await bars(q)).net; };
+    // the sign-up's question cut off as the sign-in screen opens: it is asked once, and nothing would ask it again to take a
+    // bar down, so it raises none (the review of NET-4: "No connection." stood there after the connection was back)
+    net.cut = { auth_info: 1 }; const tQ = Date.now(); await q.goto(PREVIEW, { waitUntil: "load" }); await q.waitForSelector("#g-id", { timeout: 8000 });
+    const cutQ = await until(() => cutAt(tQ, "auth_info") === 1, 5000); await q.waitForTimeout(1500); const bQ = await bars(q);
+    ck(`the sign-up's question cut off as the sign-in screen opens raises no bar, as nothing on that screen would ask it again ("${bQ.net}")`, cutQ && bQ.net === null, { bQ, trail: trail(tQ) });
     // a sign-in whose answer is cut off while it is read: the page's words for no answer, not "Sign-in failed (200)"
-    net.cut = { login: 1 }; await q.fill("#g-id", "reader@example.com"); await q.fill("#g-pw", "password123"); const t1 = Date.now(); await q.click(".gatewrap button.go");
-    const said = await until(async () => /No connection to the Monitor's server/.test((await errLine()) ?? ""), 8000, 100); const e1 = await errLine(), b1 = await bars(q);
-    ck(`a sign-in whose answer is cut off while it is read says there is no connection ("${e1}"), not "Sign-in failed (200)", and so does the bar ("${b1.net}")`, cutAt(t1, "login") === 1 && said && /^No connection\./.test(b1.net ?? ""), { e1, b1, trail: trail(t1) });
-    // a sign-in that gets no answer at all: the same words, not the browser's own ("Failed to fetch")
-    net.failOnce = { login: 1 }; const tN = Date.now(); await q.click(".gatewrap button.go");
-    const saidN = await until(async () => asked(tN, "login") >= 1 && (net.failOnce.login ?? 0) === 0 && /No connection to the Monitor's server/.test((await errLine()) ?? ""), 8000, 100); const eN = await errLine();
-    ck(`  and one that gets no answer at all says the same ("${eN}"), not the browser's own words`, saidN, { eN, trail: trail(tN) });
+    const b0 = await fresh(); net.cut = { login: 1 }; const t1 = Date.now(); await q.click(".gatewrap button.go");
+    const said = await until(async () => /No connection to the Monitor's server/.test((await errLine(".gatewrap .err")) ?? ""), 8000, 100); const e1 = await errLine(".gatewrap .err"), b1 = await bars(q);
+    ck(`a sign-in whose answer is cut off while it is read says there is no connection ("${e1}"), not "Sign-in failed (200)", and the bar, which said nothing before, says so ("${b1.net}")`, b0 === null && cutAt(t1, "login") === 1 && said && /^No connection\./.test(b1.net ?? ""), { b0, e1, b1, trail: trail(t1) });
+    // one that gets no answer at all: the same, not the browser's own words ("Failed to fetch")
+    const b2 = await fresh(); net.failOnce = { login: 1 }; const tN = Date.now(); await q.click(".gatewrap button.go");
+    const saidN = await until(async () => asked(tN, "login") >= 1 && (net.failOnce.login ?? 0) === 0 && /No connection to the Monitor's server/.test((await errLine(".gatewrap .err")) ?? ""), 8000, 100); const eN = await errLine(".gatewrap .err"), bN = await bars(q);
+    ck(`  and one that gets no answer at all says the same ("${eN}"), not the browser's own words, and so does the bar ("${bN.net}")`, b2 === null && saidN && /^No connection\./.test(bN.net ?? ""), { b2, eN, bN, trail: trail(tN) });
     // the next try is answered: signed in, the page opens, and the bar goes
     const t2 = Date.now(); await q.click(".gatewrap button.go");
     const inn = await until(async () => !!(await q.$("#topbar")) && (await bars(q)).net === null, 10000, 100);
     ck(`  the next try, answered, signs in: the page opens and the bar goes`, inn && outN(t2, "login") === 1, { bar: await bars(q), trail: trail(t2).slice(0, 300) });
+    await q.waitForSelector("table.mkt tbody tr:not(.cls)", { timeout: 8000 }); await q.waitForTimeout(1000);
+    const box = async () => { await q.locator("#userchip").click(); await q.waitForSelector(".modal.acct #c-cur", { timeout: 5000 }); await q.fill("#c-cur", "password123"); await q.fill("#c-new", "password456"); await q.fill("#c-new2", "password456"); };
+    // the account box's password change with no answer: the same words in the box, and the bar
+    await box(); net.failOnce = { change_password: 1 }; const t3 = Date.now(); await q.locator(".modal.acct form button[type=submit]").click();
+    const said3 = await until(async () => /No connection to the Monitor's server/.test((await errLine(".modal.acct .err")) ?? ""), 8000, 100); const e3 = await errLine(".modal.acct .err"), b3 = await bars(q);
+    ck(`the account box's password change with no answer says there is no connection ("${e3}"), and so does the bar ("${b3.net}")`, asked(t3, "change_password") === 1 && said3 && /^No connection\./.test(b3.net ?? ""), { e3, b3, trail: trail(t3) });
+    await q.keyboard.press("Escape"); await q.locator(".modal.acct .x").click().catch(() => undefined); await q.waitForTimeout(500);
+    // a password changed while the connection comes back: a refresh's health, alerts and table got no answer, and the
+    // change's answer is the connection's return, at which they ask again, with the old token, which the server now
+    // refuses (401): they ask again with the new one, and the reader stays signed in (the review of NET-4: the 401 cleared
+    // the new token and signed the reader out, right after the change)
+    net.downActs = ["health", "alerts", "table"]; const t4 = Date.now(); await q.locator("#nxt").click();
+    await until(() => asked(t4, "health") >= 1 && asked(t4, "table") >= 1, 5000); await q.waitForTimeout(800); net.downActs = [];
+    await box(); const t5 = Date.now(); await q.locator(".modal.acct form button[type=submit]").click();
+    const changed = await until(async () => /Password changed/.test((await errLine(".modal.acct .err")) ?? ""), 8000, 100); await q.waitForTimeout(3000);
+    const st = await q.evaluate(() => ({ gate: !!document.querySelector(".gatewrap"), token: localStorage.getItem("om_token") ?? sessionStorage.getItem("om_token") }));
+    ck(`a password changed as the connection comes back: the asks made with the old token are refused (${net.refused401 ?? 0}) and asked again with the new one, and the reader stays signed in with the new token, not signed out`, changed && !st.gate && /\.sig-new$/.test(st.token ?? "") && (net.refused401 ?? 0) >= 1, { st, refused: net.refused401, trail: trail(t5).slice(0, 400) });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();
