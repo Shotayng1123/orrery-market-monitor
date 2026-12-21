@@ -93,13 +93,18 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
   }
   await later();
   netOk(arrived);
-  // a 401 for a sign-in that has been replaced since this was sent (a password change gives this browser a new token, and
-  // a request on its way with the old one is refused) is not this sign-in's: it is asked again with the new one, and the
-  // new one is not cleared (the review of NET-4: a password change whose answer was the connection's return set panels
-  // asking with the old token, and its 401 signed the reader out right after the change)
+  // a 401 for a sign-in that has been replaced since this was sent is not the sign-in now in place, and does not clear it
+  // (the review of NET-4: a password change whose answer was the connection's return set App's health, asked at once at
+  // that return, before the new token was stored, going with the old one, and its 401 signed the reader out right after
+  // the change). Replaced by a new token of the same account (a password change), it is asked again with it; by another
+  // account's sign-in (another tab), it is not asked for that account (the re-check of NET-4: a star's change made for
+  // one account was written in the other's list)
   if (r.status === 401) {
     const now = getToken();
-    if (token && now && now !== token) return api<T>(action, params, init);
+    if (token && now && now !== token) {
+      if (tokenId(now) === tokenId(token)) return api<T>(action, params, init);
+      throw new ApiError(401, "Signed out");
+    }
     clearToken(); window.dispatchEvent(new Event("om:unauth")); throw new ApiError(401, "Signed out");
   }
   let body: unknown = null;

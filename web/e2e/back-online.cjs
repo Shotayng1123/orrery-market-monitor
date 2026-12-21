@@ -18,8 +18,11 @@
 // netFail), drawn under the opening, and with no BACK_EVENT to follow it, until the panel's own turn.
 // WS-2 (21 Dec 2026): the watchlist's list of starred names (lib/watch.ts), which until then was read again only when a
 // star was pressed or a name added, is read again as a panel is; checked so it fails on the page before WS-2.
-// NET-4 (21 Dec 2026): the sign-in's requests (lib/api.ts post, authInfo) count an answer cut off while it is read, or
-// none, as no answer, as the page's other requests do; checked so it fails on the page before NET-4.
+// NET-4 (21 Dec 2026): the sign-in's, the sign-up's and the account box's requests (lib/api.ts post) count an answer cut
+// off while it is read, or none, as no answer, in the page's words and with the bar, as the page's other requests do;
+// the sign-up's question (authInfo) raises no bar; and a 401 for a sign-in replaced since the request was sent is asked
+// again with a new token of the same account, and neither asked for nor clears another account's. Checked so it fails on
+// the page before NET-4, the sign-up's question's line on its first version (which raised a bar nothing took down).
 // Run from web/:  node e2e/run.cjs back-online   (the runner starts the built site this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs"); const http = require("http");
 const PREVIEW = "http://localhost:5187/orrery-market-monitor/";
@@ -45,11 +48,12 @@ const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE",
 // a market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
 const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async (r) => {
-  const a = new URL(r.request().url()).searchParams.get("action"); net.log.push({ a, at: Date.now() });
+  const a = new URL(r.request().url()).searchParams.get("action"); net.log.push({ a, at: Date.now(), tok: r.request().headers().authorization ?? "" });
   if (net.refuseTok && (r.request().headers().authorization ?? "") === `Bearer ${net.refuseTok}`) { net.refused401 = (net.refused401 ?? 0) + 1; return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Signed out" }) }); }
   if (net.mode === "down" || net.downActs.includes(a)) return r.abort("internetdisconnected");
   if ((net.failOnce[a] ?? 0) > 0) { net.failOnce[a]--; return r.abort("internetdisconnected"); }
-  if ((net.park[a] ?? 0) > 0) { net.park[a]--; const how = await new Promise((res) => { (net.parked[a] ??= []).push(res); }); if (how === "abort") return r.abort("internetdisconnected"); }
+  if ((net.park[a] ?? 0) > 0) { net.park[a]--; const how = await new Promise((res) => { (net.parked[a] ??= []).push(res); }); if (how === "abort") return r.abort("internetdisconnected");
+    if (how === "401") return r.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Signed out" }) }); }
   if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));
   if ((net.cut[a] ?? 0) > 0) { net.cut[a]--; net.out.push({ a, at: Date.now(), cut: true }); return r.continue({ url: `http://127.0.0.1:${cutSrv.address().port}/?action=${a}` }); }
   net.out.push({ a, at: Date.now() });
@@ -452,15 +456,27 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     ck(`the account box's password change with no answer says there is no connection ("${e3}"), and so does the bar ("${b3.net}")`, asked(t3, "change_password") === 1 && said3 && /^No connection\./.test(b3.net ?? ""), { e3, b3, trail: trail(t3) });
     await q.keyboard.press("Escape"); await q.locator(".modal.acct .x").click().catch(() => undefined); await q.waitForTimeout(500);
     // a password changed while the connection comes back: a refresh's health, alerts and table got no answer, and the
-    // change's answer is the connection's return, at which they ask again, with the old token, which the server now
-    // refuses (401): they ask again with the new one, and the reader stays signed in (the review of NET-4: the 401 cleared
-    // the new token and signed the reader out, right after the change)
+    // change's answer is the connection's return, at which App asks health again at once, before the new token is stored,
+    // so with the old one, which the server now refuses (401); the panels ask after it is stored. Health is asked again
+    // with the new one, and the reader stays signed in (the review of NET-4: the 401 cleared the new token and signed the
+    // reader out, right after the change)
     net.downActs = ["health", "alerts", "table"]; const t4 = Date.now(); await q.locator("#nxt").click();
     await until(() => asked(t4, "health") >= 1 && asked(t4, "table") >= 1, 5000); await q.waitForTimeout(800); net.downActs = [];
     await box(); const t5 = Date.now(); await q.locator(".modal.acct form button[type=submit]").click();
     const changed = await until(async () => /Password changed/.test((await errLine(".modal.acct .err")) ?? ""), 8000, 100); await q.waitForTimeout(3000);
     const st = await q.evaluate(() => ({ gate: !!document.querySelector(".gatewrap"), token: localStorage.getItem("om_token") ?? sessionStorage.getItem("om_token") }));
-    ck(`a password changed as the connection comes back: the asks made with the old token are refused (${net.refused401 ?? 0}) and asked again with the new one, and the reader stays signed in with the new token, not signed out`, changed && !st.gate && /\.sig-new$/.test(st.token ?? "") && (net.refused401 ?? 0) >= 1, { st, refused: net.refused401, trail: trail(t5).slice(0, 400) });
+    const again = net.log.some((x) => x.at >= t5 && x.a === "health" && /\.sig-new$/.test(x.tok)), hOk = await dataOk(q, 3000);
+    ck(`a password changed as the connection comes back: health, asked at once with the old token, is refused (${net.refused401 ?? 0}) and asked again with the new one (the DATA chip ok), and the reader stays signed in with the new token, not signed out`, changed && !st.gate && /\.sig-new$/.test(st.token ?? "") && (net.refused401 ?? 0) >= 1 && again && hOk, { st, again, hOk, refused: net.refused401, trail: trail(t5).slice(0, 400) });
+    // another account's sign-in arrives in this browser (another tab) while a request of this one is on its way, which the
+    // server then refuses (401): it is not asked for the other account, and the other's sign-in is not cleared (the
+    // re-check of NET-4: a star's change made for one account was written in the other's list)
+    const other = Buffer.from(JSON.stringify({ id: "other@example.com" })).toString("base64") + ".sig";
+    await q.keyboard.press("Escape"); await q.locator(".modal.acct .x").click().catch(() => undefined); await q.waitForTimeout(500);
+    net.park.health = 1; const t6 = Date.now(); await q.locator("#nxt").click(); await until(() => (net.parked.health ?? []).length >= 1, 5000);
+    await q.evaluate((t) => { if (localStorage.getItem("om_token")) localStorage.setItem("om_token", t); else sessionStorage.setItem("om_token", t); }, other);
+    const t7 = Date.now(); go("health", "401"); await q.waitForTimeout(2500);
+    const st2 = await q.evaluate(() => localStorage.getItem("om_token") ?? sessionStorage.getItem("om_token")), forOther = net.log.filter((x) => x.at >= t7 && x.a === "health" && x.tok === `Bearer ${other}`).length;
+    ck(`another account's sign-in arriving while a request is on its way that is then refused (401): it is not asked for the other account (${forOther}), and the other's sign-in stays`, forOther === 0 && st2 === other, { st2, forOther, trail: trail(t6).slice(0, 300) });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();
