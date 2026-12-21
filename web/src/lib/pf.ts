@@ -171,8 +171,15 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
       .catch(async (e: unknown) => {
         const err = e instanceof PfError ? e : new PfError(0, String(e));
         // NET-3: no answer, and the connection came back while this read was on its way: its BACK_EVENT found it on its way
-        // and asked nothing, so it asks again now, once (as lib/useApi.ts); `onItsWay` stays set until that read is made
-        if (alive && err.status === 0 && !retry && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
+        // and asked nothing, so it asks again now, once (as lib/useApi.ts); `onItsWay` stays set until that read is made.
+        // Meanwhile what this device last read goes on screen where nothing is there yet, as it did before (the review of
+        // NET-3: a first read showed "loading…" for as long as the ask again was out, on a link where that can be a minute)
+        if (alive && err.status === 0 && !retry && backsSoFar() !== backs) {
+          const kept = kk ? await held<T>(kk) : null;
+          if (!alive) return;   // another read has begun meanwhile (another book, the next turn, RETRY): it asks for itself
+          if (kept) set((x) => (x.data != null ? x : { data: kept.data, error: null, loading: false, keptAt: kept.at }));
+          askedAgain.current = true; setAgain((n) => n + 1); return;
+        }
         if (alive) { onItsWay.current = false; none.current = err.status === 0; }
         // no longer a book of this account; not when the server's paper switch is off (its own sentence): the book and
         // what this device keeps of it stay (DC-3 of the second review of P-1)

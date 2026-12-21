@@ -11,8 +11,8 @@ import { held } from "./hold";
 export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null }
 
 /** Why a request failed, as the bar says it (DB-R2b, 16 Dec 2026): null where it did not get through (the bar says
- *  there is no connection), the sign-in has ended, or it failed in the page (an answer cut off while it was read is
- *  the connection's, not the server's words). */
+ *  there is no connection; since NET-3 an answer cut off while it was read too, lib/api.ts), the sign-in has ended, or
+ *  it failed in the page. */
 export function refusedBy(e: unknown): Exclude<NotFresh, "slow"> | null {
   if (!(e instanceof ApiError)) return null;
   if (e.status === 0 || e.status === 401) return null;

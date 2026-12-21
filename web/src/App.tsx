@@ -191,7 +191,8 @@ export default function App() {
 
   // `healthAskedAt` (NET-3, 21 Dec 2026): how many times the connection had come back (lib/net.ts backsSoFar) when the
   // refresh on its way asked health; `healthNoneAt`: the same for the last refresh, where its health got no answer (null
-  // where it was answered, or health has been asked again since). A sign-in or sign-out forgets both (BACK_EVENT below)
+  // where it was answered, or health has been asked again since). A sign-in or sign-out forgets the second (BACK_EVENT
+  // below); a refresh that ends under another sign-in than it began with asks nothing again (its end, below)
   const refreshing = useRef(false), onlineMeanwhile = useRef(false), healthAskedAt = useRef<number | null>(null), healthNoneAt = useRef<number | null>(null);
   // `start`: the loop's first refresh (the page opening, or a sign-in), which moves no tick where health is answered,
   // with its figures or with an error: every panel has just asked for itself as it was drawn (OPEN-1, 20 Dec 2026: until
@@ -205,6 +206,7 @@ export default function App() {
     if (refreshing.current) return;
     refreshing.current = true;
     let answered = false;
+    const tok = getToken();   // NET-3: the sign-in this refresh asks for (its end asks nothing again for another)
     healthAskedAt.current = backsSoFar();
     try {
       const h = await api<Health>("health"); answered = true;
@@ -230,11 +232,15 @@ export default function App() {
     // NET-3 (21 Dec 2026): the same where the connection came back without an "online" (BACK_EVENT, its count moved: a
     // flaky link, the opening's burst of answers, lib/hold.ts) while health was on its way, and it then got no answer;
     // where it comes back later, the BACK_EVENT listener below asks. Once: a follow-up that gets no answer waits for the
-    // next refresh (health asked at most twice a refresh where its route never answers and the others do)
+    // next refresh (health asked at most twice a refresh where its route never answers and the others do). Nothing again
+    // where the sign-in changed while this refresh was on its way (the review of NET-3: the sign-out's own forgetting, in
+    // the listener's cleanup below, also ran at the mount React makes twice in development, and dropped this refresh's
+    // note while it was on its way, so the page's first refresh never asked health again on the development servers)
     const at = healthAskedAt.current; healthAskedAt.current = null;
-    const back = !followUp && at != null && backsSoFar() !== at, again = !answered && (onlineMeanwhile.current || back);
+    const same = getToken() === tok;
+    const back = same && !followUp && at != null && backsSoFar() !== at, again = same && !answered && (onlineMeanwhile.current || back);
     onlineMeanwhile.current = false;
-    healthNoneAt.current = answered || followUp || again ? null : at;
+    healthNoneAt.current = !same || answered || followUp || again ? null : at;
     if (again) void refresh(false, true);
   }, [signedIn]);
 
@@ -262,12 +268,12 @@ export default function App() {
   // NET-3 (21 Dec 2026): the connection's return without an "online" (BACK_EVENT, lib/net.ts) after a refresh whose health
   // got no answer: health is asked again at once, as the follow-up above (no tick moved: that refresh moved it, and each
   // panel that takes it asked again), instead of the DATA chip's ✕ standing until the next minute. Only a return of the
-  // connection (its count moved): refusalOver's BACK_EVENT is the server's database, and says nothing of health. A refresh
-  // on its way asks at its own end (above). Only while signed in; a sign-in or sign-out forgets it
+  // connection (its count moved): refusalOver's BACK_EVENT is a panel the server had refused answered, and says nothing of
+  // health. A refresh on its way asks at its own end (above). Only while signed in; a sign-in or sign-out forgets it
   useEffect(() => {
     if (!signedIn) return;
     const f = () => { const at = healthNoneAt.current; if (at != null && at !== backsSoFar() && !refreshing.current) { healthNoneAt.current = null; void refresh(false, true); } };
-    window.addEventListener(BACK_EVENT, f); return () => { window.removeEventListener(BACK_EVENT, f); healthAskedAt.current = null; healthNoneAt.current = null; };
+    window.addEventListener(BACK_EVENT, f); return () => { window.removeEventListener(BACK_EVENT, f); healthNoneAt.current = null; };
   }, [refresh, signedIn]);
 
   const setPrefs = (p: Prefs) => { setPrefsState(p); savePrefs(p); };

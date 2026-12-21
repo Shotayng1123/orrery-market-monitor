@@ -242,8 +242,9 @@ const record = () => {
     await q.waitForTimeout(1500); const t1 = Date.now(); net.downActs = ["health"];
     await q.reload({ waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2500); net.downActs = [];
     const re = net.log.filter((x) => x.at >= t1), m = (a) => re.filter((x) => x.a === a).length;
-    // (NET-3, 21 Dec 2026: and health is asked again once, as their answers come: the connection came back while it was on
-    // its way, App.tsx's follow-up refresh, so the DATA chip is not a ✕ until the next minute; it moves no tick)
+    // (NET-3, 21 Dec 2026: and health is asked again once, as their answers come: the connection came back after health
+    // got no answer, and App.tsx's BACK_EVENT listener asks it in a follow-up refresh, which moves no tick, so the DATA chip
+    // is not a ✕ until the next minute)
     ck(`where the first refresh's health gets no answer, the count moves as before: the table and the alerts ask again at once, and health is asked again once (${JSON.stringify({ table: m("table"), alerts: m("alerts"), health: m("health") })})`,
       m("table") === 2 && m("alerts") === 2 && m("health") === 2, re.map((x) => `${x.a}+${x.at - t1}`));
     // the re-check of OPEN-1: health answered with an error (its database could not be read) is an answer: the panels' asks
