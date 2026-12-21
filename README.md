@@ -345,11 +345,12 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   instead of keeping its kept copy until its own turn, also in the burst of answers let go when the opening ends; since
   NET-2b, 21 Dec 2026, a part the server refused is not asked again at each return of the connection, only at the next
   refresh or where another part it refused is answered: the first answer after a request that got no answer is a return
-  of the connection, a refusal too, so where some of the page's requests got no answer and others were refused, the two
-  set each other asking for as long as their answers took turns, at each refresh, and since NET-2 also as the page
-  opened; in the check, with MARKETS' alerts and table never answered and its yield curves and charts refused 300 and
-  450 ms after they are asked, the page of NET-2 made 103 requests in 8 s as it opened and 97 at a refresh, the page
-  before NET-2 9 and 100, and NET-2b's 15 to 17 and 12, in two runs each), a watchlist star
+  of the connection, a refusal too, so until then, where some of the page's requests got no answer and others were
+  refused, the two set each other asking for as long as their answers took turns, at each refresh, and from NET-2 also
+  as the page opened; in the check, on MARKETS with the alerts and the table never answered and its yield curves and
+  charts refused 300 and 600 ms after they are asked, the page of NET-2 made 85 requests in 8 s as it opened and
+  82 at a refresh, the page before NET-2 9 and 82, and NET-2b's 15 and 12, in two runs
+  each), a watchlist star
   whose change the server does not save or whose list it cannot read (since WS-1, 20 Dec 2026: after a refusal the list
   is read again and the star shows what it holds, and a line at the foot says what was not saved and why, in the page's
   own words, for six seconds, taken down when a later change of the name is saved; where the list was not read each

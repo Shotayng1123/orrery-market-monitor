@@ -29,7 +29,9 @@ const NOT_KEPT = new Set(["search"]);          // answers to what is being typed
  *  good payload on error so a failed refresh never blanks a panel. A panel that has nothing yet (a screen just
  *  opened) and gets no answer, or none within a second and a half, shows what it last received on this device;
  *  a fresh answer replaces it. Data already on screen is never replaced by kept data. When the connection comes
- *  back, a panel showing kept data or an error asks again at once, whatever its own refresh rhythm. */
+ *  back, a panel showing kept data or an error asks again at once, whatever its own refresh rhythm; one the server
+ *  refused (it answered with an error) asks again where another refused panel is answered and at each of the app's
+ *  refreshes (NET-2b). */
 export function useApi<T>(action: string | null, params: Record<string, string | number | boolean | undefined> | undefined, tick: number): ApiState<T> {
   const [state, set] = useState<ApiState<T>>({ data: null, error: null, loading: !!action && (apiConfigured || DEV_MOCK), keptAt: null });
   const key = JSON.stringify(params ?? {});

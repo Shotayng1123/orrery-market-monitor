@@ -157,12 +157,13 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   { const { c, q, errs } = await laptop(b);
     await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2000);
     // the alerts and the table get no answer at once; the yield curves (2 panels) and the charts (one a row) are refused with
-    // the database's words, the curves 300 ms and the charts 450 ms after they are asked (a stalled database refuses when
-    // its wait ends, and the waits differ, so the two refusals take turns with the failures). The first answer after
+    // the database's words, the curves 300 ms and the charts 600 ms after they are asked (a stalled database refuses when
+    // its wait ends, and the waits differ, so the two refusals take turns with the failures, each step with 300 ms to
+    // spare for a failure to come back first). The first answer after
     // a request that got no answer is a return of the connection (BACK_EVENT, lib/net.ts), here a refusal, and before NET-2b
     // it asked again every panel showing an error, refused ones included, whose refusals came back as more such returns: a
     // burst for as long as the failures and the refusals took turns, at each refresh, and since NET-2 also as the page opened
-    net.downActs = ["alerts", "table"]; net.dbActs = ["curve", "series"]; net.hold = { curve: 300, series: 450 };
+    net.downActs = ["alerts", "table"]; net.dbActs = ["curve", "series"]; net.hold = { curve: 300, series: 600 };
     const count = (t) => ({ all: asked(t), alerts: asked(t, "alerts"), table: asked(t, "table"), curve: asked(t, "curve"), series: asked(t, "series") });
     const tR = Date.now(); await q.reload({ waitUntil: "load" }); await q.waitForTimeout(8000); const nA = count(tR);
     ck(`as the page opens, refused panels are not asked again at each return of the connection: at most 30 requests in 8 s (${JSON.stringify(nA)})`, nA.all <= 30, { nA, trail: trail(tR).slice(0, 400) });

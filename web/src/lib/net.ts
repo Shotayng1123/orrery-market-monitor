@@ -14,7 +14,8 @@ const kept = new Map<symbol, { at: number; why: NotFresh }>();   // per panel: w
 const EVENT = "om:net";
 /** Fired when a request gets through after requests had been failing, or (since DB-R2b) when a panel whose refresh the
  *  server had refused gets its answer (lib/useApi.ts): panels still showing kept data, or an error, ask again at once
- *  instead of waiting for their own turn, which for some is half an hour. */
+ *  instead of waiting for their own turn, which for some is half an hour; since NET-2b a panel the server refused asks
+ *  at the second only (and at each refresh, REFRESH_EVENT), not at the connection's return. */
 export const BACK_EVENT = "om:back";
 /** Fired at each of the app's refreshes (App.tsx: once a minute, OPEN_INTERVAL and CLOSED_INTERVAL): a panel
  *  whose last refresh the server refused asks again then, whatever its own rhythm (BR-1, 20 Dec 2026: Research's lists,
@@ -31,7 +32,7 @@ const emit = () => window.dispatchEvent(new Event(EVENT));
 // server counts (api.ts api(), post() for the sign-in and the accounts box, authInfo()).
 let lastAnswerAt: number | null = null;
 // NET-2 (21 Dec 2026): how many times in this visit the connection has come back (failing turned false: BACK_EVENT from
-// netOk; refusalOver's does not count, it is the server's database, not the connection). A panel notes it when it asks
+// netOk; refusalOver's does not count: it is a panel the server had refused answered, not the connection). A panel notes it when it asks
 // (lib/useApi.ts): where its request then gets no answer and the count has moved meanwhile, BACK_EVENT was fired before
 // the panel had its failure in hand (the answers held while the opening plays, lib/hold.ts, are let go together: a
 // failure, then a later request's answer), and the panel asks again at once instead of at its own turn.
