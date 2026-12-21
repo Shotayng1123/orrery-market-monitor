@@ -124,8 +124,9 @@ async function yahooStatements(symbol: string, currency: string | null): Promise
 /** How long the hover card keeps Yahoo's answer (asset_cache stmt:SYMBOL): a week where Yahoo answered, with
  *  statements or with none for the name; an hour where it could not be read (the row's `source` is null), as the
  *  stock page's finFor (stock.ts) tries a failed read again. Until CACHE-1 (21 Dec 2026) a failure was kept the week
- *  too, so one failed read left a name's card without statements for seven days. A row holds no life of its own:
- *  a row stored before is read by what it holds. */
+ *  too, so one failed read left a name's card without statements for up to seven days where the stock page held none
+ *  for it (the card shows the stock page's statements first, below). A row holds no life of its own: a row stored
+ *  before is read by what it holds. */
 const STMT_TTL = 7 * 86400e3, STMT_RETRY = 3600e3;
 /** The short statements of the hover card (and of the page as it was before 18 Nov 2026). They come from the
  *  fuller statements the stock page has already fetched for this name when there are any (asset_cache key

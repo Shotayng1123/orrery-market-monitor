@@ -11944,14 +11944,15 @@ globalThis.fetch = async (input, init = {}) => {
     }
     // CACHE-1 (21 Dec 2026, SRV-5 of the server review): the hover card's statements as asset_cache keeps them (stmt:SYMBOL,
     // _shared/assets.ts statementsFor). Until then the row was kept a week whatever it held, a failed read of Yahoo's
-    // statements too, so one failed read left a name's card without statements for seven days, while the stock page's
-    // finFor (stock.ts) asks again an hour after a failure. A world of its own: the card of AAPL (the stock page's fin2 row,
+    // statements too, so one failed read left a name's card without statements for up to seven days where the stock page
+    // held none for it (the card shows the stock page's fin2 statements first), while the stock page's finFor (stock.ts)
+    // asks again an hour after a failure. A world of its own: the card of AAPL (the stock page's fin2 row,
     // where a case has one, holds no statements, so the card's own store is read), with its row as each case finds it, stored a given time before the case's own
     // clock, and Yahoo's statements answering one line, none, or not at all (C.yahoo). Rows are stored as the server
     // stores them today, with no life of their own in them (a row stored before the change is read as it is). Measured
     // on main 2fc4865 in this world: the failure an hour old, and one stored before ERR-1 two days before with
     // the statements' address in its note, both answered from the store with Yahoo answering again; with no row, the
-    // statements
+    // card asked Yahoo and stored its answer, as now (the baseline check passes on main).
     console.log("\n[CACHE] CACHE-1 (21 Dec 2026): the hover card's statements kept in asset_cache: Yahoo's answer a week, statements or none for the name, a failed read an hour, as the stock page's statements; a row stored before is read by what it holds");
     {
       const NOT_READ = "statements unavailable: Yahoo Finance could not be read", YF_NOTE = "Yahoo Finance fundamentals (as reported); no company guidance", H = 3600e3, AT = "2026-12-11T12:10:00Z";
