@@ -1805,6 +1805,31 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
   }
 }
 
+console.log("\n[CACHE] CACHE-1 (21 Dec 2026): what supabase/README.md says of how long the hover card keeps Yahoo's statements, a failed read included, held to statementsFor, the stock page's finFor and sim/logic.test.ts [CACHE]");
+{
+  const sup = readText(new URL("../supabase/README.md", import.meta.url), "utf8").replace(/\s+/g, " "), code = (f: string): string => { try { return readText(new URL(f, import.meta.url), "utf8"); } catch { return ""; } };
+  const assets = code("../supabase/functions/_shared/assets.ts"), stock = code("../supabase/functions/_shared/stock.ts"), logic = code("./logic.test.ts");
+  // the code's two lives (a week, an hour), the failure told by its source, and the stock page's own hour and week (a day
+  // where it has a fuller source to ask again, a Tokyo name's)
+  const m = /const STMT_TTL = 7 \* 86400e3, STMT_RETRY = (\d+)e3;/.exec(assets), hour = m ? Number(m[1]) === 3600 : false;
+  const held = hour && assets.includes("if (data && Date.now() - Date.parse(data.fetched_at) < ((data.payload as Statements | null)?.source == null ? STMT_RETRY : STMT_TTL)) return data.payload as Statements;")
+    && /const FIN_TTL = 7 \* 86400e3, FIN_RETRY = 86400e3;/.test(stock) && stock.includes("ttl = Math.min(ttl, 3600e3);") && stock.includes('note = [note, "Yahoo Finance has no statements for this name"]') && stock.includes("fin = await yahooStatements(symbol, currency); if (primary) ttl = FIN_RETRY;");
+  const bullet = /- Since CACHE-1 \(21 Dec 2026\) [^\n]*/.exec(readText(new URL("../supabase/README.md", import.meta.url), "utf8"))?.[0] ?? "";
+  const said = bullet.startsWith("- Since CACHE-1 (21 Dec 2026) the hover card keeps a failed read of Yahoo's statements an hour, as the stock page keeps its own (`finFor` in `_shared/stock.ts`), not a week.")
+    && bullet.includes("(`statementsFor` in `_shared/assets.ts`): a week where Yahoo answered, with statements or with none for the name") && bullet.includes("and an hour where Yahoo could not be read, the row's `source` being null.")
+    && bullet.includes("The row holds no life of its own: rows stored before are read by what they hold") && bullet.includes("`sim/logic.test.ts` [CACHE] asks the card") && bullet.includes("a week too for a name with no fuller source, and a day for a Tokyo name")
+    && sup.includes("The hover card reads the same store and otherwise Yahoo, whose answer it keeps under `stmt:SYMBOL`: a week where Yahoo answered, with statements or with none for the name, and an hour where Yahoo could not be read, as the stock page keeps its own failed read")
+    && sup.includes("a week for a name read from Yahoo, a day when Yahoo had to stand in for EDINET DB, an hour where Yahoo could not be read.")
+    && sup.includes("and within 7 days for the hover card's (since CACHE-1's deploy, at their next read: above).") && !sup.includes("and within 7 days for the hover card's. ");
+  // the checks it names: the section, and its cases of an hour, of 59 minutes and of a week
+  // (the review of CACHE-1: the bullet had said the card kept the failure while its stock page had the statements again;
+  // the card shows the stock page's statements first, whenever that page holds some, so it said so only where it held none)
+  const fin2First = assets.indexOf("if (fin && (fin.annual.periods.length || fin.quarterly.periods.length)) return legacyStatements(fin);"), ownRow = assets.indexOf("const key = `stmt:${symbol}`;");
+  const before = fin2First > 0 && ownRow > fin2First && bullet.includes("for up to seven days where its stock page held no statements for it (the card shows the stock page's statements first, whenever that page holds some") && !bullet.includes("while its stock page had the statements again within the hour");
+  const named = logic.includes('console.log("\\n[CACHE] CACHE-1 (21 Dec 2026)') && ["a failure an hour old, Yahoo answering again", "a failure an hour old, Yahoo still not read", "a failure 59 minutes old, Yahoo answering again", "statements 6 days 23 hours old, Yahoo not read", "none for the name, 6 days 23 hours old, Yahoo answering a line now", "statements 7 days old, Yahoo answering"].every((k) => logic.includes(`key: "${k}"`));
+  ck(`CACHE-1: supabase/README.md says the hover card keeps Yahoo's answer a week and a failed read an hour, as the stock page does, rows of before read by what they hold (${said}), as assets.ts statementsFor and stock.ts finFor have it (${held}), says what it was before as the card read it, the stock page's statements first (${before}), and names the checks that measure it (${named})`, said && held && before && named, { bullet: bullet.slice(0, 160) });
+}
+
 console.log("\n[C1F] C1-FIX (11 Dec 2026): what README.md and supabase/README.md say of a company with two share classes in a list, counted once in Contrib., \"5 largest by cap share\", SECTOR PERFORMANCE, HEAT MAP and the sector drawer, held to the one rule (supabase/functions/_shared/rules/company.ts) and the page's words");
 {
   const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
