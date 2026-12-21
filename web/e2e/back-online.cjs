@@ -4,6 +4,11 @@
 // (BACK_EVENT, lib/net.ts) could come before a panel had its own failure in hand (lib/useApi.ts), so the panel kept its
 // kept copy until its own turn: in the burst of answers let go when the opening ends (lib/hold.ts), while the kept copy
 // is read (lib/keep.ts), and while its request was on its way and then got no answer.
+// NET-2b (21 Dec 2026): a refused panel (the server answered with an error) was asked again at every return of the
+// connection, and the first answer after a request that got no answer is such a return (lib/net.ts netOk), a refusal too:
+// where some of the page's requests got no answer and others were refused, the two set each other asking for as long as
+// their answers took turns, at each refresh, and since NET-2 (a panel's failure counted the moment it fails) also as the
+// page opened. Checked so it fails on the page of NET-2 and on the page before it.
 // Run from web/:  node e2e/run.cjs back-online   (the runner starts the built site this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
 const PREVIEW = "http://localhost:5187/orrery-market-monitor/";
@@ -11,9 +16,10 @@ let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${
 const token = Buffer.from(JSON.stringify({ id: "reader@example.com" })).toString("base64") + ".sig";
 // the stand-in server: every request logged when it reaches the handler (`log`) and when its answer goes (`out`).
 // downActs: these get no answer; failOnce: the next N of an action get none (an exact count, not a flag cleared by
-// polling); park: the next N of an action wait until the check lets them go (`go`), answered or with no answer; hold: ms
-const net = { mode: "ok", downActs: [], failOnce: {}, hold: {}, park: {}, parked: {}, log: [], out: [], table: 0 };
-const reset = () => { net.mode = "ok"; net.downActs = []; net.failOnce = {}; net.hold = {}; net.park = {}; for (const k in net.parked) for (const g of net.parked[k]) g("abort"); net.parked = {}; };
+// polling); park: the next N of an action wait until the check lets them go (`go`), answered or with no answer; hold: ms;
+// dbActs: these are refused with the database's words (500, as the server answers when its database cannot be read)
+const net = { mode: "ok", downActs: [], failOnce: {}, hold: {}, park: {}, parked: {}, dbActs: [], log: [], out: [], table: 0 };
+const reset = () => { net.mode = "ok"; net.downActs = []; net.failOnce = {}; net.hold = {}; net.park = {}; for (const k in net.parked) for (const g of net.parked[k]) g("abort"); net.parked = {}; net.dbActs = []; };
 const row = (i, symbol, name, cls, last) => ({ symbol, name, cls, market: "TSE", currency: "JPY", decimals: 1, group: cls === "Currency" ? "fx" : cls === "Fixed income" ? "rates" : "equity", order: i, last, lastAt: new Date().toISOString(), live: false, closes: { d1: last * 0.99 }, closeDates: {}, pct: { d1: 1.01, w1: 2.2, m1: -3.1, m3: 4.4, m12: 12.5, m36: 30 }, z1m: 0.4, pos52: 61, vs200: 3.2 });
 // a market table whose first level rises by one with every answer, so a fresh answer can be told from a kept one
 const table = () => ({ asOf: new Date().toISOString(), rows: [row(1, "^N225", "Nikkei 225", "Equities", 57000 + (++net.table)), row(2, "1306.T", "TOPIX", "Equities", 388), row(3, "USDJPY=X", "USD/JPY", "Currency", 158.4), row(4, "^TNX", "UST 10Y", "Fixed income", 4.859)] });
@@ -24,6 +30,7 @@ const api = async (p) => { await routes(p); await p.route("**/fakeapi?*", async 
   if ((net.park[a] ?? 0) > 0) { net.park[a]--; const how = await new Promise((res) => { (net.parked[a] ??= []).push(res); }); if (how === "abort") return r.abort("internetdisconnected"); }
   if (net.hold[a]) await new Promise((res) => setTimeout(res, net.hold[a]));
   net.out.push({ a, at: Date.now() });
+  if (net.dbActs.includes(a)) return r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "the Monitor's database could not be read" }) });
   const ok = (x) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(x) });
   if (a === "curve") return ok({ current: null, ghost: null });
   if (a === "me") return ok({ email: "reader@example.com", role: "user", mustChange: false }); if (a === "table") return ok(table()); return r.fallback(); }); };
@@ -145,5 +152,29 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     ck(`the alerts ask again once the next answer comes, in each of ${N} opens, and no bar stays (missed in ${missed}; asks ${seen.join(", ")})`, missed === 0, { errs });
     ck(`  never more than twice (${extra} opens with more)`, extra === 0, { seen });
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
+
+  console.log("\n[NET-2b MARKETS: the alerts and the table get no answer, the yield curves and the charts are refused, as the page opens and at a refresh]");
+  { const { c, q, errs } = await laptop(b);
+    await q.goto(PREVIEW, { waitUntil: "networkidle" }); await q.waitForSelector("table.mkt tbody tr:not(.cls)"); await q.waitForTimeout(2000);
+    // the alerts and the table get no answer at once; the yield curves (2 panels) and the charts (one a row) are refused with
+    // the database's words, the curves 300 ms and the charts 600 ms after they are asked (a stalled database refuses when
+    // its wait ends, and the waits differ, so the two refusals take turns with the failures, each step with 300 ms to
+    // spare for a failure to come back first). The first answer after
+    // a request that got no answer is a return of the connection (BACK_EVENT, lib/net.ts), here a refusal, and before NET-2b
+    // it asked again every panel showing an error, refused ones included, whose refusals came back as more such returns: a
+    // burst for as long as the failures and the refusals took turns, at each refresh, and since NET-2 also as the page opened
+    net.downActs = ["alerts", "table"]; net.dbActs = ["curve", "series"]; net.hold = { curve: 300, series: 600 };
+    const count = (t) => ({ all: asked(t), alerts: asked(t, "alerts"), table: asked(t, "table"), curve: asked(t, "curve"), series: asked(t, "series") });
+    const tR = Date.now(); await q.reload({ waitUntil: "load" }); await q.waitForTimeout(8000); const nA = count(tR);
+    ck(`as the page opens, refused panels are not asked again at each return of the connection: at most 30 requests in 8 s (${JSON.stringify(nA)})`, nA.all <= 30, { nA, trail: trail(tR).slice(0, 400) });
+    const tF = Date.now(); await q.locator("#nxt").click(); await q.waitForTimeout(8000); const nF = count(tF);
+    ck(`  at a refresh (the refresh-now chip) the same: at most 30 requests in 8 s (${JSON.stringify(nF)})`, nF.all <= 30, { nF, trail: trail(tF).slice(0, 400) });
+    // the way back is kept: once the server serves again, the next refresh asks the refused panels (BR-1's REFRESH_EVENT)
+    // and the others (its tick), and the bar goes. Counted as answers sent once the server serves (`outN`): on a page that
+    // still asks at each return, a refused panel's request on its way then is answered before the refresh
+    const tL = Date.now(); net.downActs = []; net.dbActs = []; net.hold = {}; await q.waitForTimeout(300); const tB = Date.now(); await q.locator("#nxt").click();
+    const back = await until(async () => (await bars(q)).net === null && outN(tL, "curve") >= 1 && outN(tL, "series") >= 1, 8000, 100);
+    ck(`  once the server serves again, a refresh brings every panel back and the bar goes within 8 s (answers since: curves ${outN(tL, "curve")}, charts ${outN(tL, "series")}, table ${outN(tL, "table")}, alerts ${outN(tL, "alerts")})`, back, { bar: await bars(q), trail: trail(tB) });
+    ck("no page errors", errs.length === 0, errs); reset(); await q.waitForTimeout(300); await c.close(); }
 
   await b.close(); console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0); })();
