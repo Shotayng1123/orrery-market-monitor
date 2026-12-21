@@ -388,17 +388,25 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     await until(async () => !!(await q.$(".star.unk")), 8000); await q.waitForTimeout(1000);
     net.hold = { watch_syms: 3000 }; const tN = Date.now(); await q.locator("#nxt").click();
     const onWay = await until(() => asked(tN, "watch_syms") >= 1, 5000); await q.waitForTimeout(300);
-    await q.locator(".star.unk").first().click();
+    const pending = outN(tN, "watch_syms") === 0; await q.locator(".star.unk").first().click();
     const said = await until(async () => /Your watchlist could not be read/.test(await q.evaluate(() => document.querySelector("#watchbar")?.textContent ?? "")), 8000, 100);
-    ck(`a "?" pressed while a refresh's read of the list is on its way waits for that read, and the line at the foot says it still cannot be read (${asked(tN, "watch_syms")} reads)`, onWay && said, { bar: await q.evaluate(() => document.querySelector("#watchbar")?.textContent ?? null), trail: trail(tP) });
+    ck(`a "?" pressed while a refresh's read of the list is on its way waits for that read, asking none of its own, and the line at the foot says it still cannot be read (${asked(tN, "watch_syms")} reads)`, onWay && pending && said && asked(tN, "watch_syms") === 1, { pending, bar: await q.evaluate(() => document.querySelector("#watchbar")?.textContent ?? null), trail: trail(tP) });
+    // the server then serves, and the next refresh reads the list: the line goes with it, not six seconds on above lit
+    // stars (the re-check of WS-2)
+    net.hold = {}; net.dbActs = []; await q.locator("#nxt").click();
+    const litL = await until(async () => !!(await q.$(".star.on")), 5000, 50), tLit = Date.now();
+    const gone = await until(async () => !(await q.$("#watchbar")), 1000, 50);
+    ck(`  once the list is read (the next refresh), the line saying it could not be goes with it (${Date.now() - tLit} ms after the star is lit)`, litL && gone, { bar: await q.evaluate(() => document.querySelector("#watchbar")?.textContent ?? null) });
     // and a name added through the add box while such a read is on its way: the write's answer is the server's list, and
     // the older read's refusal, which comes after it, does not put the stars back to "?"
-    await q.waitForTimeout(4000); net.hold = { watch_syms: 3000 }; const tA = Date.now(); await q.locator("#nxt").click();
+    await q.waitForTimeout(500); net.dbActs = ["watch_syms"]; await q.reload({ waitUntil: "load" });
+    await until(async () => !!(await q.$(".star.unk")), 8000); await q.waitForTimeout(1000);
+    net.hold = { watch_syms: 3000 }; const tA = Date.now(); await q.locator("#nxt").click();
     await until(() => asked(tA, "watch_syms") >= 1, 5000); await q.waitForTimeout(300);
-    await q.locator("#wl-add").fill("NVDA"); await q.locator("#wl-add").press("Enter");
-    const added = await until(() => outN(tA, "watch_set") >= 1, 5000); await q.waitForTimeout(4000);
+    const pendingA = outN(tA, "watch_syms") === 0; await q.locator("#wl-add").fill("NVDA"); await q.locator("#wl-add").press("Enter");
+    const added = await until(() => outN(tA, "watch_set") >= 1, 5000), beforeRead = outN(tA, "watch_syms") === 0; await q.waitForTimeout(4000);
     const sA = await star();
-    ck(`a name added while a read of the list is on its way: the stars show the write's list, not a "?" again when that older read is refused ("${sA?.text}")`, added && sA?.cls.includes("on"), { sA, trail: trail(tA) });
+    ck(`a name added while a read of the list is on its way: the stars show the write's list, not a "?" again when that older read is refused ("${sA?.text}")`, pendingA && added && beforeRead && outN(tA, "watch_syms") >= 1 && sA?.cls.includes("on"), { pendingA, beforeRead, sA, trail: trail(tA) });
     net.hold = {}; net.dbActs = [];
     // a server that keeps refusing it, beside a route that never answers (each refresh then has a return of the
     // connection): read at each refresh, never at each return
