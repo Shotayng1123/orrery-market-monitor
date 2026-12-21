@@ -121,17 +121,23 @@ async function yahooStatements(symbol: string, currency: string | null): Promise
   return { source: "yahoo", currency, unit: "1", annual: sortRows(byPeriod.annual).slice(-5), quarterly: sortRows(byPeriod.quarterly).slice(-6), forecast: null, note: "Yahoo Finance fundamentals (as reported); no company guidance", asOf: new Date().toISOString().slice(0, 10) };
 }
 
+/** How long the hover card keeps Yahoo's answer (asset_cache stmt:SYMBOL): a week where Yahoo answered, with
+ *  statements or with none for the name; an hour where it could not be read (the row's `source` is null), as the
+ *  stock page's finFor (stock.ts) tries a failed read again. Until CACHE-1 (21 Dec 2026) a failure was kept the week
+ *  too, so one failed read left a name's card without statements for seven days. A row holds no life of its own:
+ *  a row stored before is read by what it holds. */
+const STMT_TTL = 7 * 86400e3, STMT_RETRY = 3600e3;
 /** The short statements of the hover card (and of the page as it was before 18 Nov 2026). They come from the
  *  fuller statements the stock page has already fetched for this name when there are any (asset_cache key
- *  fin2:SYMBOL, written by stock.ts), otherwise from Yahoo, kept a week. A card never asks EDINET DB: that
- *  source allows a hundred requests a day, and pointing at a name must not spend them. */
+ *  fin2:SYMBOL, written by stock.ts), otherwise from Yahoo, kept a week (a failed read an hour). A card never asks
+ *  EDINET DB: that source allows a hundred requests a day, and pointing at a name must not spend them. */
 export async function statementsFor(symbol: string, currency: string | null): Promise<Statements> {
   const { data: full } = await db.from("asset_cache").select("payload").eq("key", `fin2:${symbol}`).maybeSingle();
   const fin = (full?.payload as { fin?: Fin | null } | null)?.fin;
   if (fin && (fin.annual.periods.length || fin.quarterly.periods.length)) return legacyStatements(fin);
   const key = `stmt:${symbol}`;
   const { data } = await db.from("asset_cache").select("payload,fetched_at").eq("key", key).maybeSingle();
-  if (data && Date.now() - Date.parse(data.fetched_at) < 7 * 86400e3) return data.payload as Statements;
+  if (data && Date.now() - Date.parse(data.fetched_at) < ((data.payload as Statements | null)?.source == null ? STMT_RETRY : STMT_TTL)) return data.payload as Statements;
   let st: Statements;
   try { st = await yahooStatements(symbol, currency); }
   catch (err) { console.log(`asset: ${symbol} statements:`, noAddress(err instanceof Error ? err.message : String(err))); st = { source: null, currency, unit: "1", annual: [], quarterly: [], forecast: null, note: `statements unavailable: ${SOURCE_UNREAD}`, asOf: null }; }

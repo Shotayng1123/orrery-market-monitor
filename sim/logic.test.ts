@@ -11126,6 +11126,7 @@ globalThis.fetch = async (input, init = {}) => {
   // answering 429 ("-429"), getting no answer ("-cut": Deno's words, which carry the request's address, the quote's with
   // its crumb) or none within its limit ("-late": AbortSignal's TimeoutError); "all-but-crumb": every request to Yahoo
   // but the cookie's and the crumb's gets no answer; "statements-one": its statements answer one line, a year's revenue;
+  // "statements-none": its statements answer each type asked for with no values, as for a name Yahoo has none for (CACHE-1);
   // the push service getting no answer or none within its limit ("push-cut", "push-late")
   const Y = C.yahoo || "", cut = () => new TypeError("error sending request for url (" + raw + "): client error (Connect): tcp connect error: Connection refused (os error 111)"), late = () => new DOMException("Signal timed out.", "TimeoutError");
   if (u.hostname === "fcm.googleapis.com" && Y === "push-cut") throw cut();
@@ -11135,6 +11136,7 @@ globalThis.fetch = async (input, init = {}) => {
   if (part && (Y === part + "-cut" || (Y === "all-but-crumb" && part !== "cookie" && part !== "crumb"))) throw cut();
   if (part && Y === part + "-late") throw late();
   if (part === "statements" && Y === "statements-one") { const ty = (u.searchParams.get("type") || "").split(","); return new Response(JSON.stringify({ timeseries: { result: ty.filter((t) => t === "annualTotalRevenue").map((t) => ({ meta: { type: [t] }, [t]: [{ asOfDate: "2026-03-31", periodType: "12M", currencyCode: "JPY", reportedValue: { raw: 4.5e13 } }] })) } }), { status: 200 }); }
+  if (part === "statements" && Y === "statements-none") { const ty = (u.searchParams.get("type") || "").split(","); return new Response(JSON.stringify({ timeseries: { result: ty.map((t) => ({ meta: { symbol: [decodeURIComponent(u.pathname.split("/").pop())], type: [t] } })), error: null } }), { status: 200 }); }
   if (u.hostname === "fc.yahoo.com") return new Response("", { status: 404, headers: { "set-cookie": "A3=standin; Path=/" } });
   if (u.pathname.includes("/v1/test/getcrumb")) return new Response("standin-crumb", { status: 200 });
   const syms = (u.searchParams.get("symbols") || "").split(",").filter(Boolean);
@@ -11159,7 +11161,8 @@ for (const c of W.cases) {
   try {
     const r = await globalThis.__dbrServe(new Request("https://standin.invalid/functions/v1/api?" + c.qs, init)), text = (await r.text()).split(addr).join("{addr}");
     let body; try { body = JSON.parse(text); } catch { body = text.slice(0, 200); }
-    out[c.key] = { status: r.status, body, asked: globalThis.__dbrSeen() };
+    // (a case that names a table in keep gets its rows as they stand after the answer: CACHE-1's store)
+    out[c.key] = { status: r.status, body, asked: globalThis.__dbrSeen(), ...(c.keep ? { kept: globalThis.__dbrRows(c.keep) } : {}) };
   } catch (e) { out[c.key] = { threw: String(e).slice(0, 200), asked: globalThis.__dbrSeen() }; }
 }
 // selectCols with its own fallBack (none handed in): three lists of columns, the last one answered; the first two fail
@@ -11938,6 +11941,95 @@ globalThis.fetch = async (input, init = {}) => {
       const assetsTs = readText(new URL("../supabase/functions/_shared/assets.ts", import.meta.url), "utf8") as string;
       ck(`ERR-1: the page titles a failed read "Not found" only where the server says there is no such thing, "Not read" for any other (${titles.map(([s, w]) => `${s.missing ? "404 " : ""}"${s.error}": ${failedTitle(s)}${failedTitle(s) === w ? "" : " ✗"}`).join("; ")}), and the server's words for an unknown symbol are those it matches`,
         titles.every(([s, w]) => failedTitle(s) === w) && assetsTs.includes("if (!q) throw new PageError(404, `no quote for ${symbol}`);"), titles.map(([s, w]) => [s, failedTitle(s), w]));
+    }
+    // CACHE-1 (21 Dec 2026, SRV-5 of the server review): the hover card's statements as asset_cache keeps them (stmt:SYMBOL,
+    // _shared/assets.ts statementsFor). Until then the row was kept a week whatever it held, a failed read of Yahoo's
+    // statements too, so one failed read left a name's card without statements for seven days, while the stock page's
+    // finFor (stock.ts) asks again an hour after a failure. A world of its own: the card of AAPL (the stock page's fin2 row,
+    // where a case has one, holds no statements, so the card's own store is read), with its row as each case finds it, stored a given time before the case's own
+    // clock, and Yahoo's statements answering one line, none, or not at all (C.yahoo). Rows are stored as the server
+    // stores them today, with no life of their own in them (a row stored before the change is read as it is). Measured
+    // on main 2fc4865 in this world: the failure an hour old, and one stored before ERR-1 two days before with
+    // the statements' address in its note, both answered from the store with Yahoo answering again; with no row, the
+    // statements
+    console.log("\n[CACHE] CACHE-1 (21 Dec 2026): the hover card's statements kept in asset_cache: Yahoo's answer a week, statements or none for the name, a failed read an hour, as the stock page's statements; a row stored before is read by what it holds");
+    {
+      const NOT_READ = "statements unavailable: Yahoo Finance could not be read", YF_NOTE = "Yahoo Finance fundamentals (as reported); no company guidance", H = 3600e3, AT = "2026-12-11T12:10:00Z";
+      // the rows as statementsFor stores them: a failed read (its words since ERR-1, and before it the failure's own,
+      // here a 429 with the statements' address cut at 120 letters as fetchText cut it), Yahoo's statements, Yahoo's none
+      const FAILED = (note: string) => ({ source: null, currency: "USD", unit: "1", annual: [], quarterly: [], forecast: null, note, asOf: null });
+      const BEFORE_ERR1 = "statements unavailable: HTTP 429 " + "https://query2.finance.yahoo.com/ws/fundamentals-timeseries/v1/finance/timeseries/AAPL?type=annualTotalRevenue,annualOperatingIncome,annualNetIncome".slice(0, 120);
+      const READ = (day: string) => ({ source: "yahoo", currency: "USD", unit: "1", annual: [{ period: "2025-09-30", label: "FY 2025-09", revenue: 4.16e11, op: 1.33e11, ni: 1.12e11, eps: 7.46, assets: null, equity: null, cfo: null, cfi: null, cff: null, fcf: null }], quarterly: [], forecast: null, note: YF_NOTE, asOf: day });
+      const NONE = (day: string) => ({ source: "yahoo", currency: "USD", unit: "1", annual: [], quarterly: [], forecast: null, note: YF_NOTE, asOf: day });
+      // (page: the stock page's own failed read of the same blip beside it, fin2 as finFor stores a failure: no statements,
+      // its words, an hour's life; the card passes over it to its own row, as before)
+      type CacheCase = { key: string; yahoo: string; row?: { ago: number; payload: (day: string) => unknown }; page?: boolean };
+      const CC: CacheCase[] = [
+        { key: "no row, Yahoo answers", yahoo: "statements-one" },
+        { key: "no row, Yahoo not read", yahoo: "statements-cut" },
+        { key: "no row, Yahoo has none for the name", yahoo: "statements-none" },
+        { key: "a failure 59 minutes old, Yahoo answering again", yahoo: "statements-one", row: { ago: 59 * 60e3, payload: () => FAILED(NOT_READ) } },
+        { key: "a failure an hour old, Yahoo answering again", yahoo: "statements-one", row: { ago: H, payload: () => FAILED(NOT_READ) }, page: true },
+        { key: "a failure an hour old, Yahoo still not read", yahoo: "statements-cut", row: { ago: H, payload: () => FAILED(NOT_READ) } },
+        { key: "a failure stored before ERR-1, two days old, Yahoo answering again", yahoo: "statements-one", row: { ago: 48 * H, payload: () => FAILED(BEFORE_ERR1) } },
+        { key: "statements 6 days 23 hours old, Yahoo not read", yahoo: "statements-cut", row: { ago: 7 * 24 * H - H, payload: READ } },
+        { key: "statements 7 days old, Yahoo answering", yahoo: "statements-one", row: { ago: 7 * 24 * H, payload: READ } },
+        { key: "none for the name, an hour old, Yahoo answering a line now", yahoo: "statements-one", row: { ago: H, payload: NONE } },
+        { key: "none for the name, 6 days 23 hours old, Yahoo answering a line now", yahoo: "statements-one", row: { ago: 7 * 24 * H - H, payload: NONE } },
+      ];
+      // (each case's clock: the world's, seven hours on for each case, as DBR_PROGRAM moves it)
+      const clockOf = (i: number) => Date.parse(AT) + (i + 1) * 7 * H;
+      const cacheCases = CC.map((c, i) => { const f = new Date(clockOf(i) - (c.row?.ago ?? 0)).toISOString();
+        return { key: c.key, qs: "action=asset&symbol=AAPL&lite=1", yahoo: c.yahoo, keep: "asset_cache", tables: { ...ASSET, ...(c.row ? { asset_cache: [{ key: "stmt:AAPL", payload: c.row.payload(f.slice(0, 10)), fetched_at: f },
+          ...(c.page ? [{ key: "fin2:AAPL", payload: { fin: null, note: NOT_READ, ttl: H, due: null }, fetched_at: f }] : [])] } : {}) } }; });
+      const cacheWorld = { at: AT, user: USER, cases: cacheCases, tick: [], quotes: { AAPL: { regularMarketPrice: 230, regularMarketPreviousClose: 228, currency: "USD", quoteType: "EQUITY", longName: "Apple Inc.", fullExchangeName: "NasdaqGS", regularMarketTime: Date.parse("2026-12-11T12:00:00Z") / 1000, marketCap: 3.5e12, regularMarketVolume: 1e7 } } };
+      type Kept = { key: string; payload: { source: string | null; note: string | null; annual: Array<{ revenue: number | null }> }; fetched_at: string };
+      const cacheTmp = mkdtempSync(joinPath(tmpdir(), "orrery-cache-"));
+      let cr: { status: number | null; err: string; log: string; out: Record<string, DbrAns & { kept?: Kept[] }>; said: string[] };
+      try {
+        writeFileSync(joinPath(cacheTmp, "pre.cjs"), DBR_PRE); writeFileSync(joinPath(cacheTmp, "program.mjs"), DBR_PROGRAM); writeFileSync(joinPath(cacheTmp, "empty.cjs"), "module.exports = {};\n"); writeFileSync(joinPath(cacheTmp, "world.json"), JSON.stringify(cacheWorld));
+        const r = spawnSync(process.execPath, ["--require", joinPath(cacheTmp, "pre.cjs"), "--import", "tsx", joinPath(cacheTmp, "program.mjs")], { cwd: dbrJobs, encoding: "utf8", timeout: 180e3, env: { ...process.env, DBR_WORLD: joinPath(cacheTmp, "world.json"), DBR_STUBS: cacheTmp, DBR_SEEN: joinPath(cacheTmp, "seen.json"), DBR_ROOT: dbrRoot } });
+        try { cr = { status: r.status, err: (r.stderr || "").slice(0, 1500), log: r.stdout || "", ...(JSON.parse(readFileSync(joinPath(cacheTmp, "seen.json"), "utf8") as string) as { out: Record<string, DbrAns & { kept?: Kept[] }>; said: string[] }) }; }
+        catch { cr = { status: r.status, err: (r.stderr || "").slice(0, 1500), log: r.stdout || "", out: {}, said: [] }; }
+      } finally { rmSync(cacheTmp, { recursive: true, force: true }); }
+      const co = cr.out, idx = (k: string) => CC.findIndex((c) => c.key === k), at = (k: string) => new Date(clockOf(idx(k))).toISOString();
+      const stOf = (k: string) => (co[k]?.body as { statements?: { source: string | null; note: string | null; annual: Array<{ revenue: number | null }> } } | undefined)?.statements;
+      // the card's answer, short: its source, its years' revenue and its note
+      const said = (k: string) => { const s = stOf(k); return s ? `${s.source ?? "none"}, ${s.annual.length ? s.annual.map((a) => a.revenue).join("+") : "no years"}, "${s.note}"` : JSON.stringify(co[k]?.body ?? co[k]?.threw).slice(0, 80); };
+      // what the case wrote to the store: the rows of stmt:AAPL stored at its own clock (the row it found was stored
+      // before, so this holds whether the stand-in adds an upsert's row, as it does, or puts it in the found one's place)
+      const wrote = (k: string) => (co[k]?.kept ?? []).filter((r) => r.key === "stmt:AAPL" && r.fetched_at === at(k));
+      const wroteSaid = (k: string) => wrote(k).map((r) => `${r.payload.source ?? "none"} at ${r.fetched_at.slice(5, 16)}`).join("; ") || "nothing";
+      const fresh = (k: string) => stOf(k)?.source === "yahoo" && stOf(k)?.annual.length === 1 && stOf(k)?.annual[0].revenue === 4.5e13 && stOf(k)?.note === YF_NOTE;
+      const fromStore = (k: string, w: "read" | "none" | "failed") => (w === "read" ? stOf(k)?.source === "yahoo" && stOf(k)?.annual.length === 1 && stOf(k)?.annual[0].revenue === 4.16e11 : w === "none" ? stOf(k)?.source === "yahoo" && stOf(k)?.annual.length === 0 && stOf(k)?.note === YF_NOTE : stOf(k)?.source === null && stOf(k)?.note === NOT_READ) && wrote(k).length === 0;
+      const stored = (k: string, source: string | null) => wrote(k).length === 1 && wrote(k)[0].payload.source === source && wrote(k)[0].fetched_at === at(k);
+      ck(`CACHE-1: the world ran to its end with no network: ${CC.length} hover cards of AAPL asked through the api's own handler, each answered 200 (exit ${cr.status})`,
+        cr.status === 0 && cr.said.length === 0 && CC.every((c) => co[c.key]?.status === 200 && !!stOf(c.key)), { status: cr.status, err: cr.err, said: cr.said, answered: CC.map((c) => [c.key, co[c.key]?.status, co[c.key]?.threw]) });
+      // what the card stores where it finds no row: the three shapes the cases below find
+      const nr = ["no row, Yahoo answers", "no row, Yahoo has none for the name", "no row, Yahoo not read"];
+      ck(`CACHE-1: with no row the card asks Yahoo and stores its answer at that time: statements as Yahoo's (${said(nr[0])}; stored ${wroteSaid(nr[0])}), none for the name as Yahoo's with no years (${said(nr[1])}; stored ${wroteSaid(nr[1])}), a failed read with no source, in ERR-1's words (${said(nr[2])}; stored ${wroteSaid(nr[2])}), the rows the cases below find`,
+        fresh(nr[0]) && stored(nr[0], "yahoo") && stOf(nr[1])?.source === "yahoo" && stOf(nr[1])?.annual.length === 0 && stOf(nr[1])?.note === YF_NOTE && stored(nr[1], "yahoo") && stOf(nr[2])?.source === null && stOf(nr[2])?.note === NOT_READ && stored(nr[2], null),
+        nr.map((k) => [k, said(k), wroteSaid(k)]));
+      // the defect: a failed read kept a week. An hour on, Yahoo answering again, the card has its statements, and they
+      // take the failure's place in the store (kept a week from then); a failure stored before ERR-1, with the
+      // statements' address in its words, the same (until then served for the rest of its week, address and all)
+      const back = ["a failure an hour old, Yahoo answering again", "a failure stored before ERR-1, two days old, Yahoo answering again"];
+      ck(`CACHE-1: a failed read is asked again after an hour, as the stock page's statements are: Yahoo answering again, the card has its statements (${back.map((k) => `${k.replace(/, Yahoo answering again$/, "")}${CC[idx(k)]?.page ? " (the stock page's own failure beside it)" : ""}: ${said(k)}; stored ${wroteSaid(k)}`).join(" | ")}), never the failure's words for the rest of a week`,
+        back.every((k) => fresh(k) && stored(k, "yahoo")), back.map((k) => [k, said(k), wroteSaid(k)]));
+      // and where Yahoo still cannot be read, the failure is stored again at that time: the next try is an hour later,
+      // not at each pointing at the name. Yahoo's statements were asked, and failed, once in each case that found no
+      // row of its life (the function logs each failed read, "asset: AAPL statements: ..."): with no row, and this one
+      const still = "a failure an hour old, Yahoo still not read", failedReads = cr.log.split("\n").filter((l) => l.startsWith("asset: AAPL statements:")).length;
+      ck(`CACHE-1: an hour on with Yahoo still not read, the card asks once, says ERR-1's words and stores the failure again at that time, so the next try is an hour later (${said(still)}; stored ${wroteSaid(still)}; Yahoo's statements failed ${failedReads} times in the world, once with no row and once here)`,
+        stOf(still)?.source === null && stOf(still)?.note === NOT_READ && stored(still, null) && failedReads === 2, [said(still), wroteSaid(still), failedReads]);
+      // within the hour the failure is answered from the store: Yahoo is not asked at each pointing at the name
+      const soon = "a failure 59 minutes old, Yahoo answering again";
+      ck(`CACHE-1: within the hour a failed read is answered from the store and Yahoo is not asked (${soon}: ${said(soon)}; stored ${wroteSaid(soon)})`, fromStore(soon, "failed"), [said(soon), wroteSaid(soon)]);
+      // Yahoo's answer keeps its week, statements or none for the name (as the stock page keeps "Yahoo Finance has no
+      // statements for this name" a week for a name with no fuller source): asking again would bring the same answer
+      const week = ["statements 6 days 23 hours old, Yahoo not read", "none for the name, an hour old, Yahoo answering a line now", "none for the name, 6 days 23 hours old, Yahoo answering a line now"], end = "statements 7 days old, Yahoo answering";
+      ck(`CACHE-1: Yahoo's answer keeps its week, statements or none for the name, rows stored before this change as they are (${week.map((k) => `${k}: ${said(k)}; stored ${wroteSaid(k)}`).join(" | ")}), and after it is asked again (${end}: ${said(end)}; stored ${wroteSaid(end)})`,
+        fromStore(week[0], "read") && fromStore(week[1], "none") && fromStore(week[2], "none") && fresh(end) && stored(end, "yahoo"), [...week, end].map((k) => [k, said(k), wroteSaid(k)]));
     }
   }
 
