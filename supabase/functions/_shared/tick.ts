@@ -11,6 +11,7 @@ import { scanIndexAlerts, scanSigmaAlerts, scanStockAlerts } from "./alerts.ts";
 import type { Print } from "./feedhealth.ts";
 import { newerOnly } from "./relay.ts";
 import { checkRoll, fromReading, QUOTE_SOURCE, tradeDate, type ContractRow, type RollRow } from "./futures.ts";
+import { noAddress } from "./fault.ts";
 
 const CONCURRENCY = 6;
 export interface Pulled { i: InstrumentRow; ts: number[]; close: Array<number | null>; prevClose: number | null; ok: boolean }
@@ -164,7 +165,7 @@ export async function readFutures(now: Date, holidays: Holidays): Promise<{ read
 export async function tableAndAlerts(now: Date, holidays: Holidays): Promise<{ rows: number; note: string; said: string }> {
   let fut: { read: Set<string>; note: string } = { read: new Set(), note: "" }, futSaid: string | null = null;
   // the note is shown with the feed's health: no address and no crumb in it, whatever the error says
-  try { fut = await readFutures(now, holidays); } catch (e) { fut.note = `, futures not read: ${String(e instanceof Error ? e.message : e).replace(/https?:\/\/[^\s)]+/g, "(address)").replace(/crumb=[^&\s)]+/gi, "crumb=…")}`; futSaid = ", futures not read"; }
+  try { fut = await readFutures(now, holidays); } catch (e) { fut.note = `, futures not read: ${noAddress(String(e instanceof Error ? e.message : e))}`; futSaid = ", futures not read"; }
   const table = await computeTable(now);
   const { error: se } = await db.from("snapshots").upsert({ key: "table", payload: table, at: table.asOf }, { onConflict: "key" });
   if (se) throw new Error(se.message);

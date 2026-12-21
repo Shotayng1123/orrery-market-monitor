@@ -9,6 +9,7 @@ import { FinTable } from "../components/FinTable";
 import { JumpPick, Section, Stat } from "../components/PhoneKit";
 import { StockNews } from "../components/StockNews";
 import { useApi } from "../lib/useApi";
+import { failedTitle } from "../lib/failed";
 import { pageY, scrollToY } from "../lib/scroller";
 import { fmtNum, fmtPct, signCls } from "../lib/fmt";
 import { fmtDate, fmtStamp } from "../lib/time";
@@ -51,8 +52,8 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
   if (!d) return (
-    <div className="mp"><header className="mp-head doc">{backBtn}</header>
-      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && !a.loading ? <Empty title="Not found">{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
+    <div className="mp" data-symbol={symbol}><header className="mp-head doc">{backBtn}</header>
+      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && !a.loading ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
     </div>
   );
   // a currency, a yield, a commodity, a future or an index: its own page (I-4); a server from before sends a stock's answer
@@ -71,7 +72,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
     setFocus((x) => ({ t: m.t, n: (x?.n ?? 0) + 1 }));
   };
   return (
-    <div className="mp">
+    <div className="mp" data-symbol={symbol}>
       <header className="mp-head doc">{backBtn}<Star symbol={d.symbol} name={d.name} /></header>
       <div className="mp-doc asset">
         <div className="meta"><span>{d.symbol}</span>{d.exchange && <span>{d.exchange}</span>}{d.sector && <span>{d.sector}</span>}{isUnread(d, "lists") && <span id="st-lists-unread">{SECTOR_NOT_READ}</span>}{ccy && <span>{ccy}</span>}</div>

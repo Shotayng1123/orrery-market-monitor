@@ -7,7 +7,7 @@ import { accountFor, adminSet, adminUsers, authInfo, changePassword, login, mail
 import { corsHeaders, json, timingSafeEqual } from "../_shared/http.ts";
 import { computeTable } from "../_shared/table.ts";
 import { CURVE_LABELS } from "../_shared/curves.ts";
-import { historyDays, homeIndex, limitFactsFor, quoteFor, RANGES, relativeLine, statementsFor, tseHolidays, yahooSeries } from "../_shared/assets.ts";
+import { historyDays, homeIndex, limitFactsFor, quoteFor, RANGES, relativeLine, statementsFor, tseHolidays, pageSeries } from "../_shared/assets.ts";
 import { closePrint, LIMIT_COLS, LIMIT_LISTS, limOf, pagePrint, quotePrint, rowLimitState, ticketPrint, withLim, withoutLimitCols, type LimitCtx, type LimitStat } from "../_shared/rules/limitrow.ts";
 import { fetchText } from "../_shared/http.ts";
 import { CCY, loadUniverse } from "../_shared/newsalerts.ts";
@@ -23,6 +23,8 @@ import { feedState } from "../_shared/feedhealth.ts";
 import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
 import { LISTED_ALERTS, MEMBER_SIGMA_COLS, withMemberDay } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
+import { SERVER_FAULT } from "../_shared/pf/words.ts";
+import { faultLogged, noAddress, PageError, SourceFailure, SOURCE_UNREAD } from "../_shared/fault.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
@@ -178,7 +180,14 @@ Deno.serve(async (req) => {
     // copy, as for any answer that fails (web/src/lib/useApi.ts); a write that failed (DB-W1, 20 Dec 2026: dbWrite) has
     // its own fixed words
     if (e instanceof DbFailure) return json(req, { error: e.write ? DB_UNWRITTEN : DB_UNREAD }, 500);
-    return json(req, { error: e instanceof Error ? e.message : String(e) }, 500);
+    // ERR-1: words a route means the page to read (PageError) as they are; any other failure in fixed words, its own
+    // never (a failed request's words can carry its address and, for Yahoo's quote, the crumb). Nothing here logs (RT-10):
+    // a Yahoo read's cause was logged where it failed (_shared/fault.ts sourceFailed), and a fault of the server's own logs
+    // its kind and place, not its message (faultLogged)
+    if (e instanceof PageError) return json(req, { error: e.words }, e.status);
+    if (e instanceof SourceFailure) return json(req, { error: SOURCE_UNREAD }, 502);
+    faultLogged(action, e);
+    return json(req, { error: SERVER_FAULT }, 500);
   }
 });
 
@@ -282,12 +291,14 @@ async function health() {
   return {
     ok: true,
     at: new Date(now).toISOString(),
-    tick: { lastAt: tick?.at ?? null, ageMin: tickAge, ok: tickOk, note: tick ? (tick.ok ? tick.detail : `last run failed: ${tick.detail}`) : "no tick yet" },
-    daily: { lastAt: daily?.at ?? null, ok: !!daily && daily.ok, note: daily ? `${daily.job}: ${daily.detail}` : "no daily run yet" },
+    // (the jobs' own words, with any address and crumb taken out: ERR-1)
+    tick: { lastAt: tick?.at ?? null, ageMin: tickAge, ok: tickOk, note: tick ? (tick.ok ? noAddress(tick.detail) : `last run failed: ${noAddress(tick.detail)}`) : "no tick yet" },
+    daily: { lastAt: daily?.at ?? null, ok: !!daily && daily.ok, note: daily ? `${daily.job}: ${noAddress(daily.detail)}` : "no daily run yet" },
     feed,
     relay,
-    // a source that has neither succeeded nor failed for a week is no longer called (a feed that was dropped): not listed
-    sources: (sources ?? []).filter((s) => Math.max(Date.parse(s.last_ok ?? "") || 0, Date.parse(s.last_error_at ?? "") || 0) > now - 7 * 86400e3).map((s) => ({ name: s.name, lastOk: s.last_ok, lastError: s.last_error })),
+    // a source that has neither succeeded nor failed for a week is no longer called (a feed that was dropped): not listed;
+    // its last error as the jobs wrote it, with any address and crumb taken out (ERR-1)
+    sources: (sources ?? []).filter((s) => Math.max(Date.parse(s.last_ok ?? "") || 0, Date.parse(s.last_error_at ?? "") || 0) > now - 7 * 86400e3).map((s) => ({ name: s.name, lastOk: s.last_ok, lastError: noAddress(s.last_error) })),
     holidays,
     holidaysVerified: unverifiedCount === 0,
   };
@@ -301,8 +312,8 @@ async function isInstrument(symbol: string): Promise<boolean> {
   return instCache.set.has(symbol);
 }
 async function series(symbol: string, range: string) {
-  if (!symbol) throw new Error("symbol required");
-  if (!(await isInstrument(symbol))) return yahooSeries(symbol, range);
+  if (!symbol) throw new PageError(400, "symbol required");
+  if (!(await isInstrument(symbol))) return pageSeries(symbol, range);
   return seriesDb(symbol, range);
 }
 async function seriesDb(symbol: string, range: string) {
@@ -467,7 +478,7 @@ async function jpShorts(idx: string) {
 
 // ---------- single asset ----------
 async function asset(symbol: string, range: string, lite: boolean) {
-  if (!symbol) throw new Error("symbol required");
+  if (!symbol) throw new PageError(400, "symbol required");
   const q = await quoteFor(symbol);
   const home = homeIndex(symbol);
   const { data: con } = await dbRead(db.from("constituents").select("idx,sector,gics_industry,gics_source").eq("symbol", symbol).neq("idx", "TWSE").limit(5));   // TWSE's list on no screen until IDX-10 (IDX-4a-1)

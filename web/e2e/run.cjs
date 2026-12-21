@@ -47,6 +47,7 @@ const SERVERS = {
 };
 const SUITES = [
   { name: "research", needs: ["standin"] },
+  { name: "failed-titles", needs: ["standin"] },
   { name: "dropdowns", needs: ["mock", "standin"] },
   { name: "classic-phone", needs: ["standin"] },
   { name: "calendar-default", needs: ["standin"] },

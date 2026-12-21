@@ -4,6 +4,7 @@ import { Md } from "../components/Md";
 import { Pick } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { useApi } from "../lib/useApi";
+import { failedTitle } from "../lib/failed";
 import { usePhone } from "../lib/phone";
 import { pageScroll, scrollToY } from "../lib/scroller";
 import type { Note, Report } from "../lib/types";
@@ -65,6 +66,8 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
   // the payload on hand may still be the piece opened before (a refresh keeps the last one until the new one lands): never show it under another title
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
+  // the read of the piece open now (the other's state, an earlier piece's, is not this one's: ERR-1)
+  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && !cur.loading;
   const backBtn = phone ? <div className="rsback"><span className="chip-sm" onClick={back}>&#8592; All titles</span></div> : null;
   const has = (k: Kind) => items.some((i) => i.kind === k);
   const err = reports.error ?? notes.error;
@@ -98,7 +101,7 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
             {n.sections.filter((s) => !IN_BRIEF.test(s.heading)).map((s) => <div key={s.heading}><h3>{s.heading}</h3><Md text={s.md} sources={n.sources} /></div>)}
             {n.sources.length > 0 && <div className="src"><b>Sources</b><ol>{n.sources.map((s) => <li key={s.n} value={s.n}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ol></div>}
           </div>
-        ) : <Empty title={sel ? "Loading" : "Select a piece"}>{sel ? (rep.error ?? note.error ?? "") : "The full text opens here."}</Empty>}
+        ) : <Empty title={!sel ? "Select a piece" : failed ? failedTitle(cur) : "Loading"}>{!sel ? "The full text opens here." : failed ? cur.error : ""}</Empty>}
         {(r || n) && backBtn}
       </Panel>}
     </>

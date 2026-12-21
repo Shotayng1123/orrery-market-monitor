@@ -56,11 +56,16 @@ export function pushEndpointOk(endpoint: string): boolean {
 }
 
 export interface PushTarget { endpoint: string; p256dh: string; auth: string }
+/** The request to the push service got no answer (no connection, or none within its limit): its own words in `message`. */
+export class PushUnreached extends Error { constructor(e: unknown) { super(e instanceof Error ? e.message : String(e)); this.name = "PushUnreached"; } }
 /** Sends one message. `gone`: the push service says the subscription no longer exists (the app was removed or
  *  notifications were switched off on the device), so it can be deleted. */
 export async function sendPush(sub: PushTarget, payload: unknown, vapid: KeyPair, subject: string, ttlSec = 3600): Promise<{ status: number; gone: boolean }> {
   const body = await encryptPush(te.encode(JSON.stringify(payload)), sub);
-  const r = await fetch(sub.endpoint, { method: "POST", headers: { "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(ttlSec), urgency: "high", authorization: await vapidHeader(sub.endpoint, vapid, subject) }, body: buf(body), signal: AbortSignal.timeout(15000) });
+  const authorization = await vapidHeader(sub.endpoint, vapid, subject);   // (before the request: a fault of the key's is not the push service's)
+  let r: Response;
+  try { r = await fetch(sub.endpoint, { method: "POST", headers: { "content-encoding": "aes128gcm", "content-type": "application/octet-stream", ttl: String(ttlSec), urgency: "high", authorization }, body: buf(body), signal: AbortSignal.timeout(15000) }); }
+  catch (e) { throw new PushUnreached(e); }
   await r.body?.cancel().catch(() => undefined);
   return { status: r.status, gone: r.status === 404 || r.status === 410 };
 }

@@ -14,7 +14,8 @@ import { venueOfSymbol } from "./pf/size.ts";
 import type { Holidays } from "./pf/calendar.ts";
 import { justReported, resultsDateToWatch, valuation, type Fin, type FinLine } from "./fin.ts";
 import { yahooFin, yahooFinTypes } from "./finsrc.ts";
-import { edinetStatements } from "./edinet.ts";
+import { EDB_NO_KEY, EDB_USED_UP, edinetStatements } from "./edinet.ts";
+import { noAddress, PageError, SOURCE_UNREAD } from "./fault.ts";
 import { MOVE_RULE, SWING_D1, SWING_PCT, SWING_PCT_2, bigMoves, isLargeCap, moveCtx, moveText, settledBars, siblingKind, type BigMove, type MoveRule } from "./bigmoves.ts";
 import { stockMarket } from "./moves.ts";
 import { localDate, marketById, marketState } from "./sessions.ts";
@@ -22,7 +23,7 @@ import type { MoveCtx } from "./movecause.ts";
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 const isoDay = (t: number | null | undefined): string | null => (t == null ? null : new Date(t * 1000).toISOString().slice(0, 10));
-const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, e instanceof Error ? e.message : String(e)); return fallback; } };
+const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, noAddress(e instanceof Error ? e.message : String(e))); return fallback; } };
 
 // ---- statements: kept in asset_cache, since they change four times a year and the sources are rationed ----
 const FIN_TTL = 7 * 86400e3, FIN_RETRY = 86400e3;   // a week; a day after a failure, a stand-in source, or fresh results
@@ -48,10 +49,11 @@ export async function finFor(symbol: string, currency: string | null, primary?: 
     if (now - Date.parse(data.fetched_at) < ttl) return { fin: c.fin, note: c.note };
   }
   let fin: Fin | null = null, note: string | null = null, ttl = FIN_TTL;
-  if (primary) { try { fin = await primary(symbol); if (fin) ttl = FIN_PRIMARY; } catch (e) { note = e instanceof Error ? e.message : String(e); ttl = FIN_RETRY; } }
+  // (each failure in the page's words, its own in the log: ERR-1)
+  if (primary) { try { fin = await primary(symbol); if (fin) ttl = FIN_PRIMARY; } catch (e) { const m = e instanceof Error ? e.message : String(e); console.log(`stock: ${symbol} EDINET DB:`, noAddress(m)); note = m === EDB_NO_KEY || m === EDB_USED_UP ? m : "EDINET DB could not be read"; ttl = FIN_RETRY; } }
   if (!fin) {
     try { fin = await yahooStatements(symbol, currency); if (primary) ttl = FIN_RETRY; if (!fin.annual.periods.length && !fin.quarterly.periods.length) { fin = null; note = [note, "Yahoo Finance has no statements for this name"].filter(Boolean).join("; "); } }
-    catch (e) { note = [note, `statements unavailable: ${e instanceof Error ? e.message : String(e)}`].filter(Boolean).join("; "); ttl = Math.min(ttl, 3600e3); }
+    catch (e) { console.log(`stock: ${symbol} statements:`, noAddress(e instanceof Error ? e.message : String(e))); note = [note, `statements unavailable: ${SOURCE_UNREAD}`].filter(Boolean).join("; "); ttl = Math.min(ttl, 3600e3); }
   }
   if (fin && note) fin.notes.push(`The fuller source could not be used (${note}); it is tried again tomorrow.`);
   const due = resultsDateToWatch(c?.due, nextEarningsAt == null ? null : nextEarningsAt * 1000, now);
@@ -118,7 +120,7 @@ async function movesFor(symbol: string, q: { name: string | null; exchange: stri
   });
   if (queue.length) {
     const { error: e } = await db.from("move_causes").upsert(queue, { onConflict: "symbol,kind,d", ignoreDuplicates: true });
-    if (e) console.log("stock: queueing moves:", e.message); else await db.rpc("move_causes_kick");
+    if (e) console.log("stock: queueing moves:", noAddress(e.message)); else await db.rpc("move_causes_kick");
   }
   return { eligible: true, rule, ...(rule === "swings" ? { sizes: { day: SWING_D1, large: SWING_PCT, small: SWING_PCT_2 } } : {}), rows };
 }
@@ -148,7 +150,7 @@ export function limitsUnread(lr: LimitFactsRead | null, listsRead: boolean, plac
 }
 
 export async function stockPage(symbol: string, o: { holidays?: () => Promise<Holidays> } = {}) {
-  if (!symbol) throw new Error("symbol required");
+  if (!symbol) throw new PageError(400, "symbol required");
   // a Monitor instrument has its own page (a yield read from an official curve has no quote to ask for), and so does
   // a plain quote that is not a stock: an index, a pair, a future, a coin (pagefeed.ts pageOrQuote)
   const first = await pageOrQuote({ db, dailyBars, quote: (s: string) => quotes([s]).then((x) => x[s] ?? null), quoteFor }, symbol);

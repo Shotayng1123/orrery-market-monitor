@@ -4,9 +4,13 @@
 import { db, selectAll } from "./db.ts";
 import { dbRead, dbWrite } from "./paging.ts";
 import { limReoffer, notesFor, prefsFromBody, pushedLimWith, PUSH_LINES, PUSH_SCOPES, sigmaReaches, type AlertLite, type Note, type PushScope } from "./pushrules.ts";
-import { pushEndpointOk, sendPush, type KeyPair } from "./webpush.ts";
+import { pushEndpointOk, PushUnreached, sendPush, type KeyPair } from "./webpush.ts";
+import { noAddress } from "./fault.ts";
+import { SERVER_FAULT } from "./pf/words.ts";
 import { LIMIT_ALERTS } from "./alertlimit.ts";
 
+/** SEND A TEST's words where the push service did not answer (ERR-1). */
+export const PUSH_UNREACHED = "The push service could not be reached; try again in a minute";
 const SITE = "https://shotayng1123.github.io/orrery-market-monitor/";
 export function vapid(): { key: KeyPair; subject: string } | null {
   const publicKey = Deno.env.get("VAPID_PUBLIC_KEY"), privateKey = Deno.env.get("VAPID_PRIVATE_KEY");
@@ -121,5 +125,10 @@ export async function pushTest(userId: string, b: Body, now: Date): Promise<{ st
     if (r.status < 200 || r.status >= 300) return { status: 502, body: { error: `The push service answered ${r.status}` } };
     await db.from("push_subs").update({ last_ok: now.toISOString(), fails: 0 }).eq("id", s.id);
     return { status: 200, body: { ok: true } };
-  } catch (e) { return { status: 502, body: { error: e instanceof Error ? e.message : String(e) } }; }
+  } catch (e) {
+    // (fixed words, never the failure's own: a failed request's carry this device's push address; ERR-1). The push service
+    // that did not answer is worth another try; a fault of the server's key or of this device's stored keys is not
+    console.log("push_test:", noAddress(e instanceof Error ? e.message : String(e)));
+    return e instanceof PushUnreached ? { status: 502, body: { error: PUSH_UNREACHED } } : { status: 500, body: { error: SERVER_FAULT } };
+  }
 }

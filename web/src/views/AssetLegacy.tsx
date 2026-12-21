@@ -5,6 +5,7 @@ import { PeriodBar } from "../components/PeriodBar";
 import type { SigmaWindow } from "../components/SigmaChart";
 import { money, StatementSummary, type AssetLite, type StatementRow } from "../components/CompanyCard";
 import { useApi } from "../lib/useApi";
+import { failedTitle } from "../lib/failed";
 import { Star } from "../components/Star";
 import type { TableRow } from "../lib/types";
 import { stockMarket, type MarketId } from "../lib/sessions";
@@ -51,7 +52,7 @@ export function AssetViewLegacy({ symbol, tick }: { symbol: string; tick: number
   const a = useApi<AssetFull>(symbol ? "asset" : null, { symbol, lite: 1 }, Math.floor(tick / 5));   // quote and statements every five minutes; the chart refreshes each minute
   const d = a.data;
   if (!symbol) return <Panel no="01" title="ASSET" span={12}><Empty title="No symbol">Use the search box at the top right.</Empty></Panel>;
-  if (!d) return <Panel no="01" title={symbol.toUpperCase()} span={12}>{a.error ? <Empty title="Not found">{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</Panel>;
+  if (!d) return <Panel no="01" title={symbol.toUpperCase()} span={12}>{a.error && !a.loading ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</Panel>;
   const row: TableRow = { symbol: d.symbol, name: d.name, cls: "Equities", market: stockMarketOf(d.symbol), currency: d.currency ?? "", decimals: d.price != null && d.price >= 1000 ? 0 : 2, group: "equity", order: 0, last: d.price, lastAt: d.asOf, live: pageLive(stockMarketOf(d.symbol), d.asOf), closes: { d1: d.prevClose }, closeDates: {}, pct: { d1: d.pct } };
   const st = d.statements;
   const f = st?.forecast;
