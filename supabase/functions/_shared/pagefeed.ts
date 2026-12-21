@@ -5,7 +5,8 @@
 // own client, to run the same reads against the live tables after a deploy. Nothing here asks EDINET DB, and no
 // big-move look-up is queued for an instrument; the only outside reads are a quote and daily bars from Yahoo, through
 // readers the caller hands in.
-import { DB_UNREAD, selectAll } from "./paging.ts";
+import { DB_UNREAD, DbFailure, selectAll } from "./paging.ts";
+import { noAddress, PageError } from "./fault.ts";
 import { futuresInfo, INSTRUMENT_QUOTES, instrumentFigures, isOfficial, legacyStockFields, type FuturesInfo, type InstrumentDef, type InstrumentFigures, type QuoteLike, type RowLike } from "./instrstats.ts";
 import { isFuture } from "./futures.ts";
 import { EVENTS_AHEAD_DAYS, EVENTS_BACK_DAYS, INSTR_FEED_DAYS, eventCurrencies, eventsFor, matchHeadlines, newsWords, wordsPg, type EventRow } from "./instrfeed.ts";
@@ -17,7 +18,7 @@ import type { Bar } from "./stockstats.ts";
 // deno-lint-ignore no-explicit-any
 export type Db = { from(table: string): any };
 
-const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, e instanceof Error ? e.message : String(e)); return fallback; } };
+const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, noAddress(e instanceof Error ? e.message : String(e))); return fallback; } };
 
 // ---- a stock's NEWS panel: the Monitor's own headlines that name the stock, and its own alerts on it ----
 // Read from the Monitor's tables only (news_items, alerts): no source is asked. Headlines are kept 90 days (the
@@ -156,13 +157,15 @@ export const INSTRUMENT_COLS = "symbol,name,cls,grp,market,currency,decimals,pro
  *  table; a yield read from an official curve has no quote to ask for), the page of a plain quote that is not a stock
  *  (an index, a pair, a future, a coin), or else a stock's, for which the quote read here is handed back. */
 export async function pageOrQuote<Q extends QuoteLike>(deps: InstrumentDeps & { quote: (symbol: string) => Promise<QuoteLike | null>; quoteFor: (symbol: string) => Promise<Q> }, symbol: string): Promise<{ instrument: InstrumentAnswer } | { stock: Q }> {
-  const { data: def } = await deps.db.from("instruments").select(INSTRUMENT_COLS).eq("symbol", symbol).maybeSingle();
+  const { data: def, error: defErr } = await deps.db.from("instruments").select(INSTRUMENT_COLS).eq("symbol", symbol).maybeSingle();
   if (def) {
     const d = def as InstrumentDef;
     const quote = isOfficial(d.provider) ? null : await soft(deps.quote(symbol), null, "quote");
     return { instrument: await instrumentPage(deps, symbol, d, quote) };
   }
-  const q = await deps.quoteFor(symbol);
+  // a name Yahoo does not know is no such thing (404, ERR-1) only where the Monitor's own list was read: a yield read from an
+  // official curve has no quote, so with that read failing the answer is the database's failure (ERR-1's review, SRV-1)
+  const q = await deps.quoteFor(symbol).catch((e: unknown): never => { throw defErr && e instanceof PageError && e.status === 404 ? new DbFailure(defErr) : e; });
   if (q.quoteType && INSTRUMENT_QUOTES.has(q.quoteType)) return { instrument: await instrumentPage(deps, symbol, null, q) };
   return { stock: q };
 }

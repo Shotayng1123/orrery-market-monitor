@@ -16,6 +16,7 @@ import { db } from "./db.ts";
 import { fetchText } from "./http.ts";
 import { edinetCodeOf, edinetFin, edinetWaiting } from "./finsrc.ts";
 import type { Fin } from "./fin.ts";
+import { noAddress } from "./fault.ts";
 
 const EDB = "https://edinetdb.jp/v1";
 /** Its two failures in the page's words, which the stock page's FINANCIALS shows as they are (stock.ts finFor). */
@@ -50,7 +51,7 @@ async function piece(key: string, ttl: (json: unknown) => number, f: () => Promi
     await db.from("asset_cache").upsert({ key, payload: { json } as unknown as Record<string, unknown>, fetched_at: new Date().toISOString() });
     return { json, asked: true };
   } catch (e) {
-    if (data && old !== undefined) { console.log(`edinet: ${key}: using the stored answer:`, e instanceof Error ? e.message : String(e)); return { json: old, asked: false }; }
+    if (data && old !== undefined) { console.log(`edinet: ${key}: using the stored answer:`, noAddress(e instanceof Error ? e.message : String(e))); return { json: old, asked: false }; }
     throw e;
   }
 }
@@ -75,7 +76,7 @@ export async function edinetStatements(symbol: string): Promise<Fin | null> {
   const code = await codeFor(symbol.replace(/\.T$/, ""), apiKey);
   if (!code) return null;
   const now = Date.now();
-  const quiet = (what: string) => (e: unknown): null => { console.log(`edinet: ${symbol} ${what}:`, e instanceof Error ? e.message : String(e)); return null; };
+  const quiet = (what: string) => (e: unknown): null => { console.log(`edinet: ${symbol} ${what}:`, noAddress(e instanceof Error ? e.message : String(e))); return null; };
   // the 決算短信 first: it says whether the other two can have changed
   const earnings = (await piece(`edb:earn:${code}`, (old) => (edinetWaiting({ annual: null, standalone: null, earnings: old }, now).earnings ? 20 * HOUR : 7 * DAY),
     () => ask(`/companies/${code}/earnings?limit=30`, apiKey)).catch(quiet("earnings")))?.json ?? null;

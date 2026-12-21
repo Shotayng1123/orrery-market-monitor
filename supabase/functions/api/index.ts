@@ -24,7 +24,7 @@ import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
 import { LISTED_ALERTS, MEMBER_SIGMA_COLS, withMemberDay } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { SERVER_FAULT } from "../_shared/pf/words.ts";
-import { noAddress, PageError, SourceFailure, SOURCE_UNREAD } from "../_shared/fault.ts";
+import { faultLogged, noAddress, PageError, SourceFailure, SOURCE_UNREAD } from "../_shared/fault.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
@@ -181,9 +181,13 @@ Deno.serve(async (req) => {
     // its own fixed words
     if (e instanceof DbFailure) return json(req, { error: e.write ? DB_UNWRITTEN : DB_UNREAD }, 500);
     // ERR-1: words a route means the page to read (PageError) as they are; any other failure in fixed words, its own
-    // never (a failed request's words can carry its address and, for Yahoo's quote, the crumb). Nothing here logs (RT-10)
+    // never (a failed request's words can carry its address and, for Yahoo's quote, the crumb). Nothing here logs (RT-10):
+    // a Yahoo read's cause was logged where it failed (_shared/fault.ts sourceFailed), and a fault of the server's own logs
+    // its kind and place, not its message (faultLogged)
     if (e instanceof PageError) return json(req, { error: e.words }, e.status);
-    return e instanceof SourceFailure ? json(req, { error: SOURCE_UNREAD }, 502) : json(req, { error: SERVER_FAULT }, 500);
+    if (e instanceof SourceFailure) return json(req, { error: SOURCE_UNREAD }, 502);
+    faultLogged(action, e);
+    return json(req, { error: SERVER_FAULT }, 500);
   }
 });
 

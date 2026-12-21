@@ -46,6 +46,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // `backsSeen`: the connection's returns (lib/net.ts backsSoFar) at this panel's last BACK_EVENT, or when it began to
   // listen (a return before then is not the panel's: it asks for itself just after)
   const failed = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(0);
+  // `of`: the request the state is of (action and params), set as it is asked. In the drawing just after the screen asks
+  // for another piece or symbol, before that ask is made, the state is still the earlier one's, its error included: that
+  // drawing reads "loading", not the earlier one's failure under the new one's name (ERR-1's review: one frame of RESEARCH
+  // titled the newly opened piece "Not found" over the last one's words, and the stock page a new symbol so)
+  const of = useRef<string | null>(null);
   // a panel whose request is on its way is not asked again: its answer is coming (the review of DB-R2b: asking again
   // dropped it, and each refused panel answered set the others asking again).
   // NET-2b: a refused panel is asked again where another panel the server refused is answered (refusalOver's BACK_EVENT,
@@ -61,6 +66,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   useEffect(() => {
     const retry = askedAgain.current; askedAgain.current = false;   // NET-2: this ask is the ask again below
     if (!action) return;
+    of.current = `${action}|${key}`;
     if (DEV_MOCK) {
       // as with real answers: nothing is put on screen while the opening plays
       let on = true; const put = () => { if (on) set({ data: mockAction(action, params) as T, error: null, loading: false, keptAt: null }); }, w = held();
@@ -119,5 +125,5 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // (the review of DB-R2b: the bar stayed until the tab was left)
   const at = !action ? null : keptAt ?? (refused && state.data != null ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
   useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
-  return state;
+  return action && of.current !== `${action}|${key}` ? { ...state, error: null, loading: true, missing: false } : state;
 }

@@ -21,3 +21,15 @@ export function noAddress(s: string | null | undefined): string | null | undefin
 export function noAddress(s: string | null | undefined): string | null | undefined { return s == null ? s : s.replace(/https?:\/\/[^\s)]+/g, "(address)").replace(/crumb=[^&\s)]+/gi, "crumb=…"); }
 /** A Yahoo read on a page's path that failed: its cause in the log (no address, no crumb), SourceFailure to the caller. */
 export const sourceFailed = (what: string) => (e: unknown): never => { console.log(`${what}:`, noAddress(e instanceof Error ? e.message : String(e))); throw new SourceFailure(e); };
+/** A fault of the server's own, which the api answers with fixed words (SERVER_FAULT): the route, the fault's kind and
+ *  where in the code it arose go to the log, never its message, which can hold a request's body or an account (the
+ *  api's own file writes no log line for that reason, RT-10). Until ERR-1 its message was the answer, and nothing logged
+ *  it; ERR-1 as first written left no trace of it anywhere (its review, SRV-2). */
+export function faultLogged(action: string, e: unknown): void {
+  let at = "";
+  if (e instanceof Error) for (const l of (e.stack ?? "").split("\n").slice(1)) {   // (the first line is the message)
+    const m = /^\s*at (?:([\w$.<>\[\] ]+?) )?\(?(?:[^()\s]*\/)?([^/()\s]+\.[cm]?[jt]sx?):(\d+):\d+\)?\s*$/.exec(l);
+    if (m) { at = ` at ${m[1] ? m[1] + " " : ""}${m[2]}:${m[3]}`; break; }
+  }
+  console.log(`api: ${/^[a-z_]{1,40}$/.test(action) ? action : "(no action)"}: ${e instanceof Error ? e.name : `a thrown ${typeof e}`}${at}`);
+}

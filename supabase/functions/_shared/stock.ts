@@ -23,7 +23,7 @@ import type { MoveCtx } from "./movecause.ts";
 
 const today = (): string => new Date().toISOString().slice(0, 10);
 const isoDay = (t: number | null | undefined): string | null => (t == null ? null : new Date(t * 1000).toISOString().slice(0, 10));
-const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, e instanceof Error ? e.message : String(e)); return fallback; } };
+const soft = async <T>(p: Promise<T>, fallback: T, what: string): Promise<T> => { try { return await p; } catch (e) { console.log(`stock: ${what}:`, noAddress(e instanceof Error ? e.message : String(e))); return fallback; } };
 
 // ---- statements: kept in asset_cache, since they change four times a year and the sources are rationed ----
 const FIN_TTL = 7 * 86400e3, FIN_RETRY = 86400e3;   // a week; a day after a failure, a stand-in source, or fresh results
