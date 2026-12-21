@@ -132,10 +132,10 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
   await p.waitForSelector(".mp-row"); await p.waitForTimeout(2500); return { ctx, p, errs, played }; };
 
 // BACK_ONLINE_PART (NET-5, 21 Dec 2026): two suites run this file, as layout-guard.cjs's halves do: `back-online`, NET-2's
-// to NET-4's checks (74), and `back-online-2`, NET-5's and its reviews' (68), each far inside the runner's six minutes;
+// to NET-4's checks (74), and `back-online-2`, NET-5's and its reviews' (72), each far inside the runner's six minutes;
 // with NET-5's first 40 checks in one suite the whole took 289 s on the engineer's machine, where GitHub's runs of the 74
 // took 180 to 184 s against 177 s here; `back-online-2` took 176 s here with 60 (184 and 186 s in pull request #127's
-// first run on GitHub) and 202 s with its 68. This file run alone runs the first.
+// first run on GitHub), 202 s with 68 and 217 s with its 72. This file run alone runs the first.
 const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
 (async () => { await new Promise((r) => cutSrv.listen(0, "127.0.0.1", r)); const b = await chromium.launch();
   const hash = (q) => q.evaluate(() => location.hash);
@@ -769,6 +769,11 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     const page = () => q.evaluate(() => { const x = document.querySelector("#pf-o-cancel"); return { drawer: document.querySelector("#pf-order")?.textContent.replace(/\s+/g, " ").trim().slice(0, 90) ?? null, err: document.querySelector("#pf-o-error")?.textContent ?? null, cancel: x ? (x.disabled ? "disabled" : "live") : null }; });
     await q.goto(PREVIEW + `#portfolio/${PF.id}/orders`, { waitUntil: "networkidle" }); await q.waitForSelector("#pf-working tr[data-order='1']", { timeout: 8000 }); await q.waitForTimeout(1000);
     await q.locator("#pf-working tr[data-order='1'] a").click(); await until(async () => (await page()).cancel === "live", 8000, 100); await q.waitForTimeout(1500);
+    // (the final check of the re-check) one read at the book's turn with no answer: the order stays on screen, with the bar
+    net.downActs = ["pf_order"]; const tT = Date.now(); for (let k = 0; k < 8 && asked(tT, "pf_order") === 0; k++) { await q.locator("#nxt").click(); await q.waitForTimeout(700); }
+    await q.waitForTimeout(1200); const pT = await page();
+    ck(`a read of the open order at the book's turn with no answer (${asked(tT, "pf_order")} asked) leaves the order on screen ("${(pT.drawer ?? "").slice(0, 40)}"), not "Offline" in its place ("${pT.err}")`, asked(tT, "pf_order") >= 1 && /WORKING/.test(pT.drawer ?? "") && pT.err === null, { pT, trail: trail(tT) });
+    net.downActs = []; await q.locator("#nxt").click(); await until(async () => (await page()).cancel === "live", 8000, 100); await q.waitForTimeout(800);
     // a cancel the server makes, and the order's read after it refused: it says so in the order's place, no CANCEL
     net.dbActs = ["pf_order"]; const tC = Date.now(); await q.locator("#pf-o-cancel").click();
     const said = await until(async () => /could not be read/.test((await page()).err ?? ""), 8000, 100); await q.waitForTimeout(500); const p0 = await page();
@@ -812,6 +817,10 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     net.hold = { search: 1500 }; await box.press(" "); await box.press("ArrowDown"); await box.press("ArrowDown"); await box.press("Enter"); await q.waitForTimeout(500); const h5 = await hash(q);
     ck(`"toy" listed, a space typed (the same search asked again) and the third row chosen with the arrows: Enter opens it at once (${h5}), not the first row once the answer comes`, h5 === "#asset/8015.T", { h5 });
     await home(); net.hold = {};
+    await box.fill("toy"); await until(async () => (await list()).length === 4, 5000, 100);
+    net.hold = { search: 1500 }; await box.press("o"); await q.waitForTimeout(300); await box.press("ArrowDown"); await box.press("Backspace"); await box.press("Enter"); await q.waitForTimeout(500); const h9 = await hash(q);
+    ck(`an arrow pressed while the list said "searching …", then Backspace back to "toy" and Enter: a listed name opens (${h9}), never a page for the text typed`, h9 === "#asset/7203.T", { h9 });
+    await home(); net.hold = {};
     net.emptySearch = true; await box.fill("toyota"); await q.waitForTimeout(1500); await box.press("Enter"); await q.waitForTimeout(1200); const l3 = await list(), h3 = await hash(q); net.emptySearch = false;
     ck(`a search answered with nothing at all reads as no names: Enter acts at once, opening the text typed as before (${h3}), and nothing says "searching …" (${JSON.stringify(l3)})`, h3 === "#asset/TOYOTA" && !l3.some((x) => /searching/.test(x)) && errs.length === 0, { l3, h3, errs });
     await home();
@@ -844,6 +853,12 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     net.downActs = []; net.hold = { search: 1200 }; await box.fill(""); await q.waitForTimeout(300); net.sets = []; await box.fill("NVDA"); await add.click(); await q.keyboard.press("Escape"); await q.waitForTimeout(2000); const s7 = net.sets.map((x) => x.symbol);
     await box.fill(""); await q.waitForTimeout(300); await box.fill("toyota"); await add.click(); await q.evaluate(() => { document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })); document.activeElement?.blur(); }); await q.waitForTimeout(2000); const m8 = await msg();
     ck(`an ADD waiting for the names is taken back by Escape (${JSON.stringify(s7)} added) or by a click elsewhere ("${m8}": no "choose one" with no list on screen)`, s7.length === 0 && !/Choose one/.test(m8 ?? ""), { s7, m8 });
+    // ADD clicked while the search at the top has the focus: that box is left as a click elsewhere leaves it
+    net.hold = {}; await box.fill("NVDA"); await q.waitForTimeout(800); const top = q.locator("#search input"); net.hold = { search: 1500 };
+    await top.fill("sony"); await add.click(); await q.waitForTimeout(2500);
+    const topNow = await q.evaluate(() => ({ focused: document.activeElement === document.querySelector("#search input"), open: !!document.querySelector("#search .sres") }));
+    ck(`ADD clicked while the search box at the top has the focus: it is left (focused ${topNow.focused}), and its answer opens no list over the watchlist (${topNow.open})`, !topNow.focused && !topNow.open, { topNow });
+    await top.fill(""); net.hold = {};
     net.hold = {};
     ck("no page errors", errs.length === 0, errs); reset(); await c.close(); }
   // the checks' review, F2: a window's read still on its way at a return is not asked again (useAsk's `out`). (Its other
@@ -883,6 +898,12 @@ const PART = ({ 2: 2 })[process.env.BACK_ONLINE_PART] ?? 1;
     await p.locator(".mp-add .mp-act").tap(); await p.waitForTimeout(500); const mA = await p.evaluate(() => document.querySelector("#wl-msg")?.textContent ?? null);
     net.downActs = []; const tR3 = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(() => asked(tR3, "search") >= 1, 5000); await p.waitForTimeout(1200); const c4 = await cands();
     ck(`Add after a failed lookup on the phone says why ("${mA}"), and the names asked again at the return are listed under the field (card: ${c4})`, /could not be looked up/.test(mA ?? "") && c4, { mA, c4 });
+    // Add pressed while the lookup is out, which then fails: the names asked again at the return are listed for it
+    await p.locator("#wl-add").fill(""); await p.waitForTimeout(300);
+    net.park = { search: 1 }; const tB = Date.now(); await p.locator("#wl-add").fill("toyota"); await until(() => (net.parked.search ?? []).length >= 1, 5000);
+    await p.locator(".mp-add .mp-act").tap(); await p.waitForTimeout(300); go("search", "abort"); await p.waitForTimeout(800);
+    const tR4 = Date.now(); await p.evaluate(() => window.dispatchEvent(new Event("online"))); await until(() => asked(tR4, "search") >= 1, 5000); await p.waitForTimeout(1200); const c5 = await cands();
+    ck(`Add pressed on the phone while the lookup was out, which then failed: the names asked again at the return are listed under the field (card: ${c5})`, c5 && asked(tR4, "search") >= 1, { trail: trail(tB) });
     // Escape takes back a press waiting for the names, as on a computer
     await p.locator("#wl-add").fill(""); await p.waitForTimeout(300); net.hold = { search: 1200 }; net.sets = [];
     await p.locator("#wl-add").fill("NVDA"); await p.locator("#wl-add").press("Enter"); await p.keyboard.press("Escape"); await p.waitForTimeout(2000); const sE = net.sets.map((x) => x.symbol); net.hold = {};

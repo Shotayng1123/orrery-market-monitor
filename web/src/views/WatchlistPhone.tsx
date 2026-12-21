@@ -43,8 +43,10 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   // as a card under it while the reader has gone on down the page (NET-5's review, S-5; its re-check: a lookup that
   // failed after the field was left, and Add, which leaves the field, hid the names Add then pointed to). Names already
   // listed are not touched: a tap on one leaves the field first
-  const [away, setAway] = useState(false), inField = useRef(false);
-  useEffect(() => { if (box.failed && !inField.current) setAway(true); }, [box.failed]);   // (a failure that lands with the reader away)
+  // (`pressed`: Add was pressed since the field was last entered: its press, not a leaving, took the reader out of the field,
+  // and the names it waits for are shown, whenever its lookup fails; the final check of the re-check)
+  const [away, setAway] = useState(false), inField = useRef(false), pressed = useRef(false);
+  useEffect(() => { if (box.failed && !inField.current && !pressed.current) setAway(true); }, [box.failed]);   // (a failure that lands with the reader away)
   const rows = list.data?.rows ?? [], src = sourcesOf(rows);
   const market = useWatchMarkets(tick);   // each name's market, for the line of those that are shut and a row's tooltip
   const limOn = useLimitChip();   // the limit chip (slice L-3c; behind its switch, lib/limit.ts): under the price
@@ -54,8 +56,8 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   const name = (s: string) => rows.find((r) => r.symbol === s)?.name ?? s;
   return (
     <Screen title={TAB.watch} sub={list.data ? `${rows.length} name${rows.length === 1 ? "" : "s"}${rows.length ? " · times in SGT" : ""}` : list.error ? <span className="warn">{list.error}</span> : "loading…"} right={<Pick label={PERIOD} value={k} options={KEYS} onChange={setK} />}>
-      <form className="mp-add" onSubmit={(e) => { e.preventDefault(); setAway(false); void box.submit(); }}>
-        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => { box.setText(e.target.value); setAway(false); }} onFocus={() => { inField.current = true; setAway(false); }} onBlur={() => { inField.current = false; box.drop(); if (box.failed) setAway(true); }}
+      <form className="mp-add" onSubmit={(e) => { e.preventDefault(); pressed.current = true; setAway(false); void box.submit(); }}>
+        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => { box.setText(e.target.value); pressed.current = false; setAway(false); }} onFocus={() => { inField.current = true; pressed.current = false; setAway(false); }} onBlur={() => { inField.current = false; box.drop(); if (box.failed) setAway(true); }}
           onKeyDown={(e) => { if (e.key === "Escape") box.drop(); }} />
         <button type="submit" className="mp-act">Add</button>
       </form>

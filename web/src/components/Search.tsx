@@ -37,7 +37,9 @@ export function Search() {
     if (!fresh || (busy && !shown.length)) { setWant(true); setOpen(true); return; }
     setWant(false);
     if (failed) { setOpen(true); return; }   // no page for a guess: the list says the search could not be made
-    go(shown[waited ? 0 : sel] ?? { symbol: typed.toUpperCase(), name: typed, kind: "", note: "" });
+    // (never the text typed while names are listed: an arrow pressed while none were listed left no row chosen; the final
+    // check of NET-5's re-check)
+    go(shown[waited ? 0 : sel] ?? shown[0] ?? { symbol: typed.toUpperCase(), name: typed, kind: "", note: "" });
   };
   // an Enter that waited for the names acts once they are in, on the first of them (where the list opens), while the reader
   // is still in the box: leaving it (a click elsewhere, Tab, Escape, another tab or Back) drops it (S-1)
@@ -57,7 +59,7 @@ export function Search() {
       {/* the one-screen header's box is 88 px wide whatever the tabs (the designer's notes of 22 Nov 2026, revision 2): "Search" in
           it; its label and tooltip say the rest */}
       <input ref={inp} type="text" value={q} placeholder={termMode() ? "Search" : "Search stocks, bonds, currencies"} aria-label="Search stocks, bonds, currencies" title="Search stocks, bonds, currencies (key /)" onChange={(e) => { setQ(e.target.value); setWant(false); closed.current = false; }} onBlur={() => setWant(false)} onFocus={() => { if (shown.length || busy || (fresh && failed)) setOpen(true); }}
-        onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(shown.length - 1, s + 1)); } else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); } else if (e.key === "Enter") { e.preventDefault(); enter(); } else if (e.key === "Escape") { setOpen(false); setWant(false); closed.current = true; } }} />
+        onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.max(0, Math.min(shown.length - 1, s + 1))); } else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(0, s - 1)); } else if (e.key === "Enter") { e.preventDefault(); enter(); } else if (e.key === "Escape") { setOpen(false); setWant(false); closed.current = true; } }} />
       {!q && <kbd className="skey" aria-hidden="true" title="Press / to search">/</kbd>}
       {open && (shown.length > 0 || busy || (fresh && !!failed)) && (
         <div className="sres">
