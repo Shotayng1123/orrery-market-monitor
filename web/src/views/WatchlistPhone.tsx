@@ -38,6 +38,10 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   const feed = useApi<Feed>("watch_feed", { v: w.version }, Math.floor(tick / 5));
   const [k, setK] = useState<Key>("pct1d");
   const box = useAddBox(w.has);
+  // `away`: the field was left while its names could not be looked up; names asked again at the connection's return then
+  // wait for the field to be entered again, not drawn as a card under it while the reader has gone on down the page
+  // (NET-5's review, S-5). Names already listed are not touched: a tap on one leaves the field first
+  const [away, setAway] = useState(false);
   const rows = list.data?.rows ?? [], src = sourcesOf(rows);
   const market = useWatchMarkets(tick);   // each name's market, for the line of those that are shut and a row's tooltip
   const limOn = useLimitChip();   // the limit chip (slice L-3c; behind its switch, lib/limit.ts): under the price
@@ -48,13 +52,14 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   return (
     <Screen title={TAB.watch} sub={list.data ? `${rows.length} name${rows.length === 1 ? "" : "s"}${rows.length ? " · times in SGT" : ""}` : list.error ? <span className="warn">{list.error}</span> : "loading…"} right={<Pick label={PERIOD} value={k} options={KEYS} onChange={setK} />}>
       <form className="mp-add" onSubmit={(e) => { e.preventDefault(); void box.submit(); }}>
-        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => box.setText(e.target.value)} />
+        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => { box.setText(e.target.value); setAway(false); }} onFocus={() => setAway(false)} onBlur={() => { box.drop(); if (box.failed) setAway(true); }} />
         <button type="submit" className="mp-act">Add</button>
       </form>
       {box.msg && <p id="wl-msg" className={`mp-note${box.msg.kind === "err" ? " warn" : ""}`}>{box.msg.text}</p>}
-      {(box.hits.length > 0 || box.busy) && (
+      {!away && (box.hits.length > 0 || box.busy || !!box.failed) && (
         <div className="mp-card mp-cands" id="wl-cands">
           {box.busy && !box.hits.length && <div className="mp-cand none">Searching…</div>}
+          {box.failed && <div className="mp-cand none" id="wl-failed">The names could not be looked up: {box.failed}.</div>}
           {box.hits.map((h) => (
             <button type="button" className={`mp-cand${w.has(h.symbol) ? " have" : ""}`} key={h.symbol} onClick={() => void box.addHit(h)}>
               <span className="w"><span className="n">{h.name}</span><span className="k"><b>{h.symbol}</b>{hitLine(h) ? ` · ${hitLine(h)}` : ""}</span></span>

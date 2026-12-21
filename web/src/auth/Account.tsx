@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useAsk } from "../lib/useApi";
 import { adminSet, api, changePassword, mailTest, type AccountRow, type AdminUsers, type Me } from "../lib/api";
 import { fmtStampSafe } from "../views/shared";
 
@@ -69,12 +70,16 @@ function Accounts({ me }: { me: Me }) {
   const [ask, setAsk] = useState<AccountRow | null>(null);
   const [test, setTest] = useState<{ ok: boolean; text: string } | null>(null);
   const rows = data?.rows ?? null;
-  const load = useCallback(async () => {
-    try { setData(await api<AdminUsers>("admin_users")); setErr(""); } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
-  }, []);
+  // NET-5: read when the box opens and after each change, and again when the connection comes back where the last read got
+  // no answer (lib/useApi.ts useAsk): until then the list stayed empty, or as it was before the change, under "No connection
+  // to the Monitor's server" until the box was closed and opened again. The next answer takes away only the words a read put
+  // up (`said`), not an action's: the action's own answer can be that return (lib/api.ts post(), NET-4), and its refusal
+  // was drawn just before the read it set off came back
+  const said = useRef<string | null>(null);
+  const load = useAsk(() => api<AdminUsers>("admin_users"), (d) => { const s = said.current; said.current = null; setData(d); setErr((e) => (e === s ? "" : e)); }, (e) => { const m = e instanceof Error ? e.message : String(e); said.current = m; setErr(m); });
   useEffect(() => { void load(); }, [load]);
   async function act(email: string, op: "approve" | "enable" | "disable" | "reset") {
-    setBusy(email + op); setErr("");
+    setBusy(email + op); setErr(""); said.current = null;
     const r = await adminSet(email, op);
     setBusy("");
     if (op === "disable") setAsk(null);

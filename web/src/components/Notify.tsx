@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useAsk } from "../lib/useApi";
 import { Pick } from "./Pick";
 import { DEFAULT_KINDS, KIND_GROUPS, NOTIFY_CHANGED, PUSH_SCOPES, SIGMA_LINES, openNotify, pushInfo, pushOff, pushOn, pushScope, pushTest, type PushInfo, type PushPrefs, type PushScope } from "../lib/push";
 import { Sig } from "./Sig";
@@ -13,15 +14,20 @@ const WHY: Record<Exclude<PushInfo["why"], "">, string> = {
 /** One line where a phone lists alerts (the watchlist): how to get them as notifications. Shown only while this
  *  device does not get them and could, or could once the Monitor is on the Home Screen; gone once they are on.
  *  (19 Nov 2026: notifications were offered only from the menu, where a new reader does not look.) */
+// how many notifications windows are open (one at most): while one is, it alone asks for this device's state again at the
+// connection's return, and the offer reads it again when the window closes (NET-5's review, readers-1)
+let windowsOpen = 0;
 export function NotifyNudge() {
   const [info, setInfo] = useState<PushInfo | null>(null);
+  // NET-5: a read that got no answer is asked again when the connection comes back (lib/useApi.ts useAsk); until then the
+  // offer was gone until the view was opened again. A failure still offers nothing: nothing is known
+  const ask = useAsk(pushInfo, setInfo, () => { /* nothing known: nothing offered */ }, () => windowsOpen > 0);
   useEffect(() => {
-    let live = true;
-    const load = () => { pushInfo().then((i) => { if (live) setInfo(i); }).catch(() => { /* nothing known: nothing offered */ }); };
+    const load = () => { void ask(); };
     load();
     window.addEventListener(NOTIFY_CHANGED, load);
-    return () => { live = false; window.removeEventListener(NOTIFY_CHANGED, load); };
-  }, []);
+    return () => window.removeEventListener(NOTIFY_CHANGED, load);
+  }, [ask]);
   if (!info || info.on) return null;
   if (info.can) return <div className="mp-nudge" id="ntf-nudge"><span>Get these as notifications on this phone, as they happen.</span><button type="button" onClick={openNotify}>TURN ON</button></div>;
   if (info.why === "ios-browser") return <div className="mp-nudge" id="ntf-nudge"><span>To get these as notifications, add the Monitor to your Home Screen and open it from there.</span></div>;
@@ -37,8 +43,15 @@ export function Notify({ onClose }: { onClose: () => void }) {
   const [line, setLine] = useState<"2" | "2.5" | "3">("2.5");
   const [busy, setBusy] = useState("");
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const load = async () => { try { const i = await pushInfo(); setInfo(i); if (i.scope) setScope(i.scope); if (i.kinds) setKinds(i.kinds); if (i.sigmaLine != null) setLine(String(i.sigmaLine) as "2" | "2.5" | "3"); } catch (e) { setMsg({ ok: false, text: e instanceof Error ? e.message : String(e) }); setInfo({ can: false, why: "", blocked: false, on: false, scope: null }); } };
-  useEffect(() => { void load(); }, []);
+  // NET-5: this device's state, read when the window opens and after each action, and again when the connection comes back
+  // where the last read got no answer (lib/useApi.ts useAsk): until then the window kept "No connection to the Monitor's
+  // server" and no controls until it was closed and opened again. The message a failed read put up goes with the next
+  // answer (`said`); an action's own stays
+  const said = useRef<{ ok: boolean; text: string } | null>(null);
+  const load = useAsk(pushInfo, (i) => { setInfo(i); if (i.scope) setScope(i.scope); if (i.kinds) setKinds(i.kinds); if (i.sigmaLine != null) setLine(String(i.sigmaLine) as "2" | "2.5" | "3"); setMsg((m) => (m != null && m === said.current ? null : m)); },
+    (e) => { const m = { ok: false, text: e instanceof Error ? e.message : String(e) }; said.current = m; setMsg(m); setInfo({ can: false, why: "", blocked: false, on: false, scope: null }); });
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { windowsOpen++; return () => { windowsOpen--; window.dispatchEvent(new Event(NOTIFY_CHANGED)); }; }, []);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); }; window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k); }, [onClose]);
   const run = async (what: string, f: () => Promise<void>, done: string) => {
     setBusy(what); setMsg(null);

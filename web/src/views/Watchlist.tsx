@@ -99,7 +99,7 @@ export function WatchlistView({ tick }: { tick: number }) {
   // placed on the page itself, at the box's own position (divided by the page's zoom, as the company card is).
   const inp = useRef<HTMLInputElement>(null);
   const [at, setAt] = useState<{ left: number; top: number } | null>(null);
-  const showList = open && (box.hits.length > 0 || box.busy);
+  const showList = open && (box.hits.length > 0 || box.busy || !!box.failed);
   useEffect(() => {
     if (!showList) { setAt(null); return; }
     const place = () => { const el = inp.current; if (!el) return; const r = el.getBoundingClientRect(), z = zoomNow(); setAt({ left: r.left / z, top: r.bottom / z + 3 }); };
@@ -131,16 +131,17 @@ export function WatchlistView({ tick }: { tick: number }) {
         <div className="searchrow">
           <span className="addbox">
             <input type="text" id="wl-add" ref={inp} aria-label="add a name to the watchlist" placeholder="add a name or a symbol: toyota, NVDA, 7203" value={box.text} autoComplete="off" style={{ width: 330 }}
-              onChange={(e) => { box.setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => setOpen(false)}
+              onChange={(e) => { box.setText(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onBlur={() => { setOpen(false); box.drop(); }}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); box.setSel(Math.min(box.hits.length - 1, box.sel + 1)); }
                 else if (e.key === "ArrowUp") { e.preventDefault(); box.setSel(Math.max(-1, box.sel - 1)); }
                 else if (e.key === "Enter") void box.submit();
-                else if (e.key === "Escape") setOpen(false);
+                else if (e.key === "Escape") { setOpen(false); box.drop(); }
               }} />
             {showList && (
               <div className="sres cands" id="wl-cands" style={at ? { left: at.left, top: at.top } : { visibility: "hidden" }}>
                 {box.busy && !box.hits.length && <div className="sitem mut">searching …</div>}
+                {box.failed && <div className="sitem mut" id="wl-failed">The names could not be looked up: {box.failed}.</div>}
                 {box.hits.map((h, i) => (
                   <div key={h.symbol} className={`sitem${i === box.sel ? " on" : ""}${w.has(h.symbol) ? " have" : ""}`} title={w.has(h.symbol) ? "Already in your list" : `Add ${h.name} (${h.symbol})`} onMouseEnter={() => box.setSel(i)} onMouseDown={(e) => { e.preventDefault(); void box.addHit(h); }}>
                     <b>{h.symbol}</b><span className="nm">{h.name}</span><span className="mut">{hitLine(h)}</span><span className="act">{w.has(h.symbol) ? "in your list" : "+ add"}</span>
