@@ -63,14 +63,17 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
       if (kind !== "control") await q.evaluate(() => window.dispatchEvent(new Event("online")));
       await q.waitForTimeout(300); const tRel = Date.now(); go("health", kind === "answered" ? "answer" : "abort");
       if (kind === "control") { await q.waitForTimeout(300); await q.evaluate(() => window.dispatchEvent(new Event("online"))); }
-      const ok = await dataOk(q, 8000); await q.waitForTimeout(kind === "answered" ? 3000 : 1500);
+      // the chip is read once health's next answer has gone (the review of NET-2: read at once, its first poll saw the chip
+      // of before the failure, and a page that asked health again without using the answer passed)
+      const next = kind === "answered" ? true : await until(() => outN(tRel, "health") >= 1, 8000);
+      const ok = next && (await dataOk(q, 8000)); await q.waitForTimeout(kind === "answered" ? 3000 : 1500);
       const n = { health: asked(tRel, "health"), healthOut: outN(tRel, "health"), table: asked(tRel, "table"), alerts: asked(tRel, "alerts") }, h1 = await hlth(q);
       if (kind === "fail") {
-        ck(`health gets no answer after the connection came back while it was on its way: it is asked again at once and the DATA chip is ok within 8 s, not a ✕ until the next minute (${JSON.stringify(n)})`, parked && !!h0?.cls.includes("hl-ok") && ok && n.healthOut >= 1, { n, h0, h1, trail: trail(tRel), errs });
+        ck(`health gets no answer after the connection came back while it was on its way: it is asked again at once and, with its answer, the DATA chip is ok, not a ✕ until the next minute (${JSON.stringify(n)})`, parked && !!h0?.cls.includes("hl-ok") && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h0, h1, trail: trail(tRel), errs });
         ck(`  and that ask is health's alone: the tick moved once (the table and the alerts asked once each), health asked once more (${JSON.stringify(n)})`, n.table === 1 && n.alerts === 1 && n.health === 1, { n, trail: trail(tRel) });
       }
       if (kind === "answered") ck(`health answered after the connection came back while it was on its way: nothing more is asked (health none after it, the table and the alerts once each) (${JSON.stringify(n)})`, parked && ok && n.health === 0 && n.table === 1 && n.alerts === 1, { n, trail: trail(tRel) });
-      if (kind === "control") ck(`the "online" after the refresh has ended: health is asked at once and the DATA chip is ok, as before (${JSON.stringify(n)})`, parked && ok && n.healthOut >= 1, { n, h1, trail: trail(tRel) });
+      if (kind === "control") ck(`the "online" after the refresh has ended: health is asked at once and, with its answer, the DATA chip is ok, as before (${JSON.stringify(n)})`, parked && ok && !!h1?.cls.includes("hl-ok") && n.healthOut >= 1, { n, h1, trail: trail(tRel) });
       await q.waitForTimeout(1500);
     }
     // health and the ask after it both get no answer: still one tick move, so the panels' answers are not dropped
@@ -87,8 +90,8 @@ const homeApp = async (b) => { const ctx = await b.newContext({ ...devices["iPho
     await p.reload({ waitUntil: "load" }); const pl = await p.waitForSelector("#opening canvas", { timeout: 8000 }).then(() => true, () => false);
     await at(p, 1.0); net.mode = "ok"; const tBack = Date.now(); await ctx.setOffline(false);
     await at(p, 3.0); const tTap = Date.now(); await p.touchscreen.tap(195, 400);
-    const okI = await dataOk(p, 8000);
-    const okII = await until(async () => asked(tBack, "notes") >= 1 && (await bars(p)).net === null, 8000, 100);
+    // (both counted from the opening's end, side by side: the review of NET-2)
+    const [okI, okII] = await Promise.all([dataOk(p, 8000), until(async () => asked(tBack, "notes") >= 1 && (await bars(p)).net === null, 8000, 100)]);
     await p.waitForTimeout(1500);
     const n = { me: asked(tBack, "me"), health: asked(tTap, "health"), notes: asked(tTap, "notes"), table: asked(tTap, "table"), alerts: asked(tTap, "alerts"), curve: asked(tTap, "curve") };
     ck(`the opening played at the first visit and at the reload, and the sign-in's own read asked again when the connection came back (${n.me})`, first && pl && n.me >= 1, { first, pl, n });
