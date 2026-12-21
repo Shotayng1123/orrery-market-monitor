@@ -16,6 +16,10 @@
 // market that has working orders and is not in a session, in the sentence the ticket says ("Tokyo is closed (holiday):
 // from Tue 24 Nov's opening auction, 09:00 JST"), and the same sentence on the order's own page. The server makes the
 // sentence at each read; a server of before sends none.
+// A cancel the server answered is the order's state from then (STALE-1, 21 Dec 2026): a read of the list that the server
+// refuses after it, or whose answer is still on its way, no longer leaves the order in WORKING ORDERS or on its own page with
+// a live CANCEL, whose press sent a second cancel; and a
+// list whose read the server refused says it is not updated, with RETRY, where until then nothing said so.
 import { useEffect, useState, type ReactNode } from "react";
 import { Panel } from "../Panel";
 import { Section } from "../PhoneKit";
@@ -50,8 +54,17 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   const one = useRead<OrderAnswer>("pf_order", n == null ? null : { id: book.id, order: String(n) }, `${tick}|${again}`);
   const oneError = (e: PfError): string => (e.status === 404 ? serverWords(e) + "." : failureWords(e, { offline: "Offline: an order's page needs the server.", signedOut: "Signed out: sign in again.", refused: (w) => `The order could not be read: ${w}.` }));
 
+  // STALE-1 (B2): the orders cancelled here, as the cancel's answer gives them, in place of a row of the list that still
+  // says WORKING: a cancel is never undone, so the server's answer to it is the order's state until a read of the list says
+  // the same. Until then a read of the list refused after a cancel (lib/pf.ts useRead keeps its rows through a refusal)
+  // kept the order in WORKING ORDERS with a live CANCEL, and a press there sent a second cancel. The order's own page the
+  // same (the review of STALE-1): its read after the cancel on its way, past the hold, its last answer stood WORKING with a
+  // live CANCEL, and in the list too while that read was on its way
+  const [gone, setGone] = useState<Record<string, OrderRow>>({});
+  const now = (o: OrderRow): OrderRow => (o.state === "working" && gone[`${book.id}:${o.id}`]) || o;
+  const d = list.data, rows = (d?.orders ?? []).map(now), working = rows.filter((o) => o.state === "working");
   // the working orders as drawn, and the hold after they change (not when the first rows arrive: nothing has moved)
-  const ids = (list.data?.orders ?? []).filter((o) => o.state === "working").map((o) => o.id).join();
+  const ids = working.map((o) => o.id).join();
   const [drawn, setDrawn] = useState(ids), [hold, setHold] = useState(false);
   if (drawn !== ids) { setDrawn(ids); if (drawn) setHold(true); }
   useEffect(() => { if (!hold) return; const t = setTimeout(() => setHold(false), HOLD_MS); return () => clearTimeout(t); }, [hold, ids]);
@@ -61,7 +74,7 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   const cancel = (o: OrderRow) => {
     if (busy != null || off || hold) return;
     setBusy(o.id); setMsg(null);
-    pfOrderCancel(book.id, o.id).then(() => { flash(`Paper order cancelled · ${orderWords(o)}`); setHold(true); setAgain((k) => k + 1); })
+    pfOrderCancel(book.id, o.id).then((a) => { if (a?.order?.id === o.id && a.order.state === "cancelled") setGone((g) => ({ ...g, [`${book.id}:${o.id}`]: a.order })); flash(`Paper order cancelled · ${orderWords(o)}`); setHold(true); setAgain((k) => k + 1); })
       // an answer that never came may be of a cancel that was made: the page says what it knows, and the list says which.
       // NET-5: the list and the order are read again now, and where that gets no answer, when the connection comes back
       // (lib/pf.ts useRead), so the page shows the order's state once the server answers, as it says; until then the order's
@@ -74,7 +87,7 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
 
   // ---- one order ----
   // (the order's own: for a moment after another order is opened, the read still holds the last one's answer)
-  const ready = n != null && one.data?.order.id === n ? one.data : null, o1 = ready?.order ?? null;
+  const ready = n != null && one.data?.order.id === n ? one.data : null, o1 = ready ? now(ready.order) : null;
   // (a read that failed says so in the order's place, as before NET-5: the read keeps no answer through a failure, lib/pf.ts
   // useRead; after a cancel the server answered, a refused read had left it drawn WORKING with CANCEL; NET-5's review,
   // readers-2)
@@ -99,13 +112,14 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   const head = o1 && !refusedOne ? `${orderWords(o1)} · ${o1.state.toUpperCase()}` : null;   // (no state of an earlier answer over a refusal)
 
   // ---- the lists ----
-  const d = list.data, rows = d?.orders ?? [], working = rows.filter((o) => o.state === "working");
   // each market with working orders that is not in a session: how many wait, and for what
   const waiting = (["TSE", "NYSE"] as Venue[]).map((v) => { const of = working.filter((o) => o.venue === v); return { v, k: of.length, words: of.length ? waitsFor(of[0], d?.markets) : null }; }).filter((x) => x.words);
   const lines: ReactNode = (
     <>
       {waiting.length > 0 && <div className="pf-msg pf-orders-markets" id="pf-orders-markets">{waiting.map((x) => <div key={x.v} data-venue={x.v}>{x.k} working {x.k === 1 ? "order" : "orders"} in {VENUE_NAME[x.v]} · {x.words}</div>)}</div>}
       {list.keptAt != null && <p className="pf-mut pf-kept" id="pf-orders-kept">Offline: what this device last read, as of {fmtStamp(new Date(list.keptAt))}. A cancel needs the server.</p>}
+      {/* STALE-1: a read the server refused, its rows kept (the bar says nothing of it: it counts a kept copy, not a refusal) */}
+      {d && list.error && list.error.status !== 0 && <p className="pf-msg" id="pf-orders-stale" role="status">Not updated: your orders could not be read again ({serverWords(list.error)}). The list is as of its last read. <button type="button" className="pf-link" onClick={list.reload}>RETRY</button></p>}
       {(msg || (net.offline && working.length > 0)) && <p className="pf-msg" id="pf-orders-msg" role="status">{msg ?? CANCEL_OFFLINE}</p>}
     </>
   );

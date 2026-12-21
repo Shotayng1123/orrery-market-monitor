@@ -48,6 +48,10 @@ const SERVERS = {
 const SUITES = [
   { name: "research", needs: ["standin"] },
   { name: "failed-titles", needs: ["standin"] },
+  // STALE-1 (21 Dec 2026): the data on hand is the request's own (RESEARCH's piece, the stock page's symbol, WORKING
+  // ORDERS and one order's page after a cancel); in part 3, as every suite named in neither list (about 80 s on the
+  // engineer's machine)
+  { name: "stale-switch", needs: ["standin"] },
   { name: "dropdowns", needs: ["mock", "standin"] },
   { name: "classic-phone", needs: ["standin"] },
   { name: "calendar-default", needs: ["standin"] },

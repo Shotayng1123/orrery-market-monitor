@@ -1866,5 +1866,27 @@ console.log("\n[C1F] C1-FIX (11 Dec 2026): what README.md and supabase/README.md
   ck(`README's list of the browser checks and sigma-moves' own head say what it checks of Contrib. now (${flat.includes(E)}, ${e2eHead.includes(E)})`, flat.includes(E) && e2eHead.includes(E));
 }
 
+console.log("\n[STALE] STALE-1 (21 Dec 2026): the README's words for the request the data on hand answers, and for the paper book's list whose read the server refused, are the code's");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const useApi = readText(new URL("../web/src/lib/useApi.ts", import.meta.url), "utf8"), orders = readText(new URL("../web/src/components/pf/Orders.tsx", import.meta.url), "utf8");
+  const suiteAt = new URL("../web/e2e/stale-switch.cjs", import.meta.url), suite = existsSync(suiteAt) ? readText(suiteAt, "utf8") : "", run = readText(new URL("../web/e2e/run.cjs", import.meta.url), "utf8");
+  // the request: `for` in the page's state, set with each answer and kept copy, and the bar's part only for data of the request asked now
+  const code = { field: /for\?: string \| null \}/.test(useApi), answer: useApi.includes("set({ data: d, for: mine,"), bar: useApi.includes("state.for !== req ? null"), key: useApi.includes("mine = keepKey(null, action, params)") };
+  ck(`STALE-1: the README says a panel's data on hand counts as the answer of the request it answers, \`for\` in web/src/lib/useApi.ts, keyed as the kept copies are, without \`v\` (${flat.includes("`for` in `web/src/lib/useApi.ts`, the request's action and parameters as the kept copies are keyed, without `v`")}), as the code has it (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}), and names the suite that checks it, which run.cjs runs (${flat.includes("`stale-switch`")}, ${run.includes('{ name: "stale-switch", needs: ["standin"] }')})`,
+    flat.includes("`for` in `web/src/lib/useApi.ts`, the request's action and parameters as the kept copies are keyed, without `v`") && Object.values(code).every(Boolean) && flat.includes("`stale-switch`") && run.includes('{ name: "stale-switch", needs: ["standin"] }'), code);
+  // the line over a list whose read the server refused, quoted by the README as ORDERS draws it and as the suite reads it
+  const said = /"(Not updated: your orders could not be read again) \(…\)\. (The list is as of its last read\.)"/.exec(flat);
+  ck(`STALE-1: the README quotes the line ORDERS draws over a list whose read the server refused ("${said ? `${said[1]} (…). ${said[2]}` : "no such sentence"}"), as components/pf/Orders.tsx draws it with the server's words, and the suite checks it`,
+    !!said && orders.includes(`${said[1]} ({serverWords(list.error)}). ${said[2]} <button`) && suite.includes(said[1]), { said: said?.[0] });
+  // the review of STALE-1: a 404 is the server's answer that there is no such thing, never stood in for by a kept copy
+  const nf = { none: useApi.includes("none = error != null && missing"), own: useApi.includes("s.for === mine && !(none && s.keptAt != null)"), kept: useApi.includes(": kept && !none ?") };
+  ck(`STALE-1's review: the README says a 404 is never stood in for by a kept copy (${flat.includes("a 404, the server's answer that there is no such thing, is never stood in for by a kept copy")}), as web/src/lib/useApi.ts has it (${Object.entries(nf).map(([k, v]) => `${k} ${v}`).join(", ")}), and the suite checks a removed piece read before (${suite.includes("removed since (404)")})`,
+    flat.includes("a 404, the server's answer that there is no such thing, is never stood in for by a kept copy") && Object.values(nf).every(Boolean) && suite.includes("removed since (404)"), nf);
+  // and one order's page takes the cancel's answer as WORKING ORDERS does
+  ck(`STALE-1's review: the README says one order's page shows an order whose cancel the server answered CANCELLED with no CANCEL (${flat.includes("its own page shows it CANCELLED with no CANCEL")}), as components/pf/Orders.tsx draws it (${orders.includes("o1 = ready ? now(ready.order) : null")}), and the suite checks it (${suite.includes("the order's own page: CANCEL there")})`,
+    flat.includes("its own page shows it CANCELLED with no CANCEL") && orders.includes("o1 = ready ? now(ready.order) : null") && suite.includes("the order's own page: CANCEL there"));
+}
+
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
 process.exit(fail ? 1 : 0);
