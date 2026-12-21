@@ -1,5 +1,5 @@
 import { useAddBox } from "../lib/candidates";
-import { Fragment, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Empty } from "../components/Panel";
 import { Pick, type PickOption } from "../components/Pick";
 import { Star } from "../components/Star";
@@ -38,6 +38,15 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   const feed = useApi<Feed>("watch_feed", { v: w.version }, Math.floor(tick / 5));
   const [k, setK] = useState<Key>("pct1d");
   const box = useAddBox(w.has);
+  // `away`: the names could not be looked up while the reader was away from the field (failed as it was left, or after):
+  // names asked again at the connection's return then wait for the field to be entered again (or Add pressed), not drawn
+  // as a card under it while the reader has gone on down the page (NET-5's review, S-5; its re-check: a lookup that
+  // failed after the field was left, and Add, which leaves the field, hid the names Add then pointed to). Names already
+  // listed are not touched: a tap on one leaves the field first
+  // (`pressed`: Add was pressed since the field was last entered: its press, not a leaving, took the reader out of the field,
+  // and the names it waits for are shown, whenever its lookup fails; the final check of the re-check)
+  const [away, setAway] = useState(false), inField = useRef(false), pressed = useRef(false);
+  useEffect(() => { if (box.failed && !inField.current && !pressed.current) setAway(true); }, [box.failed]);   // (a failure that lands with the reader away)
   const rows = list.data?.rows ?? [], src = sourcesOf(rows);
   const market = useWatchMarkets(tick);   // each name's market, for the line of those that are shut and a row's tooltip
   const limOn = useLimitChip();   // the limit chip (slice L-3c; behind its switch, lib/limit.ts): under the price
@@ -47,14 +56,16 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   const name = (s: string) => rows.find((r) => r.symbol === s)?.name ?? s;
   return (
     <Screen title={TAB.watch} sub={list.data ? `${rows.length} name${rows.length === 1 ? "" : "s"}${rows.length ? " · times in SGT" : ""}` : list.error ? <span className="warn">{list.error}</span> : "loading…"} right={<Pick label={PERIOD} value={k} options={KEYS} onChange={setK} />}>
-      <form className="mp-add" onSubmit={(e) => { e.preventDefault(); void box.submit(); }}>
-        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => box.setText(e.target.value)} />
+      <form className="mp-add" onSubmit={(e) => { e.preventDefault(); pressed.current = true; setAway(false); void box.submit(); }}>
+        <input className="mp-find" id="wl-add" type="text" aria-label="Add a name to the watchlist" placeholder="Add: toyota, NVDA, 7203" value={box.text} autoCapitalize="none" autoCorrect="off" autoComplete="off" spellCheck={false} onChange={(e) => { box.setText(e.target.value); pressed.current = false; setAway(false); }} onFocus={() => { inField.current = true; pressed.current = false; setAway(false); }} onBlur={() => { inField.current = false; pressed.current = false; box.drop(); if (box.failed) setAway(true); }}
+          onKeyDown={(e) => { if (e.key === "Escape") box.drop(); }} />
         <button type="submit" className="mp-act">Add</button>
       </form>
       {box.msg && <p id="wl-msg" className={`mp-note${box.msg.kind === "err" ? " warn" : ""}`}>{box.msg.text}</p>}
-      {(box.hits.length > 0 || box.busy) && (
+      {!away && (box.hits.length > 0 || box.busy || !!box.failed) && (
         <div className="mp-card mp-cands" id="wl-cands">
           {box.busy && !box.hits.length && <div className="mp-cand none">Searching…</div>}
+          {box.failed && <div className="mp-cand none" id="wl-failed">The names could not be looked up: {box.failed}.</div>}
           {box.hits.map((h) => (
             <button type="button" className={`mp-cand${w.has(h.symbol) ? " have" : ""}`} key={h.symbol} onClick={() => void box.addHit(h)}>
               <span className="w"><span className="n">{h.name}</span><span className="k"><b>{h.symbol}</b>{hitLine(h) ? ` · ${hitLine(h)}` : ""}</span></span>

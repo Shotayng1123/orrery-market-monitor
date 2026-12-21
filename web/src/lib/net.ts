@@ -53,6 +53,16 @@ export function refusalOver(): void {
   if (now - refusalOverAt < REFUSAL_GAP_MS) return;
   refusalOverAt = now; window.dispatchEvent(new Event(BACK_EVENT));
 }
+/** NET-5 (21 Dec 2026): `f` at each return of the connection: a BACK_EVENT whose count moved, or an "online"; not
+ *  refusalOver's BACK_EVENT (the count unmoved: a part the server had refused is answered, which says nothing of the
+ *  connection). For a reader whose last ask got no answer, as lib/watch.ts listens (App.tsx's `me` asks at any BACK_EVENT);
+ *  a return before it listens is not the reader's (it asks for itself just after). Returns the way to stop listening. */
+export function onReturn(f: () => void): () => void {
+  let seen = backs;
+  const back = () => { if (backs !== seen) { seen = backs; f(); } };
+  window.addEventListener(BACK_EVENT, back); window.addEventListener("online", f);
+  return () => { window.removeEventListener(BACK_EVENT, back); window.removeEventListener("online", f); };
+}
 /** A request did not get through. */
 export function netFail(): void { if (!failing) { failing = true; emit(); } }
 /** A panel starts (`at`: when the data it shows was received) or stops (null) showing data that is not a fresh

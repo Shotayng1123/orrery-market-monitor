@@ -21,7 +21,7 @@ import { Panel } from "../Panel";
 import { Section } from "../PhoneKit";
 import { Drawer, flash, href, Muted } from "./shared";
 import { grp, money, priceWords } from "./Ticket";
-import { failureWords, noTicketRoute, PfError, pfOrder, pfOrderCancel, serverWords, useRead, waitsFor, type OrderAnswer, type OrdersAnswer } from "../../lib/pf";
+import { failureWords, noTicketRoute, PfError, pfOrderCancel, serverWords, useRead, waitsFor, type OrderAnswer, type OrdersAnswer } from "../../lib/pf";
 import { useNet } from "../../lib/net";
 import { ageWords, enteredWords, orderWords, sharesWords, SIDE_WORD, type SizeBy } from "../../lib/pf/size.ts";
 import { stampBoth, stampSgt, VENUE_NAME, type Venue } from "../../lib/pf/calendar.ts";
@@ -43,16 +43,12 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
   const [again, setAgain] = useState(0);
   const list = useRead<OrdersAnswer>("pf_orders", { id: book.id }, `${tick}|${again}`), net = useNet();
   const [msg, setMsg] = useState<string | null>(null), [busy, setBusy] = useState<number | null>(null);
-  // one order, by its number in the book: asked when its page opens and again after a cancel
+  // one order, by its number in the book: asked when its page opens, again with the list (the book's turn, after a cancel)
+  // and, as the book's other reads, where it got no answer, when the connection comes back (NET-5, lib/pf.ts useRead:
+  // until then it was asked once, and "Offline" stood for good). An answer stays on screen while the next is on its way
   const n = /^[1-9]\d{0,8}$/.test(section) ? Number(section) : null;
-  const [one, setOne] = useState<{ n: number; data: OrderAnswer | null; error: string | null } | null>(null);
-  useEffect(() => {
-    if (n == null) { setOne(null); return; }
-    let alive = true;
-    pfOrder(book.id, n).then((d) => { if (alive) setOne({ n, data: d, error: null }); })
-      .catch((e: unknown) => { if (alive) setOne({ n, data: null, error: e instanceof PfError && e.status === 404 ? serverWords(e) + "." : failureWords(e, { offline: "Offline: an order's page needs the server.", signedOut: "Signed out: sign in again.", refused: (w) => `The order could not be read: ${w}.` }) }); });
-    return () => { alive = false; };
-  }, [book.id, n, again]);
+  const one = useRead<OrderAnswer>("pf_order", n == null ? null : { id: book.id, order: String(n) }, `${tick}|${again}`);
+  const oneError = (e: PfError): string => (e.status === 404 ? serverWords(e) + "." : failureWords(e, { offline: "Offline: an order's page needs the server.", signedOut: "Signed out: sign in again.", refused: (w) => `The order could not be read: ${w}.` }));
 
   // the working orders as drawn, and the hold after they change (not when the first rows arrive: nothing has moved)
   const ids = (list.data?.orders ?? []).filter((o) => o.state === "working").map((o) => o.id).join();
@@ -66,23 +62,31 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
     if (busy != null || off || hold) return;
     setBusy(o.id); setMsg(null);
     pfOrderCancel(book.id, o.id).then(() => { flash(`Paper order cancelled · ${orderWords(o)}`); setHold(true); setAgain((k) => k + 1); })
-      // an answer that never came may be of a cancel that was made: the page says what it knows, and the list says which
-      .catch((e: unknown) => setMsg(failureWords(e, { offline: "No answer from the server: the cancel may not have been made. This page shows the order's state once the server answers.", signedOut: "Signed out: sign in again. The order was not cancelled.", refused: (w) => `Not cancelled: ${w}. Nothing was changed.` })))
+      // an answer that never came may be of a cancel that was made: the page says what it knows, and the list says which.
+      // NET-5: the list and the order are read again now, and where that gets no answer, when the connection comes back
+      // (lib/pf.ts useRead), so the page shows the order's state once the server answers, as it says; until then the order's
+      // page showed WORKING with CANCEL for good, and the list waited for its turn, five refreshes on
+      .catch((e: unknown) => { setMsg(failureWords(e, { offline: "No answer from the server: the cancel may not have been made. This page shows the order's state once the server answers.", signedOut: "Signed out: sign in again. The order was not cancelled.", refused: (w) => `Not cancelled: ${w}. Nothing was changed.` })); if (e instanceof PfError && e.status === 0) setAgain((k) => k + 1); })
       .finally(() => setBusy(null));
   };
   const cancelBtn = (o: OrderRow, id?: string) => <button type="button" className="pf-cancel" id={id} data-cancel={o.id} disabled={off || busy != null || hold} onClick={() => cancel(o)}>{phone ? "Cancel" : "CANCEL"}</button>;
   const state = (o: OrderRow): ReactNode => (o.state === "cancelled" ? <>Cancelled <Both t={stampBoth(o.cancelledAt ?? "", o.venue, true)} /></> : "Working");
 
   // ---- one order ----
-  const ready = n != null && one?.n === n ? one : null, o1 = ready?.data?.order ?? null;
-  const detail: ReactNode = n == null ? null : !ready ? <Muted>loading…</Muted> : !o1 ? <p className="pf-err" id="pf-o-error">{ready.error}</p> : (() => {
+  // (the order's own: for a moment after another order is opened, the read still holds the last one's answer)
+  const ready = n != null && one.data?.order.id === n ? one.data : null, o1 = ready?.order ?? null;
+  // (a read that failed says so in the order's place, as before NET-5: the read keeps no answer through a failure, lib/pf.ts
+  // useRead; after a cancel the server answered, a refused read had left it drawn WORKING with CANCEL; NET-5's review,
+  // readers-2)
+  const refusedOne = one.error != null && one.error.status !== 0;
+  const detail: ReactNode = n == null ? null : !o1 || refusedOne ? (one.error ? <p className="pf-err" id="pf-o-error">{oneError(one.error)}</p> : <Muted>loading…</Muted>) : (() => {
     const s = o1.sized, cross = o1.ccy !== book.base && s.askedLocal != null, ageAt = Math.max(0, Math.round((Date.parse(o1.at) - Date.parse(o1.price.at)) / 60e3));
     // the amount the size came to, where the entry was not that amount itself
     const came = s.askedBase == null ? "" : o1.by === "base" ? (cross ? ` (= ${money(o1.ccy, s.askedLocal!)})` : "") : ` (${money(book.base, s.askedBase)}${cross ? ` = ${money(o1.ccy, s.askedLocal!)}` : ""})`;
     return (
       <div className={phone ? "pfp-lines pf-o" : "pf-t-lines pf-o"}>
-        <div id="pf-o-states">{ready.data!.events.map((e, i) => <div key={i}>{EVENT[e.kind] ?? e.kind} {stampBoth(e.at, o1.venue)} · by {e.by === "account" ? "you" : e.by}</div>)}</div>
-        {waitsFor(o1, ready.data!.markets) && <div className="warn" id="pf-o-fill">{waitsFor(o1, ready.data!.markets)}</div>}
+        <div id="pf-o-states">{ready!.events.map((e, i) => <div key={i}>{EVENT[e.kind] ?? e.kind} {stampBoth(e.at, o1.venue)} · by {e.by === "account" ? "you" : e.by}</div>)}</div>
+        {waitsFor(o1, ready!.markets) && <div className="warn" id="pf-o-fill">{waitsFor(o1, ready!.markets)}</div>}
         <div id="pf-o-size">entered as "{entered(o1)}"{came} · rounded to {sharesWords(o1.qty)}{o1.lot > 1 ? ` (${grp(o1.lot)}-share lots)` : ""} · {s.leftShares != null ? `${sharesWords(s.leftShares)} not placed` : s.leftLocal != null ? `${money(o1.ccy, s.leftLocal)} not placed` : "not placed: –"}</div>
         {s.rate != null && s.adtv && <div id="pf-o-rate">{keptLine({ rate: s.rate, adtv: s.adtv })}</div>}
         <div id="pf-o-price">sizing price {priceWords(o1.ccy, o1.price.price)} {o1.ccy} · {stampSgt(o1.price.at)} · {ageWords(ageAt)} old at acceptance · {o1.price.source}{o1.price.tooOld ? " · too old to size an amount on: sized by shares" : ""}</div>
@@ -92,7 +96,7 @@ export function Orders({ book, phone, section, tick }: { book: BookFull; phone: 
       </div>
     );
   })();
-  const head = o1 ? `${orderWords(o1)} · ${o1.state.toUpperCase()}` : null;
+  const head = o1 && !refusedOne ? `${orderWords(o1)} · ${o1.state.toUpperCase()}` : null;   // (no state of an earlier answer over a refusal)
 
   // ---- the lists ----
   const d = list.data, rows = d?.orders ?? [], working = rows.filter((o) => o.state === "working");

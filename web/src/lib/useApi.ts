@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
 import { keepGet, keepKey, keepSet } from "./keep";
-import { BACK_EVENT, backsSoFar, keptShown, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
+import { BACK_EVENT, backsSoFar, keptShown, onReturn, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
 
@@ -129,4 +129,37 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   const at = !action ? null : keptAt ?? (refused && state.data != null ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
   useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
   return action && of.current !== `${action}|${key}` && !state.loading ? { ...state, loading: true } : state;
+}
+
+/** NET-5 (21 Dec 2026): a window's own read (the notifications window and its offer on the watchlist, the manager's list
+ *  of accounts), asked when it opens and after its actions (`ask`), and asked again as a panel is where it got no answer:
+ *  at the connection's return (lib/net.ts onReturn), and at once, once, where the connection came back while it was on its
+ *  way (NET-2). None while one is on its way (its answer is coming). One the server refused is not asked again then
+ *  (NET-2b): it waits, as before, for the window to be opened again or an action pressed. Until then such a window got no
+ *  answer once and said "No connection to the Monitor's server" until it was closed and opened again. `put` takes the
+ *  answer and `fail` the error, each as of the last drawing. */
+export function useAsk<T>(read: () => Promise<T>, put: (d: T) => void, fail: (e: unknown) => void, paused?: () => boolean): () => Promise<void> {
+  const fs = useRef({ read, put, fail, paused }); fs.current = { read, put, fail, paused };
+  // `live`: the window is still open (NET-5's review: a read lost after it closed still asked again for it). `paused`:
+  // where another reader of the same thing is open, it alone asks at the connection's return (the notifications window
+  // and its offer: each one's answer while the other's part got none was a return for the other, and they set each other
+  // asking without end; its review, readers-1)
+  const none = useRef(false), out = useRef(0), live = useRef(true);
+  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  const go = useCallback(async (retry: boolean): Promise<void> => {
+    const backs = backsSoFar(); out.current++;
+    let d: T;
+    try { d = await fs.current.read(); }
+    catch (e) {
+      out.current--;
+      if (!live.current) return;
+      const no = e instanceof ApiError && e.status === 0;
+      if (no && !retry && out.current === 0 && backsSoFar() !== backs) return go(true);
+      none.current = no; fs.current.fail(e); return;
+    }
+    out.current--; if (!live.current) return;
+    none.current = false; fs.current.put(d);
+  }, []);
+  useEffect(() => onReturn(() => { if (none.current && out.current === 0 && !fs.current.paused?.()) void go(false); }), [go]);
+  return useCallback(() => go(false), [go]);
 }

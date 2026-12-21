@@ -129,7 +129,6 @@ export interface OrderAnswer { order: OrderRow; events: OrderEvent[]; markets?: 
 export const waitsFor = (o: OrderRow, markets: Markets | undefined): string | null => { const m = markets?.[o.venue]; return o.state === "working" && m && !m.now && !(m.at && Date.now() >= Date.parse(m.at)) ? m.words : null; };
 /** `requestId`: the ticket's own, kept until its order is accepted, so that a second press or a retry places one order. */
 export const pfOrderPlace = (b: { id: string; requestId: string; symbol: string; side: Side; by: string; value: number | null; rate?: number }): Promise<{ order: OrderRow; markets?: Markets }> => call("pf_order", undefined, b);
-export const pfOrder = (id: string, order: number): Promise<OrderAnswer> => call("pf_order", { id, order: String(order) });
 export const pfOrderCancel = (id: string, order: number): Promise<{ order: OrderRow }> => call("pf_order_cancel", undefined, { id, order });
 
 /** The server's words as part of a sentence of the page's: without the full stop they may end in. */
@@ -144,9 +143,10 @@ export function failureWords(e: unknown, what: { offline: string; signedOut: str
 }
 
 export interface Read<T> { data: T | null; error: PfError | null; loading: boolean; keptAt: number | null; reload: () => void }
-/** One of the four reads, asked when the screen opens, again whenever `tick` changes and after `reload()`. The last
- *  answer stays on screen while the next is on its way; without a connection, what this device last read. */
-export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders", query: Query | null, tick: number | string): Read<T> {
+/** One of the five reads, asked when the screen opens, again whenever `tick` changes and after `reload()`. The last
+ *  answer stays on screen while the next is on its way; without a connection, what this device last read (not of one
+ *  order's own page, which needs the server, NET-5). */
+export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders" | "pf_order", query: Query | null, tick: number | string): Read<T> {
   const [s, set] = useState<{ data: T | null; error: PfError | null; loading: boolean; keptAt: number | null }>({ data: null, error: null, loading: query != null, keptAt: null });
   const [again, setAgain] = useState(0), key = query ? JSON.stringify(query) : null, last = useRef<string | null>(null);
   // NET-3 (21 Dec 2026): as a panel of the other tabs (lib/useApi.ts, NET-2): a read that got no answer asks again when the
@@ -159,10 +159,16 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
   useEffect(() => { const f = () => { if (none.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   useEffect(() => {
     const retry = askedAgain.current; askedAgain.current = false;   // NET-3: this read is the ask again below
-    if (key == null) return;
+    // NET-5: a read whose query goes (one order's page closed, the only read that is ever asked for none) forgets its
+    // answer: opened again, the order is read afresh, "loading…" meanwhile, and with no answer says so, not the last answer
+    // of its earlier opening with nothing to say how old it is
+    if (key == null) { last.current = null; none.current = false; set((x) => (x.data == null && x.error == null && !x.loading ? x : { data: null, error: null, loading: false, keptAt: null })); return; }
     let alive = true;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
-    const asked = getToken(), q = JSON.parse(key) as Query, kk = MOCK ? null : keepKey(tokenId(asked), action, q);
+    // NET-5: one order's own page (components/pf/Orders.tsx, its reads followed to the connection's return as these are) is
+    // not kept on the device: "Offline: an order's page needs the server", as before, and nothing of a deleted book's
+    // orders is left behind under keys forgetBook cannot name
+    const asked = getToken(), q = JSON.parse(key) as Query, kk = MOCK || action === "pf_order" ? null : keepKey(tokenId(asked), action, q);
     if (last.current !== `${action}|${key}`) { last.current = `${action}|${key}`; set({ data: null, error: null, loading: true, keptAt: null }); }   // another book: not the last one's rows
     const backs = backsSoFar();   // NET-3: how many times the connection had come back when this was asked
     onItsWay.current = true;
@@ -185,7 +191,11 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
         // what this device keeps of it stay (DC-3 of the second review of P-1)
         if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string") forgetBook(q.id);
         const kept = kk && err.status === 0 ? await held<T>(kk) : null;
-        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
+        // (one order's own page keeps no answer through a failure, as before NET-5, where it was read once: it says it needs
+        // the server, or that the server refused the read, until a read gets through. An answer held through a failure had
+        // no kept copy to date it, and came back WORKING after a cancel the server had made, with a live CANCEL; the
+        // re-check of NET-5's review and its last checks, readers-B3 and orders-outdated-click-time)
+        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 || action === "pf_order" ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
       });
     return () => { alive = false; onItsWay.current = false; };
   }, [action, key, tick, again]);
@@ -194,5 +204,9 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
   // server's last answer to another screen, newer than the book shown)
   const id = useRef(Symbol("pf-read")), keptOn = s.data != null ? s.keptAt : null;
   useEffect(() => { keptShown(id.current, keptOn); const me = id.current; return () => keptShown(me, null); }, [keptOn]);
-  return { ...s, reload };
+  // the drawing just after another book or order is asked for, before its ask is made, holds the last one's state: it
+  // reads "loading", never the last one's error under the new one's name (NET-5's review, readers-3; useApi's `of`, ERR-1).
+  // The ask then empties the state for the new one, so the next drawing agrees
+  const stale = key != null && last.current !== `${action}|${key}`;
+  return { ...s, ...(stale ? { error: null, loading: true } : {}), reload };
 }

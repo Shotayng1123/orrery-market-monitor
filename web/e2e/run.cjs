@@ -91,6 +91,8 @@ const SUITES = [
   // 2026): 74 checks, 176 s here (71 in pull request #125's first run: back-online 169 s and 170 s, part 2's suites
   // 1,051 s and 1,132 s; 73 in its second: 179 s and 177 s, 1,164 s and 1,056 s)
   { name: "back-online", needs: ["built"] },
+  // NET-5 (21 Dec 2026): NET-5's checks of back-online.cjs, a suite of their own (its BACK_ONLINE_PART says why)
+  { name: "back-online-2", needs: ["built"] },
   { name: "sigma-moves", needs: ["mock", "standin"] },
   { name: "page-top", needs: ["mock", "standin"] },
   { name: "results-dates", needs: ["mock", "standin"] },
@@ -180,7 +182,7 @@ const SUITES = [
 // has ended; the parts take 15.0 to 19.9 min of suites (part 1; 15.9 to 21.2 before), 15.3 to 19.7 min (part 2; 14.3 to
 // 18.3 before) and 15.6 to 21.8 min (part 3, unchanged), at most 22.8 min with a half taking both its tries.
 const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
-const PART_TWO = ["back-online", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
+const PART_TWO = ["back-online", "back-online-2", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {
   1: (n) => PART_ONE.includes(n),
