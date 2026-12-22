@@ -211,11 +211,16 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
         // panel that was never refused says nothing of the others, so a route that keeps failing is not asked again
         // with every answer of the rest
-        if (alive && wasRefused.current) { wasRefused.current = false; waiting.current = false; refusalOver(); }
-        // (told after this panel's own state is settled: told first, a panel that heard it said the server serves again
-        // while this one still looked refused, and it asked again for the answer it had just drawn; its fifth check)
-        if (alive) waiting.current = false;
+        // (in this order: this panel's own state settled, then the page told, then the server said to serve again. Told
+        // before its state was settled, a panel that heard it said so while this one still looked refused or waiting, and
+        // this one asked again for the answer it had just drawn (its fifth check); the server said to serve again before
+        // the page was told, a refused panel of the same request asked again for the answer it was about to hear (its
+        // sixth check). Told first, that panel hears it, settles its own state and says it, and this call is then within
+        // lib/net.ts's gap)
+        const was = alive && wasRefused.current;
+        if (alive) { wasRefused.current = false; waiting.current = false; }
         if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined });
+        if (was) refusalOver();
       })
       .catch((e: unknown) => {
         answered = true; clearTimeout(slow);
