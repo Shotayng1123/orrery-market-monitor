@@ -59,6 +59,7 @@ const fresh = async (b, opts, init) => {
 const research = (p, how) => p.route("**/fakeapi?*", async (r) => { const q = new URL(r.request().url()).searchParams;
   if (q.get("action") !== "report") return r.fallback();
   const id = Number(q.get("id")), w = how[`report:${id}`] ?? "ok";
+  (how.__asks ??= []).push(id);   // (every piece asked, in order: STALE-2's fifth check)
   if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); if (w[2] === "cut") return r.abort("internetdisconnected").catch(() => {});
     if (w[2] === "v2") return send(r, 200, { report: { ...report(id), title: `PIECE-${id}-v2`, summary: `PIECE-${id}-v2` } }); }   // (the summary: a phone heads the piece with the list's title)   // (["slow", ms, "404" | "cut" | "v2"]: STALE-2)
   if (w === "404") return send(r, 404, { error: "no such piece" });
@@ -553,10 +554,10 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     how["report:1"] = ["slow", 4000, "v2"]; const t0 = Date.now(); await go(p, "#research/report:1"); await sleep(600);
     await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 2000);
     how["report:1"] = "500"; await go(p, "#research/report:1");
-    const drawn = await until(async () => piece(await view(p, layout), 1, layout), 3000), t1 = await docText(p, layout), early = Date.now() - t0 < 3800;
-    await sleep(Math.max(0, t0 + 5500 - Date.now())); const t2 = await docText(p, layout);
-    ck(`report 1 read and kept (${read}, ${kept}); asked, its new text 4 s away; report 2, then report 1 again, refused: its kept copy (${drawn}, the new text ${t1.includes("PIECE-1-v2") ? "drawn" : "not drawn"}, before it lands: ${early}); the left ask's answer lands: the new text ${t2.includes("PIECE-1-v2") ? "drawn" : "not drawn"}`,
-      read && kept && drawn && early && !t1.includes("PIECE-1-v2") && t2.includes("PIECE-1-v2") && errs.length === 0, { errs });
+    const drawn = await until(async () => piece(await view(p, layout), 1, layout), 3000), t1 = await docText(p, layout), early = Date.now() - t0 < 3800, asks0 = how.__asks.length;
+    await sleep(Math.max(0, t0 + 6000 - Date.now())); const t2 = await docText(p, layout), again = how.__asks.slice(asks0).filter((x) => x === 1).length;
+    ck(`report 1 read and kept (${read}, ${kept}); asked, its new text 4 s away; report 2, then report 1 again, refused: its kept copy (${drawn}, the new text ${t1.includes("PIECE-1-v2") ? "drawn" : "not drawn"}, before it lands: ${early}); the left ask's answer lands: the new text ${t2.includes("PIECE-1-v2") ? "drawn" : "not drawn"}, report 1 asked again ${again} time(s) (its fifth check: the panel that drew it asked again at once)`,
+      read && kept && drawn && early && !t1.includes("PIECE-1-v2") && t2.includes("PIECE-1-v2") && again === 0 && errs.length === 0, { again, errs });
     await ctx.close(); }
 
   // 15f (STALE-2's fourth check) a panel's own 404 over the kept copy its slow wait drew goes straight to "Not found",
@@ -574,6 +575,26 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     const seq = await p.evaluate((m) => window.__st.slice(m), mark), first = seq.indexOf("doc"), after = first < 0 ? [] : seq.slice(first + 1);
     ck(`report 1 read and kept (${read}, ${kept}), report 2, then report 1 again, its 404 3 s away: drawn ${JSON.stringify(seq)}; after the kept copy ${JSON.stringify(after)}`,
       read && kept && gone && first >= 0 && after.length > 0 && after.every((x) => x === "Not found") && errs.length === 0, { seq, errs });
+    await ctx.close(); }
+
+  // 15g (STALE-2's fifth check) a device that keeps nothing (the site's data blocked): an answer heard by RESEARCH opened
+  // again is held in its memory as its own answer is, so report 2 and back with the read refused draws it under the
+  // database's words (it said "Not read": only the panel that asked, gone with its tab, held it)
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[15g a device that keeps nothing, an answer heard by RESEARCH opened again, ${layout}]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, opts, () => { Object.defineProperty(window, "indexedDB", { configurable: true, get() { throw new DOMException("The site's data is blocked", "SecurityError"); } }); });
+    await research(p, how);
+    await p.goto(LIVE + q + "#research/report:2", { waitUntil: "networkidle" });
+    const read = await until(async () => piece(await view(p, layout), 2, layout), 10000);
+    how["report:1"] = ["slow", 3000, "v2"]; const t0 = Date.now(); await go(p, "#research/report:1"); await sleep(400);
+    await go(p, "#market"); await sleep(400); how["report:1"] = "500"; await go(p, "#research/report:1");
+    const notRead = await until(async () => (await view(p, layout)).title === "Not read", 2500), early = Date.now() - t0 < 2900;
+    const heard = await until(async () => (await docText(p, layout)).includes("PIECE-1-v2"), 4000);
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 4000);
+    await go(p, "#research/report:1"); await sleep(1200); const v = await view(p, layout), t = await docText(p, layout);
+    ck(`the site's data blocked, report 2 read (${read}); report 1 asked (its new text 3 s away), MARKETS, RESEARCH again, refused: "Not read" (${notRead}, before it lands: ${early}); the answer lands and is drawn (${heard}); report 2, then report 1 again, refused: ${t.includes("PIECE-1-v2") ? "the new text" : said(v)}`,
+      read && notRead && early && heard && t.includes("PIECE-1-v2") && v.title !== "Not read" && errs.length === 0, { v, errs });
     await ctx.close(); }
 
   // 16 (STALE-2) EQUITIES while a newly picked index's statistics are on their way draws the last index's, as STALE-1
@@ -710,6 +731,30 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     hold = true; await p.goBack(); await sleep(800); const d1 = await dr(); open();
     ck(`NIKKEI 225 (${nk}), then the S&P 500 (${sp}) and a sector's drawer: ${JSON.stringify(d0)}; Back, NIKKEI 225's statistics on their way: ${JSON.stringify(d1)}`,
       nk && sp && !!d0 && /S&P 500/.test(d0.title ?? "") && !!d1 && /S&P 500/.test(d1.title ?? "") && d1.short === d0.short && !/pos/.test(d1.short ?? "") && errs.length === 0, { d0, d1, errs });
+    await ctx.close(); }
+  // 17 (STALE-2's fifth check) RATES & FX on a computer: US TREASURY CURVE and US T-BILLS ask one request (the US curve).
+  // Both refused, then the app's refresh: one answered at once, the other's held. The other hears the answer and says the
+  // server serves again: the one answered does not ask again (it did, its own state not yet settled: 3 asks, not 2)
+  {
+    console.log(`\n[17 RATES & FX's two US curve panels refused, then answered, desktop]`);
+    const { ctx, p, errs } = await fresh(b, DESK[1]);
+    await p.goto(LIVE + DESK[2] + "#research", { waitUntil: "domcontentloaded" });
+    const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); const c = {}; for (const k of ["US", "JP", "DE", "EA", "EB", "GB", "CN", "KR", "TW", "IN", "AU", "CA", "CH", "SG"]) c[k] = m.mockAction("curve", { country: k, ago: "1M" }); return { c, policy: m.mockAction("policy", {}), hist: m.mockAction("policy_history", {}) }; });
+    let refuse = true, served = 0; const us = [];
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+      if (a === "policy") return send(r, 200, M.policy);
+      if (a === "policy_history") return send(r, 200, M.hist);
+      if (a === "curve") { const c = u.get("country");
+        if (c !== "US") return send(r, 200, M.c[c] ?? { current: null, ghost: null });
+        us.push(Date.now()); if (refuse) return send(r, 500, { error: DB_UNREAD });
+        if (served++ > 0) await sleep(500); return send(r, 200, M.c.US); }
+      return r.fallback(); });
+    await go(p, "#rates");
+    const both = await until(async () => us.length >= 2, 8000); await sleep(1500);
+    refuse = false; const mark = us.length; await p.evaluate(() => window.dispatchEvent(new Event("om:refresh"))); await sleep(2500);
+    const asks = us.length - mark;
+    ck(`the US curve asked by both panels (${both}, ${mark} asks), refused; the app's refresh, one answered at once, the other's held 0.5 s: asked ${asks} time(s)`,
+      both && asks === 2 && errs.length === 0, { mark, asks, errs });
     await ctx.close(); }
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);

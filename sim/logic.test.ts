@@ -12330,7 +12330,7 @@ for (const c of W.cases) {
     const asked: Array<{ action: string; params: unknown; ok: (d: unknown) => void; no: (e: unknown) => void }> = [];
     const apiMod = { ApiError, apiConfigured: true, DB_UNREAD: DB, getToken: () => null, tokenId: () => null, api: (action: string, params: unknown) => new Promise((ok, no) => { asked.push({ action, params, ok, no }); }) };
     const store = new Map<string, { at: number; data: unknown }>();
-    const load = (code: string, mods: Record<string, unknown>, timers?: { setTimeout: unknown; clearTimeout: unknown }) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "window", "setTimeout", "clearTimeout", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, { DEV: false }, { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true }, timers?.setTimeout ?? setTimeout, timers?.clearTimeout ?? clearTimeout); return module.exports; };
+    const load = (code: string, mods: Record<string, unknown>, timers?: { setTimeout: unknown; clearTimeout: unknown }, win?: EventTarget) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "window", "setTimeout", "clearTimeout", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, { DEV: false }, win ?? { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true }, timers?.setTimeout ?? setTimeout, timers?.clearTimeout ?? clearTimeout); return module.exports; };
     const keepReal = load(js("keep.ts"), {}) as { keepKey: (u: string | null, a: string, p: Record<string, unknown> | undefined) => string };
     // (`noDb`: this device keeps nothing, lib/keep.ts with no IndexedDB: every read of the store null, nothing written)
     let noDb = false;
@@ -12338,6 +12338,9 @@ for (const c of W.cases) {
     let bar: { at: number; why: string } | null = null;
     const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => { refusalOvers++; }, backsSoFar: () => 0, onReturn: () => () => undefined };
     let refusalOvers = 0;   // (how many times a panel said the server serves again: STALE-2's fourth check)
+    // (its fifth check: where set, a panel saying the server serves again sends the BACK_EVENT that says so to itself, as
+    // lib/net.ts sends it to the page; each panel has its own window here, so no other panel of these cases hears it)
+    let backOnOver = false;
     // one panel: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
     type St = { data: unknown; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: string | null; missing?: boolean };
     // (`own`: useApi's fourth argument, the review of STALE-1: a screen that draws only this request's answer, RESEARCH's piece and the stock page's symbol)
@@ -12355,7 +12358,8 @@ for (const c of W.cases) {
         useEffect: (f: () => unknown, deps?: unknown[]) => { const k = i++, c = cells[k]; if (!c || !deps || deps.some((d, j) => !Object.is(d, c.deps[j]))) pending.push(() => { if (c?.cleanup) c.cleanup(); const cl = f(); cells[k] = { deps, cleanup: typeof cl === "function" ? cl : null }; }); },
         useCallback: (f: unknown) => f,
       };
-      const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": netMod, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers) as { useApi: (a: string, p: unknown, t: number, own?: boolean) => St };
+      const winT = new EventTarget(), net = { ...netMod, refusalOver: () => { netMod.refusalOver(); if (backOnOver) winT.dispatchEvent(new Event(netMod.BACK_EVENT)); } };
+      const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": net, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers, winT) as { useApi: (a: string, p: unknown, t: number, own?: boolean) => St };
       draw();
       return { get state() { return state!; }, open: (p: Record<string, unknown>) => { cur = { ...cur, params: p }; draw(); }, slowWait: () => { const due = [...slow.values()]; slow.clear(); for (const f of due) f(); } };
     };
@@ -12525,12 +12529,12 @@ for (const c of W.cases) {
       o7.open({ id: 1, v: 2 }); await settle(); const askB = last();
       o7.open({ id: 2, v: 3 }); await settle(); last().ok(R(2)); await settle();
       o7.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const hd0 = o7.state, ovd0 = refusalOvers;
-      askA.ok(VdA); await settle(); const hd1 = o7.state, ovd1 = refusalOvers;
+      const asksD = asked.length; backOnOver = true; askA.ok(VdA); await settle(); backOnOver = false; const hd1 = o7.state, ovd1 = refusalOvers, againD = asked.length - asksD;
       bar = null; askB.no(NF()); await settle(); const hd2 = o7.state, bhd2 = bar;
       // (a panel's own 404 over its kept copy going straight to "Not found" is held by stale-review 15f: here the device's
       // read answers within the same task, so the "Loading" drawn between, when the panel heard its own 404, never shows)
-      ck(`STALE-2 (its fourth check): report 1 asked and left twice, report 2, report 1 again refused (${said(hd0)}); the first left ask's answer heard: "${titleOf(hd1)}"${hd1.keptAt != null ? " (kept)" : ""}${hd1.error ? `, "${hd1.error}"` : ""}, the server said to serve again ${ovd1 - ovd0} time(s); the second left ask's 404 heard: "${titleOf(hd2)}", "${hd2.error}"${hd2.missing ? " (missing)" : ""}, ${hd2.refused ?? "not refused"}, bar ${bhd2 ? bhd2.why : "none"}`,
-        hd0.data == null && hd0.error === DB && titleOf(hd1) === "report 1 A" && hd1.keptAt == null && hd1.error == null && ovd1 - ovd0 === 1
+      ck(`STALE-2 (its fourth check): report 1 asked and left twice, report 2, report 1 again refused (${said(hd0)}); the first left ask's answer heard: "${titleOf(hd1)}"${hd1.keptAt != null ? " (kept)" : ""}${hd1.error ? `, "${hd1.error}"` : ""}, the server said to serve again ${ovd1 - ovd0} time(s), the panel asking again ${againD} time(s) (its fifth check); the second left ask's 404 heard: "${titleOf(hd2)}", "${hd2.error}"${hd2.missing ? " (missing)" : ""}, ${hd2.refused ?? "not refused"}, bar ${bhd2 ? bhd2.why : "none"}`,
+        hd0.data == null && hd0.error === DB && titleOf(hd1) === "report 1 A" && hd1.keptAt == null && hd1.error == null && ovd1 - ovd0 === 1 && againD === 0
           && titleOf(hd2) === "report 1 A" && hd2.error === "not found" && hd2.missing === true && hd2.refused === "server" && !!bhd2 && bhd2.why === "server"
           , { hd0, hd1, ovd0, ovd1, hd2, bhd2 });
       // signed in: the requests keyedD with the account (lib/keep.ts), as for every reader who signs in; an answer to a left
