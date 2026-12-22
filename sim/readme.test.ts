@@ -1850,9 +1850,17 @@ console.log("\n[FAIL1] FAIL-1 (22 Dec 2026): what supabase/README.md and README.
   // 6. the checks it names: the logic file's section, its measure of before (85 used: 4 after one page), and the suite's
   const named = logic.includes('console.log("\\n[FAIL1] FAIL-1 (22 Dec 2026)') && logic.includes('"EDINET DB: 85 used, the count\'s read failing once"') && bullet.includes("(85 used: 4 after one page, measured in sim/logic.test.ts [FAIL1])")
     && bullet.includes("`sim/logic.test.ts` [FAIL1] asks each in a stand-in world, and `web/e2e/failed-titles.cjs` draws the stock page's and WATCHLIST's words on a computer and on a phone.") && suite.includes("// 3. FAIL-1 (22 Dec 2026)") && suite.includes("const Y = (what) => `${what} " + (yTip ?? "?") + "`;")
-    && readme.includes("FAIL-1's 6 more in `failed-titles` for the stock page's and WATCHLIST's parts whose read of Yahoo Finance failed (5,785,")
-    && /\(`web\/e2e`, 5,785 checks in 79 suites on/.test(readme) && readme.includes("(the whole run for the 79 suites and 5,785 checks of") && (suite.match(/\n    ck\(`SW1-[147]: /g) ?? []).length === 3;
+    && readme.includes("FAIL-1's 8 more in `failed-titles` for the stock page's and WATCHLIST's parts whose read of Yahoo Finance failed, each part by its own flag since its review (5,787,")
+    && /\(`web\/e2e`, 5,787 checks in 79 suites on/.test(readme) && readme.includes("(the whole run for the 79 suites and 5,787 checks of") && (suite.match(/\n    ck\(`SW1-[147]: /g) ?? []).length === 3;
   ck(`FAIL-1: the checks the READMEs name are there, the suite's words the page's (${named})`, named, { named });
+  // 7. its review: the 決算短信 and the quarters, read apart, stop where the count could not be read or the share is used up;
+  // a share that is not a number is 90; an address out of the log to the next space (the bullet held to the code and the checks)
+  const rvCode = edinet.includes("if (m === EDB_UNCOUNTED || m === EDB_USED_UP) throw e;") && edinet.includes('b = raw === "" ? 90 : Number(raw); return Number.isFinite(b) && b >= 0 ? b : 90;') && edinet.includes("if (used + n > dailyBudget()) return false;") && !/(?<![A-Z_])DAILY_BUDGET/.test(edinet)
+    && fault.includes('s.replace(/https?:\\/\\/\\S+/g, (u) => "(address)" + (/[)\\]:;,.]*$/.exec(u)?.[0] ?? ""))');
+  const rvSaid = bullet.includes("Since its review the 決算短信 and the single quarters, each read apart from the annual statements, do the same where the day's count could not be read or the day's share is used up at their request")
+    && bullet.includes("the day's share is 90 where `EDINETDB_DAILY_BUDGET` is not a number of 0 or more") && bullet.includes("an address is taken out of the log up to the next space, whatever it holds (`noAddress` in `_shared/fault.ts`");
+  const rvChecks = ["SW1-8 (its review): the day's first request", "SW1-8 (its review): the count failing, or the share used up, at the 決算短信's or the quarters' request", "SW1-8 (its review): a share set to what is not a number", "SW1-2 (its review): a search whose words hold a \")\""].every((t) => logic.includes(t)) && suite.includes("each flag draws its own part alone");
+  ck(`FAIL-1's review: supabase/README.md says the 決算短信 and the quarters stop where the count could not be read or the share is used up, a share that is not a number is 90, and an address leaves the log to the next space (${rvSaid}), as edinet.ts and fault.ts have it (${rvCode}), and the checks are there (${rvChecks})`, rvSaid && rvCode && rvChecks, { rvSaid, rvCode, rvChecks });
 }
 
 console.log("\n[CACHE] CACHE-1 (21 Dec 2026): what supabase/README.md says of how long the hover card keeps Yahoo's statements, a failed read included, held to statementsFor, the stock page's finFor and sim/logic.test.ts [CACHE]");

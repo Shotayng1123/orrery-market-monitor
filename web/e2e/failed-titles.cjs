@@ -172,6 +172,21 @@ const fresh = async (b, opts) => {
     ck(`SW1-7: Yahoo's short interest not read: SHORT INTEREST "Short data not read" over "${Y("The short data")}" (${JSON.stringify(u.short)})${phone ? "" : `, KEY DATA's Short interest "${u.key?.value}" titled "${u.key?.title}"`}, never "No short data"; read, "No short data" as before (${JSON.stringify(r.short)}); beside a FINRA share, under it "${finra.un.line}", never the share alone (${finra.un.share}), and read, the share alone as before (${finra.read.line})`,
       u.short?.title === "Short data not read" && u.short.line === Y("The short data") && (phone || (u.key?.value === "not read" && u.key.title === Y("Its short data"))) && r.short?.title === "No short data" && (phone || r.key?.value === "–")
         && /45%/.test(finra.un.share ?? "") && finra.un.line === Y("The short interest") && /45%/.test(finra.read.share ?? "") && finra.read.line === null && finra.un.errs.length === 0 && finra.read.errs.length === 0, { u: [u.short, u.key], r: [r.short, r.key], finra });
+    // each part by its own flag (FAIL-1's review: every flag came in one answer, and a page that drew BIG MOVES or a line
+    // under PERFORMANCE by another part's flag passed): one flag at a time, its own lines and no other's
+    const one = {};
+    for (const flag of ["history", "bench", "interest"]) {
+      const { ctx, p, errs } = await fresh(b, opts);
+      await p.route("**/fakeapi?*", (r) => (new URL(r.request().url()).searchParams.get("action") === "stock" ? okJson(r, { ...STOCK, unread: [flag] }) : r.fallback()));
+      await p.goto(LIVE + q + "#asset/AAPL", { waitUntil: "networkidle" });
+      await p.waitForSelector(phone ? "#st-short .empty" : ".panel[data-k='st-short'] .empty", { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(500);
+      const v = await stockParts(p, phone);
+      one[flag] = { moves: v.moves?.title ?? null, perf: v.perf != null, bench: v.bench != null, short: v.short?.title ?? null, errs: errs.length };
+      await ctx.close();
+    }
+    const want = { history: ["Big moves not read", true, false, "No short data"], bench: ["No big moves", false, true, "No short data"], interest: ["No big moves", false, false, "Short data not read"] };
+    ck(`each flag draws its own part alone: ${Object.entries(one).map(([k, v]) => `"${k}": BIG MOVES "${v.moves}", PERFORMANCE's history line ${v.perf ? "drawn" : "none"}, its benchmark line ${v.bench ? "drawn" : "none"}, SHORT INTEREST "${v.short}"`).join("; ")}`,
+      Object.entries(want).every(([k, [m, pf, bn, sh]]) => one[k] && one[k].moves === m && one[k].perf === pf && one[k].bench === bn && one[k].short === sh && one[k].errs === 0), one);
     const rows = {};
     for (const unread of [true, false]) {
       const { ctx, p, errs } = await fresh(b, opts);

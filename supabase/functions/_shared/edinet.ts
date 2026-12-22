@@ -22,7 +22,10 @@ const EDB = "https://edinetdb.jp/v1";
 /** Its two failures in the page's words, which the stock page's FINANCIALS shows as they are (stock.ts finFor). */
 export const EDB_NO_KEY = "no EDINET DB key is set", EDB_USED_UP = "today's EDINET DB allowance is used up";
 const HOUR = 3600e3, DAY = 86400e3;
-const DAILY_BUDGET = Number(Deno.env.get("EDINETDB_DAILY_BUDGET") ?? "90");
+/** The day's share of EDINET DB requests (the provider allows a hundred): EDINETDB_DAILY_BUDGET where it is a number of 0
+ *  or more, otherwise 90; read at each count, as the key is (FAIL-1's review: a value that was not a number turned the
+ *  guard off, every count then under it, and an empty one stopped every request) */
+const dailyBudget = (): number => { const raw = (Deno.env.get("EDINETDB_DAILY_BUDGET") ?? "").trim(), b = raw === "" ? 90 : Number(raw); return Number.isFinite(b) && b >= 0 ? b : 90; };
 /** The provider's day is Japan's (its limit returns at 00:00 JST), so the count is kept per JST day. */
 const jstDay = (ms = Date.now()): string => new Date(ms + 9 * HOUR).toISOString().slice(0, 10);
 
@@ -41,7 +44,7 @@ async function spend(n: number): Promise<boolean> {
   const stored = data ? (data.payload as { used?: unknown } | null)?.used : 0;
   const used = typeof stored === "number" && stored >= 0 ? stored : NaN;
   if (error || !Number.isFinite(used)) throw new Error(EDB_UNCOUNTED);
-  if (used + n > DAILY_BUDGET) return false;
+  if (used + n > dailyBudget()) return false;
   const { error: unstored } = await db.from("asset_cache").upsert({ key, payload: { used: used + n }, fetched_at: new Date().toISOString() });
   if (unstored) throw new Error(EDB_UNCOUNTED);
   return true;
@@ -87,7 +90,10 @@ export async function edinetStatements(symbol: string): Promise<Fin | null> {
   const code = await codeFor(symbol.replace(/\.T$/, ""), apiKey);
   if (!code) return null;
   const now = Date.now();
-  const quiet = (what: string) => (e: unknown): null => { console.log(`edinet: ${symbol} ${what}:`, noAddress(e instanceof Error ? e.message : String(e))); return null; };
+  // the 決算短信 and the single quarters are each read apart: one that fails leaves the statements without it. Not where
+  // the day's count could not be read or the allowance is used up (FAIL-1's review): that is the caller's, which says so
+  // and keeps Yahoo's statements a day, where the statements were stored for six hours as whole, saying nothing
+  const quiet = (what: string) => (e: unknown): null => { const m = e instanceof Error ? e.message : String(e); if (m === EDB_UNCOUNTED || m === EDB_USED_UP) throw e; console.log(`edinet: ${symbol} ${what}:`, noAddress(m)); return null; };
   // the 決算短信 first: it says whether the other two can have changed
   const earnings = (await piece(`edb:earn:${code}`, (old) => (edinetWaiting({ annual: null, standalone: null, earnings: old }, now).earnings ? 20 * HOUR : 7 * DAY),
     () => ask(`/companies/${code}/earnings?limit=30`, apiKey)).catch(quiet("earnings")))?.json ?? null;
