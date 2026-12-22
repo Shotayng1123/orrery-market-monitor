@@ -166,7 +166,9 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const main = rows.find((r) => r.symbol === ix.symbol);
   const support = ix.support.map((x) => rows.find((r) => r.symbol === x)).filter((r): r is TableRow => !!r).slice(0, 4);
   const s = st.data && st.data.rows.length ? st.data : null;
-  const ccy = CCY[ix.stats] ?? "";
+  // (the currency the statistics on hand are in: the list they are of, `s.idx`, which until the newly picked index's
+  // answer lands is the last one's, still drawn: STALE-1; until STALE-2 the new list's, over the last one's figures)
+  const ccy = CCY[s?.idx ?? ix.stats] ?? "";
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 10), bottom: xs.slice(-10).reverse() }; }, [merged]);

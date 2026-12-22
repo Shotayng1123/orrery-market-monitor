@@ -117,7 +117,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
       const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing;
       set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
-        : kept && !none ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
+        // (nor the slow wait of this request asked again after its own 404: the kept copy stood over "Not found" until the
+        // 404 came back, at each minute's ask again; STALE-2)
+        : kept && !none && !(error == null && s.data == null && s.missing && s.errFor === mine) ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
         : s.data != null && loading ? { ...s, ...why, error: error ?? s.error, loading }
         : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading, other: false }));
     };

@@ -1239,7 +1239,7 @@ console.log("\n[I4b] IDX-4b (9 Dec 2026, C/idx-workorder.md §3.5): the README's
   // (since ERR-2's review the as-of words give way to the statistics' failure, in warn colour, as MARKETS' and RATES' heads)
   const phHead = ph.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`);
   const eqBadge = eq.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`) && (eq.match(/\{standIn\}/g) ?? []).length >= 5;
-  const stripLine = eq.includes('<div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>');
+  const stripLine = eq.includes('<div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={s.idx} rows={s.rows} members={s.members} />}</div>');
   const allWeb = (d: string): string[] => readdirSync(new URL(`../web/src/${d}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? allWeb(`${d}${e.name}/`) : /\.(ts|tsx|css)$/.test(e.name) ? [src(`web/src/${d}${e.name}`)] : []));
   const WORDS = /standInNote|standInLong|standInShort|STAND_IN_PHONE|STAND_IN_SHEET|StripStandIn|PhoneStandIn|\bsi-(?:ph|line|badge)\b|\bix-si\b|eq-standin|for the index's members|stand in for the index's\b/g;
   const wordsLeft = [...new Set(allWeb("").flatMap((t) => t.match(WORDS) ?? []))], siFile = readdirSync(new URL("../web/src/components/", import.meta.url)).filter((n) => /^StandIn\./.test(n));
@@ -1942,7 +1942,7 @@ console.log("\n[STALE] STALE-1 (21 Dec 2026): the README's words for the request
   ck(`STALE-1: the README quotes the line ORDERS draws over a list whose read the server refused (${said ? `"${said[1]} (…). ${said[2]}", and where the list is what this device last read "… ${said[3]} <time>."` : "no such sentence"}), as components/pf/Orders.tsx draws it with the server's words, and the suites check it`,
     !!said && orders.includes(`${said[1]} ({serverWords(list.error)}). {list.keptAt != null ? <>${said[3]} {fmtStamp(new Date(list.keptAt))}.</> : "${said[2]}"} <button`) && suite.includes(said[1]) && review.includes(`${said[3]} \${STAMP}`), { said: said?.[0] });
   // the review of STALE-1: a 404 is the server's answer that there is no such thing, never stood in for by a kept copy
-  const nf = { none: useApi.includes("none = error != null && missing"), own: useApi.includes("s.for === mine && !(none && s.keptAt != null)"), kept: useApi.includes(": kept && !none ?") };
+  const nf = { none: useApi.includes("none = error != null && missing"), own: useApi.includes("s.for === mine && !(none && s.keptAt != null)"), kept: useApi.includes(": kept && !none && !(error == null && s.data == null && s.missing && s.errFor === mine) ?") };
   ck(`STALE-1's review: the README says a 404 is never stood in for by a kept copy (${flat.includes("a 404, the server's answer that there is no such thing, is never stood in for by a kept copy")}), as web/src/lib/useApi.ts has it (${Object.entries(nf).map(([k, v]) => `${k} ${v}`).join(", ")}), and the suite checks a removed piece read before (${suite.includes("removed since (404)")})`,
     flat.includes("a 404, the server's answer that there is no such thing, is never stood in for by a kept copy") && Object.values(nf).every(Boolean) && suite.includes("removed since (404)"), nf);
   // and one order's page takes the cancel's answer as WORKING ORDERS does, while its read is on its way: a read of it the
@@ -2074,10 +2074,27 @@ console.log("\n[ERR2] ERR-2 (22 Dec 2026): the README's words for a box with not
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
   // (last: stale-review's suites, then this entry's count, total and suites, as the check's words give them)
   const last = all ? [all[0], all[1], all[2], all[5], all[6], all[7]] : null;
-  const sums = !!head && !!all && n(all[1]) + n(all[3]) === n(all[4]) && n(all[4]) + n(all[5]) === n(all[6]) && n(all[2]) + 1 === n(all[7]) && all[6] === head[1] && all[7] === head[2] && suite.length > 0;
+  // (since STALE-2 its entry is not the last: [STALE2] holds the head's total to the newest one; the suites are this entry's)
+  const sums = !!head && !!all && n(all[1]) + n(all[3]) === n(all[4]) && n(all[4]) + n(all[5]) === n(all[6]) && n(all[2]) + 1 === n(all[7]) && all[7] === head[2] && suite.length > 0;
   ck(`ERR-2: the README says a box with nothing to draw says "Not read" over a failed read and "Loading" while it is on its way, keeps its own words over an answer with none, and leaves two titles to the owner (${Object.entries(said).map(([k, v]) => `${k} ${v}`).join(", ")}), as lib/failed.ts and components/Panel.tsx draw it (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}); no other box draws a read's failure under its own words (${plain.filter((x) => !owners.some((o) => x.endsWith(o))).join("; ") || "none"}); its history adds \`empty-titles\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the head's total (${head ? `${head[1]} in ${head[2]}` : "none"}), and run.cjs runs it`,
     Object.values(said).every(Boolean) && Object.values(code).every(Boolean) && plain.length === 4 && plain.every((x) => owners.some((o) => x.endsWith(o))) && sums
-      && flat.includes("and its review's `stale-review` and FAIL-1's checks in `failed-titles` and ERR-2's `empty-titles` together is not timed") && run.includes('{ name: "empty-titles", needs: ["standin"] }'), { said, code, plain, head: head?.slice(1), last: last?.slice(1) });
+      && /and its review's `stale-review` and FAIL-1's checks in `failed-titles` and ERR-2's `empty-titles` (?:and [^.;]*? )?together is not timed/.test(flat) && run.includes('{ name: "empty-titles", needs: ["standin"] }'), { said, code, plain, head: head?.slice(1), last: last?.slice(1) });
+}
+
+console.log("\n[STALE2] STALE-2 (22 Dec 2026): what README.md says of a 404 asked again slowly and of EQUITIES' count and currency while another index's statistics are on their way, held to the code and to stale-review");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), web = (f: string): string => { try { return readText(new URL(`../web/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const api = web("src/lib/useApi.ts"), eq = web("src/views/Equities.tsx"), eqp = web("src/views/EquitiesPhone.tsx"), suite = web("e2e/stale-review.cjs");
+  const said = { kept: flat.includes(`and since STALE-2 (22 Dec 2026) asked again with its answer slow as well, where the slow wait drew its kept copy over "Not found" until the 404 came back, at each minute's ask again (on main too)`),
+    eq: flat.includes("EQUITIES the last index's statistics, named since STALE-2 by their own list, the strip's count and FLOW BY SECTOR's currency, where they named the new index over the last one's figures, on main too") };
+  const code = { kept: api.includes(": kept && !none && !(error == null && s.data == null && s.missing && s.errFor === mine) ?"),
+    eq: eq.includes("<PricedCount idx={s.idx} rows={s.rows}") && eq.includes("const ccy = CCY[s?.idx ?? ix.stats] ?? \"\";") && eqp.includes("const ccy = CCY[s?.idx ?? ix.stats] ?? \"\";") };
+  const checks = suite.includes("asked again by the app's refresh, its 404 2.5 s away") && suite.includes("then the S&P 500 picked, its statistics on their way");
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), last = /`empty-titles` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and STALE-2's (\d+) more in `stale-review` [^()]*\(([\d,]+), counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && last[4] === head[1] && last[2] === head[2];
+  ck(`STALE-2: the README says a 404 asked again slowly keeps "Not found" and EQUITIES names the statistics it draws by their own list (${Object.entries(said).map(([k, v]) => `${k} ${v}`).join(", ")}), as useApi.ts and the EQUITIES views have it (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}), stale-review checks both (${checks}), and its history adds them to the head's total (${last ? `${last[1]} + ${last[3]} = ${last[4]}` : "no such entry"}; the head ${head ? `${head[1]} in ${head[2]}` : "none"})`,
+    Object.values(said).every(Boolean) && Object.values(code).every(Boolean) && checks && sums, { said, code, checks, head: head?.slice(1), last: last?.slice(1) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

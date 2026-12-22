@@ -385,7 +385,9 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const main = rows.find((r) => r.symbol === ix.symbol);
   const support = ix.support.map((s) => rows.find((r) => r.symbol === s)).filter((r): r is TableRow => !!r).slice(0, 4);
   const s = st.data && st.data.rows.length ? st.data : null;
-  const ccy = CCY[ix.stats] ?? "";
+  // (the currency the statistics on hand are in: the list they are of, `s.idx`, which until the newly picked index's
+  // answer lands is the last one's, still drawn: STALE-1; until STALE-2 the new list's, over the last one's figures)
+  const ccy = CCY[s?.idx ?? ix.stats] ?? "";
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const toggle = (
     <div className="chips">
@@ -465,7 +467,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   return (
     <>
       {/* the strip: the count after the period controls (IDX-1a-3, the designer's §2.4), only where it costs no height */}
-      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>
+      <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={s.idx} rows={s.rows} members={s.members} />}</div>
       {/* KEY DATA · EVENTS · NEWS after the symbol (IDX-1a-3, C-1): the index's own instrument page, where it costs no height */}
       <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
         {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</ReadEmpty>}

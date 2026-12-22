@@ -12407,6 +12407,13 @@ for (const c of W.cases) {
       const none = (x: St) => x.data == null && x.missing === true && x.error === "not found" && !x.loading;
       ck(`a 404 is not stood in for by a kept copy: report 2 read and kept, report 1 read, then report 2 again, removed since: ${said(s)}${s.missing ? " (missing)" : ""}, bar ${b1 ? b1.why : "none"}; a panel opened with it: ${said(f)}, bar ${b2 ? b2.why : "none"}; its kept copy on hand from the slow wait (${said(w)}, bar ${bw ? bw.why : "none"}), then the 404: ${said(g)}, bar ${b3 ? b3.why : "none"}`,
         none(s) && b1 == null && none(f) && b2 == null && idOf(w) === 2 && w.keptAt != null && !!bw && bw.why === "slow" && none(g) && b3 == null, { s, b1, f, b2, w, g, b3 });
+      // STALE-2: the 404 on hand, the same request asked again (its counter moved, as the app's refresh asks a refused read
+      // again) and slow: the slow wait keeps "Not found" and draws no kept copy over it, the 404 too once it comes back
+      bar = null; r.open({ id: 2, v: 2 }); await settle(); r.slowWait(); await settle();
+      const h = r.state, bh = bar; last().no(NF()); await settle(); const h2 = r.state;
+      const stillNone = (x: St) => x.data == null && x.missing === true && x.error === "not found";
+      ck(`STALE-2: a 404 asked again slowly is not stood in for by its kept copy either: the slow wait ${said(h)}${h.missing ? " (missing)" : ""}, bar ${bh ? bh.why : "none"}; the 404 back: ${said(h2)}`,
+        stillNone(h) && bh == null && none(h2), { h, bh, h2 });
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
