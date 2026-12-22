@@ -131,12 +131,15 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
       const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing, wasGone = !!kk && goneKeys.has(kk);   // (no kept copy for a request the server last said is gone, whatever the panel drew between: STALE-2's re-check)
-      set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
+      // (a kept copy of this request on hand goes too where its newest answer said it is gone, not only at the ask's own
+      // 404: an abandoned ask's 404 landing after the slow wait had drawn it, the failure of the ask on its way kept it under
+      // its dated bar; STALE-2's second final check)
+      set((s) => (s.data != null && s.for === mine && !((none || wasGone) && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
         // (nor an ask again of this request after its own 404, its slow wait or its failure: the kept copy stood over "Not
         // found" until the 404 came back, at each minute's ask again (STALE-2), and came back with the next failure, under
         // its dated bar (STALE-2's review); a failure then says "Not read" over its words)
         : kept && !none && !wasGone ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
-        : s.data != null && loading ? { ...s, ...why, error: error ?? s.error, loading }
+        : s.data != null && loading && !(wasGone && s.for === mine && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
         : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading, other: false }));
     };
     // "no answer yet" is counted from the end of the opening: while it plays the answers are held on purpose
@@ -172,6 +175,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         if (kk && e instanceof ApiError && e.status === 404 && settle(kk, n)) {
           goneKeys.delete(kk); goneKeys.add(kk); if (goneKeys.size > SETTLED_MAX) goneKeys.delete(goneKeys.values().next().value as string);
           keepDel(kk); mem.current.delete(kk);
+          // (an ask of this panel abandoned for another of the same request: a kept copy of it on screen goes now, as at the
+          // ask's own 404; the ask on its way says what it gets. Not after a change of account: the copy is another's)
+          if (!alive && getToken() === asked) set((s) => (s.for === mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s));
         }
         if (!alive) return;
         // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel

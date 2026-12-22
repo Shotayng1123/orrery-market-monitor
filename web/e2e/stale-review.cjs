@@ -59,7 +59,7 @@ const fresh = async (b, opts, init) => {
 const research = (p, how) => p.route("**/fakeapi?*", async (r) => { const q = new URL(r.request().url()).searchParams;
   if (q.get("action") !== "report") return r.fallback();
   const id = Number(q.get("id")), w = how[`report:${id}`] ?? "ok";
-  if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); }   // (["slow", ms, "404"]: STALE-2)
+  if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); if (w[2] === "cut") return r.abort("internetdisconnected").catch(() => {}); }   // (["slow", ms, "404" | "cut"]: STALE-2)
   if (w === "404") return send(r, 404, { error: "no such piece" });
   if (w === "cut") return r.abort("internetdisconnected").catch(() => {});   // (no answer: STALE-2's final check)
   if (w === "500") return send(r, 500, { error: DB_UNREAD });
@@ -492,6 +492,29 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     const re = await p.evaluate(() => window.__doc), v2 = await view(p, layout);
     ck(`report 1 read and kept (${read}, ${kept}), report 2 read, then report 1 again, removed since: "Not found" (${gone}), its copy on the device ${left ? "still" : "gone"}; MARKETS, then RESEARCH again with no answer: the piece ${back.includes(true) ? "drawn" : "never drawn"}, ${said(v1)}; the page reloaded with no answer: the piece ${re.includes(true) ? "drawn" : "never drawn"}, ${said(v2)}`,
       read && kept && gone && !left && !back.includes(true) && !v1.doc && !!v1.title && !re.includes(true) && !v2.doc && !!v2.title && errs.length === 0, { back, v1, re, v2, errs });
+    await ctx.close(); }
+
+  // 15c (STALE-2's second final check) a kept copy on screen goes when the newest answer of its request is a 404 that
+  // lands for an ask the panel left: report 1 asked (its 404 6 s away), its kept copy drawn at the slow wait; report 2,
+  // then report 1 again, slow and then no answer, its kept copy drawn at the slow wait; the first ask's 404 lands: the copy
+  // goes, and the ask on its way fails: "Not read" (it kept the removed piece under "No connection. Data from …", on main too)
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[15c a kept copy on screen when an abandoned ask's 404 lands, ${layout}]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, opts);
+    await research(p, how);
+    await p.goto(LIVE + q + "#research/report:1", { waitUntil: "networkidle" });
+    const read = await until(async () => piece(await view(p, layout), 1, layout), 10000), kept = await keptIn(p, '-|report|{"id":1}');
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 8000);
+    how["report:1"] = ["slow", 6000, "404"]; const t0 = Date.now(); await go(p, "#research/report:1"); await sleep(1900);
+    const v0 = await view(p, layout);
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 1500);
+    how["report:1"] = ["slow", 6000, "cut"]; await go(p, "#research/report:1"); await sleep(1900);
+    const v1 = await view(p, layout), early = Date.now() - t0 < 6000;
+    await sleep(Math.max(0, t0 + 6800 - Date.now())); const v2 = await view(p, layout), before = !piece(await view(p, layout), 1, layout) && Date.now() - t0 < 7900;
+    await sleep(3500); const v3 = await view(p, layout);
+    ck(`report 1 read and kept (${read}, ${kept}); asked, its 404 6 s away: at the slow wait ${said(v0)}; report 2, then report 1 again, slow, no answer 6 s away: at the slow wait ${said(v1)} (before the first 404: ${early}); the first ask's 404 lands: ${said(v2)} (before the ask on its way fails: ${before}); the ask on its way fails: ${said(v3)}`,
+      read && kept && piece(v0, 1, layout) && piece(v1, 1, layout) && early && !v2.doc && before && !v3.doc && v3.title === "Not read" && errs.length === 0, { v0, v1, v2, v3, errs });
     await ctx.close(); }
 
   // 16 (STALE-2) EQUITIES while a newly picked index's statistics are on their way draws the last index's, as STALE-1

@@ -12470,6 +12470,27 @@ for (const c of W.cases) {
       bar = null; o2.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const z2 = o2.state, bz2 = bar;
       ck(`STALE-2 (its final check): a late 404 of an abandoned ask after a newer answer of report 1: on screen ${said(y0)}; report 1 asked again failing: ${said(y1)}, bar ${by1 ? by1.why : "none"}; a late answer of an abandoned ask after a newer 404: ${said(z0)}, then ${said(z1)}, its copy on the device ${kept1 ? "written again" : "none"}; asked again failing: ${said(z2)}, bar ${bz2 ? bz2.why : "none"}`,
         idOf(y0) === 1 && idOf(y1) === 1 && y1.keptAt != null && y1.error != null && none(z0) && z1.data == null && !kept1 && z2.data == null && bz2 == null, { y0, y1, by1, z0, z1, kept1, z2, bz2 });
+      // its second final check: a kept copy drawn at an ask's slow wait goes when an abandoned ask's 404 lands as the newest
+      // answer, and the failure of the ask on its way says "Not read" (it kept the removed piece under its dated bar); and
+      // an answer after a 404 makes the piece there again, its copy kept and drawn when an ask again fails
+      store.clear();
+      const o3 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o3.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      o3.open({ id: 1, v: 2 }); await settle(); const heldNo = last(); o3.slowWait(); await settle(); const q0 = o3.state;
+      o3.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      bar = null; o3.open({ id: 1, v: 3 }); await settle(); const onWay = last(); o3.slowWait(); await settle(); const q1 = o3.state, bq1 = bar;
+      heldNo.no(NF()); await settle(); const q2 = o3.state, bq2 = bar;
+      onWay.no(NC()); await settle(); const q3 = o3.state, bq3 = bar;
+      store.clear();
+      const o4 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o4.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();   // (an answer on hand stays through its own 404: STALE-1)
+      o4.open({ id: 1, v: 2 }); await settle(); last().no(NF()); await settle(); const r0 = o4.state;
+      o4.open({ id: 1, v: 3 }); await settle(); last().ok(R(1)); await settle(); const r1 = o4.state;
+      o4.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      bar = null; o4.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const r2 = o4.state, br2 = bar;
+      ck(`STALE-2 (its second final check): report 1's kept copy drawn at a slow wait (${said(q0)}), report 2, report 1 again slow (${said(q1)}, bar ${bq1 ? bq1.why : "none"}); the abandoned ask's 404 lands: ${said(q2)}, bar ${bq2 ? bq2.why : "none"}; the ask on its way fails: ${said(q3)}, bar ${bq3 ? bq3.why : "none"}. Report 1 404 (${said(r0)}), then answered (${said(r1)}), report 2, report 1 again failing: ${said(r2)}, bar ${br2 ? br2.why : "none"}`,
+        idOf(q0) === 1 && q0.keptAt != null && idOf(q1) === 1 && q1.keptAt != null && q2.data == null && bq2 == null && q3.data == null && q3.error != null && bq3 == null
+          && none(r0) && idOf(r1) === 1 && r1.keptAt == null && idOf(r2) === 1 && r2.keptAt != null && r2.error != null && !!br2, { q0, q1, q2, bq2, q3, bq3, r0, r1, r2, br2 });
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
