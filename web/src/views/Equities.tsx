@@ -385,16 +385,20 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const main = rows.find((r) => r.symbol === ix.symbol);
   const support = ix.support.map((s) => rows.find((r) => r.symbol === s)).filter((r): r is TableRow => !!r).slice(0, 4);
   const s = st.data && st.data.rows.length ? st.data : null;
-  // (the currency the statistics on hand are in: the list they are of, `s.idx`, which until the newly picked index's
-  // answer lands is the last one's, still drawn: STALE-1; until STALE-2 the new list's, over the last one's figures)
-  const ccy = CCY[s?.idx ?? ix.stats] ?? "";
+  // the statistics on hand are of `sx`, the list `s.idx` names: until the newly picked index's answer lands, the last
+  // one's, still drawn (STALE-1). Everything that names them goes by it, `sp` the page of that list (its label, its
+  // STAND-IN note), and what only the page's own list may draw waits for it (`own`): until STALE-2 and its review the
+  // count, the currency, the members' credit, SECTOR PERFORMANCE's tooltip, the STAND-IN badge, a sector's drawer and
+  // MOVERS' contribution named the new index over the last one's figures
+  const sx = s?.idx ?? ix.stats, own = sx === ix.stats, sp = own ? ix : INDICES.find((p) => p.stats === sx && !p.statsNote) ?? INDICES.find((p) => p.stats === sx) ?? ix;
+  const ccy = CCY[sx] ?? "";
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const toggle = (
     <div className="chips">
       <Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={onSub} />
     </div>
   );
-  const standIn = ix.statsNote ? <span className="badge proxy" title={ix.statsNote}>STAND-IN</span> : null;
+  const standIn = sp.statsNote ? <span className="badge proxy" title={sp.statsNote}>STAND-IN</span> : null;
   // the whole line of the statistics' heads, and FLOW BY SECTOR's below, keep live's words, the list's id ("NDX
   // constituents", "NDX · USD"), while the owner decides (L-B1 of the check of IDX-1a-2): a name there made the head one
   // line taller in the scrolling layout on some pages, and a whole table row left the first view; in the one-screen
@@ -437,9 +441,9 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   // says (a server of before gives no date, and the line claims none); "personal use" only where the owner gave it
   // (TOPIX, NIKKEI 225, NASDAQ COMP); the unit of its turnover and net flow columns, as FLOW's line gives it (D-R10), in
   // every form where those columns are drawn. Mkt cap has none: its head's tooltip says why (W-12).
-  const mSrc = MEMBERS_SOURCE[ix.stats], mDate = membersDate(s);
+  const mSrc = MEMBERS_SOURCE[sx], mDate = membersDate(s);
   const scrUnit = s && s.rows.some((r) => r.turnover != null || r.mf_net != null) ? ccy : "";
-  const scrTail = (dm: string | null): ReactNode[] => [...(scrUnit ? [scrUnit] : []), ...(mSrc ? [membersShort(ix.stats, dm)] : []), ...(mSrc?.personal ? [<PersonalUse key="pu" />] : [])];
+  const scrTail = (dm: string | null): ReactNode[] => [...(scrUnit ? [scrUnit] : []), ...(mSrc ? [membersShort(sx, dm)] : []), ...(mSrc?.personal ? [<PersonalUse key="pu" />] : [])];
   const noStats = <ReadEmpty read={st} title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</ReadEmpty>;
   const hasMcap = !!s?.rows.some((r) => r.mcap != null);
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
@@ -457,10 +461,10 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   // every condition of W-10's Ruling 2 holds, and TAIEX's says why it has none (Ruling 3); each the last part of the
   // whole line, the first thing the head leaves out (`.src-opt`, components/Panel.tsx useSourceFit), never in a short form
   const phone = usePhone();
-  const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);
+  const cbOn = own && drawsContrib(ix.id, phone, s?.rows ?? []);
   const bySymbol = useMemo(() => new Map<string, ContribRow>((s?.rows ?? []).map((r) => [r.symbol, r])), [s]);
-  const five = s ? fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main }) : null;
-  const moversPart = five?.shown ? <span className="src-opt" title={five.tip}> · {five.text}</span> : s && drawsTaiexPart(ix.id, phone) ? <span className="src-opt" title={TAIEX_PART_TIP}> · {TAIEX_PART}</span> : null;
+  const five = s && own ? fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main }) : null;
+  const moversPart = five?.shown ? <span className="src-opt" title={five.tip}> · {five.text}</span> : s && own && drawsTaiexPart(ix.id, phone) ? <span className="src-opt" title={TAIEX_PART_TIP}> · {TAIEX_PART}</span> : null;
   // The panels in the designer's order (plan review §4.3, 19 Nov 2026): the index and its drivers; the two sector
   // tables side by side; movers; breadth with its three-year chart; short interest at natural height; the heat
   // map; the screener. The one-screen layout places them by `k` (tokens.css), never by number.
@@ -475,7 +479,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={`${support.length} of 4`}>
         {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <ReadEmpty read={table} title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</ReadEmpty>}
       </Panel>
-      <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats, here)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} here={here} /> : noStats}</Panel>
+      <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(sx, here)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} here={here} /> : noStats}</Panel>
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
@@ -498,8 +502,8 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
         ) : us ? <ReadEmpty read={st} title="No short-volume data">The FINRA job runs after the US close.</ReadEmpty> : <Empty title={NO_SHORT_TITLE}>{NO_SHORT_TEXT}</Empty>}
       </Panel>
       <Panel no="08" title="HEAT MAP" span={12} k="eq-heat" auxShort={s ? <SrcParts parts={[...statsShort, "colour 1D %"]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, "colour 1D %"]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(false), "colour 1D %"]} /> : undefined} aux={s ? <>{statsAux} · GICS sectors · colour = 1D % · size = {hasMcap ? MKT_CAP.toLowerCase() : s.rows.some((r) => r.weight != null) ? (ix.stats === "NDX" ? "cap share in Nasdaq's list" : "index weight") : "equal"}</> : ""}>{s ? <HeatMap s={s} rows={merged} /> : noStats}</Panel>
-      <Panel no="09" title="SCREENER" span={12} k="eq-screener" auxShort={s ? <SrcParts parts={[...statsShort, ...scrTail(mDate.dm)]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, ...scrTail(mDate.dm)]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(true), ...scrTail(mDate.dm)]} /> : undefined} aux={s ? <>{statsAux}{scrUnit ? ` · ${scrUnit}` : ""}{mSrc && <> · <span id="eq-members-src">{membersLine(ix.stats, mDate.d)}{mSrc.personal && <> · <PersonalUse /></>}</span></>}</> : ""}>{s ? <Screener s={s} limOn={limOn} sigOn={sigOn} /> : noStats}</Panel>
-      {drawer && s && <SectorDrawer title={ix.label} sector={drawer} rows={drawerRows} ccy={ccy} jp={jp} limOn={limOn} onClose={() => setDrawer(null)} />}
+      <Panel no="09" title="SCREENER" span={12} k="eq-screener" auxShort={s ? <SrcParts parts={[...statsShort, ...scrTail(mDate.dm)]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, ...scrTail(mDate.dm)]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(true), ...scrTail(mDate.dm)]} /> : undefined} aux={s ? <>{statsAux}{scrUnit ? ` · ${scrUnit}` : ""}{mSrc && <> · <span id="eq-members-src">{membersLine(sx, mDate.d)}{mSrc.personal && <> · <PersonalUse /></>}</span></>}</> : ""}>{s ? <Screener s={s} limOn={limOn} sigOn={sigOn} /> : noStats}</Panel>
+      {drawer && s && <SectorDrawer title={sp.label} sector={drawer} rows={drawerRows} ccy={ccy} jp={sx === "NK225" || sx === "TOPIX"} limOn={limOn} onClose={() => setDrawer(null)} />}
     </>
   );
 }

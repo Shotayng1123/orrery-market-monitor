@@ -6922,8 +6922,8 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const compDir = (listDir(new URL("../web/src/components/", import.meta.url)) as unknown as string[]).filter((n) => /^StandIn\./.test(n));
     const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, phCode = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
     const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string, mockCode = readText(new URL("../web/src/lib/mock.ts", import.meta.url), "utf8") as string;
-    const BADGE = '<span className="badge proxy" title={ix.statsNote}>STAND-IN</span>';
-    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
+    const BADGE = '<span className="badge proxy" title={sp.statsNote}>STAND-IN</span>';   // (since STALE-2's review the page of the statistics' own list, `sp`)
+    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{sp.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = sp.statsNote ? ${BADGE} : null;`);
     const eqUses = (eqCode.match(/\{standIn\}|, standIn\)/g) ?? []).length, wordsUsed = [...`${eqCode}\n${phCode}`.matchAll(/StandIn\b|standInNote|STAND_IN_\w+|si-(?:line|ph|badge)|PhoneStandIn|StripStandIn/g)].map((m) => m[0]);
     const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
     ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
@@ -10519,7 +10519,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, pn = readText(new URL("../web/src/components/Panel.tsx", import.meta.url), "utf8") as string;
       const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string;
       const src = {
-        keyed: eq.includes("const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
+        keyed: eq.includes("const cbOn = own && drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
         phone: /const phone = usePhone\(\);\s*\n\s*const cbOn = /.test(eq),
         head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{contribTip\(s\.rows, s\.members\)\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
         caption: eq.includes('<div className="minih">{title}{cbOn && <span className="c-cbcap"> · {CONTRIB_CAPTION}</span>}</div>'),
@@ -11028,7 +11028,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       ck(`R10: a server of before whose sectors are within ${gap.toFixed(3)} of the rule's in every figure (GOOG 0.30 and GOOGL 0.31 in a list of ${small.length} lines) is told apart: the lines named with the rule's sectors ("${hs?.now}"), none with main's (${JSON.stringify(hs?.old)})`,
         !!hs && hs.now === "GOOGL and GOOG" && hs.old === null && gap > 1e-3 && gap < 1 && newS.length === oldS.length, { hs, gap });
       const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string;
-      const drawn = { here: /const here = useMemo\(\(\) => \(s \? onceHere\(s\.idx, s\.rows, s\.sectors\) : null\), \[s\]\);/.test(eq), sectors: eq.includes("title={sectorsTip(ix.stats, here)}"), w: eq.includes("const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);") };
+      const drawn = { here: /const here = useMemo\(\(\) => \(s \? onceHere\(s\.idx, s\.rows, s\.sectors\) : null\), \[s\]\);/.test(eq), sectors: eq.includes("title={sectorsTip(sx, here)}"), w: eq.includes("const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);") };
       ck(`R10: EQUITIES draws them so (${Object.entries(drawn).map(([k, v]) => `${k} ${v}`).join(", ")})`, Object.values(drawn).every(Boolean), drawn);
       // R11: Help's "Sector performance" row, both layouts
       const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8") as string;
@@ -12340,8 +12340,10 @@ for (const c of W.cases) {
     // (`own`: useApi's fourth argument, the review of STALE-1: a screen that draws only this request's answer, RESEARCH's piece and the stock page's symbol)
     const panel = (action: string, params: Record<string, unknown>, own = false) => {
       // deno-lint-ignore no-explicit-any
-      const cells: any[] = [], pending: Array<() => void> = [], slow: Array<() => void> = []; let i = 0, queued = false, state: St | null = null, cur = { action, params };
-      const timers = { setTimeout: (f: () => void) => { slow.push(f); return slow.length; }, clearTimeout: (n: number) => { if (n) slow[n - 1] = () => undefined; } };
+      // (the timers by an id of their own: an id of a timer gone at the slow wait, cleared after it, cleared a hole into the
+      // list, or a later timer that had its place: STALE-2's review, whose case clears one so)
+      const cells: any[] = [], pending: Array<() => void> = [], slow = new Map<number, () => void>(); let i = 0, queued = false, state: St | null = null, cur = { action, params }, tid = 0;
+      const timers = { setTimeout: (f: () => void) => { slow.set(++tid, f); return tid; }, clearTimeout: (n: number) => { slow.delete(n); } };
       const draw = () => { queued = false; i = 0; state = useApi(cur.action, cur.params, 1, own); for (const f of pending.splice(0)) f(); };
       const again = () => { if (!queued) { queued = true; queueMicrotask(draw); } };
       const React = {
@@ -12352,7 +12354,7 @@ for (const c of W.cases) {
       };
       const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": netMod, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers) as { useApi: (a: string, p: unknown, t: number, own?: boolean) => St };
       draw();
-      return { get state() { return state!; }, open: (p: Record<string, unknown>) => { cur = { ...cur, params: p }; draw(); }, slowWait: () => { for (const f of slow.splice(0)) f(); } };
+      return { get state() { return state!; }, open: (p: Record<string, unknown>) => { cur = { ...cur, params: p }; draw(); }, slowWait: () => { const due = [...slow.values()]; slow.clear(); for (const f of due) f(); } };
     };
     const settle = async () => { for (let k = 0; k < 30; k++) await new Promise((res) => setImmediate(res)); };
     const last = () => asked[asked.length - 1];
@@ -12414,6 +12416,15 @@ for (const c of W.cases) {
       const stillNone = (x: St) => x.data == null && x.missing === true && x.error === "not found";
       ck(`STALE-2: a 404 asked again slowly is not stood in for by its kept copy either: the slow wait ${said(h)}${h.missing ? " (missing)" : ""}, bar ${bh ? bh.why : "none"}; the 404 back: ${said(h2)}`,
         stillNone(h) && bh == null && none(h2), { h, bh, h2 });
+      // its review: nor when an ask again fails (the 404 on hand, then a refusal): "Not read" over its words, and the ask
+      // after it slow, still no kept copy (it came back with the next failure, under its dated bar); and another piece kept
+      // on this device, opened after the 404, is shown from its kept copy at the slow wait, as before
+      bar = null; r.open({ id: 2, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const j = r.state, bj = bar;
+      bar = null; r.open({ id: 2, v: 4 }); await settle(); r.slowWait(); await settle(); const j2 = r.state, bj2 = bar; last().no(NF()); await settle();
+      const k3 = panel("report", { id: 3 }); await settle(); last().ok(R(3)); await settle();
+      bar = null; r.open({ id: 3 }); await settle(); r.slowWait(); await settle(); const k = r.state, bk = bar; last().ok(R(3)); await settle();
+      ck(`STALE-2 (its review): after the 404 an ask again that fails: ${said(j)}, bar ${bj ? bj.why : "none"}; the next one slow: ${said(j2)}, bar ${bj2 ? bj2.why : "none"}; another piece kept on this device, opened after it, slow: ${said(k)}${k.keptAt != null ? " (kept)" : ""}, bar ${bk ? bk.why : "none"} (${k3 ? "its copy read" : ""})`,
+        j.data == null && j.error === DB && bj == null && j2.data == null && bj2 == null && idOf(k) === 3 && k.keptAt != null && !!bk && bk.why === "slow", { j, bj, j2, bj2, k, bk });
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps

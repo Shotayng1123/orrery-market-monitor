@@ -11,7 +11,7 @@ import { held } from "./hold";
  *  `for` (STALE-1, 21 Dec 2026): the request `data` answers, its action and parameters as lib/keep.ts keys them (no `v`,
  *  a counter that only asks again): after a switch to another piece or symbol it is still the earlier one's until the
  *  new one's answer or kept copy is in. */
-export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean; for?: string | null; errFor?: string | null; retry?: boolean; other?: boolean }
+export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean; for?: string | null; errFor?: string | null; retry?: boolean; other?: boolean; gone?: string | null }
 
 /** Why a request failed, as the bar says it (DB-R2b, 16 Dec 2026): null where it did not get through (the bar says
  *  there is no connection; since NET-3 an answer cut off while it was read too, lib/api.ts), the sign-in has ended, or
@@ -115,11 +115,14 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
-      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing;
+      // (`gone`: the request the server last said there is no such thing of, kept through the failures of its asks again
+      // until an answer: STALE-2's review)
+      const why = error != null ? { refused, missing, errFor: mine, ...(missing ? { gone: mine } : {}) } : {}, none = error != null && missing;
       set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
-        // (nor the slow wait of this request asked again after its own 404: the kept copy stood over "Not found" until the
-        // 404 came back, at each minute's ask again; STALE-2)
-        : kept && !none && !(error == null && s.data == null && s.missing && s.errFor === mine) ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
+        // (nor an ask again of this request after its own 404, its slow wait or its failure: the kept copy stood over "Not
+        // found" until the 404 came back, at each minute's ask again (STALE-2), and came back with the next failure, under
+        // its dated bar (STALE-2's review); a failure then says "Not read" over its words)
+        : kept && !none && !(s.data == null && s.gone === mine) ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
         : s.data != null && loading ? { ...s, ...why, error: error ?? s.error, loading }
         : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading, other: false }));
     };

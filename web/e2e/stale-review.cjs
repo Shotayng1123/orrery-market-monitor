@@ -493,6 +493,32 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     ck(`NIKKEI 225's statistics drawn (${nk}), then the S&P 500 picked, its statistics on their way: the count "${w.count}" and FLOW BY SECTOR "${w.flow}", NIKKEI 225's; answered (${sp}): "${a.count}" and "${a.flow}"`,
       nk && sp && !/S&P 500/.test(w.count ?? "") && /JPY/.test(w.flow ?? "") && !/USD/.test(w.flow ?? "") && /USD/.test(a.flow ?? "") && errs.length === 0, { w, a, errs });
     await ctx.close(); }
+  // 16b (STALE-2's review) the same for everything else that names the statistics: the members' credit in SCREENER's head
+  // and the STAND-IN badge. From the S&P 500 to NASDAQ COMP (the Nasdaq 100's list standing in), its statistics on their
+  // way: SCREENER's head as it was on the S&P 500's page, and no STAND-IN over the S&P 500's own list (on main: Nasdaq's
+  // credit and STAND-IN over the S&P 500's 503 names); answered, NASDAQ's credit and STAND-IN
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[16b EQUITIES, NASDAQ COMP picked from the S&P 500 while its statistics are on their way, ${layout}]`);
+    const { ctx, p, errs } = await fresh(b, opts);
+    await p.goto(LIVE + q + "#research", { waitUntil: "domcontentloaded" });
+    const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); return { SP500: m.mockAction("index_stats", { idx: "SP500" }), NDX: m.mockAction("index_stats", { idx: "NDX" }) }; });
+    let open; const gate = new Promise((res) => { open = res; });
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+      if (a === "breadth_history") return send(r, 200, { rows: [] });
+      if (a === "index_stats") { const idx = u.get("idx"); if (idx === "NDX") await gate; return send(r, 200, M[idx] ?? { idx, rows: [] }); }
+      return r.fallback(); });
+    await go(p, "#equities/spx");
+    const pc = layout === "desktop";
+    const look = () => p.evaluate((pc) => { const t = (e) => e?.textContent.replace(/\s+/g, " ").trim() ?? null;
+      const scr = pc ? document.querySelector('.panel[data-k="eq-screener"] .phead') : [...document.querySelectorAll(".mp-sec > h2")].find((h) => /^Screener/.test(h.textContent));
+      const where = pc ? document.querySelector("#grid") ?? document.body : document.querySelector(".mp-head");
+      return { count: t(document.querySelector(pc ? ".ix-cnt" : ".mp-note.first")), screener: t(scr), standIn: where ? [...where.querySelectorAll(".badge.proxy")].filter((x) => /STAND-IN/.test(x.textContent)).length : null }; }, pc);
+    const sp = await until(async () => /503 of 503/.test((await look()).count ?? ""), 10000); await sleep(400); const b0 = await look();
+    await pick(p, "Index", "ixic"); await sleep(1200); const w = await look();
+    open(); const nd = await until(async () => /100 of 100/.test((await look()).count ?? ""), 10000); await sleep(400); const a = await look();
+    ck(`the S&P 500's statistics drawn (${sp}; SCREENER "${b0.screener}", STAND-IN ${b0.standIn}), then NASDAQ COMP picked, its statistics on their way: SCREENER "${w.screener}", STAND-IN ${w.standIn}; answered (${nd}): SCREENER "${a.screener}", STAND-IN ${a.standIn}`,
+      sp && nd && w.screener === b0.screener && w.standIn === 0 && b0.standIn === 0 && a.standIn > 0 && a.screener !== b0.screener && errs.length === 0, { b0, w, a, errs });
+    await ctx.close(); }
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);
 })();

@@ -8,6 +8,7 @@ import { Bars } from "../components/Bars";
 import { money, openAsset } from "../components/CompanyCard";
 import { JumpPick, Move, Screen, Section, Stat } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
+import { INDICES } from "../lib/indices";
 import { emptyOf } from "../lib/failed";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
@@ -166,9 +167,10 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const main = rows.find((r) => r.symbol === ix.symbol);
   const support = ix.support.map((x) => rows.find((r) => r.symbol === x)).filter((r): r is TableRow => !!r).slice(0, 4);
   const s = st.data && st.data.rows.length ? st.data : null;
-  // (the currency the statistics on hand are in: the list they are of, `s.idx`, which until the newly picked index's
-  // answer lands is the last one's, still drawn: STALE-1; until STALE-2 the new list's, over the last one's figures)
-  const ccy = CCY[s?.idx ?? ix.stats] ?? "";
+  // the statistics on hand are of `sx`, the list `s.idx` names (the last index's until the new one's land, STALE-1): the
+  // currency, the members' credit and the STAND-IN badge go by it, `sp` the page of that list (STALE-2 and its review)
+  const sx = s?.idx ?? ix.stats, sp = sx === ix.stats ? ix : INDICES.find((p) => p.stats === sx && !p.statsNote) ?? INDICES.find((p) => p.stats === sx) ?? ix;
+  const ccy = CCY[sx] ?? "";
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 10), bottom: xs.slice(-10).reverse() }; }, [merged]);
@@ -185,7 +187,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const listWords = s ? (s.idx === "TWSE" ? s.idx : `${s.idx} names`) : "";
   const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{listWords} · 1D at {fmtStamp(s.live.asOf)}</> : `${listWords} · closes of ${fmtDate(s.asOf)}`) : "";
   return (
-    <Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
+    <Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{sp.statsNote && <span className="badge proxy" title={sp.statsNote}>STAND-IN</span>}</>}
       right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
       <div className="mp-picks top">
         <Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} />
@@ -232,7 +234,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
       <Section title="Heat map" aux="colour = 1D %" card={false}>{s ? <div className="mp-card hmap"><HeatMap s={s} rows={merged} height={470} /></div> : noStats}</Section>
       {/* who published the members, on every list (D-I1): "members: ‹publisher›" with no date, the card with the list and
           its date; "· personal use" and the owner's paragraph only where the owner gave them (D-R3, D-R19) */}
-      <Section title="Screener" aux={s && MEMBERS_SOURCE[ix.stats] ? <SourceLine short={MEMBERS_SOURCE[ix.stats].short} full={membersCard(ix.stats, membersDate(s).d)} personal={MEMBERS_SOURCE[ix.stats].personal} /> : undefined} card={false}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Section>
+      <Section title="Screener" aux={s && MEMBERS_SOURCE[sx] ? <SourceLine short={MEMBERS_SOURCE[sx].short} full={membersCard(sx, membersDate(s).d)} personal={MEMBERS_SOURCE[sx].personal} /> : undefined} card={false}>{s ? <Screener s={s} limOn={limOn} /> : noStats}</Section>
     </Screen>
   );
 }
