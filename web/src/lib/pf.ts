@@ -10,7 +10,7 @@
 // finds in the account, takes its kept answer with it.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, DB_UNREAD, getToken, onSignInEnd, remembered, tokenId } from "./api";
-import { BACK_EVENT, backsSoFar, keptShown } from "./net";
+import { BACK_EVENT, backsSoFar, keptShown, refusalOver, REFRESH_EVENT } from "./net";
 import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
@@ -148,21 +148,33 @@ export interface Read<T> { data: T | null; error: PfError | null; loading: boole
  *  order's own page, which needs the server, NET-5). */
 export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders" | "pf_order", query: Query | null, tick: number | string): Read<T> {
   const [s, set] = useState<{ data: T | null; error: PfError | null; loading: boolean; keptAt: number | null }>({ data: null, error: null, loading: query != null, keptAt: null });
+  // PF-R1 (22 Dec 2026): when the answer on screen arrived (Date.now() as it lands), for the bar where the server then
+  // refuses to read it again (below); a kept copy on screen has its own time, `keptAt`
+  const [gotAt, setGotAt] = useState<number | null>(null);
   const [again, setAgain] = useState(0), key = query ? JSON.stringify(query) : null, last = useRef<string | null>(null);
   // NET-3 (21 Dec 2026): as a panel of the other tabs (lib/useApi.ts, NET-2): a read that got no answer asks again when the
   // connection comes back (BACK_EVENT, lib/net.ts), not at its own turn (the list and a book every five refreshes), and its
   // kept copy goes with its part of the bar. Until then it had no such path. `none`: the last read got no answer, set as
   // it fails (the kept copy is read after it); a read on its way is not asked again (`onItsWay`: its answer is coming);
-  // `askedAgain`: the next read is the ask again below, which does not ask again. A refusal is an answer: it waits for
-  // RETRY or its turn, as before
-  const none = useRef(false), onItsWay = useRef(false), askedAgain = useRef(false);
-  useEffect(() => { const f = () => { if (none.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  // `askedAgain`: the next read is the ask again below, which does not ask again.
+  // PF-R2 (22 Dec 2026): a read the server refused (it answered with an error, not a sign-in that ended) asks again as a
+  // panel of the other tabs does (lib/useApi.ts, BR-1 and NET-2b): at each of the app's refreshes (REFRESH_EVENT), and at a
+  // BACK_EVENT whose count did not move (refusalOver's: another part the server refused is answered), never at the
+  // connection's return (the count moved: it says nothing of a refusal), and never while a read is on its way. Until then a
+  // refusal waited for RETRY or its turn (the list, a book and the form every five refreshes), and its "Not updated" line
+  // and its part of the bar stood up to four refreshes after the server served again. `refusedLast`: the last read was
+  // refused, set as it is; `backsSeen`: the connection's returns at the last BACK_EVENT, or when the read began to listen.
+  // An answer after a refusal says that the server serves again: the other parts it refused ask again (refusalOver), as a
+  // panel's answer does
+  const none = useRef(false), onItsWay = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(0);
+  useEffect(() => { backsSeen.current = backsSoFar(); const f = () => { const conn = backsSoFar() !== backsSeen.current; backsSeen.current = backsSoFar(); if (!onItsWay.current && (none.current || (refusedLast.current && !conn))) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
+  useEffect(() => { const f = () => { if (refusedLast.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
   useEffect(() => {
     const retry = askedAgain.current; askedAgain.current = false;   // NET-3: this read is the ask again below
     // NET-5: a read whose query goes (one order's page closed, the only read that is ever asked for none) forgets its
     // answer: opened again, the order is read afresh, "loading…" meanwhile, and with no answer says so, not the last answer
     // of its earlier opening with nothing to say how old it is
-    if (key == null) { last.current = null; none.current = false; set((x) => (x.data == null && x.error == null && !x.loading ? x : { data: null, error: null, loading: false, keptAt: null })); return; }
+    if (key == null) { last.current = null; none.current = false; refusedLast.current = false; set((x) => (x.data == null && x.error == null && !x.loading ? x : { data: null, error: null, loading: false, keptAt: null })); return; }
     let alive = true;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
     // NET-5: one order's own page (components/pf/Orders.tsx, its reads followed to the connection's return as these are) is
@@ -173,7 +185,10 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
     const backs = backsSoFar();   // NET-3: how many times the connection had come back when this was asked
     onItsWay.current = true;
     call<T>(action, q)
-      .then((d) => { if (alive) { onItsWay.current = false; none.current = false; set({ data: d, error: null, loading: false, keptAt: null }); } if (kk && getToken() === asked) hold(kk, d); })
+      .then((d) => {
+        if (alive) { const was = refusedLast.current; onItsWay.current = false; none.current = false; refusedLast.current = false; set({ data: d, error: null, loading: false, keptAt: null }); setGotAt(Date.now()); if (was) refusalOver(); }
+        if (kk && getToken() === asked) hold(kk, d);
+      })
       .catch(async (e: unknown) => {
         const err = e instanceof PfError ? e : new PfError(0, String(e));
         // NET-3: no answer, and the connection came back while this read was on its way: its BACK_EVENT found it on its way
@@ -186,7 +201,7 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
           if (kept) set((x) => (x.data != null ? x : { data: kept.data, error: null, loading: false, keptAt: kept.at }));
           askedAgain.current = true; setAgain((n) => n + 1); return;
         }
-        if (alive) { onItsWay.current = false; none.current = err.status === 0; }
+        if (alive) { onItsWay.current = false; none.current = err.status === 0; refusedLast.current = err.status !== 0 && err.status !== 401; }   // (PF-R2)
         // no longer a book of this account; not when the server's paper switch is off (its own sentence): the book and
         // what this device keeps of it stay (DC-3 of the second review of P-1)
         if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string") forgetBook(q.id);
@@ -207,8 +222,12 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
   // server's last answer to another screen, newer than the book shown)
   // A kept copy the server then refused to read again (it answered with an error) says so, as lib/useApi.ts's panels do
   // (DB-R2b), not "Slow connection" (the review of STALE-1: the bar said so over a server answering)
-  const id = useRef(Symbol("pf-read")), keptOn = s.data != null ? s.keptAt : null;
+  const id = useRef(Symbol("pf-read"));
   const why = s.error && s.error.status !== 0 && s.error.status !== 401 ? (s.error.message === DB_UNREAD ? "db" : "server") : "slow";
+  // PF-R1 (22 Dec 2026): so does a fresh answer whose next read the server refused, with the time it arrived, as a panel's
+  // (useApi's DB-R2b: the kept time, else the answer's where refused); until then the bar said nothing of it, and the book,
+  // the list of books, the form and ORDERS kept figures the server had not refreshed with nothing in the bar
+  const keptOn = s.data == null ? null : s.keptAt ?? (why !== "slow" ? gotAt : null);
   useEffect(() => { keptShown(id.current, keptOn, why); const me = id.current; return () => keptShown(me, null); }, [keptOn, why]);
   // the drawing just after another book or order is asked for, before its ask is made, holds the last one's state: it
   // reads "loading", never the last one's error under the new one's name (NET-5's review, readers-3; useApi's `of`, ERR-1).

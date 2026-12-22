@@ -12757,6 +12757,73 @@ for (const c of W.cases) {
     }
   }
 
+  console.log("\n[PF-R] PF-R (22 Dec 2026): the paper book's reads that the server refuses over a fresh answer: web/src/lib/pf.ts useRead as written, run on a stand-in React of one read (the book's): the bar dates the answer on screen with the refusal's reason (PF-R1); a refused read asks again at each of the app's refreshes, none while it is on its way, and at a BACK_EVENT whose count did not move (refusalOver's), never at the connection's return, and its answer sets the other refused parts asking (PF-R2)");
+  {
+    // pf.ts as written, compiled by TypeScript, on a stand-in api whose requests the check answers one by one, a window whose
+    // events the check fires (lib/net.ts's BACK_EVENT and REFRESH_EVENT), the connection's returns it counts (backsSoFar), and
+    // a bar that records the read's part (keptShown). Until PF-R a refusal over a fresh answer had no part in the bar, and a
+    // refused read waited for RETRY or its own turn (five refreshes), whatever the refreshes and the other parts' answers
+    const tsc = createRequire(new URL("../jobs/package.json", import.meta.url))("typescript") as typeof import("typescript");
+    const code = tsc.transpileModule((readText(new URL("../web/src/lib/pf.ts", import.meta.url), "utf8") as string).replace(/import\.meta\.env/g, "__ENV"), { compilerOptions: { target: tsc.ScriptTarget.ES2022, module: tsc.ModuleKind.CommonJS } }).outputText;
+    const DB = "the Monitor's database could not be read";
+    class ApiError extends Error { constructor(public status: number, message: string, public body?: unknown) { super(message); } }
+    const asked: Array<{ action: string; ok: (d: unknown) => void; no: (e: unknown) => void }> = [];
+    const apiMod = { ApiError, DB_UNREAD: DB, getToken: () => "token", tokenId: () => "account 1", remembered: () => false, onSignInEnd: () => undefined, api: (action: string) => new Promise((ok, no) => { asked.push({ action, ok, no }); }) };
+    let bar: { at: number; why: string } | null = null, backs = 0, overs = 0;
+    const on = new Map<string, Set<() => void>>(), fire = (t: string) => { for (const f of [...(on.get(t) ?? [])]) f(); };
+    const win = { addEventListener: (t: string, f: () => void) => { if (!on.has(t)) on.set(t, new Set()); on.get(t)!.add(f); }, removeEventListener: (t: string, f: () => void) => { on.get(t)?.delete(f); } };
+    const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", backsSoFar: () => backs, refusalOver: () => { overs++; }, keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; } };
+    const keepMod = { keepKey: (u: string | null, a: string, q: unknown) => `${u}|${a}|${JSON.stringify(q)}`, keepGet: async () => null, keepSet: () => undefined, keepDel: () => undefined };
+    // one read: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
+    // deno-lint-ignore no-explicit-any
+    const cells: any[] = [], pending: Array<() => void> = []; let i = 0, queued = false;
+    // deno-lint-ignore no-explicit-any
+    let state: any = null;
+    const React = {
+      useState: (init: unknown) => { const k = i++; if (!(k in cells)) cells[k] = { v: typeof init === "function" ? (init as () => unknown)() : init }; const c = cells[k]; return [c.v, (nv: unknown) => { const v = typeof nv === "function" ? (nv as (x: unknown) => unknown)(c.v) : nv; if (!Object.is(v, c.v)) { c.v = v; if (!queued) { queued = true; queueMicrotask(draw); } } }]; },
+      useRef: (init: unknown) => { const k = i++; if (!(k in cells)) cells[k] = { current: init }; return cells[k]; },
+      useEffect: (f: () => unknown, deps?: unknown[]) => { const k = i++, c = cells[k]; if (!c || !deps || deps.some((d, j) => !Object.is(d, c.deps[j]))) pending.push(() => { if (c?.cleanup) c.cleanup(); const cl = f(); cells[k] = { deps, cleanup: typeof cl === "function" ? cl : null }; }); },
+      useCallback: (f: unknown) => f,
+    };
+    const module = { exports: {} as Record<string, unknown> }, mods: Record<string, unknown> = { react: React, "./api": apiMod, "./net": netMod, "./keep": keepMod, "./pf/words.ts": { NOT_YET: "Paper portfolios are not available yet." } };
+    new Function("require", "module", "exports", "__ENV", "window", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, { DEV: false }, win);
+    const useRead = module.exports.useRead as (a: string, q: Record<string, string> | null, t: number) => { data: unknown; error: { status: number; message: string } | null; loading: boolean; keptAt: number | null; reload: () => void };
+    function draw() { queued = false; i = 0; state = useRead("pf_get", { id: "b1" }, 0); for (const f of pending.splice(0)) f(); }
+    const settle = async () => { for (let k = 0; k < 30; k++) await new Promise((res) => setImmediate(res)); };
+    const BOOK = { book: { id: "b1", name: "Tokyo L/S" } }, n = () => asked.length;
+    draw(); await settle();
+    const t0 = Date.now(); asked[0].ok(BOOK); await settle(); const t1 = Date.now(), b0 = bar, oFirst = overs;
+    // (the refusal 30 ms after the answer, so that the bar's time is told to be the answer's, not the refusal's: the review of
+    // PF-R, 22 Dec 2026: a read that dated the bar at the refusal passed every check)
+    await new Promise((res) => setTimeout(res, 30));
+    state.reload(); await settle(); const tr = Date.now(); asked[1].no(new ApiError(500, DB)); await settle();
+    const s1 = state, b1 = bar;
+    ck(`PF-R1: the book answered (no bar: ${b0 == null}), then its re-read refused 30 ms on (500, the database's words): its answer still on hand (${s1.data === BOOK}, ${s1.error ? `${s1.error.status} "${s1.error.message}"` : "no error"}, no kept copy: ${s1.keptAt == null}), and the bar gives the refusal's reason with the answer's time, not the refusal's (${b1 ? `${b1.why}, ${b1.at >= t0 && b1.at <= t1 ? "the answer's time" : b1.at >= tr ? "the refusal's time" : b1.at}` : "none"})`,
+      b0 == null && s1.data === BOOK && s1.error?.status === 500 && s1.error.message === DB && s1.keptAt == null && !!b1 && b1.why === "db" && b1.at >= t0 && b1.at <= t1 && t1 < tr, { s1: { ...s1, data: !!s1.data }, b1, t0, t1, tr });
+    // the connection's return (its count moved): nothing asked; a refresh: asked again; another while that read is on its way: nothing
+    const a0 = n(); backs++; fire("om:back"); await settle(); const a1 = n();
+    fire("om:refresh"); await settle(); const a2 = n(); fire("om:refresh"); await settle(); const a3 = n();
+    asked[n() - 1].no(new ApiError(500, DB)); await settle();
+    ck(`PF-R2: the refused read is asked again ${a1 - a0} time(s) at the connection's return (its count moved), ${a2 - a1} at the app's next refresh, ${a3 - a2} at a refresh while that read is on its way`, a1 === a0 && a2 === a1 + 1 && a3 === a2, { a0, a1, a2, a3 });
+    // refusalOver's BACK_EVENT (the count unmoved: another refused part answered): asked again; its answer takes its part out of
+    // the bar and sets the other refused parts asking, once; a refresh then asks nothing (the read is not refused)
+    const c0 = n(); fire("om:back"); await settle(); const c1 = n();
+    const o0 = overs; asked[n() - 1].ok(BOOK); await settle(); const o1 = overs - o0, b2 = bar;
+    fire("om:refresh"); await settle(); const c2 = n();
+    // a read with no answer (0) or whose sign-in ended (401) is not one the server refused (lib/useApi.ts refusedBy): its part
+    // of the bar is no refusal's, a refresh does not ask it again (one with no answer asks at the connection's return, NET-3),
+    // and the answer after it, as the book's first answer, sets no other part asking (the review of PF-R: a read that took
+    // any failure but a 401 for a refusal, or that called refusalOver at every answer, passed the checks above)
+    const d0 = n(); state.reload(); await settle(); asked[n() - 1].no(new ApiError(0, "No connection to the Monitor's server")); await settle();
+    const b3 = bar; fire("om:refresh"); await settle(); const d1 = n();
+    backs++; fire("om:back"); await settle(); const d2 = n();
+    const o2 = overs; asked[n() - 1].ok(BOOK); await settle(); const o3 = overs - o2;
+    state.reload(); await settle(); asked[n() - 1].no(new ApiError(401, "Signed out")); await settle();
+    const b4 = bar; fire("om:refresh"); await settle(); const d3 = n();
+    ck(`PF-R2: refused again, it is asked again ${c1 - c0} time(s) where another refused part is answered (a BACK_EVENT whose count did not move); answered, its part of the bar goes (${b2 == null}) and it sets the other refused parts asking ${o1} time(s) (refusalOver); a refresh then asks it ${c2 - c1} time(s). No answer (0) and a sign-in that ended (401) are not refusals: with no answer the bar gives ${b3 ? `"${b3.why}"` : "nothing"}, a refresh asks it again ${d1 - d0 - 1} time(s) and the connection's return ${d2 - d1}; its answer, as the book's first (${oFirst}), sets the other parts asking ${o3} time(s); after a 401 the bar gives ${b4 ? `"${b4.why}"` : "nothing"} and a refresh asks it again ${d3 - d2 - 1} time(s)`,
+      c1 === c0 + 1 && b2 == null && o1 === 1 && c2 === c1 && (b3 == null || b3.why === "slow") && d1 === d0 + 1 && d2 === d1 + 1 && oFirst === 0 && o3 === 0 && b4 == null && d3 === d2 + 1, { c0, c1, c2, o1, b2, b3, b4, d0, d1, d2, d3, oFirst, o3 });
+  }
+
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
   console.log("\n[AB] this file reaches nothing that GitHub's logic job lacks: only jobs/ is installed there (the failed check of pull request #48, 21 Nov 2026)");
   {

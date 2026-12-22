@@ -62,6 +62,12 @@ export function Orders({ book, phone, section, tick, above = "" }: { book: BookF
   // same (the review of STALE-1): its read after the cancel on its way, past the hold, its last answer stood WORKING with a
   // live CANCEL, and in the list too while that read was on its way
   const [gone, setGone] = useState<Record<string, OrderRow>>({});
+  // PF-R3 (22 Dec 2026): one order's read that answers it cancelled is its state from then too, as a cancel's answer is (a
+  // cancel is never undone). Until then a cancel whose answer was lost, made by the server, and a read of the list it then
+  // refused left the order in WORKING ORDERS with a live CANCEL beside a computer's drawer that read it CANCELLED, and on a
+  // phone back from the order's own page. (Taken as the page is drawn, so that no drawing has the two disagree)
+  const oneGone = one.data?.order.state === "cancelled" ? one.data.order : null;
+  if (oneGone && !gone[`${book.id}:${oneGone.id}`]) setGone((g) => ({ ...g, [`${book.id}:${oneGone.id}`]: oneGone }));
   const now = (o: OrderRow): OrderRow => (o.state === "working" && gone[`${book.id}:${o.id}`]) || o;
   const d = list.data, rows = (d?.orders ?? []).map(now), working = rows.filter((o) => o.state === "working");
   const refusedList = !!(d && list.error && list.error.status !== 0), keptList = list.keptAt != null && !refusedList;
