@@ -9,7 +9,7 @@
 // arrives after its sign-in has ended is not kept at all, and a book that is deleted, or that the server no longer
 // finds in the account, takes its kept answer with it.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, getToken, onSignInEnd, remembered, tokenId } from "./api";
+import { api, ApiError, DB_UNREAD, getToken, onSignInEnd, remembered, tokenId } from "./api";
 import { BACK_EVENT, backsSoFar, keptShown } from "./net";
 import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
@@ -195,15 +195,21 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
         // the server, or that the server refused the read, until a read gets through. An answer held through a failure had
         // no kept copy to date it, and came back WORKING after a cancel the server had made, with a live CANCEL; the
         // re-check of NET-5's review and its last checks, readers-B3 and orders-outdated-click-time)
-        if (alive) set((x) => (kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: err.status === 404 || action === "pf_order" ? null : x.data, error: err, loading: false, keptAt: x.keptAt }));
+        // (an answer that goes takes its kept time with it: the list, shown from this device's copy and then answered 404,
+        // the server's paper switch off, kept the time with no rows, and its page said "loading…" for as long as it stood,
+        // where its reader speaks for a read with nothing kept: the final review of STALE-1)
+        if (alive) set((x) => { const drop = err.status === 404 || action === "pf_order"; return kept ? { data: kept.data, error: err, loading: false, keptAt: kept.at } : { data: drop ? null : x.data, error: err, loading: false, keptAt: drop ? null : x.keptAt }; });
       });
     return () => { alive = false; onItsWay.current = false; };
   }, [action, key, tick, again]);
   const reload = useCallback(() => setAgain((n) => n + 1), []);
   // a kept copy on screen is the bar's kept data, with its time (the second review of NC-1: until then the bar gave the
   // server's last answer to another screen, newer than the book shown)
+  // A kept copy the server then refused to read again (it answered with an error) says so, as lib/useApi.ts's panels do
+  // (DB-R2b), not "Slow connection" (the review of STALE-1: the bar said so over a server answering)
   const id = useRef(Symbol("pf-read")), keptOn = s.data != null ? s.keptAt : null;
-  useEffect(() => { keptShown(id.current, keptOn); const me = id.current; return () => keptShown(me, null); }, [keptOn]);
+  const why = s.error && s.error.status !== 0 && s.error.status !== 401 ? (s.error.message === DB_UNREAD ? "db" : "server") : "slow";
+  useEffect(() => { keptShown(id.current, keptOn, why); const me = id.current; return () => keptShown(me, null); }, [keptOn, why]);
   // the drawing just after another book or order is asked for, before its ask is made, holds the last one's state: it
   // reads "loading", never the last one's error under the new one's name (NET-5's review, readers-3; useApi's `of`, ERR-1).
   // The ask then empties the state for the new one, so the next drawing agrees

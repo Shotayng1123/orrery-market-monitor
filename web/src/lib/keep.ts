@@ -46,8 +46,14 @@ export async function keepGet<T>(key: string): Promise<Kept<T> | null> {
     } catch { res(null); }
   });
 }
-export function keepSet(key: string, data: unknown): void {
-  void open().then((db) => { if (!db) return; try { db.transaction(STORE, "readwrite").objectStore(STORE).put({ at: Date.now(), data } satisfies Kept<unknown>, key); } catch { /* too large or not storable: not kept */ } });
+export function keepSet(key: string, data: unknown): void { void keepPut(key, data); }
+/** As keepSet, saying whether the answer was kept (false: no database in this browser, or too large or not storable). */
+export function keepPut(key: string, data: unknown): Promise<boolean> {
+  return open().then((db) => new Promise<boolean>((res) => {
+    if (!db) return res(false);
+    try { const t = db.transaction(STORE, "readwrite"); t.objectStore(STORE).put({ at: Date.now(), data } satisfies Kept<unknown>, key); t.oncomplete = () => res(true); t.onerror = () => res(false); t.onabort = () => res(false); }
+    catch { res(false); }   // too large or not storable: not kept
+  }));
 }
 /** One entry goes (a book that was deleted: its last answer must not stand in for it). */
 export function keepDel(key: string): void {

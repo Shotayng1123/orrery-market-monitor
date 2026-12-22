@@ -39,7 +39,10 @@ const lower = (s: string): string => s.charAt(0).toLowerCase() + s.slice(1);
 const createdDay = (r: BookRow): string => dmy(sgDate(new Date(r.createdAt)));
 const readError = (list: Read<ListAnswer>): ReactNode => (list.error && list.keptAt == null
   ? <p className="pf-err" id="pf-read-error">Your paper portfolios could not be read: {serverWords(list.error)}. Nothing in them has changed. <button type="button" className="pf-link" onClick={list.reload}>RETRY</button></p> : null);
-const keptLine = (list: Read<ListAnswer>): ReactNode => (list.keptAt != null ? <p className="pf-mut pf-kept" id="pf-kept">Offline: what this device last read, as of {fmtStamp(new Date(list.keptAt))}.</p> : null);
+// (a kept copy the server then refused to read again says so, with RETRY, not "Offline": the re-check of STALE-1's review)
+const keptLine = (list: Read<ListAnswer>): ReactNode => (list.keptAt == null ? null : list.error && list.error.status !== 0
+  ? <p className="pf-msg pf-stale" id="pf-stale" role="status">Not updated: your paper portfolios could not be read again ({serverWords(list.error)}). The list is what this device last read, as of {fmtStamp(new Date(list.keptAt))}. <button type="button" className="pf-link" onClick={list.reload}>RETRY</button></p>
+  : <p className="pf-mut pf-kept" id="pf-kept">Offline: what this device last read, as of {fmtStamp(new Date(list.keptAt))}.</p>);
 
 /** With no book: what a paper portfolio is, the three starts that are offered, and the two that are not yet. The two
  *  are text: no border, no pointer, nothing that takes a tap or the focus. */

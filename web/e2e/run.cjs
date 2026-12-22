@@ -48,6 +48,17 @@ const SERVERS = {
 const SUITES = [
   { name: "research", needs: ["standin"] },
   { name: "failed-titles", needs: ["standin"] },
+  // STALE-1 (21 Dec 2026): the data on hand is the request's own (RESEARCH's piece, the stock page's symbol, WORKING
+  // ORDERS and one order's page after a cancel); in part 3, as every suite named in neither list (about 80 s on the
+  // engineer's machine)
+  { name: "stale-switch", needs: ["standin"] },
+  // the review of STALE-1 (21 Dec 2026): its fixes, each checked so it fails on STALE-1 as first written or, where the
+  // fault is older, on main (NEWS's bar while another category is asked, RESEARCH's, a panel's own answers where the device
+  // keeps nothing, the hover card, WORKING ORDERS' hold and lines, one order's page after a cancel); in part 3 beside
+  // stale-switch, as every suite named in neither list (about 75 s alone where it was written; about 105 s with the checks
+  // of its re-check, 22 Dec 2026: the book's page and the list of books over a refused re-read, the hold as the markets
+  // line or the book's line goes, and a computer's drawer, which no line holds)
+  { name: "stale-review", needs: ["standin"] },
   { name: "dropdowns", needs: ["mock", "standin"] },
   { name: "classic-phone", needs: ["standin"] },
   { name: "calendar-default", needs: ["standin"] },

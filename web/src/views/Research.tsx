@@ -61,8 +61,8 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
   const docTop = useRef<HTMLDivElement>(null);
   useEffect(() => { const body = docTop.current?.parentElement; if (body) body.scrollTop = 0; }, [openKey]);
   const sel = items.find((i) => i.key === openKey) ?? null;
-  const rep = useApi<{ report: Report }>(sel?.src === "report" ? "report" : null, { id: sel?.id }, Math.floor(tick / 10));
-  const note = useApi<{ note: (Note & { pack?: Pack | WeeklyPack }) | null }>(sel?.src === "note" ? "note" : null, { d: sel?.d }, Math.floor(tick / 10));
+  const rep = useApi<{ report: Report }>(sel?.src === "report" ? "report" : null, { id: sel?.id }, Math.floor(tick / 10), true);
+  const note = useApi<{ note: (Note & { pack?: Pack | WeeklyPack }) | null }>(sel?.src === "note" ? "note" : null, { d: sel?.d }, Math.floor(tick / 10), true);
   // the payload on hand may still be the piece opened before (a refresh keeps the last one until the new one lands): never show it under another title
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
