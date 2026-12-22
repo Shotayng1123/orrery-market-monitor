@@ -21,6 +21,7 @@ import type { TableRow } from "../lib/types";
 import { RowLimit } from "../components/LimitChip";
 import { useLimitChip, type Lim } from "../lib/limit";
 import { usePhone } from "../lib/phone";
+import { NOT_READ, YAHOO_NOT_READ_TIP } from "../lib/stock";
 
 /** A row of the watch_list route. Since 19 Nov 2026 a market instrument's row also carries the change of its level
  *  over each window (`chg1d` …, points for a yield: the page prints them in bp, as MARKETS does) and a yield's
@@ -39,6 +40,9 @@ export interface WatchRow {
   /** A Tokyo member's row while the print it shows is at its daily limit (since 24 Nov 2026, slice L-2): the chip, drawn
    *  since L-3c behind its switch (lib/limit.ts; components/LimitChip.tsx RowLimit). */
   lim?: Lim;
+  /** A plain quote's row whose read of Yahoo Finance failed (since FAIL-1, 22 Dec 2026): its last is said to be not read
+   *  (`lastCell`), never a dash as for a symbol Yahoo does not know. An older server sends none. */
+  unread?: boolean;
 }
 /** The windows of a watchlist row: its per-cent field for a price, its level field for a yield, its label. */
 export const WINDOWS = [["pct1d", "chg1d", "1D"], ["pct1w", "chg1w", "1W"], ["pct1m", "chg1m", "1M"], ["pct3m", "chg3m", "3M"], ["pct12m", "chg12m", "12M"]] as const;
@@ -46,6 +50,9 @@ export const WINDOWS = [["pct1d", "chg1d", "1D"], ["pct1w", "chg1w", "1W"], ["pc
  *  MARKETS ("158.400", "4.859%"); a stock by the stocks' rule; without decimals from the server (one older than
  *  20 Nov 2026) the same rules the instruments table follows (lib/fmt.ts fallbackDecimals). */
 export const lastOf = (r: WatchRow) => fmtLevel(r.last, r.decimals ?? fallbackDecimals(r.last, r.isYield ? "yield" : r.kind === "Currency" ? "fx" : "other"), r.isYield);
+/** A row's last as both layouts draw it: its level, or "not read" with its tooltip where its quote could not be read
+ *  (FAIL-1; the stock page's words, lib/stock.ts). */
+export const lastCell = (r: WatchRow) => (r.unread && r.last == null ? <span className="wl-unread mut" title={YAHOO_NOT_READ_TIP("Its quote")}>{NOT_READ}</span> : lastOf(r));
 /** The sources of the rows on screen, for the panel's head: "Yahoo Finance; yields: US Treasury, Japan MOF". */
 export function sourcesOf(rows: WatchRow[]): string {
   const all = [...new Set(rows.map((r) => r.source).filter((s): s is string => !!s))];
@@ -168,7 +175,7 @@ export function WatchlistView({ tick }: { tick: number }) {
                   <td className={`l nm${lim ? (term ? " lim1" : " lim") : ""}`} title={`${r.name} (${r.symbol})`}><span className="lnk" onMouseEnter={(e) => showCard(r.symbol, e)} onMouseLeave={hideCard} onClick={() => openAsset(r.symbol)}>{r.name}</span> <span className="mut">{r.symbol}</span>
                     {lim && (term ? <RowLimit lim={lim} form="line" name={r.name} symbol={r.symbol} onName={{ enter: (e) => showCard(r.symbol, e), leave: hideCard, click: () => openAsset(r.symbol) }} /> : <RowLimit lim={lim} form="after" />)}</td>
                   <td className="l mut">{r.sector ?? classLabel(r.kind)}</td>
-                  <td className="num"><b>{lastOf(r)}</b></td>
+                  <td className="num"><b>{lastCell(r)}</b></td>
                   <td className="l mut asof" title={`${asOfTitle(a, r.source)}${closedWords(market(r))}`}>{asOfCell(a)}</td>
                   {r.isYield
                     ? <>{WINDOWS.map(([, c]) => <Fragment key={c}>{bp(r[c], 0.5)}</Fragment>)}{bp(null, 0.5)}{bp(r.vs200chg, 0.75)}</>

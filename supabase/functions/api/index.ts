@@ -24,7 +24,7 @@ import { beatFresh, type Reading, type RelayNote } from "../_shared/relay.ts";
 import { LISTED_ALERTS, MEMBER_SIGMA_COLS, withMemberDay } from "../_shared/sigma.ts";
 import { isPfAction, pfRoute, type PfFacts } from "../_shared/pf/route.ts";
 import { SERVER_FAULT } from "../_shared/pf/words.ts";
-import { faultLogged, noAddress, PageError, SourceFailure, SOURCE_UNREAD } from "../_shared/fault.ts";
+import { faultLogged, noAddress, noSuchChart, PageError, SourceFailure, sourceFailed, SOURCE_UNREAD } from "../_shared/fault.ts";
 import { PAPER_ON_SERVER, paperOpen, previewFor, previewList } from "../_shared/pf/switch.ts";
 import { sqlBars, sqlFacts, sqlStore } from "../_shared/pfstore.ts";
 import { barsReader } from "../_shared/pfbars.ts";
@@ -78,7 +78,7 @@ Deno.serve(async (req) => {
         if (!symbol) return json(req, { error: "symbol required" }, 400);
         try { return json(req, await series(symbol, q("range") ?? "12M")); } catch (e) {
           // a symbol neither the Monitor nor Yahoo knows is the caller's mistake, not a server fault
-          if (!(await isInstrument(symbol)) && /HTTP 404|No data found|delisted|no result/i.test(e instanceof Error ? e.message : String(e))) return json(req, { error: "unknown symbol" }, 404);
+          if (!(await isInstrument(symbol)) && noSuchChart(e)) return json(req, { error: "unknown symbol" }, 404);
           throw e;
         }
       }
@@ -532,7 +532,12 @@ async function search(qs: string) {
     const t = await fetchText("https://query2.finance.yahoo.com/v1/finance/search?q=" + encodeURIComponent(term) + "&quotesCount=8&newsCount=0&listsCount=0", { headers: { "user-agent": "Mozilla/5.0", accept: "application/json" } }, 15000);
     const j = JSON.parse(t) as { quotes?: Array<{ symbol: string; shortname?: string; longname?: string; exchDisp?: string; typeDisp?: string; sector?: string }> };
     for (const r of j.quotes ?? []) if (r.symbol && !seen.has(r.symbol)) { seen.add(r.symbol); rows.push({ symbol: r.symbol, name: r.longname ?? r.shortname ?? r.symbol, kind: r.typeDisp ?? "", note: [r.exchDisp, r.sector].filter(Boolean).join(" · ") }); }
-  } catch { /* Yahoo search is best effort */ }
+  } catch (e) {
+    // Yahoo's search is best effort beside the Monitor's own names, but a failed one that leaves no name at all is not
+    // "no names" (FAIL-1, 22 Dec 2026): the page then says the search could not be made, and Enter and ADD guess nothing
+    // (NET-5); until then it answered 200 {rows: []}, and ADD put the text typed on the watchlist as a symbol
+    if (!rows.length) sourceFailed("search")(e);
+  }
   return { rows: rows.slice(0, 20) };
 }
 
@@ -603,12 +608,16 @@ async function watchList(userId: string) {
   const tBy = new Map((((snap?.payload as { rows?: TableLike[] } | null)?.rows) ?? []).map((r) => [r.symbol, r]));
   const sBy = newestStats(stats);   // a name in two lists: the newest row's figures, the name and sector of a fixed list order
   const missing = syms.filter((s) => !tBy.has(s) && !sBy.has(s));
-  const qBy = missing.length ? await quotes(missing).catch(() => ({} as Awaited<ReturnType<typeof quotes>>)) : {};
+  // a quote read that failed is not a name Yahoo does not know (FAIL-1, 22 Dec 2026): each row it leaves without figures
+  // says so (`unread`), and the page writes "not read" where it would draw dashes; until then such a row was answered as
+  // an unknown symbol's, its last figures replaced by dashes as if fresh
+  let quoteFailed = false;
+  const qBy = missing.length ? await quotes(missing).catch(() => { quoteFailed = true; return {} as Awaited<ReturnType<typeof quotes>>; }) : {};
   const rows = wl.map((w) => {
     const t = tBy.get(w.symbol), s = sBy.get(w.symbol), q = qBy[w.symbol];
     if (t) return { ...watchRowFromTable(t), symbol: w.symbol };
     if (s) return watchRowWithLim(s, CCY[s.idx] ?? null, (iso) => localDate(LIST_TZ[s.idx] ?? "UTC", Date.parse(iso) / 1000), lc);   // `lim` from the same row
-    return watchRowFromQuote(w.symbol, w.name, q);   // a plain quote; a Treasury yield index (^IRX) moves in points
+    return watchRowFromQuote(w.symbol, w.name, q, quoteFailed);   // a plain quote; a Treasury yield index (^IRX) moves in points
   });
   return { rows };
 }

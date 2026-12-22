@@ -29,7 +29,7 @@ import { alertFigWord, alertHeadline, sigmaNoteLine } from "../web/src/lib/alert
 import { asOfCell, asOfLine, asOfOf, asOfTitle, rowAsOfTitle, rowSource, tileStamp } from "../web/src/lib/time.ts";
 import { finBack, finFit, finRest } from "../web/src/lib/finscroll.ts";
 import { sectorShort } from "../web/src/lib/sectors.ts";
-import { feedRows, fmtDay, fmtDayTime, fmtPc, fmtPp, fmtRatio, fyName, moveParts, noDocWhy, periodDoc, periodName, type MoveRow, type StockFeed } from "../web/src/lib/stock.ts";
+import { feedRows, fmtDay, fmtDayTime, fmtPc, fmtPp, fmtRatio, fyName, moveParts, noDocWhy, periodDoc, periodName, whyText, type MoveRow, type StockFeed } from "../web/src/lib/stock.ts";
 import { axisDecimals, cellPct, fallbackDecimals, fmtChg, fmtLevel, fmtNum, fmtPct, fmtSigma, fmtSigned, signCls, stockDecimals } from "../web/src/lib/fmt.ts";
 import { datesIn, fmtDate, fmtDayMon, fmtDayTime as dayTime, fmtStamp, fmtWhen } from "../web/src/lib/time.ts";
 import { avgTurnover as avgTurnoverLabel, avgVolume, bankName, classLabel, delayed, dottedLine, hitLine, MOVERS_SIGMA, NEWS, NEWS_FILINGS, SIGMA_1D, SIGMA_1M as SIGMA_1M_WORD, SIGMA_MOVE, stockKind, TAB, TAB_BAR, WORKED } from "../web/src/lib/labels.ts";
@@ -1089,7 +1089,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     ck("an index Yahoo names as a Treasury yield is one too; a fund of bills and a stock are prices with a per-cent 1D, as before", named.isYield && Math.abs(named.chg1d! - 0.05) < 1e-9 && named.pct1d === null && !fund.isYield && !billFund.isYield && Math.abs(fund.pct1d! - (49.9 / 49.88 - 1) * 100) < 1e-9 && fund.chg1d === null && !stock.isYield && Math.abs(stock.pct1d! - 10) < 1e-9 && stock.chg1d === null && stock.mcap === 5e10 && stock.kind === "EQUITY" && stock.earningsAt === "2026-12-01T06:00:00.000Z" && stock.earningsEst === true, { named, fund, stock });
     const bare = watchRowFromQuote("ZZZZ", "Typed in", undefined), half = watchRowFromQuote("^IRX", null, quote({ quoteType: "INDEX", price: 3.85 }));
     ck("^FVX, ^TNX and ^TYX are the same yields when they come as quotes; a yield with no previous close has no 1D; no quote leaves the name and dashes", CBOE_YIELDS.every((x) => isYieldQuote(x, null, null)) && !isYieldQuote("SHV", "iShares Short Treasury Bond ETF", "ETF") && half.isYield && half.chg1d === null && half.pct1d === null && bare.name === "Typed in" && bare.last === null && bare.pct1d === null && bare.chg1d === null && bare.asOfKind === null && bare.source === null && !bare.isYield, { half, bare });
-    ck("the route builds a plain quote's row with this mapping", /return watchRowFromQuote\(w\.symbol, w\.name, q\);/.test(readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8")));
+    ck("the route builds a plain quote's row with this mapping", /return watchRowFromQuote\(w\.symbol, w\.name, q, quoteFailed\);/.test(readText(new URL("../supabase/functions/api/index.ts", import.meta.url), "utf8")));
 
     // W-1 (PM A's finding 1.3a, 24 Nov 2026): an index member's row, read from its list's statistics, was its booked close
     // at every hour, while EQUITIES read the same row at its quote. Now each row is read on its own by EQUITIES' rule
@@ -12032,6 +12032,237 @@ globalThis.fetch = async (input, init = {}) => {
       const week = ["statements 6 days 23 hours old, Yahoo not read", "none for the name, an hour old, Yahoo answering a line now", "none for the name, 6 days 23 hours old, Yahoo answering a line now"], end = "statements 7 days old, Yahoo answering";
       ck(`CACHE-1: Yahoo's answer keeps its week, statements or none for the name, rows stored before this change as they are (${week.map((k) => `${k}: ${said(k)}; stored ${wroteSaid(k)}`).join(" | ")}), and after it is asked again (${end}: ${said(end)}; stored ${wroteSaid(end)})`,
         fromStore(week[0], "read") && fromStore(week[1], "none") && fromStore(week[2], "none") && fresh(end) && stored(end, "yahoo"), [...week, end].map((k) => [k, said(k), wroteSaid(k)]));
+    }
+    // FAIL-1 (22 Dec 2026; the server review's SW1-1 to SW1-5, SW1-7 and SW1-8): answers of the api function that hid a failure, each asked in
+    // a world of its own on [DBR]'s stand-in (DBR_PRE), with what these cases need of it added in the same file (FAIL1_ADD):
+    // an upsert as PostgREST makes it (on its on_conflict columns, or asset_cache's key: the row there merged or left, as
+    // the request asks; DBR_PRE adds a row), a read or a write failed by its filter or its row (`failWhere`: "the read of
+    // the day's EDINET DB count", where its order among the page's reads is not fixed), Yahoo's daily charts (bars made up
+    // per symbol: `charts`; a case's `chartCut` gets no answer, `chart429` is answered 429), its key statistics (`ksCut`,
+    // and a symbol with none held is answered 404), its search (`search`; `searchCut` "cut" or "429") and EDINET DB
+    // (`edb`: an address's start and its answer, each request counted). Each failure measured on main c215967 in this
+    // world: a stock page whose own history or key statistics could not be read answered as one with none (no big moves,
+    // "No short data"), a big move queued with its benchmark unread kept "not available" for its benchmark's change, a
+    // failed read of the stored reasons answered every move "off", a failed Yahoo search with no name of the Monitor's own
+    // answered 200 {rows: []}, a failed quote read answered the watchlist's rows as symbols Yahoo does not know, and a
+    // failed read of the day's EDINET DB count counted from 0 and stored that over it (85 used: 4 after one page)
+    console.log("\n[FAIL1] FAIL-1 (22 Dec 2026): an answer that hid a failure says it: the stock page's history, benchmark and key statistics not read, a big move queued only with its benchmark read, the stored reasons not read; the search that could not be made; a watchlist row whose quote was not read; EDINET DB not asked where the day's count cannot be read or stored");
+    {
+      const FAIL1_ADD = String.raw`
+// sim/logic.test.ts [FAIL1]: what FAIL-1's cases need of the stand-in world, in DBR_PRE's own scope (C, T, rec, answer)
+const base = globalThis.fetch, oneDay = 86400e3;
+globalThis.__edbAsked = 0;
+// a stock's daily bars from ten years back to the day before the clock, weekdays, flat at spec.base but for spec.jumps
+// ({d, pct}: that day's close moved by pct, and kept after)
+const chartOf = (spec) => {
+  const now = Date.now(), ts = [], c = [], v = [];
+  let px = spec.base;
+  for (let t = Math.floor((now - 3653 * oneDay) / oneDay) * oneDay; t <= now - oneDay; t += oneDay) {
+    const wd = new RealDate(t).getUTCDay(); if (wd === 0 || wd === 6) continue;
+    const d = new RealDate(t).toISOString().slice(0, 10);
+    for (const j of spec.jumps || []) if (j.d === d) px = px * (1 + j.pct / 100);
+    ts.push(Math.floor((t + 14.5 * 3600e3) / 1000)); c.push(px); v.push(1e7);
+  }
+  return { chart: { result: [{ meta: { exchangeTimezoneName: "America/New_York", regularMarketPrice: c[c.length - 1], regularMarketTime: ts[ts.length - 1], chartPreviousClose: c[c.length - 2] }, timestamp: ts, indicators: { quote: [{ open: c, high: c, low: c, close: c, volume: v }] } }], error: null } };
+};
+const cutNow = (raw) => new TypeError("error sending request for url (" + raw + "): client error (Connect): tcp connect error: Connection refused (os error 111)");
+const KEYS = { asset_cache: "key", snapshots: "key" };
+globalThis.fetch = async (input, init = {}) => {
+  const raw = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (input && typeof input === "object" && !(input instanceof URL) && init.method === undefined) init = { method: input.method, headers: input.headers, body: init.body };
+  const u = new URL(raw), method = String(init.method || "GET").toUpperCase();
+  if (u.hostname === "standin.invalid") {
+    const m = /^\/rest\/v1\/([a-z_0-9]+)$/.exec(u.pathname), table = m ? m[1] : "";
+    let body = null; try { body = init.body ? JSON.parse(init.body) : null; } catch { /* none */ }
+    // failWhere: {"<METHOD table>": {col, re, times, kind}}: a request whose filter on col (a write: whose row's col) matches
+    // re fails, the first "times" of them (all where none is given), with a statement timeout or no answer ("throw")
+    const fw = m && (C.failWhere || {})[method + " " + table];
+    if (fw) {
+      const vals = method === "GET" ? [u.searchParams.get(fw.col) || ""] : [].concat(body || []).map((r) => String((r || {})[fw.col] ?? ""));
+      if (vals.some((v) => new RegExp(fw.re).test(v)) && (fw.done = (fw.done || 0) + 1) <= (fw.times ?? Infinity)) {
+        rec.push("FAILED " + method + " " + table + " " + vals.join(","));
+        if (fw.kind === "throw") throw new TypeError("fetch failed ZqDBRXs");
+        return answer(500, { code: "57014", message: "canceling statement due to statement timeout ZqDBRXs", details: "ZqDBRXs", hint: null });
+      }
+    }
+    const prefer = new Headers(init.headers || {}).get("prefer") || "", r = await base(input, init);
+    const how = /resolution=merge-duplicates/.test(prefer) ? "merge" : /resolution=ignore-duplicates/.test(prefer) ? "ignore" : "";
+    const oc = (u.searchParams.get("on_conflict") || KEYS[table] || "").split(",").filter(Boolean);
+    if (m && method === "POST" && r.status < 300 && how && oc.length) {
+      const rows = T[table] || [], added = [].concat(body || []).length, fresh = rows.splice(rows.length - added, added);
+      for (const x of fresh) { const old = rows.find((y) => oc.every((k) => String(y[k]) === String(x[k]))); if (!old) rows.push(x); else if (how === "merge") Object.assign(old, x); }
+    }
+    return r;
+  }
+  const yahoo = u.hostname.endsWith("yahoo.com");
+  if (yahoo && u.pathname.includes("/v8/finance/chart/")) {
+    const sym = decodeURIComponent(u.pathname.split("/").pop());
+    rec.push("OUT " + u.hostname + " chart " + sym);
+    if ((C.chartCut || []).includes(sym)) throw cutNow(raw);
+    if ((C.chart429 || []).includes(sym)) return new Response("Too Many Requests", { status: 429 });
+    if ((W.charts || {})[sym]) return new Response(JSON.stringify(chartOf(W.charts[sym])), { status: 200 });
+  }
+  if (yahoo && u.pathname.includes("/v10/finance/quoteSummary/")) {
+    const sym = decodeURIComponent(u.pathname.split("/").pop());
+    rec.push("OUT " + u.hostname + " key statistics " + sym);
+    if (C.ksCut) throw cutNow(raw);
+    if ((W.keystats || {})[sym]) return new Response(JSON.stringify({ quoteSummary: { result: [{ defaultKeyStatistics: W.keystats[sym] }], error: null } }), { status: 200 });
+  }
+  if (yahoo && u.pathname.includes("/v1/finance/search")) {
+    rec.push("OUT " + u.hostname + " search");
+    if (C.searchCut === "cut") throw cutNow(raw);
+    if (C.searchCut === "429") return new Response("Too Many Requests", { status: 429 });
+    return new Response(JSON.stringify({ quotes: (W.search || {})[(u.searchParams.get("q") || "").toLowerCase()] || [] }), { status: 200 });
+  }
+  if (u.hostname === "edinetdb.jp") {
+    const p = u.pathname.replace(/^\/v1/, "") + u.search;
+    rec.push("OUT edinetdb.jp"); globalThis.__edbAsked++;
+    for (const [k, v] of Object.entries(C.edb || {})) if (p.startsWith(k)) return new Response(JSON.stringify(v), { status: 200 });
+    return new Response("not found", { status: 404 });
+  }
+  return base(input, init);
+};
+`;
+      const FAIL1_PROGRAM = String.raw`// sim/logic.test.ts [FAIL1]: each case asked of the api function at DBR_ROOT, one after another, seven hours apart; a case
+// that names tables in "carry" starts with them as the case before it left them (the store a page left for the next)
+import { readFileSync } from "node:fs";
+const W = JSON.parse(readFileSync(process.env.DBR_WORLD, "utf8")), root = process.env.DBR_ROOT, out = globalThis.__dbrOut;
+await import(root + "/supabase/functions/api/index.ts");
+const { signToken } = await import(root + "/supabase/functions/_shared/auth.ts");
+let left = {};
+for (const c of W.cases) {
+  globalThis.__dbrAdvance(7 * 3600e3);
+  if (c.carry) { c.tables = { ...(c.tables || {}) }; for (const t of c.carry) c.tables[t] = left[t] || []; }
+  globalThis.__dbrCase(c); globalThis.__edbAsked = 0;
+  const tok = await signToken(c.user || W.user, 3600);
+  try {
+    const r = await globalThis.__dbrServe(new Request("https://standin.invalid/functions/v1/api?" + c.qs, { method: "GET", headers: { authorization: "Bearer " + tok } })), text = await r.text();
+    let body; try { body = JSON.parse(text); } catch { body = text.slice(0, 200); }
+    out[c.key] = { status: r.status, body, asked: globalThis.__dbrSeen(), edb: globalThis.__edbAsked, kept: Object.fromEntries(["move_causes", "asset_cache"].map((t) => [t, globalThis.__dbrRows(t)])) };
+  } catch (e) { out[c.key] = { threw: String(e).slice(0, 300), asked: globalThis.__dbrSeen() }; }
+  left = Object.fromEntries(["move_causes", "asset_cache"].map((t) => [t, globalThis.__dbrRows(t)]));
+}
+`;
+      const SOURCE_UNREAD = "Yahoo Finance could not be read", AT = "2026-12-11T12:10:00Z", H = 3600e3;
+      const QT = (name: string, ccy: string, price: number, cap: number, at = "2026-12-11T12:00:00Z") => ({ regularMarketPrice: price, regularMarketPreviousClose: price / 1.01, currency: ccy, quoteType: "EQUITY", longName: name, fullExchangeName: ccy === "JPY" ? "Tokyo" : "NasdaqGS", regularMarketTime: Date.parse(at) / 1000, marketCap: cap, regularMarketVolume: 1e7 });
+      // AAPL's day of +12% on 15 Oct 2026 (a big move of the last twelve months: queued for its reason), the S&P 500's +2%
+      const MOVE_D = "2026-10-15";
+      const srvWorld0 = { at: AT, user: USER, tick: [], quotes: { AAPL: QT("Apple Inc.", "USD", 230, 3.5e12), SHOP: QT("Shopify Inc.", "USD", 110, 1.5e11), "7203.T": QT("Toyota Motor Corporation", "JPY", 3000, 4.5e13, "2026-12-11T06:00:00Z") },
+        charts: { AAPL: { base: 200, jumps: [{ d: MOVE_D, pct: 12 }] }, "^GSPC": { base: 6000, jumps: [{ d: MOVE_D, pct: 2 }] }, "7203.T": { base: 3000, jumps: [{ d: MOVE_D, pct: 12 }] }, "^N225": { base: 40000, jumps: [{ d: MOVE_D, pct: 2 }] }, "1306.T": { base: 3000 } },
+        keystats: { AAPL: { sharesShort: { raw: 1.2e8 }, floatShares: { raw: 1.5e10 }, sharesOutstanding: { raw: 1.5e10 }, shortPercentOfFloat: { raw: 0.008 }, shortRatio: { raw: 1.4 }, dateShortInterest: { raw: Date.parse("2026-11-28T00:00:00Z") / 1000 } } },
+        search: { shopify: [{ symbol: "SHOP", shortname: "Shopify", longname: "Shopify Inc.", exchDisp: "NYSE", typeDisp: "Equity" }] } };
+      type SrvCase = Case & { carry?: string[]; chartCut?: string[]; chart429?: string[]; ksCut?: boolean; searchCut?: string; yahoo?: string; failWhere?: Record<string, { col: string; re: string; times?: number; kind?: string }>; edb?: Record<string, unknown> };
+      const PLAIN = tbl({ instruments: [INST("^GSPC", "S&P 500"), INST("^N225", "Nikkei 225")] });
+      const FOUND = { symbol: "AAPL", kind: "d1", d: MOVE_D, from_d: "2026-10-14", pct: 12, status: "found", cause: "A stand-in reason for the day.", sources: [{ title: "standin", url: "https://example.invalid/standin" }], tries: 1, ctx: null };
+      const WL = (...syms: Array<[string, string]>) => syms.map(([symbol, name], k) => ({ user_id: USER, symbol, name, added_at: `2026-12-0${k + 1}T00:00:00Z` }));
+      const EDB = { "/companies?sec_code=7203": { companies: [{ edinetCode: "E02144", name: "Toyota", secCode: "72030" }] }, "/companies/E02144/earnings": { earnings: [] }, "/companies/E02144/financials": { data: [] } };
+      const COUNT_READ = { "GET asset_cache": { col: "key", re: "^eq\\.edb:budget:", times: 1 } };
+      const E: SrvCase[] = [
+        { key: "stock: every read answered", qs: "action=stock&symbol=AAPL", tables: PLAIN },
+        { key: "stock: its history gets no answer", qs: "action=stock&symbol=AAPL", tables: PLAIN, chartCut: ["AAPL"] },
+        { key: "stock: its history answered 429", qs: "action=stock&symbol=AAPL", tables: PLAIN, chart429: ["AAPL"] },
+        { key: "stock: Yahoo holds no chart for it", qs: "action=stock&symbol=SHOP", tables: PLAIN },
+        { key: "stock: its benchmark's history gets no answer", qs: "action=stock&symbol=AAPL", tables: PLAIN, chartCut: ["^GSPC"] },
+        { key: "stock: the next update, its benchmark read", qs: "action=stock&symbol=AAPL", tables: PLAIN, carry: ["move_causes"] },
+        { key: "stock: Toyota, its second benchmark's history (TOPIX, 1306.T) gets no answer", qs: "action=stock&symbol=7203.T", tables: PLAIN, chartCut: ["1306.T"] },
+        { key: "stock: its key statistics get no answer", qs: "action=stock&symbol=AAPL", tables: PLAIN, ksCut: true },
+        { key: "stock: its key statistics get no answer, a FINRA share stored", qs: "action=stock&symbol=AAPL", tables: tbl({ ...PLAIN, short_volume: [{ d: "2026-12-10", symbol: "AAPL", short_vol: 4.5e6, total_vol: 1e7, ratio: 0.45 }] }), ksCut: true },
+        { key: "stock: a found reason, the store's read failing", qs: "action=stock&symbol=AAPL", tables: tbl({ ...PLAIN, move_causes: [FOUND] }), fail: { "GET move_causes": "57014" } },
+        { key: "stock: a found reason, the store's read getting no answer", qs: "action=stock&symbol=AAPL", tables: tbl({ ...PLAIN, move_causes: [FOUND] }), fail: { "GET move_causes": "throw" } },
+        { key: "stock: no store of reasons (a database from before it)", qs: "action=stock&symbol=AAPL", tables: PLAIN, fail: { "GET move_causes": "PGRST205" } },
+        { key: "stock: a found reason, read", qs: "action=stock&symbol=AAPL", tables: tbl({ ...PLAIN, move_causes: [FOUND] }) },
+        // (the search's tables hold only the names each case is to find: the stand-in reads no `or` filter)
+        { key: "search: shopify, Yahoo's search gets no answer", qs: "action=search&q=shopify", tables: tbl(), searchCut: "cut" },
+        { key: "search: shopify, Yahoo's search answers 429", qs: "action=search&q=shopify", tables: tbl(), searchCut: "429" },
+        { key: "search: apple, Yahoo's search gets no answer, a name of the Monitor's own found", qs: "action=search&q=apple", tables: tbl({ constituents: [{ symbol: "AAPL", idx: "SP500", name: "Apple Inc.", name_en: "Apple Inc.", sector: "Information Technology" }] }), searchCut: "cut" },
+        { key: "search: zzzq, Yahoo answers no name", qs: "action=search&q=zzzq", tables: tbl() },
+        { key: "search: shopify, Yahoo answers", qs: "action=search&q=shopify", tables: tbl() },
+        { key: "watch_list: every read answered", qs: "action=watch_list", tables: tbl({ ...PLAIN, watchlists: WL(["AAPL", "Apple (as watched)"], ["SHOP", "Shopify (as watched)"], ["ZZZQ", null as unknown as string]), constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }) },
+        { key: "watch_list: Yahoo's quote gets no answer", qs: "action=watch_list", tables: tbl({ ...PLAIN, watchlists: WL(["AAPL", "Apple (as watched)"], ["SHOP", "Shopify (as watched)"], ["ZZZQ", null as unknown as string]), constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), yahoo: "quote-cut" },
+        { key: "watch_list: Yahoo's crumb answers 429", qs: "action=watch_list", tables: tbl({ ...PLAIN, watchlists: WL(["AAPL", "Apple (as watched)"], ["SHOP", "Shopify (as watched)"], ["ZZZQ", null as unknown as string]), constituent_stats: [stat("SP500", "AAPL", "Apple Inc.")] }), yahoo: "crumb-429" },
+        { key: "EDINET DB: 85 of the day's 90 used, the count read", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB },
+        { key: "EDINET DB: 85 used, the count's read failing once", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB, failWhere: COUNT_READ },
+        // (a read that gets no answer is tried again by postgrest-js: here each of its tries gets none)
+        { key: "EDINET DB: 88 used, the count's read getting no answer", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB, failWhere: { "GET asset_cache": { col: "key", re: "^eq\\.edb:budget:", kind: "throw" } } },
+        { key: "EDINET DB: 85 used, the count's store failing", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB, failWhere: { "POST asset_cache": { col: "key", re: "^edb:budget:" } } },
+        { key: "EDINET DB: a count that is not a number", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB },
+        { key: "EDINET DB: a count row with no number in it", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB },
+      ];
+      // each EDINET DB case's count, under the case's own JST day (each case's clock: the world's, seven hours on for each)
+      const clockOf = (i: number) => Date.parse(AT) + (i + 1) * 7 * H, jstDay = (t: number) => new Date(t + 9 * H).toISOString().slice(0, 10);
+      const USED: Record<string, unknown> = { "EDINET DB: 85 of the day's 90 used, the count read": 85, "EDINET DB: 85 used, the count's read failing once": 85, "EDINET DB: 88 used, the count's read getting no answer": 88, "EDINET DB: 85 used, the count's store failing": 85, "EDINET DB: a count that is not a number": "many", "EDINET DB: a count row with no number in it": null };
+      E.forEach((c, i) => { if (c.key in USED) c.tables = { ...c.tables, asset_cache: [{ key: `edb:budget:${jstDay(clockOf(i))}`, payload: { used: USED[c.key] }, fetched_at: new Date(clockOf(i) - H).toISOString() }] }; });
+      const srvTmp = mkdtempSync(joinPath(tmpdir(), "orrery-srv2-"));
+      type SrvAns = DbrAns & { edb?: number; kept?: { move_causes: Array<{ kind: string; d: string; status: string; ctx: { benchPct: number | null } | null }>; asset_cache: Array<{ key: string; payload: { used?: unknown } }> } };
+      let sr: { status: number | null; err: string; log: string; out: Record<string, SrvAns>; said: string[] };
+      try {
+        writeFileSync(joinPath(srvTmp, "pre.cjs"), DBR_PRE + FAIL1_ADD); writeFileSync(joinPath(srvTmp, "program.mjs"), FAIL1_PROGRAM); writeFileSync(joinPath(srvTmp, "empty.cjs"), "module.exports = {};\n"); writeFileSync(joinPath(srvTmp, "world.json"), JSON.stringify({ ...srvWorld0, cases: E }));
+        const r = spawnSync(process.execPath, ["--require", joinPath(srvTmp, "pre.cjs"), "--import", "tsx", joinPath(srvTmp, "program.mjs")], { cwd: dbrJobs, encoding: "utf8", timeout: 180e3, env: { ...process.env, DBR_WORLD: joinPath(srvTmp, "world.json"), DBR_STUBS: srvTmp, DBR_SEEN: joinPath(srvTmp, "seen.json"), DBR_ROOT: dbrRoot } });
+        try { sr = { status: r.status, err: (r.stderr || "").slice(0, 1500), log: r.stdout || "", ...(JSON.parse(readFileSync(joinPath(srvTmp, "seen.json"), "utf8") as string) as { out: Record<string, SrvAns>; said: string[] }) }; }
+        catch { sr = { status: r.status, err: (r.stderr || "").slice(0, 1500), log: r.stdout || "", out: {}, said: [] }; }
+      } finally { rmSync(srvTmp, { recursive: true, force: true }); }
+      const so = sr.out, ran = sr.status === 0 && sr.said.length === 0 && E.every((c) => typeof so[c.key]?.status === "number");
+      const ranWhy = { status: sr.status, err: sr.err, said: sr.said, threw: E.filter((c) => typeof so[c.key]?.status !== "number").map((c) => [c.key, so[c.key]?.threw]) };
+      type Mv = { kind: string; to: string; status: string; cause: string | null };
+      type Pg = { unread?: string[]; moves?: { eligible: boolean; rows: Mv[] }; perf?: Array<{ h: string; stock: number | null; bench: Array<number | null> }>; short?: { kind: string } | null; finNote?: string | null };
+      const pg = (k: string) => (so[k]?.body ?? {}) as Pg, un = (k: string) => JSON.stringify(pg(k).unread ?? null);
+      const posted = (k: string, t: string) => (so[k]?.asked ?? []).filter((x) => x.startsWith(`POST ${t}`)).length;
+      const pgSaid = (k: string) => `${so[k]?.status} unread ${un(k)}, ${pg(k).moves?.rows.length ?? "no"} moves (${(pg(k).moves?.rows ?? []).map((m) => m.status).join(",")}), short ${pg(k).short?.kind ?? "none"}`;
+      // 1. SW1-1: the stock's own history
+      const hist = ["stock: its history gets no answer", "stock: its history answered 429"], full = "stock: every read answered", gone = "stock: Yahoo holds no chart for it";
+      const m12 = (k: string) => pg(k).perf?.find((r) => r.h === "12M")?.stock ?? null;
+      ck(`SW1-1: a stock whose daily bars could not be read (no answer, 429) is answered 200 with \`unread\` "history", its big moves and PERFORMANCE not drawn as none (${hist.map((k) => `${k.replace("stock: its history ", "")}: ${pgSaid(k)}`).join("; ")}); every read answered, none (${pgSaid(full)}; 12M ${m12(full)?.toFixed(1)}%); a symbol Yahoo holds no chart for is a name with no history, as before (${pgSaid(gone)})`,
+        ran && hist.every((k) => so[k]?.status === 200 && un(k) === '["history"]' && pg(k).moves?.eligible === true && pg(k).moves?.rows.length === 0) && so[full]?.status === 200 && pg(full).unread === undefined && (pg(full).moves?.rows.length ?? 0) >= 1 && m12(full) != null && so[gone]?.status === 200 && pg(gone).unread === undefined,
+        { ranWhy, cases: [...hist, full, gone].map((k) => [k, pgSaid(k), m12(k)]) });
+      // 2. SW1-1 and SW1-3: a benchmark's history; nothing queued with it unread, and queued at the next update with it read
+      const bCut = "stock: its benchmark's history gets no answer", bNext = "stock: the next update, its benchmark read", b2 = "stock: Toyota, its second benchmark's history (TOPIX, 1306.T) gets no answer";
+      const benchPct = (k: string) => (so[k]?.kept?.move_causes ?? []).filter((r) => r.kind === "d1" && r.d === MOVE_D).map((r) => r.ctx?.benchPct ?? null);
+      const rel12 = (k: string) => pg(k).perf?.find((r) => r.h === "12M")?.bench[0] ?? null;
+      ck(`SW1-1, SW1-3: a benchmark whose history could not be read is named in \`unread\` ("bench"; ${un(bCut)}, its 12M ${rel12(bCut)}), and no big move is queued then (${posted(bCut, "move_causes")} writes of the queue; each shown as being looked up: ${(pg(bCut).moves?.rows ?? []).map((m) => m.status).join(",")}); at the next update, the benchmark read, the move is queued with the benchmark's change (${benchPct(bNext).map((v) => (v == null ? "none" : `${v.toFixed(1)}%`)).join(", ") || "not queued"}), as where it is read at once (${benchPct(full).map((v) => (v == null ? "none" : `${v.toFixed(1)}%`)).join(", ") || "not queued"}); a Tokyo name's second benchmark (TOPIX) not read is named too (${un(b2)}), its move queued with the first's change, the Nikkei 225's (${benchPct(b2).map((v) => (v == null ? "none" : `${v.toFixed(1)}%`)).join(", ") || "not queued"})`,
+        ran && so[bCut]?.status === 200 && un(bCut) === '["bench"]' && posted(bCut, "move_causes") === 0 && (pg(bCut).moves?.rows ?? []).some((m) => m.to === MOVE_D && m.status === "queued")
+          && benchPct(bNext).length === 1 && Math.abs((benchPct(bNext)[0] ?? 0) - 2) < 1e-6 && benchPct(full).length === 1 && Math.abs((benchPct(full)[0] ?? 0) - 2) < 1e-6
+          && so[b2]?.status === 200 && un(b2) === '["bench"]' && benchPct(b2).length === 1 && Math.abs((benchPct(b2)[0] ?? 0) - 2) < 1e-6,
+        { bCut: [pgSaid(bCut), posted(bCut, "move_causes"), benchPct(bCut)], bNext: benchPct(bNext), full: benchPct(full), b2: [pgSaid(b2), benchPct(b2)] });
+      // 3. SW1-5: the stored reasons
+      const rFail = ["stock: a found reason, the store's read failing", "stock: a found reason, the store's read getting no answer"], rOff = "stock: no store of reasons (a database from before it)", rRead = "stock: a found reason, read";
+      const st = (k: string) => (pg(k).moves?.rows ?? []).map((m) => m.status);
+      ck(`SW1-5: where the read of the stored reasons fails (a statement timeout, no answer) each big move's reason is "unread", the found one too, and nothing is queued (${rFail.map((k) => `${st(k).join(",")}; ${posted(k, "move_causes")} writes`).join(" | ")}); "off" only where the store is not there (${st(rOff).join(",")}); read, the found reason (${st(rRead).join(",")})`,
+        ran && rFail.every((k) => so[k]?.status === 200 && st(k).length >= 1 && st(k).every((s) => s === "unread") && posted(k, "move_causes") === 0) && st(rOff).length >= 1 && st(rOff).every((s) => s === "off")
+          && (pg(rRead).moves?.rows ?? []).some((m) => m.to === MOVE_D && m.kind === "d1" && m.status === "found" && m.cause === FOUND.cause),
+        { rFail: rFail.map((k) => [st(k), posted(k, "move_causes")]), rOff: st(rOff), rRead: st(rRead) });
+      // 4. SW1-7: Yahoo's key statistics
+      const ksCut = "stock: its key statistics get no answer", ksFinra = "stock: its key statistics get no answer, a FINRA share stored";
+      ck(`SW1-7: a name outside Japan whose key statistics could not be read is named in \`unread\` ("interest"): with no FINRA share, never "No short data" (${pgSaid(ksCut)}); beside a FINRA share, never that share alone as if Yahoo had no short interest (${pgSaid(ksFinra)}); read, its short interest (${pgSaid(full)}); a symbol Yahoo holds none for, as before (${pgSaid(gone)})`,
+        ran && so[ksCut]?.status === 200 && un(ksCut) === '["interest"]' && pg(ksCut).short === null && so[ksFinra]?.status === 200 && un(ksFinra) === '["interest"]' && pg(ksFinra).short?.kind === "finra"
+          && pg(full).short?.kind === "interest" && pg(full).unread === undefined && pg(gone).short === null && pg(gone).unread === undefined, [pgSaid(ksCut), pgSaid(ksFinra), pgSaid(full), pgSaid(gone)]);
+      // 5. SW1-2: the search
+      const sFail = ["search: shopify, Yahoo's search gets no answer", "search: shopify, Yahoo's search answers 429"], sOwn = "search: apple, Yahoo's search gets no answer, a name of the Monitor's own found", sNone = "search: zzzq, Yahoo answers no name", sRead = "search: shopify, Yahoo answers";
+      const rowsOf = (k: string) => ((so[k]?.body as { rows?: Array<{ symbol: string }> } | undefined)?.rows ?? null), sSaid = (k: string) => `${so[k]?.status} ${JSON.stringify(so[k]?.body).slice(0, 70)}`;
+      ck(`SW1-2: a Yahoo search that fails (no answer, 429) where no name of the Monitor's own is found answers 502 {"error": "${SOURCE_UNREAD}"}, never 200 {rows: []}, which the page reads as no such name (${sFail.map(sSaid).join("; ")}); with a name of its own found, 200 with it (${sSaid(sOwn)}); Yahoo answering no name, 200 {rows: []} (${sSaid(sNone)}); answering, its names (${sSaid(sRead)})`,
+        ran && sFail.every((k) => so[k]?.status === 502 && JSON.stringify(so[k]?.body) === JSON.stringify({ error: SOURCE_UNREAD })) && so[sOwn]?.status === 200 && JSON.stringify(rowsOf(sOwn)?.map((r) => r.symbol)) === '["AAPL"]'
+          && so[sNone]?.status === 200 && JSON.stringify(rowsOf(sNone)) === "[]" && so[sRead]?.status === 200 && JSON.stringify(rowsOf(sRead)?.map((r) => r.symbol)) === '["SHOP"]', [...sFail, sOwn, sNone, sRead].map(sSaid));
+      // 6. SW1-4: the watchlist's plain quotes
+      type Wr = { symbol: string; name: string; last: number | null; unread?: boolean };
+      const wFail = ["watch_list: Yahoo's quote gets no answer", "watch_list: Yahoo's crumb answers 429"], wRead = "watch_list: every read answered";
+      const wRows = (k: string) => ((so[k]?.body as { rows?: Wr[] } | undefined)?.rows ?? []), wSaid = (k: string) => `${so[k]?.status} ${wRows(k).map((r) => `${r.symbol} ${r.last ?? "–"}${r.unread ? " unread" : ""}`).join(", ")}`;
+      ck(`SW1-4: where the read of Yahoo's quotes fails (no answer, its crumb 429) the watchlist's rows it leaves without figures say so (\`unread\`), never answered as symbols Yahoo does not know, and the rows of the Monitor's own lists are as before (${wFail.map(wSaid).join("; ")}); read, the quote's figures and a symbol Yahoo does not know as dashes (${wSaid(wRead)})`,
+        ran && wFail.every((k) => so[k]?.status === 200 && wRows(k).length === 3 && wRows(k).every((r) => (r.symbol === "AAPL" ? !r.unread && r.last != null : r.unread === true && r.last === null))) && so[wRead]?.status === 200 && wRows(wRead).every((r) => !("unread" in r)) && wRows(wRead).find((r) => r.symbol === "SHOP")?.last === 110 && wRows(wRead).find((r) => r.symbol === "ZZZQ")?.last === null,
+        [...wFail, wRead].map(wSaid));
+      // 7. SW1-8: the day's EDINET DB count
+      const eRead = "EDINET DB: 85 of the day's 90 used, the count read", eNo = ["EDINET DB: 85 used, the count's read failing once", "EDINET DB: 88 used, the count's read getting no answer", "EDINET DB: 85 used, the count's store failing", "EDINET DB: a count that is not a number", "EDINET DB: a count row with no number in it"];
+      const usedNow = (k: string) => (so[k]?.kept?.asset_cache ?? []).filter((r) => r.key.startsWith("edb:budget:")).map((r) => r.payload.used);
+      const eSaid = (k: string) => `${so[k]?.edb} asked, the count ${JSON.stringify(usedNow(k))}, "${pg(k).finNote}"`;
+      ck(`SW1-8: EDINET DB is not asked where the day's count cannot be read (a statement timeout once, no answer, a count that is not a number, a row with none) or the new count cannot be stored, so a failed read never counts from 0 over the day's count, and the page says "EDINET DB could not be read" (${eNo.map((k) => `${k.replace("EDINET DB: ", "")}: ${eSaid(k)}`).join("; ")}); with the count read, each request counted (${eSaid(eRead)})`,
+        ran && eNo.every((k) => so[k]?.status === 200 && so[k]?.edb === 0 && JSON.stringify(usedNow(k)) === JSON.stringify([USED[k]]) && /^EDINET DB could not be read; /.test(pg(k).finNote ?? "")) && so[eRead]?.status === 200 && (so[eRead]?.edb ?? 0) >= 1 && JSON.stringify(usedNow(eRead)) === JSON.stringify([85 + (so[eRead]?.edb ?? 0)]),
+        [eRead, ...eNo].map((k) => [k, eSaid(k)]));
+      const eLog = sr.log.split("\n").filter((l) => l.startsWith("stock: 7203.T EDINET DB: ")), eDirty = sr.log.split("\n").filter((l) => /ZqDBRXs|standin-edb-key|https?:\/\//.test(l));
+      ck(`SW1-8: the log says why EDINET DB was not asked, in fixed words, never the database's message (${JSON.stringify([...new Set(eLog)])}; ${eDirty.length} lines with a message of the database's, the key or an address)`,
+        eLog.filter((l) => l === "stock: 7203.T EDINET DB: the day's count of EDINET DB requests could not be read or stored").length === eNo.length && eDirty.length === 0, { eLog, eDirty: eDirty.slice(0, 3) });
+      // 8. the page's words for them: a move's reason not read, in DB-R2a's words; a watchlist row's quote not read
+      const why = whyText({ kind: "d1", dir: 1, pct: 12, from: "2026-10-14", to: MOVE_D, fromPx: 200, toPx: 224, t: 0, text: "+12% in a day", status: "unread" as MoveRow["status"], cause: null, sources: [] });
+      const wq = watchRowFromQuote("SHOP", "Shopify (as watched)", null, true) as { unread?: boolean }, wk = watchRowFromQuote("ZZZQ", null, null) as { unread?: boolean }, wh = watchRowFromQuote("SHOP", null, { name: "Shopify Inc.", quoteType: "EQUITY", currency: "USD", price: 110, prevClose: 100, time: 1, marketCap: 1, earningsAt: null, earningsEst: null }, true) as { unread?: boolean };
+      ck(`SW1-5, SW1-4: the page words a reason not read in DB-R2a's words ("${why}"), and a watchlist row is marked unread only where its quote read failed and it has no quote (${[wq.unread, wk.unread, wh.unread].map(String).join(", ")})`,
+        why === "The reason could not be read from the Monitor's database; it is read again at the page's next update." && wq.unread === true && wk.unread === undefined && wh.unread === undefined, { why, wq: wq.unread, wk: wk.unread, wh: wh.unread });
     }
   }
 

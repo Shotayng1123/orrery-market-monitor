@@ -21,7 +21,7 @@ import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
 import { KeyCard } from "../components/KeyCard";
 import { limitsLine, useLimitChip } from "../lib/limit";
 import { usePhone } from "../lib/phone";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, LISTS_NOT_READ, moveParts, moveRule, noDocWhy, NOT_READ, NOT_READ_TIP, periodDoc, siteOf, volumeWords, whyText, type Fin, type MoveRow, type StockPage } from "../lib/stock";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, LISTS_NOT_READ, moveParts, moveRule, noDocWhy, NOT_READ, NOT_READ_TIP, periodDoc, siteOf, volumeWords, whyText, YAHOO_NOT_READ_TIP, type Fin, type MoveRow, type StockPage } from "../lib/stock";
 import { fmtResultsDate, resultsTip, resultsWords } from "../lib/results";
 import { AssetViewLegacy, stockMarketOf } from "./AssetLegacy";
 import { InstrumentView } from "./Instrument";
@@ -80,6 +80,7 @@ export function StockLine({ d }: { d: StockPage }) {
 export function shortLine(d: StockPage): { label: string; value: string; title: string } {
   const s = d.short;
   if (!s && isUnread(d, "short")) return { label: "Short interest", value: NOT_READ, title: NOT_READ_TIP("Its short data") };   // DB-R2a
+  if (!s && isUnread(d, "interest")) return { label: "Short interest", value: NOT_READ, title: YAHOO_NOT_READ_TIP("Its short data") };   // FAIL-1
   if (!s) return { label: "Short interest", value: "–", title: "No short data reported for this name" };
   if (s.kind === "jpx") return { label: "Short interest (reported)", value: `${(s.ratio * 100).toFixed(2)}%${s.daysToCover != null ? ` · ${s.daysToCover.toFixed(1)}d` : ""}`, title: `Sum of the short positions of 0.5% of shares or more reported to the exchange, as of ${fmtDate(s.d)}; smaller positions are not disclosed. Days = those shares over the average daily volume (60d).` };
   if (s.kind === "interest") return { label: "Short interest", value: s.shares == null ? "–" : `${fmtCount(s.shares)}${s.pctFloat != null ? ` · ${s.pctFloat.toFixed(1)}% of float` : ""}`, title: `Shares sold short as of ${fmtDate(s.d)} (exchange-reported, twice a month; via Yahoo Finance)` };
@@ -199,10 +200,13 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
               </tbody>
             </table>
             <div className="mut finnote">Each column is the price now against the last close on or before the same day that many months ago; a benchmark is measured between the same two dates. A column is empty where the history does not reach that far.</div>
+            {/* FAIL-1: a history whose read failed is not one that does not reach that far */}
+            {isUnread(d, "history") && <div className="mut finnote" id="st-perf-unread">{YAHOO_NOT_READ_TIP("The price history")}</div>}
+            {isUnread(d, "bench") && <div className="mut finnote" id="st-bench-unread">{YAHOO_NOT_READ_TIP("A benchmark's price history")}</div>}
             {bms.filter((b) => b.note).map((b) => <div key={b.symbol} className="mut finnote">{b.note}</div>)}
           </Panel>}
           {d.moves.eligible && on("moves") && (
-            <Panel no={no("moves")} k="st-moves" title="BIG MOVES AND WHY" span={8} aux={`${d.moves.rows.length} in three years, newest first`}>
+            <Panel no={no("moves")} k="st-moves" title="BIG MOVES AND WHY" span={8} aux={!d.moves.rows.length && isUnread(d, "history") ? NOT_READ : `${d.moves.rows.length} in three years, newest first`}>
               {d.moves.rows.length ? (
                 // a short box with its own scrolling (Shota, 19 Nov 2026): the whole list pushed FINANCIALS a long way down
                 <div className="mvbox" id="st-movebox" tabIndex={0} aria-label="Big moves, newest first">
@@ -217,7 +221,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
                   ))}</tbody>
                 </table>
                 </div>
-              ) : <Empty title="No big moves">None in the last three years by these measures.</Empty>}
+              ) : isUnread(d, "history") ? <Empty title="Big moves not read">{YAHOO_NOT_READ_TIP("The price history")}</Empty> : <Empty title="No big moves">None in the last three years by these measures.</Empty>}
               {/* the rule under the table, not in the head (the designer's D-39) */}
               <div className="mut finnote" id="st-moverule">{[...rule.parts, "circles on the daily charts (3M to 10Y) for the last three years"].join(" · ")}</div>
             </Panel>
@@ -271,7 +275,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
             </Panel>
           )}
           {on("short") && <Panel no={no("short")} k="st-short" title="SHORT INTEREST" span={4} auxShort={s?.kind === "jpx" ? <SrcParts parts={["JPX", <PersonalUse key="pu" />]} /> : undefined} aux={s ? (s.kind === "jpx" ? <span id="st-short-src">JPX short-position reports · <PersonalUse /></span> : s.kind === "interest" ? "exchange-reported · Yahoo Finance" : "FINRA") : ""}>
-            {!s && isUnread(d, "short") ? <Empty title="Short data not read">{NOT_READ_TIP("The short data")}</Empty> : !s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
+            {!s && isUnread(d, "short") ? <Empty title="Short data not read">{NOT_READ_TIP("The short data")}</Empty> : !s && isUnread(d, "interest") ? <Empty title="Short data not read">{YAHOO_NOT_READ_TIP("The short data")}</Empty> : !s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
               <table className="secT" id="st-short"><tbody>
                 <tr><td className="l"><b>Reported positions (0.5% and above) · <span className="nb">{fmtDate(s.d)}</span></b></td><td className="num"><b>{(s.ratio * 100).toFixed(2)}%</b></td></tr>
                 <tr><td className="l mut">Shares · days of avg daily volume (60d)</td><td className="num">{fmtCount(s.shares)} · {s.daysToCover == null ? "–" : s.daysToCover.toFixed(1)}</td></tr>
@@ -287,7 +291,9 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
                 {s.finra && <KV k={`FINRA short-volume share · ${fmtDate(s.finra.d)}`} title="The share of the day's reported volume that was sold short; not short interest">{(s.finra.ratio * 100).toFixed(0)}%</KV>}
               </tbody></table>
             ) : (
-              <table className="secT" id="st-short"><tbody><KV k={`FINRA short-volume share · ${fmtDate(s.d)}`} title="The share of the day's reported volume that was sold short; not short interest">{(s.ratio * 100).toFixed(0)}%</KV></tbody></table>
+              <><table className="secT" id="st-short"><tbody><KV k={`FINRA short-volume share · ${fmtDate(s.d)}`} title="The share of the day's reported volume that was sold short; not short interest">{(s.ratio * 100).toFixed(0)}%</KV></tbody></table>
+              {/* FAIL-1: a FINRA share alone is not Yahoo having no short interest */}
+              {isUnread(d, "interest") && <div className="mut finnote" id="st-short-unread">{YAHOO_NOT_READ_TIP("The short interest")}</div>}</>
             )}
           </Panel>}
         </div>

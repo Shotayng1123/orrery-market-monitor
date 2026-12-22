@@ -18,7 +18,7 @@ import { SourceLine } from "../components/PersonalUse";
 import { LimitChip, LimitsLabel, useStockLimit } from "../components/LimitChip";
 import { KeyCard } from "../components/KeyCard";
 import { limitsLine, useLimitChip } from "../lib/limit";
-import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, moveRule, NOT_READ, NOT_READ_TIP, SECTOR_NOT_READ, siteOf, volumeWords, whyText, type MoveRow, type StockPage } from "../lib/stock";
+import { chartMarks, finSections, fmtCount, fmtPc, fmtPp, fmtX, isSmallMove, isUnread, moveRule, NOT_READ, NOT_READ_TIP, SECTOR_NOT_READ, siteOf, volumeWords, whyText, YAHOO_NOT_READ_TIP, type MoveRow, type StockPage } from "../lib/stock";
 import { periodHolding } from "../lib/periods";
 import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset";
 import { fmtResultsDate, resultsWords } from "../lib/results";
@@ -138,6 +138,9 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
             </table>
           </>}
           <p className="mp-note in">Price changes, dividends not included. Each row is the price now against the last close on or before the same day that long ago; an index is measured between the same two dates.</p>
+          {/* FAIL-1: a history whose read failed is said so */}
+          {isUnread(d, "history") && <p className="mp-note in" id="st-perf-unread">{YAHOO_NOT_READ_TIP("The price history")}</p>}
+          {isUnread(d, "bench") && <p className="mp-note in" id="st-bench-unread">{YAHOO_NOT_READ_TIP("A benchmark's price history")}</p>}
           {bms.filter((b) => b.note).map((b) => <p key={b.symbol} className="mp-note in">{b.note}</p>)}
         </div>
       </Section>
@@ -164,7 +167,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
                   {m.sources.length > 0 && <div className="s">{m.sources.map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>{siteOf(x.url)}</a>)}</div>}
                 </li>
               ))}</ul>
-            ) : <Empty title="No big moves">None in the last three years by these measures.</Empty>}
+            ) : isUnread(d, "history") ? <Empty title="Big moves not read">{YAHOO_NOT_READ_TIP("The price history")}</Empty> : <Empty title="No big moves">None in the last three years by these measures.</Empty>}
             <p className="mp-note in">{d.moves.rows.length > 3 ? `${d.moves.rows.length} moves in three years, newest first: scroll inside the box for earlier ones. ` : ""}{moveRule(d.moves.rule, d.moves.sizes).note}</p>
           </div>
         </Section>
@@ -172,7 +175,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
 
       <Section title="Short interest" aux={s ? (s.kind === "jpx" ? <SourceLine short="JPX reports" full={JPX_REPORTS_FILE} /> : s.kind === "interest" ? "exchange-reported" : "FINRA") : ""} card={false}>
         <div className="mp-card pad" id="st-short">
-          {!s && isUnread(d, "short") ? <Empty title="Short data not read">{NOT_READ_TIP("The short data")}</Empty> : !s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
+          {!s && isUnread(d, "short") ? <Empty title="Short data not read">{NOT_READ_TIP("The short data")}</Empty> : !s && isUnread(d, "interest") ? <Empty title="Short data not read">{YAHOO_NOT_READ_TIP("The short data")}</Empty> : !s ? <Empty title="No short data">None reported for this name.</Empty> : s.kind === "jpx" ? (
             <table className="mp-t left kv"><tbody>
               <KV k={<b>Reported positions (0.5% and above)</b>} sub={fmtDate(s.d)}><b>{(s.ratio * 100).toFixed(2)}%</b></KV>
               <KV k="Shares" sub={s.daysToCover != null ? `${s.daysToCover.toFixed(1)} days of avg daily volume (60d)` : undefined}>{fmtCount(s.shares)}</KV>
@@ -188,7 +191,9 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
               {s.finra && <KV k="FINRA short-volume share" sub={`${fmtDate(s.finra.d)} · not short interest`}>{(s.finra.ratio * 100).toFixed(0)}%</KV>}
             </tbody></table>
           ) : (
-            <table className="mp-t left kv"><tbody><KV k="FINRA short-volume share" sub={`${fmtDate(s.d)} · the share of the day's volume sold short, not short interest`}>{(s.ratio * 100).toFixed(0)}%</KV></tbody></table>
+            <><table className="mp-t left kv"><tbody><KV k="FINRA short-volume share" sub={`${fmtDate(s.d)} · the share of the day's volume sold short, not short interest`}>{(s.ratio * 100).toFixed(0)}%</KV></tbody></table>
+            {/* FAIL-1: a FINRA share alone is not Yahoo having no short interest */}
+            {isUnread(d, "interest") && <p className="mp-note in" id="st-short-unread">{YAHOO_NOT_READ_TIP("The short interest")}</p>}</>
           )}
         </div>
       </Section>

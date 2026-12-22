@@ -26,13 +26,24 @@ const DAILY_BUDGET = Number(Deno.env.get("EDINETDB_DAILY_BUDGET") ?? "90");
 /** The provider's day is Japan's (its limit returns at 00:00 JST), so the count is kept per JST day. */
 const jstDay = (ms = Date.now()): string => new Date(ms + 9 * HOUR).toISOString().slice(0, 10);
 
-/** Counts `n` requests against today's allowance; false (and nothing counted) when they would exceed it. */
+/** The log's words where the day's count could not be read or stored (the page is told "EDINET DB could not be read",
+ *  stock.ts finFor): never the database's own message. */
+export const EDB_UNCOUNTED = "the day's count of EDINET DB requests could not be read or stored";
+/** Counts `n` requests against today's allowance; false (and nothing counted) when they would exceed it. Where the day's
+ *  count cannot be read (or is not a number), or the new count cannot be stored, it throws and nothing is asked (FAIL-1,
+ *  22 Dec 2026): until then a read that failed counted from 0 and stored that over the day's count, so that one failed
+ *  read let the server spend its share again, past the provider's hundred, and a store that failed let the request go
+ *  uncounted. */
 async function spend(n: number): Promise<boolean> {
   const key = `edb:budget:${jstDay()}`;
-  const { data } = await db.from("asset_cache").select("payload").eq("key", key).maybeSingle();
-  const used = Number((data?.payload as { used?: number } | null)?.used ?? 0);
+  const { data, error } = await db.from("asset_cache").select("payload").eq("key", key).maybeSingle();
+  // no row yet: none used today; a row whose count is not a number of requests (none, text, below 0) is not read either
+  const stored = data ? (data.payload as { used?: unknown } | null)?.used : 0;
+  const used = typeof stored === "number" && stored >= 0 ? stored : NaN;
+  if (error || !Number.isFinite(used)) throw new Error(EDB_UNCOUNTED);
   if (used + n > DAILY_BUDGET) return false;
-  await db.from("asset_cache").upsert({ key, payload: { used: used + n }, fetched_at: new Date().toISOString() });
+  const { error: unstored } = await db.from("asset_cache").upsert({ key, payload: { used: used + n }, fetched_at: new Date().toISOString() });
+  if (unstored) throw new Error(EDB_UNCOUNTED);
   return true;
 }
 async function ask(path: string, apiKey: string): Promise<unknown> {

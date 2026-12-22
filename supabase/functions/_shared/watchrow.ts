@@ -65,8 +65,10 @@ export interface QuoteLike {
 }
 /** The watchlist's row for a name that is neither a market-table instrument nor an index member: a plain quote, with
  *  its 1D change only (a quote has no history). A yield moves in points like the table's yields (the page prints bp)
- *  and has no per-cent change; a price keeps its per-cent change as before. No quote: the row's name and dashes. */
-export function watchRowFromQuote(symbol: string, listedName: string | null, q: QuoteLike | null | undefined) {
+ *  and has no per-cent change; a price keeps its per-cent change as before. No quote: the row's name and dashes, and
+ *  `unread` where the read of the quotes failed (FAIL-1, 22 Dec 2026), so that the page says its figures were not read
+ *  rather than draw it as a symbol Yahoo does not know; a page of before ignores it and draws the dashes, as before. */
+export function watchRowFromQuote(symbol: string, listedName: string | null, q: QuoteLike | null | undefined, unread = false) {
   const y = !!q && isYieldQuote(symbol, q.name, q.quoteType);
   const move = q?.price != null && q.prevClose != null ? q.price - q.prevClose : null;
   return {
@@ -77,6 +79,7 @@ export function watchRowFromQuote(symbol: string, listedName: string | null, q: 
     vs50: null, vs200: null, pos52: null, mcap: y ? null : q?.marketCap ?? null,
     earningsAt: !y && q?.earningsAt ? new Date(q.earningsAt * 1000).toISOString() : null, earningsEst: y ? null : q?.earningsEst ?? null, isYield: y,
     decimals: null,   // no instruments row: the page's own rule for a stock, three decimals for a yield
+    ...(unread && !q ? { unread: true as const } : {}),
   };
 }
 

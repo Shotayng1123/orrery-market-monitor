@@ -14,6 +14,9 @@ export class SourceFailure extends Error {
 }
 /** The page's words for it: fixed, never the request's (its address can carry the crumb). */
 export const SOURCE_UNREAD = "Yahoo Finance could not be read";
+/** Yahoo's own answer that it holds no chart for a symbol (a 404, "No data found", delisted, no result): an answer, not
+ *  a failed read. The series route reads it as "unknown symbol", and the stock page as a name with no history (FAIL-1). */
+export const noSuchChart = (e: unknown): boolean => /HTTP 404|No data found|delisted|no result/i.test(e instanceof Error ? e.message : String(e));
 /** A failed request's words with its address and any crumb taken out, the rest kept (tick.ts's rule for the futures'
  *  note since B-27, for the notes the page shows with the feed's health). */
 export function noAddress(s: string): string;

@@ -1750,7 +1750,7 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
   const count = /const unreadNote = table\.unread \? `([^`$]+)\$\{table\.unread\}([^`$]+)` : "";/.exec(tickTs);
   const clause = count?.[1] && count?.[2] ? `${count[1].replace(/^, /, "")}3${count[2]}` : "";
   const apartFacts = {
-    search: /\n    db\.from\("instruments"\)\.select\("symbol,name,cls"\)/.test(srch) && !srch.includes("dbRead") && srch.includes("} catch { /* Yahoo search is best effort */ }") && why("search") === "its read of the Monitor's own names is best effort beside Yahoo's, none where it fails",
+    search: /\n    db\.from\("instruments"\)\.select\("symbol,name,cls"\)/.test(srch) && !srch.includes("dbRead") && srch.includes("if (!rows.length) sourceFailed(\"search\")(e);") && why("search") === "its read of the Monitor's own names is best effort beside Yahoo's, none where it fails",
     chips: tick.includes("await loadUniverse().catch(() => null);") && bullet.includes("the company names on a headline's chips (its symbol where they cannot be read)"),
     table: table.includes("const failed = e1 ?? e2 ?? e3 ?? e4 ?? e5 ?? e6;\n  if (failed) throw new DbFailure(failed);") && table.includes("  if (error) throw new DbFailure(error);\n  const h: Holidays = {};") && bullet.includes("(its instruments, quotes, anchors, statistics, futures' records or holiday rows), `tick` stores no table"),
     stock: !stock.includes("DbFailure") && !stock.includes("dbRead") && stock.includes("catch (e) { console.log(`stock: ${what}:`, noAddress(e instanceof Error ? e.message : String(e))); return fallback; }") && /lose the true fresh Yahoo price, performance and chart/.test(why("stock") ?? ""),
@@ -1803,6 +1803,56 @@ console.log("\n[DBR] DB-R1 (11 Dec 2026): every route of the api function, asked
     ck(`ERR-1: the README's words for SEND A TEST and for the server's own fault are the code's ("${pWords}"; "${fWords}"), and it names the checks`,
       !!pWords && !!fWords && e1.includes(`\`push_test\` answers 502 "${pWords}"`) && e1.includes(`any other fault answers 500 "${fWords}"`) && e1.includes("`sim/logic.test.ts` [ERR] measures each answer") && /\n {6}const E: ErrCase\[\] = \[/.test(logic), { pWords, fWords, has: !!e1 });
   }
+}
+
+console.log("\n[FAIL1] FAIL-1 (22 Dec 2026): what supabase/README.md and README.md say of the answers that hid a failure (the stock page's parts read from Yahoo Finance, the stored reasons, the search, a watchlist row's quote, the day's EDINET DB count), held to the code, the page's words and the checks that measure them");
+{
+  const raw = (f: string): string => { try { return readText(new URL(f, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const sup = raw("../supabase/README.md"), readme = raw("../README.md").replace(/\s+/g, " ");
+  const bullet = /\n- Since FAIL-1 \(22 Dec 2026\) [^\n]*/.exec(sup)?.[0] ?? "";
+  const stock = raw("../supabase/functions/_shared/stock.ts"), lib = raw("../web/src/lib/stock.ts"), edinet = raw("../supabase/functions/_shared/edinet.ts"), api = raw("../supabase/functions/api/index.ts"), wrow = raw("../supabase/functions/_shared/watchrow.ts"), fault = raw("../supabase/functions/_shared/fault.ts");
+  const logic = raw("./logic.test.ts"), suite = raw("../web/e2e/failed-titles.cjs");
+  // the page's words, as lib/stock.ts makes them
+  const yTip = /export const YAHOO_NOT_READ_TIP = \(what: string\): string => `\$\{what\} ([^`$]+)`;/.exec(lib)?.[1] ?? null, dbTip = /export const NOT_READ_TIP = \(what: string\): string => `\$\{what\} ([^`$]+)`;/.exec(lib)?.[1] ?? null;
+  const Y = (what: string) => (yTip ? `${what} ${yTip}` : "(no YAHOO_NOT_READ_TIP)"), D = (what: string) => (dbTip ? `${what} ${dbTip}` : "(no NOT_READ_TIP)");
+  // 1. the stock page's parts: the README's names in the code's order, after DB-R2a's, and the page's words
+  const order = /export const UNREAD_ORDER: Unread\[\] = \[([^\]]*)\];/.exec(stock)?.[1].replace(/"/g, "").split(", ") ?? [];
+  const parts = order.join(",") === "lists,short,limits,size,history,bench,interest" && stock.includes('if (failed.has(symbol)) unread.add("history");') && stock.includes('if (benchmarks.some((b) => failed.has(b.symbol))) unread.add("bench");')
+    && stock.includes('\n    if (failed.has("keystats")) unread.add("interest");') && stock.includes("const noted = <T>(p: Promise<T>, what: string): Promise<T> => p.catch((e) => { if (!noSuchChart(e)) failed.add(what); throw e; });")
+    && fault.includes("export const noSuchChart = (e: unknown): boolean => /HTTP 404|No data found|delisted|no result/i.test(") && api.includes("if (!(await isInstrument(symbol)) && noSuchChart(e)) return json(req, { error: \"unknown symbol\" }, 404);");
+  const saidParts = bullet.includes("is named in `unread`, after DB-R2a's parts, as `history` (") && bullet.includes(" or `bench` (a benchmark's: its row in PERFORMANCE and its beta), and a read of Yahoo's key statistics that fails, for a name outside Japan, as `interest` (its short interest; until then \"No short data\", or beside a FINRA share that share alone, as if Yahoo had none)")
+    && bullet.includes("never where Yahoo says it holds none for the symbol (a 404, \"No data found\", delisted or no result: `_shared/fault.ts` noSuchChart, the series route's test of an unknown symbol)");
+  const words = [`"${Y("The price history")}"`].every((w) => bullet.includes(w) && readme.includes(w)) && lib.includes('m.status === "unread" ? NOT_READ_TIP("The reason")') && bullet.includes(`"${D("The reason")}"`)
+    && raw("../web/src/views/Asset.tsx").includes('<Empty title="Big moves not read">{YAHOO_NOT_READ_TIP("The price history")}</Empty>') && raw("../web/src/views/AssetPhone.tsx").includes('<Empty title="Big moves not read">{YAHOO_NOT_READ_TIP("The price history")}</Empty>')
+    && raw("../web/src/views/Asset.tsx").includes('{isUnread(d, "interest") && <div className="mut finnote" id="st-short-unread">{YAHOO_NOT_READ_TIP("The short interest")}</div>}') && raw("../web/src/views/AssetPhone.tsx").includes('{isUnread(d, "interest") && <p className="mp-note in" id="st-short-unread">{YAHOO_NOT_READ_TIP("The short interest")}</p>}')
+    && bullet.includes("\"not read\" on KEY DATA's Short interest (beside a FINRA share, a line under it)")
+    && raw("../web/src/views/Watchlist.tsx").includes('title={YAHOO_NOT_READ_TIP("Its quote")}>{NOT_READ}</span>') && bullet.includes("\"Its quote could not be read from Yahoo Finance; …\"") && Y("Its quote").startsWith("Its quote could not be read from Yahoo Finance; ");
+  ck(`FAIL-1: supabase/README.md names the stock page's parts read from Yahoo Finance in \`unread\` (history, bench, interest) as stock.ts sends them, after DB-R2a's, and Yahoo's "no such chart" as none (${saidParts}; the code: ${parts}), and the page's words it and README.md quote are lib/stock.ts's ("${Y("The price history")}"; ${words})`, saidParts && parts && words, { saidParts, parts, words, order, yTip });
+  // 2. the queue of reasons, and the stored reasons' read
+  const queue = stock.includes("if (queue.length < QUEUE_PER_VIEW && !benchUnread) {") && stock.includes("unread, benchmarks.length > 0 && failed.has(benchmarks[0].symbol))") && stock.includes('const off = !!error && (error.code === "PGRST205" || error.code === "42P01" || missingColumn(error));')
+    && stock.includes('if (error) return { ...m, text, status: off ? "off" : "unread", cause: null, sources: [] };');
+  const saidQueue = bullet.includes("While the benchmark's history cannot be read no big move is put on the queue of reasons (`move_causes`)") && bullet.includes("it is queued at the page's next update with the benchmark read, and shown meanwhile as being looked up, as before.")
+    && bullet.includes("Where the read of the stored reasons fails each move's reason is `unread` and nothing is queued, \"off\" (reasons not looked up on this server) only where the store is not there (no table, or one from before its columns: PGRST205, 42P01, 42703, PGRST204)");
+  ck(`FAIL-1: what supabase/README.md says of the queue while a benchmark is not read and of the stored reasons not read is stock.ts's (${saidQueue}; ${queue})`, saidQueue && queue, { saidQueue, queue });
+  // 3. the search: its 502 (in ERR-1's list, which [ERR] above holds to the answers) and README.md's sentence
+  const search = api.includes("if (!rows.length) sourceFailed(\"search\")(e);") && bullet.includes("`search`: a failed read of Yahoo's search that leaves no name, none of the Monitor's own found either, answers 502 \"Yahoo Finance could not be read\"")
+    && sup.includes("`asset`, `search`, `series` and `stock`; `search` since FAIL-1 (above), and only where it finds no name of the Monitor's own;") && readme.includes("since FAIL-1, 22 Dec 2026, the server answers a search whose read of Yahoo Finance failed, with no name of the Monitor's own found, as one that could not be looked up, 502 \"Yahoo Finance could not be read\"");
+  // 4. a watchlist row's quote
+  const watch = api.includes("return watchRowFromQuote(w.symbol, w.name, q, quoteFailed);") && api.includes("const qBy = missing.length ? await quotes(missing).catch(() => { quoteFailed = true;") && wrow.includes("...(unread && !q ? { unread: true as const } : {}),")
+    && bullet.includes("`watch_list`: a failed read of Yahoo's quotes marks each row it leaves without figures `unread` (`watchRowFromQuote` in `_shared/watchrow.ts`;");
+  ck(`FAIL-1: what the READMEs say of the search that could not be made and of a watchlist row whose quote was not read is the api's (search ${search}; watch_list ${watch})`, search && watch, { search, watch });
+  // 5. the day's EDINET DB count: refused where it cannot be read or stored; the log's words are the code's
+  const unc = /export const EDB_UNCOUNTED = "([^"]+)";/.exec(edinet)?.[1] ?? "";
+  const spend = edinet.includes('const used = typeof stored === "number" && stored >= 0 ? stored : NaN;') && edinet.includes("if (error || !Number.isFinite(used)) throw new Error(EDB_UNCOUNTED);") && edinet.includes("if (unstored) throw new Error(EDB_UNCOUNTED);") && stock.includes('note = m === EDB_NO_KEY || m === EDB_USED_UP ? m : "EDINET DB could not be read";');
+  const saidSpend = bullet.includes("EDINET DB is not asked where the day's count of its requests cannot be read (or is not a number) or the new count cannot be stored (`spend` in `_shared/edinet.ts`)") && !!unc && bullet.includes(`and the log "${unc}", never the database's message.`)
+    && sup.replace(/\s+/g, " ").includes("Where the day's count cannot be read or the new count cannot be stored, EDINET DB is not asked (since FAIL-1, 22 Dec 2026: a failed read counted from 0 and stored that over the day's count)");
+  ck(`FAIL-1: supabase/README.md says EDINET DB is not asked where the day's count cannot be read or stored, and gives the log's words ("${unc}"), as edinet.ts spend has it (${saidSpend}; ${spend})`, saidSpend && spend, { saidSpend, spend, unc });
+  // 6. the checks it names: the logic file's section, its measure of before (85 used: 4 after one page), and the suite's
+  const named = logic.includes('console.log("\\n[FAIL1] FAIL-1 (22 Dec 2026)') && logic.includes('"EDINET DB: 85 used, the count\'s read failing once"') && bullet.includes("(85 used: 4 after one page, measured in sim/logic.test.ts [FAIL1])")
+    && bullet.includes("`sim/logic.test.ts` [FAIL1] asks each in a stand-in world, and `web/e2e/failed-titles.cjs` draws the stock page's and WATCHLIST's words on a computer and on a phone.") && suite.includes("// 3. FAIL-1 (22 Dec 2026)") && suite.includes("const Y = (what) => `${what} " + (yTip ?? "?") + "`;")
+    && readme.includes("FAIL-1's 6 more in `failed-titles` for the stock page's and WATCHLIST's parts whose read of Yahoo Finance failed (5,785,")
+    && /\(`web\/e2e`, 5,785 checks in 79 suites on/.test(readme) && readme.includes("(the whole run for the 79 suites and 5,785 checks of") && (suite.match(/\n    ck\(`SW1-[147]: /g) ?? []).length === 3;
+  ck(`FAIL-1: the checks the READMEs name are there, the suite's words the page's (${named})`, named, { named });
 }
 
 console.log("\n[CACHE] CACHE-1 (21 Dec 2026): what supabase/README.md says of how long the hover card keeps Yahoo's statements, a failed read included, held to statementsFor, the stock page's finFor and sim/logic.test.ts [CACHE]");
@@ -1984,9 +2034,12 @@ console.log("\n[STALE] STALE-1 (21 Dec 2026): the README's words for the request
 
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), last = /`stale-switch` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and the review of STALE-1's new suite `stale-review` \((\d+)\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
-  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]) && last[4] === head[1] && last[5] === head[2];
-  ck(`STALE-1's review: the README's history of the browser checks adds \`stale-review\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${flat.includes("STALE-1's `stale-switch` and its review's `stale-review` together is not timed")}), and run.cjs runs it (${run.includes('{ name: "stale-review", needs: ["standin"] }')})`,
-    sums && flat.includes("STALE-1's `stale-switch` and its review's `stale-review` together is not timed") && run.includes('{ name: "stale-review", needs: ["standin"] }'), { head: head?.slice(1), last: last?.slice(1) });
+  // (since FAIL-1, 22 Dec 2026, its 6 checks in failed-titles follow the entry: the head's total is theirs, which [FAIL1] holds)
+  const after = /`stale-review` \(\d+\) [^()]*\([\d,]+ in \d+ suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FAIL-1's (\d+) more in `failed-titles` [^()]*\(([\d,]+), counted on the engineer's machine; GitHub's letter placement counts 2 more\)\):/.exec(flat);
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]) && (after ? n(last[4]) + n(after[1]) === n(after[2]) && after[2] === head[1] : last[4] === head[1]) && last[5] === head[2];
+  const notTimed = /STALE-1's `stale-switch` and its review's `stale-review`(?: and FAIL-1's checks in `failed-titles`)? together is not timed/.test(flat);
+  ck(`STALE-1's review: the README's history of the browser checks adds \`stale-review\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${notTimed}), and run.cjs runs it (${run.includes('{ name: "stale-review", needs: ["standin"] }')})`,
+    sums && notTimed && run.includes('{ name: "stale-review", needs: ["standin"] }'), { head: head?.slice(1), last: last?.slice(1), after: after?.slice(1) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");
