@@ -943,7 +943,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   Since STALE-2's ninth check (22 Dec 2026) its checks are a suite of their own, `stale-review-2` (30), in part 2 after
   `layout-guard-2`: with them `stale-review` had grown to 60 checks, 277 to 285 s on the engineer's machine and 312 to
   318 s of its 360 on GitHub (0ba16cb's runs); now `stale-review` (32) takes about 121 s here (126 to 132 s on GitHub,
-  b2a36a3's runs) and `stale-review-2` about 186 s (29 checks: 168 s here, 174 to 179 s on GitHub), part 2 being the lightest part (975 to 979 s of suites in 0ba16cb's jobs, part 3's 1,479 to 1,533 s).
+  b2a36a3's runs) and `stale-review-2` about 178 s (29 checks: 168 s here, 174 to 179 s on GitHub), part 2 being the lightest part (975 to 979 s of suites in 0ba16cb's jobs, part 3's 1,479 to 1,533 s).
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number

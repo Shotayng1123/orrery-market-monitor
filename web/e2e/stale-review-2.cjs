@@ -463,11 +463,12 @@ const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : 
     ck(`POLICY RATES kept (${kept}), then refused after a reload, under the database's words (${refused}); PERIOD to 3M, both US asks (${both}), the first refused and the second answered at once: POLICY RATES asked again ${again} time(s), the bar 6 s on ${q2(bar6)}`,
       kept && refused && both && again >= 1 && !/database/.test(bar6 ?? "") && errs.length === 0, { again, bar6, errs });
     await ctx.close(); }
-  // 17g (STALE-2's tenth check) RESEARCH with its NOTES list refused and report 1 refused, after the server's 10 s gap:
-  // report 2 asked (its answer, a new text, 4 s away), report 3, report 2 again (held): the slow wait draws report 2's kept
-  // copy; the first answer lands and is heard: the panel was refused once but has asked again since, so the server is not
-  // said to serve again and NOTES is not asked again (it was, and the gap spent: a panel that did serve again then could
-  // not say so)
+  // 17g (STALE-2's tenth check) RESEARCH reloaded with its NOTES list refused (its kept copy under the database's words) and
+  // report 1 refused: report 2 asked (its answer, a new text, 4 s away), report 3, report 2 again (held): the slow wait
+  // draws report 2's kept copy; the first answer lands and is heard: the panel was refused once but has asked again since,
+  // so the server is not said to serve again and NOTES is not asked again (on b2a36a3 it was, both, and the server's 10 s
+  // gap spent: a panel that did serve again then could not say so). (Until its eleventh check the page was not reloaded,
+  // a change of the address's hash only: NOTES was never refused, and that half could not fail)
   {
     console.log(`\n[17g RESEARCH refused once, a kept copy drawn since, an answer heard, desktop]`);
     const how = {};
@@ -480,8 +481,8 @@ const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : 
     await p.goto(LIVE + DESK[2] + "#research/report:2", { waitUntil: "networkidle" });
     const read = await until(async () => piece(await view(p, "desktop"), 2, "desktop"), 10000) && await keptIn(p, '-|report|{"id":2}');
     notesRefused = true; how["report:1"] = "500";
-    await p.goto(LIVE + DESK[2] + "#research/report:1", { waitUntil: "domcontentloaded" });
-    const refused = await until(async () => (await view(p, "desktop")).title === "Not read", 8000); await sleep(11500);
+    await go(p, "#research/report:1"); await sleep(300); await p.reload({ waitUntil: "domcontentloaded" });
+    const refused = await until(async () => (await view(p, "desktop")).title === "Not read" && /database/.test((await bar(p)) ?? ""), 10000) && notesAsks >= 3; await sleep(1500);
     how["report:2"] = ["slow", 4000, "v2"]; await go(p, "#research/report:2"); await sleep(300);
     how["report:3"] = ["slow", 12000]; await go(p, "#research/report:3"); await sleep(300);
     how["report:2"] = ["slow", 15000]; await go(p, "#research/report:2"); await sleep(1800);

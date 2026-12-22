@@ -91,7 +91,7 @@ const SUITES = [
   // STALE-2 (22 Dec 2026) and its checks: a 404 over kept copies, the answers of a request heard by every panel asking it,
   // and EQUITIES' statistics named by their own list. They were the end of stale-review, which with them took 277 to 285 s
   // on the engineer's machine and 312 to 318 s of its 360 on GitHub (60 checks, 0ba16cb's runs); a suite of their own
-  // (29 checks: about 168 s here and 174 to 179 s on GitHub, b2a36a3's runs; 30 with its tenth check's, about 186 s here),
+  // (29 checks: about 168 s here and 174 to 179 s on GitHub, b2a36a3's runs; 30 with its tenth check's, about 178 s here),
   // in part 2, the lightest part (its jobs 975 to 979 s of suites with 0ba16cb, part 3's
   // 1,479 to 1,533 s), after layout-guard-2 (so it starts once phone-equities, three pages at once, has ended)
   { name: "stale-review-2", needs: ["standin"] },
