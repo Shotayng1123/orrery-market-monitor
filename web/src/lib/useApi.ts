@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
-import { keepGet, keepKey, keepPut } from "./keep";
+import { keepDel, keepGet, keepKey, keepPut } from "./keep";
 import { BACK_EVENT, backsSoFar, keptShown, onReturn, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
@@ -28,6 +28,34 @@ export const DEV_MOCK = import.meta.env.DEV && import.meta.env.VITE_DEV_MOCK ===
 const SLOW_MS = 1500;                          // an empty panel waits this long for its answer before showing kept data
 const NOT_KEPT = new Set(["search"]);          // answers to what is being typed
 const MEM_MAX = 16;   // a panel's own last answers held in memory where the device keeps nothing (useApi's `mem`)
+// Whether there is such a thing goes by the newest answered ask of a request, wherever on the page it was asked (STALE-2's
+// final check). Each ask has a number (`askNo`); per request, as lib/keep.ts keys it with the account, `settled` holds the
+// number of the newest ask answered 200 or 404, and `goneKeys` the requests whose newest such answer was a 404. An older
+// ask's answer that lands after a newer one's changes neither, nor the device's kept copy: an abandoned ask's late 404 had
+// marked as gone a piece answered since, and a late 200 had written a removed piece's copy again. A 404 that is the newest
+// answer also removes the request's kept copy from the device, as a deleted book's (lib/pf.ts), so no panel, remount or
+// reload draws it again: a removed piece's copy came back when its tab was opened again or the page reloaded
+const SETTLED_MAX = 512;
+let askNo = 0;
+const settled = new Map<string, number>(), goneKeys = new Set<string>();
+// every mounted panel hears the newest answer of a request (STALE-2's third check): a 404's takes a kept copy of it off its
+// screen, and an answer is drawn by a panel asking that request now (with the same account). Until then only the panel
+// whose ask was answered heard it: RESEARCH opened again, or the other layout, kept drawing a removed piece after its
+// 404, and an answer to an ask the panel had left (a switch and back, a tick) was never drawn, the panel saying "Not read"
+// over a failure until the next refresh, also after a removed piece was answered again
+// (`src`: the panel whose ask it answers, where that ask is still its own: its fill decides what it draws; `error`: a 404's)
+// (`unkept`: the device could not keep the answer, so a panel asking that request now holds it in memory, as `mem` below)
+type Heard = { kk: string; mine: string; gone: boolean; d?: unknown; at?: number; error?: string; src?: symbol; unkept?: boolean };
+// (each hearer says whether it was refused; the server is said to serve again once, by the teller, after every panel
+// has heard: said by the first refused hearer inside the loop, its BACK_EVENT reached a second, still refused, before
+// that one heard, and it asked again for the answer it was about to draw; STALE-2's seventh check)
+const hearers = new Set<(h: Heard) => boolean>();
+const tell = (h: Heard): boolean => { let refused = false; for (const f of [...hearers]) if (f(h)) refused = true; return refused; };
+const settle = (kk: string, n: number): boolean => {
+  if (n < (settled.get(kk) ?? 0)) return false;
+  settled.delete(kk); settled.set(kk, n); if (settled.size > SETTLED_MAX) settled.delete(settled.keys().next().value as string);
+  return true;
+};
 
 /** Fetches `action` once and again whenever `tick` changes (the app-level refresh counter). Keeps the last
  *  good payload on error so a failed refresh never blanks a panel. A panel that has nothing yet (a screen just
@@ -56,6 +84,48 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // keeps nothing (lib/keep.ts: no database in some private windows, or the site's data blocked, or an answer too large). Until STALE-1 the data on hand stayed whatever request it
   // answered, so a piece gone back to was drawn from it; since, data of another request goes where a read fails
   const mem = useRef(new Map<string, { data: unknown; at: number }>());
+  // the request asked now with the account (lib/keep.ts's key), for the answers the page hears (`tell` above)
+  const cur = useRef<string | null>(null);
+  // (how many answers of it this panel has heard: a failure drawn after its read of the device ends steps aside where one
+  // was heard meanwhile; STALE-2's eighth check)
+  const heard = useRef(0);
+  useEffect(() => {
+    const f = (h: Heard): boolean => {
+      // (the asking panel's own ask: a "Loading" was drawn between its kept copy and "Not found"; STALE-2's fourth check)
+      if (h.src === id.current) return false;
+      if (h.unkept) { if (h.kk === cur.current) { const mm = mem.current; mm.delete(h.kk); mm.set(h.kk, { data: h.d, at: h.at ?? Date.now() }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); } return false; }
+      if (h.kk === cur.current) {
+        heard.current++;
+        // a panel asking this request now takes the answer as its own ask's: a 404 as fill does (an answer of the request on
+        // hand stays, under the server's error with its time, as through any refused refresh: STALE-1; anything else goes,
+        // "Not found"), the panel refused, so the app's refresh asks it again; an answer drawn fresh, and where the panel was
+        // refused the server serves again (DB-R2b). Taken as a fresh answer before, a later 404 left the removed piece on
+        // screen with no bar and no ask again, and a refused panel answered so never said the server served again: the
+        // others it refused stayed under the bar until the app's refresh (STALE-2's fourth check)
+        if (h.gone) {
+          const why = { error: h.error ?? "not found", refused: "server" as const, missing: true, errFor: h.mine };
+          set((s) => (s.data != null && s.for === h.mine && s.keptAt == null ? { ...s, ...why } : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, other: false }));
+          return false;
+        }
+        // (what the panel's own answer resets, before the server is said to serve again: the BACK_EVENT that says it
+        // reaches this panel too, which asked again for the answer just drawn, its last ask having failed: its fifth check;
+        // said by the teller once every panel has heard, where this one was refused: its seventh)
+        // (refused: drawn so, or a refusal landed and not yet drawn, its fill still reading the device: `refusedLast`, set as
+        // it lands, and no ask of the panel's on its way since; that one stepping aside for this answer, the server was never
+        // said to serve again (its ninth check). `refusedLast` outlives its refusal: a panel that had asked again since, its
+        // kept copy drawn at the slow wait, said so for an answer it heard, and every refused panel was asked again, the
+        // server's 10 s gap spent before one that did serve again said so: its tenth)
+        const refused = wasRefused.current || (refusedLast.current && !onItsWay.current);
+        failed.current = false; refusedLast.current = false; wasRefused.current = false; waiting.current = false;
+        set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null, gotAt: h.at ?? null, refused: null, missing: false, other: false }));
+        return refused;
+      }
+      // (a panel drawing it while it asks another request, or none: a kept copy of it goes)
+      if (h.gone) set((s) => (s.for === h.mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s));
+      return false;
+    };
+    hearers.add(f); return () => { hearers.delete(f); };
+  }, []);
   const [again, setAgain] = useState(0);
   const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
@@ -89,6 +159,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   useEffect(() => { const f = () => { if (wasRefused.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
   useEffect(() => {
     const retry = askedAgain.current; askedAgain.current = false;   // NET-2: this ask is the ask again below
+    cur.current = null;   // (until this ask's key is known below: a panel asking nothing, or the mock, hears no answer)
     if (!action) return;
     of.current = `${action}|${key}`;
     if (DEV_MOCK) {
@@ -101,6 +172,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     let alive = true, answered = false;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
     const asked = getToken(), kk = NOT_KEPT.has(action) ? null : keepKey(tokenId(asked), action, params), mine = keepKey(null, action, params);
+    cur.current = kk;
     // `missing`: the server answered 404, there is no such thing (ERR-1: lib/failed.ts titles it "Not found")
     // STALE-1: data on hand is this request's only where `for` says so. Another piece's or symbol's stays drawn while this
     // one's answer is on its way (a chart's other period, the news of another category: what such a panel draws until the
@@ -109,16 +181,26 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     // one on hand (the slow wait's) goes, so the screen says "Not found" (the review of STALE-1: a piece read on this device
     // and removed since showed its kept copy under "The Monitor's server answered with an error", where until STALE-1 a
     // switch to it said "Not found"). An answer of this request on hand stays through it, as through any refused refresh
-    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null, missing = false) => {
+    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null, missing = false, since?: number) => {
       // (where the device keeps nothing, this panel's own last answer to this request stands in as its kept copy)
       const m = kk ? mem.current.get(kk) : undefined;
       const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
+      // (an answer of this request heard while the store was being read: drawn, and newer than this failure as far as the
+      // page knows; the failure put "The Monitor's database could not be read" back over it, and the panel, no longer
+      // refused when the server was said to serve again, was not asked again until the app's refresh: its eighth check)
+      if (since != null && heard.current !== since) { set((s) => (s.loading ? { ...s, loading: false } : s)); return; }
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
-      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing;
-      set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
-        : kept && !none ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
-        : s.data != null && loading ? { ...s, ...why, error: error ?? s.error, loading }
+      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing, wasGone = !!kk && goneKeys.has(kk);   // (no kept copy for a request the server last said is gone, whatever the panel drew between: STALE-2's re-check)
+      // (a kept copy of this request on hand goes too where its newest answer said it is gone, not only at the ask's own
+      // 404: an abandoned ask's 404 landing after the slow wait had drawn it, the failure of the ask on its way kept it under
+      // its dated bar; STALE-2's second final check)
+      set((s) => (s.data != null && s.for === mine && !((none || wasGone) && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
+        // (nor an ask again of this request after its own 404, its slow wait or its failure: the kept copy stood over "Not
+        // found" until the 404 came back, at each minute's ask again (STALE-2), and came back with the next failure, under
+        // its dated bar (STALE-2's review); a failure then says "Not read" over its words)
+        : kept && !none && !wasGone ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
+        : s.data != null && loading && !(wasGone && s.for === mine && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
         : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading, other: false }));
     };
     // "no answer yet" is counted from the end of the opening: while it plays the answers are held on purpose
@@ -132,22 +214,40 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     set((s) => ({ ...s, loading: true, retry: s.error != null && s.errFor === mine, other: s.data != null && s.for !== mine }));
     const backs = backsSoFar();   // NET-2: how many times the connection had come back when this was asked
     onItsWay.current = true;
+    const n = ++askNo;
     api<T>(action, params)
       .then((d) => {
-        answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
+        answered = true; clearTimeout(slow); const newest = !!kk && settle(kk, n); if (newest) goneKeys.delete(kk!);
+        if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
         const at = Date.now();
         if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: at, refused: null, missing: false });
         // (held in memory only where the device could not keep it: its re-check, a panel holding its last 16 answers where
         // the device kept them too)
-        if (kk && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); });
+        if (kk && newest && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); tell({ kk, mine, gone: false, d, at, unkept: true, src: alive ? id.current : undefined }); });
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
         // panel that was never refused says nothing of the others, so a route that keeps failing is not asked again
         // with every answer of the rest
-        if (alive && wasRefused.current) { wasRefused.current = false; waiting.current = false; refusalOver(); }
+        // (in this order: this panel's own state settled, then the page told, then the server said to serve again, once,
+        // where this panel or one that heard it was refused. Told before its state was settled, a panel that heard it said
+        // so while this one still looked refused or waiting, and this one asked again for the answer it had just drawn (its
+        // fifth check); the server said to serve again before the page was told, or by a hearer inside the telling, a
+        // refused panel of the same request asked again for the answer it was about to hear (its sixth and seventh))
+        const was = alive && wasRefused.current;
+        if (alive) { wasRefused.current = false; waiting.current = false; }
+        const over = kk && newest && getToken() === asked ? tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined }) : false;
+        if (was || over) refusalOver();
       })
       .catch((e: unknown) => {
         answered = true; clearTimeout(slow);
+        // (a 404 holds once the panel has moved on too, where it is the newest answer of its request: the server said so)
+        if (kk && e instanceof ApiError && e.status === 404 && settle(kk, n)) {
+          goneKeys.delete(kk); goneKeys.add(kk); if (goneKeys.size > SETTLED_MAX) goneKeys.delete(goneKeys.values().next().value as string);
+          keepDel(kk); mem.current.delete(kk);
+          // (a kept copy of it on screen goes now, in every panel, also one whose ask was left for another of the same
+          // request; the ask on its way says what it gets. Not after a change of account: the copy is another's)
+          if (getToken() === asked) tell({ kk, mine, gone: true, error: e.message, src: alive ? id.current : undefined });
+        }
         if (!alive) return;
         // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel
         // on its way and asked nothing, so it asks again now, once (an ask again that also gets none waits, as before, for the
@@ -156,7 +256,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // (an answer cut off while it was read is no answer either: lib/api.ts, NET-3)
         if (!retry && (!(e instanceof ApiError) || e.status === 0) && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
         onItsWay.current = false; failed.current = true; refusedLast.current = refusedBy(e) != null;   // NET-2b
-        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e), e instanceof ApiError && e.status === 404);
+        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e), e instanceof ApiError && e.status === 404, heard.current);
       });
     return () => { alive = false; onItsWay.current = false; clearTimeout(slow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

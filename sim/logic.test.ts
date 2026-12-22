@@ -6917,16 +6917,17 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // line under the head, I4b3; the third finding on the part): the words' exports are gone from lib/labels.ts, the
     // component and the styles that drew them from the tree, and the badge is main's: after the as-of words in the
     // phone's sticky head and in the computer's panels' heads, its tooltip the index's statsNote (TAIEX's the sentence
-    // above, with no count and no date, on both layouts)
+    // above, with no count and no date, on both layouts); since STALE-2's review the note of the page whose list the
+    // statistics on hand are, `sp`, the picked page's once its own statistics land
     const wordsLeft = ["standInNote", "standInLong", "standInShort", "STAND_IN_PHONE", "STAND_IN_SHEET"].filter((k) => k in W);
     const compDir = (listDir(new URL("../web/src/components/", import.meta.url)) as unknown as string[]).filter((n) => /^StandIn\./.test(n));
     const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, phCode = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
     const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string, mockCode = readText(new URL("../web/src/lib/mock.ts", import.meta.url), "utf8") as string;
-    const BADGE = '<span className="badge proxy" title={ix.statsNote}>STAND-IN</span>';
-    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
+    const BADGE = '<span className="badge proxy" title={sp.statsNote}>STAND-IN</span>';   // (since STALE-2's review the page of the statistics' own list, `sp`)
+    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{sp.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = sp.statsNote ? ${BADGE} : null;`);
     const eqUses = (eqCode.match(/\{standIn\}|, standIn\)/g) ?? []).length, wordsUsed = [...`${eqCode}\n${phCode}`.matchAll(/StandIn\b|standInNote|STAND_IN_\w+|si-(?:line|ph|badge)|PhoneStandIn|StripStandIn/g)].map((m) => m[0]);
     const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
-    ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
+    ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled by the statistics' own page, sp.statsNote (${phSub}); the computer's badge titled so too (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
       wordsLeft.length === 0 && compDir.length === 0 && siCss.length === 0 && wordsUsed.length === 0 && phSub && eqBadge && eqUses >= 6 && holdLeft.length === 0 && /<div className="c12">\{toggle\}<PeriodBar [^>]*\/>\{s && <PricedCount [^>]*\/>\}<\/div>/.test(eqCode), { wordsLeft, compDir, siCss, wordsUsed, phSub, eqBadge, eqUses, holdLeft });
     // I4b4-L1 (the layout re-check of 9 Dec 2026): TAIEX's line under EQUITIES' title on a phone keeps the list's id, as
     // every page's does there while the owner's Q1 is open (the designer's ruling of 1 Dec 2026), with no "names" after it
@@ -10519,7 +10520,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, pn = readText(new URL("../web/src/components/Panel.tsx", import.meta.url), "utf8") as string;
       const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string;
       const src = {
-        keyed: eq.includes("const cbOn = drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
+        keyed: eq.includes("const cbOn = own && drawsContrib(ix.id, phone, s?.rows ?? []);") && eq.includes("fiveOf({ page: ix.id, phone, asOf: s.asOf, live: s.live ?? null, rows: s.rows, members: s.members, index: main })") && eq.includes("drawsTaiexPart(ix.id, phone)") && !/drawsContrib\(ix\.stats|page: ix\.stats|drawsTaiexPart\(ix\.stats/.test(eq),
         phone: /const phone = usePhone\(\);\s*\n\s*const cbOn = /.test(eq),
         head: /\{sigOn && <th className="c-sg" title=\{sigma1dMemberTip\(s\.idx\)\}><Sig>\{SIGMA_1D_MEMBER\}<\/Sig><\/th>\}\s*\{cbOn && <th className="c-cb" title=\{contribTip\(s\.rows, s\.members\)\}>\{CONTRIB\}<\/th>\}\s*<\/tr><\/thead>/.test(eq),
         caption: eq.includes('<div className="minih">{title}{cbOn && <span className="c-cbcap"> · {CONTRIB_CAPTION}</span>}</div>'),
@@ -11028,7 +11029,7 @@ process.on("exit", (code) => { fs.writeFileSync(process.env.ST_SEEN, JSON.string
       ck(`R10: a server of before whose sectors are within ${gap.toFixed(3)} of the rule's in every figure (GOOG 0.30 and GOOGL 0.31 in a list of ${small.length} lines) is told apart: the lines named with the rule's sectors ("${hs?.now}"), none with main's (${JSON.stringify(hs?.old)})`,
         !!hs && hs.now === "GOOGL and GOOG" && hs.old === null && gap > 1e-3 && gap < 1 && newS.length === oldS.length, { hs, gap });
       const eq = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string;
-      const drawn = { here: /const here = useMemo\(\(\) => \(s \? onceHere\(s\.idx, s\.rows, s\.sectors\) : null\), \[s\]\);/.test(eq), sectors: eq.includes("title={sectorsTip(ix.stats, here)}"), w: eq.includes("const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);") };
+      const drawn = { here: /const here = useMemo\(\(\) => \(s \? onceHere\(s\.idx, s\.rows, s\.sectors\) : null\), \[s\]\);/.test(eq), sectors: eq.includes("title={sectorsTip(sx, here)}"), w: eq.includes("const wTip = weightTip(s.idx, here), mTip = mcapShareTip(s.quoteAt ? fmtStamp(s.quoteAt) : null, s.idx, here);") };
       ck(`R10: EQUITIES draws them so (${Object.entries(drawn).map(([k, v]) => `${k} ${v}`).join(", ")})`, Object.values(drawn).every(Boolean), drawn);
       // R11: Help's "Sector performance" row, both layouts
       const help = readText(new URL("../web/src/components/Help.tsx", import.meta.url), "utf8") as string;
@@ -11620,6 +11621,7 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
         keepSet: (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); },
         keepPut: async (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); return true; },   // (the re-check of STALE-1's review: useApi keeps through it, knowing whether it kept)
         keepClear: async () => { calls.keepClear++; store.clear(); },
+        keepDel: (k: string) => { store.delete(k); },   // (a 404's: STALE-2's final check)
       };
       // (backsSoFar: NET-2, 21 Dec 2026, which useApi reads at each ask: the connection never comes back in this world)
       const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, netOk: () => undefined, netFail: () => undefined, backsSoFar: () => 0 }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
@@ -12328,20 +12330,28 @@ for (const c of W.cases) {
     const asked: Array<{ action: string; params: unknown; ok: (d: unknown) => void; no: (e: unknown) => void }> = [];
     const apiMod = { ApiError, apiConfigured: true, DB_UNREAD: DB, getToken: () => null, tokenId: () => null, api: (action: string, params: unknown) => new Promise((ok, no) => { asked.push({ action, params, ok, no }); }) };
     const store = new Map<string, { at: number; data: unknown }>();
-    const load = (code: string, mods: Record<string, unknown>, timers?: { setTimeout: unknown; clearTimeout: unknown }) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "window", "setTimeout", "clearTimeout", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, { DEV: false }, { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true }, timers?.setTimeout ?? setTimeout, timers?.clearTimeout ?? clearTimeout); return module.exports; };
+    const load = (code: string, mods: Record<string, unknown>, timers?: { setTimeout: unknown; clearTimeout: unknown }, win?: EventTarget) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "window", "setTimeout", "clearTimeout", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, { DEV: false }, win ?? { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true }, timers?.setTimeout ?? setTimeout, timers?.clearTimeout ?? clearTimeout); return module.exports; };
     const keepReal = load(js("keep.ts"), {}) as { keepKey: (u: string | null, a: string, p: Record<string, unknown> | undefined) => string };
     // (`noDb`: this device keeps nothing, lib/keep.ts with no IndexedDB: every read of the store null, nothing written)
     let noDb = false;
-    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => (noDb ? null : store.get(k) ?? null), keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; } };   // (an hour old: a time no answer of this run has)
+    // (`keepHold`: where set, the device's reads wait for it, a slow store: STALE-2's eighth check)
+    let keepHold: Promise<void> | null = null;
+    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => { if (keepHold) await keepHold; return noDb ? null : store.get(k) ?? null; }, keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; }, keepDel: (k: string) => { store.delete(k); } };   // (an hour old: a time no answer of this run has; keepDel: a 404's, STALE-2's final check)
     let bar: { at: number; why: string } | null = null;
-    const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => undefined, backsSoFar: () => 0, onReturn: () => () => undefined };
+    const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => { refusalOvers++; }, backsSoFar: () => 0, onReturn: () => () => undefined };
+    let refusalOvers = 0;   // (how many times a panel said the server serves again: STALE-2's fourth check)
+    // (its fifth check: where set, a panel saying the server serves again sends the BACK_EVENT that says so to itself, as
+    // lib/net.ts sends it to the page; each panel has its own window here, so no other panel of these cases hears it)
+    let backOnOver = false;
     // one panel: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
     type St = { data: unknown; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: string | null; missing?: boolean };
     // (`own`: useApi's fourth argument, the review of STALE-1: a screen that draws only this request's answer, RESEARCH's piece and the stock page's symbol)
     const panel = (action: string, params: Record<string, unknown>, own = false) => {
       // deno-lint-ignore no-explicit-any
-      const cells: any[] = [], pending: Array<() => void> = [], slow: Array<() => void> = []; let i = 0, queued = false, state: St | null = null, cur = { action, params };
-      const timers = { setTimeout: (f: () => void) => { slow.push(f); return slow.length; }, clearTimeout: (n: number) => { if (n) slow[n - 1] = () => undefined; } };
+      // (the timers by an id of their own: an id of a timer gone at the slow wait, cleared after it, cleared a hole into the
+      // list, or a later timer that had its place: STALE-2's review, whose case clears one so)
+      const cells: any[] = [], pending: Array<() => void> = [], slow = new Map<number, () => void>(); let i = 0, queued = false, state: St | null = null, cur = { action, params }, tid = 0;
+      const timers = { setTimeout: (f: () => void) => { slow.set(++tid, f); return tid; }, clearTimeout: (n: number) => { slow.delete(n); } };
       const draw = () => { queued = false; i = 0; state = useApi(cur.action, cur.params, 1, own); for (const f of pending.splice(0)) f(); };
       const again = () => { if (!queued) { queued = true; queueMicrotask(draw); } };
       const React = {
@@ -12350,9 +12360,10 @@ for (const c of W.cases) {
         useEffect: (f: () => unknown, deps?: unknown[]) => { const k = i++, c = cells[k]; if (!c || !deps || deps.some((d, j) => !Object.is(d, c.deps[j]))) pending.push(() => { if (c?.cleanup) c.cleanup(); const cl = f(); cells[k] = { deps, cleanup: typeof cl === "function" ? cl : null }; }); },
         useCallback: (f: unknown) => f,
       };
-      const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": netMod, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers) as { useApi: (a: string, p: unknown, t: number, own?: boolean) => St };
+      const winT = new EventTarget(), net = { ...netMod, refusalOver: () => { netMod.refusalOver(); if (backOnOver) winT.dispatchEvent(new Event(netMod.BACK_EVENT)); } };
+      const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": net, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers, winT) as { useApi: (a: string, p: unknown, t: number, own?: boolean) => St };
       draw();
-      return { get state() { return state!; }, open: (p: Record<string, unknown>) => { cur = { ...cur, params: p }; draw(); }, slowWait: () => { for (const f of slow.splice(0)) f(); } };
+      return { get state() { return state!; }, open: (p: Record<string, unknown>) => { cur = { ...cur, params: p }; draw(); }, slowWait: () => { const due = [...slow.values()]; slow.clear(); for (const f of due) f(); } };
     };
     const settle = async () => { for (let k = 0; k < 30; k++) await new Promise((res) => setImmediate(res)); };
     const last = () => asked[asked.length - 1];
@@ -12401,12 +12412,179 @@ for (const c of W.cases) {
       const s = p.state, b1 = bar;
       bar = null; const q = panel("report", { id: 2 }); await settle(); last().no(NF()); await settle();
       const f = q.state, b2 = bar;
+      // (since STALE-2's final check a 404 that is the newest answer also removes the request's kept copy from the device:
+      // a panel opened with report 2 after it has none to draw at its slow wait; a kept copy on hand from the slow wait is
+      // a piece's no 404 has touched yet, report 4's, and goes from the device with its 404)
       bar = null; const r = panel("report", { id: 2 }); await settle(); r.slowWait(); await settle();
       const w = r.state, bw = bar; last().no(NF()); await settle();
       const g = r.state, b3 = bar;
       const none = (x: St) => x.data == null && x.missing === true && x.error === "not found" && !x.loading;
-      ck(`a 404 is not stood in for by a kept copy: report 2 read and kept, report 1 read, then report 2 again, removed since: ${said(s)}${s.missing ? " (missing)" : ""}, bar ${b1 ? b1.why : "none"}; a panel opened with it: ${said(f)}, bar ${b2 ? b2.why : "none"}; its kept copy on hand from the slow wait (${said(w)}, bar ${bw ? bw.why : "none"}), then the 404: ${said(g)}, bar ${b3 ? b3.why : "none"}`,
-        none(s) && b1 == null && none(f) && b2 == null && idOf(w) === 2 && w.keptAt != null && !!bw && bw.why === "slow" && none(g) && b3 == null, { s, b1, f, b2, w, g, b3 });
+      const p4 = panel("report", { id: 4 }); await settle(); last().ok(R(4)); await settle();
+      const has4 = () => [...store.keys()].some((k) => k.includes('"id":4')), kept4 = has4();
+      bar = null; const u4 = panel("report", { id: 4 }); await settle(); u4.slowWait(); await settle();
+      const w4 = u4.state, bw4 = bar; last().no(NF()); await settle(); const g4 = u4.state, b4 = bar, left4 = has4();
+      ck(`a 404 is not stood in for by a kept copy: report 2 read and kept, report 1 read, then report 2 again, removed since: ${said(s)}${s.missing ? " (missing)" : ""}, bar ${b1 ? b1.why : "none"}; a panel opened with it: ${said(f)}, bar ${b2 ? b2.why : "none"}; another opened with it, slow: ${said(w)}, bar ${bw ? bw.why : "none"}, then the 404: ${said(g)}, bar ${b3 ? b3.why : "none"}; report 4 read and kept (${kept4}${p4 ? "" : ""}), opened in a panel, its kept copy on hand from the slow wait (${said(w4)}, bar ${bw4 ? bw4.why : "none"}), then the 404: ${said(g4)}, bar ${b4 ? b4.why : "none"}, its copy on the device ${left4 ? "still" : "gone"}`,
+        none(s) && b1 == null && none(f) && b2 == null && w.data == null && bw == null && none(g) && b3 == null
+          && kept4 && idOf(w4) === 4 && w4.keptAt != null && !!bw4 && bw4.why === "slow" && none(g4) && b4 == null && !left4, { s, b1, f, b2, w, g, b3, w4, g4, b4, left4 });
+      // STALE-2: the 404 on hand, the same request asked again (its counter moved, as the app's refresh asks a refused read
+      // again) and slow: the slow wait keeps "Not found" and draws no kept copy over it, the 404 too once it comes back
+      bar = null; r.open({ id: 2, v: 2 }); await settle(); r.slowWait(); await settle();
+      const h = r.state, bh = bar; last().no(NF()); await settle(); const h2 = r.state;
+      const stillNone = (x: St) => x.data == null && x.missing === true && x.error === "not found";
+      ck(`STALE-2: a 404 asked again slowly is not stood in for by its kept copy either: the slow wait ${said(h)}${h.missing ? " (missing)" : ""}, bar ${bh ? bh.why : "none"}; the 404 back: ${said(h2)}`,
+        stillNone(h) && bh == null && none(h2), { h, bh, h2 });
+      // its review: nor when an ask again fails (the 404 on hand, then a refusal): "Not read" over its words, and the ask
+      // after it slow, still no kept copy (it came back with the next failure, under its dated bar); and another piece kept
+      // on this device, opened after the 404, is shown from its kept copy at the slow wait, as before
+      bar = null; r.open({ id: 2, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const j = r.state, bj = bar;
+      bar = null; r.open({ id: 2, v: 4 }); await settle(); r.slowWait(); await settle(); const j2 = r.state, bj2 = bar; last().no(NF()); await settle();
+      const k3 = panel("report", { id: 3 }); await settle(); last().ok(R(3)); await settle();
+      bar = null; r.open({ id: 3 }); await settle(); r.slowWait(); await settle(); const k = r.state, bk = bar; last().ok(R(3)); await settle();
+      ck(`STALE-2 (its review): after the 404 an ask again that fails: ${said(j)}, bar ${bj ? bj.why : "none"}; the next one slow: ${said(j2)}, bar ${bj2 ? bj2.why : "none"}; another piece kept on this device, opened after it, slow: ${said(k)}${k.keptAt != null ? " (kept)" : ""}, bar ${bk ? bk.why : "none"} (${k3 ? "its copy read" : ""})`,
+        j.data == null && j.error === DB && bj == null && j2.data == null && bj2 == null && idOf(k) === 3 && k.keptAt != null && !!bk && bk.why === "slow", { j, bj, j2, bj2, k, bk });
+      // its re-check: the 404 holds whatever the panel draws between (it was kept in the state, and went with the next
+      // piece drawn): report 1 removed, report 2 drawn from its kept copy under a failure, then report 1 again failing; and
+      // report 2 drawn at its slow wait, left unanswered, then report 1 again slow. No report 1, no bar, either way
+      const NC = () => new ApiError(0, "No connection to the Monitor's server");
+      const t = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();   // (RESEARCH's piece: its own request's answer only)
+      t.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      t.open({ id: 1 }); await settle(); last().no(NF()); await settle(); const x0 = t.state;
+      t.open({ id: 2 }); await settle(); last().no(NC()); await settle(); const x1 = t.state;
+      bar = null; t.open({ id: 1 }); await settle(); last().no(NC()); await settle(); const x2 = t.state, bx2 = bar;
+      t.open({ id: 2, v: 2 }); await settle(); t.slowWait(); await settle(); const x3 = t.state;
+      bar = null; t.open({ id: 1, v: 2 }); await settle(); t.slowWait(); await settle(); const x4 = t.state, bx4 = bar; last().no(NF()); await settle(); const x5 = t.state;
+      ck(`STALE-2 (its re-check): report 1 removed (${said(x0)}), report 2 drawn under a failure (${said(x1)}${x1.keptAt != null ? ", kept" : ""}), report 1 again failing: ${said(x2)}, bar ${bx2 ? bx2.why : "none"}; report 2 at its slow wait (${said(x3)}), report 1 again slow: ${said(x4)}, bar ${bx4 ? bx4.why : "none"}; its 404: ${said(x5)}`,
+        none(x0) && idOf(x1) === 2 && x1.keptAt != null && x2.data == null && bx2 == null && idOf(x3) === 2 && idOf(x4) !== 1 && bx4 == null && none(x5), { x0, x1, x2, bx2, x3, x4, bx4, x5 });
+      // its final check: whether a piece is gone goes by the newest answered ask of it. A late 404 of an abandoned ask, after
+      // a newer ask of the piece was answered: the piece stays, its copy kept from that answer drawn when an ask again fails
+      // (it said "Not read"). A late answer of an abandoned ask after a newer 404: the piece stays gone, its copy not
+      // written again (it was drawn under "No connection" at the next failure)
+      store.clear();
+      const o1 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o1.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      o1.open({ id: 1, v: 2 }); await settle(); const lateNo = last();
+      o1.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      o1.open({ id: 1, v: 3 }); await settle(); last().ok(R(1)); await settle();
+      lateNo.no(NF()); await settle(); const y0 = o1.state;
+      o1.open({ id: 2, v: 3 }); await settle(); last().ok(R(2)); await settle();
+      bar = null; o1.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const y1 = o1.state, by1 = bar;
+      store.clear();
+      const o2 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o2.open({ id: 1, v: 2 }); await settle(); const lateOk = last();
+      o2.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      o2.open({ id: 1, v: 3 }); await settle(); last().no(NF()); await settle(); const z0 = o2.state;
+      lateOk.ok(R(1)); await settle(); const z1 = o2.state, kept1 = [...store.keys()].some((k) => k.includes('"id":1'));
+      bar = null; o2.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const z2 = o2.state, bz2 = bar;
+      ck(`STALE-2 (its final check): a late 404 of an abandoned ask after a newer answer of report 1: on screen ${said(y0)}; report 1 asked again failing: ${said(y1)}, bar ${by1 ? by1.why : "none"}; a late answer of an abandoned ask after a newer 404: ${said(z0)}, then ${said(z1)}, its copy on the device ${kept1 ? "written again" : "none"}; asked again failing: ${said(z2)}, bar ${bz2 ? bz2.why : "none"}`,
+        idOf(y0) === 1 && idOf(y1) === 1 && y1.keptAt != null && y1.error != null && none(z0) && z1.data == null && !kept1 && z2.data == null && bz2 == null, { y0, y1, by1, z0, z1, kept1, z2, bz2 });
+      // its second final check: a kept copy drawn at an ask's slow wait goes when an abandoned ask's 404 lands as the newest
+      // answer, and the failure of the ask on its way says "Not read" (it kept the removed piece under its dated bar); and
+      // an answer after a 404 makes the piece there again, its copy kept and drawn when an ask again fails
+      store.clear();
+      const o3 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o3.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      o3.open({ id: 1, v: 2 }); await settle(); const heldNo = last(); o3.slowWait(); await settle(); const q0 = o3.state;
+      o3.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      bar = null; o3.open({ id: 1, v: 3 }); await settle(); const onWay = last(); o3.slowWait(); await settle(); const q1 = o3.state, bq1 = bar;
+      heldNo.no(NF()); await settle(); const q2 = o3.state, bq2 = bar;
+      onWay.no(NC()); await settle(); const q3 = o3.state, bq3 = bar;
+      store.clear();
+      const o4 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o4.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();   // (an answer on hand stays through its own 404: STALE-1)
+      o4.open({ id: 1, v: 2 }); await settle(); last().no(NF()); await settle(); const r0 = o4.state;
+      o4.open({ id: 1, v: 3 }); await settle(); last().ok(R(1)); await settle(); const r1 = o4.state;
+      o4.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      bar = null; o4.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const r2 = o4.state, br2 = bar;
+      ck(`STALE-2 (its second final check): report 1's kept copy drawn at a slow wait (${said(q0)}), report 2, report 1 again slow (${said(q1)}, bar ${bq1 ? bq1.why : "none"}); the abandoned ask's 404 lands: ${said(q2)}, bar ${bq2 ? bq2.why : "none"}; the ask on its way fails: ${said(q3)}, bar ${bq3 ? bq3.why : "none"}. Report 1 404 (${said(r0)}), then answered (${said(r1)}), report 2, report 1 again failing: ${said(r2)}, bar ${br2 ? br2.why : "none"}`,
+        idOf(q0) === 1 && q0.keptAt != null && idOf(q1) === 1 && q1.keptAt != null && q2.data == null && bq2 == null && q3.data == null && q3.error != null && bq3 == null
+          && none(r0) && idOf(r1) === 1 && r1.keptAt == null && idOf(r2) === 1 && r2.keptAt != null && r2.error != null && !!br2, { q0, q1, q2, bq2, q3, bq3, r0, r1, r2, br2 });
+      // its third check: an answer to an ask the panel left, of the request it asks now, is drawn as the fresh answer it is
+      // (it said "Not read", or kept an older copy, until the next refresh), also where it answers a piece removed before
+      const Vb2 = { report: { id: 1, title: "report 1 v2" } }, titleOf = (x: St) => (x.data as { report?: { title?: string } } | null)?.report?.title ?? null;
+      store.clear();
+      const ob5 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      ob5.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob5.open({ id: 1, v: 2 }); await settle(); const leftB = last();
+      ob5.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob5.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const ab0 = ob5.state;
+      bar = null; leftB.ok(Vb2); await settle(); const ab1 = ob5.state, bab1 = bar;
+      store.clear();
+      const ob6 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      ob6.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob6.open({ id: 1, v: 2 }); await settle(); last().no(NF()); await settle(); const ab2 = ob6.state;
+      ob6.open({ id: 1, v: 3 }); await settle(); const leftB2 = last();
+      ob6.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob6.open({ id: 1, v: 4 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const ab3 = ob6.state;
+      leftB2.ok(Vb2); await settle(); const ab4 = ob6.state;
+      ck(`STALE-2 (its third check): report 1 asked and left, report 2, report 1 again refused: ${said(ab0)}; the left ask's answer lands: "${titleOf(ab1)}"${ab1.keptAt != null ? " (kept)" : ""}${ab1.error ? `, "${ab1.error}"` : ""}, bar ${bab1 ? bab1.why : "none"}. Report 1 removed (${said(ab2)}), asked and left, report 2, report 1 again refused (${said(ab3)}); the left ask's answer lands: "${titleOf(ab4)}"${ab4.keptAt != null ? " (kept)" : ""}`,
+        idOf(ab0) === 1 && ab0.keptAt != null && ab0.error === DB && titleOf(ab1) === "report 1 v2" && ab1.keptAt == null && ab1.error == null && bab1 == null
+          && none(ab2) && ab3.data == null && ab3.error === DB && titleOf(ab4) === "report 1 v2" && ab4.keptAt == null && ab4.error == null, { ab0, ab1, bab1, ab2, ab3, ab4 });
+      // its fourth check: an answer heard from a left ask is taken as the panel's own ask's. Drawn fresh where the panel was
+      // refused, the server serves again (refusalOver: it was never said, the other refused panels under the bar until the
+      // app's refresh); a newer 404 heard then is taken as its own 404 would be: the answer on hand stays under the server's
+      // error with its time, the panel refused and so asked again (it stayed with no bar, never asked again)
+      const VdA = { report: { id: 1, title: "report 1 A" } };
+      store.clear();
+      const o7 = panel("report", { id: 2 }, true); await settle(); last().ok(R(2)); await settle();
+      o7.open({ id: 1 }); await settle(); const askA = last();
+      o7.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      o7.open({ id: 1, v: 2 }); await settle(); const askB = last();
+      o7.open({ id: 2, v: 3 }); await settle(); last().ok(R(2)); await settle();
+      o7.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const hd0 = o7.state, ovd0 = refusalOvers;
+      const asksD = asked.length; backOnOver = true; askA.ok(VdA); await settle(); backOnOver = false; const hd1 = o7.state, ovd1 = refusalOvers, againD = asked.length - asksD;
+      bar = null; askB.no(NF()); await settle(); const hd2 = o7.state, bhd2 = bar;
+      // (a panel's own 404 over its kept copy going straight to "Not found" is held by stale-review-2 15f: here the device's
+      // read answers within the same task, so the "Loading" drawn between, when the panel heard its own 404, never shows)
+      ck(`STALE-2 (its fourth check): report 1 asked and left twice, report 2, report 1 again refused (${said(hd0)}); the first left ask's answer heard: "${titleOf(hd1)}"${hd1.keptAt != null ? " (kept)" : ""}${hd1.error ? `, "${hd1.error}"` : ""}, the server said to serve again ${ovd1 - ovd0} time(s), the panel asking again ${againD} time(s) (its fifth check); the second left ask's 404 heard: "${titleOf(hd2)}", "${hd2.error}"${hd2.missing ? " (missing)" : ""}, ${hd2.refused ?? "not refused"}, bar ${bhd2 ? bhd2.why : "none"}`,
+        hd0.data == null && hd0.error === DB && titleOf(hd1) === "report 1 A" && hd1.keptAt == null && hd1.error == null && ovd1 - ovd0 === 1 && againD === 0
+          && titleOf(hd2) === "report 1 A" && hd2.error === "not found" && hd2.missing === true && hd2.refused === "server" && !!bhd2 && bhd2.why === "server"
+          , { hd0, hd1, ovd0, ovd1, hd2, bhd2 });
+      // signed in: the requests keyedD with the account (lib/keep.ts), as for every reader who signs in; an answer to a left
+      // ask is drawn there too (keyedD without the account, nothing was ever drawn for a signed-in reader)
+      apiMod.getToken = () => "tok-u1" as unknown as null; apiMod.tokenId = () => "u1" as unknown as null;
+      try {
+        store.clear();
+        const o9 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+        const keyedD = [...store.keys()].some((k) => k.startsWith("u1|report|"));
+        o9.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+        o9.open({ id: 1, v: 2 }); await settle(); const leftS = last();
+        o9.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+        o9.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const si0 = o9.state;
+        leftS.ok(VdA); await settle(); const si1 = o9.state;
+        ck(`STALE-2 (its fourth check), signed in: kept by the account's key (${keyedD}); report 1 asked and left, report 2, report 1 again refused (${said(si0)}); the left ask's answer: "${titleOf(si1)}"${si1.keptAt != null ? " (kept)" : ""}`,
+          keyedD && idOf(si0) === 1 && si0.keptAt != null && titleOf(si1) === "report 1 A" && si1.keptAt == null && si1.error == null, { keyedD, si0, si1 });
+      } finally { apiMod.getToken = () => null; apiMod.tokenId = () => null; }
+      // its eighth check: the panel's own ask refused, and while its failure waits for the device's read, an answer of the
+      // same request heard (a left ask's): the answer stays, fresh, with no error (the failure put the database's words
+      // back over it, the panel no longer refused and so not asked again until the app's refresh)
+      {
+        store.clear();
+        const VE = { report: { id: 1, title: "report 1 E" } }, titleE = (x: St) => (x.data as { report?: { title?: string } } | null)?.report?.title ?? null;
+        const oe = panel("report", { id: 2 }, true); await settle(); last().ok(R(2)); await settle();
+        oe.open({ id: 1 }); await settle(); const leftE = last();
+        oe.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+        oe.open({ id: 1, v: 2 }); await settle(); const ownE = last();
+        let release = () => undefined as void; keepHold = new Promise<void>((res) => { release = res; });
+        try { bar = null; ownE.no(new ApiError(500, DB)); await settle(); leftE.ok(VE); await settle(); release(); await settle(); } finally { keepHold = null; }
+        const e1 = oe.state, be1 = bar;
+        ck(`STALE-2 (its eighth check): report 1 asked and left, report 2, report 1 again; its own ask refused and, while that failure reads the device, the left ask's answer heard: "${titleE(e1)}"${e1.keptAt != null ? " (kept)" : ""}${e1.error ? `, "${e1.error}"` : ""}, bar ${be1 ? be1.why : "none"}`,
+          titleE(e1) === "report 1 E" && e1.keptAt == null && e1.error == null && e1.loading === false && be1 == null, { e1, be1 });
+      }
+      // its tenth check: a panel refused once and since asked again (report 2's kept copy drawn at the slow wait, its ask on
+      // its way) hears an answer: no refusal of its own on hand, so the server is not said to serve again (it was, the panel's
+      // last refusal still noted, and every refused panel on the page was asked again, the 10 s gap spent)
+      {
+        store.clear();
+        const VF = { report: { id: 2, title: "report 2 F" } }, titleF = (x: St) => (x.data as { report?: { title?: string } } | null)?.report?.title ?? null;
+        const of1 = panel("report", { id: 2 }, true); await settle(); last().ok(R(2)); await settle();
+        of1.open({ id: 1 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const g0 = of1.state;
+        of1.open({ id: 2, v: 2 }); await settle(); const leftF = last();
+        of1.open({ id: 3 }); await settle();
+        of1.open({ id: 2, v: 3 }); await settle(); of1.slowWait(); await settle(); const g1 = of1.state;
+        const ovF0 = refusalOvers; leftF.ok(VF); await settle(); const g2 = of1.state, ovF1 = refusalOvers;
+        ck(`STALE-2 (its tenth check): report 1 refused (${said(g0)}), then report 2 asked and left, report 3, report 2 again: its kept copy at the slow wait (${said(g1)}); the left ask's answer heard: "${titleF(g2)}"${g2.keptAt != null ? " (kept)" : ""}, the server said to serve again ${ovF1 - ovF0} time(s)`,
+          g0.data == null && g0.error === DB && idOf(g1) === 2 && g1.keptAt != null && g1.error == null && titleF(g2) === "report 2 F" && g2.keptAt == null && ovF1 - ovF0 === 0, { g0, g1, g2, ovF0, ovF1 });
+      }
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
