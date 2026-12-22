@@ -43,11 +43,9 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms, step = 100) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(step); } return !!(await f()); };
 const go = (p, h) => p.evaluate((h) => { location.hash = h; }, h);
-const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).first().selectOption(value);
 const bar = (p) => p.evaluate(() => document.querySelector("#netbar")?.textContent.replace(/\s+/g, " ").trim() ?? null);
 // a kept copy is written as the answer lands (lib/keep.ts, IndexedDB): wait until it is in the store
-const keptNow = (p, key) => p.evaluate((key) => new Promise((res) => { const r = indexedDB.open("om-keep", 1); r.onsuccess = () => { try { const g = r.result.transaction("api").objectStore("api").get(key); g.onsuccess = () => res(!!g.result); g.onerror = () => res(false); } catch { res(false); } }; r.onerror = () => res(false); }), key);
-const keptIn = (p, key) => until(() => keptNow(p, key), 5000, 150);
+const keptIn = (p, key) => until(() => p.evaluate((key) => new Promise((res) => { const r = indexedDB.open("om-keep", 1); r.onsuccess = () => { try { const g = r.result.transaction("api").objectStore("api").get(key); g.onsuccess = () => res(!!g.result); g.onerror = () => res(false); } catch { res(false); } }; r.onerror = () => res(false); }), key), 5000, 150);
 const fresh = async (b, opts, init) => {
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
@@ -55,19 +53,13 @@ const fresh = async (b, opts, init) => {
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p);
   return { ctx, p, errs };
 };
-// RESEARCH's pieces, each answered as `how` says now: "ok", "500" (the database's words), "404", "cut" or ["slow", ms]
+// RESEARCH's pieces, each answered as `how` says now: "ok", "500" (the database's words) or ["slow", ms]
 const research = (p, how) => p.route("**/fakeapi?*", async (r) => { const q = new URL(r.request().url()).searchParams;
   if (q.get("action") !== "report") return r.fallback();
   const id = Number(q.get("id")), w = how[`report:${id}`] ?? "ok";
-  (how.__asks ??= []).push(id);   // (every piece asked, in order: STALE-2's fifth check)
-  if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); if (w[2] === "cut") return r.abort("internetdisconnected").catch(() => {});
-    if (w[2] === "v2") return send(r, 200, { report: { ...report(id), title: `PIECE-${id}-v2`, summary: `PIECE-${id}-v2` } }); }   // (the summary: a phone heads the piece with the list's title)   // (["slow", ms, "404" | "cut" | "v2"]: STALE-2)
-  if (w === "404") return send(r, 404, { error: "no such piece" });
-  if (w === "cut") return r.abort("internetdisconnected").catch(() => {});   // (no answer: STALE-2's final check)
+  if (Array.isArray(w)) await sleep(w[1]);
   if (w === "500") return send(r, 500, { error: DB_UNREAD });
   return send(r, 200, { report: { ...report(id), title: `PIECE-${id}` } }); });
-// the text of RESEARCH's document, whatever it draws (its title on both layouts)
-const docText = (p, layout) => p.evaluate((layout) => document.querySelector(layout === "desktop" ? '.panel[data-k="report"]' : ".mp-doc")?.textContent ?? "", layout);
 // what RESEARCH's document draws now: the piece's own (`doc`: its title on a computer, its key on a phone), or the box of a
 // screen that has nothing to show (`title` over `line`)
 const view = (p, layout) => p.evaluate((layout) => {

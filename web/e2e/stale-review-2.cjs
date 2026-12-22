@@ -10,16 +10,11 @@
 // Run from web/:  node e2e/run.cjs stale-review-2   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs"); const { report } = require("./standin.cjs");
 const LIVE = "http://localhost:5181/orrery-market-monitor/";
-const PF = require("./pf-net5.json");
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const DB_UNREAD = "the Monitor's database could not be read";
 const H = { "access-control-allow-origin": "*" };
 const send = (r, status, body) => r.fulfill({ status, contentType: "application/json", headers: H, body: JSON.stringify(body) }).catch(() => {});
 const DESK = ["desktop", { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, ""], PHONE = ["phone", { ...devices["iPhone 13"] }, "?phone=new"], SE = ["iPhone SE", { ...devices["iPhone SE"] }, "?phone=new"];
-// a time as the page writes one ("22 Dec 07:51 SGT"), and the bar's two sentences with it
-const STAMP = "\\d{1,2} [A-Z][a-z]{2} \\d\\d:\\d\\d SGT";
-const SLOW_BAR = new RegExp(`^Slow connection\\. Data from ${STAMP}\\.$`), DB_BAR = new RegExp(`^The Monitor's database could not be read\\. Data from ${STAMP}\\.$`);
-const stampOf = (s) => (s ?? "").match(new RegExp(STAMP))?.[0] ?? null;
 const q2 = (s) => (s == null ? "none" : `"${s}"`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const until = async (f, ms, step = 100) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await sleep(step); } return !!(await f()); };
@@ -58,37 +53,6 @@ const view = (p, layout) => p.evaluate((layout) => {
 }, layout);
 const piece = (v, id, layout) => v.doc === (layout === "desktop" ? `PIECE-${id}` : `report:${id}`);
 const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : `"${v.title}"`);
-
-// the paper book's stand-in: the orders `st.ids` (newest first), working until cancelled; `st.list` how a read of the list
-// is answered now and `st.one` one order's ("ok", "500", or [ms, either] after a wait); a cancel is answered as `st.refuse`
-// says for its order ("500"), else with the order cancelled, and noted in `st.cancels`; `st.off`: no request answered;
-// `st.books` how a read of the book and of the list of books is answered (as `st.list`); `st.markets` the markets a read of
-// the list gives (else the stand-in's, Tokyo's opening passed: no markets line)
-const base = PF.pf_orders.orders[0];
-const ord = (id, at) => ({ ...base, id, symbol: ["7203.T", "6758.T", "9984.T"][(id - 1) % 3], state: at ? "cancelled" : "working", cancelledAt: at ?? null });
-const book = async (p, st) => {
-  st.cancels = []; st.done = {};
-  const after = async (w) => { if (Array.isArray(w)) { await sleep(w[0]); return w[1]; } return w; };
-  await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()), a = u.searchParams.get("action"), ok = (x) => send(r, 200, x);
-    if (st.off) return r.abort("internetdisconnected").catch(() => {});   // (a route's answer is given whatever the context's offline says)
-    if (a === "pf_list" && st.lst === "404") return send(r, 404, { error: "Paper portfolios are not available yet." });   // (the server's paper switch off: 14)
-    if (a === "pf_list" || a === "pf_get") { const w = await after(st.books ?? "ok"); return w === "500" ? send(r, 500, { error: DB_UNREAD }) : ok(PF[a]); }
-    if (a === "pf_form") return ok(PF.pf_form);
-    if (a === "pf_orders") { const w = await after(st.list ?? "ok"); return w === "500" ? send(r, 500, { error: DB_UNREAD }) : ok({ ...PF.pf_orders, orders: st.ids.map((i) => ord(i, st.done[i])), ...(st.markets ? { markets: st.markets } : {}) }); }
-    if (a === "pf_order" && r.request().method() === "GET") { const w = await after(st.one ?? "ok"), id = Number(u.searchParams.get("order"));
-      return w === "500" ? send(r, 500, { error: DB_UNREAD }) : ok({ ...PF.pf_order, order: ord(id, st.done[id]), events: [...PF.pf_order.events, ...(st.done[id] ? [{ kind: "cancelled", by: "account", at: st.done[id] }] : [])] }); }
-    if (a === "pf_order_cancel") { let id = null; try { id = Number(JSON.parse(r.request().postData() || "{}").order); } catch {} st.cancels.push(id);
-      if (st.refuse?.[id]) return send(r, 500, { error: DB_UNREAD });
-      if (st.done[id]) return send(r, 400, { error: "This order is not working." });
-      st.done[id] = new Date().toISOString(); return ok({ order: ord(id, st.done[id]) }); }
-    return r.fallback(); });
-};
-const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-order='${id}'] .pf-cancel` : `#pf-working .pfp-order[data-order='${id}'] .pf-cancel`);
-const centre = (p, sel) => p.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + r.height / 2) }; }, sel);
-// what a press at a point lands on: a CANCEL (whose, live or held), or else what is there
-const underAt = (p, at) => p.evaluate(([x, y]) => { const e = document.elementFromPoint(x, y); if (!e) return "nothing"; const c = e.closest(".pf-cancel"); if (c) return `order ${c.getAttribute("data-cancel")}'s CANCEL, ${c.disabled ? "held" : "live"}`; const o = e.closest("[data-order]"); return o ? `order ${o.getAttribute("data-order")}'s row` : e.tagName.toLowerCase(); }, [at.x, at.y]);
-// the lines over the lists, the bar, and the CANCEL `sel` (live or held)
-const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.querySelector(s)?.textContent.replace(/\s+/g, " ").trim() ?? null; const c = sel && document.querySelector(sel); return { kept: t("#pf-orders-kept"), stale: t("#pf-orders-stale"), msg: t("#pf-orders-msg"), bar: t("#netbar"), cancel: c ? (c.disabled ? "held" : "live") : null }; }, sel ?? null);
 
 (async () => { const b = await chromium.launch();
   // 15 (STALE-2, the final check of ERR-2) a piece removed since it was kept on this device answers 404, "Not found"; asked
@@ -498,6 +462,34 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     await sleep(6000); const bar6 = await bar(p), again = policyAsks.length - asks0;
     ck(`POLICY RATES kept (${kept}), then refused after a reload, under the database's words (${refused}); PERIOD to 3M, both US asks (${both}), the first refused and the second answered at once: POLICY RATES asked again ${again} time(s), the bar 6 s on ${q2(bar6)}`,
       kept && refused && both && again >= 1 && !/database/.test(bar6 ?? "") && errs.length === 0, { again, bar6, errs });
+    await ctx.close(); }
+  // 17g (STALE-2's tenth check) RESEARCH with its NOTES list refused and report 1 refused, after the server's 10 s gap:
+  // report 2 asked (its answer, a new text, 4 s away), report 3, report 2 again (held): the slow wait draws report 2's kept
+  // copy; the first answer lands and is heard: the panel was refused once but has asked again since, so the server is not
+  // said to serve again and NOTES is not asked again (it was, and the gap spent: a panel that did serve again then could
+  // not say so)
+  {
+    console.log(`\n[17g RESEARCH refused once, a kept copy drawn since, an answer heard, desktop]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, DESK[1], () => { window.__backs = 0; window.addEventListener("om:back", () => { window.__backs++; }); });
+    await research(p, how);
+    let notesRefused = false, notesAsks = 0;
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams;
+      if (u.get("action") !== "notes") return r.fallback();
+      notesAsks++; return notesRefused ? send(r, 500, { error: DB_UNREAD }) : r.fallback(); });
+    await p.goto(LIVE + DESK[2] + "#research/report:2", { waitUntil: "networkidle" });
+    const read = await until(async () => piece(await view(p, "desktop"), 2, "desktop"), 10000) && await keptIn(p, '-|report|{"id":2}');
+    notesRefused = true; how["report:1"] = "500";
+    await p.goto(LIVE + DESK[2] + "#research/report:1", { waitUntil: "domcontentloaded" });
+    const refused = await until(async () => (await view(p, "desktop")).title === "Not read", 8000); await sleep(11500);
+    how["report:2"] = ["slow", 4000, "v2"]; await go(p, "#research/report:2"); await sleep(300);
+    how["report:3"] = ["slow", 12000]; await go(p, "#research/report:3"); await sleep(300);
+    how["report:2"] = ["slow", 15000]; await go(p, "#research/report:2"); await sleep(1800);
+    const k = await view(p, "desktop"), b0 = await p.evaluate(() => window.__backs), n0 = notesAsks;
+    const landed = await until(async () => (await docText(p, "desktop")).includes("PIECE-2-v2"), 4000); await sleep(800);
+    const backs = (await p.evaluate(() => window.__backs)) - b0, again = notesAsks - n0;
+    ck(`report 2 read and kept (${read}); NOTES and report 1 refused ("Not read": ${refused}); report 2 asked, report 3, report 2 again: its kept copy at the slow wait (${said(k)}); the first answer heard (${landed}): the server said to serve again ${backs} time(s), NOTES asked again ${again} time(s)`,
+      read && refused && piece(k, 2, "desktop") && landed && backs === 0 && again === 0 && errs.length === 0, { backs, again, errs });
     await ctx.close(); }
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);

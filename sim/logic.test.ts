@@ -12570,6 +12570,21 @@ for (const c of W.cases) {
         ck(`STALE-2 (its eighth check): report 1 asked and left, report 2, report 1 again; its own ask refused and, while that failure reads the device, the left ask's answer heard: "${titleE(e1)}"${e1.keptAt != null ? " (kept)" : ""}${e1.error ? `, "${e1.error}"` : ""}, bar ${be1 ? be1.why : "none"}`,
           titleE(e1) === "report 1 E" && e1.keptAt == null && e1.error == null && e1.loading === false && be1 == null, { e1, be1 });
       }
+      // its tenth check: a panel refused once and since asked again (report 2's kept copy drawn at the slow wait, its ask on
+      // its way) hears an answer: no refusal of its own on hand, so the server is not said to serve again (it was, the panel's
+      // last refusal still noted, and every refused panel on the page was asked again, the 10 s gap spent)
+      {
+        store.clear();
+        const VF = { report: { id: 2, title: "report 2 F" } }, titleF = (x: St) => (x.data as { report?: { title?: string } } | null)?.report?.title ?? null;
+        const of1 = panel("report", { id: 2 }, true); await settle(); last().ok(R(2)); await settle();
+        of1.open({ id: 1 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const g0 = of1.state;
+        of1.open({ id: 2, v: 2 }); await settle(); const leftF = last();
+        of1.open({ id: 3 }); await settle();
+        of1.open({ id: 2, v: 3 }); await settle(); of1.slowWait(); await settle(); const g1 = of1.state;
+        const ovF0 = refusalOvers; leftF.ok(VF); await settle(); const g2 = of1.state, ovF1 = refusalOvers;
+        ck(`STALE-2 (its tenth check): report 1 refused (${said(g0)}), then report 2 asked and left, report 3, report 2 again: its kept copy at the slow wait (${said(g1)}); the left ask's answer heard: "${titleF(g2)}"${g2.keptAt != null ? " (kept)" : ""}, the server said to serve again ${ovF1 - ovF0} time(s)`,
+          g0.data == null && g0.error === DB && idOf(g1) === 2 && g1.keptAt != null && g1.error == null && titleF(g2) === "report 2 F" && g2.keptAt == null && ovF1 - ovF0 === 0, { g0, g1, g2, ovF0, ovF1 });
+      }
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
