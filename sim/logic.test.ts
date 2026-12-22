@@ -12533,7 +12533,7 @@ for (const c of W.cases) {
       o7.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const hd0 = o7.state, ovd0 = refusalOvers;
       const asksD = asked.length; backOnOver = true; askA.ok(VdA); await settle(); backOnOver = false; const hd1 = o7.state, ovd1 = refusalOvers, againD = asked.length - asksD;
       bar = null; askB.no(NF()); await settle(); const hd2 = o7.state, bhd2 = bar;
-      // (a panel's own 404 over its kept copy going straight to "Not found" is held by stale-review 15f: here the device's
+      // (a panel's own 404 over its kept copy going straight to "Not found" is held by stale-review-2 15f: here the device's
       // read answers within the same task, so the "Loading" drawn between, when the panel heard its own 404, never shows)
       ck(`STALE-2 (its fourth check): report 1 asked and left twice, report 2, report 1 again refused (${said(hd0)}); the first left ask's answer heard: "${titleOf(hd1)}"${hd1.keptAt != null ? " (kept)" : ""}${hd1.error ? `, "${hd1.error}"` : ""}, the server said to serve again ${ovd1 - ovd0} time(s), the panel asking again ${againD} time(s) (its fifth check); the second left ask's 404 heard: "${titleOf(hd2)}", "${hd2.error}"${hd2.missing ? " (missing)" : ""}, ${hd2.refused ?? "not refused"}, bar ${bhd2 ? bhd2.why : "none"}`,
         hd0.data == null && hd0.error === DB && titleOf(hd1) === "report 1 A" && hd1.keptAt == null && hd1.error == null && ovd1 - ovd0 === 1 && againD === 0

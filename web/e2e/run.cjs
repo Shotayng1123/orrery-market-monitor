@@ -61,7 +61,7 @@ const SUITES = [
   // keeps nothing, the hover card, WORKING ORDERS' hold and lines, one order's page after a cancel); in part 3 beside
   // stale-switch, as every suite named in neither list (about 75 s alone where it was written; about 105 s with the checks
   // of its re-check, 22 Dec 2026: the book's page and the list of books over a refused re-read, the hold as the markets
-  // line or the book's line goes, and a computer's drawer, which no line holds)
+  // line or the book's line goes, and a computer's drawer, which no line holds; 120 s with its final review's, 32 checks)
   { name: "stale-review", needs: ["standin"] },
   { name: "dropdowns", needs: ["mock", "standin"] },
   { name: "classic-phone", needs: ["standin"] },
@@ -87,6 +87,12 @@ const SUITES = [
   { name: "one-format", needs: ["mock", "standin"] },
   { name: "layout-guard", needs: ["mock"] },
   { name: "layout-guard-2", needs: ["mock"] },
+  // STALE-2 (22 Dec 2026) and its checks: a 404 over kept copies, the answers of a request heard by every panel asking it,
+  // and EQUITIES' statistics named by their own list. They were the end of stale-review, which with them took 277 to 285 s
+  // on the engineer's machine and 312 to 318 s of its 360 on GitHub (60 checks, 0ba16cb's runs); a suite of their own
+  // (29 checks, about 175 s here), in part 2, the lightest part (its jobs 975 to 979 s of suites with 0ba16cb, part 3's
+  // 1,479 to 1,533 s), after layout-guard-2 (so it starts once phone-equities, three pages at once, has ended)
+  { name: "stale-review-2", needs: ["standin"] },
   { name: "layout-guard-instruments", needs: ["mock"] },
   { name: "instrument-pages", needs: ["mock", "standin"] },
   { name: "nothing-cut", needs: ["mock", "standin"] },
@@ -197,7 +203,7 @@ const SUITES = [
 // has ended; the parts take 15.0 to 19.9 min of suites (part 1; 15.9 to 21.2 before), 15.3 to 19.7 min (part 2; 14.3 to
 // 18.3 before) and 15.6 to 21.8 min (part 3, unchanged), at most 22.8 min with a half taking both its tries.
 const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
-const PART_TWO = ["back-online", "back-online-2", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "tab-guard", "tab-top", "tour", "update-bar"];
+const PART_TWO = ["back-online", "back-online-2", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "stale-review-2", "tab-guard", "tab-top", "tour", "update-bar"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {
   1: (n) => PART_ONE.includes(n),

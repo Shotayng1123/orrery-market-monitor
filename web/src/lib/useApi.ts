@@ -110,7 +110,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // (what the panel's own answer resets, before the server is said to serve again: the BACK_EVENT that says it
         // reaches this panel too, which asked again for the answer just drawn, its last ask having failed: its fifth check;
         // said by the teller once every panel has heard, where this one was refused: its seventh)
-        const refused = wasRefused.current;
+        // (refused: drawn so, or a refusal landed and not yet drawn, its fill still reading the device: `refusedLast`, set as
+        // it lands; that one stepping aside for this answer, the server was never said to serve again: its ninth check)
+        const refused = wasRefused.current || refusedLast.current;
         failed.current = false; refusedLast.current = false; wasRefused.current = false; waiting.current = false;
         set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null, gotAt: h.at ?? null, refused: null, missing: false, other: false }));
         return refused;
