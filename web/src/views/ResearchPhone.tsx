@@ -36,8 +36,8 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
   const back = () => { if (viaList.current) history.back(); else onSub(""); };
   useEffect(() => { if (sel) setLast(sel.key); }, [sel?.key]);
   useLayoutEffect(() => { scrollToY(reading ? 0 : listY.current); if (!reading) viaList.current = false; }, [reading]);
-  const rep = useApi<{ report: Report }>(sel?.src === "report" ? "report" : null, { id: sel?.id }, Math.floor(tick / 10));
-  const note = useApi<{ note: (Note & { pack?: Pack | WeeklyPack }) | null }>(sel?.src === "note" ? "note" : null, { d: sel?.d }, Math.floor(tick / 10));
+  const rep = useApi<{ report: Report }>(sel?.src === "report" ? "report" : null, { id: sel?.id }, Math.floor(tick / 10), true);
+  const note = useApi<{ note: (Note & { pack?: Pack | WeeklyPack }) | null }>(sel?.src === "note" ? "note" : null, { d: sel?.d }, Math.floor(tick / 10), true);
   // never the piece opened before under this title (a refresh keeps the last payload until the new one lands)
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;

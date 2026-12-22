@@ -340,7 +340,7 @@ table.pf-hist .st{color:var(--warn)}
 .pfp .mp-head.doc .mp-back{display:inline-flex;align-items:center;text-decoration:none}
 .pfp-title{margin:14px 8px 6px;font-family:var(--serif);font-size:26px;font-weight:700;line-height:1.1}
 .pfp-pad{padding:0 8px}
-.pfp>.pf-err,.pfp>.pf-mut{margin:12px 8px 0}
+.pfp>.pf-err,.pfp>.pf-mut,.pfp>.pf-stale{margin:12px 8px 0}
 .pfp .pf-mut{font-size:12.5px}
 .pfp .pf-err{font-family:var(--sans);font-size:14px}
 .pfp .pf-err .pf-link,.pfp .pf-capline .pf-link{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
@@ -468,7 +468,7 @@ button.pfp-set:active{background:var(--panel2)}
 .pfp-set.tap .go{order:3}
 /* UI-12: a phone's RETRY is a 44-px tap wherever it stands, the first screen of the tab too */
 body.pv2 .pf-err{font-family:var(--sans);font-size:14px}
-body.pv2 .pf-err .pf-link{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
+body.pv2 .pf-err .pf-link,body.pv2 .pf-stale .pf-link,.pfp .pf-stale .pf-link{display:inline-flex;align-items:center;min-height:44px;min-width:44px}
 /* B.2 lead 3: Review's list ends above the opaque Create strip, never under it */
 .pfp-foot{background:var(--bg);border-top-color:var(--bord2)}
 .pfp[data-step="review"]{padding-bottom:12px}

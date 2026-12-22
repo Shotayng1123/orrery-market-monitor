@@ -43,7 +43,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
   const [view, setView] = useState<"annual" | "quarterly">("annual");
   const [focus, setFocus] = useState<{ t: number; n: number } | null>(null);
-  const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));
+  const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5), true);   // (own: only this symbol's page is drawn, STALE-1)
   // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts)
   const lm = useStockLimit(a.data?.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null, tick);
   const limitOn = useLimitChip();   // Key data's "Daily limits: not read" is behind the chip's switch, as the line it stands for (DB-R2a)

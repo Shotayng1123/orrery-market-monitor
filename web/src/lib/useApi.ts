@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
-import { keepGet, keepKey, keepSet } from "./keep";
+import { keepGet, keepKey, keepPut } from "./keep";
 import { BACK_EVENT, backsSoFar, keptShown, onReturn, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
@@ -27,6 +27,7 @@ export const DEV_MOCK = import.meta.env.DEV && import.meta.env.VITE_DEV_MOCK ===
 
 const SLOW_MS = 1500;                          // an empty panel waits this long for its answer before showing kept data
 const NOT_KEPT = new Set(["search"]);          // answers to what is being typed
+const MEM_MAX = 16;   // a panel's own last answers held in memory where the device keeps nothing (useApi's `mem`)
 
 /** Fetches `action` once and again whenever `tick` changes (the app-level refresh counter). Keeps the last
  *  good payload on error so a failed refresh never blanks a panel. A panel that has nothing yet (a screen just
@@ -37,7 +38,11 @@ const NOT_KEPT = new Set(["search"]);          // answers to what is being typed
  *  back, a panel showing kept data or an error asks again at once, whatever its own refresh rhythm; one the server
  *  refused (it answered with an error) asks again where another refused panel is answered and at each of the app's
  *  refreshes (NET-2b). */
-export function useApi<T>(action: string | null, params: Record<string, string | number | boolean | undefined> | undefined, tick: number): ApiState<T> {
+/** `own` (the review of STALE-1): the screen draws only this request's answer, never the one asked before it while this one's
+ *  is on its way (RESEARCH's piece, the stock page's symbol). Its data of the earlier request then has no part in the bar.
+ *  A screen without it draws the earlier answer until the new one lands (a chart's other period, the news of another
+ *  category, the curves' other period), and that answer keeps its part in the bar, its own kept or refused time. */
+export function useApi<T>(action: string | null, params: Record<string, string | number | boolean | undefined> | undefined, tick: number, own = false): ApiState<T> {
   const [state, set] = useState<ApiState<T>>({ data: null, error: null, loading: !!action && (apiConfigured || DEV_MOCK), keptAt: null });
   const key = JSON.stringify(params ?? {});
   // STALE-1 (21 Dec 2026): the request asked for now, as `for` names the one `data` answers (lib/keep.ts keepKey, without
@@ -46,6 +51,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // "The Monitor's server answered with an error. Data from <the earlier one's time>" over "Not found") and in the
   // choice of the kept copy (the new one's, kept on this device, was never read: "Not read", or "Loading" past the slow wait)
   const req = action ? keepKey(null, action, params) : null;
+  // the review of STALE-1: the answers this panel has had that the device could not keep, by the request as kept copies are
+  // keyed (with the sign-in), the last MEM_MAX of them, for a request asked again while its read fails where this device
+  // keeps nothing (lib/keep.ts: no database in some private windows, or the site's data blocked, or an answer too large). Until STALE-1 the data on hand stayed whatever request it
+  // answered, so a piece gone back to was drawn from it; since, data of another request goes where a read fails
+  const mem = useRef(new Map<string, { data: unknown; at: number }>());
   const [again, setAgain] = useState(0);
   const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
@@ -100,7 +110,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     // and removed since showed its kept copy under "The Monitor's server answered with an error", where until STALE-1 a
     // switch to it said "Not found"). An answer of this request on hand stays through it, as through any refused refresh
     const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null, missing = false) => {
-      const kept = kk ? await keepGet<T>(kk) : null;
+      // (where the device keeps nothing, this panel's own last answer to this request stands in as its kept copy)
+      const m = kk ? mem.current.get(kk) : undefined;
+      const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
       const why = error != null ? { refused, missing } : {}, none = error != null && missing;
       set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
@@ -118,8 +130,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     api<T>(action, params)
       .then((d) => {
         answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
-        if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: Date.now(), refused: null, missing: false });
-        if (kk && getToken() === asked) keepSet(kk, d);
+        const at = Date.now();
+        if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: at, refused: null, missing: false });
+        // (held in memory only where the device could not keep it: its re-check, a panel holding its last 16 answers where
+        // the device kept them too)
+        if (kk && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); });
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
         // panel that was never refused says nothing of the others, so a route that keeps failing is not asked again
@@ -146,10 +161,12 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   const id = useRef(Symbol("panel"));
   const keptAt = state.keptAt ?? null, refused = state.error != null ? state.refused ?? null : null;
   // a panel that asks nothing now (its piece closed: Research's report when a note is opened) has no part in the bar
-  // (the review of DB-R2b: the bar stayed until the tab was left), nor one whose data on hand answers another request
-  // (STALE-1: the piece or symbol opened before, whose time is not the new one's, and which RESEARCH and the stock page
-  // never draw under the new one's name)
-  const at = !action || state.data == null || state.for !== req ? null : keptAt ?? (refused ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
+  // (the review of DB-R2b: the bar stayed until the tab was left), nor, on a screen that draws only this request's answer
+  // (`own`), one whose data on hand answers another request (STALE-1: the piece or symbol opened before, whose time is not
+  // the new one's). A screen that draws the earlier answer while this one's is on its way keeps it in the bar, as it is
+  // drawn (the review of STALE-1: NEWS drew All's kept headlines under another category with no bar); where this one's
+  // read fails with no kept copy, that data goes (fill above), and with it its part
+  const at = !action || state.data == null || (own && state.for !== req) ? null : keptAt ?? (refused ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
   useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
   return action && of.current !== `${action}|${key}` && !state.loading ? { ...state, loading: true } : state;
 }

@@ -145,7 +145,7 @@ export function AssetView({ symbol, tick }: { symbol: string; tick: number }) {
   const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
   const [view, setView] = useState<"annual" | "quarterly">("annual");
   const [even, setEven] = useState(false);   // the two columns end together: NEWS says so once it has fitted (StockNews `fit`)
-  const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5));   // the figures every five minutes; the chart refreshes each minute
+  const a = useApi<StockPage>(symbol ? "stock" : null, { symbol }, Math.floor(tick / 5), true);   // the figures every five minutes; the chart refreshes each minute
   // the limit chip in the head (slice L-3, behind its switch: components/LimitChip.tsx, lib/limit.ts), on a computer.
   // The classic phone layout, which draws this page on a phone's screen, shows none and asks for nothing of it. Its head
   // has no line for the chip that the chart or the first view does not pay for (check/L3/verify-ship.md S-2,

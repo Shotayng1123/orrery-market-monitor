@@ -107,7 +107,7 @@ const reset = () => { for (const k of Object.keys(how)) delete how[k]; };
       const v = await view(p, layout, "report"), nb = await bar(p);
       const own = layout === "phone" ? v.doc === "report:3" : v.doc === "PIECE-3";
       ck(`report 3 read and kept (${r3}, ${kept}), report 1 read (${r1}), then report 3 again, its read refused (500): report 3's kept copy ("${v.doc ?? `${v.title}" over "${v.line}`}"), the bar saying so with its time ("${nb}")`, r3 && kept && r1 && own && /^The Monitor's database could not be read\. Data from \d{1,2} [A-Z][a-z]{2} \d\d:\d\d SGT\.$/.test(nb ?? "") && errs.length === 0, { v, nb, errs });
-      // the same, its answer four seconds away: the kept copy once the slow wait (1.5 s) is over, then the answer
+      // the same, its answer 4.5 s away: the kept copy once the slow wait (1.5 s) is over, then the answer
       reset(); await go(p, "#research/report:1"); await until(async () => { const x = await view(p, layout, "report"); return layout === "phone" ? x.doc === "report:1" : x.doc === "PIECE-1"; }, 8000); await p.waitForTimeout(800);
       how["report:3"] = ["slow", 4500]; await go(p, "#research/report:3"); await p.waitForTimeout(2600);
       const s = await view(p, layout, "report"), sb = await bar(p);

@@ -86,7 +86,10 @@ function CardBody({ symbol, onGrow }: { symbol: string; onGrow?: (dx: number) =>
   const have = cache.get(symbol) ?? null;
   const a = useApi<AssetLite>(have ? null : "asset", { symbol, lite: 1 }, 0);
   const d = have ?? a.data;
-  useEffect(() => { if (a.data) cache.set(symbol, a.data); }, [a.data, symbol]);
+  // only a fresh answer is held for the visit: a kept copy (lib/keep.ts, drawn after the slow wait or with no answer) was
+  // held too and then drawn before the state, so the answer that came moments later never replaced it while the card
+  // stayed open, and the card had no part in the bar to say so (the review of STALE-1)
+  useEffect(() => { if (a.data && a.keptAt == null) cache.set(symbol, a.data); }, [a.data, a.keptAt, symbol]);
   // the chip stays on the price's line (never a line of its own, so the card is no taller for it: the card layer places it
   // by a height it assumes, H): where the line has no room for it, the card widens by what it needs, before it is painted
   useLayoutEffect(() => {
@@ -136,7 +139,9 @@ export function CardLayer() {
   const left = Math.max(8, Math.min(px + 16, vw - W - 12)), top = py + 16 + H > vh ? Math.max(8, py - H - 10) : py + 16;
   return (
     <div ref={box} className="ccard" style={{ left, top, width: W }} onMouseEnter={() => { /* keep open while over the card */ }} onMouseLeave={hideCard} onClick={() => openAsset(st.symbol)}>
-      <CardBody symbol={st.symbol} onGrow={(dx) => setGrow((g) => Math.min(120, g + dx))} />
+      {/* one body a name (the review of STALE-1): a card moved to another name begins afresh, never drawing or holding the
+          last name's answer under the new one's while that one's is on its way */}
+      <CardBody key={st.symbol} symbol={st.symbol} onGrow={(dx) => setGrow((g) => Math.min(120, g + dx))} />
     </div>
   );
 }

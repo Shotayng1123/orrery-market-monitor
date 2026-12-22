@@ -11617,6 +11617,7 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
         keepKey: (u: string | null, a: string, p: unknown) => `${u ?? "-"}|${a}|${JSON.stringify(p ?? {})}`,
         keepGet: async (k: string) => store.get(k) ?? null,
         keepSet: (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); },
+        keepPut: async (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); return true; },   // (the re-check of STALE-1's review: useApi keeps through it, knowing whether it kept)
         keepClear: async () => { calls.keepClear++; store.clear(); },
       };
       // (backsSoFar: NET-2, 21 Dec 2026, which useApi reads at each ask: the connection never comes back in this world)
@@ -12034,7 +12035,7 @@ globalThis.fetch = async (input, init = {}) => {
     }
   }
 
-  console.log("\n[STALE] STALE-1 (21 Dec 2026): the data on hand is the request's own: web/src/lib/useApi.ts as written, run on a stand-in React of one panel whose piece changes (RESEARCH's report, the stock page's symbol): the bar's time and the kept copy go by the request the data answers, not by the answer the panel last had");
+  console.log("\n[STALE] STALE-1 (21 Dec 2026): the data on hand is the request's own: web/src/lib/useApi.ts as written, run on a stand-in React of one panel whose piece changes (RESEARCH's report, the stock page's symbol): the bar's time and the kept copy go by the request the data answers, not by the answer the panel last had; since its review, data of another request leaves the bar only on a screen that draws its own request's answer alone (`own`), and where the device keeps nothing a panel's own last answers stand in for its kept copies");
   {
     // useApi.ts and keep.ts as written, compiled by TypeScript (keep.ts for its keepKey; its store is a map here), on a
     // stand-in api whose requests the check answers one by one, timers it fires itself (the slow wait), and a bar that
@@ -12050,16 +12051,19 @@ globalThis.fetch = async (input, init = {}) => {
     const store = new Map<string, { at: number; data: unknown }>();
     const load = (code: string, mods: Record<string, unknown>, timers?: { setTimeout: unknown; clearTimeout: unknown }) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "window", "setTimeout", "clearTimeout", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, { DEV: false }, { addEventListener: () => undefined, removeEventListener: () => undefined, dispatchEvent: () => true }, timers?.setTimeout ?? setTimeout, timers?.clearTimeout ?? clearTimeout); return module.exports; };
     const keepReal = load(js("keep.ts"), {}) as { keepKey: (u: string | null, a: string, p: Record<string, unknown> | undefined) => string };
-    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => store.get(k) ?? null, keepSet: (k: string, data: unknown) => { store.set(k, { at: Date.now() - 3600e3, data }); } };   // (an hour old: a time no answer of this run has)
+    // (`noDb`: this device keeps nothing, lib/keep.ts with no IndexedDB: every read of the store null, nothing written)
+    let noDb = false;
+    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => (noDb ? null : store.get(k) ?? null), keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; } };   // (an hour old: a time no answer of this run has)
     let bar: { at: number; why: string } | null = null;
     const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => undefined, backsSoFar: () => 0, onReturn: () => () => undefined };
     // one panel: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
-    type St = { data: unknown; error: string | null; loading: boolean; keptAt?: number | null; refused?: string | null; missing?: boolean };
-    const panel = (action: string, params: Record<string, unknown>) => {
+    type St = { data: unknown; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: string | null; missing?: boolean };
+    // (`own`: useApi's fourth argument, the review of STALE-1: a screen that draws only this request's answer, RESEARCH's piece and the stock page's symbol)
+    const panel = (action: string, params: Record<string, unknown>, own = false) => {
       // deno-lint-ignore no-explicit-any
       const cells: any[] = [], pending: Array<() => void> = [], slow: Array<() => void> = []; let i = 0, queued = false, state: St | null = null, cur = { action, params };
       const timers = { setTimeout: (f: () => void) => { slow.push(f); return slow.length; }, clearTimeout: (n: number) => { if (n) slow[n - 1] = () => undefined; } };
-      const draw = () => { queued = false; i = 0; state = useApi(cur.action, cur.params, 1); for (const f of pending.splice(0)) f(); };
+      const draw = () => { queued = false; i = 0; state = useApi(cur.action, cur.params, 1, own); for (const f of pending.splice(0)) f(); };
       const again = () => { if (!queued) { queued = true; queueMicrotask(draw); } };
       const React = {
         useState: (init: unknown) => { const k = i++; if (!(k in cells)) cells[k] = { v: typeof init === "function" ? (init as () => unknown)() : init }; const c = cells[k]; return [c.v, (nv: unknown) => { const v = typeof nv === "function" ? (nv as (x: unknown) => unknown)(c.v) : nv; if (!Object.is(v, c.v)) { c.v = v; again(); } }]; },
@@ -12067,7 +12071,7 @@ globalThis.fetch = async (input, init = {}) => {
         useEffect: (f: () => unknown, deps?: unknown[]) => { const k = i++, c = cells[k]; if (!c || !deps || deps.some((d, j) => !Object.is(d, c.deps[j]))) pending.push(() => { if (c?.cleanup) c.cleanup(); const cl = f(); cells[k] = { deps, cleanup: typeof cl === "function" ? cl : null }; }); },
         useCallback: (f: unknown) => f,
       };
-      const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": netMod, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers) as { useApi: (a: string, p: unknown, t: number) => St };
+      const { useApi } = load(js("useApi.ts"), { react: React, "./api": apiMod, "./keep": keep, "./net": netMod, "./mock": { mockAction: () => null }, "./hold": { held: () => null } }, timers) as { useApi: (a: string, p: unknown, t: number, own?: boolean) => St };
       draw();
       return { get state() { return state!; }, open: (p: Record<string, unknown>) => { cur = { ...cur, params: p }; draw(); }, slowWait: () => { for (const f of slow.splice(0)) f(); } };
     };
@@ -12139,6 +12143,109 @@ globalThis.fetch = async (input, init = {}) => {
       const w = q.state;
       ck(`as before: WATCHLIST's list answered, asked again with its counter moved (v: 1 to 2) and refused: its rows stay (${JSON.stringify(s.data)}, "${s.error}") and the bar dates them (${b ? b.why : "none"}); report 4, not kept, past the slow wait with no answer: report 1's answer stays while it waits (${said(w)}, loading ${w.loading}) and the bar has no part (${barSaid()})`,
         JSON.stringify(s.data) === '{"rows":[1]}' && s.error === DB && !!b && b.why === "db" && idOf(w) === 1 && w.loading && bar == null, { s, b, w, bar });
+    }
+    // the review of STALE-1. CK-1: the request is keyed as the kept copies are, without `v`, a counter that only asks
+    // again (WATCHLIST's list after a star): the rows on hand are the request's own answer through a refused read, not a
+    // kept copy, the bar dating them by that answer's time, whether the device holds a copy of them or not.
+    // Keyed with `v` (`${action}|${key}`), the rows on hand were another request's: a kept copy took their place, the
+    // device's with its older time on the bar, or where it keeps none the panel's memory of them (`mem`), called kept; with
+    // no memory either (STALE-1 as first written), they went
+    const dated = (b: { at: number; why: string } | null, t: number | null | undefined, what: string) => (!b ? "none" : b.at === t ? `${b.why}, ${what}` : `${b.why}, another time`);
+    for (const copy of [true, false]) {
+      store.clear(); bar = null;
+      const p = panel("watch_list", { v: 1 }); await settle(); last().ok({ rows: [1] }); await settle();
+      const got = p.state.gotAt;
+      if (!copy) store.clear();   // (the device's copy gone: the rows on hand are all there is of the list)
+      p.open({ v: 2 }); await settle(); last().no(new ApiError(500, DB)); await settle();
+      const s = p.state, b = bar;
+      ck(`CK-1: WATCHLIST's list answered, ${copy ? "kept on this device" : "its copy on this device gone"}, then asked again with its counter moved (v: 1 to 2) and refused (500): its rows stay (${JSON.stringify(s.data)}) as its answer, not a kept copy (${s.keptAt == null ? "not kept" : "kept"}), and the bar dates them by that answer (${dated(b, got, "the answer's time")})`,
+        got != null && JSON.stringify(s.data) === '{"rows":[1]}' && s.keptAt == null && s.gotAt === got && s.refused === "db" && !!b && b.at === got && b.why === "db", { s, b, got });
+    }
+    // CK-2: a screen that draws only its own request's answer (`own`: RESEARCH's piece, the stock page's symbol) gives the
+    // last piece's data no part in the bar while the next one's is on its way: report 1's kept copy stands for its read
+    // refused, dated by the bar; report 4, kept nowhere, is then asked, and the bar says nothing of report 1 at the ask or
+    // past the slow wait (main before STALE-1 left it dating report 1's copy, which RESEARCH no longer drew)
+    {
+      store.clear(); bar = null;
+      const T = Date.now() - 7200e3;
+      store.set(keep.keepKey(null, "report", { id: 1 }), { at: T, data: R(1) });
+      const p = panel("report", { id: 1 }, true); await settle(); last().no(new ApiError(500, DB)); await settle();
+      const s1 = p.state, b1 = bar;
+      p.open({ id: 4 }); await settle(); const s2 = p.state, b2 = bar;
+      p.slowWait(); await settle(); const s3 = p.state, b3 = bar;
+      ck(`CK-2: RESEARCH's report (own): report 1's kept copy, its read refused (${said(s1)}), dated by the bar (${dated(b1, T, "its kept time")}); then report 4, kept nowhere, its answer on its way: no bar at the ask (${dated(b2, T, "report 1's kept time")}) or past the slow wait (${dated(b3, T, "report 1's kept time")}), with report 4 loading (${s2.loading}, ${s3.loading})`,
+        idOf(s1) === 1 && s1.keptAt === T && s1.refused === "db" && !!b1 && b1.at === T && b1.why === "db" && b2 == null && b3 == null && s2.loading && s3.loading, { s1, b1, s2, b2, s3, b3 });
+    }
+    //   A screen that draws the earlier answer until the new one lands (NEWS: All's headlines while another category is
+    //   asked; a chart's other period, the curves') keeps that answer's part in the bar as it is drawn, its kept time with
+    //   the refusal's words or "slow". STALE-1 as first written took it out: All's kept headlines stood under US Equities
+    //   with no bar
+    for (const [what, how] of [["refused (500)", "500"], ["slow (the 1.5 s wait over, no answer)", "slow"]] as const) {
+      store.clear(); bar = null;
+      const T = Date.now() - 5400e3, ALL = { n: 150 }, US = { n: 150, category: "US Equities" }, rows = { items: ["All 1", "All 2"] };
+      store.set(keep.keepKey(null, "news", ALL), { at: T, data: rows });
+      const p = panel("news", ALL); await settle();
+      if (how === "500") last().no(new ApiError(500, DB)); else p.slowWait();
+      await settle();
+      const s1 = p.state, b1 = bar;
+      p.open(US); await settle(); const s2 = p.state, b2 = bar;
+      p.slowWait(); await settle(); const s3 = p.state, b3 = bar;
+      const same = (b: typeof bar) => !!b && !!b1 && b.at === b1.at && b.why === b1.why, drawn = (s: St) => JSON.stringify(s.data) === JSON.stringify(rows);
+      ck(`  NEWS (not own): All's kept headlines, its read ${what} (${drawn(s1) ? "All's" : JSON.stringify(s1.data)}${s1.keptAt === T ? ", kept" : ""}), dated by the bar (${dated(b1, T, "their kept time")}); then US Equities, kept nowhere, its answer on its way: All's headlines still on hand (${drawn(s2) && drawn(s3)}), and the bar still dating them at the ask (${dated(b2, T, "All's kept time")}) and past the slow wait (${dated(b3, T, "All's kept time")})`,
+        drawn(s1) && s1.keptAt === T && !!b1 && b1.at === T && b1.why === (how === "500" ? "db" : "slow") && drawn(s2) && drawn(s3) && s3.loading && same(b2) && same(b3), { s1, b1, s2, b2, s3, b3 });
+    }
+    // CK-4: a 404 to the request whose answer is on hand (WATCHLIST's list asked again, its counter moved) is that
+    // answer's refusal, as any refused refresh: the rows stay, said missing, the bar's "server" dating them by their
+    // answer. Only a kept copy goes before a 404 (the check of the review of STALE-1 above); one that took all data on hand
+    // away with it (`!none`) left the list empty
+    {
+      store.clear(); bar = null;
+      const p = panel("watch_list", { v: 1 }); await settle(); last().ok({ rows: [1] }); await settle();
+      const got = p.state.gotAt;
+      p.open({ v: 2 }); await settle(); last().no(new ApiError(404, "not found")); await settle();
+      const s = p.state, b = bar;
+      ck(`CK-4: WATCHLIST's list answered, then asked again with its counter moved (v: 1 to 2) and answered 404: its rows stay (${JSON.stringify(s.data)}, "${s.error}"${s.missing ? ", missing" : ""}${s.keptAt == null ? "" : ", kept"}), and the bar dates them by their answer (${dated(b, got, "the answer's time")})`,
+        got != null && JSON.stringify(s.data) === '{"rows":[1]}' && s.missing === true && s.error === "not found" && s.refused === "server" && s.keptAt == null && !!b && b.at === got && b.why === "server", { s, b, got });
+    }
+    // F2: where this device keeps nothing (lib/keep.ts with no IndexedDB: some private windows, the site's data blocked),
+    // a panel's own last answers stand in for its kept copies (useApi's `mem`): report 1 answered, report 2 refused, with
+    // nothing of report 1 under it, then report 1 again, refused: report 1 from the panel's memory, dated by its answer,
+    // under the database's words. STALE-1 as first written had nothing to draw there ("Not read"). The memory holds 16
+    // answers, one a request, the one answered longest ago dropped: 16 reports answered, report 1 again, then report 17
+    {
+      noDb = true; store.clear(); bar = null;
+      const p = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      const got = p.state.gotAt;
+      p.open({ id: 2 }); await settle(); last().no(new ApiError(500, DB)); await settle();
+      const s2 = p.state;
+      p.open({ id: 1 }); await settle(); last().no(new ApiError(500, DB)); await settle();
+      const s1 = p.state, b1 = bar;
+      ck(`F2: this device keeping nothing: report 1 answered, report 2 refused (500: ${said(s2)}), then report 1 again, refused: ${said(s1)}, dated by its answer (${s1.keptAt === got ? "its answer's time" : "another time"}), and the bar the same (${dated(b1, got, "the answer's time")})`,
+        got != null && s2.data == null && idOf(s1) === 1 && s1.keptAt === got && s1.refused === "db" && s1.error === DB && !!b1 && b1.at === got && b1.why === "db", { s2, s1, b1, got });
+      const q = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      for (const id of [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 1, 17]) { q.open({ id }); await settle(); last().ok(R(id)); await settle(); }
+      const back: Array<[number, string]> = [];
+      for (const id of [2, 1, 3]) { q.open({ id }); await settle(); last().no(new ApiError(500, DB)); await settle(); back.push([id, idOf(q.state) === id && q.state.keptAt != null ? "from memory" : said(q.state)]); }
+      ck(`  its memory holds 16 answers: reports 1 to 16 answered, report 1 again, then report 17; each then asked and refused: ${back.map(([id, w]) => `report ${id} ${w}`).join(", ")}`,
+        back[0][1] === "no report, \"" + DB + "\"" && back[1][1] === "from memory" && back[2][1] === "from memory", back);
+      noDb = false;
+    }
+    // the re-check of STALE-1's review: the memory holds only the answers this device could not keep (lib/keep.ts keepPut
+    // says whether it kept one: no IndexedDB, or an answer too large). Where the device keeps them, it holds none: report 1
+    // answered and kept, its kept copy then gone from the stand-in store (where the device would read it), report 2
+    // refused, then report 1 again, refused: no report, the memory holding none of it. Its review's useApi held every
+    // answer in memory, kept on the device or not (through keepSet, which this stand-in offers as it used it): each panel
+    // its last 16 answers, a chart tile one series a period, in every browser
+    {
+      store.clear(); bar = null;
+      const p = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      const k1 = keep.keepKey(null, "report", { id: 1 }), was = store.has(k1); store.delete(k1);
+      p.open({ id: 2 }); await settle(); last().no(new ApiError(500, DB)); await settle();
+      const s2 = p.state;
+      p.open({ id: 1 }); await settle(); last().no(new ApiError(500, DB)); await settle();
+      const s1 = p.state;
+      ck(`  and only the answers this device could not keep: report 1 answered and kept on the device (${was}), its kept copy then gone from it, report 2 refused (500: ${said(s2)}), then report 1 again, refused: ${said(s1)}, the panel's memory holding none of it, and no bar (${barSaid()})`,
+        was && s2.data == null && s1.data == null && s1.error === DB && !s1.loading && bar == null, { s2, s1, bar });
     }
   }
 
