@@ -173,6 +173,59 @@ const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).fir
         [pc ? "HEADLINES ON MY NAMES" : "Headlines on my names", 0, "No headlines", "Headlines that name one of your companies appear here."], [pc ? "IN RESEARCH" : "In research", 0, "No mentions", "Daily notes and weekly reports that mention your names appear here."]]],
       ["RESEARCH", "#research", ["reports", "notes"], {}, [[pc ? "RESEARCH" : "screen", 0, "Nothing published yet", "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."], ...(pc ? [["REPORT", 0, "Select a piece", "The full text opens here."]] : [])]],
     ];
+    // 9. ERR-2's review: (a) the boxes that keep their own waiting words while they wait (SHORT INTEREST on a Tokyo list,
+    // MY NAMES, the results calendar, on a computer MOVERS IN σ's "loading…"), which no check read; (b) a read with no
+    // connection, asked again each time another read answers (NET-2), stays "Not read": it turned "Not read" and "Loading"
+    // by turns, several times a second; (c) RESEARCH's list from both its reads: the reports answered with none, the notes
+    // on their way, then with no connection; (d) on a phone, EQUITIES' head says the statistics' failure, not "loading…"
+    { console.log(`\n[ERR-2's review: the waiting words kept, ${layout}]`);
+      for (const [hash, hold, fail, also, title, label, before] of [
+        ["#equities/topix", ["jp_shorts"], { jp_shorts: CUT }, {}, pc ? "SHORT INTEREST" : "Short interest", "Loading JPX short data", null],
+        ["#watch", ["watch_list"], { watch_list: DB }, { watch_syms: (r) => J(r, 200, { symbols: ["AAPL", "7203.T"] }) }, pc ? "MY NAMES" : "My names", "Loading your watchlist", null],
+        ["#news", ["earnings"], { earnings: YAHOO }, {}, pc ? "RESULTS CALENDAR" : "Results calendar", "Loading results dates", (p) => pick(p, "Type", "earnings")]]) {
+        const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail, also });
+        if (before) { await p.waitForTimeout(800); await before(p); }
+        const w = [[title, 0, label, ""]]; each("on its way", w, await settle(p, w, false), errs);
+        release(); await ctx.close(); }
+      if (pc) { const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["table"], fail: { table: CUT } });
+        let sg = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { sg = await p.evaluate(() => { const e = document.querySelector(".sgempty"); return e && e.getClientRects().length ? e.textContent.trim() : null; }); if (sg) break; }
+        ck(`on its way: MOVERS IN σ says "${sg}"`, sg === "loading…" && errs.length === 0, { sg, errs });
+        release(); await ctx.close(); } }
+    { console.log(`\n[ERR-2's review: a curve read with no connection while the page's other reads answer, ${layout}]`);
+      const head = pc ? "US TREASURY CURVE" : "Yield curve";
+      const ctx = await b.newContext(opts);
+      await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
+      // every change of the box's title, as the page draws it (a read cut fails at once: its "Loading" stood for a drawing)
+      await ctx.addInitScript((head) => { window.__seen = []; const look = () => { let t = "none";
+        for (const e of document.querySelectorAll(".empty")) { const b = e.querySelector(":scope > b"); if (!b) continue;
+          const h = (e.closest(".panel")?.querySelector(":scope > .phead > .t") ?? e.closest(".mp-sec")?.querySelector(":scope > h2 > span"))?.textContent.trim();
+          if (h === head) { t = b.textContent; break; } }
+        const z = window.__seen; if (z[z.length - 1] !== t) z.push(t); };
+        new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); }, head);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p); let n = 0;
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a === "curve") return CUT(r).catch(() => {});
+        // (the policy rates' reads answered with none: the stand-in has no answer of theirs, and the panel that draws them
+        // stops the tab on the stand-in's default, as on main)
+        await p.waitForTimeout(100 + ((n++ * 373) % 1300)).catch(() => {}); return (NONE[a] && a.startsWith("policy") ? J(r, 200, NONE[a]) : r.fallback()).catch(() => {}); });
+      await p.goto(LIVE + q + "#rates", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(4500);
+      const seen = (await p.evaluate(() => window.__seen)).filter((v) => v !== "none"), i = seen.indexOf("Not read"), after = i < 0 ? [] : seen.slice(i);
+      ck(`${head} said ${seen.join(" → ")}: once "Not read", it stays "Not read" as the page's other reads answer and it is asked again`, i >= 0 && after.every((v) => v === "Not read") && errs.length === 0, { seen, errs });
+      await ctx.close(); }
+    { console.log(`\n[ERR-2's review: RESEARCH, its reports answered with none, its notes on their way and then with no connection, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#research", { hold: ["notes"], fail: { notes: CUT }, also: { reports: (r) => J(r, 200, NONE.reports) } });
+      const heads = pc ? ["RESEARCH", "REPORT"] : ["screen"];
+      const w1 = loading(heads); each("the notes on their way", w1, await settle(p, w1, true), errs);
+      release();
+      const w2 = failed(heads.map((h) => [h, CUT])); each("the notes' read failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    if (!pc) { console.log(`\n[ERR-2's review: EQUITIES' head over the statistics' failure, ${layout}]`);
+      const { ctx, p, errs } = await page(b, opts, q, "#equities/topix", { hold: [], fail: { index_stats: DB, jp_shorts: CUT } });   // (JPX's short data with no connection, as in 1: the stand-in has no answer of its own)
+      const sub = () => p.evaluate(() => document.querySelector(".mp-head .mp-asof")?.textContent ?? null);
+      let s1 = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { s1 = await sub(); if (s1 && s1.includes(DB_UNREAD)) break; }
+      await p.waitForTimeout(1000); const s2 = await sub();
+      ck(`the statistics' read refused: the head says "${s2}", the failure's words, never "loading…"`, !!s2 && s2.includes(DB_UNREAD) && !s2.includes("loading…") && errs.length === 0, { s1, s2, errs });
+      await ctx.close(); }
     for (const [name, hash, hold, also, want] of PAGES) {
       console.log(`\n[${name}, ${layout}, its reads answered with none]`);
       const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail: none(hold), also });
