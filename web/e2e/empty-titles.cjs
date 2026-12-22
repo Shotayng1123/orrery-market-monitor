@@ -226,6 +226,49 @@ const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).fir
       await p.waitForTimeout(1000); const s2 = await sub();
       ck(`the statistics' read refused: the head says "${s2}", the failure's words, never "loading…"`, !!s2 && s2.includes(DB_UNREAD) && !s2.includes("loading…") && errs.length === 0, { s1, s2, errs });
       await ctx.close(); }
+    // 10. ERR-2's re-check: (a) the results calendar answered with none keeps its own words; (b) another category asked
+    // after one answered with none waits ("Loading"), where the box kept the earlier answer's "No headlines" and the news
+    // job as the reason for the whole wait; (c) ERR-1's stock page and RESEARCH's document, their read with no connection,
+    // stay "Not read" as the page's other reads answer and it is asked again (on main too); (d) a phone's EQUITIES head
+    // says "loading…" while the newly picked index's statistics are on their way, the last one's answered with none
+    { console.log(`\n[ERR-2's re-check: the results calendar answered with none, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#news", { hold: ["earnings"], fail: { earnings: (r) => J(r, 200, { rows: [] }) } });
+      await p.waitForTimeout(800); await pick(p, "Type", "earnings");
+      const results = pc ? "RESULTS CALENDAR" : "Results calendar", w = [[results, 0, "No companies match", pc ? "Widen the region or size filter." : "Widen the region or the market cap."]];
+      const s1 = await settle(p, [[results, 0, "Loading results dates", ""]], false); release();
+      for (const [h, i, t, l] of w) { const v = s1[0][h]?.[i], [x, z] = await settle(p, w, true), a = x[h]?.[i], c = z[h]?.[i];
+        ck(`on its way, then answered with none: ${h} says "Loading results dates", then "${t}" over "${l}" (it says ${v ? `"${v.title}"` : "nothing"}, then ${a ? `"${a.title}" over "${a.line}"` : "nothing"})`,
+          v?.title === "Loading results dates" && a?.title === t && a?.line === l && c?.title === t && c?.line === l && errs.length === 0, { v, a, c, errs }); }
+      await ctx.close(); }
+    { console.log(`\n[ERR-2's re-check: a category asked after one answered with none, ${layout}]`);
+      let open; const gate = new Promise((res) => { open = res; });
+      const { ctx, p, errs } = await page(b, opts, q, "#news", { hold: [], fail: { news: (r, u) => (u.get("category") ? gate.then(() => r.fallback()) : J(r, 200, { rows: [] })) } });
+      const heads = pc ? "HEADLINES" : "Headlines", none = [[heads, 0, "No headlines", "The news job runs every ten minutes."]];
+      const s0 = await settle(p, none, false); await pick(p, "Category", "Currency");
+      const w = [[heads, 0, "Loading", ""]]; each("All answered with none, then Currency asked, its read on its way", w, await settle(p, w, true), s0[0][heads]?.[0]?.title === "No headlines" ? errs : ["All's answer was not drawn"]);
+      open(); await ctx.close(); }
+    for (const [what, hash, cut, sel] of [["the stock page", "#asset/7203.T", "stock", pc ? ".panel .empty" : ".mp-card .empty"], ["RESEARCH's document", "#research/report:1", "report", pc ? '.panel[data-k="report"] .empty' : ".mp-doc .empty"]]) {
+      console.log(`\n[ERR-2's re-check: ${what}, its read with no connection while the page's other reads answer, ${layout}]`);
+      const ctx = await b.newContext(opts);
+      await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
+      await ctx.addInitScript((sel) => { window.__seen = []; const look = () => { const t = document.querySelector(sel)?.querySelector(":scope > b")?.textContent ?? "none"; const z = window.__seen; if (z[z.length - 1] !== t) z.push(t); };
+        new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); }, sel);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p); let n = 0;
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a === cut) return CUT(r).catch(() => {});
+        await p.waitForTimeout(100 + ((n++ * 373) % 1300)).catch(() => {}); return (NONE[a] && a.startsWith("policy") ? J(r, 200, NONE[a]) : r.fallback()).catch(() => {}); });
+      await p.goto(LIVE + q + hash, { waitUntil: "domcontentloaded" }); await p.waitForTimeout(4500);
+      const seen = (await p.evaluate(() => window.__seen)).filter((v) => v !== "none"), i = seen.indexOf("Not read"), after = i < 0 ? [] : seen.slice(i);
+      ck(`${what} said ${seen.join(" → ")}: once "Not read", it stays "Not read" as the page's other reads answer and its read is asked again`, i >= 0 && after.every((v) => v === "Not read") && errs.length === 0, { seen, errs });
+      await ctx.close(); }
+    if (!pc) { console.log(`\n[ERR-2's re-check: EQUITIES' head while another index's statistics are on their way, ${layout}]`);
+      let open; const gate = new Promise((res) => { open = res; });
+      const { ctx, p, errs } = await page(b, opts, q, "#equities/kospi", { hold: [], fail: { jp_shorts: CUT, index_stats: (r, u) => (u.get("idx") === "TOPIX" ? gate.then(() => DB(r)) : J(r, 200, NONE.index_stats)) } });
+      const sub = () => p.evaluate(() => document.querySelector(".mp-head .mp-asof")?.textContent ?? null);
+      await p.waitForTimeout(2500); const s0 = await sub(); await pick(p, "Index", "topix"); await p.waitForTimeout(1200); const s1 = await sub();
+      open(); let s2 = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { s2 = await sub(); if (s2 && s2.includes(DB_UNREAD)) break; }
+      ck(`KOSPI's statistics answered with none (the head "${s0}"), then TOPIX picked, its statistics on their way: the head "${s1}", then refused: "${s2}"`, s1 === "loading…" && !!s2 && s2.includes(DB_UNREAD) && errs.length === 0, { s0, s1, s2, errs });
+      await ctx.close(); }
     for (const [name, hash, hold, also, want] of PAGES) {
       console.log(`\n[${name}, ${layout}, its reads answered with none]`);
       const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail: none(hold), also });

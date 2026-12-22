@@ -41,7 +41,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
   // never the piece opened before under this title (a refresh keeps the last payload until the new one lands)
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
-  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && !cur.loading;   // ERR-1, as Research.tsx
+  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && (!cur.loading || !!cur.retry);   // ERR-1, as Research.tsx
 
   if (sel) {
     const sources = r ? r.meta?.sources ?? [] : n ? n.sources : [];

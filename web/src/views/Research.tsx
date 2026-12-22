@@ -67,7 +67,7 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
   // the read of the piece open now (the other's state, an earlier piece's, is not this one's: ERR-1)
-  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && !cur.loading;
+  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && (!cur.loading || !!cur.retry);   // (asked again for the same piece: still failed, ERR-2's re-check)
   const backBtn = phone ? <div className="rsback"><span className="chip-sm" onClick={back}>&#8592; All titles</span></div> : null;
   const has = (k: Kind) => items.some((i) => i.kind === k);
   // the list's two reads as one (ERR-2): "Not read" where one failed with nothing of it on hand, "Loading" while one is

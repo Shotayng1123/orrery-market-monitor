@@ -183,7 +183,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const listWords = s ? (s.idx === "TWSE" ? s.idx : `${s.idx} names`) : "";
   const of = s ? (s.live ? <><span className="badge live" id="eq-live" title={`Today's moves so far. Longer periods are measured to the close of ${fmtDate(s.asOf)}.`}>INTRADAY</span>{listWords} · 1D at {fmtStamp(s.live.asOf)}</> : `${listWords} · closes of ${fmtDate(s.asOf)}`) : "";
   return (
-    <Screen title={TAB.equities} subBelow sub={<>{of || (st.data ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
+    <Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && <span className="badge proxy" title={ix.statsNote}>STAND-IN</span>}</>}
       right={<Pick label="Index" value={ix.id} options={pages.map((i) => ({ value: i.id, label: i.label }))} onChange={(v) => { setOpen(null); onSub(v); }} />}>
       <div className="mp-picks top">
         <Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} />

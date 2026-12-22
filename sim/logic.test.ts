@@ -6923,7 +6923,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, phCode = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
     const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string, mockCode = readText(new URL("../web/src/lib/mock.ts", import.meta.url), "utf8") as string;
     const BADGE = '<span className="badge proxy" title={ix.statsNote}>STAND-IN</span>';
-    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (st.data ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
+    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
     const eqUses = (eqCode.match(/\{standIn\}|, standIn\)/g) ?? []).length, wordsUsed = [...`${eqCode}\n${phCode}`.matchAll(/StandIn\b|standInNote|STAND_IN_\w+|si-(?:line|ph|badge)|PhoneStandIn|StripStandIn/g)].map((m) => m[0]);
     const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
     ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
@@ -12535,7 +12535,7 @@ for (const c of W.cases) {
     // that it was loading, whatever the read's state
     console.log("\n[ERR2] ERR-2 (22 Dec 2026): a box with nothing to draw says \"Not read\" where its read failed with nothing on hand, \"Loading\" while it is on its way, and its own words where it answered with none (lib/failed.ts emptyOf, over web/src/lib/useApi.ts as written)");
     {
-      type Read = { data?: unknown; error: string | null; loading: boolean; missing?: boolean; retry?: boolean };
+      type Read = { data?: unknown; error: string | null; loading: boolean; missing?: boolean; retry?: boolean; other?: boolean };
       const lib = failedLib as unknown as { emptyOf?: (s: Read) => string; allRead?: (...rs: Read[]) => Read };
       const emptyOf = lib.emptyOf ?? (() => "no emptyOf in lib/failed.ts"), allRead = lib.allRead ?? (() => ({ data: null, error: "no allRead in lib/failed.ts", loading: false }));
       store.clear(); bar = null;
@@ -12566,6 +12566,16 @@ for (const c of W.cases) {
       const rWant = Array(4).fill(`failed: "Not read" over "No connection to the Monitor's server"`).concat(["answered"]);
       ck(`ERR-2 (its review): a failed read asked again for the same request stays failed while it is on its way: no connection ${r0}; asked again (its counter moved), as drawn ${r1}, on its way ${r2}, the slow wait over ${r3}; answered ${r4}; RESEARCH's lists, the reports' asked again ${rTwo}`,
         [r0, r1, r2, r3, r4].every((g, j) => g === rWant[j]) && rTwo === `failed: "Not read" over "${DB}"`, { got: [r0, r1, r2, r3, r4], rTwo });
+      // its re-check: another request's answer on hand (All's, with no rows) is not the new one's: while the new category
+      // is on its way, the slow wait over too, the box waits ("loading"), where it said All's "nothing" for the whole wait;
+      // answered, "answered"
+      store.clear();
+      const o = panel("news", { n: 150 }); await settle(); last().ok({ rows: [] }); await settle(); const o0 = box(o.state);
+      o.open({ category: "FX", n: 150 }); const o1 = box(o.state); await settle(); const o2 = box(o.state);
+      o.slowWait(); await settle(); const o3 = box(o.state); last().ok({ rows: [] }); await settle(); const o4 = box(o.state);
+      const oWant = ["answered", "loading", "loading", "loading", "answered"];
+      ck(`ERR-2 (its re-check): another request's answer on hand is not the new one's: All answered with none ${o0}; FX asked, as drawn ${o1}, on its way ${o2}, the slow wait over ${o3}; answered ${o4}`,
+        [o0, o1, o2, o3, o4].every((g, j) => g === oWant[j]), [o0, o1, o2, o3, o4]);
     }
   }
 

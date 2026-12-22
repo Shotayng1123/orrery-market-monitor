@@ -53,7 +53,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
   if (!d) return (
     <div className="mp" data-symbol={symbol}><header className="mp-head doc">{backBtn}</header>
-      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && !a.loading ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
+      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && (!a.loading || a.retry) ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
     </div>
   );
   // a currency, a yield, a commodity, a future or an index: its own page (I-4); a server from before sends a stock's answer

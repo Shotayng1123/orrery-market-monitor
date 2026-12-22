@@ -10,7 +10,9 @@ export const failedTitle = (s: { error: string | null; missing?: boolean }): "No
 /** A read as a box with nothing to draw sees it: lib/useApi.ts's state, or several reads as one (`allRead`). */
 /** `retry` (the review of ERR-2): the read on its way asks again for the request its failure is of (lib/useApi.ts NET-2's
  *  ask again, at each answer of another read once the connection counts as back, and at the app's refreshes). */
-export interface ReadState { data?: unknown; error: string | null; loading: boolean; missing?: boolean; retry?: boolean }
+/** `other` (ERR-2's re-check): the data on hand answers another request (lib/useApi.ts `for`), the one asked before this,
+ *  kept drawn while this one's is on its way: not this read's answer. */
+export interface ReadState { data?: unknown; error: string | null; loading: boolean; missing?: boolean; retry?: boolean; other?: boolean }
 
 /** ERR-2 (22 Dec 2026): what a box with nothing to draw says, by the state of the read it is drawn from. "answered": the
  *  read has data (an answer, or a kept copy) and nothing in it is for the box, so the box's own words say why (the job
@@ -26,11 +28,13 @@ export interface ReadState { data?: unknown; error: string | null; loading: bool
 // box whose read got no connection turned "Not read" and "Loading" by turns, several times a second as the page opened and
 // at each minute's refresh, as other reads answered and it was asked again. A read asked for another request, NEWS's
 // next category after a refused one, is "loading", as before)
-export const emptyOf = (s: ReadState): "answered" | "failed" | "loading" => (s.data != null ? "answered" : s.error && (!s.loading || s.retry) ? "failed" : "loading");
+// (and another request's answer is not this one's: a box whose read was switched from one answered with none kept that
+// answer's words, the job that fills it as the reason, for the whole of the new one's wait; ERR-2's re-check)
+export const emptyOf = (s: ReadState): "answered" | "failed" | "loading" => (s.data != null && !s.other ? "answered" : s.error && (!s.loading || s.retry) ? "failed" : "loading");
 
 /** Several reads as one box sees them (RESEARCH's list: the reports and the notes): answered once each has data; failed
  *  where one without data failed and none without data is on its way (the words are the first such failure's). */
 export const allRead = (...rs: ReadState[]): ReadState => {
-  const out = rs.filter((r) => r.data == null), bad = out.find((r) => !!r.error);
+  const out = rs.filter((r) => r.data == null || r.other), bad = out.find((r) => !!r.error);
   return { data: out.length ? null : true, error: bad?.error ?? null, loading: out.some((r) => r.loading && !(r.error && r.retry)), missing: bad?.missing };
 };
