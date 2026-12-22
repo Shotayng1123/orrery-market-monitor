@@ -733,9 +733,10 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
       nk && sp && !!d0 && /S&P 500/.test(d0.title ?? "") && !!d1 && /S&P 500/.test(d1.title ?? "") && d1.short === d0.short && !/pos/.test(d1.short ?? "") && errs.length === 0, { d0, d1, errs });
     await ctx.close(); }
   // 17 (STALE-2's fifth check) RATES & FX on a computer: US TREASURY CURVE and US T-BILLS ask one request (the US curve).
-  // Both refused, then the app's refresh: one answered at once, the other's held. The panel answered settles its state,
-  // tells the page and says the server serves again; the other, its ask still on its way, hears the answer: 2 asks (on
-  // 46b58c4, the panel answered told the page before settling its state, and asked again: 3)
+  // Both refused, then the app's refresh: one answered at once, the other's held. The panel answered settles its state
+  // and tells the page; the other, refused, its ask still on its way, hears the answer and settles its own; the server is
+  // then said to serve again, once, by the panel answered: 2 asks (on 46b58c4 the panel answered told the page before
+  // settling its state, and asked again: 3)
   {
     console.log(`\n[17 RATES & FX's two US curve panels refused, then answered, desktop]`);
     const { ctx, p, errs } = await fresh(b, DESK[1]);
@@ -763,7 +764,7 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
   // said the server serves again before telling the page: the other, refused again, asked again). 17c: the US curve kept
   // on this device; RATES opened again, one panel refused, the other's ask held past its slow wait over the kept copy and
   // then answered (the panel answered, not refused, still waiting, asked again when the other said the server serves again)
-  const ratesUS = async (label, plan, kept) => {
+  const ratesUS = async (label, plan, kept, detour = false) => {
     console.log(`\n[${label}]`);
     const { ctx, p, errs } = await fresh(b, DESK[1]);
     await p.goto(LIVE + DESK[2] + "#research", { waitUntil: "domcontentloaded" });
@@ -786,15 +787,21 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     let ready;
     const keys = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep", 1); r.onsuccess = () => { try { const g = r.result.transaction("api").objectStore("api").getAllKeys(); g.onsuccess = () => res(g.result.map(String)); g.onerror = () => res([]); } catch { res([]); } }; r.onerror = () => res([]); }));
     if (kept) { ready = await until(async () => (await keys()).some((x) => x.startsWith("-|curve|") && x.includes('"country":"US"')), 8000, 150); await sleep(800); await go(p, "#research"); await sleep(800); mode = "plan"; await go(p, "#rates"); }
-    else { ready = await until(async () => us.length >= 2, 8000); await sleep(1500); mode = "plan"; await p.evaluate(() => window.dispatchEvent(new Event("om:refresh"))); }
+    else { ready = await until(async () => us.length >= 2, 8000); await sleep(1500); mode = "plan"; await p.evaluate(() => window.dispatchEvent(new Event("om:refresh")));
+      if (detour) { await sleep(500); await go(p, "#research"); await sleep(500); await go(p, "#rates"); } }
     const got = await until(async () => landed > 0, 9000); await sleep(2500);
     const after = us.filter((t) => t > landed).length;
-    ck(`${kept ? "the US curve kept on this device" : "both panels refused"} (${ready}); ${plan.join(", ")}: the first answer landed (${got}), the US curve asked again ${after} time(s) after it`,
+    ck(`${kept ? "the US curve kept on this device" : "both panels refused"} (${ready})${detour ? ", RESEARCH and back while the first is on its way" : ""}; ${plan.join(", ")}: the first answer landed (${got}), the US curve asked again ${after} time(s) after it`,
       ready && got && after === 0 && errs.length === 0, { plan, asks: us.length, after, errs });
     await ctx.close();
   };
   await ratesUS("17b RATES & FX's two US curve panels refused, at the refresh one answered 0.3 s on and the other refused at once, desktop", [300, "500"], false);
   await ratesUS("17c RATES & FX's two US curve panels, the US curve kept, RATES opened again: one refused, the other answered past its slow wait, desktop", ["500", "500", "500", 4000], true);
+  // 17d (its seventh check) an answer to an ask left: both refused; at the refresh one ask held 3 s then answered, the
+  // other refused; RESEARCH and back, the panels' new asks refused. The answer lands for an ask no panel has, and both
+  // hear it: the first refused hearer said the server serves again inside the telling, and the second, not yet told,
+  // asked again
+  await ratesUS("17d RATES & FX's two US curve panels refused, one ask left for RESEARCH and back and then answered, desktop", [3000, "500", "500", "500", "500", "500", "500"], false, true);
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);
 })();

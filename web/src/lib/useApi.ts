@@ -46,8 +46,11 @@ const settled = new Map<string, number>(), goneKeys = new Set<string>();
 // (`src`: the panel whose ask it answers, where that ask is still its own: its fill decides what it draws; `error`: a 404's)
 // (`unkept`: the device could not keep the answer, so a panel asking that request now holds it in memory, as `mem` below)
 type Heard = { kk: string; mine: string; gone: boolean; d?: unknown; at?: number; error?: string; src?: symbol; unkept?: boolean };
-const hearers = new Set<(h: Heard) => void>();
-const tell = (h: Heard): void => { for (const f of [...hearers]) f(h); };
+// (each hearer says whether it was refused; the server is said to serve again once, by the teller, after every panel
+// has heard: said by the first refused hearer inside the loop, its BACK_EVENT reached a second, still refused, before
+// that one heard, and it asked again for the answer it was about to draw; STALE-2's seventh check)
+const hearers = new Set<(h: Heard) => boolean>();
+const tell = (h: Heard): boolean => { let refused = false; for (const f of [...hearers]) if (f(h)) refused = true; return refused; };
 const settle = (kk: string, n: number): boolean => {
   if (n < (settled.get(kk) ?? 0)) return false;
   settled.delete(kk); settled.set(kk, n); if (settled.size > SETTLED_MAX) settled.delete(settled.keys().next().value as string);
@@ -84,10 +87,10 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // the request asked now with the account (lib/keep.ts's key), for the answers the page hears (`tell` above)
   const cur = useRef<string | null>(null);
   useEffect(() => {
-    const f = (h: Heard) => {
+    const f = (h: Heard): boolean => {
       // (the asking panel's own ask: a "Loading" was drawn between its kept copy and "Not found"; STALE-2's fourth check)
-      if (h.src === id.current) return;
-      if (h.unkept) { if (h.kk === cur.current) { const mm = mem.current; mm.delete(h.kk); mm.set(h.kk, { data: h.d, at: h.at ?? Date.now() }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); } return; }
+      if (h.src === id.current) return false;
+      if (h.unkept) { if (h.kk === cur.current) { const mm = mem.current; mm.delete(h.kk); mm.set(h.kk, { data: h.d, at: h.at ?? Date.now() }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); } return false; }
       if (h.kk === cur.current) {
         // a panel asking this request now takes the answer as its own ask's: a 404 as fill does (an answer of the request on
         // hand stays, under the server's error with its time, as through any refused refresh: STALE-1; anything else goes,
@@ -98,18 +101,19 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         if (h.gone) {
           const why = { error: h.error ?? "not found", refused: "server" as const, missing: true, errFor: h.mine };
           set((s) => (s.data != null && s.for === h.mine && s.keptAt == null ? { ...s, ...why } : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, other: false }));
-          return;
+          return false;
         }
         // (what the panel's own answer resets, before the server is said to serve again: the BACK_EVENT that says it
-        // reaches this panel too, which asked again for the answer just drawn, its last ask having failed: its fifth check)
-        failed.current = false; refusedLast.current = false;
-        if (wasRefused.current) { wasRefused.current = false; waiting.current = false; refusalOver(); }
-        waiting.current = false;
+        // reaches this panel too, which asked again for the answer just drawn, its last ask having failed: its fifth check;
+        // said by the teller once every panel has heard, where this one was refused: its seventh)
+        const refused = wasRefused.current;
+        failed.current = false; refusedLast.current = false; wasRefused.current = false; waiting.current = false;
         set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null, gotAt: h.at ?? null, refused: null, missing: false, other: false }));
-        return;
+        return refused;
       }
       // (a panel drawing it while it asks another request, or none: a kept copy of it goes)
       if (h.gone) set((s) => (s.for === h.mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s));
+      return false;
     };
     hearers.add(f); return () => { hearers.delete(f); };
   }, []);
@@ -211,16 +215,15 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
         // panel that was never refused says nothing of the others, so a route that keeps failing is not asked again
         // with every answer of the rest
-        // (in this order: this panel's own state settled, then the page told, then the server said to serve again. Told
-        // before its state was settled, a panel that heard it said so while this one still looked refused or waiting, and
-        // this one asked again for the answer it had just drawn (its fifth check); the server said to serve again before
-        // the page was told, a refused panel of the same request asked again for the answer it was about to hear (its
-        // sixth check). Told first, that panel hears it, settles its own state and says it, and this call is then within
-        // lib/net.ts's gap)
+        // (in this order: this panel's own state settled, then the page told, then the server said to serve again, once,
+        // where this panel or one that heard it was refused. Told before its state was settled, a panel that heard it said
+        // so while this one still looked refused or waiting, and this one asked again for the answer it had just drawn (its
+        // fifth check); the server said to serve again before the page was told, or by a hearer inside the telling, a
+        // refused panel of the same request asked again for the answer it was about to hear (its sixth and seventh))
         const was = alive && wasRefused.current;
         if (alive) { wasRefused.current = false; waiting.current = false; }
-        if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined });
-        if (was) refusalOver();
+        const over = kk && newest && getToken() === asked ? tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined }) : false;
+        if (was || over) refusalOver();
       })
       .catch((e: unknown) => {
         answered = true; clearTimeout(slow);

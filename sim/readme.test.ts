@@ -2090,16 +2090,18 @@ console.log("\n[STALE2] STALE-2 (22 Dec 2026): what README.md says of a 404 aske
   const code = { kept: api.includes(": kept && !none && !wasGone ?") && api.includes("wasGone = !!kk && goneKeys.has(kk)") && api.includes("if (kk && e instanceof ApiError && e.status === 404 && settle(kk, n)) {")
       && api.includes("keepDel(kk); mem.current.delete(kk);") && api.includes("const newest = !!kk && settle(kk, n); if (newest) goneKeys.delete(kk!);") && api.includes("if (kk && newest && getToken() === asked) void keepPut(kk, d)")
       && api.includes("s.data != null && s.for === mine && !((none || wasGone) && s.keptAt != null) ?") && api.includes(": s.data != null && loading && !(wasGone && s.for === mine && s.keptAt != null) ?")
-      && /\nconst settled = new Map<string, number>\(\), goneKeys = new Set<string>\(\);\n/.test(api) && /\nconst hearers = new Set<\(h: Heard\) => void>\(\);\n/.test(api)
-      && api.includes("if (getToken() === asked) tell({ kk, mine, gone: true, error: e.message, src: alive ? id.current : undefined });") && api.includes("if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined });")
-      && api.includes("if (h.src === id.current) return;") && api.includes("if (h.kk === cur.current) {") && api.includes('const why = { error: h.error ?? "not found", refused: "server" as const, missing: true, errFor: h.mine };')
-      && api.includes("set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null,") && (api.match(/wasRefused\.current\) \{ wasRefused\.current = false; waiting\.current = false; refusalOver\(\); \}/g) ?? []).length === 1
+      && /\nconst settled = new Map<string, number>\(\), goneKeys = new Set<string>\(\);\n/.test(api) && /\nconst hearers = new Set<\(h: Heard\) => boolean>\(\);\n/.test(api)
+      && api.includes("if (getToken() === asked) tell({ kk, mine, gone: true, error: e.message, src: alive ? id.current : undefined });") && api.includes("const over = kk && newest && getToken() === asked ? tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined }) : false;")
+      && api.includes("if (h.src === id.current) return false;") && api.includes("if (h.kk === cur.current) {") && api.includes('const why = { error: h.error ?? "not found", refused: "server" as const, missing: true, errFor: h.mine };')
+      && api.includes("set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null,") && (api.match(/refusalOver\(\)/g) ?? []).length === 1 && api.includes("if (was || over) refusalOver();")
+      && api.includes("const tell = (h: Heard): boolean => { let refused = false; for (const f of [...hearers]) if (f(h)) refused = true; return refused; };")
+      && api.includes("const refused = wasRefused.current;") && api.includes("        return refused;")
       && api.includes("if (h.gone) set((s) => (s.for === h.mine && s.keptAt != null ?") && api.includes("    cur.current = kk;") && (api.match(/src: alive \? id\.current : undefined/g) ?? []).length === 3
-      && api.includes("failed.current = false; refusedLast.current = false;\n        if (wasRefused.current) {") && api.includes("tell({ kk, mine, gone: false, d, at, unkept: true, src: alive ? id.current : undefined });")
+      && api.includes("failed.current = false; refusedLast.current = false; wasRefused.current = false; waiting.current = false;") && api.includes("tell({ kk, mine, gone: false, d, at, unkept: true, src: alive ? id.current : undefined });")
       && api.includes("if (h.unkept) { if (h.kk === cur.current) { const mm = mem.current;")
       // (the panel answered: its own state settled, then the page told, then the server said to serve again: STALE-2's
       // fifth and sixth checks)
-      && [api.indexOf("const was = alive && wasRefused.current;"), api.indexOf("if (alive) { wasRefused.current = false; waiting.current = false; }"), api.indexOf("if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined });"), api.indexOf("if (was) refusalOver();")].every((x, i, a) => x > 0 && (i === 0 || x > a[i - 1]))
+      && [api.indexOf("const was = alive && wasRefused.current;"), api.indexOf("if (alive) { wasRefused.current = false; waiting.current = false; }"), api.indexOf("const over = kk && newest && getToken() === asked ? tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined }) : false;"), api.indexOf("if (was || over) refusalOver();")].every((x, i, a) => x > 0 && (i === 0 || x > a[i - 1]))
       // (the scopes: goneKeys, settled and the listeners at module level, none of them again in the hook: STALE-2's fourth check)
       && !/\b(?:const|let) (?:hearers|tell|goneKeys|settled)\b/.test(api.slice(api.indexOf("export function useApi"))) && api.includes("hearers.add(f); return () => { hearers.delete(f); };"),
     eq: eq.includes("<PricedCount idx={s.idx} rows={s.rows}") && eq.includes("const sx = s?.idx ?? ix.stats, own = sx === ix.stats,") && eq.includes("const ccy = CCY[sx] ?? \"\";") && eqp.includes("const ccy = CCY[sx] ?? \"\";")
@@ -2113,7 +2115,7 @@ console.log("\n[STALE2] STALE-2 (22 Dec 2026): what README.md says of a 404 aske
     && suite.includes("MARKETS, then RESEARCH again, refused at once") && suite.includes("the left ask's answer lands: the new text") && suite.includes("its statistics on their way, its history answered")
     && suite.includes("its 404 3 s away: drawn ${JSON.stringify(seq)}") && suite.includes('!!document.querySelector(".brchart .uplot")')
     && suite.includes("report 1 asked again ${again} time(s)") && suite.includes("the site's data blocked, report 2 read") && suite.includes("the US curve asked by both panels")
-    && suite.includes('await ratesUS("17b ') && suite.includes('await ratesUS("17c ');
+    && suite.includes('await ratesUS("17b ') && suite.includes('await ratesUS("17c ') && suite.includes('await ratesUS("17d ');
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), last = /`empty-titles` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and STALE-2's (\d+) more in `stale-review` [^()]*\(([\d,]+), counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
   const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && last[4] === head[1] && last[2] === head[2];
