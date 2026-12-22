@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, apiConfigured, DB_UNREAD, getToken, tokenId } from "./api";
-import { keepGet, keepKey, keepPut } from "./keep";
+import { keepDel, keepGet, keepKey, keepPut } from "./keep";
 import { BACK_EVENT, backsSoFar, keptShown, onReturn, refusalOver, REFRESH_EVENT, type NotFresh } from "./net";
 import { mockAction } from "./mock";
 import { held } from "./hold";
@@ -28,6 +28,21 @@ export const DEV_MOCK = import.meta.env.DEV && import.meta.env.VITE_DEV_MOCK ===
 const SLOW_MS = 1500;                          // an empty panel waits this long for its answer before showing kept data
 const NOT_KEPT = new Set(["search"]);          // answers to what is being typed
 const MEM_MAX = 16;   // a panel's own last answers held in memory where the device keeps nothing (useApi's `mem`)
+// Whether there is such a thing goes by the newest answered ask of a request, wherever on the page it was asked (STALE-2's
+// final check). Each ask has a number (`askNo`); per request, as lib/keep.ts keys it with the account, `settled` holds the
+// number of the newest ask answered 200 or 404, and `goneKeys` the requests whose newest such answer was a 404. An older
+// ask's answer that lands after a newer one's changes neither, nor the device's kept copy: an abandoned ask's late 404 had
+// marked as gone a piece answered since, and a late 200 had written a removed piece's copy again. A 404 that is the newest
+// answer also removes the request's kept copy from the device, as a deleted book's (lib/pf.ts), so no panel, remount or
+// reload draws it again: a removed piece's copy came back when its tab was opened again or the page reloaded
+const SETTLED_MAX = 512;
+let askNo = 0;
+const settled = new Map<string, number>(), goneKeys = new Set<string>();
+const settle = (kk: string, n: number): boolean => {
+  if (n < (settled.get(kk) ?? 0)) return false;
+  settled.delete(kk); settled.set(kk, n); if (settled.size > SETTLED_MAX) settled.delete(settled.keys().next().value as string);
+  return true;
+};
 
 /** Fetches `action` once and again whenever `tick` changes (the app-level refresh counter). Keeps the last
  *  good payload on error so a failed refresh never blanks a panel. A panel that has nothing yet (a screen just
@@ -56,11 +71,6 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // keeps nothing (lib/keep.ts: no database in some private windows, or the site's data blocked, or an answer too large). Until STALE-1 the data on hand stayed whatever request it
   // answered, so a piece gone back to was drawn from it; since, data of another request goes where a read fails
   const mem = useRef(new Map<string, { data: unknown; at: number }>());
-  // the requests this panel's server last said there is no such thing of (a 404), by the account's key, each until an
-  // answer of it: no kept copy stands in for one of them, whatever the panel drew between, its slow wait or a failure of an
-  // ask again (STALE-2 and its re-check: kept in the state, it went with the next piece drawn, and the removed piece's kept
-  // copy came back the next time it was asked)
-  const gone = useRef(new Set<string>());
   const [again, setAgain] = useState(0);
   const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
@@ -120,7 +130,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
-      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing, wasGone = !!kk && gone.current.has(kk);
+      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing, wasGone = !!kk && goneKeys.has(kk);   // (no kept copy for a request the server last said is gone, whatever the panel drew between: STALE-2's re-check)
       set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
         // (nor an ask again of this request after its own 404, its slow wait or its failure: the kept copy stood over "Not
         // found" until the 404 came back, at each minute's ask again (STALE-2), and came back with the next failure, under
@@ -140,14 +150,16 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     set((s) => ({ ...s, loading: true, retry: s.error != null && s.errFor === mine, other: s.data != null && s.for !== mine }));
     const backs = backsSoFar();   // NET-2: how many times the connection had come back when this was asked
     onItsWay.current = true;
+    const n = ++askNo;
     api<T>(action, params)
       .then((d) => {
-        answered = true; clearTimeout(slow); if (kk) gone.current.delete(kk); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
+        answered = true; clearTimeout(slow); const newest = !!kk && settle(kk, n); if (newest) goneKeys.delete(kk!);
+        if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
         const at = Date.now();
         if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: at, refused: null, missing: false });
         // (held in memory only where the device could not keep it: its re-check, a panel holding its last 16 answers where
         // the device kept them too)
-        if (kk && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); });
+        if (kk && newest && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); });
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
         // panel that was never refused says nothing of the others, so a route that keeps failing is not asked again
@@ -156,8 +168,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       })
       .catch((e: unknown) => {
         answered = true; clearTimeout(slow);
-        // (a 404 holds once the panel has moved on too: the server said so; at most 64 kept, the oldest going first)
-        if (kk && e instanceof ApiError && e.status === 404) { const g = gone.current; g.delete(kk); g.add(kk); if (g.size > 64) g.delete(g.values().next().value as string); }
+        // (a 404 holds once the panel has moved on too, where it is the newest answer of its request: the server said so)
+        if (kk && e instanceof ApiError && e.status === 404 && settle(kk, n)) {
+          goneKeys.delete(kk); goneKeys.add(kk); if (goneKeys.size > SETTLED_MAX) goneKeys.delete(goneKeys.values().next().value as string);
+          keepDel(kk); mem.current.delete(kk);
+        }
         if (!alive) return;
         // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel
         // on its way and asked nothing, so it asks again now, once (an ask again that also gets none waits, as before, for the

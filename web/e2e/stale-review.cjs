@@ -46,7 +46,8 @@ const go = (p, h) => p.evaluate((h) => { location.hash = h; }, h);
 const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).first().selectOption(value);
 const bar = (p) => p.evaluate(() => document.querySelector("#netbar")?.textContent.replace(/\s+/g, " ").trim() ?? null);
 // a kept copy is written as the answer lands (lib/keep.ts, IndexedDB): wait until it is in the store
-const keptIn = (p, key) => until(() => p.evaluate((key) => new Promise((res) => { const r = indexedDB.open("om-keep", 1); r.onsuccess = () => { try { const g = r.result.transaction("api").objectStore("api").get(key); g.onsuccess = () => res(!!g.result); g.onerror = () => res(false); } catch { res(false); } }; r.onerror = () => res(false); }), key), 5000, 150);
+const keptNow = (p, key) => p.evaluate((key) => new Promise((res) => { const r = indexedDB.open("om-keep", 1); r.onsuccess = () => { try { const g = r.result.transaction("api").objectStore("api").get(key); g.onsuccess = () => res(!!g.result); g.onerror = () => res(false); } catch { res(false); } }; r.onerror = () => res(false); }), key);
+const keptIn = (p, key) => until(() => keptNow(p, key), 5000, 150);
 const fresh = async (b, opts, init) => {
   const ctx = await b.newContext(opts);
   await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
@@ -54,12 +55,13 @@ const fresh = async (b, opts, init) => {
   const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p);
   return { ctx, p, errs };
 };
-// RESEARCH's pieces, each answered as `how` says now: "ok", "500" (the database's words) or ["slow", ms]
+// RESEARCH's pieces, each answered as `how` says now: "ok", "500" (the database's words), "404", "cut" or ["slow", ms]
 const research = (p, how) => p.route("**/fakeapi?*", async (r) => { const q = new URL(r.request().url()).searchParams;
   if (q.get("action") !== "report") return r.fallback();
   const id = Number(q.get("id")), w = how[`report:${id}`] ?? "ok";
   if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); }   // (["slow", ms, "404"]: STALE-2)
   if (w === "404") return send(r, 404, { error: "no such piece" });
+  if (w === "cut") return r.abort("internetdisconnected").catch(() => {});   // (no answer: STALE-2's final check)
   if (w === "500") return send(r, 500, { error: DB_UNREAD });
   return send(r, 200, { report: { ...report(id), title: `PIECE-${id}` } }); });
 // what RESEARCH's document draws now: the piece's own (`doc`: its title on a computer, its key on a phone), or the box of a
@@ -465,6 +467,31 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     const after = await p.evaluate((m) => window.__doc.slice(m), mark), v = await view(p, layout);
     ck(`report 1 read and kept (${read}, ${kept}), report 2 read, then report 1 again, removed since: ${said(v)} (${gone}); asked again by the app's refresh, its 404 2.5 s away: the piece's kept copy ${after.includes(true) ? "drawn over it" : "never drawn"}, then ${said(v)}`,
       read && kept && gone && !after.includes(true) && v.title === "Not found" && errs.length === 0, { after, v, errs });
+    await ctx.close(); }
+
+  // 15b (STALE-2's final check) the 404 holds past the panel: RESEARCH left for MARKETS and opened again, then the page
+  // reloaded, report 1 asked each time with no answer: "Not read", the removed piece's kept copy never drawn (it was, under
+  // "No connection. Data from …", on main too: the copy stayed on the device and the panel's memory of the 404 went with it)
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[15b a removed piece, RESEARCH opened again and the page reloaded with no answer, ${layout}]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, opts, () => { window.__doc = []; new MutationObserver(() => { const d = !!document.querySelector('.panel[data-k="report"] .brnar h2, .mp-doc .brnar'); const z = window.__doc; if (z[z.length - 1] !== d) z.push(d); }).observe(document, { subtree: true, childList: true }); });
+    await research(p, how);
+    await p.goto(LIVE + q + "#research/report:1", { waitUntil: "networkidle" });
+    const key = '-|report|{"id":1}';
+    const read = await until(async () => piece(await view(p, layout), 1, layout), 10000), kept = await keptIn(p, key);
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 8000);
+    how["report:1"] = "404"; await go(p, "#research/report:1");
+    const gone = await until(async () => (await view(p, layout)).title === "Not found", 8000); await sleep(300);
+    const left = await keptNow(p, key);
+    how["report:1"] = "cut"; await go(p, "#market"); await sleep(600);
+    const mark = await p.evaluate(() => window.__doc.length);
+    await go(p, "#research/report:1"); await sleep(2500);
+    const back = await p.evaluate((m) => window.__doc.slice(m), mark), v1 = await view(p, layout);
+    await p.reload({ waitUntil: "domcontentloaded" }); await sleep(3500);
+    const re = await p.evaluate(() => window.__doc), v2 = await view(p, layout);
+    ck(`report 1 read and kept (${read}, ${kept}), report 2 read, then report 1 again, removed since: "Not found" (${gone}), its copy on the device ${left ? "still" : "gone"}; MARKETS, then RESEARCH again with no answer: the piece ${back.includes(true) ? "drawn" : "never drawn"}, ${said(v1)}; the page reloaded with no answer: the piece ${re.includes(true) ? "drawn" : "never drawn"}, ${said(v2)}`,
+      read && kept && gone && !left && !back.includes(true) && !v1.doc && !!v1.title && !re.includes(true) && !v2.doc && !!v2.title && errs.length === 0, { back, v1, re, v2, errs });
     await ctx.close(); }
 
   // 16 (STALE-2) EQUITIES while a newly picked index's statistics are on their way draws the last index's, as STALE-1

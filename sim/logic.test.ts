@@ -11621,6 +11621,7 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
         keepSet: (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); },
         keepPut: async (k: string, data: unknown) => { calls.keepSet++; store.set(k, { at: Date.now(), data }); return true; },   // (the re-check of STALE-1's review: useApi keeps through it, knowing whether it kept)
         keepClear: async () => { calls.keepClear++; store.clear(); },
+        keepDel: (k: string) => { store.delete(k); },   // (a 404's: STALE-2's final check)
       };
       // (backsSoFar: NET-2, 21 Dec 2026, which useApi reads at each ask: the connection never comes back in this world)
       const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, netOk: () => undefined, netFail: () => undefined, backsSoFar: () => 0 }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
@@ -12333,7 +12334,7 @@ for (const c of W.cases) {
     const keepReal = load(js("keep.ts"), {}) as { keepKey: (u: string | null, a: string, p: Record<string, unknown> | undefined) => string };
     // (`noDb`: this device keeps nothing, lib/keep.ts with no IndexedDB: every read of the store null, nothing written)
     let noDb = false;
-    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => (noDb ? null : store.get(k) ?? null), keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; } };   // (an hour old: a time no answer of this run has)
+    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => (noDb ? null : store.get(k) ?? null), keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; }, keepDel: (k: string) => { store.delete(k); } };   // (an hour old: a time no answer of this run has; keepDel: a 404's, STALE-2's final check)
     let bar: { at: number; why: string } | null = null;
     const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => undefined, backsSoFar: () => 0, onReturn: () => () => undefined };
     // one panel: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
@@ -12404,12 +12405,20 @@ for (const c of W.cases) {
       const s = p.state, b1 = bar;
       bar = null; const q = panel("report", { id: 2 }); await settle(); last().no(NF()); await settle();
       const f = q.state, b2 = bar;
+      // (since STALE-2's final check a 404 that is the newest answer also removes the request's kept copy from the device:
+      // a panel opened with report 2 after it has none to draw at its slow wait; a kept copy on hand from the slow wait is
+      // a piece's no 404 has touched yet, report 4's, and goes from the device with its 404)
       bar = null; const r = panel("report", { id: 2 }); await settle(); r.slowWait(); await settle();
       const w = r.state, bw = bar; last().no(NF()); await settle();
       const g = r.state, b3 = bar;
       const none = (x: St) => x.data == null && x.missing === true && x.error === "not found" && !x.loading;
-      ck(`a 404 is not stood in for by a kept copy: report 2 read and kept, report 1 read, then report 2 again, removed since: ${said(s)}${s.missing ? " (missing)" : ""}, bar ${b1 ? b1.why : "none"}; a panel opened with it: ${said(f)}, bar ${b2 ? b2.why : "none"}; its kept copy on hand from the slow wait (${said(w)}, bar ${bw ? bw.why : "none"}), then the 404: ${said(g)}, bar ${b3 ? b3.why : "none"}`,
-        none(s) && b1 == null && none(f) && b2 == null && idOf(w) === 2 && w.keptAt != null && !!bw && bw.why === "slow" && none(g) && b3 == null, { s, b1, f, b2, w, g, b3 });
+      const p4 = panel("report", { id: 4 }); await settle(); last().ok(R(4)); await settle();
+      const has4 = () => [...store.keys()].some((k) => k.includes('"id":4')), kept4 = has4();
+      bar = null; const u4 = panel("report", { id: 4 }); await settle(); u4.slowWait(); await settle();
+      const w4 = u4.state, bw4 = bar; last().no(NF()); await settle(); const g4 = u4.state, b4 = bar, left4 = has4();
+      ck(`a 404 is not stood in for by a kept copy: report 2 read and kept, report 1 read, then report 2 again, removed since: ${said(s)}${s.missing ? " (missing)" : ""}, bar ${b1 ? b1.why : "none"}; a panel opened with it: ${said(f)}, bar ${b2 ? b2.why : "none"}; another opened with it, slow: ${said(w)}, bar ${bw ? bw.why : "none"}, then the 404: ${said(g)}, bar ${b3 ? b3.why : "none"}; report 4 read and kept (${kept4}${p4 ? "" : ""}), opened in a panel, its kept copy on hand from the slow wait (${said(w4)}, bar ${bw4 ? bw4.why : "none"}), then the 404: ${said(g4)}, bar ${b4 ? b4.why : "none"}, its copy on the device ${left4 ? "still" : "gone"}`,
+        none(s) && b1 == null && none(f) && b2 == null && w.data == null && bw == null && none(g) && b3 == null
+          && kept4 && idOf(w4) === 4 && w4.keptAt != null && !!bw4 && bw4.why === "slow" && none(g4) && b4 == null && !left4, { s, b1, f, b2, w, g, b3, w4, g4, b4, left4 });
       // STALE-2: the 404 on hand, the same request asked again (its counter moved, as the app's refresh asks a refused read
       // again) and slow: the slow wait keeps "Not found" and draws no kept copy over it, the 404 too once it comes back
       bar = null; r.open({ id: 2, v: 2 }); await settle(); r.slowWait(); await settle();
@@ -12439,6 +12448,28 @@ for (const c of W.cases) {
       bar = null; t.open({ id: 1, v: 2 }); await settle(); t.slowWait(); await settle(); const x4 = t.state, bx4 = bar; last().no(NF()); await settle(); const x5 = t.state;
       ck(`STALE-2 (its re-check): report 1 removed (${said(x0)}), report 2 drawn under a failure (${said(x1)}${x1.keptAt != null ? ", kept" : ""}), report 1 again failing: ${said(x2)}, bar ${bx2 ? bx2.why : "none"}; report 2 at its slow wait (${said(x3)}), report 1 again slow: ${said(x4)}, bar ${bx4 ? bx4.why : "none"}; its 404: ${said(x5)}`,
         none(x0) && idOf(x1) === 2 && x1.keptAt != null && x2.data == null && bx2 == null && idOf(x3) === 2 && idOf(x4) !== 1 && bx4 == null && none(x5), { x0, x1, x2, bx2, x3, x4, bx4, x5 });
+      // its final check: whether a piece is gone goes by the newest answered ask of it. A late 404 of an abandoned ask, after
+      // a newer ask of the piece was answered: the piece stays, its copy kept from that answer drawn when an ask again fails
+      // (it said "Not read"). A late answer of an abandoned ask after a newer 404: the piece stays gone, its copy not
+      // written again (it was drawn under "No connection" at the next failure)
+      store.clear();
+      const o1 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o1.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      o1.open({ id: 1, v: 2 }); await settle(); const lateNo = last();
+      o1.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      o1.open({ id: 1, v: 3 }); await settle(); last().ok(R(1)); await settle();
+      lateNo.no(NF()); await settle(); const y0 = o1.state;
+      o1.open({ id: 2, v: 3 }); await settle(); last().ok(R(2)); await settle();
+      bar = null; o1.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const y1 = o1.state, by1 = bar;
+      store.clear();
+      const o2 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      o2.open({ id: 1, v: 2 }); await settle(); const lateOk = last();
+      o2.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      o2.open({ id: 1, v: 3 }); await settle(); last().no(NF()); await settle(); const z0 = o2.state;
+      lateOk.ok(R(1)); await settle(); const z1 = o2.state, kept1 = [...store.keys()].some((k) => k.includes('"id":1'));
+      bar = null; o2.open({ id: 1, v: 4 }); await settle(); last().no(NC()); await settle(); const z2 = o2.state, bz2 = bar;
+      ck(`STALE-2 (its final check): a late 404 of an abandoned ask after a newer answer of report 1: on screen ${said(y0)}; report 1 asked again failing: ${said(y1)}, bar ${by1 ? by1.why : "none"}; a late answer of an abandoned ask after a newer 404: ${said(z0)}, then ${said(z1)}, its copy on the device ${kept1 ? "written again" : "none"}; asked again failing: ${said(z2)}, bar ${bz2 ? bz2.why : "none"}`,
+        idOf(y0) === 1 && idOf(y1) === 1 && y1.keptAt != null && y1.error != null && none(z0) && z1.data == null && !kept1 && z2.data == null && bz2 == null, { y0, y1, by1, z0, z1, kept1, z2, bz2 });
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
