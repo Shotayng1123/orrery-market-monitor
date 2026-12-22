@@ -1,10 +1,11 @@
-import { Empty } from "../components/Panel";
+import { Empty, ReadEmpty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import { CurveChart, shortTenor, spread } from "../components/CurveChart";
 import { PolicyChart, type PolicyStep } from "../components/PolicyChart";
 import { Pick } from "../components/Pick";
 import { JumpPick, Screen, Section, Stat } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
+import { emptyOf } from "../lib/failed";
 import type { Curve, TableRow } from "../lib/types";
 import { filterCurve } from "../lib/curveTenors";
 import { fmtChg, fmtLevel, fmtStampSafe, signCls } from "./shared";
@@ -24,7 +25,7 @@ function CurveCard({ code, ago, tick }: { code: string; ago: ChartPeriod; tick: 
   const a = ago === "1D" || ago === "1W" ? "1M" : ago;
   const d = useApi<{ current: Curve | null; ghost: Curve | null }>("curve", { country: bills ? "US" : code, ago: a }, Math.floor(tick / 30));
   const c = filterCurve(d.data?.current ?? null, bills ? "bills" : "std"), g = filterCurve(d.data?.ghost ?? null, bills ? "bills" : "std");
-  if (!c) return <Empty title="No curve yet">{d.error ?? "Loads once the curves job has run."}</Empty>;
+  if (!c) return <ReadEmpty read={d} title="No curve yet">{d.error ?? "Loads once the curves job has run."}</ReadEmpty>;
   const s210 = spread(c, 2, 10), s1030 = spread(c, 10, 30);
   return (
     <>
@@ -61,7 +62,7 @@ export function RatesPhone({ tick }: { tick: number }) {
   const banks = pol.data?.rows ?? [], steps = hist.data?.rows ?? [];
   const lines = (rows: TableRow[], none: string) => rows.length
     ? rows.map((r) => <InstrumentRow key={r.symbol} r={r} period={period} tick={tick} open={open === r.symbol} onToggle={() => setOpen(open === r.symbol ? null : r.symbol)} />)
-    : <Empty title="Awaiting the data feed">{table.error ?? none}</Empty>;
+    : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? none}</ReadEmpty>;
   return (
     <Screen title={TAB.rates} sub={table.data ? <>as of {fmtStampSafe(table.data.asOf)}</> : table.error ? <span className="warn">{table.error}</span> : "loading…"}
       right={<Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} title="The change shown on every line (bp for yields); the curve is compared with the same period ago, or one month for 1D and 1W" />}>
@@ -72,7 +73,7 @@ export function RatesPhone({ tick }: { tick: number }) {
         <CurveCard key={curve} code={codes.includes(curve) ? curve : "US"} ago={period} tick={tick} />
       </Section>
       <Section title="Policy rates" card={false}>
-        <div className="mp-card pad mp-legacy">{steps.length ? <PolicyChart steps={steps} height={230} /> : <Empty title="No rate history yet">{hist.error ?? "Loads once the policy jobs have run."}</Empty>}</div>
+        <div className="mp-card pad mp-legacy">{steps.length ? <PolicyChart steps={steps} height={230} /> : <ReadEmpty read={hist} title="No rate history yet">{hist.error ?? "Loads once the policy jobs have run."}</ReadEmpty>}</div>
         {steps.length > 0 && <p className="mp-note">Thirty years, a step on each change date. Tap a bank to hide or show its line.</p>}
         <div className="mp-card gap">
           {banks.length ? banks.map((r) => {
@@ -81,7 +82,7 @@ export function RatesPhone({ tick }: { tick: number }) {
               <span className="v">{r.rate == null ? "–" : r.bank === "FED" ? `${(r.rate - 0.25).toFixed(2)}–${r.rate.toFixed(2)}%` : `${r.rate.toFixed(2)}%`}</span>
             </>;
             return r.sourceUrl ? <a className="pl-row" key={r.bank} href={r.sourceUrl} target="_blank" rel="noreferrer">{body}</a> : <div className="pl-row" key={r.bank}>{body}</div>;
-          }) : <Empty title="No policy rates loaded">{pol.error ?? "Loads once the policy jobs have run."}</Empty>}
+          }) : emptyOf(pol) === "loading" ? <Empty title="Loading" /> : <Empty title="No policy rates loaded">{pol.error ?? "Loads once the policy jobs have run."}</Empty>}
         </div>
       </Section>
     </Screen>

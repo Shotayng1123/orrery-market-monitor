@@ -1,5 +1,6 @@
 import { Fragment, useState, type ReactNode } from "react";
-import { Empty, Panel } from "../components/Panel";
+import { Empty, Panel, ReadEmpty } from "../components/Panel";
+import { emptyOf, failedTitle, type ReadState } from "../lib/failed";
 import { ChartPanel, type ChartPeriod } from "../components/ChartPanel";
 import { PeriodBar } from "../components/PeriodBar";
 import { TileGrid } from "../components/TileGrid";
@@ -165,11 +166,13 @@ function GroupRows({ cls, rs }: { cls: string; rs: TableRow[] }) {
   );
 }
 
-function ChartGroup({ no, k, title, rows, period, tick, sigmaWindow, show, children }: { no: string; k: string; title: string; rows: TableRow[]; period: ChartPeriod; tick: number; sigmaWindow: SigmaWindow; show: number; children?: React.ReactNode }) {
+/** A group of charts; with no table, the table's read says why (`read`: "Loading", or "Not read" over its words, ERR-2),
+ *  where "No instruments in this group yet" said the group had none. */
+function ChartGroup({ no, k, title, rows, read, period, tick, sigmaWindow, show, children }: { no: string; k: string; title: string; rows: TableRow[]; read: ReadState; period: ChartPeriod; tick: number; sigmaWindow: SigmaWindow; show: number; children?: React.ReactNode }) {
   return (
     <Panel no={no} k={k} title={title} span={12} aux={`${rows.length} panels · ${period}`}>
       {children}
-      {rows.length ? <TileGrid n={rows.length} rows={show} group="market">{rows.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <Empty title="No instruments in this group yet" />}
+      {rows.length ? <TileGrid n={rows.length} rows={show} group="market">{rows.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <ReadEmpty read={read} title="No instruments in this group yet" />}
     </Panel>
   );
 }
@@ -228,9 +231,10 @@ function SigmaPick({ mode, onMode }: { mode: SigmaMode; onMode: (m: SigmaMode) =
  *  today's at the right of its σ, and under Last session every session's date with its change and its close; under
  *  Today, "last session -2.2σ" in place of the change and the level while a currency's or a CME future's day is under
  *  three hours old (lib/movers.ts). In the one-screen layout a cell takes two lines: the name and the σ, then the day
- *  and the change. */
-function SigmaStrip({ rows, loading, asOf, failed, mode, onMode }: { rows: TableRow[]; loading: boolean; asOf: string | null; failed: string | null; mode: SigmaMode; onMode: (m: SigmaMode) => void }) {
-  const pick = hasLastSession(rows), m: SigmaMode = pick ? mode : "today", now = new Date();
+ *  and the change. With no table, a read that failed says so, "Not read" over its words (ERR-2), where the strip said
+ *  "Awaiting the data feed" with no line. */
+function SigmaStrip({ rows, read, asOf, failed, mode, onMode }: { rows: TableRow[]; read: ReadState; asOf: string | null; failed: string | null; mode: SigmaMode; onMode: (m: SigmaMode) => void }) {
+  const pick = hasLastSession(rows), m: SigmaMode = pick ? mode : "today", now = new Date(), state = emptyOf(read);
   const top = moversInSigma(rows, STRIP_N, m), win = commonWindow(top, m);
   // what the cells show changes with the choice; a yield's cell now names its day, so the head no longer says when an
   // official yield's day counts. A server from before the last session keeps the head it had
@@ -258,7 +262,7 @@ function SigmaStrip({ rows, loading, asOf, failed, mode, onMode }: { rows: Table
               on its page and in Help */}
           <div className="mut finnote sgnote" id="mk-sigma-note">{"\u2020"} worked out here from the Monitor's daily closes{win ? `, mostly ${win.from.slice(0, 4) === win.to.slice(0, 4) ? fmtDayMon(win.from) : fmtDate(win.from)} – ${fmtDate(win.to)}` : ""} · each cell's own window on its tooltip</div>
         </>
-      ) : loading ? <div className="empty sgempty">loading…</div> : <Empty title={rows.length ? "No moves in σ yet" : "Awaiting the data feed"}>{rows.length ? "The server sends each instrument's σ of daily changes with the table once its update is deployed." : null}</Empty>}
+      ) : state === "loading" ? <div className="empty sgempty">loading…</div> : state === "failed" ? <Empty title={failedTitle(read)}>{read.error}</Empty> : <Empty title={rows.length ? "No moves in σ yet" : "Awaiting the data feed"}>{rows.length ? "The server sends each instrument's σ of daily changes with the table once its update is deployed." : null}</Empty>}
     </Panel>
   );
 }
@@ -278,23 +282,23 @@ export function MarketView({ tick }: { tick: number }) {
   const selector = <PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />;
   return (
     <>
-      <SigmaStrip rows={rows} loading={!table.data && !table.error} asOf={table.data?.asOf ?? null} failed={failed} mode={sgMode} onMode={setSgMode} />
+      <SigmaStrip rows={rows} read={table} asOf={table.data?.asOf ?? null} failed={failed} mode={sgMode} onMode={setSgMode} />
       <Panel no="02" k="mkt" title="MARKETS" aux={table.data ? <><span id="mk-asof" {...staleAsOf(failed)}>as of {fmtStampSafe(table.data.asOf)}</span> · Yahoo Finance, US Treasury, MOF{DEV_MOCK && <span className="badge est">MOCK</span>}</> : table.error ? <span className="warn">{table.error}</span> : "loading…"}>
         {/* which of the table's markets are shut, and when each opens, on screen without a hover (the designer's D-62) */}
         {rows.length > 0 && <ClosedNow id="mk-opens" rows={rows.map(panelRowOf)} />}
-        {rows.length ? <div className="mktbox"><MarketsTable rows={rows} /></div> : <Empty title="Awaiting the data feed">{table.error ?? "The market table fills once the Monitor backend is deployed and its first daily history run has completed."}</Empty>}
+        {rows.length ? <div className="mktbox"><MarketsTable rows={rows} /></div> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The market table fills once the Monitor backend is deployed and its first daily history run has completed."}</ReadEmpty>}
       </Panel>
       <div className="c12">{selector}</div>
-      <ChartGroup no="03" k="mk-eq" title="EQUITIES" show={2} rows={by("equity")} period={period} tick={tick} sigmaWindow={sigmaWindow} />
-      <ChartGroup no="04" k="mk-rates" title={RATES.toUpperCase()} show={2} rows={by("rates")} period={period} tick={tick} sigmaWindow={sigmaWindow}>
+      <ChartGroup no="03" k="mk-eq" title="EQUITIES" show={2} rows={by("equity")} read={table} period={period} tick={tick} sigmaWindow={sigmaWindow} />
+      <ChartGroup no="04" k="mk-rates" title={RATES.toUpperCase()} show={2} rows={by("rates")} read={table} period={period} tick={tick} sigmaWindow={sigmaWindow}>
         <div className="mkt-curves">
           <div className="minih">Yield curves · today vs {period === "1D" || period === "1W" ? "1M" : period} ago</div>
           <CurvePanel period={period} tick={tick} />
           <div className="minih" style={{ marginTop: 8 }}>Yields</div>
         </div>
       </ChartGroup>
-      <ChartGroup no="05" k="mk-fx" title={FX.toUpperCase()} show={1} rows={by("fx")} period={period} tick={tick} sigmaWindow={sigmaWindow} />
-      <ChartGroup no="06" k="mk-cmdty" title="COMMODITIES" show={1} rows={by("cmdty")} period={period} tick={tick} sigmaWindow={sigmaWindow} />
+      <ChartGroup no="05" k="mk-fx" title={FX.toUpperCase()} show={1} rows={by("fx")} read={table} period={period} tick={tick} sigmaWindow={sigmaWindow} />
+      <ChartGroup no="06" k="mk-cmdty" title="COMMODITIES" show={1} rows={by("cmdty")} read={table} period={period} tick={tick} sigmaWindow={sigmaWindow} />
     </>
   );
 }

@@ -3,7 +3,7 @@ import { usePreviewAccount } from "../lib/paper";
 import { KeyDataLink, PricedCount } from "../components/IndexLink";
 import { zoomNow } from "../lib/prefs";
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Empty, Panel, SrcParts } from "../components/Panel";
+import { Empty, Panel, ReadEmpty, SrcParts } from "../components/Panel";
 import { ChartPanel, type ChartPeriod } from "../components/ChartPanel";
 import { PeriodBar } from "../components/PeriodBar";
 import { Pick } from "../components/Pick";
@@ -249,7 +249,7 @@ export function HeatMap({ s, rows, height }: { s: IndexStats; rows: StatRow[]; h
 export function JpShortPanel({ idx }: { idx: string }) {
   const j = useApi<JpShorts>("jp_shorts", { idx }, 0);
   const d = j.data;
-  if (!d) return <Empty title="Loading JPX short data">{j.error ?? ""}</Empty>;
+  if (!d) return <ReadEmpty read={j} title="Loading JPX short data" wait="Loading JPX short data" />;   // ERR-2: "Not read" where it failed
   const last = d.market[d.market.length - 1] ?? null;
   const avg = (n: number) => { const xs = d.market.slice(-n).map((m) => m.ratio).filter((v): v is number => v != null); return xs.length ? xs.reduce((a, v) => a + v, 0) / xs.length : null; };
   const mg0 = d.margin[0], mg1 = d.margin[1];
@@ -438,7 +438,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   const mSrc = MEMBERS_SOURCE[ix.stats], mDate = membersDate(s);
   const scrUnit = s && s.rows.some((r) => r.turnover != null || r.mf_net != null) ? ccy : "";
   const scrTail = (dm: string | null): ReactNode[] => [...(scrUnit ? [scrUnit] : []), ...(mSrc ? [membersShort(ix.stats, dm)] : []), ...(mSrc?.personal ? [<PersonalUse key="pu" />] : [])];
-  const noStats = <Empty title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</Empty>;
+  const noStats = <ReadEmpty read={st} title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</ReadEmpty>;
   const hasMcap = !!s?.rows.some((r) => r.mcap != null);
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   // SECTOR PERFORMANCE's words name a company of two share classes counted once only where the answer's sectors are the
@@ -468,10 +468,10 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>
       {/* KEY DATA · EVENTS · NEWS after the symbol (IDX-1a-3, C-1): the index's own instrument page, where it costs no height */}
       <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
-        {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <Empty title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</Empty>}
+        {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</ReadEmpty>}
       </Panel>
       <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={`${support.length} of 4`}>
-        {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <Empty title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</Empty>}
+        {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <ReadEmpty read={table} title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</ReadEmpty>}
       </Panel>
       <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(ix.stats, here)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} here={here} /> : noStats}</Panel>
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
@@ -493,7 +493,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
               <table className="secT"><thead><tr><th className="l">Name</th><th title="Short-sale volume as a share of the day's volume (FINRA)">Short vol %</th></tr></thead><tbody>{s.shorts.top.slice(0, 10).map((x) => <tr key={x.symbol}><td className="l"><Name r={x} /></td><td className="num">{(x.ratio * 100).toFixed(0)}%</td></tr>)}</tbody></table>
             </div>
           </div>
-        ) : <Empty title={us ? "No short-volume data" : NO_SHORT_TITLE}>{us ? "The FINRA job runs after the US close." : NO_SHORT_TEXT}</Empty>}
+        ) : us ? <ReadEmpty read={st} title="No short-volume data">The FINRA job runs after the US close.</ReadEmpty> : <Empty title={NO_SHORT_TITLE}>{NO_SHORT_TEXT}</Empty>}
       </Panel>
       <Panel no="08" title="HEAT MAP" span={12} k="eq-heat" auxShort={s ? <SrcParts parts={[...statsShort, "colour 1D %"]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, "colour 1D %"]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(false), "colour 1D %"]} /> : undefined} aux={s ? <>{statsAux} · GICS sectors · colour = 1D % · size = {hasMcap ? MKT_CAP.toLowerCase() : s.rows.some((r) => r.weight != null) ? (ix.stats === "NDX" ? "cap share in Nasdaq's list" : "index weight") : "equal"}</> : ""}>{s ? <HeatMap s={s} rows={merged} /> : noStats}</Panel>
       <Panel no="09" title="SCREENER" span={12} k="eq-screener" auxShort={s ? <SrcParts parts={[...statsShort, ...scrTail(mDate.dm)]} /> : undefined} auxCompact={s ? <SrcParts parts={[...statsCompact, ...scrTail(mDate.dm)]} /> : undefined} auxMin={s ? <SrcParts parts={[...statsMin(true), ...scrTail(mDate.dm)]} /> : undefined} aux={s ? <>{statsAux}{scrUnit ? ` · ${scrUnit}` : ""}{mSrc && <> · <span id="eq-members-src">{membersLine(ix.stats, mDate.d)}{mSrc.personal && <> · <PersonalUse /></>}</span></>}</> : ""}>{s ? <Screener s={s} limOn={limOn} sigOn={sigOn} /> : noStats}</Panel>

@@ -71,6 +71,7 @@ import * as pfPresets from "../supabase/functions/_shared/pf/presets.ts";
 import * as pfView from "../supabase/functions/_shared/pf/view.ts";
 import * as pfWords from "../supabase/functions/_shared/pf/words.ts";
 import { failedTitle } from "../web/src/lib/failed.ts";
+import * as failedLib from "../web/src/lib/failed.ts";
 import { faultLogged } from "../supabase/functions/_shared/fault.ts";
 import * as pfMoney from "../supabase/functions/_shared/pf/money.ts";
 import { parseAmount as pfAmount, fmtFull as pfFull, fmtShort as pfShort } from "../supabase/functions/_shared/pf/money.ts";
@@ -12524,6 +12525,35 @@ for (const c of W.cases) {
       const s1 = p.state;
       ck(`  and only the answers this device could not keep: report 1 answered and kept on the device (${was}), its kept copy then gone from it, report 2 refused (500: ${said(s2)}), then report 1 again, refused: ${said(s1)}, the panel's memory holding none of it, and no bar (${barSaid()})`,
         was && s2.data == null && s1.data == null && s1.error === DB && !s1.loading && bar == null, { s2, s1, bar });
+    }
+    // ERR-2 (22 Dec 2026): what a box with nothing to draw says, lib/failed.ts emptyOf over this useApi as written (the
+    // headlines of a category, a panel that draws the last answer until the new one lands): "loading" while the read is on
+    // its way, the slow wait over with no kept copy too; "failed" once it is refused with nothing on hand, ERR-1's "Not
+    // read" over the server's words; "loading" again for another category asked after it, never the last one's failure;
+    // "answered" for an answer with no rows (the box's own words) and for a refused read whose kept copy is on hand; and
+    // RESEARCH's two lists as one (allRead). Until ERR-2 the page had no such rule: each box said there was no data, or
+    // that it was loading, whatever the read's state
+    console.log("\n[ERR2] ERR-2 (22 Dec 2026): a box with nothing to draw says \"Not read\" where its read failed with nothing on hand, \"Loading\" while it is on its way, and its own words where it answered with none (lib/failed.ts emptyOf, over web/src/lib/useApi.ts as written)");
+    {
+      type Read = { data?: unknown; error: string | null; loading: boolean; missing?: boolean };
+      const lib = failedLib as unknown as { emptyOf?: (s: Read) => string; allRead?: (...rs: Read[]) => Read };
+      const emptyOf = lib.emptyOf ?? (() => "no emptyOf in lib/failed.ts"), allRead = lib.allRead ?? (() => ({ data: null, error: "no allRead in lib/failed.ts", loading: false }));
+      store.clear(); bar = null;
+      const box = (st: St) => { const k = emptyOf(st); return k === "failed" ? `${k}: "${failedTitle(st)}" over "${st.error}"` : k; };
+      const p = panel("news", { n: 150 }); await settle();
+      const s0 = box(p.state); p.slowWait(); await settle(); const s1 = box(p.state);
+      last().no(new ApiError(500, DB)); await settle(); const s2 = box(p.state);
+      p.open({ category: "US Equities", n: 150 }); await settle(); const s3 = box(p.state); p.slowWait(); await settle(); const s4 = box(p.state);
+      last().ok({ rows: [] }); await settle(); const s5 = box(p.state);
+      p.open({ category: "Macro", n: 150 }); await settle(); last().no(new ApiError(0, "No connection to the Monitor's server")); await settle(); const s6 = box(p.state);
+      p.open({ category: "US Equities", n: 150 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const s7 = box(p.state), k7 = p.state.keptAt != null;
+      const reps = { data: null, error: DB, loading: false }, notesOk = { data: { rows: [] }, error: null, loading: false }, notesOn = { data: null, error: null, loading: true }, gone = { data: null, error: "not found", loading: false, missing: true };
+      const two = [box(allRead(reps, notesOk) as St), box(allRead(reps, notesOn) as St), box(allRead(notesOk, notesOk) as St), box(allRead(notesOk, gone) as St)];
+      const want = ["loading", "loading", `failed: "Not read" over "${DB}"`, "loading", "loading", "answered", `failed: "Not read" over "No connection to the Monitor's server"`, "answered"];
+      const got = [s0, s1, s2, s3, s4, s5, s6, s7];
+      const twoWant = [`failed: "Not read" over "${DB}"`, "loading", "answered", `failed: "Not found" over "not found"`];
+      ck(`ERR-2: the headlines' box: on its way ${s0}, the slow wait over with nothing kept ${s1}; refused ${s2}; another category asked after it ${s3}, its slow wait over ${s4}; answered with no rows ${s5}; a third with no connection ${s6}; the second again, refused, its kept copy on hand (${k7}) ${s7}; RESEARCH's two lists as one: the reports refused and the notes answered ${two[0]}, the notes on their way ${two[1]}, both answered ${two[2]}, the notes answered 404 ${two[3]}`,
+        got.every((g, j) => g === want[j]) && k7 && two.every((g, j) => g === twoWant[j]), { got, want, two, twoWant });
     }
   }
 

@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Empty } from "../components/Panel";
+import { Empty, ReadEmpty } from "../components/Panel";
 import { Md } from "../components/Md";
 import { Pick } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { Screen } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
-import { failedTitle } from "../lib/failed";
+import { allRead, failedTitle } from "../lib/failed";
 import { pageScroll, scrollToY } from "../lib/scroller";
 import type { Note, Report } from "../lib/types";
 import { fmtStampSafe } from "./shared";
@@ -83,7 +83,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
             </button>
           ))}
         </div>
-      ) : <div className="mp-card"><Empty title={items.length ? "Nothing matches" : "Nothing published yet"}>{items.length ? "Clear the search box or pick another kind." : reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</Empty></div>}
+      ) : <div className="mp-card">{items.length ? <Empty title="Nothing matches">Clear the search box or pick another kind.</Empty> : <ReadEmpty read={allRead(reports, notes)} title="Nothing published yet">{reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</ReadEmpty>}</div>}
     </Screen>
   );
 }

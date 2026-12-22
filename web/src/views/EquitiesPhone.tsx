@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from "react";
-import { Empty } from "../components/Panel";
+import { Empty, ReadEmpty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
 import { Pick, type PickOption } from "../components/Pick";
@@ -170,7 +170,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 10), bottom: xs.slice(-10).reverse() }; }, [merged]);
   const limOn = useLimitChip();   // the limit chip (slice L-4; behind its switch, lib/limit.ts): under the price
-  const noStats = <div className="mp-card"><Empty title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</Empty></div>;
+  const noStats = <div className="mp-card"><ReadEmpty read={st} title="Statistics not computed yet">{st.error ?? "The daily statistics job runs after each close."}</ReadEmpty></div>;
   const sk = SECTOR_KEY[period], sLabel = sk === "pct12m" ? "12M" : period;
   // while the market is open the 1D figures are today's moves so far (Shota, 19 Nov 2026: the S&P 500 was open and
   // the movers were still the day before's)
@@ -191,10 +191,10 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
       </div>
       {/* its head links to the index's own instrument page (IDX-1a-3, C-1; D-R16: no row of its own), where it costs no height */}
       <Section title={ix.label} aux={<KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} phone />}>
-        {main ? <InstrumentRow r={main} period={period} tick={tick} open fixed sigmaWindow={sigmaWindow} /> : <Empty title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</Empty>}
+        {main ? <InstrumentRow r={main} period={period} tick={tick} open fixed sigmaWindow={sigmaWindow} /> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</ReadEmpty>}
       </Section>
       <Section title={DRIVERS} aux={`${support.length} of 4`}>
-        {support.length ? support.map((r) => <InstrumentRow key={r.symbol} r={r} period={period} tick={tick} sigmaWindow={sigmaWindow} open={open === r.symbol} onToggle={() => setOpen(open === r.symbol ? null : r.symbol)} />) : <Empty title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</Empty>}
+        {support.length ? support.map((r) => <InstrumentRow key={r.symbol} r={r} period={period} tick={tick} sigmaWindow={sigmaWindow} open={open === r.symbol} onToggle={() => setOpen(open === r.symbol ? null : r.symbol)} />) : <ReadEmpty read={table} title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</ReadEmpty>}
       </Section>
       <Section title="Market breadth" card={false}>{s ? <div className="mp-card pad">{s.breadth ? <Breadth s={s} hist={bh.data?.rows ?? []} /> : <Empty title="No breadth yet" />}</div> : noStats}</Section>
       <Section title="Flow by sector · 1D" aux={s ? ccy : ""} card={false}>{s ? <div className="mp-card"><Flow s={s} /></div> : noStats}</Section>
@@ -217,7 +217,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
               <div className="mp-sub">Highest short-volume share</div>
               <table className="mp-t left"><thead><tr><th>Name</th><th>Short vol %</th></tr></thead><tbody>{s.shorts.top.slice(0, 10).map((x) => <tr key={x.symbol} onClick={() => openAsset(x.symbol)}><td>{x.name}</td><td>{(x.ratio * 100).toFixed(0)}%</td></tr>)}</tbody></table>
             </>
-          ) : <Empty title={us ? "No short-volume data" : NO_SHORT_TITLE}>{us ? "The FINRA job runs after the US close." : NO_SHORT_TEXT}</Empty>}
+          ) : us ? <ReadEmpty read={st} title="No short-volume data">The FINRA job runs after the US close.</ReadEmpty> : <Empty title={NO_SHORT_TITLE}>{NO_SHORT_TEXT}</Empty>}
         </div>
       </Section>
       <Section title="Movers · 1D" card={false}>

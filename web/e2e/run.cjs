@@ -48,6 +48,10 @@ const SERVERS = {
 const SUITES = [
   { name: "research", needs: ["standin"] },
   { name: "failed-titles", needs: ["standin"] },
+  // ERR-2 (22 Dec 2026): a box with nothing to draw says "Not read" over its read's failure and "Loading" while the read is
+  // on its way (EQUITIES, RATES & FX, MARKETS, NEWS, WATCHLIST, RESEARCH); in part 3, as every suite named in neither list
+  // (about 60 s on the engineer's machine)
+  { name: "empty-titles", needs: ["standin"] },
   // STALE-1 (21 Dec 2026): the data on hand is the request's own (RESEARCH's piece, the stock page's symbol, WORKING
   // ORDERS and one order's page after a cancel); in part 3, as every suite named in neither list (about 80 s on the
   // engineer's machine)

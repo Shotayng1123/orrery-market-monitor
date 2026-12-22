@@ -1,6 +1,6 @@
 import { useAddBox } from "../lib/candidates";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Empty } from "../components/Panel";
+import { ReadEmpty } from "../components/Panel";
 import { Pick, type PickOption } from "../components/Pick";
 import { Star } from "../components/Star";
 import { openAsset } from "../components/CompanyCard";
@@ -93,7 +93,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
                 {lim && <RowLimit lim={lim} form="phone" />}
               </div>
             );
-          }) : <Empty title={w.ready && list.data ? "Your watchlist is empty" : "Loading your watchlist"}>{list.error ?? (w.ready && list.data ? "Press the star beside a name on its page, in the screener or in the results calendar, or type part of a name or of a symbol above and choose from the list." : "")}</Empty>}
+          }) : <ReadEmpty read={list} title={w.ready ? "Your watchlist is empty" : "Loading your watchlist"} wait="Loading your watchlist">{list.error ?? (w.ready ? "Press the star beside a name on its page, in the screener or in the results calendar, or type part of a name or of a symbol above and choose from the list." : "")}</ReadEmpty>}
         </div>
         {rows.length > 0 && <p className="mp-note" id="wl-src">{src ? `${/[,;]/.test(src) ? "Sources" : "Source"}: ${src}. ` : ""}A time is a print's, a date a close's or an official yield's day; a yield's changes are in bp.</p>}
       </Section>
@@ -107,7 +107,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
                 <span className="ev-m"><span className="ev-n">{r.name}</span><span className="ev-s">{r.symbol} · {r.sector ?? classLabel(r.kind)}</span></span>
               </div>
             </Fragment>
-          )) : <Empty title="No dates ahead">{rows.length ? "None of your names has a results date in the feed." : "Add names to see their results dates."}</Empty>}
+          )) : <ReadEmpty read={list} title="No dates ahead">{rows.length ? "None of your names has a results date in the feed." : "Add names to see their results dates."}</ReadEmpty>}
         </div>
         {ahead.length > 0 && <p className="mp-note" id="wl-results-note">{RESULTS_NOTE} · {MARKS_NOTE}.</p>}
       </Section>
@@ -118,7 +118,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
           const sg = a.kind === "sigma", v = sg ? a.sigma ?? null : a.pct;
           const body = <><span className="nw-meta"><span>{fmtWhen(a.at)}</span>{v != null && <b className={signCls(v, 1)}>{sg ? fmtSigma(v) : fmtPct(v, 1)}</b>}</span><span className="nw-title">{a.msg}</span>{sg && <span className="nw-note">{sigmaNoteLine(a)}</span>}</>;
           return a.url ? <a className="nw-row" key={a.id} data-kind={a.kind} href={a.url} target="_blank" rel="noreferrer">{body}</a> : <div className="nw-row" key={a.id} data-kind={a.kind} role="button" tabIndex={0} onClick={() => openAsset(a.symbol)}>{body}</div>;
-        }) : <Empty title="No alerts">{feed.error ?? WL_ALERTS_EMPTY}</Empty>}
+        }) : <ReadEmpty read={feed} title="No alerts">{feed.error ?? WL_ALERTS_EMPTY}</ReadEmpty>}
       </Section>
       <Section title="Headlines on my names" aux={feed.data ? `${news.length} in the feed` : ""}>
         {news.length ? news.slice(0, 30).map((it) => (
@@ -127,7 +127,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
             <span className="nw-title">{decode(it.title)}</span>
             <span className="nw-tk">{it.tickers.filter((t) => w.has(t.s)).map((t) => <button type="button" key={t.s} onClick={(e) => { e.preventDefault(); e.stopPropagation(); openAsset(t.s); }}>{t.n}</button>)}</span>
           </a>
-        )) : <Empty title="No headlines">{feed.error ?? "Headlines that name one of your companies appear here."}</Empty>}
+        )) : <ReadEmpty read={feed} title="No headlines">{feed.error ?? "Headlines that name one of your companies appear here."}</ReadEmpty>}
       </Section>
       <Section title="In research" aux="pieces that mention my names">
         {research.length ? research.map((r) => (
@@ -135,7 +135,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
             <span className="meta"><span>{fmtDate(r.d)}</span><span>{r.symbols.map(name).join(" · ")}</span></span>
             <span className="t">{r.title}</span>
           </button>
-        )) : <Empty title="No mentions">{feed.error ?? "Daily notes and weekly reports that mention your names appear here."}</Empty>}
+        )) : <ReadEmpty read={feed} title="No mentions">{feed.error ?? "Daily notes and weekly reports that mention your names appear here."}</ReadEmpty>}
       </Section>
     </Screen>
   );
