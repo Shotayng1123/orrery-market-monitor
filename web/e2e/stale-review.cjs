@@ -802,6 +802,35 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
   // hear it: the first refused hearer said the server serves again inside the telling, and the second, not yet told,
   // asked again
   await ratesUS("17d RATES & FX's two US curve panels refused, one ask left for RESEARCH and back and then answered, desktop", [3000, "500", "500", "500", "500", "500", "500"], false, true);
+  // 17e (STALE-2's eighth check) a slow device store (every read 0.2 s): both US curve panels refused; at the app's refresh
+  // one ask refused and the other answered 30 ms later. The refused panel's failure reads the device while the answer is
+  // heard: the answer stays, and 6 s on the bar is gone (the failure put "The Monitor's database could not be read" back
+  // over it, the panel no longer refused and so not asked again until the app's refresh)
+  {
+    console.log(`\n[17e RATES & FX's two US curve panels, one refused and the other answered 30 ms later, a slow device store, desktop]`);
+    const { ctx, p, errs } = await fresh(b, DESK[1], () => { const g = IDBObjectStore.prototype.get; IDBObjectStore.prototype.get = function (...a) { const r = g.apply(this, a); let on = null; Object.defineProperty(r, "onsuccess", { configurable: true, get: () => on, set: (f) => { on = f; } }); r.addEventListener("success", (e) => { setTimeout(() => { if (on) on.call(r, e); }, 200); }); return r; }; });
+    await p.goto(LIVE + DESK[2] + "#research", { waitUntil: "domcontentloaded" });
+    const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); const c = {}; for (const k of ["US", "JP", "DE", "EA", "EB", "GB", "CN", "KR", "TW", "IN", "AU", "CA", "CH", "SG"]) c[k] = m.mockAction("curve", { country: k, ago: "1M" }); return { c, policy: m.mockAction("policy", {}), hist: m.mockAction("policy_history", {}) }; });
+    let phase = "setup"; const held = []; let n = 0;
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+      if (a === "policy") return send(r, 200, M.policy);
+      if (a === "policy_history") return send(r, 200, M.hist);
+      if (a === "curve") { const c = u.get("country");
+        if (c !== "US") return send(r, 200, M.c[c] ?? { current: null, ghost: null });
+        n++; if (phase === "plan") { held.push(r); return; }
+        if (phase === "after") return send(r, 200, M.c.US);
+        return send(r, 500, { error: DB_UNREAD }); }
+      return r.fallback(); });
+    await go(p, "#rates");
+    const barText = () => p.evaluate(() => document.querySelector("#netbar")?.textContent.replace(/\s+/g, " ").trim() ?? "");
+    const ready = await until(async () => n >= 2, 12000); await sleep(2000);
+    phase = "plan"; await p.evaluate(() => window.dispatchEvent(new Event("om:refresh")));
+    const both = await until(async () => held.length >= 2, 5000, 20); phase = "after";
+    if (both) { await send(held[0], 500, { error: DB_UNREAD }); await sleep(30); await send(held[1], 200, M.c.US); }
+    await sleep(6000); const bar6 = await barText();
+    ck(`both US curve panels refused (${ready}); at the refresh both asked (${both}), one refused and the other answered 30 ms later, every read of the device 0.2 s: the bar 6 s on "${bar6}"`,
+      ready && both && !/database/.test(bar6) && errs.length === 0, { bar6, errs });
+    await ctx.close(); }
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);
 })();

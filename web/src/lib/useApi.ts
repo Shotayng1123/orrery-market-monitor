@@ -86,12 +86,16 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   const mem = useRef(new Map<string, { data: unknown; at: number }>());
   // the request asked now with the account (lib/keep.ts's key), for the answers the page hears (`tell` above)
   const cur = useRef<string | null>(null);
+  // (how many answers of it this panel has heard: a failure drawn after its read of the device ends steps aside where one
+  // was heard meanwhile; STALE-2's eighth check)
+  const heard = useRef(0);
   useEffect(() => {
     const f = (h: Heard): boolean => {
       // (the asking panel's own ask: a "Loading" was drawn between its kept copy and "Not found"; STALE-2's fourth check)
       if (h.src === id.current) return false;
       if (h.unkept) { if (h.kk === cur.current) { const mm = mem.current; mm.delete(h.kk); mm.set(h.kk, { data: h.d, at: h.at ?? Date.now() }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); } return false; }
       if (h.kk === cur.current) {
+        heard.current++;
         // a panel asking this request now takes the answer as its own ask's: a 404 as fill does (an answer of the request on
         // hand stays, under the server's error with its time, as through any refused refresh: STALE-1; anything else goes,
         // "Not found"), the panel refused, so the app's refresh asks it again; an answer drawn fresh, and where the panel was
@@ -172,11 +176,15 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     // one on hand (the slow wait's) goes, so the screen says "Not found" (the review of STALE-1: a piece read on this device
     // and removed since showed its kept copy under "The Monitor's server answered with an error", where until STALE-1 a
     // switch to it said "Not found"). An answer of this request on hand stays through it, as through any refused refresh
-    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null, missing = false) => {
+    const fill = async (error: string | null, loading: boolean, refused: ApiState<T>["refused"] = null, missing = false, since?: number) => {
       // (where the device keeps nothing, this panel's own last answer to this request stands in as its kept copy)
       const m = kk ? mem.current.get(kk) : undefined;
       const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
+      // (an answer of this request heard while the store was being read: drawn, and newer than this failure as far as the
+      // page knows; the failure put "The Monitor's database could not be read" back over it, and the panel, no longer
+      // refused when the server was said to serve again, was not asked again until the app's refresh: its eighth check)
+      if (since != null && heard.current !== since) { set((s) => (s.loading ? { ...s, loading: false } : s)); return; }
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
       const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing, wasGone = !!kk && goneKeys.has(kk);   // (no kept copy for a request the server last said is gone, whatever the panel drew between: STALE-2's re-check)
       // (a kept copy of this request on hand goes too where its newest answer said it is gone, not only at the ask's own
@@ -243,7 +251,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         // (an answer cut off while it was read is no answer either: lib/api.ts, NET-3)
         if (!retry && (!(e instanceof ApiError) || e.status === 0) && backsSoFar() !== backs) { askedAgain.current = true; setAgain((n) => n + 1); return; }
         onItsWay.current = false; failed.current = true; refusedLast.current = refusedBy(e) != null;   // NET-2b
-        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e), e instanceof ApiError && e.status === 404);
+        void fill(e instanceof Error ? e.message : String(e), false, refusedBy(e), e instanceof ApiError && e.status === 404, heard.current);
       });
     return () => { alive = false; onItsWay.current = false; clearTimeout(slow); };
     // eslint-disable-next-line react-hooks/exhaustive-deps

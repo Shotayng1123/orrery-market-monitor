@@ -12334,7 +12334,9 @@ for (const c of W.cases) {
     const keepReal = load(js("keep.ts"), {}) as { keepKey: (u: string | null, a: string, p: Record<string, unknown> | undefined) => string };
     // (`noDb`: this device keeps nothing, lib/keep.ts with no IndexedDB: every read of the store null, nothing written)
     let noDb = false;
-    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => (noDb ? null : store.get(k) ?? null), keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; }, keepDel: (k: string) => { store.delete(k); } };   // (an hour old: a time no answer of this run has; keepDel: a 404's, STALE-2's final check)
+    // (`keepHold`: where set, the device's reads wait for it, a slow store: STALE-2's eighth check)
+    let keepHold: Promise<void> | null = null;
+    const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => { if (keepHold) await keepHold; return noDb ? null : store.get(k) ?? null; }, keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; }, keepDel: (k: string) => { store.delete(k); } };   // (an hour old: a time no answer of this run has; keepDel: a 404's, STALE-2's final check)
     let bar: { at: number; why: string } | null = null;
     const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => { refusalOvers++; }, backsSoFar: () => 0, onReturn: () => () => undefined };
     let refusalOvers = 0;   // (how many times a panel said the server serves again: STALE-2's fourth check)
@@ -12552,6 +12554,22 @@ for (const c of W.cases) {
         ck(`STALE-2 (its fourth check), signed in: kept by the account's key (${keyedD}); report 1 asked and left, report 2, report 1 again refused (${said(si0)}); the left ask's answer: "${titleOf(si1)}"${si1.keptAt != null ? " (kept)" : ""}`,
           keyedD && idOf(si0) === 1 && si0.keptAt != null && titleOf(si1) === "report 1 A" && si1.keptAt == null && si1.error == null, { keyedD, si0, si1 });
       } finally { apiMod.getToken = () => null; apiMod.tokenId = () => null; }
+      // its eighth check: the panel's own ask refused, and while its failure waits for the device's read, an answer of the
+      // same request heard (a left ask's): the answer stays, fresh, with no error (the failure put the database's words
+      // back over it, the panel no longer refused and so not asked again until the app's refresh)
+      {
+        store.clear();
+        const VE = { report: { id: 1, title: "report 1 E" } }, titleE = (x: St) => (x.data as { report?: { title?: string } } | null)?.report?.title ?? null;
+        const oe = panel("report", { id: 2 }, true); await settle(); last().ok(R(2)); await settle();
+        oe.open({ id: 1 }); await settle(); const leftE = last();
+        oe.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+        oe.open({ id: 1, v: 2 }); await settle(); const ownE = last();
+        let release = () => undefined as void; keepHold = new Promise<void>((res) => { release = res; });
+        try { bar = null; ownE.no(new ApiError(500, DB)); await settle(); leftE.ok(VE); await settle(); release(); await settle(); } finally { keepHold = null; }
+        const e1 = oe.state, be1 = bar;
+        ck(`STALE-2 (its eighth check): report 1 asked and left, report 2, report 1 again; its own ask refused and, while that failure reads the device, the left ask's answer heard: "${titleE(e1)}"${e1.keptAt != null ? " (kept)" : ""}${e1.error ? `, "${e1.error}"` : ""}, bar ${be1 ? be1.why : "none"}`,
+          titleE(e1) === "report 1 E" && e1.keptAt == null && e1.error == null && e1.loading === false && be1 == null, { e1, be1 });
+      }
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
