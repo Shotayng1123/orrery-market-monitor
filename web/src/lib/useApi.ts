@@ -38,6 +38,14 @@ const MEM_MAX = 16;   // a panel's own last answers held in memory where the dev
 const SETTLED_MAX = 512;
 let askNo = 0;
 const settled = new Map<string, number>(), goneKeys = new Set<string>();
+// every mounted panel hears the newest answer of a request (STALE-2's third check): a 404's takes a kept copy of it off its
+// screen, and an answer is drawn by a panel asking that request now (with the same account). Until then only the panel
+// whose ask was answered heard it: RESEARCH opened again, or the other layout, kept drawing a removed piece after its
+// 404, and an answer to an ask the panel had left (a switch and back, a tick) was never drawn, the panel saying "Not read"
+// over a failure until the next refresh, also after a removed piece was answered again
+type Heard = { kk: string; mine: string; gone: boolean; d?: unknown; at?: number };
+const hearers = new Set<(h: Heard) => void>();
+const tell = (h: Heard): void => { for (const f of [...hearers]) f(h); };
 const settle = (kk: string, n: number): boolean => {
   if (n < (settled.get(kk) ?? 0)) return false;
   settled.delete(kk); settled.set(kk, n); if (settled.size > SETTLED_MAX) settled.delete(settled.keys().next().value as string);
@@ -71,6 +79,15 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // keeps nothing (lib/keep.ts: no database in some private windows, or the site's data blocked, or an answer too large). Until STALE-1 the data on hand stayed whatever request it
   // answered, so a piece gone back to was drawn from it; since, data of another request goes where a read fails
   const mem = useRef(new Map<string, { data: unknown; at: number }>());
+  // the request asked now with the account (lib/keep.ts's key), for the answers the page hears (`tell` above)
+  const cur = useRef<string | null>(null);
+  useEffect(() => {
+    const f = (h: Heard) => {
+      if (h.gone) { set((s) => (s.for === h.mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s)); return; }
+      if (h.kk === cur.current) set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null, gotAt: h.at ?? null, refused: null, missing: false, other: false }));
+    };
+    hearers.add(f); return () => { hearers.delete(f); };
+  }, []);
   const [again, setAgain] = useState(0);
   const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
@@ -104,6 +121,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   useEffect(() => { const f = () => { if (wasRefused.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
   useEffect(() => {
     const retry = askedAgain.current; askedAgain.current = false;   // NET-2: this ask is the ask again below
+    cur.current = null;   // (until this ask's key is known below: a panel asking nothing, or the mock, hears no answer)
     if (!action) return;
     of.current = `${action}|${key}`;
     if (DEV_MOCK) {
@@ -116,6 +134,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     let alive = true, answered = false;
     // an answer is kept for the sign-in it was asked with: one that arrives after a sign-out is not written back
     const asked = getToken(), kk = NOT_KEPT.has(action) ? null : keepKey(tokenId(asked), action, params), mine = keepKey(null, action, params);
+    cur.current = kk;
     // `missing`: the server answered 404, there is no such thing (ERR-1: lib/failed.ts titles it "Not found")
     // STALE-1: data on hand is this request's only where `for` says so. Another piece's or symbol's stays drawn while this
     // one's answer is on its way (a chart's other period, the news of another category: what such a panel draws until the
@@ -162,6 +181,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: at, refused: null, missing: false });
         // (held in memory only where the device could not keep it: its re-check, a panel holding its last 16 answers where
         // the device kept them too)
+        if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at });
         if (kk && newest && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); });
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
@@ -175,9 +195,9 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         if (kk && e instanceof ApiError && e.status === 404 && settle(kk, n)) {
           goneKeys.delete(kk); goneKeys.add(kk); if (goneKeys.size > SETTLED_MAX) goneKeys.delete(goneKeys.values().next().value as string);
           keepDel(kk); mem.current.delete(kk);
-          // (an ask of this panel abandoned for another of the same request: a kept copy of it on screen goes now, as at the
-          // ask's own 404; the ask on its way says what it gets. Not after a change of account: the copy is another's)
-          if (!alive && getToken() === asked) set((s) => (s.for === mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s));
+          // (a kept copy of it on screen goes now, in every panel, also one whose ask was left for another of the same
+          // request; the ask on its way says what it gets. Not after a change of account: the copy is another's)
+          if (getToken() === asked) tell({ kk, mine, gone: true });
         }
         if (!alive) return;
         // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel

@@ -15,6 +15,7 @@ import { Bars } from "../components/Bars";
 import { BreadthChart } from "../components/BreadthChart";
 import { Star } from "../components/Star";
 import { useApi } from "../lib/useApi";
+import { keepKey } from "../lib/keep";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, fmtSigned, signCls, stockDecimals } from "../lib/fmt";
 import { fmtDate, fmtDayMon, fmtStamp, fmtWhen } from "../lib/time";
@@ -392,6 +393,10 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
   // MOVERS' contribution named the new index over the last one's figures
   const sx = s?.idx ?? ix.stats, own = sx === ix.stats, sp = own ? ix : INDICES.find((p) => p.stats === sx && !p.statsNote) ?? INDICES.find((p) => p.stats === sx) ?? ix;
   const ccy = CCY[sx] ?? "";
+  // MARKET BREADTH's history (breadth_history, asked for the page's list on its own) is drawn only where it is of the list
+  // the statistics on hand are of: the new index's history stood beside the last index's figures, under their labels,
+  // while the other read was on its way (STALE-2's third check)
+  const hist = bh.data && bh.for === keepKey(null, "breadth_history", { idx: sx, days: 1100 }) ? bh.data.rows : [];
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const toggle = (
     <div className="chips">
@@ -483,7 +488,7 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Panel no="04" title="FLOW BY SECTOR · 1D" span={6} k="eq-flow" auxShort={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtStamp(s.quoteAt)}` : "", s.mfD ? `net flow ${fmtDate(s.mfD)}` : "", standIn)} /> : undefined} auxCompact={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} auxMin={s ? <SrcParts parts={flowShort(ccy, s.quoteAt ? `turnover ${fmtWhen(s.quoteAt)} SGT` : "", flowDated ? "" : s.mfD ? `net flow ${fmtDayMon(s.mfD)}` : "", standIn)} /> : undefined} aux={s ? <>{s.idx === "TWSE" ? indexName(s.idx) : s.idx} · {ccy}{s.quoteAt ? ` · turnover ${fmtStamp(s.quoteAt)}` : ""}{s.mfD ? ` · net flow ${fmtDate(s.mfD)}` : ""}{standIn}</> : ""}>{s ? <SectorFlow s={s} onSector={setDrawer} /> : noStats}</Panel>
       <Panel no="05" title="MOVERS" span={12} k="eq-movers" aux={moversPart ? <>{statsAux}{moversPart}</> : statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>{s ? <div className="msg2"><Movers rows={movers.top} title="Top 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /><Movers rows={movers.bottom} title="Bottom 15 by 1D" s={s} limOn={limOn} sigOn={sigOn} cbOn={cbOn} bySymbol={bySymbol} /></div> : noStats}</Panel>
       <Panel no="06" title="MARKET BREADTH" span={12} k="eq-breadth" aux={statsAux} auxShort={s ? <SrcParts parts={statsShort} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined}>
-        {s ? <div className="brwrap"><div><BreadthTable s={s} hist={bh.data?.rows ?? []} /></div><div className="brchart"><div className="minih" id="br-caption" title={breadthTip(s.idx)}>{breadthCaption(s.breadth?.n ?? s.rows.length, s.idx)}</div><BreadthChart rows={bh.data?.rows ?? []} height={210} /></div></div> : noStats}
+        {s ? <div className="brwrap"><div><BreadthTable s={s} hist={hist} /></div><div className="brchart"><div className="minih" id="br-caption" title={breadthTip(s.idx)}>{breadthCaption(s.breadth?.n ?? s.rows.length, s.idx)}</div><BreadthChart rows={hist} height={210} /></div></div> : noStats}
       </Panel>
       <Panel no="07" title="SHORT INTEREST" span={12} k="eq-short" auxShort={jp ? <SrcParts parts={["JPX", <PersonalUse key="pu" />]} /> : s?.shorts ? <SrcParts parts={["FINRA", fmtDate(s.shorts.d)]} /> : undefined} aux={jp ? <span id="eq-short-src">JPX short-selling ratio (空売り集計) · short-position reports (空売り残高報告) · margin balances (信用取引現在高) · <PersonalUse /></span> : s?.shorts ? <>FINRA consolidated short-sale volume · {fmtDate(s.shorts.d)}</> : ""}>
         {jp ? <JpShortPanel idx={ix.stats} /> : s?.shorts ? (

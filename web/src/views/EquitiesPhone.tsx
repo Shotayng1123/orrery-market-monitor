@@ -8,6 +8,7 @@ import { Bars } from "../components/Bars";
 import { money, openAsset } from "../components/CompanyCard";
 import { JumpPick, Move, Screen, Section, Stat } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
+import { keepKey } from "../lib/keep";
 import { INDICES } from "../lib/indices";
 import { emptyOf } from "../lib/failed";
 import type { TableRow } from "../lib/types";
@@ -171,6 +172,10 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
   // currency, the members' credit and the STAND-IN badge go by it, `sp` the page of that list (STALE-2 and its review)
   const sx = s?.idx ?? ix.stats, sp = sx === ix.stats ? ix : INDICES.find((p) => p.stats === sx && !p.statsNote) ?? INDICES.find((p) => p.stats === sx) ?? ix;
   const ccy = CCY[sx] ?? "";
+  // MARKET BREADTH's history (breadth_history, asked for the page's list on its own) is drawn only where it is of the list
+  // the statistics on hand are of: the new index's history stood beside the last index's figures, under their labels,
+  // while the other read was on its way (STALE-2's third check)
+  const hist = bh.data && bh.for === keepKey(null, "breadth_history", { idx: sx, days: 1100 }) ? bh.data.rows : [];
   const jp = ix.stats === "NK225" || ix.stats === "TOPIX", us = ix.stats === "SP500" || ix.stats === "NDX";
   const merged = useMemo(() => (s ? mergeClasses(s.rows) : []), [s]);
   const movers = useMemo(() => { const xs = merged.filter((r) => r.pct1d != null).sort((a, b) => b.pct1d! - a.pct1d!); return { top: xs.slice(0, 10), bottom: xs.slice(-10).reverse() }; }, [merged]);
@@ -201,7 +206,7 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
       <Section title={DRIVERS} aux={`${support.length} of 4`}>
         {support.length ? support.map((r) => <InstrumentRow key={r.symbol} r={r} period={period} tick={tick} sigmaWindow={sigmaWindow} open={open === r.symbol} onToggle={() => setOpen(open === r.symbol ? null : r.symbol)} />) : <ReadEmpty read={table} title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</ReadEmpty>}
       </Section>
-      <Section title="Market breadth" card={false}>{s ? <div className="mp-card pad">{s.breadth ? <Breadth s={s} hist={bh.data?.rows ?? []} /> : <Empty title="No breadth yet" />}</div> : noStats}</Section>
+      <Section title="Market breadth" card={false}>{s ? <div className="mp-card pad">{s.breadth ? <Breadth s={s} hist={hist} /> : <Empty title="No breadth yet" />}</div> : noStats}</Section>
       <Section title="Flow by sector · 1D" aux={s ? ccy : ""} card={false}>{s ? <div className="mp-card"><Flow s={s} /></div> : noStats}</Section>
       <Section title={`Sector performance · ${sLabel}`} aux="cap-weighted" card={false}>
         {s ? <div className="mp-card">{[...s.sectors].sort((a, b) => ((b[sk] as number | null) ?? -Infinity) - ((a[sk] as number | null) ?? -Infinity)).map((x) => (

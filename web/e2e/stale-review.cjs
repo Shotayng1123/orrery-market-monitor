@@ -59,11 +59,14 @@ const fresh = async (b, opts, init) => {
 const research = (p, how) => p.route("**/fakeapi?*", async (r) => { const q = new URL(r.request().url()).searchParams;
   if (q.get("action") !== "report") return r.fallback();
   const id = Number(q.get("id")), w = how[`report:${id}`] ?? "ok";
-  if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); if (w[2] === "cut") return r.abort("internetdisconnected").catch(() => {}); }   // (["slow", ms, "404" | "cut"]: STALE-2)
+  if (Array.isArray(w)) { await sleep(w[1]); if (w[2] === "404") return send(r, 404, { error: "no such piece" }); if (w[2] === "cut") return r.abort("internetdisconnected").catch(() => {});
+    if (w[2] === "v2") return send(r, 200, { report: { ...report(id), title: `PIECE-${id}-v2`, summary: `PIECE-${id}-v2` } }); }   // (the summary: a phone heads the piece with the list's title)   // (["slow", ms, "404" | "cut" | "v2"]: STALE-2)
   if (w === "404") return send(r, 404, { error: "no such piece" });
   if (w === "cut") return r.abort("internetdisconnected").catch(() => {});   // (no answer: STALE-2's final check)
   if (w === "500") return send(r, 500, { error: DB_UNREAD });
   return send(r, 200, { report: { ...report(id), title: `PIECE-${id}` } }); });
+// the text of RESEARCH's document, whatever it draws (its title on both layouts)
+const docText = (p, layout) => p.evaluate((layout) => document.querySelector(layout === "desktop" ? '.panel[data-k="report"]' : ".mp-doc")?.textContent ?? "", layout);
 // what RESEARCH's document draws now: the piece's own (`doc`: its title on a computer, its key on a phone), or the box of a
 // screen that has nothing to show (`title` over `line`)
 const view = (p, layout) => p.evaluate((layout) => {
@@ -517,6 +520,44 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
       read && kept && piece(v0, 1, layout) && piece(v1, 1, layout) && early && !v2.doc && before && !v3.doc && v3.title === "Not read" && errs.length === 0, { v0, v1, v2, v3, errs });
     await ctx.close(); }
 
+  // 15d (STALE-2's third check) the 404 reaches every panel of the request: report 1 asked (its 404 6 s away), RESEARCH
+  // left for MARKETS and opened again, its ask refused at once, the kept copy drawn under the database's words; the first
+  // ask's 404 lands: the copy goes, "Not read" (it stayed until the app's next refresh, on main too)
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[15d a kept copy in RESEARCH opened again when an abandoned ask's 404 lands, ${layout}]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, opts);
+    await research(p, how);
+    await p.goto(LIVE + q + "#research/report:1", { waitUntil: "networkidle" });
+    const read = await until(async () => piece(await view(p, layout), 1, layout), 10000), kept = await keptIn(p, '-|report|{"id":1}');
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 8000);
+    how["report:1"] = ["slow", 6000, "404"]; const t0 = Date.now(); await go(p, "#research/report:1"); await sleep(500);
+    await go(p, "#market"); await sleep(500); how["report:1"] = "500"; await go(p, "#research/report:1");
+    const drawn = await until(async () => piece(await view(p, layout), 1, layout), 3000), v0 = await view(p, layout), early = Date.now() - t0 < 5500;
+    await sleep(Math.max(0, t0 + 7500 - Date.now())); const v1 = await view(p, layout);
+    ck(`report 1 read and kept (${read}, ${kept}); asked, its 404 6 s away; MARKETS, then RESEARCH again, refused at once: ${said(v0)} (${drawn}, before the 404: ${early}); the 404 lands: ${said(v1)}`,
+      read && kept && drawn && early && !v1.doc && v1.title === "Not read" && errs.length === 0, { v0, v1, errs });
+    await ctx.close(); }
+  // 15e (STALE-2's third check) an answer to an ask the panel left is drawn: report 1 asked (its answer, a new text, 4 s
+  // away), report 2, then report 1 again, refused: its kept copy under the database's words; the left ask's answer lands:
+  // the new text, fresh (it stayed until the app's next refresh, on main too)
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[15e an answer to an ask RESEARCH left, ${layout}]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, opts);
+    await research(p, how);
+    await p.goto(LIVE + q + "#research/report:1", { waitUntil: "networkidle" });
+    const read = await until(async () => piece(await view(p, layout), 1, layout), 10000), kept = await keptIn(p, '-|report|{"id":1}');
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 8000);
+    how["report:1"] = ["slow", 4000, "v2"]; const t0 = Date.now(); await go(p, "#research/report:1"); await sleep(600);
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 2000);
+    how["report:1"] = "500"; await go(p, "#research/report:1");
+    const drawn = await until(async () => piece(await view(p, layout), 1, layout), 3000), t1 = await docText(p, layout), early = Date.now() - t0 < 3800;
+    await sleep(Math.max(0, t0 + 5500 - Date.now())); const t2 = await docText(p, layout);
+    ck(`report 1 read and kept (${read}, ${kept}); asked, its new text 4 s away; report 2, then report 1 again, refused: its kept copy (${drawn}, the new text ${t1.includes("PIECE-1-v2") ? "drawn" : "not drawn"}, before it lands: ${early}); the left ask's answer lands: the new text ${t2.includes("PIECE-1-v2") ? "drawn" : "not drawn"}`,
+      read && kept && drawn && early && !t1.includes("PIECE-1-v2") && t2.includes("PIECE-1-v2") && errs.length === 0, { errs });
+    await ctx.close(); }
+
   // 16 (STALE-2) EQUITIES while a newly picked index's statistics are on their way draws the last index's, as STALE-1
   // keeps them (a panel that draws the last answer until the new one lands): their count and their currency are named by
   // the list they are of, never the new one's (on main the strip read "225 of 225 S&P 500 members priced" over NIKKEI
@@ -542,6 +583,34 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     open(); const sp = await until(async () => /503/.test((await look()).count ?? ""), 10000); const a = await look();
     ck(`NIKKEI 225's statistics drawn (${nk}), then the S&P 500 picked, its statistics on their way: the count "${w.count}" and FLOW BY SECTOR "${w.flow}", NIKKEI 225's; answered (${sp}): "${a.count}" and "${a.flow}"`,
       nk && sp && !/S&P 500/.test(w.count ?? "") && /JPY/.test(w.flow ?? "") && !/USD/.test(w.flow ?? "") && /USD/.test(a.flow ?? "") && errs.length === 0, { w, a, errs });
+    await ctx.close(); }
+  // 16e (STALE-2's third check) MARKET BREADTH's history beside the statistics on hand is their list's: the S&P 500 picked
+  // from NIKKEI 225, its statistics on their way and its history answered: no S&P 500 history ("83%") beside NIKKEI 225's
+  // figures and labels; answered, the S&P 500's (on main the S&P 500's history stood under "today's 225 members")
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[16e EQUITIES' MARKET BREADTH, the S&P 500 picked while its statistics are on their way, its history answered, ${layout}]`);
+    const { ctx, p, errs } = await fresh(b, opts);
+    await p.goto(LIVE + q + "#research", { waitUntil: "domcontentloaded" });
+    const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); return { NK225: m.mockAction("index_stats", { idx: "NK225" }), SP500: m.mockAction("index_stats", { idx: "SP500" }) }; });
+    const hist = (n, share) => { const rows = []; for (let i = 1100; i >= 0; i--) { const d = new Date(Date.now() - i * 86400e3); if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue; const k = Math.round(n * share); rows.push({ d: d.toISOString().slice(0, 10), n, adv: k, dec: n - k, above50: k, above200: k, new_hi: 1, new_lo: 1 }); } return rows; };
+    const H = { NK225: hist(225, 0.17), SP500: hist(503, 0.83) };
+    let open; const gate = new Promise((res) => { open = res; });
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+      if (a === "jp_shorts") return r.abort("internetdisconnected").catch(() => {});
+      if (a === "breadth_history") { const idx = u.get("idx"); return send(r, 200, { idx, rows: H[idx] ?? [] }); }
+      if (a === "index_stats") { const idx = u.get("idx"); if (idx === "SP500") await gate; return send(r, 200, M[idx] ?? { idx, rows: [] }); }
+      return r.fallback(); });
+    await go(p, "#equities/nk225");
+    const pc = layout === "desktop";
+    const look = () => p.evaluate((pc) => { const t = (e) => e?.textContent.replace(/\s+/g, " ").trim() ?? "";
+      if (pc) { const tr = [...document.querySelectorAll("tr")].find((x) => t(x.firstElementChild) === "Above 50D, window start"); return { count: t(document.querySelector(".ix-cnt")), start: tr ? [...tr.children].slice(1).map(t) : null }; }
+      const sub = [...document.querySelectorAll(".mp-sub")].find((x) => /^Where breadth stood/.test(x.textContent)), tb = sub?.nextElementSibling;
+      return { count: t(document.querySelector(".mp-note.first")), start: tb ? [...tb.querySelectorAll("tbody tr")].map((r) => t(r.children[1])) : null }; }, pc);
+    const nk = await until(async () => { const x = await look(); return /225 of 225/.test(x.count) && !!x.start && x.start.includes("17%"); }, 10000); const a0 = await look();
+    await pick(p, "Index", "spx"); await sleep(1500); const w = await look();
+    open(); const sp = await until(async () => { const x = await look(); return /503 of 503/.test(x.count) && !!x.start && x.start.includes("83%"); }, 10000); const a1 = await look();
+    ck(`NIKKEI 225 with its history (${nk}): window start ${JSON.stringify(a0.start)}; the S&P 500 picked, its statistics on their way, its history answered: "${w.count}", window start ${JSON.stringify(w.start)}; answered (${sp}): ${JSON.stringify(a1.start)}`,
+      nk && sp && /225 of 225/.test(w.count) && !!w.start && !w.start.includes("83%") && errs.length === 0, { a0, w, a1, errs });
     await ctx.close(); }
   // 16b (STALE-2's review) the same for everything else that names the statistics: the members' credit in SCREENER's head
   // and the STAND-IN badge. From the S&P 500 to NASDAQ COMP (the Nasdaq 100's list standing in), its statistics on their

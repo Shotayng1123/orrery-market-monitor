@@ -12491,6 +12491,27 @@ for (const c of W.cases) {
       ck(`STALE-2 (its second final check): report 1's kept copy drawn at a slow wait (${said(q0)}), report 2, report 1 again slow (${said(q1)}, bar ${bq1 ? bq1.why : "none"}); the abandoned ask's 404 lands: ${said(q2)}, bar ${bq2 ? bq2.why : "none"}; the ask on its way fails: ${said(q3)}, bar ${bq3 ? bq3.why : "none"}. Report 1 404 (${said(r0)}), then answered (${said(r1)}), report 2, report 1 again failing: ${said(r2)}, bar ${br2 ? br2.why : "none"}`,
         idOf(q0) === 1 && q0.keptAt != null && idOf(q1) === 1 && q1.keptAt != null && q2.data == null && bq2 == null && q3.data == null && q3.error != null && bq3 == null
           && none(r0) && idOf(r1) === 1 && r1.keptAt == null && idOf(r2) === 1 && r2.keptAt != null && r2.error != null && !!br2, { q0, q1, q2, bq2, q3, bq3, r0, r1, r2, br2 });
+      // its third check: an answer to an ask the panel left, of the request it asks now, is drawn as the fresh answer it is
+      // (it said "Not read", or kept an older copy, until the next refresh), also where it answers a piece removed before
+      const Vb2 = { report: { id: 1, title: "report 1 v2" } }, titleOf = (x: St) => (x.data as { report?: { title?: string } } | null)?.report?.title ?? null;
+      store.clear();
+      const ob5 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      ob5.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob5.open({ id: 1, v: 2 }); await settle(); const leftB = last();
+      ob5.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob5.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const ab0 = ob5.state;
+      bar = null; leftB.ok(Vb2); await settle(); const ab1 = ob5.state, bab1 = bar;
+      store.clear();
+      const ob6 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+      ob6.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob6.open({ id: 1, v: 2 }); await settle(); last().no(NF()); await settle(); const ab2 = ob6.state;
+      ob6.open({ id: 1, v: 3 }); await settle(); const leftB2 = last();
+      ob6.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      ob6.open({ id: 1, v: 4 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const ab3 = ob6.state;
+      leftB2.ok(Vb2); await settle(); const ab4 = ob6.state;
+      ck(`STALE-2 (its third check): report 1 asked and left, report 2, report 1 again refused: ${said(ab0)}; the left ask's answer lands: "${titleOf(ab1)}"${ab1.keptAt != null ? " (kept)" : ""}${ab1.error ? `, "${ab1.error}"` : ""}, bar ${bab1 ? bab1.why : "none"}. Report 1 removed (${said(ab2)}), asked and left, report 2, report 1 again refused (${said(ab3)}); the left ask's answer lands: "${titleOf(ab4)}"${ab4.keptAt != null ? " (kept)" : ""}`,
+        idOf(ab0) === 1 && ab0.keptAt != null && ab0.error === DB && titleOf(ab1) === "report 1 v2" && ab1.keptAt == null && ab1.error == null && bab1 == null
+          && none(ab2) && ab3.data == null && ab3.error === DB && titleOf(ab4) === "report 1 v2" && ab4.keptAt == null && ab4.error == null, { ab0, ab1, bab1, ab2, ab3, ab4 });
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps
