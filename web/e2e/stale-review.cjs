@@ -522,7 +522,8 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
 
   // 15d (STALE-2's third check) the 404 reaches every panel of the request: report 1 asked (its 404 6 s away), RESEARCH
   // left for MARKETS and opened again, its ask refused at once, the kept copy drawn under the database's words; the first
-  // ask's 404 lands: the copy goes, "Not read" (it stayed until the app's next refresh, on main too)
+  // ask's 404 lands: the copy goes, "Not found", the panel taking it as its own ask's answer (its fourth check; it stayed
+  // until the app's next refresh, on main too)
   for (const [layout, opts, q] of [DESK, PHONE]) {
     console.log(`\n[15d a kept copy in RESEARCH opened again when an abandoned ask's 404 lands, ${layout}]`);
     const how = {};
@@ -536,7 +537,7 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     const drawn = await until(async () => piece(await view(p, layout), 1, layout), 3000), v0 = await view(p, layout), early = Date.now() - t0 < 5500;
     await sleep(Math.max(0, t0 + 7500 - Date.now())); const v1 = await view(p, layout);
     ck(`report 1 read and kept (${read}, ${kept}); asked, its 404 6 s away; MARKETS, then RESEARCH again, refused at once: ${said(v0)} (${drawn}, before the 404: ${early}); the 404 lands: ${said(v1)}`,
-      read && kept && drawn && early && !v1.doc && v1.title === "Not read" && errs.length === 0, { v0, v1, errs });
+      read && kept && drawn && early && !v1.doc && v1.title === "Not found" && errs.length === 0, { v0, v1, errs });
     await ctx.close(); }
   // 15e (STALE-2's third check) an answer to an ask the panel left is drawn: report 1 asked (its answer, a new text, 4 s
   // away), report 2, then report 1 again, refused: its kept copy under the database's words; the left ask's answer lands:
@@ -556,6 +557,23 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     await sleep(Math.max(0, t0 + 5500 - Date.now())); const t2 = await docText(p, layout);
     ck(`report 1 read and kept (${read}, ${kept}); asked, its new text 4 s away; report 2, then report 1 again, refused: its kept copy (${drawn}, the new text ${t1.includes("PIECE-1-v2") ? "drawn" : "not drawn"}, before it lands: ${early}); the left ask's answer lands: the new text ${t2.includes("PIECE-1-v2") ? "drawn" : "not drawn"}`,
       read && kept && drawn && early && !t1.includes("PIECE-1-v2") && t2.includes("PIECE-1-v2") && errs.length === 0, { errs });
+    await ctx.close(); }
+
+  // 15f (STALE-2's fourth check) a panel's own 404 over the kept copy its slow wait drew goes straight to "Not found",
+  // recorded at every change: a "Loading" was drawn between (the panel heard its own 404 before its fill)
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[15f a kept copy at the slow wait, then its own 404, ${layout}]`);
+    const how = {};
+    const { ctx, p, errs } = await fresh(b, opts, () => { window.__st = []; new MutationObserver(() => { const d = !!document.querySelector('.panel[data-k="report"] .brnar h2, .mp-doc .brnar'); const e = document.querySelector('.panel[data-k="report"] .empty b, .mp-doc .empty b'); const v = d ? "doc" : e ? e.textContent : "none"; const z = window.__st; if (z[z.length - 1] !== v) z.push(v); }).observe(document, { subtree: true, childList: true, characterData: true }); });
+    await research(p, how);
+    await p.goto(LIVE + q + "#research/report:1", { waitUntil: "networkidle" });
+    const read = await until(async () => piece(await view(p, layout), 1, layout), 10000), kept = await keptIn(p, '-|report|{"id":1}');
+    await go(p, "#research/report:2"); await until(async () => piece(await view(p, layout), 2, layout), 8000);
+    how["report:1"] = ["slow", 3000, "404"]; const mark = await p.evaluate(() => window.__st.length); await go(p, "#research/report:1");
+    const gone = await until(async () => (await view(p, layout)).title === "Not found", 8000); await sleep(300);
+    const seq = await p.evaluate((m) => window.__st.slice(m), mark), first = seq.indexOf("doc"), after = first < 0 ? [] : seq.slice(first + 1);
+    ck(`report 1 read and kept (${read}, ${kept}), report 2, then report 1 again, its 404 3 s away: drawn ${JSON.stringify(seq)}; after the kept copy ${JSON.stringify(after)}`,
+      read && kept && gone && first >= 0 && after.length > 0 && after.every((x) => x === "Not found") && errs.length === 0, { seq, errs });
     await ctx.close(); }
 
   // 16 (STALE-2) EQUITIES while a newly picked index's statistics are on their way draws the last index's, as STALE-1
@@ -603,14 +621,15 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
     await go(p, "#equities/nk225");
     const pc = layout === "desktop";
     const look = () => p.evaluate((pc) => { const t = (e) => e?.textContent.replace(/\s+/g, " ").trim() ?? "";
-      if (pc) { const tr = [...document.querySelectorAll("tr")].find((x) => t(x.firstElementChild) === "Above 50D, window start"); return { count: t(document.querySelector(".ix-cnt")), start: tr ? [...tr.children].slice(1).map(t) : null }; }
+      if (pc) { const tr = [...document.querySelectorAll("tr")].find((x) => t(x.firstElementChild) === "Above 50D, window start"); return { count: t(document.querySelector(".ix-cnt")), start: tr ? [...tr.children].slice(1).map(t) : null, chart: !!document.querySelector(".brchart .uplot") }; }
       const sub = [...document.querySelectorAll(".mp-sub")].find((x) => /^Where breadth stood/.test(x.textContent)), tb = sub?.nextElementSibling;
       return { count: t(document.querySelector(".mp-note.first")), start: tb ? [...tb.querySelectorAll("tbody tr")].map((r) => t(r.children[1])) : null }; }, pc);
     const nk = await until(async () => { const x = await look(); return /225 of 225/.test(x.count) && !!x.start && x.start.includes("17%"); }, 10000); const a0 = await look();
     await pick(p, "Index", "spx"); await sleep(1500); const w = await look();
     open(); const sp = await until(async () => { const x = await look(); return /503 of 503/.test(x.count) && !!x.start && x.start.includes("83%"); }, 10000); const a1 = await look();
-    ck(`NIKKEI 225 with its history (${nk}): window start ${JSON.stringify(a0.start)}; the S&P 500 picked, its statistics on their way, its history answered: "${w.count}", window start ${JSON.stringify(w.start)}; answered (${sp}): ${JSON.stringify(a1.start)}`,
-      nk && sp && /225 of 225/.test(w.count) && !!w.start && !w.start.includes("83%") && errs.length === 0, { a0, w, a1, errs });
+    // (on a computer the three-year chart too: none drawn while the history is another list's, its re-check)
+    ck(`NIKKEI 225 with its history (${nk}): window start ${JSON.stringify(a0.start)}${pc ? `, chart ${a0.chart}` : ""}; the S&P 500 picked, its statistics on their way, its history answered: "${w.count}", window start ${JSON.stringify(w.start)}${pc ? `, chart ${w.chart}` : ""}; answered (${sp}): ${JSON.stringify(a1.start)}${pc ? `, chart ${a1.chart}` : ""}`,
+      nk && sp && /225 of 225/.test(w.count) && !!w.start && !w.start.includes("83%") && (!pc || (a0.chart && !w.chart && a1.chart)) && errs.length === 0, { a0, w, a1, errs });
     await ctx.close(); }
   // 16b (STALE-2's review) the same for everything else that names the statistics: the members' credit in SCREENER's head
   // and the STAND-IN badge. From the S&P 500 to NASDAQ COMP (the Nasdaq 100's list standing in), its statistics on their

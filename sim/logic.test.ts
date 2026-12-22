@@ -12336,7 +12336,8 @@ for (const c of W.cases) {
     let noDb = false;
     const keep = { keepKey: keepReal.keepKey, keepGet: async (k: string) => (noDb ? null : store.get(k) ?? null), keepSet: (k: string, data: unknown) => { if (!noDb) store.set(k, { at: Date.now() - 3600e3, data }); }, keepPut: async (k: string, data: unknown) => { if (noDb) return false; store.set(k, { at: Date.now() - 3600e3, data }); return true; }, keepDel: (k: string) => { store.delete(k); } };   // (an hour old: a time no answer of this run has; keepDel: a 404's, STALE-2's final check)
     let bar: { at: number; why: string } | null = null;
-    const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => undefined, backsSoFar: () => 0, onReturn: () => () => undefined };
+    const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; }, refusalOver: () => { refusalOvers++; }, backsSoFar: () => 0, onReturn: () => () => undefined };
+    let refusalOvers = 0;   // (how many times a panel said the server serves again: STALE-2's fourth check)
     // one panel: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
     type St = { data: unknown; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: string | null; missing?: boolean };
     // (`own`: useApi's fourth argument, the review of STALE-1: a screen that draws only this request's answer, RESEARCH's piece and the stock page's symbol)
@@ -12512,6 +12513,41 @@ for (const c of W.cases) {
       ck(`STALE-2 (its third check): report 1 asked and left, report 2, report 1 again refused: ${said(ab0)}; the left ask's answer lands: "${titleOf(ab1)}"${ab1.keptAt != null ? " (kept)" : ""}${ab1.error ? `, "${ab1.error}"` : ""}, bar ${bab1 ? bab1.why : "none"}. Report 1 removed (${said(ab2)}), asked and left, report 2, report 1 again refused (${said(ab3)}); the left ask's answer lands: "${titleOf(ab4)}"${ab4.keptAt != null ? " (kept)" : ""}`,
         idOf(ab0) === 1 && ab0.keptAt != null && ab0.error === DB && titleOf(ab1) === "report 1 v2" && ab1.keptAt == null && ab1.error == null && bab1 == null
           && none(ab2) && ab3.data == null && ab3.error === DB && titleOf(ab4) === "report 1 v2" && ab4.keptAt == null && ab4.error == null, { ab0, ab1, bab1, ab2, ab3, ab4 });
+      // its fourth check: an answer heard from a left ask is taken as the panel's own ask's. Drawn fresh where the panel was
+      // refused, the server serves again (refusalOver: it was never said, the other refused panels under the bar until the
+      // app's refresh); a newer 404 heard then is taken as its own 404 would be: the answer on hand stays under the server's
+      // error with its time, the panel refused and so asked again (it stayed with no bar, never asked again)
+      const VdA = { report: { id: 1, title: "report 1 A" } };
+      store.clear();
+      const o7 = panel("report", { id: 2 }, true); await settle(); last().ok(R(2)); await settle();
+      o7.open({ id: 1 }); await settle(); const askA = last();
+      o7.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+      o7.open({ id: 1, v: 2 }); await settle(); const askB = last();
+      o7.open({ id: 2, v: 3 }); await settle(); last().ok(R(2)); await settle();
+      o7.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const hd0 = o7.state, ovd0 = refusalOvers;
+      askA.ok(VdA); await settle(); const hd1 = o7.state, ovd1 = refusalOvers;
+      bar = null; askB.no(NF()); await settle(); const hd2 = o7.state, bhd2 = bar;
+      // (a panel's own 404 over its kept copy going straight to "Not found" is held by stale-review 15f: here the device's
+      // read answers within the same task, so the "Loading" drawn between, when the panel heard its own 404, never shows)
+      ck(`STALE-2 (its fourth check): report 1 asked and left twice, report 2, report 1 again refused (${said(hd0)}); the first left ask's answer heard: "${titleOf(hd1)}"${hd1.keptAt != null ? " (kept)" : ""}${hd1.error ? `, "${hd1.error}"` : ""}, the server said to serve again ${ovd1 - ovd0} time(s); the second left ask's 404 heard: "${titleOf(hd2)}", "${hd2.error}"${hd2.missing ? " (missing)" : ""}, ${hd2.refused ?? "not refused"}, bar ${bhd2 ? bhd2.why : "none"}`,
+        hd0.data == null && hd0.error === DB && titleOf(hd1) === "report 1 A" && hd1.keptAt == null && hd1.error == null && ovd1 - ovd0 === 1
+          && titleOf(hd2) === "report 1 A" && hd2.error === "not found" && hd2.missing === true && hd2.refused === "server" && !!bhd2 && bhd2.why === "server"
+          , { hd0, hd1, ovd0, ovd1, hd2, bhd2 });
+      // signed in: the requests keyedD with the account (lib/keep.ts), as for every reader who signs in; an answer to a left
+      // ask is drawn there too (keyedD without the account, nothing was ever drawn for a signed-in reader)
+      apiMod.getToken = () => "tok-u1" as unknown as null; apiMod.tokenId = () => "u1" as unknown as null;
+      try {
+        store.clear();
+        const o9 = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();
+        const keyedD = [...store.keys()].some((k) => k.startsWith("u1|report|"));
+        o9.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+        o9.open({ id: 1, v: 2 }); await settle(); const leftS = last();
+        o9.open({ id: 2, v: 2 }); await settle(); last().ok(R(2)); await settle();
+        o9.open({ id: 1, v: 3 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const si0 = o9.state;
+        leftS.ok(VdA); await settle(); const si1 = o9.state;
+        ck(`STALE-2 (its fourth check), signed in: kept by the account's key (${keyedD}); report 1 asked and left, report 2, report 1 again refused (${said(si0)}); the left ask's answer: "${titleOf(si1)}"${si1.keptAt != null ? " (kept)" : ""}`,
+          keyedD && idOf(si0) === 1 && si0.keptAt != null && titleOf(si1) === "report 1 A" && si1.keptAt == null && si1.error == null, { keyedD, si0, si1 });
+      } finally { apiMod.getToken = () => null; apiMod.tokenId = () => null; }
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps

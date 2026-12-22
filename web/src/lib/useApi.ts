@@ -43,7 +43,8 @@ const settled = new Map<string, number>(), goneKeys = new Set<string>();
 // whose ask was answered heard it: RESEARCH opened again, or the other layout, kept drawing a removed piece after its
 // 404, and an answer to an ask the panel had left (a switch and back, a tick) was never drawn, the panel saying "Not read"
 // over a failure until the next refresh, also after a removed piece was answered again
-type Heard = { kk: string; mine: string; gone: boolean; d?: unknown; at?: number };
+// (`src`: the panel whose ask it answers, where that ask is still its own: its fill decides what it draws; `error`: a 404's)
+type Heard = { kk: string; mine: string; gone: boolean; d?: unknown; at?: number; error?: string; src?: symbol };
 const hearers = new Set<(h: Heard) => void>();
 const tell = (h: Heard): void => { for (const f of [...hearers]) f(h); };
 const settle = (kk: string, n: number): boolean => {
@@ -83,8 +84,26 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   const cur = useRef<string | null>(null);
   useEffect(() => {
     const f = (h: Heard) => {
-      if (h.gone) { set((s) => (s.for === h.mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s)); return; }
-      if (h.kk === cur.current) set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null, gotAt: h.at ?? null, refused: null, missing: false, other: false }));
+      // (the asking panel's own ask: a "Loading" was drawn between its kept copy and "Not found"; STALE-2's fourth check)
+      if (h.src === id.current) return;
+      if (h.kk === cur.current) {
+        // a panel asking this request now takes the answer as its own ask's: a 404 as fill does (an answer of the request on
+        // hand stays, under the server's error with its time, as through any refused refresh: STALE-1; anything else goes,
+        // "Not found"), the panel refused, so the app's refresh asks it again; an answer drawn fresh, and where the panel was
+        // refused the server serves again (DB-R2b). Taken as a fresh answer before, a later 404 left the removed piece on
+        // screen with no bar and no ask again, and a refused panel answered so never said the server served again: the
+        // others it refused stayed under the bar until the app's refresh (STALE-2's fourth check)
+        if (h.gone) {
+          const why = { error: h.error ?? "not found", refused: "server" as const, missing: true, errFor: h.mine };
+          set((s) => (s.data != null && s.for === h.mine && s.keptAt == null ? { ...s, ...why } : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, other: false }));
+          return;
+        }
+        if (wasRefused.current) { wasRefused.current = false; waiting.current = false; refusalOver(); }
+        set((s) => ({ ...s, data: h.d as T, for: h.mine, error: null, keptAt: null, gotAt: h.at ?? null, refused: null, missing: false, other: false }));
+        return;
+      }
+      // (a panel drawing it while it asks another request, or none: a kept copy of it goes)
+      if (h.gone) set((s) => (s.for === h.mine && s.keptAt != null ? { ...s, data: null, for: null, keptAt: null, gotAt: null, other: false } : s));
     };
     hearers.add(f); return () => { hearers.delete(f); };
   }, []);
@@ -181,7 +200,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
         if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: at, refused: null, missing: false });
         // (held in memory only where the device could not keep it: its re-check, a panel holding its last 16 answers where
         // the device kept them too)
-        if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at });
+        if (kk && newest && getToken() === asked) tell({ kk, mine, gone: false, d, at, src: alive ? id.current : undefined });
         if (kk && newest && getToken() === asked) void keepPut(kk, d).then((ok) => { const mm = mem.current; mm.delete(kk); if (ok) return; mm.set(kk, { data: d, at }); if (mm.size > MEM_MAX) mm.delete(mm.keys().next().value as string); });
         // a refresh the server had refused is answered: it serves again, so the other panels it refused ask again now,
         // not at their own turn (the yield curves': half an hour), and the bar goes with them (DB-R2b). An answer of a
@@ -197,7 +216,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
           keepDel(kk); mem.current.delete(kk);
           // (a kept copy of it on screen goes now, in every panel, also one whose ask was left for another of the same
           // request; the ask on its way says what it gets. Not after a change of account: the copy is another's)
-          if (getToken() === asked) tell({ kk, mine, gone: true });
+          if (getToken() === asked) tell({ kk, mine, gone: true, error: e.message, src: alive ? id.current : undefined });
         }
         if (!alive) return;
         // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel
