@@ -34,7 +34,7 @@ export function AssetPhoneLegacy({ symbol, tick }: { symbol: string; tick: numbe
   const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
   if (!d) return (
     <div className="mp"><header className="mp-head doc">{backBtn}</header>
-      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && !a.loading ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
+      <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && (!a.loading || a.retry) ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>
     </div>
   );
   const dec = d.price != null && d.price >= 1000 ? 0 : 2;

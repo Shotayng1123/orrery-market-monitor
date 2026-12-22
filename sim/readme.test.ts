@@ -1236,7 +1236,8 @@ console.log("\n[I4b] IDX-4b (9 Dec 2026, C/idx-workorder.md §3.5): the README's
   const A1 = "Words for it, a second line under a phone's title and a computer's strip, were tried and left out: in the layout checks of 9 Dec 2026 they drew the head or the strip taller than live's for a frame. TAIEX's page, built on TWSE's listed companies, is shown to the preview account only until it is switched on.";
   const eq = src("web/src/views/Equities.tsx"), ph = src("web/src/views/EquitiesPhone.tsx"), labels = src("web/src/lib/labels.ts"), css = src("web/src/styles/tokens.css");
   const BADGE = '<span className="badge proxy" title={ix.statsNote}>STAND-IN</span>';
-  const phHead = ph.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && ${BADGE}}</>}`);
+  // (since ERR-2's review the as-of words give way to the statistics' failure, in warn colour, as MARKETS' and RATES' heads)
+  const phHead = ph.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`);
   const eqBadge = eq.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`) && (eq.match(/\{standIn\}/g) ?? []).length >= 5;
   const stripLine = eq.includes('<div className="c12">{toggle}<PeriodBar period={period} onPeriod={setPeriod} sigmaWindow={sigmaWindow} onSigmaWindow={setSigmaWindow} />{s && <PricedCount idx={ix.stats} rows={s.rows} members={s.members} />}</div>');
   const allWeb = (d: string): string[] => readdirSync(new URL(`../web/src/${d}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? allWeb(`${d}${e.name}/`) : /\.(ts|tsx|css)$/.test(e.name) ? [src(`web/src/${d}${e.name}`)] : []));
@@ -1851,7 +1852,7 @@ console.log("\n[FAIL1] FAIL-1 (22 Dec 2026): what supabase/README.md and README.
   const named = logic.includes('console.log("\\n[FAIL1] FAIL-1 (22 Dec 2026)') && logic.includes('"EDINET DB: 85 used, the count\'s read failing once"') && bullet.includes("(85 used: 4 after one page, measured in sim/logic.test.ts [FAIL1])")
     && bullet.includes("`sim/logic.test.ts` [FAIL1] asks each in a stand-in world, and `web/e2e/failed-titles.cjs` draws the stock page's and WATCHLIST's words on a computer and on a phone.") && suite.includes("// 3. FAIL-1 (22 Dec 2026)") && suite.includes("const Y = (what) => `${what} " + (yTip ?? "?") + "`;")
     && readme.includes("FAIL-1's 8 more in `failed-titles` for the stock page's and WATCHLIST's parts whose read of Yahoo Finance failed, each part by its own flag since its review (5,787,")
-    && /\(`web\/e2e`, 5,787 checks in 79 suites on/.test(readme) && readme.includes("(the whole run for the 79 suites and 5,787 checks of") && (suite.match(/\n    ck\(`SW1-[147]: /g) ?? []).length === 3;
+    && /`stale-review` \(\d+\) [^()]*\(5,779 in 79 suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FAIL-1's 8 more/.test(readme) && (suite.match(/\n    ck\(`SW1-[147]: /g) ?? []).length === 3;
   ck(`FAIL-1: the checks the READMEs name are there, the suite's words the page's (${named})`, named, { named });
   // 7. its review: the 決算短信 and the quarters, read apart, stop where the count could not be read or the share is used up;
   // a share that is not a number is 90; an address out of the log to the next space (the bullet held to the code and the checks)
@@ -1931,7 +1932,7 @@ console.log("\n[STALE] STALE-1 (21 Dec 2026): the README's words for the request
   const suiteAt = new URL("../web/e2e/stale-switch.cjs", import.meta.url), suite = existsSync(suiteAt) ? readText(suiteAt, "utf8") : "", run = readText(new URL("../web/e2e/run.cjs", import.meta.url), "utf8");
   const reviewAt = new URL("../web/e2e/stale-review.cjs", import.meta.url), review = existsSync(reviewAt) ? readText(reviewAt, "utf8") : "";
   // the request: `for` in the page's state, set with each answer and kept copy, and the bar's part only for data of the request asked now
-  const code = { field: /for\?: string \| null \}/.test(useApi), answer: useApi.includes("set({ data: d, for: mine,"), bar: useApi.includes("(own && state.for !== req) ? null"), key: useApi.includes("mine = keepKey(null, action, params)") };
+  const code = { field: /for\?: string \| null[;}]/.test(useApi), answer: useApi.includes("set({ data: d, for: mine,"), bar: useApi.includes("(own && state.for !== req) ? null"), key: useApi.includes("mine = keepKey(null, action, params)") };
   ck(`STALE-1: the README says a panel's data on hand counts as the answer of the request it answers, \`for\` in web/src/lib/useApi.ts, keyed as the kept copies are, without \`v\` (${flat.includes("`for` in `web/src/lib/useApi.ts`, the request's action and parameters as the kept copies are keyed, without `v`")}), as the code has it (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}), and names the suite that checks it, which run.cjs runs (${flat.includes("`stale-switch`")}, ${run.includes('{ name: "stale-switch", needs: ["standin"] }')})`,
     flat.includes("`for` in `web/src/lib/useApi.ts`, the request's action and parameters as the kept copies are keyed, without `v`") && Object.values(code).every(Boolean) && flat.includes("`stale-switch`") && run.includes('{ name: "stale-switch", needs: ["standin"] }'), code);
   // the line over a list whose read the server refused, quoted by the README as ORDERS draws it and as the suites read it:
@@ -2042,12 +2043,41 @@ console.log("\n[STALE] STALE-1 (21 Dec 2026): the README's words for the request
 
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), last = /`stale-switch` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and the review of STALE-1's new suite `stale-review` \((\d+)\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
-  // (since FAIL-1, 22 Dec 2026, its 6 checks in failed-titles follow the entry: the head's total is theirs, which [FAIL1] holds)
-  const after = /`stale-review` \(\d+\) [^()]*\([\d,]+ in \d+ suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FAIL-1's (\d+) more in `failed-titles` [^()]*\(([\d,]+), counted on the engineer's machine; GitHub's letter placement counts 2 more\)\):/.exec(flat);
-  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]) && (after ? n(last[4]) + n(after[1]) === n(after[2]) && after[2] === head[1] : last[4] === head[1]) && last[5] === head[2];
-  const notTimed = /STALE-1's `stale-switch` and its review's `stale-review`(?: and FAIL-1's checks in `failed-titles`)? together is not timed/.test(flat);
-  ck(`STALE-1's review: the README's history of the browser checks adds \`stale-review\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${notTimed}), and run.cjs runs it (${run.includes('{ name: "stale-review", needs: ["standin"] }')})`,
-    sums && notTimed && run.includes('{ name: "stale-review", needs: ["standin"] }'), { head: head?.slice(1), last: last?.slice(1), after: after?.slice(1) });
+  // (since ERR-2, 22 Dec 2026, its entry is not the last: [ERR2] below holds the head's total to the newest one)
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]);
+  const untimed = /STALE-1's `stale-switch` and its review's `stale-review` (?:and [^.;]*? )?together is not timed/.test(flat);
+  ck(`STALE-1's review: the README's history of the browser checks adds \`stale-review\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}; the head gives ${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${untimed}), and run.cjs runs it (${run.includes('{ name: "stale-review", needs: ["standin"] }')})`,
+    sums && untimed && run.includes('{ name: "stale-review", needs: ["standin"] }'), { head: head?.slice(1), last: last?.slice(1) });
+}
+
+console.log("\n[ERR2] ERR-2 (22 Dec 2026): the README's words for a box with nothing to draw over a failed read or one on its way are the code's");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " "), web = (f: string): string => { try { return readText(new URL(`../web/${f}`, import.meta.url), "utf8"); } catch { return ""; } };
+  const failed = web("src/lib/failed.ts"), panel = web("src/components/Panel.tsx"), suite = web("e2e/empty-titles.cjs"), run = web("e2e/run.cjs");
+  // every page file that draws such a box: a box drawn with a read's failure under its own words for no data ("No
+  // headlines" over "the Monitor's database could not be read") is left only where the README leaves it to the owner
+  const files = ["src/views/Equities.tsx", "src/views/EquitiesPhone.tsx", "src/views/RatesFx.tsx", "src/views/RatesPhone.tsx", "src/views/Market.tsx", "src/views/MarketPhone.tsx", "src/views/News.tsx", "src/views/NewsPhone.tsx",
+    "src/components/Earnings.tsx", "src/views/Watchlist.tsx", "src/views/WatchlistPhone.tsx", "src/views/Research.tsx", "src/views/ResearchPhone.tsx"];
+  const plain = files.flatMap((f) => [...web(f).matchAll(/<Empty title=("[^"]*"|\{[^}]*\})>\{[\w.]*?(\w+)\.error \?\?/g)].map((m) => `${f.split("/").pop()}: ${m[1]}`));
+  const owners = ['"No calendar loaded"', '"No policy rates loaded"'];
+  const said = {
+    rule: flat.includes(`say ERR-1's "Not read" over the answer's words where the read failed with nothing on hand, and "Loading", with no line, while it is on its way`),
+    kept: flat.includes("a box whose read answered with nothing for it keeps its own words"),
+    owner: flat.includes(`ECONOMIC CALENDAR and the policy rates' table say "Loading" while they wait and keep "No calendar loaded" and "No policy rates loaded" over a failure, which say nothing false, until the owner rules on them`),
+    where: flat.includes("`ReadEmpty` in `web/src/components/Panel.tsx`, by `emptyOf` in `web/src/lib/failed.ts`"),
+  };
+  const code = { emptyOf: failed.includes(`export const emptyOf = (s: ReadState): "answered" | "failed" | "loading" => (s.data != null && !s.other ? "answered" : s.error && (!s.loading || s.retry) ? "failed" : "loading");`)
+      && failed.includes("loading: out.some((r) => r.loading && !(r.error && r.retry))") && failed.includes("const out = rs.filter((r) => r.data == null || r.other)") && web("src/lib/useApi.ts").includes("retry: s.error != null && s.errFor === mine") && web("src/lib/useApi.ts").includes("retry: state.error != null && state.errFor === req, other: state.data != null && state.for !== req") && web("src/lib/useApi.ts").includes("other: s.data != null && s.for !== mine"),
+    box: panel.includes(`return k === "failed" ? <Empty title={failedTitle(read)}>{read.error}</Empty> : k === "loading" ? <Empty title={wait} /> : <Empty title={title}>{children}</Empty>;`) };
+  // the history of the total: the stale-review entry, FAIL-1's after it (merged first), then this one, its sum the head's
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), all = /`stale-review` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FAIL-1's (\d+) more in `failed-titles` [^()]*\(([\d,]+), counted on the engineer's machine; GitHub's letter placement counts 2 more\), and ERR-2's new suite `empty-titles` \((\d+)\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  // (last: stale-review's suites, then this entry's count, total and suites, as the check's words give them)
+  const last = all ? [all[0], all[1], all[2], all[5], all[6], all[7]] : null;
+  const sums = !!head && !!all && n(all[1]) + n(all[3]) === n(all[4]) && n(all[4]) + n(all[5]) === n(all[6]) && n(all[2]) + 1 === n(all[7]) && all[6] === head[1] && all[7] === head[2] && suite.length > 0;
+  ck(`ERR-2: the README says a box with nothing to draw says "Not read" over a failed read and "Loading" while it is on its way, keeps its own words over an answer with none, and leaves two titles to the owner (${Object.entries(said).map(([k, v]) => `${k} ${v}`).join(", ")}), as lib/failed.ts and components/Panel.tsx draw it (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}); no other box draws a read's failure under its own words (${plain.filter((x) => !owners.some((o) => x.endsWith(o))).join("; ") || "none"}); its history adds \`empty-titles\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the head's total (${head ? `${head[1]} in ${head[2]}` : "none"}), and run.cjs runs it`,
+    Object.values(said).every(Boolean) && Object.values(code).every(Boolean) && plain.length === 4 && plain.every((x) => owners.some((o) => x.endsWith(o))) && sums
+      && flat.includes("and its review's `stale-review` and FAIL-1's checks in `failed-titles` and ERR-2's `empty-titles` together is not timed") && run.includes('{ name: "empty-titles", needs: ["standin"] }'), { said, code, plain, head: head?.slice(1), last: last?.slice(1) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

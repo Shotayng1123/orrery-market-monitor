@@ -71,6 +71,7 @@ import * as pfPresets from "../supabase/functions/_shared/pf/presets.ts";
 import * as pfView from "../supabase/functions/_shared/pf/view.ts";
 import * as pfWords from "../supabase/functions/_shared/pf/words.ts";
 import { failedTitle } from "../web/src/lib/failed.ts";
+import * as failedLib from "../web/src/lib/failed.ts";
 import { faultLogged } from "../supabase/functions/_shared/fault.ts";
 import * as pfMoney from "../supabase/functions/_shared/pf/money.ts";
 import { parseAmount as pfAmount, fmtFull as pfFull, fmtShort as pfShort } from "../supabase/functions/_shared/pf/money.ts";
@@ -6922,7 +6923,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, phCode = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
     const css = readText(new URL("../web/src/styles/tokens.css", import.meta.url), "utf8") as string, mockCode = readText(new URL("../web/src/lib/mock.ts", import.meta.url), "utf8") as string;
     const BADGE = '<span className="badge proxy" title={ix.statsNote}>STAND-IN</span>';
-    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || "loading…"}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
+    const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{ix.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = ix.statsNote ? ${BADGE} : null;`);
     const eqUses = (eqCode.match(/\{standIn\}|, standIn\)/g) ?? []).length, wordsUsed = [...`${eqCode}\n${phCode}`.matchAll(/StandIn\b|standInNote|STAND_IN_\w+|si-(?:line|ph|badge)|PhoneStandIn|StripStandIn/g)].map((m) => m[0]);
     const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
     ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
@@ -12119,6 +12120,8 @@ globalThis.fetch = async (input, init = {}) => {
   if (u.hostname === "edinetdb.jp") {
     const p = u.pathname.replace(/^\/v1/, "") + u.search;
     rec.push("OUT edinetdb.jp"); globalThis.__edbAsked++;
+    // (edbFail: an address's start whose request fails for its own reason, "500" or "cut": FAIL-1's re-check)
+    for (const [k, how] of Object.entries(C.edbFail || {})) if (p.startsWith(k)) { if (how === "cut") throw cutNow(raw); return new Response("Internal Server Error", { status: 500 }); }
     for (const [k, v] of Object.entries(C.edb || {})) if (p.startsWith(k)) return new Response(JSON.stringify(v), { status: 200 });
     return new Response("not found", { status: 404 });
   }
@@ -12155,7 +12158,7 @@ for (const c of W.cases) {
         charts: { AAPL: { base: 200, jumps: [{ d: MOVE_D, pct: 12 }] }, "^GSPC": { base: 6000, jumps: [{ d: MOVE_D, pct: 2 }] }, "7203.T": { base: 3000, jumps: [{ d: MOVE_D, pct: 12 }] }, "^N225": { base: 40000, jumps: [{ d: MOVE_D, pct: 2 }] }, "1306.T": { base: 3000 } },
         keystats: { AAPL: { sharesShort: { raw: 1.2e8 }, floatShares: { raw: 1.5e10 }, sharesOutstanding: { raw: 1.5e10 }, shortPercentOfFloat: { raw: 0.008 }, shortRatio: { raw: 1.4 }, dateShortInterest: { raw: Date.parse("2026-11-28T00:00:00Z") / 1000 } } },
         search: { shopify: [{ symbol: "SHOP", shortname: "Shopify", longname: "Shopify Inc.", exchDisp: "NYSE", typeDisp: "Equity" }] } };
-      type SrvCase = Case & { carry?: string[]; chartCut?: string[]; chart429?: string[]; ksCut?: boolean; searchCut?: string; yahoo?: string; failWhere?: Record<string, { col: string; re: string; times?: number; skip?: number; kind?: string }>; edb?: Record<string, unknown> };
+      type SrvCase = Case & { carry?: string[]; chartCut?: string[]; chart429?: string[]; ksCut?: boolean; searchCut?: string; yahoo?: string; edbFail?: Record<string, string>; failWhere?: Record<string, { col: string; re: string; times?: number; skip?: number; kind?: string }>; edb?: Record<string, unknown> };
       const PLAIN = tbl({ instruments: [INST("^GSPC", "S&P 500"), INST("^N225", "Nikkei 225")] });
       const FOUND = { symbol: "AAPL", kind: "d1", d: MOVE_D, from_d: "2026-10-14", pct: 12, status: "found", cause: "A stand-in reason for the day.", sources: [{ title: "standin", url: "https://example.invalid/standin" }], tries: 1, ctx: null };
       const WL = (...syms: Array<[string, string]>) => syms.map(([symbol, name], k) => ({ user_id: USER, symbol, name, added_at: `2026-12-0${k + 1}T00:00:00Z` }));
@@ -12199,13 +12202,20 @@ for (const c of W.cases) {
         { key: "EDINET DB: 85 used, the count's read failing at the quarters' request", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB, failWhere: { "GET asset_cache": { col: "key", re: "^eq\\.edb:budget:", skip: 3, times: 1 } } },
         { key: "EDINET DB: 87 used, the share used up at the quarters' request", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB },
         { key: "EDINET DB: 95 used, the share set to what is not a number", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key", EDINETDB_DAILY_BUDGET: "ninety" }, edb: EDB },
+        // (its re-check: the share set to a number, below the day's count and above it; the 決算短信's or the quarters' request
+        // failing for its own reason, which is passed over as before: SW1-6, left as it was)
+        { key: "EDINET DB: 60 used, the share set to \" 50 \"", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key", EDINETDB_DAILY_BUDGET: " 50 " }, edb: EDB },
+        { key: "EDINET DB: 92 used, the share set to \"95\"", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key", EDINETDB_DAILY_BUDGET: "95" }, edb: EDB },
+        { key: "EDINET DB: 10 used, the 決算短信's request answered 500", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB, edbFail: { "/companies/E02144/earnings": "500" } },
+        { key: "EDINET DB: 10 used, the quarters' request getting no answer", qs: "action=stock&symbol=7203.T", tables: PLAIN, env: { EDINETDB_API_KEY: "standin-edb-key" }, edb: EDB, edbFail: { "/companies/E02144/financials?period=quarterly_standalone": "cut" } },
         { key: "search: toyota)kabu, Yahoo's search gets no answer", qs: "action=search&q=" + encodeURIComponent("toyota)kabu"), tables: tbl(), searchCut: "cut" },
         { key: "search: toyota)kabu, Yahoo's search answers 429", qs: "action=search&q=" + encodeURIComponent("toyota)kabu"), tables: tbl(), searchCut: "429" },
       ];
       // each EDINET DB case's count, under the case's own JST day (each case's clock: the world's, seven hours on for each)
       const clockOf = (i: number) => Date.parse(AT) + (i + 1) * 7 * H, jstDay = (t: number) => new Date(t + 9 * H).toISOString().slice(0, 10);
       const USED: Record<string, unknown> = { "EDINET DB: 85 of the day's 90 used, the count read": 85, "EDINET DB: 85 used, the count's read failing once": 85, "EDINET DB: 88 used, the count's read getting no answer": 88, "EDINET DB: 85 used, the count's store failing": 85, "EDINET DB: a count that is not a number": "many", "EDINET DB: a count row with no number in it": null,
-        "EDINET DB: 85 used, the count's read failing at the 決算短信's request": 85, "EDINET DB: 85 used, the count's read failing at the quarters' request": 85, "EDINET DB: 87 used, the share used up at the quarters' request": 87, "EDINET DB: 95 used, the share set to what is not a number": 95 };
+        "EDINET DB: 85 used, the count's read failing at the 決算短信's request": 85, "EDINET DB: 85 used, the count's read failing at the quarters' request": 85, "EDINET DB: 87 used, the share used up at the quarters' request": 87, "EDINET DB: 95 used, the share set to what is not a number": 95,
+        "EDINET DB: 60 used, the share set to \" 50 \"": 60, "EDINET DB: 92 used, the share set to \"95\"": 92, "EDINET DB: 10 used, the 決算短信's request answered 500": 10, "EDINET DB: 10 used, the quarters' request getting no answer": 10 };
       E.forEach((c, i) => { if (c.key in USED) c.tables = { ...c.tables, asset_cache: [{ key: `edb:budget:${jstDay(clockOf(i))}`, payload: { used: USED[c.key] }, fetched_at: new Date(clockOf(i) - H).toISOString() }] }; });
       const srvTmp = mkdtempSync(joinPath(tmpdir(), "orrery-srv2-"));
       type SrvAns = DbrAns & { edb?: number; kept?: { move_causes: Array<{ kind: string; d: string; status: string; ctx: { benchPct: number | null } | null }>; asset_cache: Array<{ key: string; payload: { used?: unknown } }> } };
@@ -12285,6 +12295,14 @@ for (const c of W.cases) {
       const eNaN = "EDINET DB: 95 used, the share set to what is not a number";
       ck(`SW1-8 (its review): a share set to what is not a number ("ninety", as the function is loaded and at the request) is the share of 90, never no share at all: 95 used, EDINET DB is not asked (${eSaid(eNaN)})`,
         ran && so[eNaN]?.status === 200 && so[eNaN]?.edb === 0 && JSON.stringify(usedNow(eNaN)) === "[95]" && /^today's EDINET DB allowance is used up; /.test(pg(eNaN).finNote ?? ""), eSaid(eNaN));
+      // (its re-check: a share that is a number is read, at each request; a piece read apart failing for its own reason is
+      // passed over as before, the statements from EDINET DB without it, not stopped as for the count or the share)
+      const eSet: Array<[string, number, RegExp]> = [["EDINET DB: 60 used, the share set to \" 50 \"", 0, /^today's EDINET DB allowance is used up; /], ["EDINET DB: 92 used, the share set to \"95\"", 3, /^today's EDINET DB allowance is used up; /]];
+      ck(`SW1-8 (its re-check): a share set to a number is the share, read at the request (${eSet.map(([k]) => `${k.replace("EDINET DB: ", "")}: ${eSaid(k)}`).join("; ")})`,
+        ran && eSet.every(([k, asked, note]) => so[k]?.status === 200 && so[k]?.edb === asked && JSON.stringify(usedNow(k)) === JSON.stringify([(USED[k] as number) + asked]) && note.test(pg(k).finNote ?? "")), eSet.map(([k]) => [k, eSaid(k)]));
+      const eOwn = ["EDINET DB: 10 used, the 決算短信's request answered 500", "EDINET DB: 10 used, the quarters' request getting no answer"];
+      ck(`SW1-8 (its re-check): the 決算短信's or the quarters' request failing for its own reason is passed over as before (SW1-6, left as it was): every request asked and counted, and EDINET DB not said to have failed (${eOwn.map((k) => `${k.replace("EDINET DB: ", "")}: ${eSaid(k)}`).join("; ")})`,
+        ran && eOwn.every((k) => so[k]?.status === 200 && so[k]?.edb === 4 && JSON.stringify(usedNow(k)) === "[14]" && !/EDINET DB could not be read|allowance is used up/.test(pg(k).finNote ?? "")), eOwn.map((k) => [k, eSaid(k)]));
       const sOdd = ["search: toyota)kabu, Yahoo's search gets no answer", "search: toyota)kabu, Yahoo's search answers 429"], sLog = sr.log.split("\n").filter((l) => l.startsWith("search: "));
       ck(`SW1-2 (its review): a search whose words hold a ")" is answered 502 and its address goes to the log as "(address)", none of it after the ")" (${sOdd.map(sSaid).join("; ")}; ${JSON.stringify(sLog)})`,
         ran && sOdd.every((k) => so[k]?.status === 502) && sLog.length >= 2 && sLog.every((l) => !/kabu|quotesCount|newsCount|https?:\/\//.test(l) && l.includes("(address)")), sLog);
@@ -12507,6 +12525,57 @@ for (const c of W.cases) {
       const s1 = p.state;
       ck(`  and only the answers this device could not keep: report 1 answered and kept on the device (${was}), its kept copy then gone from it, report 2 refused (500: ${said(s2)}), then report 1 again, refused: ${said(s1)}, the panel's memory holding none of it, and no bar (${barSaid()})`,
         was && s2.data == null && s1.data == null && s1.error === DB && !s1.loading && bar == null, { s2, s1, bar });
+    }
+    // ERR-2 (22 Dec 2026): what a box with nothing to draw says, lib/failed.ts emptyOf over this useApi as written (the
+    // headlines of a category, a panel that draws the last answer until the new one lands): "loading" while the read is on
+    // its way, the slow wait over with no kept copy too; "failed" once it is refused with nothing on hand, ERR-1's "Not
+    // read" over the server's words; "loading" again for another category asked after it, never the last one's failure;
+    // "answered" for an answer with no rows (the box's own words) and for a refused read whose kept copy is on hand; and
+    // RESEARCH's two lists as one (allRead). Until ERR-2 the page had no such rule: each box said there was no data, or
+    // that it was loading, whatever the read's state
+    console.log("\n[ERR2] ERR-2 (22 Dec 2026): a box with nothing to draw says \"Not read\" where its read failed with nothing on hand, \"Loading\" while it is on its way, and its own words where it answered with none (lib/failed.ts emptyOf, over web/src/lib/useApi.ts as written)");
+    {
+      type Read = { data?: unknown; error: string | null; loading: boolean; missing?: boolean; retry?: boolean; other?: boolean };
+      const lib = failedLib as unknown as { emptyOf?: (s: Read) => string; allRead?: (...rs: Read[]) => Read };
+      const emptyOf = lib.emptyOf ?? (() => "no emptyOf in lib/failed.ts"), allRead = lib.allRead ?? (() => ({ data: null, error: "no allRead in lib/failed.ts", loading: false }));
+      store.clear(); bar = null;
+      const box = (st: St) => { const k = emptyOf(st); return k === "failed" ? `${k}: "${failedTitle(st)}" over "${st.error}"` : k; };
+      const p = panel("news", { n: 150 }); await settle();
+      const s0 = box(p.state); p.slowWait(); await settle(); const s1 = box(p.state);
+      last().no(new ApiError(500, DB)); await settle(); const s2 = box(p.state);
+      p.open({ category: "US Equities", n: 150 }); await settle(); const s3 = box(p.state); p.slowWait(); await settle(); const s4 = box(p.state);
+      last().ok({ rows: [] }); await settle(); const s5 = box(p.state);
+      p.open({ category: "Macro", n: 150 }); await settle(); last().no(new ApiError(0, "No connection to the Monitor's server")); await settle(); const s6 = box(p.state);
+      p.open({ category: "US Equities", n: 150 }); await settle(); last().no(new ApiError(500, DB)); await settle(); const s7 = box(p.state), k7 = p.state.keptAt != null;
+      const reps = { data: null, error: DB, loading: false }, notesOk = { data: { rows: [] }, error: null, loading: false }, notesOn = { data: null, error: null, loading: true }, gone = { data: null, error: "not found", loading: false, missing: true };
+      const two = [box(allRead(reps, notesOk) as St), box(allRead(reps, notesOn) as St), box(allRead(notesOk, notesOk) as St), box(allRead(notesOk, gone) as St)];
+      const want = ["loading", "loading", `failed: "Not read" over "${DB}"`, "loading", "loading", "answered", `failed: "Not read" over "No connection to the Monitor's server"`, "answered"];
+      const got = [s0, s1, s2, s3, s4, s5, s6, s7];
+      const twoWant = [`failed: "Not read" over "${DB}"`, "loading", "answered", `failed: "Not found" over "not found"`];
+      ck(`ERR-2: the headlines' box: on its way ${s0}, the slow wait over with nothing kept ${s1}; refused ${s2}; another category asked after it ${s3}, its slow wait over ${s4}; answered with no rows ${s5}; a third with no connection ${s6}; the second again, refused, its kept copy on hand (${k7}) ${s7}; RESEARCH's two lists as one: the reports refused and the notes answered ${two[0]}, the notes on their way ${two[1]}, both answered ${two[2]}, the notes answered 404 ${two[3]}`,
+        got.every((g, j) => g === want[j]) && k7 && two.every((g, j) => g === twoWant[j]), { got, want, two, twoWant });
+      // its review: the same request asked again after it failed (WATCHLIST's counter `v` moved; NET-2's ask again at each
+      // answer of another read once the connection counts as back) stays "failed" while that ask is on its way, the slow
+      // wait over too, and answered is "answered"; RESEARCH's two lists the same. Until then each such ask turned the box
+      // "Loading" and back, several times a second as the page opened
+      store.clear();
+      const q = panel("news", { category: "FX", n: 150 }); await settle(); last().no(new ApiError(0, "No connection to the Monitor's server")); await settle();
+      const r0 = box(q.state); q.open({ category: "FX", n: 150, v: 2 }); const r1 = box(q.state); await settle(); const r2 = box(q.state);
+      q.slowWait(); await settle(); const r3 = box(q.state); last().ok({ rows: [] }); await settle(); const r4 = box(q.state);
+      const rTwo = box(allRead({ data: null, error: DB, loading: true, retry: true } as Read, notesOk) as St);
+      const rWant = Array(4).fill(`failed: "Not read" over "No connection to the Monitor's server"`).concat(["answered"]);
+      ck(`ERR-2 (its review): a failed read asked again for the same request stays failed while it is on its way: no connection ${r0}; asked again (its counter moved), as drawn ${r1}, on its way ${r2}, the slow wait over ${r3}; answered ${r4}; RESEARCH's lists, the reports' asked again ${rTwo}`,
+        [r0, r1, r2, r3, r4].every((g, j) => g === rWant[j]) && rTwo === `failed: "Not read" over "${DB}"`, { got: [r0, r1, r2, r3, r4], rTwo });
+      // its re-check: another request's answer on hand (All's, with no rows) is not the new one's: while the new category
+      // is on its way, the slow wait over too, the box waits ("loading"), where it said All's "nothing" for the whole wait;
+      // answered, "answered"
+      store.clear();
+      const o = panel("news", { n: 150 }); await settle(); last().ok({ rows: [] }); await settle(); const o0 = box(o.state);
+      o.open({ category: "FX", n: 150 }); const o1 = box(o.state); await settle(); const o2 = box(o.state);
+      o.slowWait(); await settle(); const o3 = box(o.state); last().ok({ rows: [] }); await settle(); const o4 = box(o.state);
+      const oWant = ["answered", "loading", "loading", "loading", "answered"];
+      ck(`ERR-2 (its re-check): another request's answer on hand is not the new one's: All answered with none ${o0}; FX asked, as drawn ${o1}, on its way ${o2}, the slow wait over ${o3}; answered ${o4}`,
+        [o0, o1, o2, o3, o4].every((g, j) => g === oWant[j]), [o0, o1, o2, o3, o4]);
     }
   }
 

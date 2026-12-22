@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode, type RefObject } from "react";
 import { csvFile } from "../lib/csvname";
+import { emptyOf, failedTitle, type ReadState } from "../lib/failed";
 
 /** The largest table of a panel as CSV text (what is on screen: headers, section rows, figures). A control inside a
  *  cell (`.nocsv`, the statements' "‹ earlier years") is not part of the data.
@@ -174,4 +175,13 @@ export function Panel({ no, title, aux, auxShort, auxCompact, auxMin, auxDrop = 
 /** Empty state with a reason, never a blank tile. */
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return <div className="empty"><b>{title}</b>{children && <><br />{children}</>}</div>;
+}
+
+/** ERR-2 (22 Dec 2026): the empty state of a box drawn from a read (lib/failed.ts emptyOf): where the read failed with
+ *  nothing to show, failedTitle over the answer's words (ERR-1); while it is on its way with nothing to show, "Loading"
+ *  (or the box's own `wait`, where it has always said what it waits for) with no line; where the read answered with
+ *  nothing for the box, the box's own words, `title` over `children`. */
+export function ReadEmpty({ read, title, wait = "Loading", children }: { read: ReadState; title: string; wait?: string; children?: ReactNode }) {
+  const k = emptyOf(read);
+  return k === "failed" ? <Empty title={failedTitle(read)}>{read.error}</Empty> : k === "loading" ? <Empty title={wait} /> : <Empty title={title}>{children}</Empty>;
 }

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Empty, Panel, SrcParts } from "../components/Panel";
+import { Empty, Panel, ReadEmpty, SrcParts } from "../components/Panel";
 import { ChartPanel, type ChartPeriod } from "../components/ChartPanel";
 import { PeriodBar } from "../components/PeriodBar";
 import { TileGrid } from "../components/TileGrid";
@@ -7,6 +7,7 @@ import type { SigmaWindow } from "../components/SigmaChart";
 import { CurveChart, shortTenor, spread } from "../components/CurveChart";
 import { PolicyChart, type PolicyStep } from "../components/PolicyChart";
 import { useApi } from "../lib/useApi";
+import { emptyOf } from "../lib/failed";
 import type { Curve, TableRow } from "../lib/types";
 import { fmtChg, fmtLevel, fmtPct, fmtStampSafe, signCls } from "./shared";
 import { datesIn, fmtDate, rowAsOfTitle } from "../lib/time";
@@ -77,7 +78,7 @@ function CurveBlock({ country, label, ago, tick, no, span, ts, set = "std" }: { 
           <div className="curvetab"><table className="mini"><thead><tr><th className="l">Tenor</th><th>Today</th><th>{a} ago</th><th>Change</th></tr></thead>
             <tbody>{c.points.map((p) => row(p.tenor, p.yield, g?.points.find((q) => q.tenor === p.tenor)?.yield ?? null))}</tbody></table></div>
         </div>
-      ) : <Empty title="No curve yet">{d.error ?? "Loads once the curves job has run."}</Empty>}
+      ) : <ReadEmpty read={d} title="No curve yet">{d.error ?? "Loads once the curves job has run."}</ReadEmpty>}
     </Panel>
   );
 }
@@ -90,13 +91,15 @@ function PolicyTable({ tick }: { tick: number }) {
   const anyNext = rows.some((r) => r.nextMeeting);   // the column appears once a meeting calendar is loaded
   return (
     <Panel no="11" title="POLICY RATES" span={12} k="policy" aux={h.data && Object.keys(h.data.sources).length > 0 ? <span title={Object.entries(h.data.sources).map(([b, src]) => `${b}: ${src}`).join("\n")}>sources on hover</span> : ""}>
-      {steps.length ? <PolicyChart steps={steps} /> : <Empty title="No rate history yet">{h.error ?? "Loads once the policy jobs have run."}</Empty>}
+      {steps.length ? <PolicyChart steps={steps} /> : <ReadEmpty read={h} title="No rate history yet">{h.error ?? "Loads once the policy jobs have run."}</ReadEmpty>}
+      {/* "Loading" while the read is on its way with nothing to show (ERR-2); a failed read keeps this title over its words,
+          which says nothing false, until the owner rules on it */}
       {rows.length ? (
         <table className="mini">
           <thead><tr><th className="l">Central bank</th><th className="l">Rate</th><th>Level</th><th className="l">As of</th><th className="l">Last change</th>{anyNext && <th className="l">Next meeting</th>}<th className="l src">Source</th></tr></thead>
           <tbody>{rows.map((r) => <tr key={r.bank}><td className="l" title={r.name}><b>{bankName(r.bank)}</b> <span className="mut bnm">{r.name}</span></td><td className="l">{r.rateLabel}</td><td className="num">{r.rate == null ? "–" : r.bank === "FED" ? `${(r.rate - 0.25).toFixed(2)}–${r.rate.toFixed(2)}%` : `${r.rate.toFixed(2)}%`}</td><td className="l">{fmtDate(r.asOf)}</td><td className="l">{r.lastChange ? datesIn(r.lastChange) : "–"}</td>{anyNext && <td className="l">{r.nextMeeting ? datesIn(r.nextMeeting) : "–"}</td>}<td className="l">{r.sourceUrl ? <a href={r.sourceUrl} target="_blank" rel="noreferrer">{new URL(r.sourceUrl).hostname}</a> : "–"}{r.sourceNote && <span className="mut"> · {r.sourceNote}</span>}</td></tr>)}</tbody>
         </table>
-      ) : <Empty title="No policy rates loaded">{p.error ?? "Fed from FRED; the others follow."}</Empty>}
+      ) : emptyOf(p) === "loading" ? <Empty title="Loading" /> : <Empty title="No policy rates loaded">{p.error ?? "Fed from FRED; the others follow."}</Empty>}
     </Panel>
   );
 }
@@ -113,15 +116,15 @@ export function RatesFxView({ tick }: { sub: string; onSub: (s: string) => void;
       <Panel no="01" title={FX.toUpperCase()} span={12} k="fx" aux={table.data ? <>as of {fmtStampSafe(table.data.asOf)} · Yahoo Finance</> : ""}>
         {/* the FX week and the rows read in New York's hours: shut now, and when each opens or is next read (D-62) */}
         {fx.length > 0 && <ClosedNow id="fx-opens" rows={fx.map(panelRowOf)} />}
-        {fx.length ? <FxTable rows={fx} /> : <Empty title="Awaiting the data feed">{table.error ?? "Pairs load with the market table."}</Empty>}
+        {fx.length ? <FxTable rows={fx} /> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "Pairs load with the market table."}</ReadEmpty>}
       </Panel>
       <Panel no="02" title={FX_CHARTS.toUpperCase()} span={12} k="pairs" aux={`${fx.length} panels · ${period}`}>
-        {fx.length ? <TileGrid n={fx.length}>{fx.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <Empty title="No pairs yet" />}
+        {fx.length ? <TileGrid n={fx.length}>{fx.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <ReadEmpty read={table} title="No pairs yet" />}
       </Panel>
       <CurvesGrid ago={period} tick={tick} />
       <PolicyTable tick={tick} />
       <Panel no="12" title={YIELD_CHARTS.toUpperCase()} span={12} k="yields" aux={`${rates.length} panels · ${period}`}>
-        {rates.length ? <TileGrid n={rates.length}>{rates.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <Empty title="No yields yet" />}
+        {rates.length ? <TileGrid n={rates.length}>{rates.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <ReadEmpty read={table} title="No yields yet" />}
       </Panel>
     </>
   );

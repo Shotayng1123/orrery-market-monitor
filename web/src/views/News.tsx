@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { Empty, Panel } from "../components/Panel";
+import { Empty, Panel, ReadEmpty } from "../components/Panel";
+import { emptyOf } from "../lib/failed";
 import { useApi } from "../lib/useApi";
 import type { EconEvent, NewsItem } from "../lib/types";
 import { fmtClock, SGT } from "../lib/time";
@@ -86,11 +87,11 @@ export function NewsView({ tick }: { tick: number }) {
               </Fragment>
             ))}</tbody>
           </table></div>
-        ) : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>}
+        ) : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>}
       </Panel>
       {/* "Headlines" (the designer's glossary, §3.1): the publishers' items, one wording on both layouts */}
       <Panel no="02" title={HEADLINES.toUpperCase()} span={6} k="headlines" aux={<span className="chips" style={{ margin: 0 }}><Pick label="Category" value={cat} options={CATEGORY_OPTIONS} onChange={setCat} /><span className="mut" style={{ marginLeft: 4 }}>times in SGT</span></span>}>
-        {news.data?.rows.length ? <HeadlineList rows={news.data.rows} /> : <Empty title="No headlines">{news.error ?? "The news job runs every ten minutes."}</Empty>}
+        {news.data?.rows.length ? <HeadlineList rows={news.data.rows} /> : <ReadEmpty read={news} title="No headlines">{news.error ?? "The news job runs every ten minutes."}</ReadEmpty>}
       </Panel>
     </>
   );

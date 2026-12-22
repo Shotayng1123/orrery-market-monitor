@@ -1,7 +1,7 @@
 import { termMode, zoomNow } from "../lib/prefs";
 import { useAddBox } from "../lib/candidates";
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Empty, Panel, SrcParts } from "../components/Panel";
+import { Panel, ReadEmpty, SrcParts } from "../components/Panel";
 import { HeadlineList } from "../components/Headlines";
 import { ShowMore } from "../components/StockNews";
 import { Star } from "../components/Star";
@@ -190,7 +190,7 @@ export function WatchlistView({ tick }: { tick: number }) {
               );
             })}</tbody>
           </table>
-        ) : <Empty title={w.ready && list.data ? "Your watchlist is empty" : "Loading your watchlist"}>{list.error ?? (w.ready && list.data ? how : "")}</Empty>}
+        ) : <ReadEmpty read={list} title={w.ready ? "Your watchlist is empty" : "Loading your watchlist"} wait="Loading your watchlist">{list.error ?? (w.ready ? how : "")}</ReadEmpty>}
       </Panel>
       {/* MY NAMES takes the full width (it gained the AS OF column); below it the two-column page (the designer's
           §3.4 and §4.5): results ahead over alerts on the left, headlines over research on the right, each column
@@ -203,26 +203,26 @@ export function WatchlistView({ tick }: { tick: number }) {
           <Panel no="02" title={RESULTS_AHEAD.toUpperCase()} span={4} k="wl-earn" auxShort={<SrcParts parts={[RESULTS_SOURCE, "dates only"]} />} aux={<span title="Each company's day in its own market (Tokyo, New York …), as the source gives it. No time of day: the source gives a time with the date but does not say that it is the company's release time.">my names · {RESULTS_SOURCE} · dates only</span>}>
             {ahead.length ? (
               <table className="secT"><tbody>{ahead.map((r) => <tr key={r.symbol} title={resultsTip(r.symbol, r.earningsEst)}><td className="l mut num">{fmtDate(r.day)}</td><td className="l wrap"><span className="lnk" onClick={() => openAsset(r.symbol)}>{r.name}</span></td><td className="l mut">{resultsStatus(r.earningsEst, r.symbol) ?? "–"}</td></tr>)}</tbody></table>
-            ) : <Empty title="No dates ahead">{rows.length ? "None of your names has a results date in the feed." : "Add names to see their results dates."}</Empty>}
+            ) : <ReadEmpty read={list} title="No dates ahead">{rows.length ? "None of your names has a results date in the feed." : "Add names to see their results dates."}</ReadEmpty>}
           </Panel>
           <Panel no="04" title="ALERTS ON MY NAMES" span={4} k="wl-alerts" aux={feed.data ? `${alerts.length} recent · times in SGT` : ""}>
             {alerts.length ? (
               // a σ move (I-6) says what it is, and its window and source, under its line, and its figure is its σ (a
               // yield's has no per cent), as the header's list writes it (the reviewer's F3)
               <table className="secT wlal"><tbody>{alerts.slice(0, shownA).map((a) => { const sg = a.kind === "sigma"; return <tr key={a.id} data-kind={a.kind}><td className="l mut num">{fmtWhen(a.at)}</td><td className="l wrap">{a.url ? <a href={a.url} target="_blank" rel="noreferrer">{a.msg}</a> : <span className="lnk" onClick={() => openAsset(a.symbol)}>{a.msg}</span>}{sg && <small className="alnote">{sigmaNoteLine(a)}</small>}</td><td className={`num ${signCls(sg ? a.sigma : a.pct, 1)}`}>{sg ? fmtSigma(a.sigma) : a.pct == null ? "" : fmtPct(a.pct, 1)}</td></tr>; })}</tbody></table>
-            ) : <Empty title="No alerts">{feed.error ?? WL_ALERTS_EMPTY}</Empty>}
+            ) : <ReadEmpty read={feed} title="No alerts">{feed.error ?? WL_ALERTS_EMPTY}</ReadEmpty>}
             {alerts.length > shownA && <ShowMore id="wl-alerts-more" n={Math.min(WL_ALERTS, alerts.length - shownA)} shown={shownA} total={alerts.length} onMore={() => setShownA((n) => n + WL_ALERTS)} />}
           </Panel>
         </div>
         <div className="pcol w8">
           <Panel no="03" title="HEADLINES ON MY NAMES" span={8} k="wl-news" aux={feed.data ? `${news.length} in the feed · times in SGT` : ""}>
-            {news.length ? <HeadlineList rows={news.slice(0, shownN)} named={w.has} free /> : <Empty title="No headlines">{feed.error ?? "Headlines that name one of your companies appear here."}</Empty>}
+            {news.length ? <HeadlineList rows={news.slice(0, shownN)} named={w.has} free /> : <ReadEmpty read={feed} title="No headlines">{feed.error ?? "Headlines that name one of your companies appear here."}</ReadEmpty>}
             {news.length > shownN && <ShowMore id="wl-news-more" n={Math.min(WL_NEWS, news.length - shownN)} shown={shownN} total={news.length} onMore={() => setShownN((n) => n + WL_NEWS)} />}
           </Panel>
           <Panel no="05" title="IN RESEARCH" span={8} k="wl-research" aux="pieces that mention my names">
             {research.length ? (
               <table className="secT"><tbody>{research.map((r) => <tr key={r.key}><td className="l mut num">{fmtDate(r.d)}</td><td className="l wrap"><span className="lnk" onClick={() => { location.hash = `research/${encodeURIComponent(r.key)}`; }}>{r.title}</span><div className="mut" style={{ fontSize: 10 }}>{r.symbols.map(name).join(" · ")}</div></td></tr>)}</tbody></table>
-            ) : <Empty title="No mentions">{feed.error ?? "Daily notes and weekly reports that mention your names appear here."}</Empty>}
+            ) : <ReadEmpty read={feed} title="No mentions">{feed.error ?? "Daily notes and weekly reports that mention your names appear here."}</ReadEmpty>}
           </Panel>
         </div>
       </div>

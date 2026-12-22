@@ -65,7 +65,13 @@ const rowTop = (p) => p.evaluate((name) => { const rows = [...document.querySele
   const sound = (v) => v.waiting && v.hash === "#watch" && v.opened.hash === "#asset/NKD%3DF" && v.opened.y === 0 && v.before?.rows === 11 && v.before.y > 100 && v.errs.length === 0;
   ck(`with no input: ${NK}'s page opened from y ${none.before?.y}, the browser's Back, and three seconds later the line is where it stood (moved ${none.moved} px), the list having been on its way a quarter of a second after Back`, sound(none) && Math.abs(none.moved) <= 2, none);
   ck(`a wheel while the hold is on ends it: the page is not put back when the answers come (the line ${wheel.moved} px from where it stood)`, sound(wheel) && Math.abs(wheel.moved) > 100, wheel);
-  ck(`a key the same (the line ${key.moved} px from where it stood)`, sound(key) && Math.abs(key.moved) > 100, key);
+  // a key's own move is one ArrowUp, 40 px; a hold that did not give way puts the line back where it stood, within 2 px, as
+  // with no input. (Until ERR-2, 22 Dec 2026, the boxes under the names said, while waiting, that there were no alerts,
+  // headlines or mentions, each with a line of why, and the page was tall enough there for the names' answer to move it
+  // by scroll anchoring, the line 566 px from where it stood; they say "Loading" now, the page waits shorter, and the
+  // line is 63 px from where it stood: Back's restore stopped at the waiting page's foot, 65 px short, the key's 40 px, and
+  // scroll anchoring's 42 px back as the market table lands (ERR-2's review); more than 100 px was that jump's measure)
+  ck(`a key the same (the line ${key.moved} px from where it stood)`, sound(key) && Math.abs(key.moved) > 30, key);
   ck(`a touch the same: a finger's swipe while the hold is on ends it, as on the phone this suite draws (the line ${touch.moved} px from where it stood)`, sound(touch) && Math.abs(touch.moved) > 100, touch);
   ck(`the hold is over once the answers have come: a move to the top that no touch, wheel or key came with stays (y ${none.top}; the list had stood at y ${none.after?.y})`, none.top === 0 && none.after?.y > 100, none);
   await b.close();

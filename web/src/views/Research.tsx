@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Empty, Panel } from "../components/Panel";
+import { Empty, Panel, ReadEmpty } from "../components/Panel";
 import { Md } from "../components/Md";
 import { Pick } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { useApi } from "../lib/useApi";
-import { failedTitle } from "../lib/failed";
+import { allRead, failedTitle } from "../lib/failed";
 import { usePhone } from "../lib/phone";
 import { pageScroll, scrollToY } from "../lib/scroller";
 import type { Note, Report } from "../lib/types";
@@ -67,10 +67,12 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
   // the read of the piece open now (the other's state, an earlier piece's, is not this one's: ERR-1)
-  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && !cur.loading;
+  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && (!cur.loading || !!cur.retry);   // (asked again for the same piece: still failed, ERR-2's re-check)
   const backBtn = phone ? <div className="rsback"><span className="chip-sm" onClick={back}>&#8592; All titles</span></div> : null;
   const has = (k: Kind) => items.some((i) => i.kind === k);
-  const err = reports.error ?? notes.error;
+  // the list's two reads as one (ERR-2): "Not read" where one failed with nothing of it on hand, "Loading" while one is
+  // on its way; with nothing listed, the document pane says the same, where it offered a piece to select
+  const list = allRead(reports, notes);
   return (
     <>
       {(!phone || !reading) && <Panel no="01" title="RESEARCH" span={4} k="replist" aux={<span className="chips" style={{ margin: 0 }}><Pick<Kind | "All"> label="Kind" value={filter} options={[{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) ? k : `${k} (to be added)`, disabled: !has(k) }))]} onChange={setFilter} /></span>}>
@@ -81,7 +83,7 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
             <thead><tr><th className="l">Date</th><th className="l">Kind</th><th className="l">Title</th></tr></thead>
             <tbody>{shown.map((x) => <tr key={x.key} className={`click${(phone ? last : open) === x.key ? " sel" : ""}`} onClick={() => openRow(x.key)}><td className="l num dt">{pieceDate(x.d)}</td><td className="l"><span className={`kchip k-${x.kind.toLowerCase()}`}>{x.kind}</span></td><td className="l">{x.title}</td></tr>)}</tbody>
           </table>
-        ) : <Empty title={items.length ? "Nothing matches" : "Nothing published yet"}>{items.length ? "Clear the search box or pick another kind." : err ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</Empty>}</div>
+        ) : items.length ? <Empty title="Nothing matches">Clear the search box or pick another kind.</Empty> : <ReadEmpty read={list} title="Nothing published yet">{reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</ReadEmpty>}</div>
       </Panel>}
       {(!phone || reading) && <Panel no="02" title={sel ? sel.kind.toUpperCase() : "REPORT"} span={8} k="report" aux={<>{r ? <>{fmtStampSafe(r.publishedAt)}{r.meta?.author ? ` · ${r.meta.author}` : ""}</> : n ? <>generated {fmtStampSafe(n.generatedAt)} · {n.model}</> : ""}{(r || n) && <span className="chip-sm pdfbtn" title="Print this piece or save it as a PDF" onClick={() => window.print()}>PDF</span>}</>}>
         <div ref={docTop} />
@@ -101,7 +103,8 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
             {n.sections.filter((s) => !IN_BRIEF.test(s.heading)).map((s) => <div key={s.heading}><h3>{s.heading}</h3><Md text={s.md} sources={n.sources} /></div>)}
             {n.sources.length > 0 && <div className="src"><b>Sources</b><ol>{n.sources.map((s) => <li key={s.n} value={s.n}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a></li>)}</ol></div>}
           </div>
-        ) : <Empty title={!sel ? "Select a piece" : failed ? failedTitle(cur) : "Loading"}>{!sel ? "The full text opens here." : failed ? cur.error : ""}</Empty>}
+        ) : !sel ? (items.length ? <Empty title="Select a piece">The full text opens here.</Empty> : <ReadEmpty read={list} title="Select a piece">The full text opens here.</ReadEmpty>)
+          : <Empty title={failed ? failedTitle(cur) : "Loading"}>{failed ? cur.error : ""}</Empty>}
         {(r || n) && backBtn}
       </Panel>}
     </>

@@ -1,4 +1,4 @@
-import { Empty } from "../components/Panel";
+import { ReadEmpty } from "../components/Panel";
 import { ChartPanel, CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
 import { Pick } from "../components/Pick";
@@ -212,7 +212,7 @@ export function MarketPhone({ tick }: { tick: number }) {
             })}
           </div>
         </section>
-      )) : <Empty title="Awaiting the data feed">{table.error ?? "The market list fills once the first prices arrive."}</Empty>}
+      )) : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The market list fills once the first prices arrive."}</ReadEmpty>}
       {/* what Movers in σ measures, under the lists (it stood between the cards and the lists) */}
       {strip && <p className="mp-note" id="mk-sigma-note">Movers in σ: the day's change ÷ σ of its daily changes, 63 sessions.{pick ? " Last session: each instrument's newest completed day, between its last two booked closes." : ""} † Worked out by the Monitor from the daily closes{win ? `, mostly ${fmtDate(win.from)} – ${fmtDate(win.to)}` : ""}.</p>}
       {rows.length > 0 && (

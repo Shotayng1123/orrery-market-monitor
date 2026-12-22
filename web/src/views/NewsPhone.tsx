@@ -1,5 +1,6 @@
 import { Fragment, useMemo, useRef, useState } from "react";
-import { Empty } from "../components/Panel";
+import { Empty, ReadEmpty } from "../components/Panel";
+import { emptyOf } from "../lib/failed";
 import { Pick } from "../components/Pick";
 import { Star } from "../components/Star";
 import { money, openAsset } from "../components/CompanyCard";
@@ -106,8 +107,8 @@ export function NewsPhone({ tick }: { tick: number }) {
         </div>
         <div className="mp-card">
           {macro
-            ? (events.length ? <MacroList events={events} listKey={`${imp}|${scope}|${ccy}`} /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
-            : (companies.length ? <EarningsList rows={companies} /> : <Empty title={ern.data ? "No companies match" : "Loading results dates"}>{ern.error ?? (ern.data ? "Widen the region or the market cap." : "")}</Empty>)}
+            ? (events.length ? <MacroList events={events} listKey={`${imp}|${scope}|${ccy}`} /> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
+            : (companies.length ? <EarningsList rows={companies} /> : <ReadEmpty read={ern} title="No companies match" wait="Loading results dates">{ern.error ?? "Widen the region or the market cap."}</ReadEmpty>)}
         </div>
         <p className="mp-note">
           {macro
@@ -131,7 +132,7 @@ export function NewsPhone({ tick }: { tick: number }) {
             </div>
             {heads.length > shown && <button type="button" className="mp-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, heads.length - shown)} more of {heads.length}</button>}
           </>
-        ) : <div className="mp-card"><Empty title="No headlines">{news.error ?? "The news job runs every ten minutes."}</Empty></div>}
+        ) : <div className="mp-card"><ReadEmpty read={news} title="No headlines">{news.error ?? "The news job runs every ten minutes."}</ReadEmpty></div>}
       </Section>
     </Screen>
   );

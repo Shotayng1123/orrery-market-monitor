@@ -1,5 +1,5 @@
 import { Fragment, useMemo, useRef, useState } from "react";
-import { Empty } from "./Panel";
+import { ReadEmpty } from "./Panel";
 import { Star } from "./Star";
 import { Pick, type PickOption } from "./Pick";
 import { hideCard, money, openAsset, showCard } from "./CompanyCard";
@@ -58,7 +58,7 @@ export function EarningsCalendar({ tick }: { tick: number }) {
             </Fragment>
           ))}</tbody>
         </table></div>
-      ) : <Empty title={e.data ? "No companies match" : "Loading results dates"}>{e.error ?? (e.data ? "Widen the region or size filter." : "")}</Empty>}
+      ) : <ReadEmpty read={e} title="No companies match" wait="Loading results dates">{e.error ?? "Widen the region or size filter."}</ReadEmpty>}
     </>
   );
 }

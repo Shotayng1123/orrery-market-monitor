@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Empty } from "../components/Panel";
+import { Empty, ReadEmpty } from "../components/Panel";
 import { Md } from "../components/Md";
 import { Pick } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { Screen } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
-import { failedTitle } from "../lib/failed";
+import { allRead, failedTitle } from "../lib/failed";
 import { pageScroll, scrollToY } from "../lib/scroller";
 import type { Note, Report } from "../lib/types";
 import { fmtStampSafe } from "./shared";
@@ -41,7 +41,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
   // never the piece opened before under this title (a refresh keeps the last payload until the new one lands)
   const r = sel?.src === "report" && rep.data?.report?.id === sel.id ? rep.data.report : null;
   const n = sel?.src === "note" && note.data?.note?.d === sel.d ? note.data.note : null;
-  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && !cur.loading;   // ERR-1, as Research.tsx
+  const cur = sel?.src === "report" ? rep : note, failed = !!sel && !!cur.error && (!cur.loading || !!cur.retry);   // ERR-1, as Research.tsx
 
   if (sel) {
     const sources = r ? r.meta?.sources ?? [] : n ? n.sources : [];
@@ -83,7 +83,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
             </button>
           ))}
         </div>
-      ) : <div className="mp-card"><Empty title={items.length ? "Nothing matches" : "Nothing published yet"}>{items.length ? "Clear the search box or pick another kind." : reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</Empty></div>}
+      ) : <div className="mp-card">{items.length ? <Empty title="Nothing matches">Clear the search box or pick another kind.</Empty> : <ReadEmpty read={allRead(reports, notes)} title="Nothing published yet">{reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</ReadEmpty>}</div>}
     </Screen>
   );
 }

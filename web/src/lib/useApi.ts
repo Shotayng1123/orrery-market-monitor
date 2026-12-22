@@ -11,7 +11,7 @@ import { held } from "./hold";
  *  `for` (STALE-1, 21 Dec 2026): the request `data` answers, its action and parameters as lib/keep.ts keys them (no `v`,
  *  a counter that only asks again): after a switch to another piece or symbol it is still the earlier one's until the
  *  new one's answer or kept copy is in. */
-export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean; for?: string | null }
+export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean; for?: string | null; errFor?: string | null; retry?: boolean; other?: boolean }
 
 /** Why a request failed, as the bar says it (DB-R2b, 16 Dec 2026): null where it did not get through (the bar says
  *  there is no connection; since NET-3 an answer cut off while it was read too, lib/api.ts), the sign-in has ended, or
@@ -114,17 +114,22 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       const m = kk ? mem.current.get(kk) : undefined;
       const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
-      const why = error != null ? { refused, missing } : {}, none = error != null && missing;
+      // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
+      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing;
       set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
-        : kept && !none ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false }
+        : kept && !none ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
         : s.data != null && loading ? { ...s, ...why, error: error ?? s.error, loading }
-        : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading }));
+        : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading, other: false }));
     };
     // "no answer yet" is counted from the end of the opening: while it plays the answers are held on purpose
     let slow: ReturnType<typeof setTimeout> | undefined;
     const arm = () => { if (alive && !answered) slow = setTimeout(() => { if (!answered) void fill(null, true); }, SLOW_MS); }, w = held();
     if (w) void w.then(arm); else arm();
-    set((s) => ({ ...s, loading: true }));
+    // (`retry`: this ask is for the request the error on hand is of, so lib/failed.ts emptyOf keeps it failed while it is on
+    // its way: the review of ERR-2)
+    // (`other`: the data on hand answers another request, as `for` says, so a box drawn from it waits for this one's:
+    // lib/failed.ts emptyOf, ERR-2's re-check; it said the earlier answer's "nothing" for the whole of the wait)
+    set((s) => ({ ...s, loading: true, retry: s.error != null && s.errFor === mine, other: s.data != null && s.for !== mine }));
     const backs = backsSoFar();   // NET-2: how many times the connection had come back when this was asked
     onItsWay.current = true;
     api<T>(action, params)
@@ -168,7 +173,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // read fails with no kept copy, that data goes (fill above), and with it its part
   const at = !action || state.data == null || (own && state.for !== req) ? null : keptAt ?? (refused ? state.gotAt ?? null : null), why: NotFresh = refused ?? "slow";
   useEffect(() => { keptShown(id.current, at, why); const me = id.current; return () => keptShown(me, null); }, [at, why]);
-  return action && of.current !== `${action}|${key}` && !state.loading ? { ...state, loading: true } : state;
+  // (its `retry` as the effect will set it: a failure of this same request stays one while it is asked again, a counter
+  // `v` moved too; another request's is not this one's: the review of ERR-2)
+  // (and whatever is loading: a switch made while the earlier request's ask again was on its way drew that one's `retry`
+  // for a drawing; ERR-2's re-check)
+  return action && of.current !== `${action}|${key}` ? { ...state, loading: true, retry: state.error != null && state.errFor === req, other: state.data != null && state.for !== req } : state;
 }
 
 /** NET-5 (21 Dec 2026): a window's own read (the notifications window and its offer on the watchlist, the manager's list

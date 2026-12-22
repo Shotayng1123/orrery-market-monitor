@@ -1,0 +1,283 @@
+// ERR-2 (22 Dec 2026): a box with nothing to draw says why by the state of the read it is drawn from (lib/failed.ts
+// emptyOf, components/Panel.tsx ReadEmpty). Where the read failed with nothing on hand: ERR-1's title, "Not read", over
+// the answer's own words. While it is on its way with nothing on hand: "Loading", with no line. Where it answered with
+// nothing for the box: the box's own words, as before. Until then these boxes said there was no data, or that it was
+// loading, over a failure's words ("Statistics not computed yet", "No curve yet", "No rate history yet", "Awaiting the
+// data feed", "No headlines", "Loading JPX short data", "Loading results dates", "Loading your watchlist", "No dates
+// ahead", "No alerts", "Nothing published yet" …), some with no failure words at all (SHORT INTEREST's "No short-volume
+// data", MOVERS IN σ, the chart groups' "No instruments in this group yet", "No pairs yet", "No yields yet", DRIVERS,
+// "No dates ahead", RESEARCH's "Select a piece"), and while the read was on its way they named the job that fills them
+// as the reason ("The news job runs every ten minutes.", "Loads once the curves job has run." …).
+// Each page is opened once per layout, on a computer and on a phone (?phone=new): its reads are held until the boxes
+// have been read ("Loading"), then answered with a failure each (the database's 500, Yahoo Finance's 502, or no
+// connection), and the boxes read again until they say it, and once more a second later: they must still say it. On
+// NEWS another category asked after the refused one says "Loading" while it is on its way, never the refused one's
+// failure (a box that said "Not read" wherever a failure was on hand would show it under the next category's name).
+// Each page is then opened once more per layout, its reads held and then answered with none: each box says "Loading"
+// while they are on its way and, once answered, its own words, as before ERR-2 (one check a box, the two states).
+// Run from web/:  node e2e/run.cjs empty-titles   (the runner starts the servers this needs; see e2e/run.cjs)
+const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
+const LIVE = "http://localhost:5181/orrery-market-monitor/";
+let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
+const NO_CONN = "No connection to the Monitor's server", DB_UNREAD = "the Monitor's database could not be read", SOURCE_UNREAD = "Yahoo Finance could not be read";
+const J = (r, status, body) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) });
+const DB = (r) => J(r, 500, { error: DB_UNREAD }), YAHOO = (r) => J(r, 502, { error: SOURCE_UNREAD }), CUT = (r) => r.abort("internetdisconnected");
+const WORDS = new Map([[DB, DB_UNREAD], [YAHOO, SOURCE_UNREAD], [CUT, NO_CONN]]);
+const LAYOUTS = [["computer", { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, ""], ["phone", { ...devices["iPhone 13"] }, "?phone=new"]];
+// every box drawn with a title, by its head: a panel's title on a computer, a section's on a phone ("screen" where the
+// box is in no section), each head's boxes in their order; the title and the line under it, as drawn
+const boxes = (p) => p.evaluate(() => { const out = {};
+  for (const e of document.querySelectorAll(".empty")) { const b = e.querySelector(":scope > b"); if (!b || !e.getClientRects().length) continue;
+    const head = (e.closest(".panel")?.querySelector(":scope > .phead > .t") ?? e.closest(".mp-sec")?.querySelector(":scope > h2 > span"))?.textContent.trim() ?? "screen";
+    (out[head] = out[head] ?? []).push({ title: b.textContent, line: e.textContent.slice(b.textContent.length).replace(/\s+/g, " ").trim() }); }
+  return out; });
+// the boxes are read until each wanted one says what is wanted (or 6 s pass), and, with `steady`, once more a second later
+const settle = async (p, want, steady) => {
+  const ok = (all) => want.every(([h, i, t, l]) => all[h]?.[i]?.title === t && all[h]?.[i]?.line === l);
+  let v; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { v = await boxes(p); if (ok(v)) break; }
+  if (!steady) return [v, v];
+  await p.waitForTimeout(1000); return [v, await boxes(p)];
+};
+// one check a box: [head, index, title, line]
+const each = (what, want, [v, w], errs) => { for (const [h, i, t, l] of want) { const a = v[h]?.[i], z = w[h]?.[i];
+  ck(`${what}: ${h}${(v[h]?.length ?? 0) > 1 ? ` (${i + 1} of ${v[h].length})` : ""} says "${t}"${l ? ` over "${l}"` : " with no line"} (it says ${a ? `"${a.title}"${a.line ? ` over "${a.line}"` : ""}` : "nothing"}${z && (z.title !== a?.title || z.line !== a?.line) ? `, then "${z.title}" over "${z.line}"` : ""})`,
+    a?.title === t && a?.line === l && z?.title === t && z?.line === l && errs.length === 0, { a, z, errs }); } };
+const fresh = async (b, opts) => {
+  const ctx = await b.newContext(opts);
+  await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
+  const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p);
+  return { ctx, p, errs };
+};
+// a page whose reads `hold` are held until the boxes have been read, then answered as `fail` says (each read not named
+// there as the stand-in answers it); `also` answers a read at once, held or not
+const page = async (b, opts, q, hash, { hold, fail, also = {} }) => {
+  const { ctx, p, errs } = await fresh(b, opts);
+  let release; const gate = new Promise((res) => { release = res; });
+  await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+    if (also[a]) return also[a](r).catch(() => {});
+    if (hold.includes(a)) await gate;
+    return (fail[a] ? fail[a](r, u) : r.fallback()).catch(() => {}); });
+  await p.goto(LIVE + q + hash, { waitUntil: "domcontentloaded" });
+  return { ctx, p, errs, release };
+};
+// one check a box for a read answered with none: "Loading" while it is on its way (`s1`), then the box's own words
+// (`s2`, read twice a second apart): [head, index, title, line]
+const both = (what, want, [v1], [v, w], errs) => { const say = (x) => (x ? `"${x.title}"${x.line ? ` over "${x.line}"` : ""}` : "nothing");
+  for (const [h, i, t, l] of want) { const a1 = v1[h]?.[i], a = v[h]?.[i], z = w[h]?.[i];
+    ck(`${what}: ${h}${(v[h]?.length ?? 0) > 1 ? ` (${i + 1} of ${v[h].length})` : ""} says "Loading" with no line, then "${t}"${l ? ` over "${l}"` : " with no line"} (it says ${say(a1)}, then ${say(a)}${z && (z.title !== a?.title || z.line !== a?.line) ? `, then ${say(z)}` : ""})`,
+      a1?.title === "Loading" && a1?.line === "" && a?.title === t && a?.line === l && z?.title === t && z?.line === l && errs.length === 0, { a1, a, z, errs }); } };
+// the answers with none: no rows, no curve, no statistics, no names, nothing in the feed
+const NONE = { table: { rows: [], asOf: "2026-12-21T21:00:00Z" }, index_stats: { rows: [] }, curve: { current: null, ghost: null }, policy_history: { rows: [], sources: {} }, policy: { rows: [] },
+  calendar: { rows: [] }, news: { rows: [] }, watch_syms: { symbols: [] }, watch_list: { rows: [] }, watch_feed: { alerts: [], news: [], research: [] }, reports: { rows: [] }, notes: { rows: [] } };
+const none = (as) => Object.fromEntries(as.map((a) => [a, (r) => J(r, 200, NONE[a])]));
+const loading = (heads) => heads.map((h) => (Array.isArray(h) ? [h[0], h[1], "Loading", ""] : [h, 0, "Loading", ""]));
+const failed = (pairs) => pairs.map(([h, how]) => (Array.isArray(h) ? [h[0], h[1], "Not read", WORDS.get(how)] : [h, 0, "Not read", WORDS.get(how)]));
+const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).first().selectOption(value);
+
+(async () => { const b = await chromium.launch(); const t0 = Date.now();
+  for (const [layout, opts, q] of LAYOUTS) {
+    const pc = layout === "computer";
+    // 1. EQUITIES, TOPIX: the market table (Yahoo Finance's 502), the statistics (the database's 500) and JPX's short data
+    // (no connection). SHORT INTEREST said "Loading JPX short data" while it waits, as it still does
+    { console.log(`\n[EQUITIES, TOPIX, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#equities/topix", { hold: ["table", "index_stats", "jp_shorts"], fail: { table: YAHOO, index_stats: DB, jp_shorts: CUT } });
+      const stats = pc ? ["SECTOR PERFORMANCE", "FLOW BY SECTOR · 1D", "MOVERS", "MARKET BREADTH", "HEAT MAP", "SCREENER"] : ["Market breadth", "Flow by sector · 1D", "Sector performance · 12M", "Movers · 1D", "Heat map", "Screener"];
+      const index = "TOPIX", drivers = pc ? "DRIVERS" : "Drivers", short = pc ? "SHORT INTEREST" : "Short interest";
+      const w1 = loading([index, drivers, ...stats]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      release();
+      const w2 = failed([[index, YAHOO], [drivers, YAHOO], ...stats.map((h) => [h, DB]), [short, CUT]]); each("its reads failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    // 2. EQUITIES, S&P 500: SHORT INTEREST's FINRA figures come with the statistics; their read gets no connection
+    { console.log(`\n[EQUITIES, S&P 500, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#equities/spx", { hold: ["index_stats"], fail: { index_stats: CUT } });
+      const short = pc ? "SHORT INTEREST" : "Short interest";
+      const w1 = loading([short]); each("the statistics on their way", w1, await settle(p, w1, false), errs);
+      release();
+      const w2 = failed([[short, CUT]]); each("the statistics' read failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    // 3. RATES & FX: the market table (502), the curves (500) and the policy rates' history (no connection); the policy
+    // rates' table, answered with none once let go, says "Loading" while it waits (its title over a failure is the owner's)
+    { console.log(`\n[RATES & FX, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#rates", { hold: ["table", "curve", "policy_history", "policy"], fail: { table: YAHOO, curve: DB, policy_history: CUT } });
+      const lists = pc ? ["FX", "FX CHARTS", "YIELD CHARTS"] : ["FX", "Rates"], curves = pc ? ["US TREASURY CURVE", "JGB CURVE", "US T-BILLS (1Y AND UNDER)"] : ["Yield curve"], pol = pc ? "POLICY RATES" : "Policy rates";
+      const w1 = loading([...lists, ...curves, [pol, 0], [pol, 1]]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      release();
+      const w2 = failed([...lists.map((h) => [h, YAHOO]), ...curves.map((h) => [h, DB]), [[pol, 0], CUT]]); each("its reads failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    // 4. MARKETS: the market table gets no connection (MOVERS IN σ keeps its own "loading…" while it waits)
+    { console.log(`\n[MARKETS, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["table"], fail: { table: CUT } });
+      const heads = pc ? ["MARKETS", "EQUITIES", "RATES", "FX", "COMMODITIES"] : ["screen"];
+      const w1 = loading(heads); each("the table on its way", w1, await settle(p, w1, false), errs);
+      release();
+      const w2 = failed([...(pc ? ["MOVERS IN σ"] : []), ...heads].map((h) => [h, CUT])); each("the table's read failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    // 5. NEWS: the calendar and the headlines on their way; then All's headlines drawn, and another category's read refused
+    // (the database's 500): its box said "No headlines", the category had none; then a third category (Currency), held
+    // on its way: "Loading", not the refused one's failure (it said "No headlines" over the refused one's words); then the
+    // results calendar's read (502), which said "Loading results dates" over the failure for as long as it stood
+    { console.log(`\n[NEWS, ${layout}]`);
+      let release2; const gate2 = new Promise((res) => { release2 = res; });
+      const { ctx, p, errs, release } = await page(b, opts, q, "#news", { hold: ["calendar", "news", "earnings"], fail: { news: (r, u) => (u.get("category") === "US Equities" ? DB(r) : u.get("category") ? gate2.then(() => r.fallback()) : r.fallback()), earnings: YAHOO } });
+      const cal = pc ? "ECONOMIC CALENDAR" : "Economic calendar", heads = pc ? "HEADLINES" : "Headlines", results = pc ? "RESULTS CALENDAR" : "Results calendar";
+      const w1 = loading([cal, heads]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      release();
+      await p.waitForSelector(pc ? '.panel[data-k="headlines"] a' : ".nw-row", { timeout: 8000 }).catch(() => undefined);
+      const drawn = await p.locator(pc ? '.panel[data-k="headlines"] a' : ".nw-row").count();
+      await pick(p, "Category", "US Equities");
+      const w2 = failed([[heads, DB]]); each(`All's ${drawn} headlines drawn, then US Equities' read refused`, w2, await settle(p, w2, true), drawn > 0 ? errs : ["All's headlines were not drawn"]);
+      await pick(p, "Category", "Currency");
+      const w4 = loading([heads]); each("then Currency asked, its read on its way", w4, await settle(p, w4, true), errs);
+      release2();
+      await p.waitForSelector(pc ? '.panel[data-k="headlines"] a' : ".nw-row", { timeout: 8000 }).catch(() => undefined);
+      await pick(p, "Type", "earnings");
+      const w3 = failed([[results, YAHOO]]); each("then the results calendar's read failed", w3, await settle(p, w3, true), errs);
+      await ctx.close(); }
+    // 6. WATCHLIST, two names on the list: the names' figures (500) and the feed (no connection). MY NAMES said "Loading
+    // your watchlist" while it waits, as it still does; RESULTS AHEAD told a reader with names to add some
+    { console.log(`\n[WATCHLIST, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#watch", { hold: ["watch_list", "watch_feed"], fail: { watch_list: DB, watch_feed: CUT }, also: { watch_syms: (r) => J(r, 200, { symbols: ["AAPL", "7203.T"] }) } });
+      const names = pc ? "MY NAMES" : "My names", ahead = pc ? "RESULTS AHEAD" : "Results ahead", feed = pc ? ["ALERTS ON MY NAMES", "HEADLINES ON MY NAMES", "IN RESEARCH"] : ["Alerts on my names", "Headlines on my names", "In research"];
+      const w1 = loading([ahead, ...feed]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      release();
+      const w2 = failed([[names, DB], [ahead, DB], ...feed.map((h) => [h, CUT])]); each("its reads failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    // 7. RESEARCH: the reports (500) and the notes (no connection); on a computer the document pane beside the empty list
+    // offered "Select a piece"
+    { console.log(`\n[RESEARCH, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#research", { hold: ["reports", "notes"], fail: { reports: DB, notes: CUT } });
+      const heads = pc ? ["RESEARCH", "REPORT"] : ["screen"];
+      const w1 = loading(heads); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      release();
+      const w2 = failed(heads.map((h) => [h, DB])); each("its reads failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    // 8. each page again, its reads held and then answered with none: "Loading", then the box's own words, as before
+    // ERR-2 (JPX's short data, which has no such box, gets no connection; WATCHLIST has no names)
+    const NOSTATS = ["Statistics not computed yet", "The daily statistics job runs after each close."], NOCURVE = ["No curve yet", "Loads once the curves job has run."], NOHIST = ["No rate history yet", "Loads once the policy jobs have run."];
+    const STATS = pc ? ["SECTOR PERFORMANCE", "FLOW BY SECTOR · 1D", "MOVERS", "MARKET BREADTH", "HEAT MAP", "SCREENER"] : ["Market breadth", "Flow by sector · 1D", "Sector performance · 12M", "Movers · 1D", "Heat map", "Screener"];
+    const PAGES = [
+      ["EQUITIES, TOPIX", "#equities/topix", ["table", "index_stats"], { jp_shorts: CUT }, [["TOPIX", 0, "Awaiting the data feed", "The index chart loads with the market table."],
+        [pc ? "DRIVERS" : "Drivers", 0, "Drivers", "Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table."], ...STATS.map((h) => [h, 0, ...NOSTATS])]],
+      ["EQUITIES, S&P 500", "#equities/spx", ["index_stats"], {}, [[pc ? "SHORT INTEREST" : "Short interest", 0, "No short-volume data", "The FINRA job runs after the US close."]]],
+      ["RATES & FX", "#rates", ["table", "curve", "policy_history", "policy"], {}, pc
+        ? [["FX", 0, "Awaiting the data feed", "Pairs load with the market table."], ["FX CHARTS", 0, "No pairs yet", ""], ["YIELD CHARTS", 0, "No yields yet", ""],
+          ...["US TREASURY CURVE", "JGB CURVE", "US T-BILLS (1Y AND UNDER)"].map((h) => [h, 0, ...NOCURVE]), ["POLICY RATES", 0, ...NOHIST], ["POLICY RATES", 1, "No policy rates loaded", "Fed from FRED; the others follow."]]
+        : [["FX", 0, "Awaiting the data feed", "Pairs load with the market table."], ["Rates", 0, "Awaiting the data feed", "Yields load with the market table."], ["Yield curve", 0, ...NOCURVE],
+          ["Policy rates", 0, ...NOHIST], ["Policy rates", 1, "No policy rates loaded", "Loads once the policy jobs have run."]]],
+      ["MARKETS", "#market", ["table"], {}, pc
+        ? [["MARKETS", 0, "Awaiting the data feed", "The market table fills once the Monitor backend is deployed and its first daily history run has completed."], ...["EQUITIES", "RATES", "FX", "COMMODITIES"].map((h) => [h, 0, "No instruments in this group yet", ""])]
+        : [["screen", 0, "Awaiting the data feed", "The market list fills once the first prices arrive."]]],
+      ["NEWS", "#news", ["calendar", "news"], {}, [[pc ? "ECONOMIC CALENDAR" : "Economic calendar", 0, "No calendar loaded", "The calendar sync runs every hour."], [pc ? "HEADLINES" : "Headlines", 0, "No headlines", "The news job runs every ten minutes."]]],
+      ["WATCHLIST", "#watch", ["watch_list", "watch_feed"], { watch_syms: (r) => J(r, 200, NONE.watch_syms) }, [[pc ? "RESULTS AHEAD" : "Results ahead", 0, "No dates ahead", "Add names to see their results dates."],
+        [pc ? "ALERTS ON MY NAMES" : "Alerts on my names", 0, "No alerts", "Moves beyond ±5% (large companies) or ±7%, index moves beyond ±3%, σ moves from 2.5σ, buybacks, guidance changes and large deals on your names appear here."],
+        [pc ? "HEADLINES ON MY NAMES" : "Headlines on my names", 0, "No headlines", "Headlines that name one of your companies appear here."], [pc ? "IN RESEARCH" : "In research", 0, "No mentions", "Daily notes and weekly reports that mention your names appear here."]]],
+      ["RESEARCH", "#research", ["reports", "notes"], {}, [[pc ? "RESEARCH" : "screen", 0, "Nothing published yet", "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."], ...(pc ? [["REPORT", 0, "Select a piece", "The full text opens here."]] : [])]],
+    ];
+    // 9. ERR-2's review: (a) the boxes that keep their own waiting words while they wait (SHORT INTEREST on a Tokyo list,
+    // MY NAMES, the results calendar, on a computer MOVERS IN σ's "loading…"), which no check read; (b) a read with no
+    // connection, asked again each time another read answers (NET-2), stays "Not read": it turned "Not read" and "Loading"
+    // by turns, several times a second; (c) RESEARCH's list from both its reads: the reports answered with none, the notes
+    // on their way, then with no connection; (d) on a phone, EQUITIES' head says the statistics' failure, not "loading…"
+    { console.log(`\n[ERR-2's review: the waiting words kept, ${layout}]`);
+      for (const [hash, hold, fail, also, title, label, before] of [
+        ["#equities/topix", ["jp_shorts"], { jp_shorts: CUT }, {}, pc ? "SHORT INTEREST" : "Short interest", "Loading JPX short data", null],
+        ["#watch", ["watch_list"], { watch_list: DB }, { watch_syms: (r) => J(r, 200, { symbols: ["AAPL", "7203.T"] }) }, pc ? "MY NAMES" : "My names", "Loading your watchlist", null],
+        ["#news", ["earnings"], { earnings: YAHOO }, {}, pc ? "RESULTS CALENDAR" : "Results calendar", "Loading results dates", (p) => pick(p, "Type", "earnings")]]) {
+        const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail, also });
+        if (before) { await p.waitForTimeout(800); await before(p); }
+        const w = [[title, 0, label, ""]]; each("on its way", w, await settle(p, w, false), errs);
+        release(); await ctx.close(); }
+      if (pc) { const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["table"], fail: { table: CUT } });
+        let sg = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { sg = await p.evaluate(() => { const e = document.querySelector(".sgempty"); return e && e.getClientRects().length ? e.textContent.trim() : null; }); if (sg) break; }
+        ck(`on its way: MOVERS IN σ says "${sg}"`, sg === "loading…" && errs.length === 0, { sg, errs });
+        release(); await ctx.close(); } }
+    { console.log(`\n[ERR-2's review: a curve read with no connection while the page's other reads answer, ${layout}]`);
+      const head = pc ? "US TREASURY CURVE" : "Yield curve";
+      const ctx = await b.newContext(opts);
+      await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
+      // every change of the box's title, as the page draws it (a read cut fails at once: its "Loading" stood for a drawing)
+      await ctx.addInitScript((head) => { window.__seen = []; const look = () => { let t = "none";
+        for (const e of document.querySelectorAll(".empty")) { const b = e.querySelector(":scope > b"); if (!b) continue;
+          const h = (e.closest(".panel")?.querySelector(":scope > .phead > .t") ?? e.closest(".mp-sec")?.querySelector(":scope > h2 > span"))?.textContent.trim();
+          if (h === head) { t = b.textContent; break; } }
+        const z = window.__seen; if (z[z.length - 1] !== t) z.push(t); };
+        new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); }, head);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p); let n = 0;
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a === "curve") return CUT(r).catch(() => {});
+        // (the policy rates' reads answered with none: the stand-in has no answer of theirs, and the panel that draws them
+        // stops the tab on the stand-in's default, as on main)
+        await p.waitForTimeout(100 + ((n++ * 373) % 1300)).catch(() => {}); return (NONE[a] && a.startsWith("policy") ? J(r, 200, NONE[a]) : r.fallback()).catch(() => {}); });
+      await p.goto(LIVE + q + "#rates", { waitUntil: "domcontentloaded" }); await p.waitForTimeout(4500);
+      const seen = (await p.evaluate(() => window.__seen)).filter((v) => v !== "none"), i = seen.indexOf("Not read"), after = i < 0 ? [] : seen.slice(i);
+      ck(`${head} said ${seen.join(" → ")}: once "Not read", it stays "Not read" as the page's other reads answer and it is asked again`, i >= 0 && after.every((v) => v === "Not read") && errs.length === 0, { seen, errs });
+      await ctx.close(); }
+    { console.log(`\n[ERR-2's review: RESEARCH, its reports answered with none, its notes on their way and then with no connection, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#research", { hold: ["notes"], fail: { notes: CUT }, also: { reports: (r) => J(r, 200, NONE.reports) } });
+      const heads = pc ? ["RESEARCH", "REPORT"] : ["screen"];
+      const w1 = loading(heads); each("the notes on their way", w1, await settle(p, w1, true), errs);
+      release();
+      const w2 = failed(heads.map((h) => [h, CUT])); each("the notes' read failed", w2, await settle(p, w2, true), errs);
+      await ctx.close(); }
+    if (!pc) { console.log(`\n[ERR-2's review: EQUITIES' head over the statistics' failure, ${layout}]`);
+      const { ctx, p, errs } = await page(b, opts, q, "#equities/topix", { hold: [], fail: { index_stats: DB, jp_shorts: CUT } });   // (JPX's short data with no connection, as in 1: the stand-in has no answer of its own)
+      const sub = () => p.evaluate(() => document.querySelector(".mp-head .mp-asof")?.textContent ?? null);
+      let s1 = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { s1 = await sub(); if (s1 && s1.includes(DB_UNREAD)) break; }
+      await p.waitForTimeout(1000); const s2 = await sub();
+      ck(`the statistics' read refused: the head says "${s2}", the failure's words, never "loading…"`, !!s2 && s2.includes(DB_UNREAD) && !s2.includes("loading…") && errs.length === 0, { s1, s2, errs });
+      await ctx.close(); }
+    // 10. ERR-2's re-check: (a) the results calendar answered with none keeps its own words; (b) another category asked
+    // after one answered with none waits ("Loading"), where the box kept the earlier answer's "No headlines" and the news
+    // job as the reason for the whole wait; (c) ERR-1's stock page and RESEARCH's document, their read with no connection,
+    // stay "Not read" as the page's other reads answer and it is asked again (on main too); (d) a phone's EQUITIES head
+    // says "loading…" while the newly picked index's statistics are on their way, the last one's answered with none
+    { console.log(`\n[ERR-2's re-check: the results calendar answered with none, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#news", { hold: ["earnings"], fail: { earnings: (r) => J(r, 200, { rows: [] }) } });
+      await p.waitForTimeout(800); await pick(p, "Type", "earnings");
+      const results = pc ? "RESULTS CALENDAR" : "Results calendar", w = [[results, 0, "No companies match", pc ? "Widen the region or size filter." : "Widen the region or the market cap."]];
+      const s1 = await settle(p, [[results, 0, "Loading results dates", ""]], false); release();
+      for (const [h, i, t, l] of w) { const v = s1[0][h]?.[i], [x, z] = await settle(p, w, true), a = x[h]?.[i], c = z[h]?.[i];
+        ck(`on its way, then answered with none: ${h} says "Loading results dates", then "${t}" over "${l}" (it says ${v ? `"${v.title}"` : "nothing"}, then ${a ? `"${a.title}" over "${a.line}"` : "nothing"})`,
+          v?.title === "Loading results dates" && a?.title === t && a?.line === l && c?.title === t && c?.line === l && errs.length === 0, { v, a, c, errs }); }
+      await ctx.close(); }
+    { console.log(`\n[ERR-2's re-check: a category asked after one answered with none, ${layout}]`);
+      let open; const gate = new Promise((res) => { open = res; });
+      const { ctx, p, errs } = await page(b, opts, q, "#news", { hold: [], fail: { news: (r, u) => (u.get("category") ? gate.then(() => r.fallback()) : J(r, 200, { rows: [] })) } });
+      const heads = pc ? "HEADLINES" : "Headlines", none = [[heads, 0, "No headlines", "The news job runs every ten minutes."]];
+      const s0 = await settle(p, none, false); await pick(p, "Category", "Currency");
+      const w = [[heads, 0, "Loading", ""]]; each("All answered with none, then Currency asked, its read on its way", w, await settle(p, w, true), s0[0][heads]?.[0]?.title === "No headlines" ? errs : ["All's answer was not drawn"]);
+      open(); await ctx.close(); }
+    for (const [what, hash, cut, sel] of [["the stock page", "#asset/7203.T", "stock", pc ? ".panel .empty" : ".mp-card .empty"], ["RESEARCH's document", "#research/report:1", "report", pc ? '.panel[data-k="report"] .empty' : ".mp-doc .empty"]]) {
+      console.log(`\n[ERR-2's re-check: ${what}, its read with no connection while the page's other reads answer, ${layout}]`);
+      const ctx = await b.newContext(opts);
+      await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
+      await ctx.addInitScript((sel) => { window.__seen = []; const look = () => { const t = document.querySelector(sel)?.querySelector(":scope > b")?.textContent ?? "none"; const z = window.__seen; if (z[z.length - 1] !== t) z.push(t); };
+        new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true }); }, sel);
+      const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p); let n = 0;
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a === cut) return CUT(r).catch(() => {});
+        await p.waitForTimeout(100 + ((n++ * 373) % 1300)).catch(() => {}); return (NONE[a] && a.startsWith("policy") ? J(r, 200, NONE[a]) : r.fallback()).catch(() => {}); });
+      await p.goto(LIVE + q + hash, { waitUntil: "domcontentloaded" }); await p.waitForTimeout(4500);
+      const seen = (await p.evaluate(() => window.__seen)).filter((v) => v !== "none"), i = seen.indexOf("Not read"), after = i < 0 ? [] : seen.slice(i);
+      ck(`${what} said ${seen.join(" → ")}: once "Not read", it stays "Not read" as the page's other reads answer and its read is asked again`, i >= 0 && after.every((v) => v === "Not read") && errs.length === 0, { seen, errs });
+      await ctx.close(); }
+    if (!pc) { console.log(`\n[ERR-2's re-check: EQUITIES' head while another index's statistics are on their way, ${layout}]`);
+      let open; const gate = new Promise((res) => { open = res; });
+      const { ctx, p, errs } = await page(b, opts, q, "#equities/kospi", { hold: [], fail: { jp_shorts: CUT, index_stats: (r, u) => (u.get("idx") === "TOPIX" ? gate.then(() => DB(r)) : J(r, 200, NONE.index_stats)) } });
+      const sub = () => p.evaluate(() => document.querySelector(".mp-head .mp-asof")?.textContent ?? null);
+      await p.waitForTimeout(2500); const s0 = await sub(); await pick(p, "Index", "topix"); await p.waitForTimeout(1200); const s1 = await sub();
+      open(); let s2 = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { s2 = await sub(); if (s2 && s2.includes(DB_UNREAD)) break; }
+      ck(`KOSPI's statistics answered with none (the head "${s0}"), then TOPIX picked, its statistics on their way: the head "${s1}", then refused: "${s2}"`, s1 === "loading…" && !!s2 && s2.includes(DB_UNREAD) && errs.length === 0, { s0, s1, s2, errs });
+      await ctx.close(); }
+    for (const [name, hash, hold, also, want] of PAGES) {
+      console.log(`\n[${name}, ${layout}, its reads answered with none]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail: none(hold), also });
+      const w1 = want.map(([h, i]) => [h, i, "Loading", ""]), s1 = await settle(p, w1, false);
+      release();
+      both("on its way, then answered with none", want, s1, await settle(p, want, true), errs);
+      await ctx.close(); }
+  }
+  await b.close();
+  console.log(`\n(${Math.round((Date.now() - t0) / 1000)} s)`);
+  console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);
+})();
