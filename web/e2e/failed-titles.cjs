@@ -112,6 +112,94 @@ const fresh = async (b, opts) => {
       await ctx.close();
     }
   }
+  // 3. FAIL-1 (22 Dec 2026): a part whose read of Yahoo Finance failed says so, in DB-R2a's words with Yahoo Finance named
+  // (lib/stock.ts YAHOO_NOT_READ_TIP), never drawn as none: the stock page's own history (`unread` "history": BIG MOVES
+  // "Big moves not read", never "No big moves", and a line under PERFORMANCE), a benchmark's ("bench": a line under
+  // PERFORMANCE) and Yahoo's short interest ("interest": SHORT INTEREST "Short data not read", and on a computer KEY DATA's
+  // Short interest "not read" with its tooltip; beside a FINRA share, a line under it), and a watchlist row whose quote
+  // was not read (its last "not read", with its tooltip, where a symbol Yahoo does not know has a dash). Each answer
+  // without its `unread` draws what it drew before. Until FAIL-1 the server answered such a page as one with no history
+  // and no short data, and such a row as a symbol Yahoo does not know; a page of before draws the new answers as it drew
+  // those (measured on main c215967: "No big moves", "No short data", "–")
+  const Y = (what) => `${what} could not be read from Yahoo Finance; it is read again at the page's next update.`;
+  const STOCK = { symbol: "AAPL", name: "Apple Inc. (stand-in)", exchange: "NasdaqGS", currency: "USD", quoteType: "EQUITY", sector: "Information Technology", industry: null, indices: ["SP500"], price: 230, prevClose: 228, pct: 0.88, asOf: new Date().toISOString(), open: 228, high: 231, low: 227, volume: 1e7, mcap: 3.5e12,
+    benchmarks: [{ symbol: "^GSPC", name: "S&P 500", note: null }], perf: [{ h: "1D", from: null, base: 228, stock: 0.88, bench: [null], rel: [null] }, { h: "1M", from: null, base: null, stock: null, bench: [null], rel: [null] }, { h: "12M", from: null, base: null, stock: null, bench: [null], rel: [null] }],
+    range: { hi: null, hiDate: null, lo: null, loDate: null, fromHi: null, fromLo: null, pos: null }, vol: { m1: null, m3: null, m12: null }, beta: [{ beta: null, corr: null, days: 0 }], drawdown: { pct: null, from: null, to: null },
+    turnover: { d20: { shares: null, value: null }, d60: { shares: null, value: null } }, shares: { outstanding: null, diluted: null, dilutedNote: null, treasury: null, float: null, asOf: null, source: null }, short: null,
+    moves: { eligible: true, rule: "swings", sizes: { day: 10, large: 15, small: 10 }, rows: [] }, earningsAt: null, earningsEst: null, val: { pe: null, peGuide: null, pb: null, yield: null, yieldGuide: null, basis: null }, fin: null, finNote: "Statements are not read for this stand-in." };
+  const QUOTE_ROW = (symbol, name, unread) => ({ symbol, name, kind: "–", sector: null, ccy: null, last: null, asOf: null, asOfKind: null, source: null, pct1d: null, pct1w: null, pct1m: null, pct3m: null, pct12m: null, chg1d: null, chg1w: null, chg1m: null, chg3m: null, chg12m: null, vs200chg: null, vs50: null, vs200: null, pos52: null, mcap: null, earningsAt: null, earningsEst: null, isYield: false, decimals: null, ...(unread ? { unread: true } : {}) });
+  const WL = (unread) => [{ symbol: "AAPL", name: "Apple Inc.", kind: "Equity", sector: "Information Technology", ccy: "USD", last: 230, asOf: new Date().toISOString(), asOfKind: "print", source: "Yahoo Finance", pct1d: 0.88, pct1w: null, pct1m: null, pct3m: null, pct12m: null, vs50: null, vs200: null, pos52: null, mcap: 3.5e12, earningsAt: null, earningsEst: null, isYield: false }, QUOTE_ROW("SHOP", "Shopify (as watched)", unread), QUOTE_ROW("ZZZQ", "ZZZQ", false)];
+  const okJson = (r, x) => r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(x) });
+  // what the stock page draws of these parts, by layout: BIG MOVES' box, the lines under PERFORMANCE, SHORT INTEREST's
+  // box and (on a computer) KEY DATA's Short interest line with its tooltip
+  const stockParts = (p, phone) => p.evaluate((phone) => {
+    const boxOf = (e) => { if (!e) return null; const t = e.querySelector("b")?.textContent ?? ""; return { title: t, line: e.textContent.slice(t.length).replace(/\s+/g, " ").trim() }; };
+    const moves = phone ? document.querySelector("#st-moves .empty") : document.querySelector(".panel[data-k='st-moves'] .empty");
+    const short = phone ? document.querySelector("#st-short .empty") : document.querySelector(".panel[data-k='st-short'] .empty");
+    const keyRow = phone ? null : [...document.querySelectorAll(".panel[data-k='st-key'] tr")].find((r) => /^Short interest/.test(r.textContent.trim()));
+    return { moves: boxOf(moves), perf: document.querySelector("#st-perf-unread")?.textContent ?? null, bench: document.querySelector("#st-bench-unread")?.textContent ?? null, short: boxOf(short),
+      key: keyRow ? { value: keyRow.querySelectorAll("td")[1]?.textContent ?? null, title: keyRow.getAttribute("title") } : null, movesAux: phone ? null : document.querySelector(".panel[data-k='st-moves'] .phead")?.textContent.replace(/\s+/g, " ") ?? null };
+  }, phone);
+  const lastOfRow = (p, phone, sym) => p.evaluate(([phone, sym]) => {
+    if (phone) { const r = [...document.querySelectorAll(".mp-row")].find((x) => x.querySelector(".mp-st")?.textContent.includes(sym)); const c = r?.querySelector(".mp-px"); return c ? { text: c.textContent, title: c.querySelector("[title]")?.getAttribute("title") ?? null } : null; }
+    const r = [...document.querySelectorAll("table.wlT tbody tr")].find((x) => x.querySelector(".nm .mut")?.textContent === sym); const c = r?.querySelectorAll("td")[3];
+    return c ? { text: c.textContent, title: c.querySelector("[title]")?.getAttribute("title") ?? null } : null;
+  }, [phone, sym]);
+  for (const [layout, opts, q] of LAYOUTS) {
+    console.log(`\n[FAIL-1: parts read from Yahoo Finance not read, ${layout}]`);
+    const phone = layout === "phone", seen = {};
+    for (const unread of [["history", "bench", "interest"], null]) {
+      const { ctx, p, errs } = await fresh(b, opts);
+      await p.route("**/fakeapi?*", (r) => (new URL(r.request().url()).searchParams.get("action") === "stock" ? okJson(r, { ...STOCK, ...(unread ? { unread } : {}) }) : r.fallback()));
+      await p.goto(LIVE + q + "#asset/AAPL", { waitUntil: "networkidle" });
+      await p.waitForSelector(phone ? "#st-short .empty" : ".panel[data-k='st-short'] .empty", { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(500);
+      seen[unread ? "un" : "read"] = { ...(await stockParts(p, phone)), errs };
+      await ctx.close();
+    }
+    // beside a FINRA share (SW1-7's review): the share, and under it a line where Yahoo's short interest was not read
+    const finra = {};
+    for (const unread of [["interest"], null]) {
+      const { ctx, p, errs } = await fresh(b, opts);
+      await p.route("**/fakeapi?*", (r) => (new URL(r.request().url()).searchParams.get("action") === "stock" ? okJson(r, { ...STOCK, short: { kind: "finra", d: "2026-12-10", ratio: 0.45 }, ...(unread ? { unread } : {}) }) : r.fallback()));
+      await p.goto(LIVE + q + "#asset/AAPL", { waitUntil: "networkidle" });
+      await p.waitForSelector("#st-short", { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(500);
+      finra[unread ? "un" : "read"] = { ...(await p.evaluate(() => ({ share: document.querySelector("#st-short")?.textContent.replace(/\s+/g, " ").trim() ?? null, line: document.querySelector("#st-short-unread")?.textContent ?? null }))), errs };
+      await ctx.close();
+    }
+    const u = seen.un, r = seen.read;
+    ck(`SW1-1: the stock's history and a benchmark's not read: BIG MOVES "Big moves not read" over "${Y("The price history")}" (${JSON.stringify(u.moves)}${phone ? "" : `; its head "${u.movesAux}"`}), never "No big moves", and under PERFORMANCE "${u.perf}" and "${u.bench}"; read, "No big moves" as before and no such line (${JSON.stringify(r.moves)}, ${r.perf}, ${r.bench})`,
+      u.moves?.title === "Big moves not read" && u.moves.line === Y("The price history") && u.perf === Y("The price history") && u.bench === Y("A benchmark's price history") && (phone || /not read/.test(u.movesAux ?? "")) && r.moves?.title === "No big moves" && r.perf === null && r.bench === null && u.errs.length === 0 && r.errs.length === 0, { u, r });
+    ck(`SW1-7: Yahoo's short interest not read: SHORT INTEREST "Short data not read" over "${Y("The short data")}" (${JSON.stringify(u.short)})${phone ? "" : `, KEY DATA's Short interest "${u.key?.value}" titled "${u.key?.title}"`}, never "No short data"; read, "No short data" as before (${JSON.stringify(r.short)}); beside a FINRA share, under it "${finra.un.line}", never the share alone (${finra.un.share}), and read, the share alone as before (${finra.read.line})`,
+      u.short?.title === "Short data not read" && u.short.line === Y("The short data") && (phone || (u.key?.value === "not read" && u.key.title === Y("Its short data"))) && r.short?.title === "No short data" && (phone || r.key?.value === "–")
+        && /45%/.test(finra.un.share ?? "") && finra.un.line === Y("The short interest") && /45%/.test(finra.read.share ?? "") && finra.read.line === null && finra.un.errs.length === 0 && finra.read.errs.length === 0, { u: [u.short, u.key], r: [r.short, r.key], finra });
+    // each part by its own flag (FAIL-1's review: every flag came in one answer, and a page that drew BIG MOVES or a line
+    // under PERFORMANCE by another part's flag passed): one flag at a time, its own lines and no other's
+    const one = {};
+    for (const flag of ["history", "bench", "interest"]) {
+      const { ctx, p, errs } = await fresh(b, opts);
+      await p.route("**/fakeapi?*", (r) => (new URL(r.request().url()).searchParams.get("action") === "stock" ? okJson(r, { ...STOCK, unread: [flag] }) : r.fallback()));
+      await p.goto(LIVE + q + "#asset/AAPL", { waitUntil: "networkidle" });
+      await p.waitForSelector(phone ? "#st-short .empty" : ".panel[data-k='st-short'] .empty", { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(500);
+      const v = await stockParts(p, phone);
+      one[flag] = { moves: v.moves?.title ?? null, perf: v.perf != null, bench: v.bench != null, short: v.short?.title ?? null, errs: errs.length };
+      await ctx.close();
+    }
+    const want = { history: ["Big moves not read", true, false, "No short data"], bench: ["No big moves", false, true, "No short data"], interest: ["No big moves", false, false, "Short data not read"] };
+    ck(`each flag draws its own part alone: ${Object.entries(one).map(([k, v]) => `"${k}": BIG MOVES "${v.moves}", PERFORMANCE's history line ${v.perf ? "drawn" : "none"}, its benchmark line ${v.bench ? "drawn" : "none"}, SHORT INTEREST "${v.short}"`).join("; ")}`,
+      Object.entries(want).every(([k, [m, pf, bn, sh]]) => one[k] && one[k].moves === m && one[k].perf === pf && one[k].bench === bn && one[k].short === sh && one[k].errs === 0), one);
+    const rows = {};
+    for (const unread of [true, false]) {
+      const { ctx, p, errs } = await fresh(b, opts);
+      await p.route("**/fakeapi?*", (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        return a === "watch_syms" ? okJson(r, { symbols: ["AAPL", "SHOP", "ZZZQ"] }) : a === "watch_list" ? okJson(r, { rows: WL(unread) }) : a === "watch_feed" ? okJson(r, { alerts: [], news: [], research: [] }) : r.fallback(); });
+      await p.goto(LIVE + q + "#watch", { waitUntil: "networkidle" });
+      await p.waitForSelector(phone ? ".mp-row .mp-px" : "table.wlT tbody tr", { timeout: 10000 }).catch(() => {}); await p.waitForTimeout(500);
+      rows[unread ? "un" : "read"] = { shop: await lastOfRow(p, phone, "SHOP"), zzzq: await lastOfRow(p, phone, "ZZZQ"), aapl: await lastOfRow(p, phone, "AAPL"), errs };
+      await ctx.close();
+    }
+    ck(`SW1-4: a watchlist row whose quote was not read: its last "${rows.un.shop?.text}" titled "${rows.un.shop?.title}", where a symbol Yahoo does not know has "${rows.un.zzzq?.text}" and a name read its figure (${rows.un.aapl?.text}); the row's answer without \`unread\`, "${rows.read.shop?.text}" as before`,
+      rows.un.shop?.text === "not read" && rows.un.shop.title === Y("Its quote") && rows.un.zzzq?.text === "–" && /^230/.test(rows.un.aapl?.text ?? "") && rows.read.shop?.text === "–" && rows.un.errs.length === 0 && rows.read.errs.length === 0, rows);
+  }
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);
 })();

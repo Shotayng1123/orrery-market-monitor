@@ -15,7 +15,7 @@ import { classLabel, hitLine, PERIOD, RESULTS_AHEAD, TAB } from "../lib/labels";
 import { byResultsDay, MARKS_NOTE, RESULTS_NOTE, resultsAhead, resultsDayLabel, resultsStatusShort } from "../lib/results";
 import { cellBp } from "./Market";
 import { ClosedNow } from "../components/ClosedNow";
-import { closedWords, decode, lastOf, sourcesOf, useWatchMarkets, WINDOWS, WL_ALERTS_EMPTY, type Feed, type WatchRow } from "./Watchlist";
+import { closedWords, decode, lastCell, sourcesOf, useWatchMarkets, WINDOWS, WL_ALERTS_EMPTY, type Feed, type WatchRow } from "./Watchlist";
 import { NAV_WAIT } from "../lib/nav";
 import { RowLimit } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
@@ -88,7 +88,7 @@ export function WatchlistPhone({ tick }: { tick: number }) {
               <div className={`mp-row tap starred${lim ? " lim" : ""}`} key={r.symbol} role="button" tabIndex={0} title={`${r.name} (${r.symbol}) · ${asOfTitle(a, r.source)}${closedWords(market(r))}`} onClick={() => openAsset(r.symbol)}>
                 <Star symbol={r.symbol} name={r.name} />
                 <span className="mp-nm"><span className="n">{r.name}</span><span className="mp-st one">{r.symbol} · <span className="nb">{asOfLine(a)}</span></span></span>
-                <span className="mp-px">{lastOf(r)}</span>
+                <span className="mp-px">{lastCell(r)}</span>
                 <Move v={c.v} cls={c.cls} w={KEYS.find((x) => x.value === k)?.label}>{c.text}</Move>
                 {lim && <RowLimit lim={lim} form="phone" />}
               </div>

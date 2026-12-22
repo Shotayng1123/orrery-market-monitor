@@ -46,8 +46,9 @@ export type ShortData =
  *  `text` says it in words; `dir` is its colour: the day's move, and for a peak down, for a bottom up. `status`
  *  is where the search for its reason stands: found (with `cause` and `sources`), not_found (searched, nothing
  *  reliable), queued (being looked up), failed (the look-up itself failed three times), old (older than the
- *  twelve months reasons are looked up for), off (this server does not look reasons up). */
-export interface MoveRow { kind: "d1" | "w1" | "m1" | "pk" | "bt" | "p2" | "b2"; dir: 1 | -1; pct: number; from: string; to: string; fromPx: number; toPx: number; t: number; text: string; status: "found" | "not_found" | "queued" | "failed" | "old" | "off"; cause: string | null; sources: Array<{ title: string; url: string }> }
+ *  twelve months reasons are looked up for), off (this server does not look reasons up), unread (the stored reasons
+ *  could not be read: since FAIL-1, 22 Dec 2026; until then a server answered "off"). */
+export interface MoveRow { kind: "d1" | "w1" | "m1" | "pk" | "bt" | "p2" | "b2"; dir: 1 | -1; pct: number; from: string; to: string; fromPx: number; toPx: number; t: number; text: string; status: "found" | "not_found" | "queued" | "failed" | "old" | "off" | "unread"; cause: string | null; sources: Array<{ title: string; url: string }> }
 export type MoveRule = "classic" | "swings";
 export interface MoveSizes { day: number; large: number; small: number }
 /** A smaller peak or bottom: drawn as a smaller circle and a smaller dot. */
@@ -60,7 +61,7 @@ export function moveRule(rule?: MoveRule, z: MoveSizes = { day: 10, large: 15, s
     ? { parts: [`${z.day}% in a day`, "peaks red, bottoms green", `large circles: turns of ${z.large}%, a peak only when a 12-month high`, `small circles: turns of ${z.small}%`], note: `A day of ${z.day}% or more, and the peaks (red) and bottoms (green) of the closes. Large circles are turns of ${z.large}% or more, a peak only when it was a 12-month high; small circles are turns of ${z.small}%. Each is marked once the price has turned that far from it.` }
     : { parts: ["5% in a day", "10% in five sessions", "20% from high to low, or low to high, within a month"], note: "A day of 5% or more, five sessions of 10% or more, or 20% from a high to a low (or a low to a high) within a month." };
 }
-export const whyText = (m: MoveRow): string => (m.status === "found" && m.cause ? m.cause : m.status === "not_found" ? "No reliable report of the reason was found." : m.status === "queued" ? "The reason is being looked up; it appears here when found." : m.status === "failed" ? "The look-up for this move failed; no reason is shown." : m.status === "old" ? "Not looked up: reasons are searched for moves of the last twelve months." : "Reasons are not looked up on this server yet.");
+export const whyText = (m: MoveRow): string => (m.status === "found" && m.cause ? m.cause : m.status === "not_found" ? "No reliable report of the reason was found." : m.status === "queued" ? "The reason is being looked up; it appears here when found." : m.status === "failed" ? "The look-up for this move failed; no reason is shown." : m.status === "old" ? "Not looked up: reasons are searched for moves of the last twelve months." : m.status === "unread" ? NOT_READ_TIP("The reason") : "Reasons are not looked up on this server yet.");
 /** The moves as marks for the chart: one per day (the moves that end the same day share a circle, coloured by the
  *  largest; a small circle when they are all smaller peaks or bottoms). Each item carries the move in its three
  *  parts (moveParts) for the chart's card, beside the server's sentence. */
@@ -189,13 +190,20 @@ export interface StockPage {
 /** DB-R2a (14 Dec 2026): a part of the stock page whose read of the Monitor's database failed is said to be not read,
  *  never drawn as empty ("no short data", no memberships): "lists" its sector, industry and memberships, "short" its
  *  short data, "limits" a Tokyo name's daily limits; "size" (the exchange rate its size is measured with) is not drawn,
- *  as before: no big moves. Each part is read again at the page's next update. */
-export type Unread = "lists" | "short" | "limits" | "size";
+ *  as before: no big moves. Each part is read again at the page's next update. FAIL-1 (22 Dec 2026): so are the parts
+ *  whose read of Yahoo Finance failed, in the same words with Yahoo Finance named (YAHOO_NOT_READ_TIP): "history" its
+ *  own daily bars (BIG MOVES, never "No big moves"; a line under PERFORMANCE), "bench" a benchmark's (a line under
+ *  PERFORMANCE), "interest" Yahoo's short interest (with no FINRA share, SHORT INTEREST and KEY DATA's line, as "short";
+ *  beside one, a line under it). A server from before sends none of them. */
+export type Unread = "lists" | "short" | "limits" | "size" | "history" | "bench" | "interest";
 export const isUnread = (d: { unread?: readonly string[] } | null | undefined, u: Unread): boolean => !!d?.unread?.includes(u);
 export const NOT_READ = "not read";
 export const LISTS_NOT_READ = "sector, indices not read";   // the head's line on a computer and in the classic layout
 export const SECTOR_NOT_READ = "sector not read";           // the phone layout's line under the name, which shows the sector alone
 export const NOT_READ_TIP = (what: string): string => `${what} could not be read from the Monitor's database; it is read again at the page's next update.`;
+/** The same for a part read from Yahoo Finance (FAIL-1): the stock page's history, a benchmark's and its short interest,
+ *  and a watchlist row's quote. */
+export const YAHOO_NOT_READ_TIP = (what: string): string => `${what} could not be read from Yahoo Finance; it is read again at the page's next update.`;
 
 /** KEY DATA's 60-day average daily volume and value as the server sends them. Since A7 (8 Dec 2026) a Tokyo or New
  *  York name's carry `rule` "x3": the order ticket's rule (supabase/functions/_shared/stockstats.ts keyVolume), with
