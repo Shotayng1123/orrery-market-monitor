@@ -515,9 +515,63 @@ const lines = (p, sel) => p.evaluate((sel) => { const t = (s) => document.queryS
       return { count: t(document.querySelector(pc ? ".ix-cnt" : ".mp-note.first")), screener: t(scr), standIn: where ? [...where.querySelectorAll(".badge.proxy")].filter((x) => /STAND-IN/.test(x.textContent)).length : null }; }, pc);
     const sp = await until(async () => /503 of 503/.test((await look()).count ?? ""), 10000); await sleep(400); const b0 = await look();
     await pick(p, "Index", "ixic"); await sleep(1200); const w = await look();
+    // (a phone's Screener card, opened during the wait: its credit the S&P 500's list's, as the head's; its re-check)
+    let card = null;
+    if (!pc) { const sec = p.locator(".mp-sec").filter({ has: p.locator("h2", { hasText: /^Screener/ }) }).first();
+      await sec.locator("button.psrc").first().click({ timeout: 3000 }).catch(() => {}); await sleep(250);
+      card = await p.evaluate(() => document.querySelector(".psrc-p")?.textContent.replace(/\s+/g, " ").trim() ?? null);
+      await p.keyboard.press("Escape"); await sleep(250); }
     open(); const nd = await until(async () => /100 of 100/.test((await look()).count ?? ""), 10000); await sleep(400); const a = await look();
+    if (!pc) ck(`a phone's Screener card opened while NASDAQ COMP's statistics are on their way, over the S&P 500's: "${card}"`, !!card && /Wikipedia/.test(card) && !/Nasdaq/.test(card), { card });
     ck(`the S&P 500's statistics drawn (${sp}; SCREENER "${b0.screener}", STAND-IN ${b0.standIn}), then NASDAQ COMP picked, its statistics on their way: SCREENER "${w.screener}", STAND-IN ${w.standIn}; answered (${nd}): SCREENER "${a.screener}", STAND-IN ${a.standIn}`,
       sp && nd && w.screener === b0.screener && w.standIn === 0 && b0.standIn === 0 && a.standIn > 0 && a.screener !== b0.screener && errs.length === 0, { b0, w, a, errs });
+    await ctx.close(); }
+  // 16c (STALE-2's re-check) HEAT MAP's size words, where no row has a market cap and the tiles are sized by the index's
+  // weights: from NIKKEI 225 to NASDAQ COMP, its statistics on their way, still "size = index weight" over NIKKEI 225's
+  // (on main and until the re-check "cap share in Nasdaq's list", the new page's words)
+  {
+    console.log(`\n[16c EQUITIES' HEAT MAP sized by weight, NASDAQ COMP picked from NIKKEI 225 while its statistics are on their way, desktop]`);
+    const { ctx, p, errs } = await fresh(b, DESK[1]);
+    await p.goto(LIVE + DESK[2] + "#research", { waitUntil: "domcontentloaded" });
+    const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); const o = {}; for (const idx of ["NK225", "NDX"]) { const x = m.mockAction("index_stats", { idx }); o[idx] = { ...x, rows: x.rows.map((r) => ({ ...r, mcap: null })) }; } return o; });
+    let open; const gate = new Promise((res) => { open = res; });
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+      if (a === "jp_shorts") return r.abort("internetdisconnected").catch(() => {});
+      if (a === "breadth_history") return send(r, 200, { rows: [] });
+      if (a === "index_stats") { const idx = u.get("idx"); if (idx === "NDX") await gate; return send(r, 200, M[idx] ?? { idx, rows: [] }); }
+      return r.fallback(); });
+    await go(p, "#equities/nk225");
+    const heat = () => p.evaluate(() => document.querySelector('.panel[data-k="eq-heat"] .phead')?.textContent.replace(/\s+/g, " ").trim() ?? null);
+    const nk = await until(async () => /225 of 225/.test(await p.evaluate(() => document.querySelector(".ix-cnt")?.textContent ?? "")), 10000); await sleep(300); const h0 = await heat();
+    await pick(p, "Index", "ixic"); await sleep(1200); const h1 = await heat(); open();
+    ck(`NIKKEI 225's statistics drawn with no market caps (${nk}): HEAT MAP "${h0}"; NASDAQ COMP picked, its statistics on their way: "${h1}"`,
+      nk && /size = index weight/.test(h0 ?? "") && /size = index weight/.test(h1 ?? "") && !/Nasdaq's list/.test(h1 ?? "") && errs.length === 0, { h0, h1, errs });
+    await ctx.close(); }
+  // 16d (STALE-2's re-check) a sector's drawer left open across Back, the statistics of the page gone back to on their
+  // way: titled by the list its rows are of, its short column FINRA's ("Short vol %"), not the page's (on main "NIKKEI
+  // 225" and JPX's "Short pos %" over the S&P 500's rows)
+  {
+    console.log(`\n[16d EQUITIES' sector drawer across Back, NIKKEI 225's statistics on their way, desktop]`);
+    const { ctx, p, errs } = await fresh(b, DESK[1]);
+    await p.goto(LIVE + DESK[2] + "#research", { waitUntil: "domcontentloaded" });
+    const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); return { NK225: m.mockAction("index_stats", { idx: "NK225" }), SP500: m.mockAction("index_stats", { idx: "SP500" }) }; });
+    let hold = false, open; const gate = new Promise((res) => { open = res; });
+    await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
+      if (a === "jp_shorts") return r.abort("internetdisconnected").catch(() => {});
+      if (a === "breadth_history") return send(r, 200, { rows: [] });
+      if (a === "index_stats") { const idx = u.get("idx"); if (idx === "NK225" && hold) await gate; return send(r, 200, M[idx] ?? { idx, rows: [] }); }
+      return r.fallback(); });
+    await go(p, "#equities/nk225");
+    const cnt = () => p.evaluate(() => document.querySelector(".ix-cnt")?.textContent ?? "");
+    const nk = await until(async () => /225 of 225/.test(await cnt()), 10000);
+    await pick(p, "Index", "spx"); const sp = await until(async () => /503 of 503/.test(await cnt()), 10000); await sleep(300);
+    await p.locator('.panel[data-k="eq-sectors"] tbody .lnk').first().click({ timeout: 3000 }).catch(() => {});
+    const dr = () => p.evaluate(() => { const d = document.querySelector(".drawer"); if (!d) return null; const t = (e) => e?.textContent.replace(/\s+/g, " ").trim() ?? null;
+      return { title: t(d.querySelector(".phead .pno")), short: [...d.querySelectorAll("thead th")].map(t).filter((x) => /^Short/.test(x)).join("|") || null }; });
+    const d0 = await until(async () => !!(await dr()), 3000) ? await dr() : null;
+    hold = true; await p.goBack(); await sleep(800); const d1 = await dr(); open();
+    ck(`NIKKEI 225 (${nk}), then the S&P 500 (${sp}) and a sector's drawer: ${JSON.stringify(d0)}; Back, NIKKEI 225's statistics on their way: ${JSON.stringify(d1)}`,
+      nk && sp && !!d0 && /S&P 500/.test(d0.title ?? "") && !!d1 && /S&P 500/.test(d1.title ?? "") && d1.short === d0.short && !/pos/.test(d1.short ?? "") && errs.length === 0, { d0, d1, errs });
     await ctx.close(); }
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);

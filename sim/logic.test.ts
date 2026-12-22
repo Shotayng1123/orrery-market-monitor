@@ -6917,7 +6917,8 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     // line under the head, I4b3; the third finding on the part): the words' exports are gone from lib/labels.ts, the
     // component and the styles that drew them from the tree, and the badge is main's: after the as-of words in the
     // phone's sticky head and in the computer's panels' heads, its tooltip the index's statsNote (TAIEX's the sentence
-    // above, with no count and no date, on both layouts)
+    // above, with no count and no date, on both layouts); since STALE-2's review the note of the page whose list the
+    // statistics on hand are, `sp`, the picked page's once its own statistics land
     const wordsLeft = ["standInNote", "standInLong", "standInShort", "STAND_IN_PHONE", "STAND_IN_SHEET"].filter((k) => k in W);
     const compDir = (listDir(new URL("../web/src/components/", import.meta.url)) as unknown as string[]).filter((n) => /^StandIn\./.test(n));
     const eqCode = readText(new URL("../web/src/views/Equities.tsx", import.meta.url), "utf8") as string, phCode = readText(new URL("../web/src/views/EquitiesPhone.tsx", import.meta.url), "utf8") as string;
@@ -6926,7 +6927,7 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
     const phSub = phCode.includes(`<Screen title={TAB.equities} subBelow sub={<>{of || (emptyOf(st) === "answered" ? "" : emptyOf(st) === "failed" ? <span className="warn">{st.error}</span> : "loading…")}{sp.statsNote && ${BADGE}}</>}`), eqBadge = eqCode.includes(`const standIn = sp.statsNote ? ${BADGE} : null;`);
     const eqUses = (eqCode.match(/\{standIn\}|, standIn\)/g) ?? []).length, wordsUsed = [...`${eqCode}\n${phCode}`.matchAll(/StandIn\b|standInNote|STAND_IN_\w+|si-(?:line|ph|badge)|PhoneStandIn|StripStandIn/g)].map((m) => m[0]);
     const siCss = css.match(/\.si-[\w-]+/g) ?? [], holdLeft = mockCode.match(/om_mock_hold|__omLetGo|mockHeld/g) ?? [];
-    ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled ix.statsNote (${phSub}); the computer's badge main's (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
+    ck(`STAND-IN in no words, live's badge on both layouts (rule 16): lib/labels.ts exports no words for it (${wordsLeft.join(", ") || "none"}), components/ holds no StandIn file (${compDir.join(", ") || "none"}), tokens.css no .si- style (${siCss.join(", ") || "none"}), the views name none of them (${wordsUsed.join(", ") || "none"}); the phone's sticky head is main's, "{of}" then the badge titled by the statistics' own page, sp.statsNote (${phSub}); the computer's badge titled so too (${eqBadge}), drawn in the panels' heads (${eqUses} places); EQUITIES' strip the period controls and the count only, as live; the mock's hold knob gone with the checks that used it (${holdLeft.join(", ") || "none"})`,
       wordsLeft.length === 0 && compDir.length === 0 && siCss.length === 0 && wordsUsed.length === 0 && phSub && eqBadge && eqUses >= 6 && holdLeft.length === 0 && /<div className="c12">\{toggle\}<PeriodBar [^>]*\/>\{s && <PricedCount [^>]*\/>\}<\/div>/.test(eqCode), { wordsLeft, compDir, siCss, wordsUsed, phSub, eqBadge, eqUses, holdLeft });
     // I4b4-L1 (the layout re-check of 9 Dec 2026): TAIEX's line under EQUITIES' title on a phone keeps the list's id, as
     // every page's does there while the owner's Q1 is open (the designer's ruling of 1 Dec 2026), with no "names" after it
@@ -12425,6 +12426,19 @@ for (const c of W.cases) {
       bar = null; r.open({ id: 3 }); await settle(); r.slowWait(); await settle(); const k = r.state, bk = bar; last().ok(R(3)); await settle();
       ck(`STALE-2 (its review): after the 404 an ask again that fails: ${said(j)}, bar ${bj ? bj.why : "none"}; the next one slow: ${said(j2)}, bar ${bj2 ? bj2.why : "none"}; another piece kept on this device, opened after it, slow: ${said(k)}${k.keptAt != null ? " (kept)" : ""}, bar ${bk ? bk.why : "none"} (${k3 ? "its copy read" : ""})`,
         j.data == null && j.error === DB && bj == null && j2.data == null && bj2 == null && idOf(k) === 3 && k.keptAt != null && !!bk && bk.why === "slow", { j, bj, j2, bj2, k, bk });
+      // its re-check: the 404 holds whatever the panel draws between (it was kept in the state, and went with the next
+      // piece drawn): report 1 removed, report 2 drawn from its kept copy under a failure, then report 1 again failing; and
+      // report 2 drawn at its slow wait, left unanswered, then report 1 again slow. No report 1, no bar, either way
+      const NC = () => new ApiError(0, "No connection to the Monitor's server");
+      const t = panel("report", { id: 1 }, true); await settle(); last().ok(R(1)); await settle();   // (RESEARCH's piece: its own request's answer only)
+      t.open({ id: 2 }); await settle(); last().ok(R(2)); await settle();
+      t.open({ id: 1 }); await settle(); last().no(NF()); await settle(); const x0 = t.state;
+      t.open({ id: 2 }); await settle(); last().no(NC()); await settle(); const x1 = t.state;
+      bar = null; t.open({ id: 1 }); await settle(); last().no(NC()); await settle(); const x2 = t.state, bx2 = bar;
+      t.open({ id: 2, v: 2 }); await settle(); t.slowWait(); await settle(); const x3 = t.state;
+      bar = null; t.open({ id: 1, v: 2 }); await settle(); t.slowWait(); await settle(); const x4 = t.state, bx4 = bar; last().no(NF()); await settle(); const x5 = t.state;
+      ck(`STALE-2 (its re-check): report 1 removed (${said(x0)}), report 2 drawn under a failure (${said(x1)}${x1.keptAt != null ? ", kept" : ""}), report 1 again failing: ${said(x2)}, bar ${bx2 ? bx2.why : "none"}; report 2 at its slow wait (${said(x3)}), report 1 again slow: ${said(x4)}, bar ${bx4 ? bx4.why : "none"}; its 404: ${said(x5)}`,
+        none(x0) && idOf(x1) === 2 && x1.keptAt != null && x2.data == null && bx2 == null && idOf(x3) === 2 && idOf(x4) !== 1 && bx4 == null && none(x5), { x0, x1, x2, bx2, x3, x4, bx4, x5 });
     }
     // as before: a counter that only asks again (`v`, WATCHLIST's list) changes no request; the same piece refused at a
     // refresh keeps what it shows, and the bar dates it (DB-R2b); another piece with no kept copy and no answer yet keeps

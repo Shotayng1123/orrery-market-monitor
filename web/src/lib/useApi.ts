@@ -11,7 +11,7 @@ import { held } from "./hold";
  *  `for` (STALE-1, 21 Dec 2026): the request `data` answers, its action and parameters as lib/keep.ts keys them (no `v`,
  *  a counter that only asks again): after a switch to another piece or symbol it is still the earlier one's until the
  *  new one's answer or kept copy is in. */
-export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean; for?: string | null; errFor?: string | null; retry?: boolean; other?: boolean; gone?: string | null }
+export interface ApiState<T> { data: T | null; error: string | null; loading: boolean; keptAt?: number | null; gotAt?: number | null; refused?: Exclude<NotFresh, "slow"> | null; missing?: boolean; for?: string | null; errFor?: string | null; retry?: boolean; other?: boolean }
 
 /** Why a request failed, as the bar says it (DB-R2b, 16 Dec 2026): null where it did not get through (the bar says
  *  there is no connection; since NET-3 an answer cut off while it was read too, lib/api.ts), the sign-in has ended, or
@@ -56,6 +56,11 @@ export function useApi<T>(action: string | null, params: Record<string, string |
   // keeps nothing (lib/keep.ts: no database in some private windows, or the site's data blocked, or an answer too large). Until STALE-1 the data on hand stayed whatever request it
   // answered, so a piece gone back to was drawn from it; since, data of another request goes where a read fails
   const mem = useRef(new Map<string, { data: unknown; at: number }>());
+  // the requests this panel's server last said there is no such thing of (a 404), by the account's key, each until an
+  // answer of it: no kept copy stands in for one of them, whatever the panel drew between, its slow wait or a failure of an
+  // ask again (STALE-2 and its re-check: kept in the state, it went with the next piece drawn, and the removed piece's kept
+  // copy came back the next time it was asked)
+  const gone = useRef(new Set<string>());
   const [again, setAgain] = useState(0);
   const waiting = useRef(false), wasRefused = useRef(false), onItsWay = useRef(false);
   waiting.current = state.keptAt != null || state.error != null;
@@ -115,14 +120,12 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       const kept = (kk ? await keepGet<T>(kk) : null) ?? (m ? { data: m.data as T, at: m.at } : null);
       if (!alive || (loading && answered)) return;   // the answer arrived while the store was being read
       // (`errFor`: the request the error is of, as `for` names the one the data answers: the review of ERR-2)
-      // (`gone`: the request the server last said there is no such thing of, kept through the failures of its asks again
-      // until an answer: STALE-2's review)
-      const why = error != null ? { refused, missing, errFor: mine, ...(missing ? { gone: mine } : {}) } : {}, none = error != null && missing;
+      const why = error != null ? { refused, missing, errFor: mine } : {}, none = error != null && missing, wasGone = !!kk && gone.current.has(kk);
       set((s) => (s.data != null && s.for === mine && !(none && s.keptAt != null) ? { ...s, ...why, error: error ?? s.error, loading }
         // (nor an ask again of this request after its own 404, its slow wait or its failure: the kept copy stood over "Not
         // found" until the 404 came back, at each minute's ask again (STALE-2), and came back with the next failure, under
         // its dated bar (STALE-2's review); a failure then says "Not read" over its words)
-        : kept && !none && !(s.data == null && s.gone === mine) ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
+        : kept && !none && !wasGone ? { data: kept.data, for: mine, error, loading, keptAt: kept.at, gotAt: kept.at, refused: error != null ? refused : null, missing: false, errFor: error != null ? mine : null }
         : s.data != null && loading ? { ...s, ...why, error: error ?? s.error, loading }
         : { ...s, ...why, data: null, for: null, keptAt: null, gotAt: null, error: error ?? s.error, loading, other: false }));
     };
@@ -139,7 +142,7 @@ export function useApi<T>(action: string | null, params: Record<string, string |
     onItsWay.current = true;
     api<T>(action, params)
       .then((d) => {
-        answered = true; clearTimeout(slow); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
+        answered = true; clearTimeout(slow); if (kk) gone.current.delete(kk); if (alive) { onItsWay.current = false; failed.current = false; refusedLast.current = false; }
         const at = Date.now();
         if (alive) set({ data: d, for: mine, error: null, loading: false, keptAt: null, gotAt: at, refused: null, missing: false });
         // (held in memory only where the device could not keep it: its re-check, a panel holding its last 16 answers where
@@ -153,6 +156,8 @@ export function useApi<T>(action: string | null, params: Record<string, string |
       })
       .catch((e: unknown) => {
         answered = true; clearTimeout(slow);
+        // (a 404 holds once the panel has moved on too: the server said so; at most 64 kept, the oldest going first)
+        if (kk && e instanceof ApiError && e.status === 404) { const g = gone.current; g.delete(kk); g.add(kk); if (g.size > 64) g.delete(g.values().next().value as string); }
         if (!alive) return;
         // NET-2: no answer, and the connection came back while this request was on its way: its BACK_EVENT found the panel
         // on its way and asked nothing, so it asks again now, once (an ask again that also gets none waits, as before, for the
