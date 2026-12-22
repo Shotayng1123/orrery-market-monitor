@@ -371,7 +371,7 @@ const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : 
     const { ctx, p, errs } = await fresh(b, DESK[1]);
     await p.goto(LIVE + DESK[2] + "#research", { waitUntil: "domcontentloaded" });
     const M = await p.evaluate(async () => { const m = await import("/orrery-market-monitor/src/lib/mock.ts"); const c = {}; for (const k of ["US", "JP", "DE", "EA", "EB", "GB", "CN", "KR", "TW", "IN", "AU", "CA", "CH", "SG"]) c[k] = m.mockAction("curve", { country: k, ago: "1M" }); return { c, policy: m.mockAction("policy", {}), hist: m.mockAction("policy_history", {}) }; });
-    let mode = kept ? "ok" : "500", k = 0, landed = 0; const us = [];
+    let mode = kept ? "ok" : "500", k = 0, landed = 0; const us = [], held = [];
     await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()).searchParams, a = u.get("action");
       if (a === "policy") return send(r, 200, M.policy);
       if (a === "policy_history") return send(r, 200, M.hist);
@@ -380,6 +380,7 @@ const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : 
         us.push(Date.now());
         if (mode === "ok") return send(r, 200, M.c.US);
         if (mode === "500") return send(r, 500, { error: DB_UNREAD });
+        if (plan === "last") { held.push(r); return; }   // (every ask held: its twelfth check, below)
         const w = plan[k++] ?? "ok";
         if (w === "500") return send(r, 500, { error: DB_UNREAD });
         if (typeof w === "number") await sleep(w);
@@ -388,17 +389,21 @@ const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : 
     await go(p, "#rates");
     let ready;
     const keys = () => p.evaluate(() => new Promise((res) => { const r = indexedDB.open("om-keep", 1); r.onsuccess = () => { try { const g = r.result.transaction("api").objectStore("api").getAllKeys(); g.onsuccess = () => res(g.result.map(String)); g.onerror = () => res([]); } catch { res([]); } }; r.onerror = () => res([]); }));
-    if (kept) { ready = await until(async () => (await keys()).some((x) => x.startsWith("-|curve|") && x.includes('"country":"US"')), 8000, 150); await sleep(800); await go(p, "#research"); await sleep(800); mode = "plan"; await go(p, "#rates"); }
+    if (kept) { ready = await until(async () => (await keys()).some((x) => x.startsWith("-|curve|") && x.includes('"country":"US"')), 8000, 150); await sleep(800); await go(p, "#research"); await sleep(800); mode = "plan"; await go(p, "#rates");
+      // ("last": every US ask held, then all but the last refused and the last answered 4 s on, so the setup holds however
+      // many times a panel asks as it mounts: React's StrictMode asks twice in development, a build once. Until STALE-2's
+      // twelfth check 17c's plan counted on the twice)
+      if (plan === "last") { await sleep(600); const last = held.pop(); for (const r of held.splice(0)) await send(r, 500, { error: DB_UNREAD }); await sleep(3400); if (last) { landed = Date.now(); await send(last, 200, M.c.US); } } }
     else { ready = await until(async () => us.length >= 2, 8000); await sleep(1500); mode = "plan"; await p.evaluate(() => window.dispatchEvent(new Event("om:refresh")));
       if (detour) { await sleep(500); await go(p, "#research"); await sleep(500); await go(p, "#rates"); } }
     const got = await until(async () => landed > 0, 9000); await sleep(2500);
     const after = us.filter((t) => t > landed).length;
-    ck(`${kept ? "the US curve kept on this device" : "both panels refused"} (${ready})${detour ? ", RESEARCH and back while the first is on its way" : ""}; ${plan.join(", ")}: the first answer landed (${got}), the US curve asked again ${after} time(s) after it`,
+    ck(`${kept ? "the US curve kept on this device" : "both panels refused"} (${ready})${detour ? ", RESEARCH and back while the first is on its way" : ""}; ${Array.isArray(plan) ? plan.join(", ") : "every ask held, all but the last refused, the last answered 4 s on"}: the first answer landed (${got}), the US curve asked again ${after} time(s) after it`,
       ready && got && after === 0 && errs.length === 0, { plan, asks: us.length, after, errs });
     await ctx.close();
   };
   await ratesUS("17b RATES & FX's two US curve panels refused, at the refresh one answered 0.3 s on and the other refused at once, desktop", [300, "500"], false);
-  await ratesUS("17c RATES & FX's two US curve panels, the US curve kept, RATES opened again: one refused, the other answered past its slow wait, desktop", ["500", "500", "500", 4000], true);
+  await ratesUS("17c RATES & FX's two US curve panels, the US curve kept, RATES opened again: one refused, the other answered past its slow wait, desktop", "last", true);
   // 17d (its seventh check) an answer to an ask left: both refused; at the refresh one ask held 3 s then answered, the
   // other refused; RESEARCH and back, the panels' new asks refused. The answer lands for an ask no panel has, and both
   // hear it: the first refused hearer said the server serves again inside the telling, and the second, not yet told,
@@ -480,9 +485,10 @@ const said = (v) => (v.doc ? v.doc : v.line ? `"${v.title}" over "${v.line}"` : 
       notesAsks++; return notesRefused ? send(r, 500, { error: DB_UNREAD }) : r.fallback(); });
     await p.goto(LIVE + DESK[2] + "#research/report:2", { waitUntil: "networkidle" });
     const read = await until(async () => piece(await view(p, "desktop"), 2, "desktop"), 10000) && await keptIn(p, '-|report|{"id":2}');
-    notesRefused = true; how["report:1"] = "500";
+    notesRefused = true; how["report:1"] = "500"; const notesBefore = notesAsks;
     await go(p, "#research/report:1"); await sleep(300); await p.reload({ waitUntil: "domcontentloaded" });
-    const refused = await until(async () => (await view(p, "desktop")).title === "Not read" && /database/.test((await bar(p)) ?? ""), 10000) && notesAsks >= 3; await sleep(1500);
+    // (NOTES refused at least once since the reload, however many times it asks as it mounts: its twelfth check)
+    const refused = await until(async () => (await view(p, "desktop")).title === "Not read" && /database/.test((await bar(p)) ?? ""), 10000) && notesAsks > notesBefore; await sleep(1500);
     how["report:2"] = ["slow", 4000, "v2"]; await go(p, "#research/report:2"); await sleep(300);
     how["report:3"] = ["slow", 12000]; await go(p, "#research/report:3"); await sleep(300);
     how["report:2"] = ["slow", 15000]; await go(p, "#research/report:2"); await sleep(1800);
