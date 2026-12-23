@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef } from "react";
 import { Empty, ReadEmpty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
@@ -11,6 +11,7 @@ import { useApi } from "../lib/useApi";
 import { keepKey } from "../lib/keep";
 import { INDICES } from "../lib/indices";
 import { emptyOf } from "../lib/failed";
+import { useEntryState } from "../lib/nav";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
@@ -109,20 +110,23 @@ const SORTS: PickOption<SortKey>[] = [{ value: "pct1d", label: "1D %" }, { value
 const SORT_W: Record<SortKey, string> = { pct1d: "1D", pct1w: "1W", pct1m: "1M", pct3m: "3M", pct12m: "12M", vs200: "VS 200D", pos52: "52W RANGE", mcap: "MKT CAP", turnover: "TURNOVER", mf_net: "NET FLOW" };
 const LIM_PICKS: PickOption<"" | "up" | "down">[] = [{ value: "", label: "Any" }, { value: "up", label: "Up" }, { value: "down", label: "Down" }];
 function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
-  const [q, setQ] = useState("");
-  const [sector, setSector] = useState("All");
-  const [above200, setAbove200] = useState(false);
-  const [nearHi, setNearHi] = useState(false);
-  const [nearLo, setNearLo] = useState(false);
-  const [sort, setSort] = useState<SortKey>("pct1d");
-  const [desc, setDesc] = useState(true);
-  const [shown, setShown] = useState(PAGE);
+  // the search, the picks, the toggles and how many lines are shown stay with this visit of the page: Back from a name
+  // opened here finds the list as it was left, the line tapped where it stood (lib/nav.ts; PHONE-1, 22 Dec 2026: the
+  // list came back with its first thirty lines in its first order, another name where the reader had been)
+  const [q, setQ] = useEntryState("scr.q", "");
+  const [sector, setSector] = useEntryState("scr.sector", "All");
+  const [above200, setAbove200] = useEntryState("scr.above200", false);
+  const [nearHi, setNearHi] = useEntryState("scr.nearHi", false);
+  const [nearLo, setNearLo] = useEntryState("scr.nearLo", false);
+  const [sort, setSort] = useEntryState<SortKey>("scr.sort", "pct1d");
+  const [desc, setDesc] = useEntryState("scr.desc", true);
+  const [shown, setShown] = useEntryState("scr.shown", PAGE);
   // the filters "at limit up" and "at limit down" (slice L-4; A's spec §1.7, the owner's card 1 of 24 Nov 2026), on a
   // Tokyo list with the chip's switch on: one more pick, "Limit", the rows whose print is at that limit, as the server
   // marks them (`lim`). Shown only where it adds no line to the picks, whichever choice is made: beside Order, where
   // that line has room for it as wide as with Down (L-4 fix 3: at 320 px GitHub's faces took it onto a third line with
   // Any chosen). Where it has none it is not shown, and filters nothing (useFitsLine)
-  const [limSide, setLimSide] = useState<"" | "up" | "down">("");
+  const [limSide, setLimSide] = useEntryState<"" | "up" | "down">("scr.limit", "");
   const picks = useRef<HTMLDivElement>(null), jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX");
   const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sector}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
@@ -151,16 +155,17 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
       <div className="mp-card">
         {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star limOn={limOn} />) : <Empty title="No names match">Loosen the filters.</Empty>}
       </div>
-      {rows.length > shown && <button type="button" className="mp-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more of {rows.length}</button>}
+      {rows.length > shown && <button type="button" className="mp-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more of {rows.length}</button>}
     </>
   );
 }
 
 export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: string) => void; tick: number }) {
   const { pages, of: pageOf } = useIndexPages(), ix = pageOf(sub);
-  const [period, setPeriod] = useState<ChartPeriod>("12M");
-  const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
-  const [open, setOpen] = useState<string | null>(null);
+  // kept with this visit of the page as MARKETS' are (B-28): the open driver above the lists sets their place
+  const [period, setPeriod] = useEntryState<ChartPeriod>("eq.period", "12M");
+  const [sigmaWindow, setSigmaWindow] = useEntryState<SigmaWindow>("eq.window", "m12");
+  const [open, setOpen] = useEntryState<string | null>("eq.open", null);
   const table = useApi<{ rows: TableRow[]; asOf: string }>("table", undefined, tick);
   const st = useApi<IndexStats>("index_stats", { idx: ix.stats }, Math.floor(tick / 5));
   const bh = useApi<{ rows: BreadthRow[] }>("breadth_history", { idx: ix.stats, days: 1100 }, Math.floor(tick / 30));

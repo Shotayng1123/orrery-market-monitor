@@ -14,6 +14,7 @@ import { fmtDate, fmtStamp } from "../lib/time";
 import { MKT_CAP } from "../lib/labels";
 import { stockMarketOf, StatementTable, type AssetFull } from "./AssetLegacy";
 import { pageLive } from "../lib/opens";
+import { navBack } from "../lib/nav";
 
 /** A stock's page for a phone as it was before 18 Nov 2026. Kept for a server that does not yet answer the `stock`
  *  action: views/AssetPhone.tsx falls back to it. */
@@ -24,14 +25,13 @@ function Wide({ children }: { children: ReactNode }) {
   useLayoutEffect(() => { const el = box.current; if (el) el.scrollLeft = el.scrollWidth; }, []);
   return <div className="mp-xs" ref={box}>{children}</div>;
 }
-const back = () => { if (history.length > 1) history.back(); else location.hash = "market"; };
 
 export function AssetPhoneLegacy({ symbol, tick }: { symbol: string; tick: number }) {
   const [period, setPeriod] = useState<ChartPeriod>("12M");
   const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
   const a = useApi<AssetFull>(symbol ? "asset" : null, { symbol, lite: 1 }, Math.floor(tick / 5));
   const d = a.data && a.data.symbol ? a.data : null;
-  const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
+  const backBtn = <button type="button" className="mp-back" onClick={navBack}>&#8249; Back</button>;
   if (!d) return (
     <div className="mp"><header className="mp-head doc">{backBtn}</header>
       <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && (!a.loading || a.retry) ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>

@@ -24,6 +24,7 @@ import { chartRow, GuidanceLine, MoveText, profileOf, shortLine } from "./Asset"
 import { fmtResultsDate, resultsWords } from "../lib/results";
 import { AssetPhoneLegacy } from "./AssetPhoneLegacy";
 import { InstrumentPhone } from "./InstrumentPhone";
+import { navBack } from "../lib/nav";
 import { isInstrumentPage } from "../lib/instrument";
 
 /** A stock's own page for a phone (Shota, 18 Nov 2026): the same content as the desktop page (views/Asset.tsx),
@@ -35,7 +36,6 @@ import { isInstrumentPage } from "../lib/instrument";
  *  ringed); a tap on the chart puts its crosshair and read-out on the tapped day (D-42, components/SigmaChart.tsx). */
 const WINDOWS: PickOption<SigmaWindow>[] = [{ value: "m1", label: "1M" }, { value: "m12", label: "12M" }, { value: "m36", label: "36M" }];
 const VIEWS: PickOption<"annual" | "quarterly">[] = [{ value: "annual", label: "Annual" }, { value: "quarterly", label: "Quarterly" }];
-const back = () => { if (history.length > 1) history.back(); else location.hash = "market"; };
 const KV = ({ k, children, sub }: { k: ReactNode; children: ReactNode; sub?: ReactNode }) => <tr><td>{k}{sub != null && <small>{sub}</small>}</td><td>{children}</td></tr>;
 
 export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
@@ -50,7 +50,7 @@ export function AssetPhone({ symbol, tick }: { symbol: string; tick: number }) {
   const lx = lm.limits ? limitsLine(lm.limits, a.data?.asOf) : null;   // Key data's daily limits (slice L-3b), of the print's session: JPX's credit on the line, a tap for the whole of it
   if (a.error === "unknown action") return <AssetPhoneLegacy symbol={symbol} tick={tick} />;   // a server from before this page
   const d = a.data && a.data.symbol && a.data.symbol.toUpperCase() === symbol.toUpperCase() ? a.data : null;   // the answer for this address only: another name's, kept while this one loads or fails, is not shown under it
-  const backBtn = <button type="button" className="mp-back" onClick={back}>&#8249; Back</button>;
+  const backBtn = <button type="button" className="mp-back" onClick={navBack}>&#8249; Back</button>;
   if (!d) return (
     <div className="mp" data-symbol={symbol}><header className="mp-head doc">{backBtn}</header>
       <div className="mp-card gap">{!symbol ? <Empty title="No symbol">Use the search button at the top.</Empty> : a.error && (!a.loading || a.retry) ? <Empty title={failedTitle(a)}>{a.error}</Empty> : <Empty title="Loading">{symbol}</Empty>}</div>

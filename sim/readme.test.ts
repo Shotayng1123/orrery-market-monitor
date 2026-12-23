@@ -2184,9 +2184,61 @@ console.log("\n[PF-R] PF-R (22 Dec 2026): the README's words for the paper book'
   // (since STALE-2 merged first, its entry, `stale-review-2`, comes before this one; this entry is the last and holds the head)
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), entry = /a suite of their own since its ninth check, `stale-review-2`, [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and PF-R's new suite `pf-refused` \((\d+)\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
-  const sums = !!head && !!entry && n(entry[1]) + n(entry[3]) === n(entry[4]) && n(entry[2]) + 1 === n(entry[5]) && entry[4] === head[1] && entry[5] === head[2];
-  ck(`PF-R: the README's history of the browser checks adds \`pf-refused\` (${entry ? `${entry[3]}: ${entry[1]} in ${entry[2]} suites to ${entry[4]} in ${entry[5]}` : "no such entry"}), the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${flat.includes("and STALE-2's `stale-review-2` and PF-R's `pf-refused` together is not timed")}), and run.cjs runs it (${run.includes('{ name: "pf-refused", needs: ["standin"] }')})`,
-    sums && flat.includes("and STALE-2's `stale-review-2` and PF-R's `pf-refused` together is not timed") && run.includes('{ name: "pf-refused", needs: ["standin"] }'), { head: head?.slice(1), entry: entry?.slice(1) });
+  // (since PHONE-1, 23 Dec 2026, an entry follows it, which starts from its total and ends at the head's: [PH1])
+  const followed = !!entry && flat.includes(`(${entry[4]} in ${entry[5]} suites, counted on the engineer's machine; GitHub's letter placement counts 2 more), and PHONE-1's new suite \`phone-back\``);
+  const sums = !!head && !!entry && n(entry[1]) + n(entry[3]) === n(entry[4]) && n(entry[2]) + 1 === n(entry[5]) && followed;
+  ck(`PF-R: the README's history of the browser checks adds \`pf-refused\` (${entry ? `${entry[3]}: ${entry[1]} in ${entry[2]} suites to ${entry[4]} in ${entry[5]}` : "no such entry"}), followed by PHONE-1's entry from that total (${followed}; the head ${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${flat.includes("and STALE-2's `stale-review-2` and PF-R's `pf-refused` and PHONE-1's `phone-back` together is not timed")}), and run.cjs runs it (${run.includes('{ name: "pf-refused", needs: ["standin"] }')})`,
+    sums && flat.includes("and STALE-2's `stale-review-2` and PF-R's `pf-refused` and PHONE-1's `phone-back` together is not timed") && run.includes('{ name: "pf-refused", needs: ["standin"] }'), { head: head?.slice(1), entry: entry?.slice(1) });
+}
+
+console.log("\n[PH1] PHONE-1 (22 Dec 2026): a name's page's own \"‹ Back\", NEWS's, EQUITIES' and WATCHLIST's lists kept after Back, and a phone's 44-px taps, as README.md says, held to the page's code and to the suite");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const bare = (t: string): string => t.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");   // the code without its comments
+  const webFiles = (d: string): string[] => readdirSync(new URL(`../web/src/${d}`, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? webFiles(`${d}${e.name}/`) : /\.(ts|tsx)$/.test(e.name) ? [`${d}${e.name}`] : []));
+  const nav = src("web/src/lib/nav.ts"), run = src("web/e2e/run.cjs"), suite = src("web/e2e/phone-back.cjs"), css = src("web/src/styles/tokens.css");
+  // (1) PH-BACK-1: "‹ Back" by the entry's own state, never by history.length (a sheet, Help and a tab visited and left
+  // count in it: as its window's first entry it did nothing, and after another site's page it left the Monitor)
+  const BACK = `A name's page's own "‹ Back" goes back to the Monitor's entry the page was opened from, which the entry's state names, also after the page is loaded again, and opens MARKETS where it names none (the window's first entry, one after another site's page, one a new load of the page begins on)`;
+  const byLength = webFiles("").filter((f) => /history\.length/.test(bare(src(`web/src/${f}`))));
+  const navOk = nav.includes('if (madeFromOurs()) { try { history.back(); return; } catch { /* no history: MARKETS below */ } }\n  location.hash = "market";') && nav.includes("current = stamp(current);") && nav.includes("...(from ? { [FROM]: from } : {})") && nav.includes('const KEY = "omNav", FROM = "omNavFrom"');
+  const pages = ["AssetPhone", "InstrumentPhone", "AssetPhoneLegacy"].filter((v) => { const t = src(`web/src/views/${v}.tsx`); return t.includes('import { navBack } from "../lib/nav";') && t.includes('className="mp-back" onClick={navBack}'); });
+  ck(`PH-BACK-1: the README says "${BACK.slice(0, 80)}…" (${flat.includes(BACK)}); lib/nav.ts names the entry each new entry was made from and goes back only from such an entry, else to MARKETS (${navOk}); the stock page, an instrument's and the page for a server from before use it (${pages.join(", ") || "none"}); no file of the page decides by history.length (${byLength.join(", ") || "none"})`,
+    flat.includes(BACK) && navOk && pages.length === 3 && byLength.length === 0, { back: flat.includes(BACK), navOk, pages, byLength });
+  // (2) PH-BACK-2: the phone's NEWS, EQUITIES and WATCHLIST keep their lists' state with the entry (lib/nav.ts
+  // useEntryState), as MARKETS and RATES & FX keep their open row; and an entry that comes on screen while the view
+  // stays drawn (EQUITIES' Index pick, Back and Forward between two indices) keeps what the view shows
+  const KEEP = "NEWS's, EQUITIES' and WATCHLIST's picks and the rows they show as they were left (since PHONE-1, 22 Dec 2026)";
+  const CARRY = "EQUITIES' also on another index its Index pick took them to, as they stood on the screen";
+  const carried = nav.includes("const at = useRef(current);\n  useLayoutEffect(() => { if (at.current === current) return; at.current = current; if (current) entryUi.set(current, { ...(entryUi.get(current) ?? {}), [name]: v }); });");
+  const names = (f: string): string[] => [...bare(src(`web/src/views/${f}.tsx`)).matchAll(/useEntryState(?:<[^>]*>)?\("([^"]+)"/g)].map((m) => m[1]);
+  const want: Record<string, string[]> = {
+    NewsPhone: ["news.type", "news.impact", "news.scope", "news.ccy", "news.region", "news.big", "news.category", "news.shown"],
+    EquitiesPhone: ["scr.q", "scr.sector", "scr.above200", "scr.nearHi", "scr.nearLo", "scr.sort", "scr.desc", "scr.shown", "scr.limit", "eq.period", "eq.window", "eq.open"],
+    WatchlistPhone: ["watch.period"],
+  };
+  const kept = Object.entries(want).map(([f, w]) => ({ f, ok: JSON.stringify(names(f).sort()) === JSON.stringify([...w].sort()) }));
+  const noPlain = !/\buseState\b/.test(bare(src("web/src/views/NewsPhone.tsx"))) && !/\buseState\b/.test(bare(src("web/src/views/EquitiesPhone.tsx"))) && !/useState<Key>/.test(src("web/src/views/WatchlistPhone.tsx"));
+  ck(`PH-BACK-2: the README says lib/nav.ts keeps "${KEEP}" (${flat.includes(KEEP)}), "${CARRY}" (${flat.includes(CARRY)}), and each view keeps them with useEntryState (${kept.map((k) => `${k.f} ${k.ok}`).join(", ")}), none of them in a plain useState (${noPlain}), which writes what is shown to an entry that comes on screen while the view stays drawn (${carried})`,
+    flat.includes(KEEP) && flat.includes(CARRY) && kept.every((k) => k.ok) && noPlain && carried, { keep: flat.includes(KEEP), carry: flat.includes(CARRY), carried, kept, names: Object.keys(want).map(names) });
+  // (3) PH-TAP-MENU and PH-TAP-SRC: the README's phone rule, 44 x 44 px, for the menu's chips, Help's CLOSE and a piece's
+  // sources, in rules of the phone layout and of a phone's RESEARCH piece only (a computer's are as they were)
+  const TAPS = "and 44 x 44 px or more to the finger for each chip of the phone's menu, Help's CLOSE and each source of an opened RESEARCH piece, a computer's as they were";
+  const rules = {
+    menu: css.includes("body.pv2 #topbar .bmq .chip-sm,body.pv2 #topbar .bmq .chip{font-size:13px;line-height:20px;letter-spacing:.04em;padding:11px 13px;margin:0;border-radius:9px;min-height:44px}") && css.includes("body.pv2 #topbar .bmq #help-ctl{min-width:44px}"),
+    close: css.includes("body.pv2 .helphead .chip-sm{font-size:13px;line-height:20px;padding:11px 13px;border-radius:9px;min-width:44px;min-height:44px;text-align:center}"),
+    sources: css.includes(".mp-doc .src li>a{display:flex;align-items:center;min-height:44px;padding:4px 0}") && css.includes("@media print{.mp-doc .src li{margin:0 0 8px}.mp-doc .src li>a{display:inline;min-height:0;padding:0}}"),
+  };
+  ck(`PH-TAP-MENU, PH-TAP-SRC: the README says the suite holds "${TAPS.slice(4, 90)}…" (${flat.includes(TAPS)}), as web/src/styles/tokens.css draws them (${Object.entries(rules).map(([k, v]) => `${k} ${v}`).join(", ")}), and the suite measures them (${suite.includes('const CHIPS = ["#nxt", "#hlth", "#help-ctl", "#ntf-ctl", "#a2hs", "#pv2-off", "#userchip"];') && suite.includes('const big = (x) => !x.none && x.w >= 43.9 && x.h >= 43.9;') && suite.includes("const midOk = (x) => Math.abs(x.mid) <= 1.3;")})`,
+    flat.includes(TAPS) && Object.values(rules).every(Boolean) && suite.includes('const CHIPS = ["#nxt", "#hlth", "#help-ctl", "#ntf-ctl", "#a2hs", "#pv2-off", "#userchip"];') && suite.includes("const big = (x) => !x.none && x.w >= 43.9 && x.h >= 43.9;") && suite.includes("const midOk = (x) => Math.abs(x.mid) <= 1.3;"), rules);
+  // (4) the suite in the README's lists: the history of the total, from PF-R's to the head's, and the untimed run
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), last = /PF-R's new suite `pf-refused` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and PHONE-1's new suite `phone-back` \((\d+)\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]) && last[4] === head[1] && last[5] === head[2];
+  const listed = run.includes('{ name: "phone-back", needs: ["mock", "standin"] }'), checks = (suite.match(/\bck\(`/g) ?? []).length;
+  ck(`PHONE-1: the README's history of the browser checks adds \`phone-back\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${flat.includes("and PHONE-1's `phone-back` together is not timed")}), describes it by name (${flat.includes("(`phone-back`: a name's page's own")}), and run.cjs runs it (${listed})`,
+    sums && flat.includes("and PHONE-1's `phone-back` together is not timed") && flat.includes("(`phone-back`: a name's page's own") && listed && checks > 0, { head: head?.slice(1), last: last?.slice(1), checks });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

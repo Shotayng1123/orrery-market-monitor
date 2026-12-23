@@ -20,8 +20,21 @@
 //     marks itself likewise while an answer of its own that draws above its list is on its way: WATCHLIST's line of
 //     the markets that are shut is at its full length once the market table has come (it grew by 42 px above the row),
 //     and a phone's MARKETS draws its morning note above the list (44 px). NEWS and EQUITIES do not mark theirs yet.
-//   - A list's own state that sets its height (MARKETS' and RATES & FX's open row on a phone) is kept with its entry
-//     (useEntryState), so Back finds the row open where it was.
+//   - A list's own state that sets its height or its rows (MARKETS' and RATES & FX's open row on a phone; NEWS's,
+//     EQUITIES' and WATCHLIST's picks and how many of their rows are shown, since PHONE-1, 22 Dec 2026) is kept with
+//     its entry (useEntryState), so Back finds the row open where it was and the list drawn as it was left. A view
+//     that stays drawn while the entry on screen changes under it (another index on EQUITIES, picked, or gone back or
+//     forward to) shows what it showed, as before, and the entry now on screen keeps that too: a screener sorted on
+//     NIKKEI 225 and carried to TOPIX by the Index pick comes back from a name's page as it was on TOPIX, not in its
+//     first order at 12M, and Back to NIKKEI 225 then a name's page and "‹ Back" show NIKKEI 225 as it was on the
+//     screen, not as it was first picked there.
+//   - A name's page's own "‹ Back" (navBack, PHONE-1): an entry made here from another of the Monitor's entries also
+//     names that entry (omNavFrom), which is then the entry before it in the window's history; Back goes there. Any
+//     other entry (the window's first, one after another site's page, one a fresh load of the page starts on) has no
+//     Monitor's entry before it that the page knows of, and "‹ Back" opens MARKETS. Until then it went by
+//     history.length, which a sheet, Help or a tab visited and left counts too: as its window's first entry, after a
+//     sheet had been opened and closed, it called the browser's Back there and nothing happened, and after another
+//     site's page it left the Monitor for it.
 //   - In the Home Screen app's frame (lib/scroller.ts) the page scrolls in an element of its own, which the browser's
 //     restoring does not reach. Back or Forward to a tab showed it at the place of the tab just left, or at the top
 //     (0 of 36 returns right), and Forward to a name's page could show it at its list's place, the name off the screen
@@ -42,12 +55,12 @@
 // all there is, as before; in the frame, the page's top.
 // Which pages open at their top is the rule in lib/pagetop.ts, a file that imports nothing: the logic checks read it
 // on GitHub, where React is not installed and this file, which imports it for useEntryState, cannot be loaded.
-import { useCallback, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { opensAnotherTab, opensAtTop, type NavRoute } from "./pagetop";
 import { PHONE } from "./phone";
 import { pageScroll, scroller, scrollToY } from "./scroller";
 
-const KEY = "omNav", HOLD_MS = 5000, QUIET_MS = 300;
+const KEY = "omNav", FROM = "omNavFrom", HOLD_MS = 5000, QUIET_MS = 300;
 /** A view draws an element with this attribute until the answers that set the height above its list have come
  *  (WATCHLIST's names and the market table; a phone's MARKETS' morning note). */
 export const NAV_WAIT = "data-nav-wait";
@@ -66,10 +79,19 @@ const onPhone = (): boolean => { try { return window.matchMedia(PHONE).matches; 
 function keyOf(): string | null {
   try { const s = history.state as Record<string, unknown> | null; return s && typeof s === "object" && typeof s[KEY] === "string" ? (s[KEY] as string) : null; } catch { return null; }
 }
-function stamp(): string {
+/** The entry on screen gets its key; `from`: the key of the Monitor's entry it was made from, the one before it. */
+function stamp(from: string | null = null): string {
   const k = `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}`;
-  try { const s = history.state as Record<string, unknown> | null; history.replaceState({ ...(s && typeof s === "object" ? s : {}), [KEY]: k }, ""); } catch { /* the entry stays unmarked: Back is then the browser's alone */ }
+  try {
+    const s = history.state as Record<string, unknown> | null, was: Record<string, unknown> = { ...(s && typeof s === "object" ? s : {}) };
+    delete was[FROM];
+    history.replaceState({ ...was, [KEY]: k, ...(from ? { [FROM]: from } : {}) }, "");
+  } catch { /* the entry stays unmarked: Back is then the browser's alone */ }
   return k;
+}
+/** Whether the entry on screen was made here from another of the Monitor's entries (the one before it). */
+function madeFromOurs(): boolean {
+  try { const s = history.state as Record<string, unknown> | null; return !!s && typeof s === "object" && typeof s[FROM] === "string"; } catch { return false; }
 }
 
 /** Once, before the first page is drawn: the entry the Monitor opens on gets its key (a reload keeps the one it had). */
@@ -94,7 +116,7 @@ export function navChanged(route: NavRoute): void {
   if (k == null) {   // a new entry: a link, a name in a list, search, a tab
     const top = opensAtTop(shown, route);
     if (current) { if (top || framed) leftAt.set(current, left ?? pageScroll()); else leftAt.delete(current); }
-    current = stamp();
+    current = stamp(current);
     // another tab on a phone opens at its top, whatever set its address; RESEARCH has placed itself by then (its own
     // layout effect runs first), at its top as well
     pending = top || (opensAnotherTab(shown, route) && onPhone()) ? { top: true } : null;
@@ -115,6 +137,13 @@ export function navPopped(): void {
   const was = current;
   current = stamp();
   if (was) { leftAt.delete(was); const ui = entryUi.get(was); if (ui) entryUi.set(current, { ...ui }); }
+}
+
+/** A name's page's own "‹ Back" (AssetPhone, InstrumentPhone): back to the Monitor's entry the page was opened from,
+ *  where the entry on screen names one (the one before it in the window's history); otherwise MARKETS, a new entry. */
+export function navBack(): void {
+  if (madeFromOurs()) { try { history.back(); return; } catch { /* no history: MARKETS below */ } }
+  location.hash = "market";
 }
 
 /** Once the new page is drawn (App's layout effect, before it is painted): to its top, or back where it stood. */
@@ -168,5 +197,9 @@ export function useEntryState<T>(name: string, initial: T): [T, (v: T) => void] 
   const [v, setV] = useState<T>(() => { const m = current ? entryUi.get(current) : undefined; return m && name in m ? (m[name] as T) : initial; });
   // written to the entry on screen when it changes (the reader's own choice, so always on the page in view)
   const set = useCallback((x: T) => { setV(x); if (current) entryUi.set(current, { ...(entryUi.get(current) ?? {}), [name]: x }); }, [name]);
+  // and when the entry on screen changes while the view stays drawn (another index on EQUITIES): it keeps what is shown
+  // (a view that is drawn anew on the change reads the entry's own instead, above)
+  const at = useRef(current);
+  useLayoutEffect(() => { if (at.current === current) return; at.current = current; if (current) entryUi.set(current, { ...(entryUi.get(current) ?? {}), [name]: v }); });
   return [v, set];
 }
