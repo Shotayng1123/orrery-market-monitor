@@ -2257,22 +2257,21 @@ console.log("\n[FL1] FOLLOW-1 (23 Dec 2026): three faults main had, left by the 
   const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
   const pf = src("web/src/lib/pf.ts"), keep = src("web/src/lib/keep.ts"), nav = src("web/src/lib/nav.ts"), refused = src("web/e2e/pf-refused.cjs"), accounts = src("web/e2e/portfolio-accounts.cjs");
   // (1) a deleted book's 404 (and DELETE) takes the kept copies that name the book, not every copy that might: the list's
-  // where it has the book's row, the form's unless it fits a list kept no older than it (open count, names), each judged and removed in one transaction on the
+  // where it has the book's row, the form's as on main, the list's judged and removed in one transaction on the
   // device (a list answered meanwhile is judged as itself)
   const book = {
-    said: flat.includes("and since FOLLOW-1, 23 Dec 2026, takes only the kept copies that name the book: its own, the list of books' where it has its row, and the form's unless it fits a list kept without it and read no earlier than it, by its open count and its names") && flat.includes("while the list of books answered just before its 404, already without it, is kept, and so are the form's facts read after the deletion (since FOLLOW-1, 23 Dec 2026;")
-      && flat.includes("while the form's read after a rename elsewhere goes with the book, and a sign-in not to be remembered loses the form's copy from memory at once, whether the device's store answers or not (FOLLOW-1's review)"),
+    said: flat.includes("and since FOLLOW-1, 23 Dec 2026, takes the list of books' kept copy only where it has the book's row, with its own and the form's, as on main") && flat.includes("while the list of books answered just before its 404, already without it, is kept (since FOLLOW-1, 23 Dec 2026;")
+      && flat.includes("while the form's facts go with the 404, as on main, from memory at once whether the device's store answers or not (FOLLOW-1's review)"),
     // (its review: the form's copy by its fit with the list kept, not by one name; memory judged at once)
-    code: pf.includes("&& f.open === l.open && f.names.every((n) => l.rows.some((r) => r?.name === n));") && pf.includes("const vouches = (f: Kept<FormFacts>, l: Kept<ListAnswer> | null | undefined): boolean => !!l && l.at >= f.at && formFits(f.data, l.data, id);")
-      && pf.includes("if (mf && !vouches(mf, inTab.get(lk) as Kept<ListAnswer> | undefined)) inTab.delete(fk);")
-      && pf.includes("void keepDelIf<ListAnswer>(lk, hasBook).then(() => keepGet<ListAnswer>(lk)).then((l) => keepDelIf<FormFacts>(fk, (_f, kf) => !vouches(kf, l)));")
-      && pf.includes(".then((r) => { forgetBook(id); return r; });") && !pf.includes('drop(keepKey(who, "pf_list", {}))') && !pf.includes('drop(keepKey(who, "pf_form", {}))'),
+    // (its closing check: the form's copy goes as on main; only the list's is judged, by the book's row)
+    code: pf.includes('drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_form", {}));')
+      && pf.includes("if (ml && hasBook(ml.data)) inTab.delete(lk);") && pf.includes("void keepDelIf<ListAnswer>(lk, hasBook);") && !pf.includes("formFits")
+      && pf.includes(".then((r) => { forgetBook(id); return r; });") && !pf.includes('drop(keepKey(who, "pf_list", {}))'),
     keep: keep.includes("const t = db.transaction(STORE, \"readwrite\"), st = t.objectStore(STORE), rq = st.get(key);") && keep.includes("if (named) { gone = v!.data; st.delete(key); }"),
-    suites: refused.includes("[10 a deleted book: the list's answer without it, landing before the book's 404") && refused.includes(`seq === "pf_list 200, pf_get 404"`) && accounts.includes(`left.join() === "pf_list"`) && accounts.includes(`seq.indexOf("pf_get 404") > seq.lastIndexOf("pf_list 200")`) && accounts.includes(`left.join() === "pf_form,pf_list"`)
-      && accounts.includes(`JSON.stringify(form0) === JSON.stringify(["Tokyo L/S 2"])`) && accounts.includes("IDBFactory.prototype.open = function () { return {}; };")
-      && accounts.includes("a form's copy against an older list fitting it by a name another book carries") && accounts.includes("ok(got.count, { open: 0, names: [] }) && ok(got.name, { open: 2, names: [\"Tokyo L/S\", \"Book Whisky\"] })"),
+    suites: refused.includes("[10 a deleted book: the list's answer without it, landing before the book's 404") && refused.includes(`seq === "pf_list 200, pf_get 404"`) && accounts.includes(`left.join() === "pf_list"`) && accounts.includes(`seq.indexOf("pf_get 404") > seq.lastIndexOf("pf_list 200")`) && accounts.includes(`left.join() === "pf_list" && form1 == null`)
+      && accounts.includes("IDBFactory.prototype.open = function () { return {}; };"),
   };
-  ck(`FOLLOW-1 (a deleted book): the README says its 404 takes only the kept copies that name the book, and the list answered just before it and the form read after the deletion are kept (${book.said}); web/src/lib/pf.ts forgetBook judges the list's copy by the book's row and the form's by its fit with a list kept no older than it, its open count and its names (${book.code}), lib/keep.ts reads and removes in one transaction (${book.keep}), and pf-refused and portfolio-accounts check it (${book.suites})`, Object.values(book).every(Boolean), book);
+  ck(`FOLLOW-1 (a deleted book): the README says its 404 takes only the kept copies that name the book, and the list answered just before it and the form read after the deletion are kept (${book.said}); web/src/lib/pf.ts forgetBook judges the list's copy by the book's row and drops the form's as main did (${book.code}), lib/keep.ts reads and removes in one transaction (${book.keep}), and pf-refused and portfolio-accounts check it (${book.suites})`, Object.values(book).every(Boolean), book);
   // (2) ECONOMIC CALENDAR read with events none of which the picks leave: its own words, on both layouts, as the README
   // quotes them; the note's "no upcoming events in the feed yet" of the feed; the failure's title left to the owner (ERR-2)
   const cal = /ECONOMIC CALENDAR, read with events none of which the picks leave, says "([^"]+)" over "([^"]+)", and its note says the feed has no upcoming events only where it has none/.exec(flat);

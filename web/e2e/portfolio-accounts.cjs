@@ -6,8 +6,9 @@
 //       shown to the next account in the same tab, kept for the same person after an expired sign-in
 //   [2] what the page keeps on the device: nothing of a book on disk after a sign-in that was not to be remembered,
 //       nothing from an answer still on its way at sign-out, nothing of a deleted book, nothing at a start that
-//       finds no sign-in; and the list of books answered just before a deleted book's 404, already without it, kept,
-//       as are the form's facts read after the deletion (FOLLOW-1, 23 Dec 2026: the 404 took them too)
+//       finds no sign-in; and the list of books answered just before a deleted book's 404, already without it, kept
+//       (FOLLOW-1, 23 Dec 2026: the 404 took it too), the form's facts going with the 404 as on main, from memory at
+//       once whether the device's store answers or not
 //   [3] a create whose answer was lost: the next press of a changed form announces no book that was not created
 // Nothing here reads the machine's clock for a check: no figure on these screens depends on the hour.
 // Run from web/:  node e2e/run.cjs portfolio-accounts   (the runner starts the servers this needs; see e2e/run.cjs)
@@ -262,10 +263,10 @@ const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq =
     await ctx.close();
   }
   {
-    // FOLLOW-1 (23 Dec 2026; on main too): so do the form's facts read after the deletion, which no longer name the book.
-    // NEW PAPER PORTFOLIO opened once the book was deleted from another device, then the book's page (a link kept from
-    // before): its 404 took the form's fresh copy as well, and without a connection the form had nothing to draw until it
-    // was read again. Now the form's copy goes only where its names have the book's
+    // FOLLOW-1 (23 Dec 2026): the form's facts go with a deleted book's 404, also those read after the deletion, as on
+    // main: they hold no ids, and each rule that kept a form's copy (by the book's name; by its fit with the list kept,
+    // and a list no older than it) kept a stale one in some order of answers, the deleted book then counted open
+    // offline (FOLLOW-1's review, re-check and closing check). The list kept without the book stays
     const srv = standIn(E), { ctx, p, errs } = await open(b, srv, `#portfolio/${ID(1)}`);
     await signIn(p, A, { then: "#pf-overview" }); await p.waitForTimeout(500);
     srv.books[A].length = 0;   // deleted from another device
@@ -273,65 +274,9 @@ const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq =
     const had = await keptOf(p, A), form0 = had?.pf_form?.names ?? null;
     await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(700);
     const kept = await keptOf(p, A), left = Object.keys(kept ?? {}).sort(), form1 = kept?.pf_form?.names ?? null;
-    ck(`the book read, deleted elsewhere, then NEW PAPER PORTFOLIO's facts read (kept: ${Object.keys(had ?? {}).sort().join(", ")}; the form's names ${JSON.stringify(form0)}); the book's page opened again, its 404 drawn: kept on the device now ${left.join(", ") || "nothing"}${form1 ? `, the form's names ${JSON.stringify(form1)}` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
-      !!had?.pf_get && Array.isArray(form0) && form0.length === 0 && left.join() === "pf_form,pf_list" && Array.isArray(form1) && form1.length === 0 && !JSON.stringify(kept).includes("Tokyo L/S") && errs.length === 0, { had: Object.keys(had ?? {}), form0, left, form1, errs });
+    ck(`the book read, deleted elsewhere, then NEW PAPER PORTFOLIO's facts read (kept: ${Object.keys(had ?? {}).sort().join(", ")}; the form's names ${JSON.stringify(form0)}); the book's page opened again, its 404 drawn: kept on the device now ${left.join(", ") || "nothing"}, the form's facts gone with it as on main${form1 ? `, the form's names ${JSON.stringify(form1)}` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
+      !!had?.pf_get && Array.isArray(form0) && form0.length === 0 && left.join() === "pf_list" && form1 == null && !JSON.stringify(kept).includes("Tokyo L/S") && errs.length === 0, { had: Object.keys(had ?? {}), form0, left, form1, errs });
     await ctx.close();
-  }
-  {
-    // FOLLOW-1's review: the form's facts read after the book was renamed elsewhere (they name "Tokyo L/S 2"), the book's
-    // and the list's copies still with its old name, then the book deleted elsewhere: judged by the one name the 404
-    // found ("Tokyo L/S"), the form's copy stayed, and offline NEW PAPER PORTFOLIO counted the deleted book as open. A
-    // form's copy now stays only where it fits the list kept without the book (its open count, its names)
-    const srv = standIn(E), { ctx, p, errs } = await open(b, srv, `#portfolio/${ID(1)}`);
-    await signIn(p, A, { then: "#pf-overview" }); await p.waitForTimeout(500);
-    const was = srv.books[A][0]; srv.books[A][0] = { ...was, row: { ...was.row, name: "Tokyo L/S 2" }, full: { ...was.full, name: "Tokyo L/S 2" } };   // renamed elsewhere
-    await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(500);
-    const had = await keptOf(p, A), form0 = had?.pf_form?.names ?? null;
-    srv.books[A].length = 0;   // then deleted elsewhere
-    const seq = []; srv.script.pf_list = () => { seq.push("pf_list 200"); return null; };
-    srv.script.pf_get = (_c, r) => { setTimeout(() => { seq.push("pf_get 404"); void r.fulfill({ status: 404, contentType: "application/json", headers: CORS, body: JSON.stringify({ error: NO_SUCH }) }).catch(() => {}); }, 400); return "handled"; };
-    await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(700);
-    const kept = await keptOf(p, A), left = Object.keys(kept ?? {}).sort();
-    ck(`the book renamed elsewhere, NEW PAPER PORTFOLIO's facts read (the form's names ${JSON.stringify(form0)}), then the book deleted elsewhere and its page's 404 drawn (the answers, in order: ${seq.join(", ")}): kept on the device now ${left.join(", ") || "nothing"}, the deleted book named in none of it`,
-      JSON.stringify(form0) === JSON.stringify(["Tokyo L/S 2"]) && seq.indexOf("pf_get 404") > seq.lastIndexOf("pf_list 200") && left.join() === "pf_list" && !JSON.stringify(kept).includes("Tokyo L/S") && errs.length === 0, { form0, seq, left, errs });
-    await ctx.close();
-  }
-  {
-    // FOLLOW-1's re-check: a form's copy stays only where a list read no earlier than it fits it, by its open count and by
-    // each of its names; the deleted book's 404 answered before the list's (asked together, the list's 500 ms late).
-    // (a) the same name: ALL PORTFOLIOS read with Y "Tokyo L/S"; elsewhere Y deleted and X made with that name; the form
-    // read (X's); X deleted elsewhere: the old list fitted the form by Y's name, and the deleted book's form stayed.
-    // (b) the count: the form read with none open; Zulu made elsewhere and the list read (1 open): the names fit, the
-    // count not. (c) a name: the form read with X and W open; elsewhere X deleted and V made, the list read: the count
-    // fits, a name not. Each form's copy goes with X's 404 (a form judged by one half alone kept it)
-    const at = (id, name) => ({ row: { ...E.list.rows.find((r) => r.id === ID(1)), id, name }, full: { ...E.book.book, id, name, notes: [] }, requestId: `stand-in-${id}` });
-    const late = (srv, seq) => { srv.script.pf_get = () => { seq.push("pf_get"); return null; };
-      srv.script.pf_list = (c, r) => { setTimeout(() => { const rows = (srv.books[A] ?? []).map((x) => x.row); seq.push("pf_list"); void r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ rows, cap: 5, open: rows.length }) }).catch(() => {}); }, 500); return "handled"; }; };
-    const cases = {
-      same: async (srv, p) => { srv.books[A] = [at(ID(9), "Tokyo L/S")]; await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(400);
-        srv.books[A] = [at(ID(1), "Tokyo L/S")]; await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400); srv.books[A] = []; },
-      count: async (srv, p) => { srv.books[A] = []; await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400);
-        srv.books[A] = [at(ID(26), "Book Zulu")]; await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(400); },
-      name: async (srv, p) => { srv.books[A] = [at(ID(1), "Tokyo L/S"), at(ID(23), "Book Whisky")]; await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400);
-        srv.books[A] = [at(ID(23), "Book Whisky"), at(ID(22), "Book Victor")]; await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(400); },
-    };
-    const got = {};
-    for (const [k, setUp] of Object.entries(cases)) {
-      // (signed in on MARKETS, so that each hop below is a change of address that reads anew)
-      const srv = standIn(E), { ctx, p, errs } = await open(b, srv, "#market");
-      await signIn(p, A); await p.waitForTimeout(400);
-      await setUp(srv, p);
-      const had = await keptOf(p, A), form0 = had?.pf_form ? { open: had.pf_form.open, names: had.pf_form.names } : null;
-      const seq = []; late(srv, seq);
-      await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(1200);
-      const kept = await keptOf(p, A);
-      got[k] = { form0, seq: seq.join(","), left: Object.keys(kept ?? {}).sort().join(), errs: errs.length };
-      await ctx.close();
-    }
-    const ok = (g, f0) => g.form0 && JSON.stringify(g.form0) === JSON.stringify(f0) && g.seq.startsWith("pf_get") && g.left === "pf_list" && g.errs === 0;
-    ck(`a form's copy against an older list fitting it by a name another book carries (the form ${JSON.stringify(got.same?.form0)}; answers ${got.same?.seq}): kept after X's 404 ${got.same?.left || "nothing"}`, ok(got.same, { open: 1, names: ["Tokyo L/S"] }), got.same);
-    ck(`a form's copy whose names fit the newer list but not its count (the form ${JSON.stringify(got.count?.form0)}, the list 1 open): kept after X's 404 ${got.count?.left || "nothing"}; and one whose count fits but not a name (the form ${JSON.stringify(got.name?.form0)}, the list Whisky and Victor): ${got.name?.left || "nothing"}`,
-      ok(got.count, { open: 0, names: [] }) && ok(got.name, { open: 2, names: ["Tokyo L/S", "Book Whisky"] }), got);
   }
   {
     // FOLLOW-1's review: a sign-in not to be remembered keeps its copies in this tab's memory only; the form's went from

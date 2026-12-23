@@ -57,32 +57,21 @@ onSignInEnd(() => inTab.clear());
 function hold(key: string, data: unknown): void { if (remembered()) keepSet(key, data); else inTab.set(key, { at: Date.now(), data }); }
 async function held<T>(key: string): Promise<Kept<T> | null> { return (inTab.get(key) as Kept<T> | undefined) ?? (remembered() ? await keepGet<T>(key) : null); }
 function drop(key: string): void { inTab.delete(key); keepDel(key); }
-/** Whether a kept form's facts are the account's without the book: its open count the surviving list's, and each name
- *  it holds one of that list's. Judged by the book's name alone, a form read before the book was renamed stayed, and
- *  offline NEW PAPER PORTFOLIO counted the deleted book as open (FOLLOW-1's review). */
-const formFits = (f: FormFacts | null | undefined, l: ListAnswer | null | undefined, id: string): boolean =>
-  !!f && !!l && Array.isArray(l.rows) && Array.isArray(f.names) && !l.rows.some((r) => r?.id === id)
-  && f.open === l.open && f.names.every((n) => l.rows.some((r) => r?.name === n));
 /** A book is gone (deleted here, or no longer found in the account): its last answer and its orders' go from memory and
- *  from the device, and so do the list's and the form's that name it: the list's where it has the book's row, the
- *  form's unless it fits the list that stays (formFits), as main dropped it every time. A copy that does not name it
- *  stays: the list's answer at the book's turn, already without it, that landed just before the book's 404 went with
- *  the rest, and the device had no list until the list's next turn, five refreshes on (FOLLOW-1, 23 Dec 2026; the
- *  review of PF-R's fix). Memory is judged at once; the device in its own transactions (lib/keep.ts keepDelIf), the
- *  form's after the list's, against the list it then keeps (memory waited on the device, and where the device never
- *  answered, a sign-in not remembered kept the form's copy: FOLLOW-1's review). */
+ *  from the device, and so does the form's (as on main), and the list's where it has the book's row. A list that does
+ *  not name it stays: the list's answer at the book's turn, already without it, that landed just before the book's 404
+ *  went with the rest, and the device had no list until the list's next turn, five refreshes on (FOLLOW-1, 23 Dec
+ *  2026; the review of PF-R's fix). The form's facts hold no ids: rules that kept a form's copy, by the book's name or
+ *  by its fit with the list kept, each kept a stale one in some order of answers or clocks, the deleted book then
+ *  counted open (FOLLOW-1's review, re-check and closing check). Memory is judged at once; the device in its own
+ *  transaction (lib/keep.ts keepDelIf). */
 function forgetBook(id: string): void {
-  const who = accountId(), lk = keepKey(who, "pf_list", {}), fk = keepKey(who, "pf_form", {});
+  const who = accountId(), lk = keepKey(who, "pf_list", {});
   const hasBook = (l: ListAnswer | null | undefined): boolean => !Array.isArray(l?.rows) || l!.rows.some((r) => r?.id === id);
-  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id }));
+  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_form", {}));
   const ml = inTab.get(lk) as Kept<ListAnswer> | undefined;
   if (ml && hasBook(ml.data)) inTab.delete(lk);
-  // (and the list read no earlier than the form: an older list may fit by a name another book carries, the deleted
-  // book's form then kept: FOLLOW-1's re-check)
-  const vouches = (f: Kept<FormFacts>, l: Kept<ListAnswer> | null | undefined): boolean => !!l && l.at >= f.at && formFits(f.data, l.data, id);
-  const mf = inTab.get(fk) as Kept<FormFacts> | undefined;
-  if (mf && !vouches(mf, inTab.get(lk) as Kept<ListAnswer> | undefined)) inTab.delete(fk);
-  void keepDelIf<ListAnswer>(lk, hasBook).then(() => keepGet<ListAnswer>(lk)).then((l) => keepDelIf<FormFacts>(fk, (_f, kf) => !vouches(kf, l)));
+  void keepDelIf<ListAnswer>(lk, hasBook);
 }
 async function call<T>(action: string, query?: Query, body?: Record<string, unknown>): Promise<T> {
   if (MOCK) {

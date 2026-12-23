@@ -60,16 +60,16 @@ export function keepDel(key: string): void {
   void open().then((db) => { if (!db) return; try { db.transaction(STORE, "readwrite").objectStore(STORE).delete(key); } catch { /* nothing to remove */ } });
 }
 /** One entry goes where `goes` says the answer it keeps names what is gone (a deleted book: the list of books' copy where
- *  it has the book's row, the form's where it has its name), read and removed in one transaction, so that an answer
+ *  it has the book's row), read and removed in one transaction, so that an answer
  *  written meanwhile is judged as itself, never by the one before it (FOLLOW-1, 23 Dec 2026). Resolves to the answer that
  *  went, or null. */
-export function keepDelIf<T>(key: string, goes: (data: T, kept: Kept<T>) => boolean): Promise<T | null> {
+export function keepDelIf<T>(key: string, goes: (data: T) => boolean): Promise<T | null> {
   return open().then((db) => new Promise<T | null>((res) => {
     if (!db) return res(null);
     try {
       const t = db.transaction(STORE, "readwrite"), st = t.objectStore(STORE), rq = st.get(key);
       let gone: T | null = null;
-      rq.onsuccess = () => { const v = rq.result as Kept<T> | undefined; let named = !!v; try { named = !!v && goes(v.data, v); } catch { /* not read: it goes, as before */ } if (named) { gone = v!.data; st.delete(key); } };
+      rq.onsuccess = () => { const v = rq.result as Kept<T> | undefined; let named = !!v; try { named = !!v && goes(v.data); } catch { /* not read: it goes, as before */ } if (named) { gone = v!.data; st.delete(key); } };
       t.oncomplete = () => res(gone); t.onerror = () => res(null); t.onabort = () => res(null);
     } catch { res(null); }   // no such store: nothing to remove
   }));
