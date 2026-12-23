@@ -288,7 +288,23 @@ const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).fir
       const w = [[cal, 0, "No events match", "Widen the impact, the countries or the currency."]], [v, z] = await settle(p, w, true), a = v[cal]?.[0], c = z[cal]?.[0], cad = await look();
       await pick(p, "Impact", "all"); await p.waitForTimeout(500); const all = await look();
       ck(`USD's event at High drawn (${first.lines} line), Currency CAD picked (offered: ${ccys}): ${cal} says ${a ? `"${a.title}" over "${a.line}"` : "nothing"}${c && (c.title !== a?.title || c.line !== a?.line) ? `, then "${c.title}" over "${c.line}"` : ""}, its note "${cad.note}"; Impact All: ${all.lines} line`,
-        first.lines === 1 && ccys === "All,USD,CAD" && a?.title === w[0][2] && a?.line === w[0][3] && c?.title === w[0][2] && c?.line === w[0][3] && !!cad.note && !/no upcoming events/.test(cad.note) && all.lines === 1 && errs.length === 0, { first, ccys, a, c, cad, all, errs });
+        first.lines === 1 && ccys === "All,USD,CAD" && a?.title === w[0][2] && a?.line === w[0][3] && c?.title === w[0][2] && c?.line === w[0][3] && !!cad.note && !/no upcoming events/.test(cad.note) && all.lines === 1
+        // (a phone's note over no list says nothing of scrolling inside it, and one event is "1 event": its review)
+        && (pc || (/^0 events · /.test(cad.note) && !/scroll inside/.test(cad.note) && /^1 event · /.test(all.note ?? "") && /scroll inside the box for more$/.test(all.note ?? ""))) && errs.length === 0, { first, ccys, a, c, cad, all, errs });
+      await ctx.close(); }
+    // 11b. FOLLOW-1's review: the note's "no upcoming events in the feed yet" still stands where the feed has no event
+    // ahead (both events past), as before: nothing checked it once it was read from the whole feed
+    { console.log(`\n[FOLLOW-1: the economic calendar, no event ahead in its feed, ${layout}]`);
+      const H = 3600e3, at = (h) => new Date(Date.now() + h * H).toISOString(), ev = (id, h, country, currency, title, impact) => ({ id, at: at(h), country, currency, title, impact, forecast: "0.3%", previous: "0.2%", actual: "0.4%", better: null, kind: "release" });
+      const rows = [ev(1, -5, "US", "USD", "US CPI m/m", "High"), ev(2, -7, "CA", "CAD", "CA Retail Sales m/m", "Medium")];
+      const { ctx, p, errs } = await page(b, opts, q, "#news", { hold: [], fail: {}, also: { calendar: (r) => J(r, 200, { rows }) } });
+      const cal = pc ? "ECONOMIC CALENDAR" : "Economic calendar";
+      const look = () => p.evaluate(([pc, cal]) => { const box = pc ? [...document.querySelectorAll(".panel")].find((e) => e.querySelector(":scope > .phead > .t")?.textContent.trim() === cal) : [...document.querySelectorAll("section.mp-sec")].find((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === cal);
+        return { note: (pc ? box?.querySelector(".phead .mut") : box?.querySelector(".mp-note"))?.textContent.replace(/\s+/g, " ").trim() ?? null }; }, [pc, cal]);
+      await p.waitForSelector("#cal-ccy select", { timeout: 8000 }); await p.waitForTimeout(600);
+      const n0 = await look(); await pick(p, "Currency", "CAD"); await p.waitForTimeout(500); const n1 = await look();
+      ck(`a feed whose events are both past: the note "${n0.note}"; Currency CAD picked: "${n1.note}"`,
+        /no upcoming events in the feed yet/.test(n0.note ?? "") && /no upcoming events in the feed yet/.test(n1.note ?? "") && errs.length === 0, { n0, n1, errs });
       await ctx.close(); }
     for (const [name, hash, hold, also, want] of PAGES) {
       console.log(`\n[${name}, ${layout}, its reads answered with none]`);

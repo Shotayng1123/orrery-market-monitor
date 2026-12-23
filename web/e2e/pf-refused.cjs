@@ -1,5 +1,5 @@
 // PF-R (22 Dec 2026): the paper book's reads that the server refuses over data on screen, each checked so it fails on main
-// before PF-R and passes with it. A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
+// before PF-R and passes with it (section 10, FOLLOW-1's: on main before FOLLOW-1, 72bcf88). A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
 // (pf_form), with a fresh answer on screen and no kept copy, said nothing: no line on the page and no part in the bar, so the
 // page kept figures the server had not refreshed (a note saved and the book's re-read refused showed the notes as before
 // it); for those, since STALE-1, only a kept copy the server then refused said so. ORDERS' list (pf_orders) had its "Not

@@ -23,7 +23,7 @@
 //       CLOSE (42.8 px tall), their letters in their middle, and each source of an opened RESEARCH piece (39 px with a
 //       title of two lines, about 19 px with one, which is then in the middle of its 44 px), on an iPhone SE and an
 //       iPhone 13; on a computer the header's chips, Help's CLOSE and a piece's sources as they were.
-// Each check fails on main's code (c215967) and passes with PHONE-1's. The two of EQUITIES' Index pick fail too where
+// Each check fails on main's code before its slice and passes with it: PHONE-1's on c215967, FOLLOW-1's on 72bcf88. The two of EQUITIES' Index pick fail too where
 // only what is picked on an index itself is kept; the letters in the middle where a chip or CLOSE is made taller below
 // its letters; the title of one line where a source is padded but not made 44 px tall.
 // Run from web/:  node e2e/run.cjs phone-back   (the runner starts the servers this needs; see e2e/run.cjs)
@@ -330,8 +330,9 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
   // the same hold left by a change of address (FOLLOW-1, 23 Dec 2026; the related case of PHONE-1's third closing check,
   // on main too): a Back to the company's page, or the bar's MARKETS clicked with no touch before it (as a screen reader
   // or a script clicks; a touch ends the hold first), stored the place the page had got to, short of the hold's, and NEWS
-  // came back there; now the hold's place
-  for (const how of ["back", "bar"]) {
+  // came back there; now the hold's place. And a new entry made in the hold (a name's address set, as a script or a
+  // screen reader opens one), then Back: nothing checked it (FOLLOW-1's review)
+  for (const how of ["back", "bar", "new"]) {
     const ctx = await b.newContext({ ...devices["iPhone 13"] });
     await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {}
       Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
@@ -349,11 +350,12 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     late = 3000;
     // forward to the second NEWS, its answer 3 s late, and 300 ms on, the list not yet come, left by the way checked
     await p.evaluate((how) => { addEventListener("hashchange", () => setTimeout(() => { window.__mid = Math.round(document.getElementById("pscroll").scrollTop);
-      if (how === "back") history.go(-1); else document.querySelector('#pnav a[href="#market"]').click(); }, 300), { once: true }); history.go(1); }, how);
+      if (how === "back") history.go(-1); else if (how === "bar") document.querySelector('#pnav a[href="#market"]').click(); else location.hash = "#asset/7203.T"; }, 300), { once: true }); history.go(1); }, how);
     await settle(p, 500); const away = await p.evaluate(() => location.hash), mid = await p.evaluate(() => window.__mid); await settle(p, 5000); late = 0;
     await go(how === "back" ? 1 : -1); const back = await y(), hash = await p.evaluate(() => location.hash);
-    ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px, forward to it while NEWS's answer came 3 s late, and ${how === "back" ? "Back to the company's page" : "the bar's MARKETS clicked with no touch"} before the list came (the page at ${mid} px; ${away}); ${how === "back" ? "forward" : "Back"} to NEWS again (${hash}): ${back} px`,
-      framed && leftE3 > 1000 && mid < leftE3 - 100 && /^#asset\//.test(page) && away === (how === "back" ? page : "#market") && hash === "#news" && Math.abs(back - leftE3) <= 4 && !errs.length, { framed, leftE3, mid, away, hash, back, errs });
+    const left = how === "back" ? page : how === "bar" ? "#market" : "#asset/7203.T";
+    ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px, forward to it while NEWS's answer came 3 s late, and ${how === "back" ? "Back to the company's page" : how === "bar" ? "the bar's MARKETS clicked with no touch" : "a name's address set (a new entry)"} before the list came (the page at ${mid} px; ${away}); ${how === "back" ? "forward" : "Back"} to NEWS again (${hash}): ${back} px`,
+      framed && leftE3 > 1000 && mid < leftE3 - 100 && /^#asset\//.test(page) && away === left && hash === "#news" && Math.abs(back - leftE3) <= 4 && !errs.length, { framed, leftE3, mid, away, hash, back, errs });
     await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#watch", ".mp-row.tap");

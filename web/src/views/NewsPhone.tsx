@@ -120,7 +120,7 @@ export function NewsPhone({ tick }: { tick: number }) {
         </div>
         <p className="mp-note">
           {macro
-            ? <>{events.length} events{cal.data?.rows[0]?.source === "fxstreet" ? " · FXStreet" : cal.data?.rows.length ? " · ForexFactory" : ""}{cal.data && !upcoming ? " · no upcoming events in the feed yet" : ""} · scroll inside the box for more</>
+            ? <>{events.length} {events.length === 1 ? "event" : "events"}{cal.data?.rows[0]?.source === "fxstreet" ? " · FXStreet" : cal.data?.rows.length ? " · ForexFactory" : ""}{cal.data && !upcoming ? " · no upcoming events in the feed yet" : ""}{events.length ? " · scroll inside the box for more" : ""}</>   /* (one event, "1 event"; the scroll only over a list: FOLLOW-1's review, on main too) */
             : <span id="ern-note">{companies.length} companies over three weeks · {RESULTS_NOTE} · {MARKS_NOTE}</span>}
         </p>
       </Section>

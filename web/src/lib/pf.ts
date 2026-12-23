@@ -57,29 +57,29 @@ onSignInEnd(() => inTab.clear());
 function hold(key: string, data: unknown): void { if (remembered()) keepSet(key, data); else inTab.set(key, { at: Date.now(), data }); }
 async function held<T>(key: string): Promise<Kept<T> | null> { return (inTab.get(key) as Kept<T> | undefined) ?? (remembered() ? await keepGet<T>(key) : null); }
 function drop(key: string): void { inTab.delete(key); keepDel(key); }
-/** As drop, only where `goes` says the copy names what is gone: in memory at once, on the device in the same transaction
- *  as its removal (lib/keep.ts keepDelIf). Resolves to the copy that went, memory's or else the device's, or null. */
-function dropIf<T>(key: string, goes: (data: T) => boolean): Promise<T | null> {
-  const m = inTab.get(key) as Kept<T> | undefined, mine = m && goes(m.data) ? m.data : null;
-  if (mine != null) inTab.delete(key);
-  return keepDelIf<T>(key, goes).then((d) => mine ?? d);
-}
+/** Whether a kept form's facts are the account's without the book: its open count the surviving list's, and each name
+ *  it holds one of that list's. Judged by the book's name alone, a form read before the book was renamed stayed, and
+ *  offline NEW PAPER PORTFOLIO counted the deleted book as open (FOLLOW-1's review). */
+const formFits = (f: FormFacts | null | undefined, l: ListAnswer | null | undefined, id: string): boolean =>
+  !!f && !!l && Array.isArray(l.rows) && Array.isArray(f.names) && !l.rows.some((r) => r?.id === id)
+  && f.open === l.open && f.names.every((n) => l.rows.some((r) => r?.name === n));
 /** A book is gone (deleted here, or no longer found in the account): its last answer and its orders' go from memory and
- *  from the device, and so do the list's and the form's where they name it: the list's where it has the book's row, the
- *  form's where it has its name (`name`, else the book's own last answer's or the list's row's; a form's copy goes where
- *  the name is not known, as before). A copy that does not name it stays: the list's answer at the book's turn, already
- *  without it, that landed just before the book's 404 went with the rest, and the device had no list until the list's
- *  next turn, five refreshes on (FOLLOW-1, 23 Dec 2026; the review of PF-R's fix). */
-function forgetBook(id: string, name?: string): void {
-  const who = accountId();
-  let named = name ?? null;
-  const book = dropIf<BookAnswer>(keepKey(who, "pf_get", { id }), () => true); drop(keepKey(who, "pf_orders", { id }));
-  const list = dropIf<ListAnswer>(keepKey(who, "pf_list", {}), (l) => {
-    const row = Array.isArray(l?.rows) ? l.rows.find((r) => r?.id === id) : undefined;
-    if (row) named ??= row.name;
-    return !Array.isArray(l?.rows) || !!row;
-  });
-  void Promise.all([book, list]).then(([b]) => { named ??= b?.book?.name ?? null; return dropIf<FormFacts>(keepKey(who, "pf_form", {}), (f) => named == null || !Array.isArray(f?.names) || f.names.includes(named)); });
+ *  from the device, and so do the list's and the form's that name it: the list's where it has the book's row, the
+ *  form's unless it fits the list that stays (formFits), as main dropped it every time. A copy that does not name it
+ *  stays: the list's answer at the book's turn, already without it, that landed just before the book's 404 went with
+ *  the rest, and the device had no list until the list's next turn, five refreshes on (FOLLOW-1, 23 Dec 2026; the
+ *  review of PF-R's fix). Memory is judged at once; the device in its own transactions (lib/keep.ts keepDelIf), the
+ *  form's after the list's, against the list it then keeps (memory waited on the device, and where the device never
+ *  answered, a sign-in not remembered kept the form's copy: FOLLOW-1's review). */
+function forgetBook(id: string): void {
+  const who = accountId(), lk = keepKey(who, "pf_list", {}), fk = keepKey(who, "pf_form", {});
+  const hasBook = (l: ListAnswer | null | undefined): boolean => !Array.isArray(l?.rows) || l!.rows.some((r) => r?.id === id);
+  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id }));
+  const ml = inTab.get(lk) as Kept<ListAnswer> | undefined;
+  if (ml && hasBook(ml.data)) inTab.delete(lk);
+  const mf = inTab.get(fk) as Kept<FormFacts> | undefined;
+  if (mf && !formFits(mf.data, (inTab.get(lk) as Kept<ListAnswer> | undefined)?.data, id)) inTab.delete(fk);
+  void keepDelIf<ListAnswer>(lk, hasBook).then(() => keepGet<ListAnswer>(lk)).then((l) => keepDelIf<FormFacts>(fk, (f) => !formFits(f, l?.data, id)));
 }
 async function call<T>(action: string, query?: Query, body?: Record<string, unknown>): Promise<T> {
   if (MOCK) {
@@ -105,7 +105,7 @@ export const pfSettingSet = (id: string, key: string, value: string, reason: str
 export const pfTargetsSet = (id: string, x: string, vol: string): Promise<{ forYear: number }> => call("pf_targets_set", undefined, { id, x, vol });
 export const pfNoteAdd = (id: string, body: string): Promise<unknown> => call("pf_note_add", undefined, { id, body });
 export const pfNoteRemove = (id: string, note: number): Promise<unknown> => call("pf_note_remove", undefined, { id, note });
-export const pfDelete = (id: string, name: string): Promise<unknown> => call("pf_delete", undefined, { id, name }).then((r) => { forgetBook(id, name); return r; });
+export const pfDelete = (id: string, name: string): Promise<unknown> => call("pf_delete", undefined, { id, name }).then((r) => { forgetBook(id); return r; });
 export const consentAgree = (version: number): Promise<ConsentState> => call("consent_agree", undefined, { version });
 /** The order ticket's read (P-2.1): the name's latest print with its time, age and source, USD/JPY where the currencies
  *  differ, the book's capital and the sides its position allows. It places nothing. A server of before 23 Nov 2026 has
