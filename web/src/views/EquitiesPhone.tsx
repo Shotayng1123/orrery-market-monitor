@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Empty, ReadEmpty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
@@ -11,6 +11,7 @@ import { useApi } from "../lib/useApi";
 import { keepKey } from "../lib/keep";
 import { INDICES } from "../lib/indices";
 import { emptyOf } from "../lib/failed";
+import { useEntryState } from "../lib/nav";
 import type { TableRow } from "../lib/types";
 import { fmtNum, fmtPct, signCls, stockDecimals } from "../lib/fmt";
 import { mergeClasses } from "../lib/classes";
@@ -109,30 +110,39 @@ const SORTS: PickOption<SortKey>[] = [{ value: "pct1d", label: "1D %" }, { value
 const SORT_W: Record<SortKey, string> = { pct1d: "1D", pct1w: "1W", pct1m: "1M", pct3m: "3M", pct12m: "12M", vs200: "VS 200D", pos52: "52W RANGE", mcap: "MKT CAP", turnover: "TURNOVER", mf_net: "NET FLOW" };
 const LIM_PICKS: PickOption<"" | "up" | "down">[] = [{ value: "", label: "Any" }, { value: "up", label: "Up" }, { value: "down", label: "Down" }];
 function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
-  const [q, setQ] = useState("");
-  const [sector, setSector] = useState("All");
-  const [above200, setAbove200] = useState(false);
-  const [nearHi, setNearHi] = useState(false);
-  const [nearLo, setNearLo] = useState(false);
-  const [sort, setSort] = useState<SortKey>("pct1d");
-  const [desc, setDesc] = useState(true);
-  const [shown, setShown] = useState(PAGE);
+  // the search, the picks, the toggles and how many lines are shown stay with this visit of the page: Back from a name
+  // opened here finds the list as it was left, the line tapped where it stood (lib/nav.ts; PHONE-1, 22 Dec 2026: the
+  // list came back with its first thirty lines in its first order, another name where the reader had been)
+  const [q, setQ] = useEntryState("scr.q", "");
+  const [sector, setSector] = useEntryState("scr.sector", "All");
+  const [above200, setAbove200] = useEntryState("scr.above200", false);
+  const [nearHi, setNearHi] = useEntryState("scr.nearHi", false);
+  const [nearLo, setNearLo] = useEntryState("scr.nearLo", false);
+  const [sort, setSort] = useEntryState<SortKey>("scr.sort", "pct1d");
+  const [desc, setDesc] = useEntryState("scr.desc", true);
+  const [shown, setShown] = useEntryState("scr.shown", PAGE);
   // the filters "at limit up" and "at limit down" (slice L-4; A's spec §1.7, the owner's card 1 of 24 Nov 2026), on a
   // Tokyo list with the chip's switch on: one more pick, "Limit", the rows whose print is at that limit, as the server
   // marks them (`lim`). Shown only where it adds no line to the picks, whichever choice is made: beside Order, where
   // that line has room for it as wide as with Down (L-4 fix 3: at 320 px GitHub's faces took it onto a third line with
   // Any chosen). Where it has none it is not shown, and filters nothing (useFitsLine)
-  const [limSide, setLimSide] = useState<"" | "up" | "down">("");
+  const [limSide, setLimSide] = useEntryState<"" | "up" | "down">("scr.limit", "");
   const picks = useRef<HTMLDivElement>(null), jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX");
-  const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sector}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
+  // (a sector kept with the entry, or carried to another index, that this list has not: All, as the pick then shows;
+  // it filtered every row out under a pick reading the old sector, which All could not clear: PHONE-1's review)
+  const sec = sectors.includes(sector) ? sector : "All";
+  // (and the kept value goes too, once the list on hand has not that sector: kept, it came back on the first index by the
+  // Index pick, which the screen had not shown; the list stays the old index's until the new one lands: PHONE-1's re-check)
+  useEffect(() => { if (!sectors.includes(sector)) setSector("All"); }, [sectors]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sec}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const val = (r: StatRow): number | null => (sort === "vs200" ? vs(r.close, r.dma200) : sort === "pos52" ? pos52(r) : (r[sort] ?? null));
   const rows = useMemo(() => {
     const qq = q.trim().toLowerCase();
-    return s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side))
+    return s.rows.filter((r) => (sec === "All" || (r.sector ?? "Other") === sec) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side))
       .sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x - y) * (desc ? -1 : 1); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.rows, q, sector, above200, nearHi, nearLo, side, sort, desc]);
+  }, [s.rows, q, sec, above200, nearHi, nearLo, side, sort, desc]);
   const tag = (r: StatRow) => { const v = val(r); return v == null ? "–" : sort === "mcap" || sort === "turnover" ? money(v) : sort === "mf_net" ? signed(v) : sort === "pos52" ? `${Math.round(v)}%` : fmtPct(v, 1); };
   const tone = (r: StatRow) => (sort === "mcap" || sort === "turnover" || sort === "pos52" ? null : val(r));
   const toneCls = (r: StatRow) => { const v = tone(r); return sort === "mf_net" ? signCls(v, 0) : signCls(v, 1); };
@@ -141,7 +151,7 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
     <>
       <input className="mp-find" type="text" placeholder="Symbol or name" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} />
       <div className="mp-picks" ref={picks}>
-        <Pick label="Sector" value={sector} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
+        <Pick label="Sector" value={sec} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
         <Pick label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <Pick label="Order" value={desc ? "d" : "a"} options={[{ value: "d", label: "High to low" }, { value: "a", label: "Low to high" }]} onChange={(v) => setDesc(v === "d")} />
         {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} widest onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
@@ -151,16 +161,17 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
       <div className="mp-card">
         {rows.length ? rows.slice(0, shown).map((r) => <NameRow key={r.symbol} r={r} value={tone(r)} cls={toneCls(r)} tag={tag(r)} w={SORT_W[sort]} star limOn={limOn} />) : <Empty title="No names match">Loosen the filters.</Empty>}
       </div>
-      {rows.length > shown && <button type="button" className="mp-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more of {rows.length}</button>}
+      {rows.length > shown && <button type="button" className="mp-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, rows.length - shown)} more of {rows.length}</button>}
     </>
   );
 }
 
 export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: string) => void; tick: number }) {
   const { pages, of: pageOf } = useIndexPages(), ix = pageOf(sub);
-  const [period, setPeriod] = useState<ChartPeriod>("12M");
-  const [sigmaWindow, setSigmaWindow] = useState<SigmaWindow>("m12");
-  const [open, setOpen] = useState<string | null>(null);
+  // kept with this visit of the page as MARKETS' are (B-28): the open driver above the lists sets their place
+  const [period, setPeriod] = useEntryState<ChartPeriod>("eq.period", "12M");
+  const [sigmaWindow, setSigmaWindow] = useEntryState<SigmaWindow>("eq.window", "m12");
+  const [open, setOpen] = useEntryState<string | null>("eq.open", null);
   const table = useApi<{ rows: TableRow[]; asOf: string }>("table", undefined, tick);
   const st = useApi<IndexStats>("index_stats", { idx: ix.stats }, Math.floor(tick / 5));
   const bh = useApi<{ rows: BreadthRow[] }>("breadth_history", { idx: ix.stats, days: 1100 }, Math.floor(tick / 30));

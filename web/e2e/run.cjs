@@ -152,6 +152,11 @@ const SUITES = [
   { name: "letter-placement", needs: [] },
   { name: "pf-preview", needs: ["mock"] },
   { name: "phone-frame", needs: ["mock", "gate"] },
+  // PHONE-1 (22 Dec 2026): a name's page's own "‹ Back", NEWS's, EQUITIES' and WATCHLIST's lists after Back, and the
+  // menu's chips, Help's CLOSE and a RESEARCH piece's sources at 44 x 44 px on a phone (the stand-in server for the
+  // earlier stock page's Back); in part 3, as every suite named in neither list, after phone-frame: standin-words-2
+  // stays second to last (about 100 s on the engineer's machine)
+  { name: "phone-back", needs: ["mock", "standin"] },
   { name: "limit-chip", needs: ["mock"] },
   { name: "limit-chip-2", needs: ["mock"] },
   { name: "limit-chip-3", needs: ["mock"] },

@@ -13,6 +13,7 @@ import { EVENTS, LARGEST_FALL, LARGEST_RISE, LEVEL_THEN, NEWS, NEXT_MEETING, PER
 import { asOfWords, calSource, ccyWords, contractLine, contractSource, distCls, distText, impactOk, lastAndDay, lastRoll, matchedWords, moveCls, moveText, noEvents, pctlText, periodsOf, rollMarks, rollsOutLine, SERIES_LINE, volLine, volTip, workedLine, type ImpactPick, type InstrumentPage } from "../lib/instrument";
 import { keyLabel, useLiveRow } from "./Instrument";
 import { dayLabel, dayOf, IMPACTS } from "./News";
+import { navBack } from "../lib/nav";
 
 /** A currency's, a yield's, a commodity's, a future's or an index's page on a phone (I-4, 20 Nov 2026; the designer's
  *  I-4 note and §4.7): the stock page's frame (Back, the star), the symbol, its class and source over its name; a
@@ -20,7 +21,6 @@ import { dayLabel, dayOf, IMPACTS } from "./News";
  *  vs 200D and the next meeting, which stays a dash until the Monitor keeps the banks' calendars); then the picks,
  *  the chart and Key data, Performance, Events and News. A yield's changes are in bp. */
 const WINDOWS: PickOption<SigmaWindow>[] = [{ value: "m1", label: "1M" }, { value: "m12", label: "12M" }, { value: "m36", label: "36M" }];
-const back = () => { if (history.length > 1) history.back(); else location.hash = "market"; };
 const KV = ({ k, children, sub }: { k: ReactNode; children: ReactNode; sub?: ReactNode }) => <tr><td>{k}{sub != null && <small>{sub}</small>}</td><td>{children}</td></tr>;
 
 function EventList({ rows }: { rows: EconEvent[] }) {
@@ -61,7 +61,7 @@ export function InstrumentPhone({ d, tick }: { d: InstrumentPage; tick: number }
   const fut = i.futures, marks = fut ? rollMarks(fut) : undefined, roll = lastRoll(fut);   // B-27: a future's rolls, marked on its daily chart
   return (
     <div className="mp">
-      <header className="mp-head doc"><button type="button" className="mp-back" onClick={back}>&#8249; Back</button><Star symbol={d.symbol} name={d.name} /></header>
+      <header className="mp-head doc"><button type="button" className="mp-back" onClick={navBack}>&#8249; Back</button><Star symbol={d.symbol} name={d.name} /></header>
       <div className="mp-doc asset"><div className="meta"><span>{d.symbol}</span><span>{i.kind}</span><span>{i.source}</span></div><h1>{d.name}</h1></div>
       <div className="mp-card pad mp-first" id="in-first">
         <div className="mp-grid in">

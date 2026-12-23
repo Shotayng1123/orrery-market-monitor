@@ -16,7 +16,7 @@ import { byResultsDay, MARKS_NOTE, RESULTS_NOTE, resultsAhead, resultsDayLabel, 
 import { cellBp } from "./Market";
 import { ClosedNow } from "../components/ClosedNow";
 import { closedWords, decode, lastCell, sourcesOf, useWatchMarkets, WINDOWS, WL_ALERTS_EMPTY, type Feed, type WatchRow } from "./Watchlist";
-import { NAV_WAIT } from "../lib/nav";
+import { NAV_WAIT, useEntryState } from "../lib/nav";
 import { RowLimit } from "../components/LimitChip";
 import { useLimitChip } from "../lib/limit";
 
@@ -36,7 +36,9 @@ export function WatchlistPhone({ tick }: { tick: number }) {
   const w = useWatch();
   const list = useApi<{ rows: WatchRow[] }>("watch_list", { v: w.version }, tick);
   const feed = useApi<Feed>("watch_feed", { v: w.version }, Math.floor(tick / 5));
-  const [k, setK] = useState<Key>("pct1d");
+  // the period stays with this visit of the tab: Back from a name's page finds each line's figure of the period
+  // picked (lib/nav.ts; PHONE-1, 22 Dec 2026: it came back on 1D)
+  const [k, setK] = useEntryState<Key>("watch.period", "pct1d");
   const box = useAddBox(w.has);
   // `away`: the names could not be looked up while the reader was away from the field (failed as it was left, or after):
   // names asked again at the connection's return then wait for the field to be entered again (or Add pressed), not drawn

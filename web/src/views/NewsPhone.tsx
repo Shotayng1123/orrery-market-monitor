@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef } from "react";
 import { Empty, ReadEmpty } from "../components/Panel";
 import { emptyOf } from "../lib/failed";
 import { Pick } from "../components/Pick";
@@ -9,6 +9,7 @@ import { MARKS_NOTE, RESULTS_NOTE, resultsDayLabel, resultsStatusShort } from ".
 import { Screen, Section, usePlaceAtNext } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
 import { useRowCap } from "../lib/useRowCap";
+import { useEntryState } from "../lib/nav";
 import type { EconEvent, NewsItem } from "../lib/types";
 import { fmtClock, fmtWhen, SGT } from "../lib/time";
 import { categoryLabel, CURRENCY, HEADLINES, membersByTip, MKT_CAP, RESULTS_CALENDAR, TAB } from "../lib/labels";
@@ -75,14 +76,17 @@ function EarningsList({ rows }: { rows: EarningsRow[] }) {
 }
 
 export function NewsPhone({ tick }: { tick: number }) {
-  const [calMode, setCalMode] = useState<"macro" | "earnings">("macro");
-  const [imp, setImp] = useState<"high" | "hm" | "all">("high");
-  const [scope, setScope] = useState<"major" | "all">("major");
-  const [ccyPick, setCcy] = useState("All");
-  const [region, setRegion] = useState<(typeof REGIONS)[number]>("All");
-  const [big, setBig] = useState(true);
-  const [cat, setCat] = useState<(typeof NEWS_CATEGORIES)[number]>("All");
-  const [shown, setShown] = useState(PAGE);
+  // the picks and how many headlines are shown stay with this visit of the tab: Back from a page opened here (a
+  // headline's company, a company of the results calendar) finds the lists as they were left (lib/nav.ts; PHONE-1,
+  // 22 Dec 2026: the headlines came back thirty and the picks at their first choices); a fresh visit starts anew
+  const [calMode, setCalMode] = useEntryState<"macro" | "earnings">("news.type", "macro");
+  const [imp, setImp] = useEntryState<"high" | "hm" | "all">("news.impact", "high");
+  const [scope, setScope] = useEntryState<"major" | "all">("news.scope", "major");
+  const [ccyPick, setCcy] = useEntryState("news.ccy", "All");
+  const [region, setRegion] = useEntryState<(typeof REGIONS)[number]>("news.region", "All");
+  const [big, setBig] = useEntryState("news.big", true);
+  const [cat, setCat] = useEntryState<(typeof NEWS_CATEGORIES)[number]>("news.category", "All");
+  const [shown, setShown] = useEntryState("news.shown", PAGE);
   const cal = useApi<{ rows: EconEvent[] }>("calendar", undefined, Math.floor(tick / 5));   // the calendar syncs hourly, the headlines every ten minutes
   const ern = useApi<EarningsAnswer>(calMode === "earnings" ? "earnings" : null, { days: 21 }, Math.floor(tick / 30));
   const news = useApi<{ rows: NewsItem[] }>("news", { category: cat === "All" ? undefined : cat, n: 150 }, Math.floor(tick / 5));
@@ -130,7 +134,7 @@ export function NewsPhone({ tick }: { tick: number }) {
                 </a>
               ))}
             </div>
-            {heads.length > shown && <button type="button" className="mp-more" onClick={() => setShown((n) => n + PAGE)}>Show {Math.min(PAGE, heads.length - shown)} more of {heads.length}</button>}
+            {heads.length > shown && <button type="button" className="mp-more" onClick={() => setShown(shown + PAGE)}>Show {Math.min(PAGE, heads.length - shown)} more of {heads.length}</button>}
           </>
         ) : <div className="mp-card"><ReadEmpty read={news} title="No headlines">{news.error ?? "The news job runs every ten minutes."}</ReadEmpty></div>}
       </Section>

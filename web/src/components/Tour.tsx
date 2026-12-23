@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { navPushed } from "../lib/nav";
 
 // The 1-minute tour (slice 11, 23 Nov 2026; the designer's work order D/tour-storyboard.md §5.3): PLAY under Help's
 // first row plays the film over the Monitor. The film, its still and the tour's own page are files of the site
@@ -23,7 +24,7 @@ export function TourPlay() {
   const open = () => {
     // in the phone layout Back closes the player first: it takes an entry of its own, marked, above Help's
     if (document.body.classList.contains("pv2") && !onEntry()) {
-      try { const s = history.state as Record<string, unknown> | null; history.pushState({ ...(s && typeof s === "object" ? s : {}), [KEY]: true }, ""); } catch { /* no history: Back closes Help with it */ }
+      try { const s = history.state as Record<string, unknown> | null; history.pushState({ ...(s && typeof s === "object" ? s : {}), [KEY]: true }, ""); navPushed(); } catch { /* no history: Back closes Help with it */ }
     }
     setOn(true);
   };

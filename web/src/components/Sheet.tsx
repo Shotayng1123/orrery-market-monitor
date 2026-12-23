@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
 import { lockScroll } from "../lib/scroller";
+import { navPushed } from "../lib/nav";
 
 // The bottom sheet of the phone layout (the designer's note of 21 Nov 2026 on the phone's first MARKETS screen, and
 // D/p1-design.md §9: built for the install line's steps, used again by the paper portfolio's statement and pickers).
@@ -27,7 +28,7 @@ function sheetShown(): void {
   openSheets++;
   if (entry) return;
   if (marked()) { entry = true; return; }   // the page stands on a sheet's entry already: it is this sheet's
-  try { const s = history.state as Record<string, unknown> | null; history.pushState({ ...(s && typeof s === "object" ? s : {}), [MARK]: true }, ""); entry = true; } catch { /* no history: Back leaves the page, as before */ }
+  try { const s = history.state as Record<string, unknown> | null; history.pushState({ ...(s && typeof s === "object" ? s : {}), [MARK]: true }, ""); entry = true; navPushed(); } catch { /* no history: Back leaves the page, as before */ }
 }
 // Stepping out of the sheet's entry is not done at once: the browser goes back a moment after it is asked. An address
 // set in that moment (a page opened by what the sheet has just confirmed: the paper portfolio a statement's CONTINUE
