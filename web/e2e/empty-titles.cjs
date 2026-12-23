@@ -320,7 +320,8 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
     // 2cf5b4d, a pick that made the box scroll, or stop, drew one frame with the last list's words, the box resized under
     // them, the words following in a task after that frame's paint); then the calendar held and its read cut off; and
     // the results calendar's note, held and cut, with no count of companies, and once its dates are read, the count of
-    // those drawn (FOLLOW-2's review; on main too, 8181770: "0 companies over three weeks" held and cut)
+    // those drawn, kept while they are read again (FOLLOW-2's review and its re-check; on main too, 8181770: "0
+    // companies over three weeks" held and cut)
     if (!pc) {
       console.log(`\n[FOLLOW-2: the economic calendar's note, its scroll words only over a box that scrolls and its count once read, ${layout}]`);
       const H = 3600e3, day = Math.floor((Date.now() + 8 * H) / 864e5) + 2, at = (d, h) => new Date((day + d) * 864e5 - 8 * H + h * H).toISOString();   // an hour of the SGT day `d` after the one two days ahead
@@ -373,11 +374,21 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
       // then the dates read (the stand-in's, Type set to the economic calendar and back): the count, of the companies drawn
       await ern.p.unroute("**/fakeapi?*"); await routes(ern.p); await pick(ern.p, "Type", "macro"); await ern.p.waitForTimeout(300); await pick(ern.p, "Type", "earnings");
       await ern.p.waitForFunction(() => [...document.querySelectorAll("section.mp-sec")].some((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === "Results calendar" && e.querySelector(".ev-row")), null, { timeout: 8000 }).catch(() => undefined);
-      const e3 = await lookErn(), n3 = await ern.p.evaluate(() => [...document.querySelectorAll("section.mp-sec")].find((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === "Results calendar")?.querySelectorAll(".ev-row").length ?? 0);
-      ck(`the results calendar on its way: ${says(r1)}, its note ${q2(e1)}; its read cut off with nothing on hand: ${says(r2)}, its note ${q2(e2)}: no count of companies where none is known, the note's source and marks as before; then read, ${n3} companies drawn: its note ${q2(e3)}`,
+      const ernRows = () => ern.p.evaluate(() => [...document.querySelectorAll("section.mp-sec")].find((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === "Results calendar")?.querySelectorAll(".ev-row").length ?? 0);
+      const e3 = await lookErn(), n3 = await ernRows();
+      // then asked again with its dates on hand (Type to the economic calendar and back, that read held): the count stays,
+      // the dates being read (FOLLOW-2's re-check, 23 Dec 2026: a count given only while no read is on its way passed)
+      let again = 0, go; const gate2 = new Promise((res) => { go = res; });
+      await ern.p.route("**/fakeapi?*", async (r) => { if (new URL(r.request().url()).searchParams.get("action") !== "earnings") return r.fallback(); again++; await gate2; return r.fallback().catch(() => {}); });
+      await pick(ern.p, "Type", "macro"); await ern.p.waitForTimeout(300); await pick(ern.p, "Type", "earnings");
+      for (let i = 0; i < 50 && !again; i++) await ern.p.waitForTimeout(100);
+      await ern.p.waitForTimeout(400);
+      const e4 = await lookErn(), n4 = await ernRows(); go();
+      ck(`the results calendar on its way: ${says(r1)}, its note ${q2(e1)}; its read cut off with nothing on hand: ${says(r2)}, its note ${q2(e2)}: no count of companies where none is known, the note's source and marks as before; then read, ${n3} companies drawn: its note ${q2(e3)}; then read again (${again ? "on its way" : "not asked"}), ${n4} companies drawn: its note ${q2(e4)}`,
         r1["Results calendar"]?.[0]?.title === "Loading results dates" && r2["Results calendar"]?.[0]?.title === "Not read" && r2["Results calendar"]?.[0]?.line === NO_CONN
         && [e1, e2].every((e) => /^Yahoo Finance · each company's day in its own market · /.test(e ?? "") && /conf\. or est\. as Yahoo marks the date/.test(e ?? "") && !/compan(y|ies) over/.test(e ?? ""))
-        && n3 > 0 && (e3 ?? "").startsWith(`${n3} companies over three weeks · Yahoo Finance · each company's day in its own market · `) && /conf\. or est\. as Yahoo marks the date/.test(e3 ?? "") && ern.errs.length === 0, { r1: r1["Results calendar"], r2: r2["Results calendar"], e1, e2, n3, e3, errs: ern.errs });
+        && n3 > 0 && (e3 ?? "").startsWith(`${n3} companies over three weeks · Yahoo Finance · each company's day in its own market · `) && /conf\. or est\. as Yahoo marks the date/.test(e3 ?? "")
+        && again > 0 && n4 === n3 && (e4 ?? "").startsWith(`${n3} companies over three weeks · Yahoo Finance · `) && ern.errs.length === 0, { r1: r1["Results calendar"], r2: r2["Results calendar"], e1, e2, n3, e3, again, n4, e4, errs: ern.errs });
       await ern.ctx.close();
     }
     for (const [name, hash, hold, also, want] of PAGES) {
