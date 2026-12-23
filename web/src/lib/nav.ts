@@ -174,11 +174,11 @@ export function navPopped(): void {
     if (location.hash === shownHash) {
       if (current && current !== key) {
         const ui = entryUi.get(current); if (ui) entryUi.set(key, { ...ui }); else entryUi.delete(key);
-        // in the frame the page does not move: the entry left keeps the place on the screen, and the landed one's older
-        // place gives way to it (it was dropped, and the entry left came back at its top; the landed one came back at a
-        // place of a list no longer drawn: the second closing check). A browser's tab is as on main
-        // (where a hold under way puts the page, not where it has got to: its list not yet come, the page stood short of
-        // it and that was kept, the hold going on to its place: the third closing check)
+        // in the frame the page does not move: the entry left keeps the place on the screen, or where a hold under way
+        // puts it (its list not yet come, the page stood short of its place and that was kept, the hold going on to it:
+        // the third closing check), and the landed one's older place gives way to it (it was dropped, and the entry left
+        // came back at its top; the landed one came back at a place of a list no longer drawn: the second closing check).
+        // A browser's tab is as on main
         if (scroller()) { leftAt.set(current, holdAt ?? pageScroll()); leftAt.delete(key); }
       }
       current = key; heard();

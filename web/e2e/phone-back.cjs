@@ -321,7 +321,7 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     await p.evaluate(() => { addEventListener("hashchange", () => setTimeout(() => history.go(-2), 300), { once: true }); history.go(1); });
     await settle(p, 500); const mid = await y(); await settle(p, 5000); late = 0;
     await go(1); await go(1); const backE3 = await y();
-    ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px; back to it by the company's page while its list came 3 s late, and back two entries before it came (the page at ${mid} px); forward again by the company's page: ${backE3} px`,
+    ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px; back to it by the company's page while NEWS's answer came 3 s late (its list drawn from the device's copy after 1.5 s), and back two entries before the list came (the page at ${mid} px); forward again by the company's page: ${backE3} px`,
       framed && leftE3 > 1000 && mid < leftE3 - 100 && Math.abs(backE3 - leftE3) <= 4 && !errs.length, { framed, leftE3, mid, backE3, errs });
     await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
