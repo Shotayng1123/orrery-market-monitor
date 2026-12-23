@@ -301,6 +301,29 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     ck(`iPhone 13 in the Home Screen app's frame (${framed}): NEWS at US Equities, a company, the bar's NEWS with 30 more left at ${leftE3} px, back two entries (${onE1.hash}, the frame at ${onE1.y}), then forward by the company's page: ${backE3} px; the first NEWS left at ${leftE1} px by a jump of two entries, then back by the company's page: ${backE1} px`,
       framed && leftE3 > 1000 && onE1.hash === "#news" && near2(backE3, leftE3) && near2(backE1, leftE1) && !errs.length, { framed, leftE3, onE1, backE3, leftE1, backE1, errs });
     await ctx.close(); }
+  // the same in the frame on the stand-in server, the jump made while a hold still waits for NEWS's list (answered 3 s
+  // late): the entry left kept where the page had got to, short of its place (PHONE-1's third closing check)
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] });
+    await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {}
+      Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+      const mm = window.matchMedia.bind(window); window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; });
+    const p = await ctx.newPage(), errs = watchErrors(p); await routes(p);
+    let late = 0; await p.route(/fakeapi\?.*action=news/, async (r) => { if (late) await new Promise((ok) => setTimeout(ok, late)); await r.fallback(); });
+    await p.goto(STANDIN + "#news", { waitUntil: "networkidle" }); await p.waitForSelector("a.nw-row"); await settle(p, 600);
+    const framed = await p.evaluate(() => document.documentElement.classList.contains("pframe"));
+    const y = () => p.evaluate(() => Math.round(document.getElementById("pscroll")?.scrollTop ?? -1));
+    const go = async (n, ms = 1800) => { await p.evaluate((n) => history.go(n), n); await settle(p, ms); };
+    const btn = p.locator(".nw-row .nw-tk button").first(); await btn.scrollIntoViewIfNeeded(); await settle(p, 300); await btn.tap(); await settle(p, 800);
+    await p.locator('#pnav a[href="#news"]').tap(); await p.waitForSelector("a.nw-row"); await settle(p, 600); await p.locator(".mp-more").tap(); await settle(p, 600);
+    await p.evaluate(() => { document.getElementById("pscroll").scrollTop = 1500; }); await settle(p, 400); const leftE3 = await y();
+    await go(-2); await go(1);
+    late = 3000;
+    await p.evaluate(() => { addEventListener("hashchange", () => setTimeout(() => history.go(-2), 300), { once: true }); history.go(1); });
+    await settle(p, 500); const mid = await y(); await settle(p, 5000); late = 0;
+    await go(1); await go(1); const backE3 = await y();
+    ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px; back to it by the company's page while its list came 3 s late, and back two entries before it came (the page at ${mid} px); forward again by the company's page: ${backE3} px`,
+      framed && leftE3 > 1000 && mid < leftE3 - 100 && Math.abs(backE3 - leftE3) <= 4 && !errs.length, { framed, leftE3, mid, backE3, errs });
+    await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#watch", ".mp-row.tap");
     await p.locator('select[aria-label="Period"]').selectOption("pct3m"); await settle(p, 500);

@@ -80,6 +80,7 @@ const leftAt = new Map<string, number>();     // where an entry stood when a pag
 let leaving: number | null = null;            // in the frame: where the page stood when the bar set a new address (navLeaving)
 const entryUi = new Map<string, Record<string, unknown>>();
 let stopHold: (() => void) | null = null;
+let holdAt: number | null = null;              // where the hold under way puts the page (a list it awaits not yet drawn)
 
 /** A phone's window (lib/phone.ts), whatever its layout: where another tab opens at its top (navChanged). */
 const onPhone = (): boolean => { try { return window.matchMedia(PHONE).matches; } catch { return false; } };
@@ -176,7 +177,9 @@ export function navPopped(): void {
         // in the frame the page does not move: the entry left keeps the place on the screen, and the landed one's older
         // place gives way to it (it was dropped, and the entry left came back at its top; the landed one came back at a
         // place of a list no longer drawn: the second closing check). A browser's tab is as on main
-        if (scroller()) { leftAt.set(current, pageScroll()); leftAt.delete(key); }
+        // (where a hold under way puts the page, not where it has got to: its list not yet come, the page stood short of
+        // it and that was kept, the hold going on to its place: the third closing check)
+        if (scroller()) { leftAt.set(current, holdAt ?? pageScroll()); leftAt.delete(key); }
       }
       current = key; heard();
     }
@@ -216,7 +219,7 @@ function hold(y: number): void {
     done = true; ro?.disconnect(); clearTimeout(timer); clearTimeout(quiet);
     for (const e of INPUT) window.removeEventListener(e, end, true);
     window.removeEventListener("scroll", place, true);
-    if (stopHold === end) stopHold = null;
+    if (stopHold === end) { stopHold = null; holdAt = null; }
   };
   const settled = () => {
     if (done) return;
@@ -237,7 +240,7 @@ function hold(y: number): void {
   // the page's height: the body's, or in the Home Screen app's frame that of what scrolls in it (lib/scroller.ts)
   const s = scroller();
   if (s) for (const c of s.children) ro?.observe(c); else ro?.observe(document.body);
-  stopHold = end;
+  stopHold = end; holdAt = y;
   place();
 }
 
