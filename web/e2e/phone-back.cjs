@@ -255,6 +255,7 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
   // letters, not around them, puts them off its middle)
   const size = (p, sels) => p.evaluate((sels) => sels.map((s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return { s, none: true }; const r = e.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(e); const q = t.getBoundingClientRect(); return { s, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, mid: Math.round(((q.top + q.bottom) / 2 - (r.top + r.bottom) / 2) * 10) / 10 }; }), sels);
   const midOk = (x) => Math.abs(x.mid) <= 1.3;
+  const rules = (p, sels) => p.evaluate((sels) => sels.map((s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { minW: c.minWidth, minH: c.minHeight, pad: c.padding, lh: c.lineHeight, fs: c.fontSize }; }), sels);
   const CHIPS = ["#nxt", "#hlth", "#help-ctl", "#ntf-ctl", "#a2hs", "#pv2-off", "#userchip"];
   const srcLinks = (p) => p.evaluate(() => [...document.querySelectorAll(".mp-doc div.src li a, #grid div.src li a")].map((a) => { const r = a.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 }; }));
   const big = (x) => !x.none && x.w >= 43.9 && x.h >= 43.9;
@@ -262,16 +263,21 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
   const pc = {};
   { const ctx = await b.newContext({ viewport: { width: 1440, height: 900 } }); await ctx.addInitScript((now) => { try { localStorage.setItem("om_mock_now", now); } catch {} }, NOW);
     const p = await ctx.newPage(); await p.goto(MOCK + "#market", { waitUntil: "networkidle" }); await p.waitForSelector("table.mkt");
-    pc.chips = await size(p, ["#nxt", "#hlth", "#help-ctl", "#userchip"]);
-    await p.click("#help-ctl"); await p.waitForSelector(".helpwrap"); pc.close = (await size(p, [".helphead .chip-sm"]))[0];
-    await p.goto(MOCK + "#research/report:1", { waitUntil: "networkidle" }); await p.waitForSelector("div.src li a"); pc.src = await srcLinks(p);
+    pc.chips = await size(p, ["#nxt", "#hlth", "#help-ctl", "#userchip"]); pc.chipRules = await rules(p, ["#nxt", "#hlth", "#help-ctl", "#userchip"]);
+    await p.click("#help-ctl"); await p.waitForSelector(".helpwrap"); pc.close = (await size(p, [".helphead .chip-sm"]))[0]; pc.closeRule = (await rules(p, [".helphead .chip-sm"]))[0];
+    await p.goto(MOCK + "#research/report:1", { waitUntil: "networkidle" }); await p.waitForSelector("div.src li a"); pc.src = await srcLinks(p); pc.srcRule = (await rules(p, ["div.src li a"]))[0];
     await ctx.close(); }
   // (as main draws them, widths too, within 0.6 px: a rule widened outside the phone's scope moved the header's chips and
   // passed "none 30 px tall": PHONE-1's review)
-  const PC_WAS = { chips: [[54.8, 19.3], [54.7, 19.3], [23.6, 19.3], [138.7, 24.4]], close: [48.5, 19.3], srcH: 13 };
-  const was = (x, [w, h]) => !!x && !x.none && Math.abs(x.w - w) <= 0.6 && Math.abs(x.h - h) <= 0.6;
-  const pcSmall = pc.chips.length === 4 && pc.chips.every((x, i) => was(x, PC_WAS.chips[i])) && was(pc.close, PC_WAS.close) && pc.src.length > 0 && pc.src.every((x) => Math.abs(x.h - PC_WAS.srcH) <= 0.6);
-  console.log(`  (a computer's: ${pc.chips.map((x) => `${x.s} ${x.w} x ${x.h}`).join(", ")}; CLOSE ${pc.close.w} x ${pc.close.h}; sources ${[...new Set(pc.src.map((x) => x.h))].join(", ")} px tall)`);
+  // (a computer's boxes as main draws them: each one's height, and the rules that size it, which no machine's letters
+  // change; their widths follow the letters, a px wider on GitHub's runner than here, and are not held. A rule widened
+  // outside the phone's scope moved the header's chips and passed "none 30 px tall": PHONE-1's review)
+  const PC_WAS = {
+    chips: [[19.3, "46px", "auto", "1px 8px", "16px", "10px"], [19.3, "auto", "auto", "1px 8px", "16px", "10px"], [19.3, "18px", "auto", "1px 8px", "16px", "10px"], [24.4, "auto", "auto", "3px 10px", "17.4px", "12px"]],
+    close: [19.3, "auto", "auto", "1px 8px", "16px", "10px"], src: [13, "0px", "0px", "0px", "16.8px", "10.5px"] };
+  const was = (x, r, [h, ...want]) => !!x && !x.none && !!r && Math.abs(x.h - h) <= 0.6 && JSON.stringify([r.minW, r.minH, r.pad, r.lh, r.fs]) === JSON.stringify(want);
+  const pcSmall = pc.chips.length === 4 && pc.chips.every((x, i) => was(x, pc.chipRules[i], PC_WAS.chips[i])) && was(pc.close, pc.closeRule, PC_WAS.close) && pc.src.length > 0 && pc.src.every((x) => was(x, pc.srcRule, PC_WAS.src));
+  console.log(`  (a computer's: ${pc.chips.map((x, i) => `${x.s} ${x.w} x ${x.h} ${JSON.stringify(pc.chipRules[i])}`).join(", ")}; CLOSE ${pc.close.w} x ${pc.close.h} ${JSON.stringify(pc.closeRule)}; sources ${[...new Set(pc.src.map((x) => x.h))].join(", ")} px tall ${JSON.stringify(pc.srcRule)})`);
   for (const [label, dev] of PHONES) {
     const { ctx, p, errs } = await opened(b, dev, "#market", ".mp-row");
     await p.locator("#pv2-btns button[aria-expanded]").tap(); await settle(p, 400);

@@ -276,7 +276,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   driver and its screener's search, picks, toggle and lines shown with the line tapped where it stood, also on an
   index the Index pick carried them to and on the one the browser's Back then returns to, as they stood on the
   screen, a screener sector the other index has not reading All there, and WATCHLIST's PERIOD, a fresh visit from the bar starting at the first choices; and 44 x 44 px or more
-  to the finger for each chip of the phone's menu, Help's CLOSE and each source of an opened RESEARCH piece, a computer's as they were (each one's width and height), with the letters in the middle of each, a source's title of one line too), the Home Screen
+  to the finger for each chip of the phone's menu, Help's CLOSE and each source of an opened RESEARCH piece, a computer's as they were (each one's height and the rules that
+  size it), with the letters in the middle of each, a source's title of one line too), the Home Screen
   app's frame, every account's (`phone-frame`:
   in the Home Screen app's phone layout the document does not scroll and the tab bar is the last item of a column
   under the page, for an account outside the paper book's preview list, six items in its bar, as for one in it, seven,
