@@ -135,6 +135,19 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     await ctx.close(); }
 
   console.log("\n[2] NEWS, EQUITIES and WATCHLIST as they were left, after a name's page and Back");
+  // NEWS (PHONE-1's final check): its address entered again, "Show 30 more", the browser's Back to the entry before (the
+  // same address, no change of address, no render), and a headline's company at once: "‹ Back" drew the entry's own 30
+  { const { ctx, p, errs } = await opened(b, devices["iPhone 13"], "#news", ".nw-row");
+    await p.goto(p.url(), { waitUntil: "networkidle" }); await p.waitForSelector("a.nw-row"); await settle(p, 500);
+    await p.locator(".mp-more").tap(); await settle(p, 500); const shown = await p.evaluate(() => document.querySelectorAll("a.nw-row").length);
+    await p.goBack(); await settle(p, 400); const onBack = await p.evaluate(() => ({ rows: document.querySelectorAll("a.nw-row").length, hash: location.hash }));
+    const i = await p.evaluate(() => { const rows = [...document.querySelectorAll("a.nw-row")]; for (let k = rows.length - 1; k >= 40; k--) if (rows[k].querySelector(".nw-tk button")) return k; return -1; });
+    let page = null; if (i >= 0) { const row = p.locator("a.nw-row").nth(i); await row.scrollIntoViewIfNeeded(); await row.locator(".nw-tk button").first().tap(); await p.waitForSelector(".mp-doc h1"); await settle(p, 400); page = (await where(p)).hash; }
+    const w = await ownBack(p); await p.waitForSelector("a.nw-row", { timeout: 8000 }).catch(() => undefined); await settle(p, 1000);
+    const after = await p.evaluate(() => document.querySelectorAll("a.nw-row").length);
+    ck(`iPhone 13, NEWS's address entered again, "Show 30 more" (${shown} headlines) and the browser's Back (${onBack.hash}, ${onBack.rows} drawn): headline ${i + 1}'s company at once (${page}) and its "‹ Back" (${w.hash}): ${after} headlines, as the screen showed them`,
+      shown === 60 && onBack.rows === 60 && onBack.hash === "#news" && i >= 40 && !!page && page.startsWith("#asset/") && w.hash === "#news" && after === 60 && !errs.length, { shown, onBack, i, page, after, errs });
+    await ctx.close(); }
   // NEWS: thirty more headlines, a headline's company far down, and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#news", ".nw-row");
     await p.locator(".mp-more").tap(); await settle(p, 500);
@@ -265,7 +278,12 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
   // letters, not around them, puts them off its middle)
   const size = (p, sels) => p.evaluate((sels) => sels.map((s) => { const e = document.querySelector(s); if (!e || !e.getClientRects().length) return { s, none: true }; const r = e.getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(e); const q = t.getBoundingClientRect(); return { s, w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10, mid: Math.round(((q.top + q.bottom) / 2 - (r.top + r.bottom) / 2) * 10) / 10 }; }), sels);
   const midOk = (x) => Math.abs(x.mid) <= 1.3;
-  const rules = (p, sels) => p.evaluate((sels) => sels.map((s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e); return { minW: c.minWidth, minH: c.minHeight, pad: c.padding, lh: c.lineHeight, fs: c.fontSize }; }), sels);
+  // (and each one's width as its letters, padding and border make it, or its min-width: a width declared outside the
+  // phone's scope passed the rules alone: PHONE-1's final check)
+  const rules = (p, sels) => p.evaluate((sels) => sels.map((s) => { const e = document.querySelector(s); if (!e) return null; const c = getComputedStyle(e), px = (v) => parseFloat(v) || 0;
+    const t = document.createRange(); t.selectNodeContents(e); const tw = t.getBoundingClientRect().width, w = e.getBoundingClientRect().width;
+    const edges = px(c.paddingLeft) + px(c.paddingRight) + px(c.borderLeftWidth) + px(c.borderRightWidth), nat = c.boxSizing === "border-box" ? Math.max(px(c.minWidth), tw + edges) : Math.max(px(c.minWidth), tw) + edges;
+    return { minW: c.minWidth, minH: c.minHeight, pad: c.padding, lh: c.lineHeight, fs: c.fontSize, ls: c.letterSpacing, fw: c.fontWeight, bw: `${c.borderLeftWidth} ${c.borderRightWidth}`, byLetters: Math.abs(w - nat) <= 1.5, w: Math.round(w * 10) / 10, nat: Math.round(nat * 10) / 10 }; }), sels);
   const CHIPS = ["#nxt", "#hlth", "#help-ctl", "#ntf-ctl", "#a2hs", "#pv2-off", "#userchip"];
   const srcLinks = (p) => p.evaluate(() => [...document.querySelectorAll(".mp-doc div.src li a, #grid div.src li a")].map((a) => { const r = a.getBoundingClientRect(); return { w: Math.round(r.width * 10) / 10, h: Math.round(r.height * 10) / 10 }; }));
   const big = (x) => !x.none && x.w >= 43.9 && x.h >= 43.9;
@@ -283,9 +301,10 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
   // change; their widths follow the letters, a px wider on GitHub's runner than here, and are not held. A rule widened
   // outside the phone's scope moved the header's chips and passed "none 30 px tall": PHONE-1's review)
   const PC_WAS = {
-    chips: [[19.3, "46px", "auto", "1px 8px", "16px", "10px"], [19.3, "auto", "auto", "1px 8px", "16px", "10px"], [19.3, "18px", "auto", "1px 8px", "16px", "10px"], [24.4, "auto", "auto", "3px 10px", "17.4px", "12px"]],
-    close: [19.3, "auto", "auto", "1px 8px", "16px", "10px"], src: [13, "0px", "0px", "0px", "16.8px", "10.5px"] };
-  const was = (x, r, [h, ...want]) => !!x && !x.none && !!r && Math.abs(x.h - h) <= 0.6 && JSON.stringify([r.minW, r.minH, r.pad, r.lh, r.fs]) === JSON.stringify(want);
+    chips: [[19.3, "46px", "auto", "1px 8px", "16px", "10px", "0.5px", "400", "1.04167px 1.04167px"], [19.3, "auto", "auto", "1px 8px", "16px", "10px", "0.5px", "600", "1.04167px 1.04167px"],
+      [19.3, "18px", "auto", "1px 8px", "16px", "10px", "0.5px", "700", "1.04167px 1.04167px"], [24.4, "auto", "auto", "3px 10px", "17.4px", "12px", "normal", "400", "1.04167px 1.04167px"]],
+    close: [19.3, "auto", "auto", "1px 8px", "16px", "10px", "0.5px", "400", "1.04167px 1.04167px"], src: [13, "0px", "0px", "0px", "16.8px", "10.5px", "normal", "400", "0px 0px"] };
+  const was = (x, r, [h, ...want]) => !!x && !x.none && !!r && Math.abs(x.h - h) <= 0.6 && r.byLetters && JSON.stringify([r.minW, r.minH, r.pad, r.lh, r.fs, r.ls, r.fw, r.bw]) === JSON.stringify(want);
   const pcSmall = pc.chips.length === 4 && pc.chips.every((x, i) => was(x, pc.chipRules[i], PC_WAS.chips[i])) && was(pc.close, pc.closeRule, PC_WAS.close) && pc.src.length > 0 && pc.src.every((x) => was(x, pc.srcRule, PC_WAS.src));
   console.log(`  (a computer's: ${pc.chips.map((x, i) => `${x.s} ${x.w} x ${x.h} ${JSON.stringify(pc.chipRules[i])}`).join(", ")}; CLOSE ${pc.close.w} x ${pc.close.h} ${JSON.stringify(pc.closeRule)}; sources ${[...new Set(pc.src.map((x) => x.h))].join(", ")} px tall ${JSON.stringify(pc.srcRule)})`);
   for (const [label, dev] of PHONES) {

@@ -164,8 +164,13 @@ export function navPopped(): void {
   const key = keyOf();
   // Back or Forward between entries of the page on screen (its own, the same address entered again, a sheet's, Help's or
   // the player's): no hashchange follows, so the entry on screen is heard here (an address entered again after it was
-  // counted from the one left: PHONE-1's re-check)
-  if (key != null) { if (location.hash === shownHash) { current = key; heard(); } return; }
+  // counted from the one left: PHONE-1's re-check); and what the view shows goes with it, as at any other change of
+  // entry, for no render follows to carry it (useEntryState): a name opened at once came back to the entry's own earlier
+  // list (its final check)
+  if (key != null) {
+    if (location.hash === shownHash) { const ui = current && current !== key ? entryUi.get(current) : undefined; if (ui) entryUi.set(key, { ...(entryUi.get(key) ?? {}), ...ui }); current = key; heard(); }
+    return;
+  }
   if (location.hash !== shownHash) return;   // a new address: its hashchange follows
   const was = current;
   current = curFrom ? stamp(curFrom, curBy) : stamp();
