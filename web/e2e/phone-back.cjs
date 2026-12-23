@@ -92,6 +92,29 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     const page = await where(p), w2 = await ownBack(p); await p.waitForSelector(".nw-row", { timeout: 8000 }).catch(() => undefined); const w3 = await where(p);
     ck(`iPhone 13, another site's page before 7203.T's: its "‹ Back" opens MARKETS (${w.origin === new URL(MOCK).origin ? "the Monitor's" : w.origin} ${w.hash}), never that site; and a page opened from NEWS (${page.hash}), loaded again, still goes back to NEWS (${w3.hash})`, atMarkets(w) && page.hash.startsWith("#asset/") && w3.hash === "#news" && w3.origin === new URL(MOCK).origin && !errs.length, { w, page, w2, w3, errs });
     await ctx.close(); }
+  // PHONE-1's review: a page opened from NEWS, then (a) its address entered again (the browser's own navigation, a new
+  // entry of the same page with no state): "‹ Back" opened MARKETS; (b) Help opened, the browser's Back and Forward
+  // (Help's entry, no Help on the screen), (c) Help, PLAY, Back, Back, Forward, Forward (the player's entry above it), and
+  // (d) the page loaded again with Help open: "‹ Back" went back to the page itself, once or twice, nothing changing.
+  // Each now goes back to NEWS at one tap
+  { const ctx = await context(b, devices["iPhone 13"]), p = await ctx.newPage(), errs = watchErrors(p);
+    const fromNews = async () => { await p.goto(MOCK + "#news", { waitUntil: "networkidle" }); await p.waitForSelector(".nw-row .nw-tk button"); await settle(p, 400);
+      await p.locator(".nw-row .nw-tk button").first().tap(); await p.waitForSelector(".mp-doc h1"); await settle(p, 500); return (await where(p)).hash; };
+    const help = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.locator("#pv2-btns button[aria-expanded]").tap(); await settle(p, 250); await p.locator("#help-ctl").tap(); await p.waitForSelector(".helpwrap"); await settle(p, 300); };
+    const back1 = async () => { const w = await ownBack(p); await p.waitForSelector(".nw-row", { timeout: 8000 }).catch(() => undefined); return { ...(await where(p)), was: w.hash }; };
+    const nav = async (f) => { await f(); await settle(p, 600); };
+    const page = await fromNews(); await p.goto(MOCK + page, { waitUntil: "networkidle" }); await p.waitForSelector(".mp-doc h1"); await settle(p, 500);
+    const a = await back1();
+    await fromNews(); await help(); await nav(() => p.goBack()); await nav(() => p.goForward()); const bShown = await p.evaluate(() => !!document.querySelector(".helpwrap")); const b2 = await back1();
+    await fromNews(); await help(); await p.locator("#help-tour button").first().tap(); await p.waitForSelector(".tourbox", { timeout: 8000 }).catch(() => undefined); await settle(p, 500);
+    await nav(() => p.goBack()); await nav(() => p.goBack()); await nav(() => p.goForward()); await nav(() => p.goForward());
+    const cShown = await p.evaluate(() => !!document.querySelector(".helpwrap") || !!document.querySelector(".tourbox")); const c = await back1();
+    await fromNews(); await help(); await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector(".mp-doc h1"); await settle(p, 600); const d = await back1();
+    const news = (w) => w.hash === "#news" && w.origin === new URL(MOCK).origin;
+    ck(`iPhone 13, a page opened from NEWS (${page}) and its address entered again: its "‹ Back" goes back to NEWS at one tap (${a.hash}), where it opened MARKETS`, news(a) && errs.length === 0, { a, errs });
+    ck(`iPhone 13, a page opened from NEWS with an entry of Help's or the player's on it and neither on the screen: Help, Back and Forward (Help shown ${bShown}): one tap to ${b2.hash}; Help, PLAY, Back, Back, Forward, Forward (shown ${cShown}): ${c.hash}; Help open and the page loaded again: ${d.hash}, where "‹ Back" went to the page itself first`,
+      news(b2) && news(c) && news(d) && errs.length === 0, { b2, c, d, bShown, cShown, errs });
+    await ctx.close(); }
   // the earlier stock page, for a server that does not answer `stock` yet (stock-page.cjs's stand-in answer): its own
   // "‹ Back" by the same rule (views/AssetPhoneLegacy.tsx; MARKETS has no rows on the stand-in server)
   { const legacy = { symbol: "7203.T", name: "Toyota Motor Corp (stand-in)", exchange: "Tokyo", currency: "JPY", quoteType: "EQUITY", sector: "Consumer Discretionary", price: 3000, prevClose: 2950, pct: 1.69, mcap: 4.2e13, asOf: new Date().toISOString(), statements: null, short: null, series: null };
@@ -196,6 +219,24 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     ck(`iPhone 13, EQUITIES: TOPIX sorted by 3M %, then the browser's Back to NIKKEI 225, which shows the picks as they stood (${shown.Index}: ${shown.Period}, ${shown["Sort by"]}, ${shown.Order}); a line (${page2.hash}) and its "‹ Back": the same (${back2.Index}: ${back2.Period}, ${back2["Sort by"]}, ${back2.Order})`,
       shown.Index === "nk225" && shown["Sort by"] === "pct3m" && page2.hash.startsWith("#asset/") && hash2 === "#equities/nk225" && JSON.stringify(back2) === JSON.stringify(shown) && !errs.length, { shown, back2, page2, hash2, errs });
     await ctx.close(); }
+  // EQUITIES (PHONE-1's review): a screener Sector NIKKEI 225 has and TOPIX has not, carried to TOPIX by the Index pick,
+  // filtered out every row under a pick reading that sector, which All could not clear, and kept with TOPIX's entry it
+  // stayed so after a line and "‹ Back"; the pick now reads All there, and the rows are TOPIX's
+  { const { ctx, p, errs } = await opened(b, devices["iPhone 13"], "#equities/nk225", ".mp-row.tap");
+    const scr = p.locator(".mp-sec", { has: p.locator("h2 > span", { hasText: /^Screener$/ }) });
+    const sel = scr.locator('select[aria-label="Sector"]'), opts = () => sel.evaluate((e) => [...e.options].map((o) => o.value));
+    const to = async (ix) => { await p.locator('select[aria-label="Index"]').selectOption(ix); await p.waitForFunction((ix) => location.hash === `#equities/${ix}`, ix); await p.waitForSelector(".mp-row.tap"); await settle(p, 700); };
+    const look = () => scr.evaluate((sc) => { const l = [...sc.querySelectorAll("label.pick")].find((x) => x.querySelector('select[aria-label="Sector"]')); return { shown: l?.querySelector(".val")?.textContent ?? null, rows: sc.querySelectorAll(".mp-row.tap").length, note: sc.querySelector(".mp-note.first")?.textContent.replace(/\s+/g, " ").trim() ?? null }; });
+    const nk = await opts(); await to("topix"); const tp = await opts(); await to("nk225");
+    const only = nk.find((x) => x !== "All" && !tp.includes(x)) ?? null;
+    if (only) await sel.selectOption(only); await settle(p, 300); const onNk = await look();
+    await to("topix"); const carried = await look();
+    const r = scr.locator(".mp-row.tap").first(); let page = null;
+    if (carried.rows) { await r.scrollIntoViewIfNeeded(); await r.click(); await p.waitForSelector(".mp-doc h1"); await settle(p, 500); page = (await where(p)).hash; await p.locator(".mp-head .mp-back").tap(); await p.waitForSelector(".mp-row.tap", { timeout: 8000 }).catch(() => undefined); await settle(p, 900); }
+    const back = await look();
+    ck(`iPhone 13, EQUITIES: the screener's Sector ${only ?? "(none of NIKKEI 225's alone)"} on NIKKEI 225 (${onNk.note}), carried to TOPIX, which has none: the pick reads ${carried.shown}, ${carried.note}; a line (${page}) and its "‹ Back": ${back.shown}, ${back.note}`,
+      !!only && onNk.shown === only && carried.shown === "All" && carried.rows > 0 && !!page && back.shown === "All" && back.rows > 0 && !errs.length, { only, onNk, carried, back, page, errs });
+    await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#watch", ".mp-row.tap");
     await p.locator('select[aria-label="Period"]').selectOption("pct3m"); await settle(p, 500);
@@ -225,7 +266,12 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     await p.click("#help-ctl"); await p.waitForSelector(".helpwrap"); pc.close = (await size(p, [".helphead .chip-sm"]))[0];
     await p.goto(MOCK + "#research/report:1", { waitUntil: "networkidle" }); await p.waitForSelector("div.src li a"); pc.src = await srcLinks(p);
     await ctx.close(); }
-  const pcSmall = pc.chips.every((x) => !x.none && x.h < 30) && pc.close.h < 30 && pc.src.length > 0 && pc.src.every((x) => x.h < 30);
+  // (as main draws them, widths too, within 0.6 px: a rule widened outside the phone's scope moved the header's chips and
+  // passed "none 30 px tall": PHONE-1's review)
+  const PC_WAS = { chips: [[54.8, 19.3], [54.7, 19.3], [23.6, 19.3], [138.7, 24.4]], close: [48.5, 19.3], srcH: 13 };
+  const was = (x, [w, h]) => !!x && !x.none && Math.abs(x.w - w) <= 0.6 && Math.abs(x.h - h) <= 0.6;
+  const pcSmall = pc.chips.length === 4 && pc.chips.every((x, i) => was(x, PC_WAS.chips[i])) && was(pc.close, PC_WAS.close) && pc.src.length > 0 && pc.src.every((x) => Math.abs(x.h - PC_WAS.srcH) <= 0.6);
+  console.log(`  (a computer's: ${pc.chips.map((x) => `${x.s} ${x.w} x ${x.h}`).join(", ")}; CLOSE ${pc.close.w} x ${pc.close.h}; sources ${[...new Set(pc.src.map((x) => x.h))].join(", ")} px tall)`);
   for (const [label, dev] of PHONES) {
     const { ctx, p, errs } = await opened(b, dev, "#market", ".mp-row");
     await p.locator("#pv2-btns button[aria-expanded]").tap(); await settle(p, 400);

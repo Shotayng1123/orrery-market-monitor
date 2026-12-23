@@ -2200,17 +2200,21 @@ console.log("\n[PH1] PHONE-1 (22 Dec 2026): a name's page's own \"‹ Back\", NE
   const nav = src("web/src/lib/nav.ts"), run = src("web/e2e/run.cjs"), suite = src("web/e2e/phone-back.cjs"), css = src("web/src/styles/tokens.css");
   // (1) PH-BACK-1: "‹ Back" by the entry's own state, never by history.length (a sheet, Help and a tab visited and left
   // count in it: as its window's first entry it did nothing, and after another site's page it left the Monitor)
-  const BACK = `A name's page's own "‹ Back" goes back to the Monitor's entry the page was opened from, which the entry's state names, also after the page is loaded again, and opens MARKETS where it names none (the window's first entry, one after another site's page, one a new load of the page begins on)`;
+  const BACK = `A name's page's own "‹ Back" goes back to the Monitor's entry the page was opened from, which the entry's state names, also after the page is loaded again or its address entered again, and past the entries a sheet, Help and the tour leave on it, and opens MARKETS where it names none (the window's first entry, one after another site's page, one a new load of the page begins on)`;
   const byLength = webFiles("").filter((f) => /history\.length/.test(bare(src(`web/src/${f}`))));
-  const navOk = nav.includes('if (madeFromOurs()) { try { history.back(); return; } catch { /* no history: MARKETS below */ } }\n  location.hash = "market";') && nav.includes("current = stamp(current);") && nav.includes("...(from ? { [FROM]: from } : {})") && nav.includes('const KEY = "omNav", FROM = "omNavFrom"');
+  const navOk = nav.includes('const n = backBy();\n  if (n != null) { try { history.go(-n); return; } catch { /* no history: MARKETS below */ } }\n  location.hash = "market";') && nav.includes("current = stamp(current);") && nav.includes("...(from ? { [FROM]: from, ...(steps > 0 ? { [STEPS]: steps } : {}) } : {})") && nav.includes('const KEY = "omNav", FROM = "omNavFrom", STEPS = "omNavSteps"')
+    // (PHONE-1's review: past the same page's entries an address entered again makes, and past a sheet's, Help's and the
+    // player's, which carry the page's state; the address entered again names the entry the one before it named)
+    && nav.includes("return 1 + steps + (s.omSheet === true ? 1 : 0) + (s.omTour === true ? 1 : 0);") && nav.includes("current = curFrom ? stamp(curFrom, curSteps + 1) : stamp();")
+    && flat.includes("also after the page is loaded again or its address entered again, and past the entries a sheet, Help and the tour leave on it, and opens MARKETS where it names none");
   const pages = ["AssetPhone", "InstrumentPhone", "AssetPhoneLegacy"].filter((v) => { const t = src(`web/src/views/${v}.tsx`); return t.includes('import { navBack } from "../lib/nav";') && t.includes('className="mp-back" onClick={navBack}'); });
   ck(`PH-BACK-1: the README says "${BACK.slice(0, 80)}…" (${flat.includes(BACK)}); lib/nav.ts names the entry each new entry was made from and goes back only from such an entry, else to MARKETS (${navOk}); the stock page, an instrument's and the page for a server from before use it (${pages.join(", ") || "none"}); no file of the page decides by history.length (${byLength.join(", ") || "none"})`,
     flat.includes(BACK) && navOk && pages.length === 3 && byLength.length === 0, { back: flat.includes(BACK), navOk, pages, byLength });
   // (2) PH-BACK-2: the phone's NEWS, EQUITIES and WATCHLIST keep their lists' state with the entry (lib/nav.ts
   // useEntryState), as MARKETS and RATES & FX keep their open row; and an entry that comes on screen while the view
   // stays drawn (EQUITIES' Index pick, Back and Forward between two indices) keeps what the view shows
-  const KEEP = "NEWS's, EQUITIES' and WATCHLIST's picks and the rows they show as they were left (since PHONE-1, 22 Dec 2026)";
-  const CARRY = "EQUITIES' also on another index its Index pick took them to, as they stood on the screen";
+  const KEEP = "a phone's NEWS, EQUITIES and WATCHLIST picks and the rows they show as they were left (since PHONE-1, 22 Dec 2026)";
+  const CARRY = "EQUITIES' also on another index its Index pick took them to, as they stood on the screen, a screener sector that index has not reading All there";
   const carried = nav.includes("const at = useRef(current);\n  useLayoutEffect(() => { if (at.current === current) return; at.current = current; if (current) entryUi.set(current, { ...(entryUi.get(current) ?? {}), [name]: v }); });");
   const names = (f: string): string[] => [...bare(src(`web/src/views/${f}.tsx`)).matchAll(/useEntryState(?:<[^>]*>)?\("([^"]+)"/g)].map((m) => m[1]);
   const want: Record<string, string[]> = {
@@ -2221,7 +2225,7 @@ console.log("\n[PH1] PHONE-1 (22 Dec 2026): a name's page's own \"‹ Back\", NE
   const kept = Object.entries(want).map(([f, w]) => ({ f, ok: JSON.stringify(names(f).sort()) === JSON.stringify([...w].sort()) }));
   const noPlain = !/\buseState\b/.test(bare(src("web/src/views/NewsPhone.tsx"))) && !/\buseState\b/.test(bare(src("web/src/views/EquitiesPhone.tsx"))) && !/useState<Key>/.test(src("web/src/views/WatchlistPhone.tsx"));
   ck(`PH-BACK-2: the README says lib/nav.ts keeps "${KEEP}" (${flat.includes(KEEP)}), "${CARRY}" (${flat.includes(CARRY)}), and each view keeps them with useEntryState (${kept.map((k) => `${k.f} ${k.ok}`).join(", ")}), none of them in a plain useState (${noPlain}), which writes what is shown to an entry that comes on screen while the view stays drawn (${carried})`,
-    flat.includes(KEEP) && flat.includes(CARRY) && kept.every((k) => k.ok) && noPlain && carried, { keep: flat.includes(KEEP), carry: flat.includes(CARRY), carried, kept, names: Object.keys(want).map(names) });
+    flat.includes(KEEP) && flat.includes(CARRY) && kept.every((k) => k.ok) && noPlain && carried && src("web/src/views/EquitiesPhone.tsx").includes('const sec = sectors.includes(sector) ? sector : "All";'), { keep: flat.includes(KEEP), carry: flat.includes(CARRY), carried, kept, names: Object.keys(want).map(names) });
   // (3) PH-TAP-MENU and PH-TAP-SRC: the README's phone rule, 44 x 44 px, for the menu's chips, Help's CLOSE and a piece's
   // sources, in rules of the phone layout and of a phone's RESEARCH piece only (a computer's are as they were)
   const TAPS = "and 44 x 44 px or more to the finger for each chip of the phone's menu, Help's CLOSE and each source of an opened RESEARCH piece, a computer's as they were";

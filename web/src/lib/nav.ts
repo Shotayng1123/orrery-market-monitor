@@ -29,7 +29,10 @@
 //     first order at 12M, and Back to NIKKEI 225 then a name's page and "‹ Back" show NIKKEI 225 as it was on the
 //     screen, not as it was first picked there.
 //   - A name's page's own "‹ Back" (navBack, PHONE-1): an entry made here from another of the Monitor's entries also
-//     names that entry (omNavFrom), which is then the entry before it in the window's history; Back goes there. Any
+//     names that entry (omNavFrom), the entry before it in the window's history, or before the entries of the same page
+//     the address entered again made (omNavSteps counts them) and those a sheet, Help and the tour push over the page,
+//     which carry its state; Back goes there, past them (PHONE-1's review: it went to MARKETS from an address entered
+//     again, and from the entry of a sheet or Help no longer on the screen it went back to the page itself). Any
 //     other entry (the window's first, one after another site's page, one a fresh load of the page starts on) has no
 //     Monitor's entry before it that the page knows of, and "‹ Back" opens MARKETS. Until then it went by
 //     history.length, which a sheet, Help or a tab visited and left counts too: as its window's first entry, after a
@@ -60,12 +63,15 @@ import { opensAnotherTab, opensAtTop, type NavRoute } from "./pagetop";
 import { PHONE } from "./phone";
 import { pageScroll, scroller, scrollToY } from "./scroller";
 
-const KEY = "omNav", FROM = "omNavFrom", HOLD_MS = 5000, QUIET_MS = 300;
+const KEY = "omNav", FROM = "omNavFrom", STEPS = "omNavSteps", HOLD_MS = 5000, QUIET_MS = 300;
 /** A view draws an element with this attribute until the answers that set the height above its list have come
  *  (WATCHLIST's names and the market table; a phone's MARKETS' morning note). */
 export const NAV_WAIT = "data-nav-wait";
 const INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 let current: string | null = null;           // the key of the entry on screen
+// what the entry on screen names (stamp): the Monitor's entry it was made from, and how many entries of the same page
+// stand between them (the same address entered again: navPopped); PHONE-1's review
+let curFrom: string | null = null, curSteps = 0;
 let shown: NavRoute | null = null;            // its address, read
 let shownHash = "";                           // and as written
 let pending: { top: true } | { y: number } | null = null;
@@ -79,23 +85,39 @@ const onPhone = (): boolean => { try { return window.matchMedia(PHONE).matches; 
 function keyOf(): string | null {
   try { const s = history.state as Record<string, unknown> | null; return s && typeof s === "object" && typeof s[KEY] === "string" ? (s[KEY] as string) : null; } catch { return null; }
 }
-/** The entry on screen gets its key; `from`: the key of the Monitor's entry it was made from, the one before it. */
-function stamp(from: string | null = null): string {
+/** The entry on screen gets its key; `from`: the key of the Monitor's entry it was made from; `steps`: the entries of
+ *  the same page between them (0: it is the one before it). */
+function stamp(from: string | null = null, steps = 0): string {
   const k = `${Date.now().toString(36)}.${Math.random().toString(36).slice(2, 8)}`;
   try {
     const s = history.state as Record<string, unknown> | null, was: Record<string, unknown> = { ...(s && typeof s === "object" ? s : {}) };
-    delete was[FROM];
-    history.replaceState({ ...was, [KEY]: k, ...(from ? { [FROM]: from } : {}) }, "");
+    delete was[FROM]; delete was[STEPS];
+    history.replaceState({ ...was, [KEY]: k, ...(from ? { [FROM]: from, ...(steps > 0 ? { [STEPS]: steps } : {}) } : {}) }, "");
   } catch { /* the entry stays unmarked: Back is then the browser's alone */ }
+  curFrom = from; curSteps = from ? steps : 0;
   return k;
 }
-/** Whether the entry on screen was made here from another of the Monitor's entries (the one before it). */
-function madeFromOurs(): boolean {
-  try { const s = history.state as Record<string, unknown> | null; return !!s && typeof s === "object" && typeof s[FROM] === "string"; } catch { return false; }
+/** What the entry on screen names, read from its state (Back or Forward to it, or a new load of the page on it). */
+function heard(): void {
+  try { const s = history.state as Record<string, unknown> | null;
+    curFrom = s && typeof s === "object" && typeof s[FROM] === "string" ? (s[FROM] as string) : null;
+    curSteps = curFrom && s && typeof s[STEPS] === "number" && Number.isInteger(s[STEPS]) && (s[STEPS] as number) > 0 ? (s[STEPS] as number) : 0;
+  } catch { curFrom = null; curSteps = 0; }
+}
+/** How far back the Monitor's entry the one on screen was made from stands: null where it names none. Past the entries
+ *  of the same page (the same address entered again), and past those a sheet, Help and the tour push over the page,
+ *  which carry its state (Sheet.tsx, Tour.tsx): there Back stepped to the page's own entry and nothing changed on the
+ *  screen (PHONE-1's review). */
+function backBy(): number | null {
+  try { const s = history.state as Record<string, unknown> | null;
+    if (!s || typeof s !== "object" || typeof s[FROM] !== "string") return null;
+    const steps = typeof s[STEPS] === "number" && Number.isInteger(s[STEPS]) && (s[STEPS] as number) > 0 ? (s[STEPS] as number) : 0;
+    return 1 + steps + (s.omSheet === true ? 1 : 0) + (s.omTour === true ? 1 : 0);
+  } catch { return null; }
 }
 
 /** Once, before the first page is drawn: the entry the Monitor opens on gets its key (a reload keeps the one it had). */
-export function navStart(route: NavRoute): void { if (!current) current = keyOf() ?? stamp(); shown = route; shownHash = location.hash; }
+export function navStart(route: NavRoute): void { if (!current) { current = keyOf(); if (current) heard(); else current = stamp(); } shown = route; shownHash = location.hash; }
 
 /** For what sets a new address and moves the page in one go (the phone's bar: a tab, and its top): called before
  *  either, with the address it is about to set. In the frame the place the page stands at is kept for navChanged,
@@ -122,7 +144,7 @@ export function navChanged(route: NavRoute): void {
     pending = top || (opensAnotherTab(shown, route) && onPhone()) ? { top: true } : null;
   } else {           // Back or Forward to a page seen before
     if (framed && current && current !== k) leftAt.set(current, left ?? pageScroll());
-    current = k;
+    current = k; heard();
     const y = leftAt.get(k);
     leftAt.delete(k);
     pending = y != null ? { y } : framed ? { top: true } : null;
@@ -131,18 +153,21 @@ export function navChanged(route: NavRoute): void {
 }
 
 /** On popstate. Without a change of address (no hashchange follows) and without a key, it is a new entry of the page
- *  on screen: the same address entered again. It gets its key, and the list's kept state goes with it. */
+ *  on screen: the same address entered again. It gets its key, and the list's kept state goes with it; and it names
+ *  the Monitor's entry the one before it named, one more entry of the same page between them (it named none, and
+ *  "‹ Back" opened MARKETS there: PHONE-1's review). */
 export function navPopped(): void {
   if (keyOf() != null || location.hash !== shownHash) return;   // Back or Forward, or a new address (its hashchange follows)
   const was = current;
-  current = stamp();
+  current = curFrom ? stamp(curFrom, curSteps + 1) : stamp();
   if (was) { leftAt.delete(was); const ui = entryUi.get(was); if (ui) entryUi.set(current, { ...ui }); }
 }
 
 /** A name's page's own "‹ Back" (AssetPhone, InstrumentPhone): back to the Monitor's entry the page was opened from,
- *  where the entry on screen names one (the one before it in the window's history); otherwise MARKETS, a new entry. */
+ *  where the entry on screen names one (backBy); otherwise MARKETS, a new entry. */
 export function navBack(): void {
-  if (madeFromOurs()) { try { history.back(); return; } catch { /* no history: MARKETS below */ } }
+  const n = backBy();
+  if (n != null) { try { history.go(-n); return; } catch { /* no history: MARKETS below */ } }
   location.hash = "market";
 }
 

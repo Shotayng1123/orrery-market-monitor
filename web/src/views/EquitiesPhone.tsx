@@ -128,15 +128,18 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   // Any chosen). Where it has none it is not shown, and filters nothing (useFitsLine)
   const [limSide, setLimSide] = useEntryState<"" | "up" | "down">("scr.limit", "");
   const picks = useRef<HTMLDivElement>(null), jpLim = limOn && (s.idx === "NK225" || s.idx === "TOPIX");
-  const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sector}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const sectors = useMemo(() => ["All", ...[...new Set(s.rows.map((r) => r.sector ?? "Other"))].sort()], [s.rows]);
+  // (a sector kept with the entry, or carried to another index, that this list has not: All, as the pick then shows;
+  // it filtered every row out under a pick reading the old sector, which All could not clear: PHONE-1's review)
+  const sec = sectors.includes(sector) ? sector : "All";
+  const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sec}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const val = (r: StatRow): number | null => (sort === "vs200" ? vs(r.close, r.dma200) : sort === "pos52" ? pos52(r) : (r[sort] ?? null));
   const rows = useMemo(() => {
     const qq = q.trim().toLowerCase();
-    return s.rows.filter((r) => (sector === "All" || (r.sector ?? "Other") === sector) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side))
+    return s.rows.filter((r) => (sec === "All" || (r.sector ?? "Other") === sec) && (!qq || r.symbol.toLowerCase().includes(qq) || r.name.toLowerCase().includes(qq)) && (!above200 || (r.dma200 != null && r.close > r.dma200)) && (!nearHi || (r.hi52 != null && r.close >= r.hi52 * 0.97)) && (!nearLo || (r.lo52 != null && r.close <= r.lo52 * 1.03)) && (!side || r.lim?.side === side))
       .sort((a, b) => { const x = val(a), y = val(b); if (x == null && y == null) return 0; if (x == null) return 1; if (y == null) return -1; return (x - y) * (desc ? -1 : 1); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [s.rows, q, sector, above200, nearHi, nearLo, side, sort, desc]);
+  }, [s.rows, q, sec, above200, nearHi, nearLo, side, sort, desc]);
   const tag = (r: StatRow) => { const v = val(r); return v == null ? "–" : sort === "mcap" || sort === "turnover" ? money(v) : sort === "mf_net" ? signed(v) : sort === "pos52" ? `${Math.round(v)}%` : fmtPct(v, 1); };
   const tone = (r: StatRow) => (sort === "mcap" || sort === "turnover" || sort === "pos52" ? null : val(r));
   const toneCls = (r: StatRow) => { const v = tone(r); return sort === "mf_net" ? signCls(v, 0) : signCls(v, 1); };
@@ -145,7 +148,7 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
     <>
       <input className="mp-find" type="text" placeholder="Symbol or name" value={q} onChange={(e) => { setQ(e.target.value); setShown(PAGE); }} />
       <div className="mp-picks" ref={picks}>
-        <Pick label="Sector" value={sector} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
+        <Pick label="Sector" value={sec} options={sectors} onChange={(v) => { setSector(v); setShown(PAGE); }} />
         <Pick label="Sort by" value={sort} options={SORTS} onChange={setSort} />
         <Pick label="Order" value={desc ? "d" : "a"} options={[{ value: "d", label: "High to low" }, { value: "a", label: "Low to high" }]} onChange={(v) => setDesc(v === "d")} />
         {jpLim && <Pick id="mp-lim-pick" label="Limit" value={side} options={LIM_PICKS} widest onChange={(v) => { setLimSide(v); setShown(PAGE); }} />}
