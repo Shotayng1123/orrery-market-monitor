@@ -341,6 +341,12 @@ table.pf-hist .st{color:var(--warn)}
 .pfp-title{margin:14px 8px 6px;font-family:var(--serif);font-size:26px;font-weight:700;line-height:1.1}
 .pfp-pad{padding:0 8px}
 .pfp>.pf-err,.pfp>.pf-mut,.pfp>.pf-stale{margin:12px 8px 0}
+/* the list of books' lines on a phone, drawn straight in the screen (.mp, itself 8 px in; no .pfp): where the title and the
+   headings stand, 16 px from the left, as the book's line (PF-R's review: 8 px from the left and 4 px under the head, at the
+   11.5 px of a computer) */
+.mp>.pf-stale,.mp>.pf-kept{margin:12px 8px 0}
+.mp>.pf-stale{font-family:var(--sans);font-size:13.5px}
+.mp>.pf-kept{font-size:12.5px}   /* (as .pfp .pf-mut: the book's and ORDERS' Offline lines on a phone; PF-R's re-check) */
 .pfp .pf-mut{font-size:12.5px}
 .pfp .pf-err{font-family:var(--sans);font-size:14px}
 .pfp .pf-err .pf-link,.pfp .pf-capline .pf-link{display:inline-flex;align-items:center;min-height:44px;min-width:44px}

@@ -64,6 +64,11 @@ const SUITES = [
   // line or the book's line goes, and a computer's drawer, which no line holds; with its final review's, 32 checks, about
   // 121 s here and 126 to 132 s on GitHub, b2a36a3's runs)
   { name: "stale-review", needs: ["standin"] },
+  // PF-R (22 Dec 2026): the paper book's reads the server refuses over a fresh answer (their lines and the bar), asked again
+  // at the next refresh and where another refused part is answered, the book's line holding WORKING ORDERS, and one order's
+  // read answering it cancelled; in part 3 beside the two above, as every suite named in neither list (71 and 74 s on the
+  // engineer's machine in two runs alone, 92 s beside another suite)
+  { name: "pf-refused", needs: ["standin"] },
   { name: "dropdowns", needs: ["mock", "standin"] },
   { name: "classic-phone", needs: ["standin"] },
   { name: "calendar-default", needs: ["standin"] },

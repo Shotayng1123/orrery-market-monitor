@@ -189,11 +189,15 @@ export function Book({ id, view, section, phone, tick, ticket = null }: { id: st
   const a = book.data, b = a.book, def = STARTS[b.start], rows = list.data?.rows ?? [b];
   const others = rows.filter((r) => r.id !== b.id).map((r) => r.name), csvBook = bookWord(b, rows.some((r) => r.id === b.id) ? rows : [...rows, b]);
   // what this device last read, shown for a read with no answer; one the server then refused to read again says so, with
-  // RETRY, not "Offline" (the re-check of STALE-1's review: "Offline" stood over the server's own refusal, as ORDERS' did)
-  const kept = book.keptAt == null ? null : book.error && book.error.status !== 0
-    ? <p className="pf-msg pf-stale" id="pf-stale" role="status">Not updated: this portfolio could not be read again ({serverWords(book.error)}). It is what this device last read, as of {fmtStamp(new Date(book.keptAt))}. <button type="button" className="pf-link" onClick={book.reload}>RETRY</button></p>
-    : <p className="pf-mut pf-kept" id="pf-kept">Offline: what this device last read, as of {fmtStamp(new Date(book.keptAt))}. A change needs the server.</p>;
-  const page = view === "settings" ? <Settings a={a} section={section} others={others} phone={phone} onChanged={changed} csvBook={csvBook} /> : view === "orders" ? <Orders book={b} phone={phone} section={section} tick={slow} above={book.keptAt == null ? "" : book.error && book.error.status !== 0 ? "refused" : "kept"} /> : <Overview a={a} phone={phone} onChanged={changed} csvBook={csvBook} />;
+  // RETRY, not "Offline" (the re-check of STALE-1's review: "Offline" stood over the server's own refusal, as ORDERS' did).
+  // PF-R1 (22 Dec 2026): a fresh answer whose next read the server refused says so too, as ORDERS' list does ("… as of its
+  // last read"), where until then nothing on the page said so (a note saved, a rename or a change made, and the book's
+  // re-read refused, showed the book as before the change with nothing to say it was not updated)
+  const refused = !!book.error && book.error.status !== 0;
+  const kept = refused
+    ? <p className="pf-msg pf-stale" id="pf-stale" role="status">Not updated: this portfolio could not be read again ({serverWords(book.error)}). {book.keptAt != null ? <>It is what this device last read, as of {fmtStamp(new Date(book.keptAt))}.</> : "It is as of its last read."} <button type="button" className="pf-link" onClick={book.reload}>RETRY</button></p>
+    : book.keptAt == null ? null : <p className="pf-mut pf-kept" id="pf-kept">Offline: what this device last read, as of {fmtStamp(new Date(book.keptAt))}. A change needs the server.</p>;
+  const page = view === "settings" ? <Settings a={a} section={section} others={others} phone={phone} onChanged={changed} csvBook={csvBook} /> : view === "orders" ? <Orders book={b} phone={phone} section={section} tick={slow} above={refused ? "refused" : book.keptAt != null ? "kept" : ""} /> : <Overview a={a} phone={phone} onChanged={changed} csvBook={csvBook} />;
   // the order ticket (P-2.1): BUY / SELL opens it, on an open book; on a phone in the place of Overview, on a computer
   // beside it at the right (`#portfolio/<id>/ticket`, with `?s=7203.T&side=buy` to fill it in)
   const open = b.status === "open", tk = open && ticket ? <Ticket key={`${b.id}|${ticket.s}|${ticket.side}`} book={b} phone={phone} init={ticket} /> : null;

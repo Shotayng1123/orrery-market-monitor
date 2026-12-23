@@ -147,7 +147,9 @@ const SECTIONS: Array<{ title: string; rows: Row[] }> = [
     // what each sentence of the connection bar means, in the bar's own words (HB-1, 20 Dec 2026: since DB-R2b the bar names
     // a database that could not be read or a server's error, and Help said nothing of the bar). Each claim is the code's as
     // it stands, its limits included (the review of HB-1: a time only on a screen opened without a connection, the as-of
-    // amber for MARKETS' own list only, a part refreshed every ten or thirty minutes holding the bar, the paper portfolio)
+    // amber for MARKETS' own list only, a part refreshed every ten or thirty minutes holding the bar, the paper portfolio;
+    // the paper portfolio's sentence, that the bar did not show a refresh of it the server refused, went with PF-R1 and
+    // PF-R2, 22 Dec 2026: its reads have their part in the bar and ask again at each refresh, as every other part)
     ["The connection bar", `At the foot of the screen. "${NO_CONNECTION_WORDS}": this device is offline, or the page's last request to the Monitor's server got no answer: the server cannot be reached, or a part of it did not answer. The screens keep what they show, and the bar gives when the server last answered this page, as nothing on screen is newer; a screen opened while there is no connection shows what this device last received from it, and the bar then gives that data's time (one never opened here says so in its own space). "${NOT_FRESH_WORDS.slow}": a screen just opened has had no answer for a second and a half; it shows meanwhile what this device last received, with its time, and the fresh answer replaces it when it comes. "${NOT_FRESH_WORDS.db}" or "${NOT_FRESH_WORDS.server}": the server answered but could not serve a part of the page, which keeps what it had (or shows what this device last received), with that data's time. MARKETS' as-of turns amber whenever a refresh of its own list fails. The bar goes when each part it speaks of has been answered again: a part the server refused asks again at each of the page's refreshes (once a minute), whatever its own rhythm, so the bar goes within about a minute of the server serving it again, also where that part is not drawn (a piece opened from Research's list).`],
     ["DATA ! · second path", "When the source stops answering the Monitor's server, a second machine (a job on GitHub) pulls the same prices and writes them until the server's own answers are current again. Prices stay current; the chip turns amber and its detail says since when."],
     ["The opening", "Five seconds while the data loads behind it. In the app on a phone's home screen, every time it is opened; in a browser tab and on a computer, once a day. A click, a tap or Esc ends it. Not shown while you are creating your account, or if your device is set to reduce motion."],
@@ -158,14 +160,11 @@ const SECTIONS: Array<{ title: string; rows: Row[] }> = [
     ["Data sources · personal use", `${PERSONAL_USE_TEXT} ${PERSONAL_USE_READ} ${NOT_USED_TEXT}`, HELP_PERSONAL_USE],
   ] },
 ];
-// said of the paper portfolio in "The connection bar" only where its tab is drawn: with the switch off no word of it stands
-// anywhere (the check of the published page in e2e/portfolio.cjs, which the review fix of HB-1 first broke)
-const BAR_PAPER = " A refresh of the paper portfolio that the server refuses is not shown by this bar.";
 /** Help as drawn in the paper book's state (lib/paper.ts): the keys row, the last of "Data and timing", counts its
  *  tab, and its part follows. */
 const sectionsFor = (paper: PaperState, limit = false): Array<{ title: string; rows: Row[] }> => [
   ...SECTIONS.slice(0, -1).map((x) => (limit && x.title === "Single-name page" ? { ...x, rows: x.rows.flatMap((r) => (r[0] === "LIVE · CLOSED" ? [r, LIMIT_ROW] : [r])) } : x)),
-  { ...SECTIONS[SECTIONS.length - 1], rows: [...SECTIONS[SECTIONS.length - 1].rows.map((r): Row => (paper !== "off" && r[0] === "The connection bar" ? [r[0], `${r[1]}${BAR_PAPER}`] : r)), ["Keys", `1 to ${paper === "off" ? 6 : 7} switch tabs; / jumps to search; Esc leaves full screen.`]] },
+  { ...SECTIONS[SECTIONS.length - 1], rows: [...SECTIONS[SECTIONS.length - 1].rows, ["Keys", `1 to ${paper === "off" ? 6 : 7} switch tabs; / jumps to search; Esc leaves full screen.`]] },
   ...(paper === "off" ? [] : [{ title: "Portfolio", rows: (paper === "preview" ? [PREVIEW_ROW, ...PORTFOLIO_ROWS] : PORTFOLIO_ROWS).map((r): Row => (limit ? r[0] === "Order ticket" ? [r[0], `${r[1]} ${TICKET_LIMIT}`] : r : r)) }]),
 ];
 
