@@ -272,6 +272,35 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     ck(`iPhone 13, EQUITIES: the screener's Sector ${only ?? "(none of NIKKEI 225's alone)"} on NIKKEI 225 (${onNk.note}), carried to TOPIX, which has none: the pick reads ${carried.shown}, ${carried.note}; a line (${page}) and its "‹ Back": ${back.shown}, ${back.note}; the Index pick back to NIKKEI 225: ${home.shown}, ${home.note}`,
       !!only && onNk.shown === only && carried.shown === "All" && carried.rows > 0 && !!page && back.shown === "All" && back.rows > 0 && home.shown === "All" && /^225 of 225 names/.test(home.note ?? "") && !errs.length, { only, onNk, carried, back, home, page, errs });
     await ctx.close(); }
+  // NEWS in the Home Screen app's frame (PHONE-1's second closing check): a jump back of two entries within the same
+  // address dropped the place of the entry left (it came back at its top) and kept the landed one's older place (it came
+  // back where a list no longer drawn had stood); each now comes back where it was left
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] });
+    await ctx.addInitScript((now) => { try { localStorage.setItem("om_a2hs_hide", "1"); localStorage.setItem("om_mock_now", now); } catch {}
+      Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+      const mm = window.matchMedia.bind(window); window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; }, NOW);   // (as phone-frame.cjs's: a real query's own methods throw on another object)
+    const p = await ctx.newPage(), errs = watchErrors(p);
+    await p.goto(MOCK + "#news", { waitUntil: "networkidle" }); await p.waitForSelector("a.nw-row"); await settle(p, 500);
+    const framed = await p.evaluate(() => document.documentElement.classList.contains("pframe") && !!document.getElementById("pscroll"));
+    const y = () => p.evaluate(() => Math.round(document.getElementById("pscroll")?.scrollTop ?? -1));
+    const to = (v) => p.evaluate((v) => { const s = document.getElementById("pscroll"); if (s) s.scrollTop = v; }, v);
+    const go = async (n) => { await p.evaluate((n) => history.go(n), n); await settle(p, 1800); };
+    await p.locator('select[aria-label="Category"]').selectOption("US Equities"); await p.waitForSelector(".nw-row .nw-tk button"); await settle(p, 500);
+    const r = p.locator(".nw-row .nw-tk button").last(); await r.scrollIntoViewIfNeeded(); await settle(p, 300); await r.tap(); await p.waitForSelector(".mp-doc h1"); await settle(p, 500);
+    await p.locator('#pnav a[href="#news"]').tap(); await p.waitForSelector("a.nw-row"); await settle(p, 500); await p.locator(".mp-more").tap(); await settle(p, 600);
+    await to(2600); await settle(p, 400); const leftE3 = await y();
+    // (a) back two entries to the first NEWS (the frame stays: the same address), then forward through the company's
+    // page to the second: it comes back where it was left
+    await go(-2); const onE1 = { y: await y(), hash: await p.evaluate(() => location.hash) };
+    await go(1); await go(1); const backE3 = await y();
+    // (b) back two again, the first NEWS scrolled and left by a jump of two entries forward, then back through the
+    // company's page to it: where it was left, not where it stood before
+    await go(-2); await to(1200); await settle(p, 400); const leftE1 = await y();
+    await go(2); await go(-1); await go(-1); const backE1 = await y();
+    const near2 = (a, b) => a != null && b != null && Math.abs(a - b) <= 4;
+    ck(`iPhone 13 in the Home Screen app's frame (${framed}): NEWS at US Equities, a company, the bar's NEWS with 30 more left at ${leftE3} px, back two entries (${onE1.hash}, the frame at ${onE1.y}), then forward by the company's page: ${backE3} px; the first NEWS left at ${leftE1} px by a jump of two entries, then back by the company's page: ${backE1} px`,
+      framed && leftE3 > 1000 && onE1.hash === "#news" && near2(backE3, leftE3) && near2(backE1, leftE1) && !errs.length, { framed, leftE3, onE1, backE3, leftE1, backE1, errs });
+    await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#watch", ".mp-row.tap");
     await p.locator('select[aria-label="Period"]').selectOption("pct3m"); await settle(p, 500);
@@ -311,8 +340,8 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     await p.goto(MOCK + "#research/report:1", { waitUntil: "networkidle" }); await p.waitForSelector("div.src li a"); pc.src = await srcLinks(p); pc.srcRule = (await rules(p, ["div.src li a"]))[0];
     await ctx.close(); }
   // (a computer's boxes as main draws them: each one's height and the rules that size it, which no machine's letters
-  // change, and each one's width as its letters, padding, border and min-width make it (rules, above): the letters are
-  // a px wider on GitHub's runner than here, so no width is pinned. A rule widened outside the phone's scope moved the
+  // change, and each one's width as its letters, padding, border and min-width make it (rules, above): the letters'
+  // widths differ between the two placements, a px or more either way, so no width is pinned. A rule widened outside the phone's scope moved the
   // header's chips and passed "none 30 px tall": PHONE-1's review and its final check)
   const PC_WAS = {
     chips: [[19.3, "46px", "auto", "1px 8px", "16px", "10px", "0.5px", "400", "1.04167px 1.04167px"], [19.3, "auto", "auto", "1px 8px", "16px", "10px", "0.5px", "600", "1.04167px 1.04167px"],

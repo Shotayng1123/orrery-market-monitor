@@ -171,7 +171,13 @@ export function navPopped(): void {
   // back beside the other's, a list never on the screen (its closing check, a jump of two entries)
   if (key != null) {
     if (location.hash === shownHash) {
-      if (current && current !== key) { const ui = entryUi.get(current); if (ui) entryUi.set(key, { ...ui }); else entryUi.delete(key); }
+      if (current && current !== key) {
+        const ui = entryUi.get(current); if (ui) entryUi.set(key, { ...ui }); else entryUi.delete(key);
+        // in the frame the page does not move: the entry left keeps the place on the screen, and the landed one's older
+        // place gives way to it (it was dropped, and the entry left came back at its top; the landed one came back at a
+        // place of a list no longer drawn: the second closing check). A browser's tab is as on main
+        if (scroller()) { leftAt.set(current, pageScroll()); leftAt.delete(key); }
+      }
       current = key; heard();
     }
     return;
