@@ -193,6 +193,12 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
     legs.length === 6 && said.includes(`${n} jobs of \`deploy-web\``) && said.includes(`all ${n} needed for a publish`) && said.includes(`${and(named("github"))} run in the browser's own placement`) && said.includes(`${and(named("installed"))} with \`E2E_PLACEMENT=installed\``)
     && !!widthsSaid && Number(widthsSaid[1]) === partOf("portfolio") && Number(widthsSaid[2]) === partOf("letter-placement") && partOf("header") === partOf("letter-placement")
     && flat.includes(`\`letter-placement\` (part ${lp}, so in ${and(lpJobs)})`) && flat.includes(`once these ${n} jobs pass`) && flat.includes(`All ${n} draw in the page's own faces`), { legs, widthsSaid: widthsSaid?.slice(1), lp, lpJobs });
+  // CI-1 (23 Dec 2026): part 3's suites had grown to 1,310 to 1,634 s (the 66 browser jobs of 38b1ff9 to 31f81e1), and
+  // a 212 s browser install had test-3 stopped at its 30 minutes (run 51408208476); four of its suites run in parts 1
+  // and 2 since. The parts the README gives them are run.cjs's own listing's
+  const ci1 = /Since CI-1 \(23 Dec 2026\) `stale-review`, `pf-refused` and `pf-ticket` run in part (\d+) and `sigma-moves` in part (\d+):/.exec(said);
+  ck(`CI-1: the README gives stale-review, pf-refused and pf-ticket part ${ci1?.[1] ?? "none"} and sigma-moves part ${ci1?.[2] ?? "none"}, as run.cjs --list runs them (${["stale-review", "pf-refused", "pf-ticket", "sigma-moves"].map((x) => `${x} ${partOf(x) ?? "none"}`).join(", ")})`,
+    !!ci1 && ["stale-review", "pf-refused", "pf-ticket"].every((x) => String(partOf(x)) === ci1[1]) && String(partOf("sigma-moves")) === ci1[2], { ci1: ci1?.slice(1) });
 }
 
 {

@@ -1046,6 +1046,39 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `layout-guard-2`: with them `stale-review` had grown to 60 checks, 277 to 285 s on the engineer's machine and 312 to
   318 s of its 360 on GitHub (0ba16cb's runs); now `stale-review` (32) takes about 121 s here (126 to 132 s on GitHub,
   b2a36a3's runs) and `stale-review-2` about 178 s (29 checks: 168 s here, 174 to 179 s on GitHub), part 2 being the lightest part (975 to 979 s of suites in 0ba16cb's jobs, part 3's 1,479 to 1,533 s).
+  Since CI-1 (23 Dec 2026) `stale-review`, `pf-refused` and `pf-ticket` run in part 1 and `sigma-moves` in part 2: part
+  3 had grown to the edge of its 30 minutes. In the 66 browser jobs of the 11 commits that day from 38b1ff9 to 31f81e1
+  (main's run 51437643857), every one passed, part 3's suites took 1,310 to 1,634 s and its jobs up to 29.3 min
+  (d2b9168's `test-3-installed`, after a browser install of 206 s), part 1's suites 922 to 1,169 s and part 2's 1,059 to
+  1,317 s. A job's set-up (from its start to the runner's) took 19 to 70 s in 64 of them, the browser install 13 to 63 s
+  of it, and 212 and 302 s in two (d2b9168's `test-3-installed`; 85ede0e's `test-2-installed`, a 294 s install); in
+  49c106c's run 51408208476 a set-up of 219 s (a 212 s install) had `test-3` stopped at its 30 minutes with 27 of its 29
+  suites passed (its re-run is one of the 66); and the slowest that day, 628 s (a 621 s install), was in
+  `test-2-installed` of main's publish run 51274656399 that morning (72bcf88; the job took 28.3 min). With each suite's
+  slowest time in those jobs and the 27 suites the stopped job ended (pull request #137's own run, below, not among
+  them), in the runner's order and lanes, the parts take 1,330 s of suites (part 1), 1,407 s (part 2) and 1,413 s (part
+  3), against 1,179, 1,341 and 1,666 s before; with each suite's median 1,156, 1,212 and 1,299 s (1,018, 1,153 and 1,516
+  s before); with each run's own times, a moved suite's as its old part measured it, 1,072 to 1,310 s, 1,129 to 1,394 s
+  and 1,115 to 1,399 s. Part 1 is lighter by about the logic checks `test` runs after its suites (52 to 73 s).
+  `standin-words` and `index-room-2` keep their neighbours, `index-room` the same light ones (`phone-news-research`,
+  `stock-news-links`, then `stock-moves-periods`). By those times `index-room-2` starts 223 to 335 s after
+  `standin-words` has ended when `standin-words` takes both its tries, `standin-words-2` 386 to 602 s after
+  `index-room`'s two tries, `layout-guard-2` 30 to 49 s after `phone-equities` has ended, and `index-room-2` 21 to 54 s
+  after `header-wide` has started (17 to 42 s before). No three parts do much better by them (the suites outside the
+  built site's lane take 8,255 s, at best about 1,376 s a lane). At the slowest a job has 5.2 min to spare with a set-up
+  of 70 s (the slowest of those 64), 2.7 min with 219 s and 1.4 min with 302 s; with 628 s each part's job runs over its
+  30 minutes, by up to 4.1 min (by the medians 7.1, 4.6 and 3.3 min to spare, and up to 2.2 min over). With a 70 s
+  set-up a suite's first try stopped at its six minutes late in a part takes the job up to 30.8 min at the slowest (by
+  the medians 1.1 to 2.6 min are left, where part 3's job would have run 2.5 min over before). The first run since, pull
+  request #137's run 51447146604 (ba988e2), passed all six jobs but went past those slowest times in parts 1 and 2: part
+  1's suites took 1,331 and 1,343 s and part 2's 1,415 and 1,190 s (part 3's 1,222 and 1,150 s; with its times, the
+  slowest are 1,359, 1,424 and 1,413 s, which leave 1.1 min with a 302 s set-up), and `index-room-2` started 57 and 71 s
+  after `header-wide` had started, beside `portfolio` for 42 and 66 s (0 to 25 s in the 22 part-1 jobs before). In its
+  `test-2` `limit-chip-5` took 334 s of its 360, the longest of any suite in these runs (208 to 329 s in the 22 part-2
+  jobs before, 333 s in fdb217b's `test-2` that morning): had its first try been stopped at 360 s and its second taken
+  as long, the job would have run 30.1 min, not 24.1 (29.0 with part 2 as before the move). The replayed figures are one
+  day's runs, not bounds. The next step, CI-2, is a fourth part (a part that grows towards its 30 minutes is split
+  again, above) and `limit-chip-5`'s checks in two suites; no job's limit is raised.
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number
