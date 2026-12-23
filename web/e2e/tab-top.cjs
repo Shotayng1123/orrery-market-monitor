@@ -30,7 +30,8 @@
 //       bar's item on the list goes to its top); in the frame Forward to a piece returns it to where it was left (in a
 //       browser's tab that return is the browser's own and is not asked here)
 //   [6] a computer's window (1440 x 900): the page's code neither reads nor writes the page's place when a key opens
-//       a tab, as before
+//       a tab, as before, also from MARKETS after a name's page opened from it and Back (FOLLOW-2's review, 23 Dec 2026:
+//       as FOLLOW-2 was first written, 2cf5b4d, one read)
 //   [7] the bar inside the hold that a Back starts (lib/nav.ts): the hold ends at the reader's first touch, so a tap on
 //       the bar never meets it; a click that no touch comes before does (a script's, an assistive activation's). The
 //       order is set here: the click is made in the microtask after the page Back returned to is drawn again, when
@@ -321,6 +322,31 @@ const all = (r, y) => [r.first, r.at350, r.stood, r.late].every((v) => v === y);
     }
     ck(`${name} 1440 x 900, RATES & FX at ${y0} of ${max}, the keys 4, 1 and 6: each tab is drawn (${seen.map((s) => s.view).join(", ")}) with no read and no write of the page's place by the page's code (reads ${seen.map((s) => s.reads).join(", ")}; writes ${seen.map((s) => s.writes).join(", ")})`,
       y0 > 0 && seen.every((s) => s.view === s.to && s.reads === 0 && s.writes === 0) && !errs.length, { y0, max, seen, errs });
+    await ctx.close();
+  }
+  {
+    // the same from an entry a name's page was opened from (FOLLOW-2's review, 23 Dec 2026): MARKETS, Gold's page opened
+    // from it, and Back, MARKETS held where it stood; then the keys. Such an entry keeps its place as a Back or Forward
+    // leaves it (FOLLOW-2), read as the move begins, and as FOLLOW-2 was first written (2cf5b4d) the read was made at the
+    // popstate that comes before a key's new entry too: one read of the window's place, thrown away
+    const { ctx, p, errs, name } = await open(b, { kind: "computer", hash: "market", sel: "table.mkt tbody tr:not(.cls)" });
+    const link = p.locator(".mtile .lb a", { hasText: "Gold" }).first(); await link.scrollIntoViewIfNeeded(); await p.evaluate(() => window.__nt.still(5));
+    const y0 = (await at(p)).y; await link.click(); await p.waitForFunction(() => location.hash.startsWith("#asset/"), null, { timeout: 15000 }); await p.evaluate(() => window.__nt.stood());
+    await p.goBack(); await addr(p, "#market"); const y1 = await comesTo(p, y0); await p.waitForTimeout(600);
+    await p.evaluate(() => {
+      const c = (window.__place = { reads: 0, writes: 0 }), to = window.scrollTo.bind(window), by = window.scrollBy.bind(window);
+      window.scrollTo = (...a) => { c.writes++; return to(...a); }; window.scroll = window.scrollTo; window.scrollBy = (...a) => { c.writes++; return by(...a); };
+      for (const k of ["scrollY", "pageYOffset"]) { const d = Object.getOwnPropertyDescriptor(window, k) ?? Object.getOwnPropertyDescriptor(Window.prototype, k); Object.defineProperty(window, k, { configurable: true, get() { c.reads++; return d.get.call(window); } }); }
+      const d = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+      Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get() { if (this === document.documentElement || this === document.body) c.reads++; return d.get.call(this); }, set(v) { if (this === document.documentElement || this === document.body) c.writes++; d.set.call(this, v); } });
+    });
+    const seen = [];
+    for (const [key, to] of [["4", "equities"], ["1", "market"], ["6", "watch"]]) {
+      await p.keyboard.press(key); await addr(p, `#${to}`); await p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await p.waitForTimeout(400);
+      seen.push({ key, to, view: await p.evaluate(() => document.getElementById("grid")?.getAttribute("data-view")), ...(await p.evaluate(() => ({ ...window.__place }))) });
+    }
+    ck(`${name} 1440 x 900, MARKETS at ${y0}, Gold's page opened from it and Back (MARKETS at ${y1}), the keys 4, 1 and 6: each tab is drawn (${seen.map((s) => s.view).join(", ")}) with no read and no write of the page's place by the page's code (reads ${seen.map((s) => s.reads).join(", ")}; writes ${seen.map((s) => s.writes).join(", ")})`,
+      y0 > 0 && near(y1, y0, 2) && seen.every((s) => s.view === s.to && s.reads === 0 && s.writes === 0) && !errs.length, { y0, y1, seen, errs });
     await ctx.close();
   }
   }]);

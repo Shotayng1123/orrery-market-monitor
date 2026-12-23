@@ -10,7 +10,9 @@
 //   - Back to the page it was opened from returns to where that page stood when it was left. The browser restores
 //     the position as well, but only as far as the page is tall at that moment, and a list drawn from an answer that
 //     has not come yet is short (the live site; the local copy answers at once). So the position is held until the
-//     page is tall enough, for a few seconds at most, and given up at the reader's first touch, wheel or key.
+//     page is tall enough, for a few seconds at most, and given up at the reader's first touch, wheel or key. A Back or
+//     Forward that leaves that page keeps its place again, so that Back after a Forward to the name's page holds it too
+//     (FOLLOW-2, 23 Dec 2026: outside the Home Screen app's frame only the first Back did, below).
 //   - Being tall enough is not all (B's B-33, 21 Nov 2026). A phone's WATCHLIST is first drawn without its names: its
 //     sections alone are tall enough for the position to be reached at once, the hold ended there, and the names then
 //     arrived above what was on screen, which the browser keeps in place by moving the page: the row that was tapped
@@ -78,6 +80,8 @@ let shown: NavRoute | null = null;            // its address, read
 let shownHash = "";                           // and as written
 let pending: { top: true } | { y: number } | null = null;
 const leftAt = new Map<string, number>();     // where an entry stood when a page was opened from it; in the frame, whenever it was left
+const opener = new Set<string>();             // the entries a page that opens at its top was opened from (outside the frame: FOLLOW-2, below)
+let popped: { key: string | null; y: number } | null = null;   // outside the frame: the entry on screen and its place as a Back or Forward began (navPopped)
 let leaving: number | null = null;            // in the frame: where the page stood when the bar set a new address (navLeaving)
 const entryUi = new Map<string, Record<string, unknown>>();
 let stopHold: (() => void) | null = null;
@@ -144,18 +148,29 @@ export function navChanged(route: NavRoute): void {
   // In the frame an entry left while a hold under way still waits for its list keeps the place the hold puts it at, as
   // a jump within the same address does (navPopped, the third closing check of PHONE-1): its list not yet come, the
   // page stood short of its place, and a Back by a change of address, or the bar's tab, kept that (FOLLOW-1, 23 Dec
-  // 2026: NEWS left at 1,500 px came back at 487). A browser's tab is as on main.
+  // 2026: NEWS left at 1,500 px came back at 487). A browser's tab is as on main there, but for the entries below.
+  // Outside the frame the first Back to the page a name was opened from returned it to its place, and only the first:
+  // the return used up the place kept, and nothing kept it again, so after a Forward to the name's page a second Back
+  // left it where the browser's own restoring put it, cut short by the name's short page (FOLLOW-2, 23 Dec 2026: on an
+  // iPhone 13's tab NEWS left at 1,500 px came back at 53, on a computer 211 at 0; FOLLOW-1's review, on main too). Such
+  // an entry, one a page that opens at its top was opened from (`opener`), now has its place kept again as a Back or
+  // Forward leaves it: where it stood as the move began (`popped`, read on popstate, before the browser restores the
+  // place of the entry it lands on, which it has done by the hashchange that brings this call; Chromium, measured; Safari
+  // not measured), or where a hold under way puts it. No other entry's place is read or kept on a Back or Forward: a tab
+  // left for a tab, by a key, an address or the bar, is the browser's as before
   const k = keyOf(), framed = scroller() != null, left = leaving ?? (framed ? at : null);
   leaving = null;
+  const was = popped; popped = null;
   if (k == null) {   // a new entry: a link, a name in a list, search, a tab
     const top = opensAtTop(shown, route);
-    if (current) { if (top || framed) leftAt.set(current, left ?? pageScroll()); else leftAt.delete(current); }
+    if (current) { if (top || framed) leftAt.set(current, left ?? pageScroll()); else leftAt.delete(current); if (top) opener.add(current); else opener.delete(current); }
     current = stamp(current);
     // another tab on a phone opens at its top, whatever set its address; RESEARCH has placed itself by then (its own
     // layout effect runs first), at its top as well
     pending = top || (opensAnotherTab(shown, route) && onPhone()) ? { top: true } : null;
   } else {           // Back or Forward to a page seen before
     if (framed && current && current !== k) leftAt.set(current, left ?? pageScroll());
+    else if (!framed && current && current !== k && opener.has(current) && was?.key === current) leftAt.set(current, was.y);
     current = k; heard();
     const y = leftAt.get(k);
     leftAt.delete(k);
@@ -170,6 +185,11 @@ export function navChanged(route: NavRoute): void {
  *  "‹ Back" opened MARKETS there: PHONE-1's review). */
 export function navPopped(): void {
   const key = keyOf();
+  // (FOLLOW-2: for navChanged, the hashchange of a Back or Forward, which lands on an entry with its key. The popstate
+  // that comes before a new entry's hashchange, a key 1 to 7, a link, the bar or an address, lands on none, and reads
+  // nothing of the page's place: FOLLOW-2's review, 23 Dec 2026, where as first written a key that opened a tab from an
+  // entry a name was opened from read the window's place on a computer, and threw it away)
+  popped = key != null && current && opener.has(current) && !scroller() ? { key: current, y: holdAt ?? pageScroll() } : null;
   // Back or Forward between entries of the page on screen (its own, the same address entered again, a sheet's, Help's or
   // the player's): no hashchange follows, so the entry on screen is heard here (an address entered again after it was
   // counted from the one left: PHONE-1's re-check); and what the view shows goes with it, as at any other change of

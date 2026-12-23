@@ -8,7 +8,7 @@ import { calendarDays, earningsRows, REGION, REGIONS, resultsPast, SIZES, type E
 import { MARKS_NOTE, RESULTS_NOTE, resultsDayLabel, resultsStatusShort } from "../lib/results";
 import { Screen, Section, usePlaceAtNext } from "../components/PhoneKit";
 import { useApi } from "../lib/useApi";
-import { useRowCap } from "../lib/useRowCap";
+import { useRowCap, useRowCapScrolls } from "../lib/useRowCap";
 import { useEntryState } from "../lib/nav";
 import type { EconEvent, NewsItem } from "../lib/types";
 import { fmtClock, fmtWhen, SGT } from "../lib/time";
@@ -21,14 +21,17 @@ import { CAL_MODES, calendarRows, CATEGORY_OPTIONS, dayLabel, dayOf, decodeEntit
  *  event (Shota, 16 Nov), high-impact events only to start with; the headlines come thirty at a time. */
 const SHOWN = 10, PAGE = 30;
 
-function MacroList({ events, listKey }: { events: EconEvent[]; listKey: string }) {
+/** The calendar's box of events and its note under it: `note` as NewsPhone words it, and "scroll inside the box for more"
+ *  only where the box scrolls, more events than it shows at once (FOLLOW-2, 23 Dec 2026: said over any list, also one the
+ *  box showed whole, as up to ten events on one day on an iPhone 13; FOLLOW-1's review, on main too). */
+function MacroList({ events, listKey, note }: { events: EconEvent[]; listKey: string; note: string }) {
   const box = useRef<HTMLDivElement>(null);
-  useRowCap(box, SHOWN, ".ev-row", ".ev-day", [events.length > 0]);
+  const scrolls = useRowCapScrolls(box, SHOWN, ".ev-row", ".ev-day", [events.length > 0]);
   usePlaceAtNext(box, `${listKey}|${events.length > 0}`);
   const now = Date.now();
   const nextIdx = events.findIndex((e) => Date.parse(e.at) > now);
-  return (
-    <div className="mp-scroll" ref={box}><div>
+  return (<>
+    <div className="mp-card"><div className="mp-scroll" ref={box}><div>
       {events.map((e, i, arr) => {
         const past = Date.parse(e.at) < now;
         return (
@@ -45,8 +48,9 @@ function MacroList({ events, listKey }: { events: EconEvent[]; listKey: string }
           </Fragment>
         );
       })}
-    </div></div>
-  );
+    </div></div></div>
+    <p className="mp-note">{note}{scrolls ? " · scroll inside the box for more" : ""}</p>
+  </>);
 }
 
 /** The results calendar's lines: under the bar of each company's own market's day, its date's mark (conf. or est.)
@@ -97,6 +101,11 @@ export function NewsPhone({ tick }: { tick: number }) {
   // (`upcoming`: an event ahead in it, whatever the picks leave). Both said so of the events the picks left: "No calendar
   // loaded" over "The calendar sync runs every hour.", and no events ahead, over a calendar loaded with some
   const upcoming = (cal.data?.rows ?? []).some((e) => Date.parse(e.at) > Date.now());
+  // the note under the calendar: how many events the picks leave, once the calendar is read (FOLLOW-2, 23 Dec 2026: "0
+  // events" stood under "Loading", and under "No calendar loaded" over a read that failed with nothing on hand, where
+  // no count is known; a computer's says "times in SGT" there, which a phone's head says), the feed's source, whether
+  // it has events ahead, and over a list that scrolls, MacroList's scroll words; none of them, no note
+  const calNote = [cal.data ? `${events.length} ${events.length === 1 ? "event" : "events"}` : "", cal.data?.rows[0]?.source === "fxstreet" ? "FXStreet" : cal.data?.rows.length ? "ForexFactory" : "", cal.data && !upcoming ? "no upcoming events in the feed yet" : ""].filter(Boolean).join(" · ");
   const heads = news.data?.rows ?? [];
   const macro = calMode === "macro";
   return (
@@ -113,16 +122,17 @@ export function NewsPhone({ tick }: { tick: number }) {
             <Pick label={MKT_CAP} value={big ? "big" : "all"} options={SIZES} onChange={(v) => setBig(v === "big")} />
           </>}
         </div>
-        <div className="mp-card">
-          {macro
-            ? (events.length ? <MacroList events={events} listKey={`${imp}|${scope}|${ccy}`} /> : cal.data?.rows.length ? <Empty title="No events match">Widen the impact, the countries or the currency.</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
-            : (companies.length ? <EarningsList rows={companies} /> : <ReadEmpty read={ern} title="No companies match" wait="Loading results dates">{ern.error ?? "Widen the region or the market cap."}</ReadEmpty>)}
-        </div>
-        <p className="mp-note">
-          {macro
-            ? <>{events.length} {events.length === 1 ? "event" : "events"}{cal.data?.rows[0]?.source === "fxstreet" ? " · FXStreet" : cal.data?.rows.length ? " · ForexFactory" : ""}{cal.data && !upcoming ? " · no upcoming events in the feed yet" : ""}{events.length ? " · scroll inside the box for more" : ""}</>   /* (one event, "1 event"; the scroll only over a list: FOLLOW-1's review, on main too) */
-            : <span id="ern-note">{companies.length} companies over three weeks · {RESULTS_NOTE} · {MARKS_NOTE}</span>}
-        </p>
+        {macro && events.length ? <MacroList events={events} listKey={`${imp}|${scope}|${ccy}`} note={calNote} /> : <>
+          <div className="mp-card">
+            {macro
+              ? (cal.data?.rows.length ? <Empty title="No events match">Widen the impact, the countries or the currency.</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
+              : (companies.length ? <EarningsList rows={companies} /> : <ReadEmpty read={ern} title="No companies match" wait="Loading results dates">{ern.error ?? "Widen the region or the market cap."}</ReadEmpty>)}
+          </div>
+          {/* (the results calendar's count, too, only once its dates are read: FOLLOW-2's review, 23 Dec 2026, on main too: "0
+              companies over three weeks" stood under "Loading results dates", and under "Not read" over a read that failed
+              with nothing on hand) */}
+          {macro ? calNote && <p className="mp-note">{calNote}</p> : <p className="mp-note"><span id="ern-note">{ern.data ? `${companies.length} companies over three weeks · ` : ""}{RESULTS_NOTE} · {MARKS_NOTE}</span></p>}
+        </>}
       </Section>
       <Section title={HEADLINES} aux={<Pick label="Category" value={cat} options={CATEGORY_OPTIONS} onChange={(c) => { setCat(c); setShown(PAGE); }} />} card={false}>
         {heads.length ? (

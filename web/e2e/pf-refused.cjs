@@ -1,5 +1,5 @@
 // PF-R (22 Dec 2026): the paper book's reads that the server refuses over data on screen, each checked so it fails on main
-// before PF-R and passes with it (section 10, FOLLOW-1's: on main before FOLLOW-1, 72bcf88). A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
+// before PF-R and passes with it (section 10, FOLLOW-1's: on main before FOLLOW-1, 72bcf88; section 11, FOLLOW-2's: on main before FOLLOW-2, 8181770). A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
 // (pf_form), with a fresh answer on screen and no kept copy, said nothing: no line on the page and no part in the bar, so the
 // page kept figures the server had not refreshed (a note saved and the book's re-read refused showed the notes as before
 // it); for those, since STALE-1, only a kept copy the server then refused said so. ORDERS' list (pf_orders) had its "Not
@@ -17,7 +17,8 @@
 // drew the line with ORDERS told nothing of it, and every check above still passed). A deleted book's 404 takes the list's
 // kept copy only where it has the book's row (the form's goes, as on main): the list's answer at the book's turn, already without it, that lands before the 404 stays,
 // where it went too and ALL PORTFOLIOS said "could not be read" offline until the list's next turn (10: FOLLOW-1, 23 Dec
-// 2026; on main too).
+// 2026; on main too). And a list's answer read before the deletion, the book's row in it, that lands after the 404 is not
+// kept: it was, and drew the deleted book offline until the list's next turn (11: FOLLOW-2, 23 Dec 2026; on main too).
 // Run from web/:  node e2e/run.cjs pf-refused   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
 const LIVE = "http://localhost:5181/orrery-market-monitor/";
@@ -315,6 +316,30 @@ const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-o
     const l1 = await look(p), rows = await p.$$eval("#pf-list [data-book]", (e) => e.map((x) => x.getAttribute("data-book")));
     ck(`the list of 3 books read (${read}) and the book opened (${opened}); deleted elsewhere, at its turn the answers came ${seq || "none"}: ${gone ? "\"No such paper portfolio\"" : "no 404 drawn"}; offline, ALL PORTFOLIOS then shows ${rows.length} book(s)${rows.includes(PF.id) ? " (the deleted one among them)" : ""} under ${q2(l1.kept ?? l1.readErr)}`,
       read && opened && seq === "pf_list 200, pf_get 404" && gone && rows.length === 2 && !rows.includes(PF.id) && /^Offline: what this device last read, as of /.test(l1.kept ?? "") && l1.readErr == null && errs.length === 0, { seq, l1, rows, errs });
+    await ctx.close();
+  }
+
+  // 11 (FOLLOW-2, 23 Dec 2026; on main too: FOLLOW-1's second closing check) the same, the list's answer read by the server
+  // before the deletion, the book's row still in it, landing after the book's 404 (the 404 at 200 ms, the list at 1.2 s).
+  // The 404 forgets the book once (PF-R2) and judged only the list kept before it: the one landing after was kept with the
+  // deleted book's row until the list's next turn, five refreshes on, and offline ALL PORTFOLIOS drew the deleted book.
+  // Now a list that lands with the row of a book this page has seen gone is not kept: offline, ALL PORTFOLIOS has no list
+  // of this device's to draw (the one read before went with the 404) and says so
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[11 a deleted book: the list's answer with it, read before the deletion, landing after the book's 404, ${layout}]`);
+    const { ctx, p, errs } = await fresh(b, opts); const st = {}; await book(p, st);
+    await p.goto(LIVE + q + "#portfolio/all", { waitUntil: "networkidle" });
+    const read = await until(async () => (await p.$$eval("#pf-list [data-book]", (e) => e.length)) === 3, 10000);
+    await go(p, `#portfolio/${PF.id}`); const opened = await p.waitForSelector("#pf-overview", { timeout: 10000 }).then(() => true, () => false); await sleep(800);
+    st.get = [200, "404"]; st.lst = [1200, "ok"]; st.seq = [];   // (the list as the server read it before the deletion: the stand-in's three books, the deleted one's row among them)
+    const g0 = st.asked.pf_get ?? 0; for (let i = 0; i < 8 && (st.asked.pf_get ?? 0) === g0; i++) await refresh(p, st, 1);
+    const gone = await until(async () => (await p.$("#pf-nosuch")) != null, 4000); await until(async () => st.seq.some((x) => x.startsWith("pf_list ")), 4000); await sleep(600);
+    const seq = st.seq.filter((x) => /^pf_(list|get) /.test(x)).join(", ");
+    st.off = true; await ctx.setOffline(true);
+    await p.click("#pf-nosuch a"); await until(async () => { const l = await look(p); return l.kept != null || l.readErr != null; }, 8000); await sleep(400);
+    const l1 = await look(p), rows = await p.$$eval("#pf-list [data-book]", (e) => e.map((x) => x.getAttribute("data-book")));
+    ck(`the list of 3 books read (${read}) and the book opened (${opened}); deleted elsewhere, at its turn the answers came ${seq || "none"}, the list's with the book's row: ${gone ? "\"No such paper portfolio\"" : "no 404 drawn"}; offline, ALL PORTFOLIOS then shows ${rows.length} book(s)${rows.includes(PF.id) ? " (the deleted one among them)" : ""} under ${q2(l1.kept ?? l1.readErr)}`,
+      read && opened && seq === "pf_get 404, pf_list 200" && gone && rows.length === 0 && /^Your paper portfolios could not be read: /.test(l1.readErr ?? "") && l1.kept == null && errs.length === 0, { seq, l1, rows, errs });
     await ctx.close();
   }
 

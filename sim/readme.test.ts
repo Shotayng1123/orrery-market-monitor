@@ -2278,10 +2278,11 @@ console.log("\n[FL1] FOLLOW-1 (23 Dec 2026): three faults main had, left by the 
   const views = ["web/src/views/News.tsx", "web/src/views/NewsPhone.tsx"].filter((f) => { const t = src(f); return !!cal && t.includes(`cal.data?.rows.length ? <Empty title="${cal[1]}">${cal[2]}</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>`) && t.includes("const upcoming = (cal.data?.rows ?? []).some((e) => Date.parse(e.at) > Date.now());"); });
   const calSuite = src("web/e2e/empty-titles.cjs");
   const calChecked = !!cal && calSuite.includes("[FOLLOW-1: the economic calendar, its events none of which the picks leave") && calSuite.includes(`[[cal, 0, "${cal[1]}", "${cal[2]}"]]`) && calSuite.includes("!/no upcoming events/.test(cad.note)")
-    // (its review: the note where the feed has no event ahead, and a phone's note, "1 event", scrolling only over a list)
+    // (its review: the note where the feed has no event ahead, and a phone's note, "1 event", scrolling only over a list;
+    // since FOLLOW-2, 23 Dec 2026, its scroll words only where the box scrolls, and its count once the calendar is read: [FL2])
     && calSuite.includes("[FOLLOW-1: the economic calendar, no event ahead in its feed") && calSuite.includes("/^1 event · /.test(all.note")
-    && src("web/src/views/NewsPhone.tsx").includes('{events.length} {events.length === 1 ? "event" : "events"}') && src("web/src/views/NewsPhone.tsx").includes('{events.length ? " · scroll inside the box for more" : ""}')
-    && flat.includes('a phone\'s note says "1 event" for one, and speaks of scrolling inside the box only over a list');
+    && src("web/src/views/NewsPhone.tsx").includes('${events.length} ${events.length === 1 ? "event" : "events"}')
+    && flat.includes('a phone\'s note says "1 event" for one (FOLLOW-1\'s review; on main too)');
   ck(`FOLLOW-1 (ECONOMIC CALENDAR): the README quotes ${cal ? `"${cal[1]}" over "${cal[2]}"` : "no such words"}, as both layouts draw them where the picks leave no event of a calendar with rows, with the note's feed read from the feed (${views.map((f) => f.split("/").pop()).join(", ") || "neither"}), and empty-titles checks them (${calChecked})`, !!cal && views.length === 2 && calChecked, { cal: cal?.slice(1), views, calChecked });
   // (3) in the frame, an entry left while Back's hold still waits for its list keeps the hold's place, by a Back by a change
   // of address (navChanged) and by the bar's tab (navLeaving) as by a jump within the same address (navPopped, PHONE-1)
@@ -2292,14 +2293,88 @@ console.log("\n[FL1] FOLLOW-1 (23 Dec 2026): three faults main had, left by the 
     suite: src("web/e2e/phone-back.cjs").includes('for (const how of ["back", "bar", "new"]) {') && src("web/e2e/phone-back.cjs").includes("Math.abs(back - leftE3) <= 4"),
   };
   ck(`FOLLOW-1 (the frame's hold): the README says an entry left while Back's hold waits for its list keeps the hold's place, whatever leaves it (${hold.said}); web/src/lib/nav.ts reads the hold's place before ending it in navLeaving and navChanged (${hold.code}); phone-back checks a Back, the bar and a new entry (${hold.suite})`, Object.values(hold).every(Boolean), hold);
-  // (4) the history of the total: FOLLOW-1's entry after PHONE-1's, its parts adding to its count and its total the head's,
-  // no suite added; the untimed run names its checks, and the whole run's count is the head's
+  // (4) the history of the total: FOLLOW-1's entry after PHONE-1's, its parts adding to its count, no suite added; the
+  // untimed run names its checks
+  // (since FOLLOW-2, 23 Dec 2026, an entry follows it, which starts from its total and ends at the head's, and the whole
+  // run's count is held there: [FL2])
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
   const last = /PHONE-1's new suite `phone-back` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FOLLOW-1's (\d+) more, (\d+) in `pf-refused` and (\d+) in `portfolio-accounts` [^()]*?, (\d+) in `empty-titles` [^()]*?, and (\d+) in `phone-back` [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
-  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[8]) && n(last[4]) + n(last[5]) + n(last[6]) + n(last[7]) === n(last[3]) && last[2] === last[9] && last[8] === head[1] && last[9] === head[2];
-  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = flat.includes("and PHONE-1's `phone-back` and FOLLOW-1's checks in `pf-refused`, `portfolio-accounts`, `empty-titles` and `phone-back` together is not timed");
-  ck(`FOLLOW-1: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]} + ${last[6]} + ${last[7]}): ${last[1]} in ${last[2]} suites to ${last[8]} in ${last[9]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names its checks among those not timed in one run (${untimed})`,
+  const followed = !!last && flat.includes(`(${last[8]} in ${last[9]} suites, counted on the engineer's machine; GitHub's letter placement counts 2 more), and FOLLOW-2's `);
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[8]) && n(last[4]) + n(last[5]) + n(last[6]) + n(last[7]) === n(last[3]) && last[2] === last[9] && followed;
+  const untimed = /and PHONE-1's `phone-back` and FOLLOW-1's checks in `pf-refused`, `portfolio-accounts`, `empty-titles` and `phone-back` (?:and [^.;]*? )?together is not timed/.test(flat);
+  ck(`FOLLOW-1: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]} + ${last[6]} + ${last[7]}): ${last[1]} in ${last[2]} suites to ${last[8]} in ${last[9]}` : "entry: none such"}, followed by FOLLOW-2's entry from that total (${followed}; the head ${head ? `${head[1]} in ${head[2]}` : "none"}), and names its checks among those not timed in one run (${untimed})`,
+    sums && untimed, { head: head?.slice(1), last: last?.slice(1) });
+}
+
+console.log("\n[FL2] FOLLOW-2 (23 Dec 2026): three faults main had, left by the reviews of FOLLOW-1 (a phone's calendar note speaking of scrolling over a box that does not scroll and counting events not yet read, a list of books' answer landing after a deleted book's 404 kept with its row, and a browser tab's second Back near the top), and the faults of its review, as README.md says, held to the page's code and to the suites");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const news = src("web/src/views/NewsPhone.tsx"), cap = src("web/src/lib/useRowCap.ts"), pf = src("web/src/lib/pf.ts"), nav = src("web/src/lib/nav.ts");
+  const titles = src("web/e2e/empty-titles.cjs"), refused = src("web/e2e/pf-refused.cjs"), accounts = src("web/e2e/portfolio-accounts.cjs"), top = src("web/e2e/page-top.cjs"), tabTop = src("web/e2e/tab-top.cjs");
+  // (1) a phone's calendar note: the scroll words only where the box scrolls (measured as useRowCap sizes it), the count
+  // only once the calendar is read; empty-titles' 1, 9 on one day, 9 over three days and 14, and the read held and cut
+  // (and from its review: 10 on one day, the box's boundary; the words drawn in the frame the box is sized in, flushed
+  // from the observer, a resize and the media query; the results calendar's count only once its dates are read)
+  const note = {
+    said: flat.includes("speaks of scrolling inside the box only where the box scrolls, more events than it shows at once, and gives the count of events only once the calendar is read (since FOLLOW-2, 23 Dec 2026;")
+      && flat.includes("the scroll words drawn in the frame the box is sized in (since FOLLOW-2's review, 23 Dec 2026:") && flat.includes("and a phone's note under the results calendar gives its count of companies only once its dates are read (since FOLLOW-2's review, 23 Dec 2026;"),
+    code: cap.includes("return el.scrollHeight > el.clientHeight + 4;") && cap.includes("fit?.(size());") && cap.includes("const apply = () => { const s = size(); if (fit) flushSync(() => fit(s)); };") && cap.includes("new ResizeObserver(apply)")
+      && cap.includes("export function useRowCapScrolls(") && news.includes('const scrolls = useRowCapScrolls(box, SHOWN, ".ev-row", ".ev-day", [events.length > 0]);')
+      && news.includes('{note}{scrolls ? " · scroll inside the box for more" : ""}') && news.includes("const calNote = [cal.data ? `${events.length} ${events.length === 1 ? \"event\" : \"events\"}` : \"\",") && !news.includes('{events.length ? " · scroll inside the box for more" : ""}')
+      && news.includes('<span id="ern-note">{ern.data ? `${companies.length} companies over three weeks · ` : ""}{RESULTS_NOTE} · {MARKS_NOTE}</span>'),
+    suite: titles.includes("[FOLLOW-2: the economic calendar's note, its scroll words only over a box that scrolls and its count once read") && titles.includes("whole(s1) && whole(s10) && whole(s9) && said(s1, 1) && said(s10, 10) && said(s9, 9)") && titles.includes("scrolls(s14) && said(s14, 14)")
+      && titles.includes('!/\\bevents?\\b/.test(n1 ?? "") && !/\\bevents?\\b/.test(n2 ?? "")') && titles.includes('/^1 event · /.test(all.note ?? "") && !/scroll inside/.test(all.note ?? "")')
+      && titles.includes("painted.some((x) => x[2]) && painted.some((x) => !x[2]) && off.length === 0") && titles.includes('!/compan(y|ies) over/.test(e ?? "")')
+      && titles.includes("n3 > 0 && (e3 ?? \"\").startsWith(`${n3} companies over three weeks · Yahoo Finance · each company's day in its own market · `)"),
+  };
+  ck(`FOLLOW-2 (the calendar's note): the README says a phone's note speaks of scrolling only where the box scrolls, in the frame the box is sized in, and counts events once the calendar is read, and the results calendar companies once its dates are read (${note.said}); web/src/lib/useRowCap.ts measures the box as it sizes it, drawn at once from its observer, and NewsPhone.tsx says so by it (${note.code}); empty-titles checks a box shown whole up to ten events on one day, one that scrolls, every frame painted over the picks, and both reads held and cut (${note.suite})`, Object.values(note).every(Boolean), note);
+  // (2) a list of books' answer that lands with the row of a book the page has seen gone is not kept (PF-R2's "forgets it
+  // once" stands for the book's and the form's copies); pf-refused on both layouts, portfolio-accounts on the device
+  const list = {
+    said: flat.includes("and since FOLLOW-2, 23 Dec 2026, a list of books' answer that lands with the row of a book the page has seen gone (deleted here, or answered 404) is not kept, in memory or on the device")
+      && flat.includes("and the list's answer read before the deletion, the book's row in it, that lands after the 404, or after a DELETE made here and ALL PORTFOLIOS' own read without the book, is not kept (since FOLLOW-2, 23 Dec 2026;")
+      // (and from its review: the book's own answer to a read asked before the book went, not kept, nor taken for the book back)
+      && flat.includes("and the book's own answer, or its orders', to a read asked before the book went is not kept either, nor taken for the book being back (since FOLLOW-2's review, 23 Dec 2026:"),
+    code: pf.includes("gone.set(`${who}|${id}`, asks);") && pf.includes("if (kk && getToken() === asked && !before && !(action === \"pf_list\" && namesGone(tokenId(asked), d as ListAnswer))) hold(kk, d);")
+      && pf.includes("const n = ++asks, its = (action === \"pf_get\" || action === \"pf_orders\") && typeof q.id === \"string\" ? `${tokenId(asked)}|${q.id}` : null;")
+      && pf.includes("const went = its == null ? undefined : gone.get(its), before = went != null && n <= went;") && pf.includes("if (action === \"pf_get\" && went != null && !before) gone.delete(its!);")
+      && pf.includes("&& forgot.current !== q.id) { forgot.current = q.id; forgetBook(q.id); }"),
+    suites: refused.includes("[11 a deleted book: the list's answer with it, read before the deletion, landing after the book's 404") && refused.includes(`seq === "pf_get 404, pf_list 200" && gone && rows.length === 0`)
+      && accounts.includes(`seq.indexOf("pf_list 200") > seq.lastIndexOf("pf_get 404") && left.length === 0`)
+      // (and a book deleted here, its page's list read before DELETE landing after ALL PORTFOLIOS' own: FOLLOW-2's review)
+      && accounts.includes(`seq.lastIndexOf("pf_list 200 (read before)") > seq.indexOf("pf_list 200") && !!list && Array.isArray(list.rows) && list.rows.length === 0`)
+      // (and the book's own answer read before a DELETE made here, landing before the list's or after it: FOLLOW-2's review)
+      && accounts.includes(`for (const [remember, first] of [[true, "pf_get"], [false, "pf_list"]]) {`) && accounts.includes(`all.rows.length === 0 && all.intro && /^Offline: what this device last read/.test(all.kept ?? "") && one.kept == null && !one.named`),
+  };
+  ck(`FOLLOW-2 (a list landing after a deleted book's 404): the README says a list of books' answer with the row of a book the page has seen gone is not kept, nor the book's own answer read before it went (${list.said}); web/src/lib/pf.ts keeps the books seen gone, each for its account with the number of the last read asked by then, until it answers a read asked after, and keeps no list that names one nor the book's answer read before, the 404 still forgetting the book once (${list.code}); pf-refused and portfolio-accounts check it in memory and on the device, after a 404 and after a DELETE made here, the book's answer landing before the list's and after it (${list.suites})`, Object.values(list).every(Boolean), list);
+  // (3) outside the frame, an entry a page that opens at its top was opened from keeps its place again as a Back or Forward
+  // leaves it, read on popstate; no other entry's place is read or kept there
+  const back = {
+    said: flat.includes("each time it is gone back to, also after a Forward to the page opened from it (since FOLLOW-2, 23 Dec 2026: outside the Home Screen app's frame, in a browser's tab on a phone or a computer, the first Back alone held it,"),
+    code: nav.includes("popped = key != null && current && opener.has(current) && !scroller() ? { key: current, y: holdAt ?? pageScroll() } : null;")
+      && nav.includes("else if (!framed && current && current !== k && opener.has(current) && was?.key === current) leftAt.set(current, was.y);") && nav.includes("if (top) opener.add(current); else opener.delete(current);"),
+    suite: top.includes("[FOLLOW-2: in a browser's tab, Back, Forward and Back again: the list where it stood each time]") && top.includes('seen.every(([w, h, at]) => (w === "Forward" ? h === opened.hash && at === 0 : h === list && near(at, y)))')
+      && top.includes('mid?.[0] === "#news" && mid[1] < y - 100 && away === opened && back[0] === "#news" && near(back[1], y)')
+      // (and where the reader moved the list after Back: a place kept from the name's opening and never used up passed the
+      // rest: FOLLOW-2's review)
+      && top.includes("again[1][1] === list && near(again[1][2], moved[1])")
+      // (and from its review: a Back from the list to the entry before it, and Forward again, also once the reader moved it;
+      // and on a computer a key that opens a tab from such a list reads nothing of the page's place: tab-top [6])
+      && top.includes('lands(first, y) === "news,MARKETS,news,name,news"') && top.includes('lands(then, moved[1]) === "MARKETS,news,name,news"')
+      && tabTop.includes("Gold's page opened from it and Back (MARKETS at ${y1}), the keys 4, 1 and 6") && tabTop.includes("y0 > 0 && near(y1, y0, 2) && seen.every((s) => s.view === s.to && s.reads === 0 && s.writes === 0)"),
+  };
+  ck(`FOLLOW-2 (a tab's second Back): the README says Back returns the page to where it stood each time, also after a Forward (${back.said}); web/src/lib/nav.ts keeps such an entry's place again as a Back or Forward leaves it, read on the popstate of a Back or Forward only (${back.code}); page-top checks it on a phone and a computer, where the reader moved the list, a Forward made during Back's hold and a Back to the entry before the list, and tab-top a key from such a list reading nothing (${back.suite})`, Object.values(back).every(Boolean), back);
+  // (4) the history of the total: FOLLOW-2's entry after FOLLOW-1's, its parts adding to its count and its total the head's,
+  // no suite added; the untimed run names its checks, and the whole run's count is the head's (since its review, a part
+  // in `tab-top` too)
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
+  const last = /FOLLOW-1's (?:\d+) more, [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FOLLOW-2's (\d+) more, (\d+) in `pf-refused` and (\d+) in `portfolio-accounts` [^()]*?, (\d+) in `empty-titles` [^()]*?, (\d+) in `page-top` [^()]*?, and (\d+) in `tab-top` [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[9]) && n(last[4]) + n(last[5]) + n(last[6]) + n(last[7]) + n(last[8]) === n(last[3]) && last[2] === last[10] && last[9] === head[1] && last[10] === head[2];
+  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = flat.includes("and FOLLOW-2's in `pf-refused`, `portfolio-accounts`, `empty-titles`, `page-top` and `tab-top` together is not timed");
+  ck(`FOLLOW-2: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]} + ${last[6]} + ${last[7]} + ${last[8]}): ${last[1]} in ${last[2]} suites to ${last[9]} in ${last[10]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names its checks among those not timed in one run (${untimed})`,
     sums && !!whole && whole[1] === head?.[2] && whole[2] === head?.[1] && untimed, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1) });
 }
 
