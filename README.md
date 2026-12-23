@@ -274,7 +274,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   NEWS at one tap; NEWS's, EQUITIES' and WATCHLIST's lists as
   they were left after a name's page and Back, the page's own or the browser's: the headlines shown after "Show 30
   more" with the one tapped where it stood, and as the screen showed them after its address
-  entered again and the browser's Back, a name opened at once, NEWS's Macro and Results picks, EQUITIES' PERIOD, σ window and open
+  entered again and the browser's Back, or a jump back of two entries, a name opened at once, NEWS's Macro and Results picks, EQUITIES' PERIOD, σ window and open
   driver and its screener's search, picks, toggle and lines shown with the line tapped where it stood, also on an
   index the Index pick carried them to and on the one the browser's Back then returns to, as they stood on the
   screen, a screener sector the other index has not reading All there, and WATCHLIST's PERIOD, a fresh visit from the bar starting at the first choices; and 44 x 44 px or more

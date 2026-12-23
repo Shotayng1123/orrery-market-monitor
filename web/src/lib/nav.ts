@@ -166,9 +166,14 @@ export function navPopped(): void {
   // the player's): no hashchange follows, so the entry on screen is heard here (an address entered again after it was
   // counted from the one left: PHONE-1's re-check); and what the view shows goes with it, as at any other change of
   // entry, for no render follows to carry it (useEntryState): a name opened at once came back to the entry's own earlier
-  // list (its final check)
+  // list (its final check). It is what the entry left kept, in place of the landed one's, not over it: a value the entry
+  // left never wrote stands at its first choice on the screen, and merged, the landed entry's older value of it came
+  // back beside the other's, a list never on the screen (its closing check, a jump of two entries)
   if (key != null) {
-    if (location.hash === shownHash) { const ui = current && current !== key ? entryUi.get(current) : undefined; if (ui) entryUi.set(key, { ...(entryUi.get(key) ?? {}), ...ui }); current = key; heard(); }
+    if (location.hash === shownHash) {
+      if (current && current !== key) { const ui = entryUi.get(current); if (ui) entryUi.set(key, { ...ui }); else entryUi.delete(key); }
+      current = key; heard();
+    }
     return;
   }
   if (location.hash !== shownHash) return;   // a new address: its hashchange follows
