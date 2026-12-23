@@ -281,8 +281,12 @@ const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-o
     const read = await until(async () => (await p.$("#pf-cards")) != null, 10000); const t1 = Date.now();
     st.lst = "500"; const n0 = st.asked.pf_list ?? 0;
     await refresh(p, st, 5);
-    const said = await until(async () => (await look(p)).stale != null, 4000); await sleep(300); const l1 = await look(p), cards = (await p.$("#pf-cards")) != null;
-    const geo = await p.evaluate(() => { const e = document.querySelector("#pf-stale"), h = document.querySelector(".mp-ttl h1"); if (!e || !h) return null; return { left: Math.round(e.getBoundingClientRect().left), titleLeft: Math.round(h.getBoundingClientRect().left) }; });
+    const said = await until(async () => (await look(p)).stale != null, 4000); await sleep(300); const l1 = await look(p);
+    // (over the starts: the line's foot above the cards' head, and before them in the page; its final check, where only the
+    // cards being there was asked)
+    const geo = await p.evaluate(() => { const e = document.querySelector("#pf-stale"), h = document.querySelector(".mp-ttl h1"), c = document.querySelector("#pf-cards"); if (!e || !c) return null;
+      return { left: Math.round(e.getBoundingClientRect().left), titleLeft: h ? Math.round(h.getBoundingClientRect().left) : null, over: e.getBoundingClientRect().bottom <= c.getBoundingClientRect().top && !!(e.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING) }; });
+    const cards = !!geo && geo.over;
     ck(`no book, the list's empty answer read (${read}), five refreshes on its re-read refused (asked ${(st.asked.pf_list ?? 0) - n0} time(s)): ${q2(l1.stale)}${l1.retry ? "" : " (no RETRY)"} over the starts (${cards}), and the bar ${q2(l1.bar)}${layout === "desktop" ? "" : `; the line at ${geo?.left} px (the title at ${geo?.titleLeft})`}`,
       read && (st.asked.pf_list ?? 0) - n0 === 1 && said && LIST_FRESH.test(l1.stale ?? "") && l1.retry && cards && DB_BAR.test(l1.bar ?? "") && datedIn(l1.bar, t0, t1) && (layout === "desktop" || (!!geo && geo.left === geo.titleLeft)) && errs.length === 0, { l1, geo, errs });
     await ctx.close();
