@@ -297,6 +297,43 @@ const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq =
     await ctx.close();
   }
   {
+    // FOLLOW-1's re-check: a form's copy stays only where a list read no earlier than it fits it, by its open count and by
+    // each of its names; the deleted book's 404 answered before the list's (asked together, the list's 500 ms late).
+    // (a) the same name: ALL PORTFOLIOS read with Y "Tokyo L/S"; elsewhere Y deleted and X made with that name; the form
+    // read (X's); X deleted elsewhere: the old list fitted the form by Y's name, and the deleted book's form stayed.
+    // (b) the count: the form read with none open; Zulu made elsewhere and the list read (1 open): the names fit, the
+    // count not. (c) a name: the form read with X and W open; elsewhere X deleted and V made, the list read: the count
+    // fits, a name not. Each form's copy goes with X's 404 (a form judged by one half alone kept it)
+    const at = (id, name) => ({ row: { ...E.list.rows.find((r) => r.id === ID(1)), id, name }, full: { ...E.book.book, id, name, notes: [] }, requestId: `stand-in-${id}` });
+    const late = (srv, seq) => { srv.script.pf_get = () => { seq.push("pf_get"); return null; };
+      srv.script.pf_list = (c, r) => { setTimeout(() => { const rows = (srv.books[A] ?? []).map((x) => x.row); seq.push("pf_list"); void r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify({ rows, cap: 5, open: rows.length }) }).catch(() => {}); }, 500); return "handled"; }; };
+    const cases = {
+      same: async (srv, p) => { srv.books[A] = [at(ID(9), "Tokyo L/S")]; await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(400);
+        srv.books[A] = [at(ID(1), "Tokyo L/S")]; await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400); srv.books[A] = []; },
+      count: async (srv, p) => { srv.books[A] = []; await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400);
+        srv.books[A] = [at(ID(26), "Book Zulu")]; await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(400); },
+      name: async (srv, p) => { srv.books[A] = [at(ID(1), "Tokyo L/S"), at(ID(23), "Book Whisky")]; await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400);
+        srv.books[A] = [at(ID(23), "Book Whisky"), at(ID(22), "Book Victor")]; await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(400); },
+    };
+    const got = {};
+    for (const [k, setUp] of Object.entries(cases)) {
+      // (signed in on MARKETS, so that each hop below is a change of address that reads anew)
+      const srv = standIn(E), { ctx, p, errs } = await open(b, srv, "#market");
+      await signIn(p, A); await p.waitForTimeout(400);
+      await setUp(srv, p);
+      const had = await keptOf(p, A), form0 = had?.pf_form ? { open: had.pf_form.open, names: had.pf_form.names } : null;
+      const seq = []; late(srv, seq);
+      await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(1200);
+      const kept = await keptOf(p, A);
+      got[k] = { form0, seq: seq.join(","), left: Object.keys(kept ?? {}).sort().join(), errs: errs.length };
+      await ctx.close();
+    }
+    const ok = (g, f0) => g.form0 && JSON.stringify(g.form0) === JSON.stringify(f0) && g.seq.startsWith("pf_get") && g.left === "pf_list" && g.errs === 0;
+    ck(`a form's copy against an older list fitting it by a name another book carries (the form ${JSON.stringify(got.same?.form0)}; answers ${got.same?.seq}): kept after X's 404 ${got.same?.left || "nothing"}`, ok(got.same, { open: 1, names: ["Tokyo L/S"] }), got.same);
+    ck(`a form's copy whose names fit the newer list but not its count (the form ${JSON.stringify(got.count?.form0)}, the list 1 open): kept after X's 404 ${got.count?.left || "nothing"}; and one whose count fits but not a name (the form ${JSON.stringify(got.name?.form0)}, the list Whisky and Victor): ${got.name?.left || "nothing"}`,
+      ok(got.count, { open: 0, names: [] }) && ok(got.name, { open: 2, names: ["Tokyo L/S", "Book Whisky"] }), got);
+  }
+  {
     // FOLLOW-1's review: a sign-in not to be remembered keeps its copies in this tab's memory only; the form's went from
     // memory only once the device's store had answered, and where it never answered (an IndexedDB whose open hangs), the
     // deleted book's form stayed: offline NEW PAPER PORTFOLIO drew its facts. Memory's copies now go at once

@@ -77,9 +77,12 @@ function forgetBook(id: string): void {
   drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id }));
   const ml = inTab.get(lk) as Kept<ListAnswer> | undefined;
   if (ml && hasBook(ml.data)) inTab.delete(lk);
+  // (and the list read no earlier than the form: an older list may fit by a name another book carries, the deleted
+  // book's form then kept: FOLLOW-1's re-check)
+  const vouches = (f: Kept<FormFacts>, l: Kept<ListAnswer> | null | undefined): boolean => !!l && l.at >= f.at && formFits(f.data, l.data, id);
   const mf = inTab.get(fk) as Kept<FormFacts> | undefined;
-  if (mf && !formFits(mf.data, (inTab.get(lk) as Kept<ListAnswer> | undefined)?.data, id)) inTab.delete(fk);
-  void keepDelIf<ListAnswer>(lk, hasBook).then(() => keepGet<ListAnswer>(lk)).then((l) => keepDelIf<FormFacts>(fk, (f) => !formFits(f, l?.data, id)));
+  if (mf && !vouches(mf, inTab.get(lk) as Kept<ListAnswer> | undefined)) inTab.delete(fk);
+  void keepDelIf<ListAnswer>(lk, hasBook).then(() => keepGet<ListAnswer>(lk)).then((l) => keepDelIf<FormFacts>(fk, (_f, kf) => !vouches(kf, l)));
 }
 async function call<T>(action: string, query?: Query, body?: Record<string, unknown>): Promise<T> {
   if (MOCK) {
