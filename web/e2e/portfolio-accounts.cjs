@@ -10,7 +10,10 @@
 //       (FOLLOW-1, 23 Dec 2026: the 404 took it too), the form's facts going with the 404 as on main, from memory at
 //       once whether the device's store answers or not; and the list's answer read before the deletion, the book's
 //       row in it, that lands after the 404, or after a DELETE made here, not kept (FOLLOW-2, 23 Dec 2026, and its
-//       review: kept until the list's next turn)
+//       review: kept until the list's next turn); nor, a book deleted here while its turn was on its way, the book's
+//       own answer read before the deletion, landing before the list's on the device and after it in memory
+//       (FOLLOW-2's review: on main, 8181770, the book's answer was kept, and offline its page drawn from it; as
+//       FOLLOW-2 was first written, 2cf5b4d, it also let the list landing next be kept with the deleted book's row)
 //   [3] a create whose answer was lost: the next press of a changed form announces no book that was not created
 // Nothing here reads the machine's clock for a check: no figure on these screens depends on the hour.
 // Run from web/:  node e2e/run.cjs portfolio-accounts   (the runner starts the servers this needs; see e2e/run.cjs)
@@ -343,6 +346,47 @@ const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq =
     const kept = await keptOf(p, A), list = kept?.pf_list ?? null;
     ck(`a book deleted here (the answers, in order: ${seq.join(", ")}): kept on the device now ${Object.keys(kept ?? {}).sort().join(", ") || "nothing"}${list ? `, the list with ${list.rows?.length} book(s)` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
       srv.of("pf_delete").length === 1 && seq.indexOf("pf_list 200") > seq.indexOf("pf_delete 200") && seq.lastIndexOf("pf_list 200 (read before)") > seq.indexOf("pf_list 200") && !!list && Array.isArray(list.rows) && list.rows.length === 0 && !JSON.stringify(kept ?? {}).includes("Tokyo L/S") && errs.length === 0, { seq, kept, errs });
+    await ctx.close();
+  }
+
+  for (const [remember, first] of [[true, "pf_get"], [false, "pf_list"]]) {
+    // FOLLOW-2's review (23 Dec 2026): a book deleted here while its page's turn is on its way, the book's read and the
+    // list's asked together, both read by the server before the deletion and landing after DELETE's answer and after ALL
+    // PORTFOLIOS' own read without the book, one 1.5 s and the other 2.5 s after they were asked. As FOLLOW-2 was first
+    // written (2cf5b4d), the book's answer landing first took the book out of the books seen gone, and the list landing
+    // next was kept with the deleted book's row; and, on main too (8181770), the book's answer was kept, on the device or
+    // in memory, under the key DELETE had just emptied. Offline, ALL PORTFOLIOS then drew the deleted book, and the book's
+    // own page was drawn from that copy. An answer of the book to a read asked before it went is now drawn and not kept,
+    // and says nothing of the book being back: the list without the book is what is kept, and nothing of the book, on the
+    // device for a sign-in that is remembered (the book's answer first) and in memory for one that is not (the list's)
+    const srv = standIn(E), { ctx, p, errs } = await open(b, srv, "#portfolio/all");
+    await signIn(p, A, { then: "#pf-list", remember }); await p.waitForTimeout(500);
+    await hop(p, `portfolio/${ID(1)}/settings/delete`, "#pf-delete-open"); await p.waitForTimeout(500);
+    const was = { pf_list: { rows: E.list.rows.filter((r) => r.id === ID(1)), cap: 5, open: 1 }, pf_get: { ...E.book, book: srv.books[A][0].full } };   // as the server read them before the deletion
+    const seq = []; let pressed = false;
+    const late = (a) => (_c, r) => { if (pressed) { seq.push(`${a} 200`); return null; }
+      setTimeout(() => { seq.push(`${a} 200 (read before)`); void r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(was[a]) }).catch(() => {}); }, a === first ? 1500 : 2500); return "handled"; };
+    srv.script.pf_get = late("pf_get"); srv.script.pf_list = late("pf_list");
+    srv.script.pf_delete = () => { pressed = true; seq.push("pf_delete 200"); return null; };
+    const g0 = srv.of("pf_get").length;   // the page's refreshes, up to the book's turn, which asks the book and the list
+    for (let i = 0; i < 8 && srv.of("pf_get").length === g0; i++) { await p.evaluate(() => window.dispatchEvent(new Event("online"))); await p.waitForTimeout(250); }
+    await p.click("#pf-delete-open"); await p.fill("#pf-delete-in", "Tokyo L/S"); await p.click("#pf-delete-go");
+    await p.waitForSelector("#pf-intro", { timeout: 15000 }).catch(() => undefined);
+    for (let i = 0; i < 50 && seq.filter((x) => x.endsWith("(read before)")).length < 2; i++) await p.waitForTimeout(100);
+    await p.waitForTimeout(600);
+    const kept = remember ? await keptOf(p, A) : null;
+    await ctx.setOffline(true); await p.route("**/fakeapi?*", (r) => r.abort("internetdisconnected").catch(() => {}));
+    const shown = () => p.evaluate(() => ({ rows: [...document.querySelectorAll("#pf-list [data-book]")].map((e) => e.getAttribute("data-book")), intro: !!document.querySelector("#pf-intro"),
+      kept: document.querySelector("#pf-kept")?.textContent ?? null, err: document.querySelector("#pf-read-error")?.textContent ?? null, named: (document.querySelector(".pf")?.textContent ?? "").includes("Tokyo L/S") }));
+    await hop(p, "portfolio/new", null); await p.waitForTimeout(500); await hop(p, "portfolio/all", "#pf-kept, #pf-read-error"); await p.waitForTimeout(400);
+    const all = await shown();
+    await hop(p, `portfolio/${ID(1)}`, "#pf-kept, #pf-read-error, #pf-nosuch"); await p.waitForTimeout(400);
+    const one = await shown();
+    const order = seq.filter((x) => x.endsWith("(read before)")).map((x) => x.split(" ")[0]);
+    ck(`a book deleted here as its turn was on its way, ${remember ? "a remembered sign-in" : "a sign-in not remembered"} (the answers, in order: ${seq.join(", ")}): ${remember ? `kept on the device now ${Object.keys(kept ?? {}).sort().join(", ") || "nothing"}${kept?.pf_list ? `, the list with ${kept.pf_list.rows?.length} book(s)` : ""}, the deleted book's name in it: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}; ` : ""}offline, ALL PORTFOLIOS shows ${all.rows.length} book(s)${all.rows.includes(ID(1)) ? " (the deleted one among them)" : ""} under ${JSON.stringify(all.kept ?? all.err)}, and the deleted book's page ${one.kept != null ? `is drawn from a copy, under ${JSON.stringify(one.kept)}` : `says ${JSON.stringify(one.err ?? "nothing")}`}${one.named ? " with its name" : ""}`,
+      srv.of("pf_delete").length === 1 && order.join() === (first === "pf_get" ? "pf_get,pf_list" : "pf_list,pf_get") && seq.indexOf("pf_list 200") > seq.indexOf("pf_delete 200") && seq.indexOf(`${first} 200 (read before)`) > seq.indexOf("pf_list 200")
+        && (!remember || (Object.keys(kept ?? {}).join() === "pf_list" && kept.pf_list.rows?.length === 0 && !JSON.stringify(kept).includes("Tokyo L/S")))
+        && all.rows.length === 0 && all.intro && /^Offline: what this device last read/.test(all.kept ?? "") && one.kept == null && !one.named && /could not be read/.test(one.err ?? "") && errs.length === 0, { seq, kept: kept && Object.fromEntries(Object.entries(kept).map(([k, v]) => [k, v?.rows?.map((r) => r.name) ?? v?.book?.name ?? "…"])), all, one, errs });
     await ctx.close();
   }
 

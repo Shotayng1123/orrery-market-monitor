@@ -22,8 +22,8 @@ import { CAL_MODES, calendarRows, CATEGORY_OPTIONS, dayLabel, dayOf, decodeEntit
 const SHOWN = 10, PAGE = 30;
 
 /** The calendar's box of events and its note under it: `note` as NewsPhone words it, and "scroll inside the box for more"
- *  only where the box scrolls, more events than it shows at once (FOLLOW-2, 23 Dec 2026: said over any list, also one of
- *  one to nine events that the box showed whole, as on an iPhone 13; FOLLOW-1's review, on main too). */
+ *  only where the box scrolls, more events than it shows at once (FOLLOW-2, 23 Dec 2026: said over any list, also one the
+ *  box showed whole, as up to ten events on one day on an iPhone 13; FOLLOW-1's review, on main too). */
 function MacroList({ events, listKey, note }: { events: EconEvent[]; listKey: string; note: string }) {
   const box = useRef<HTMLDivElement>(null);
   const scrolls = useRowCapScrolls(box, SHOWN, ".ev-row", ".ev-day", [events.length > 0]);
@@ -128,7 +128,10 @@ export function NewsPhone({ tick }: { tick: number }) {
               ? (cal.data?.rows.length ? <Empty title="No events match">Widen the impact, the countries or the currency.</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
               : (companies.length ? <EarningsList rows={companies} /> : <ReadEmpty read={ern} title="No companies match" wait="Loading results dates">{ern.error ?? "Widen the region or the market cap."}</ReadEmpty>)}
           </div>
-          {macro ? calNote && <p className="mp-note">{calNote}</p> : <p className="mp-note"><span id="ern-note">{companies.length} companies over three weeks · {RESULTS_NOTE} · {MARKS_NOTE}</span></p>}
+          {/* (the results calendar's count, too, only once its dates are read: FOLLOW-2's review, 23 Dec 2026, on main too: "0
+              companies over three weeks" stood under "Loading results dates", and under "Not read" over a read that failed
+              with nothing on hand) */}
+          {macro ? calNote && <p className="mp-note">{calNote}</p> : <p className="mp-note"><span id="ern-note">{ern.data ? `${companies.length} companies over three weeks · ` : ""}{RESULTS_NOTE} · {MARKS_NOTE}</span></p>}
         </>}
       </Section>
       <Section title={HEADLINES} aux={<Pick label="Category" value={cat} options={CATEGORY_OPTIONS} onChange={(c) => { setCat(c); setShown(PAGE); }} />} card={false}>

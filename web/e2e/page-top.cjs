@@ -18,8 +18,9 @@
 //     is on its way (`data-nav-wait`), and Back holds the place until it has come.
 //   - in a browser's tab, on a phone and on a computer, the list's answer late at each return: Back, Forward and Back
 //     again bring the list where it stood each time, not the first time only (FOLLOW-2, 23 Dec 2026), then where the
-//     reader moved it after Back, not where it stood when the name was opened (its review), and also after a Forward
-//     made while Back's hold still waits for the list.
+//     reader moved it after Back, not where it stood when the name was opened (its review); and on a phone also after a
+//     Forward made while Back's hold still waits for the list, and after a Back from the list to the entry before it and
+//     a Forward to it again, also once the reader has moved it (FOLLOW-2's review, 23 Dec 2026).
 // Positions are compared with where the same list stood when it was left, never with a number of pixels, so taller
 // rows on another machine move both alike.
 // Run from web/:  node e2e/run.cjs page-top   (the runner starts the servers this needs; see e2e/run.cjs)
@@ -269,6 +270,30 @@ const openRow = (p) => p.evaluate(() => document.querySelector(".mp-item.open .m
     await p.evaluate(() => history.go(-1)); await settle(p, 2000); const back = await p.evaluate(() => [location.hash, Math.round(scrollY)]);
     ck(`a phone, iPhone 13, in a browser's tab, the stand-in server: NEWS left at y ${y} for ${opened}; Back with NEWS's answer 3 s late, and Forward 300 ms on, the list not yet drawn (NEWS at ${mid?.[1]} with ${mid?.[2]} headlines; ${away}); Back again: NEWS at ${back[1]}`,
       y > 1000 && /^#asset\//.test(opened) && mid?.[0] === "#news" && mid[1] < y - 100 && away === opened && back[0] === "#news" && near(back[1], y) && errs.length === 0, { y, opened, mid, away, back, errs });
+    await ctx.close(); }
+  // Back from the list to the entry before it, and Forward to it again (FOLLOW-2's review, 23 Dec 2026): MARKETS, then NEWS
+  // by its address, a headline's company opened from NEWS at 1,500 px, Back, Back again to MARKETS, Forward to NEWS,
+  // Forward to the name's page and Back: NEWS where it stood each time; then the reader moves it, and the same Back to
+  // MARKETS, Forward, Forward and Back bring it where the reader left it. The checks above leave the list only by a
+  // Forward to the name's page: a place kept only for that Forward (the entry the move lands on naming the list as the
+  // entry it was opened from) passed them all, and here brought NEWS back at 28 and 0, where the browser's own restoring
+  // put it (main: 53 or 0)
+  { const { ctx, p, errs } = await page(b, devices["iPhone 13"]); await routes(p);
+    let late = 0; await p.route(/fakeapi\?.*action=news/, async (r) => { if (late) await new Promise((ok) => setTimeout(ok, late)); await r.fallback(); });
+    await fresh(p, STANDIN, "#market", null); await p.evaluate(() => { location.hash = "news"; }); await p.waitForSelector("a.nw-row"); await settle(p, 800);
+    await p.locator(".mp-more").first().tap(); await settle(p, 600); await p.evaluate(() => scrollTo(0, 1500)); await settle(p, 400);
+    await p.evaluate(() => { const e = [...document.querySelectorAll(".nw-row .nw-tk button")].find((x) => { const r = x.getBoundingClientRect(); return r.top > 160 && r.bottom < innerHeight - 140; }); e?.setAttribute("data-pick", "1"); });
+    const y = await p.evaluate(() => Math.round(scrollY)), name = await p.locator("[data-pick]").textContent(); await p.locator("[data-pick]").tap(); await settle(p, 900);
+    const opened = await p.evaluate(() => [location.hash, Math.round(scrollY), document.documentElement.classList.contains("pframe")]); late = 800;
+    const walk = async (moves) => { const seen = []; for (const [w, f] of moves) { await f(); await settle(p, 1800); seen.push([w, ...(await p.evaluate(() => [location.hash, Math.round(scrollY)]))]); } return seen; };
+    const back = ["Back", () => p.goBack()], fwd = ["Forward", () => p.goForward()];
+    const first = await walk([back, back, fwd, fwd, back]);
+    const to = y - 700; await p.evaluate((to) => { dispatchEvent(new WheelEvent("wheel")); scrollTo(0, to); }, to); await settle(p, 700);
+    const moved = await p.evaluate(() => [location.hash, Math.round(scrollY)]), then = await walk([back, fwd, fwd, back]);
+    const lands = (seen, at) => seen.map(([, h, y]) => (h === "#market" ? "MARKETS" : h === "#news" ? (near(y, at) ? "news" : `NEWS ${y}`) : h === opened[0] && y === 0 ? "name" : `${h} ${y}`)).join();
+    const say = (seen) => seen.map(([w, h, y]) => `${w} ${h === "#market" ? "MARKETS" : h === "#news" ? `NEWS ${y}` : y}`).join(", ");
+    ck(`a phone, iPhone 13, in a browser's tab (the frame ${opened[2] ? "on" : "off"}), the stand-in server: MARKETS, then NEWS by its address, left at y ${y} for ${name}'s page; NEWS's answer 0.8 s late, ${say(first)}; the reader then moves NEWS to y ${moved[1]}, ${say(then)}: NEWS where it stood, then where the reader left it, each time, the name's page at its top`,
+      y > 1000 && /^#asset\//.test(opened[0]) && opened[1] === 0 && !opened[2] && lands(first, y) === "news,MARKETS,news,name,news" && moved[0] === "#news" && Math.abs(moved[1] - to) < 40 && lands(then, moved[1]) === "MARKETS,news,name,news" && errs.length === 0, { y, opened, first, moved, then, errs });
     await ctx.close(); }
 
   await b.close();

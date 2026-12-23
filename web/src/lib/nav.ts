@@ -184,8 +184,12 @@ export function navChanged(route: NavRoute): void {
  *  the Monitor's entry the one before it named, one more entry of the same page between them (it named none, and
  *  "‹ Back" opened MARKETS there: PHONE-1's review). */
 export function navPopped(): void {
-  popped = current && opener.has(current) && !scroller() ? { key: current, y: holdAt ?? pageScroll() } : null;   // (FOLLOW-2: for navChanged, the hashchange of a Back or Forward)
   const key = keyOf();
+  // (FOLLOW-2: for navChanged, the hashchange of a Back or Forward, which lands on an entry with its key. The popstate
+  // that comes before a new entry's hashchange, a key 1 to 7, a link, the bar or an address, lands on none, and reads
+  // nothing of the page's place: FOLLOW-2's review, 23 Dec 2026, where as first written a key that opened a tab from an
+  // entry a name was opened from read the window's place on a computer, and threw it away)
+  popped = key != null && current && opener.has(current) && !scroller() ? { key: current, y: holdAt ?? pageScroll() } : null;
   // Back or Forward between entries of the page on screen (its own, the same address entered again, a sheet's, Help's or
   // the player's): no hashchange follows, so the entry on screen is heard here (an address entered again after it was
   // counted from the one left: PHONE-1's re-check); and what the view shows goes with it, as at any other change of
