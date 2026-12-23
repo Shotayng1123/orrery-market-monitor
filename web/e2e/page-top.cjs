@@ -16,10 +16,14 @@
 //   - the same fault from an answer of its own that draws above a list after the list's rows: WATCHLIST's "Closed now"
 //     line once the market table comes (42 px), and MARKETS' morning note (44 px). Each view says while such an answer
 //     is on its way (`data-nav-wait`), and Back holds the place until it has come.
+//   - in a browser's tab, on a phone and on a computer, the list's answer late at each return: Back, Forward and Back
+//     again bring the list where it stood each time, not the first time only (FOLLOW-2, 23 Dec 2026), then where the
+//     reader moved it after Back, not where it stood when the name was opened (its review), and also after a Forward
+//     made while Back's hold still waits for the list.
 // Positions are compared with where the same list stood when it was left, never with a number of pixels, so taller
 // rows on another machine move both alike.
 // Run from web/:  node e2e/run.cjs page-top   (the runner starts the servers this needs; see e2e/run.cjs)
-const { chromium, devices } = require("playwright");
+const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
 const MOCK = "http://localhost:5179/orrery-market-monitor/", STANDIN = "http://localhost:5181/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const AUTO = { size: "AUTO", compact: false, v: 2 };
@@ -199,6 +203,73 @@ const openRow = (p) => p.evaluate(() => document.querySelector(".mp-item.open .m
       const vt = []; for (let k = 0; k < 2; k++) vt.push(await visit(STANDIN, NK, "browser", async (p) => { await p.clock.setFixedTime(new Date("2026-11-23T23:10:00Z")); await late(p, { watch_list: 500, watch_feed: 500, table: 1500 }); }, 3000));
       ck(`and with the names 0.5 s late and the market table 1.5 s late: 3 s after Back the line is where it was (moved ${vt.map((v) => v.moved).join(", ")} px)`, vt.every(held) && vt[0].before?.rows === 11, vt); }
   }
+
+  // FOLLOW-2 (23 Dec 2026; on main too: FOLLOW-1's review): in a browser's tab (a phone's, a computer's) Back to the list
+  // a name was opened from returned it to where it stood the first time only. The return used up the place kept, and
+  // after a Forward to the name's page a second Back left the list where the browser's own restoring put it, cut short by
+  // the name's short page: NEWS left at 1,500 px came back at 53 or 0 on a phone, MARKETS left at 2,160 px at 167 or 0
+  // on a computer. Now a Back or Forward that leaves the list keeps its place again: Back, Forward, Back again, Forward
+  // and the page's own "‹ Back" (or the browser's) each bring it where it stood, and the name's page opens at its top
+  // each time, as before; and one left while Back's hold still waits for its list keeps the hold's place. On the
+  // stand-in server, the list's answer late at each return (on the local copy, whose answers come at once, main's
+  // second Back landed there in some runs)
+  console.log("\n[FOLLOW-2: in a browser's tab, Back, Forward and Back again: the list where it stood each time]");
+  // (MARKETS' table, which the stand-in's own answers leave empty: the local copy's, served by the suite)
+  const { ctx: c0, p: p0 } = await page(b, { viewport: { width: 1440, height: 900 } }); await fresh(p0, MOCK, "#market", "table.mkt tbody tr:not(.cls)");
+  const table = await p0.evaluate(async () => { const { mockAction } = await import("/orrery-market-monitor/src/lib/mock.ts"); return mockAction("table"); }); await c0.close();
+  for (const [layout, opts] of [["a phone, iPhone 13", devices["iPhone 13"]], ["a computer, 1440x900", { viewport: { width: 1440, height: 900 } }]]) {
+    // on the stand-in server, the list's answer 0.8 s late at each return once the name's page is open, as on the live site
+    const { ctx, p, errs } = await page(b, opts), phone = layout.startsWith("a phone");
+    await routes(p); let late = 0;
+    await p.route(phone ? /fakeapi\?.*action=news/ : /fakeapi\?.*action=table/, async (r) => { if (late) await new Promise((ok) => setTimeout(ok, late));
+      return phone ? r.fallback() : r.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(table) }); });
+    let y, name, list, title;
+    if (phone) {   // NEWS's headlines, thirty more shown, and a headline's company tapped 1,500 px down
+      list = "#news"; title = "NEWS"; await fresh(p, STANDIN, list, ".nw-row"); await p.locator(".mp-more").first().tap(); await settle(p, 600);
+      await p.evaluate(() => scrollTo(0, 1500)); await settle(p, 400);
+      name = await p.evaluate(() => { const e = [...document.querySelectorAll(".nw-row .nw-tk button")].find((x) => { const r = x.getBoundingClientRect(); return r.top > 160 && r.bottom < innerHeight - 140; }); e?.setAttribute("data-pick", "1"); return e?.textContent ?? null; });
+      y = await p.evaluate(() => Math.round(scrollY)); await p.locator("[data-pick]").tap();
+    } else {       // MARKETS, a name low on it (Gold's chart title)
+      list = "#market"; title = "MARKETS"; await fresh(p, STANDIN, list, "table.mkt tbody tr:not(.cls)");
+      const link = p.locator(".mtile .lb a", { hasText: "Gold" }).first(); await link.scrollIntoViewIfNeeded(); await settle(p, 200);
+      name = "Gold"; y = await p.evaluate(() => Math.round(scrollY)); await link.click();
+    }
+    await settle(p, 900); const opened = await p.evaluate(() => ({ hash: location.hash, y: Math.round(scrollY), framed: document.documentElement.classList.contains("pframe") })); late = 800;
+    const seen = [];   // each return to the list, and each Forward to the name's page: [what, address, y]
+    const step = async (what, act, into = seen) => { await act(); await settle(p, 1800); const a = await p.evaluate(() => [location.hash, Math.round(scrollY)]); into.push([what, ...a]); };
+    await step("Back", () => p.goBack()); await step("Forward", () => p.goForward()); await step("Back", () => p.goBack()); await step("Forward", () => p.goForward());
+    await step(phone ? "its \"‹ Back\"" : "Back", () => (phone ? p.locator(".mp-head .mp-back").click() : p.goBack()));
+    const ok = seen.every(([w, h, at]) => (w === "Forward" ? h === opened.hash && at === 0 : h === list && near(at, y)));
+    ck(`${layout}, in a browser's tab (the frame ${opened.framed ? "on" : "off"}), the stand-in server: ${title} at y ${y}, ${name}'s page opened (${opened.hash}, at y ${opened.y}); then, ${title === "MARKETS" ? "MARKETS'" : "NEWS's"} answer 0.8 s late, ${seen.map(([w, , at]) => `${w} ${at}`).join(", ")}: the list where it stood each time, the name's page at its top`,
+      y > (phone ? 1000 : 600) && opened.hash.startsWith("#asset/") && opened.y === 0 && !opened.framed && seen.length === 5 && ok && errs.length === 0, { y, opened, seen, errs });
+    // then the reader moves the list, 700 px above where it stood (the reader's own input, which ends a hold, then the
+    // move: a wheel over a phone's NEWS can turn the calendar's own box instead), and Forward and Back bring it where
+    // the reader left it, not where it stood when the name was opened: a place kept from that opening and never used
+    // up held it there, and passed the check above (FOLLOW-2's review)
+    const to = y - 700; await p.evaluate((to) => { dispatchEvent(new WheelEvent("wheel")); scrollTo(0, to); }, to); await settle(p, 700);
+    const moved = await p.evaluate(() => [location.hash, Math.round(scrollY)]), again = [];
+    await step("Forward", () => p.goForward(), again); await step("Back", () => p.goBack(), again);
+    ck(`${layout}: the reader then moves ${title} to y ${moved[1]}; ${again.map(([w, , at]) => `${w} ${at}`).join(", ")}: the list where the reader left it, the name's page at its top`,
+      moved[0] === list && Math.abs(moved[1] - to) < 40 && again.length === 2 && again[0][1] === opened.hash && again[0][2] === 0 && again[1][1] === list && near(again[1][2], moved[1]) && errs.length === 0, { y, moved, again, errs });
+    await ctx.close();
+  }
+  // the Forward made while Back's hold still waits for NEWS's list (its answer 3 s late on the stand-in server, the list
+  // drawn from the device's copy after 1.5 s), 300 ms after the Back: the place kept is the hold's, not where the page had
+  // got to, short of it, as in the frame since FOLLOW-1; Back again then brings NEWS where it stood
+  { const ctx = await b.newContext({ ...devices["iPhone 13"] }); await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {} });
+    const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message)); await routes(p);
+    let late = 0; await p.route(/fakeapi\?.*action=news/, async (r) => { if (late) await new Promise((ok) => setTimeout(ok, late)); await r.fallback(); });
+    await p.goto(STANDIN + "#news", { waitUntil: "networkidle" }); await p.waitForSelector("a.nw-row"); await settle(p, 600);
+    await p.locator(".mp-more").first().tap(); await settle(p, 600); await p.evaluate(() => scrollTo(0, 1500)); await settle(p, 400);
+    await p.evaluate(() => { const e = [...document.querySelectorAll(".nw-row .nw-tk button")].find((x) => { const r = x.getBoundingClientRect(); return r.top > 160 && r.bottom < innerHeight - 140; }); e?.setAttribute("data-pick", "1"); });
+    const y = await p.evaluate(() => Math.round(scrollY)); await p.locator("[data-pick]").tap(); await settle(p, 900); const opened = await p.evaluate(() => location.hash);
+    late = 3000;
+    await p.evaluate(() => { addEventListener("hashchange", () => setTimeout(() => { window.__mid = [location.hash, Math.round(scrollY), document.querySelectorAll("a.nw-row").length]; history.go(1); }, 300), { once: true }); history.go(-1); });
+    await settle(p, 800); const away = await p.evaluate(() => location.hash), mid = await p.evaluate(() => window.__mid); await settle(p, 5000); late = 0;
+    await p.evaluate(() => history.go(-1)); await settle(p, 2000); const back = await p.evaluate(() => [location.hash, Math.round(scrollY)]);
+    ck(`a phone, iPhone 13, in a browser's tab, the stand-in server: NEWS left at y ${y} for ${opened}; Back with NEWS's answer 3 s late, and Forward 300 ms on, the list not yet drawn (NEWS at ${mid?.[1]} with ${mid?.[2]} headlines; ${away}); Back again: NEWS at ${back[1]}`,
+      y > 1000 && /^#asset\//.test(opened) && mid?.[0] === "#news" && mid[1] < y - 100 && away === opened && back[0] === "#news" && near(back[1], y) && errs.length === 0, { y, opened, mid, away, back, errs });
+    await ctx.close(); }
 
   await b.close();
   console.log(fails ? `\n${fails} check(s) failed` : "\nall checks passed");

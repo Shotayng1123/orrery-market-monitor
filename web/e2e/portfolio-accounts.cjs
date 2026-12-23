@@ -8,7 +8,9 @@
 //       nothing from an answer still on its way at sign-out, nothing of a deleted book, nothing at a start that
 //       finds no sign-in; and the list of books answered just before a deleted book's 404, already without it, kept
 //       (FOLLOW-1, 23 Dec 2026: the 404 took it too), the form's facts going with the 404 as on main, from memory at
-//       once whether the device's store answers or not
+//       once whether the device's store answers or not; and the list's answer read before the deletion, the book's
+//       row in it, that lands after the 404, or after a DELETE made here, not kept (FOLLOW-2, 23 Dec 2026, and its
+//       review: kept until the list's next turn)
 //   [3] a create whose answer was lost: the next press of a changed form announces no book that was not created
 // Nothing here reads the machine's clock for a check: no figure on these screens depends on the hour.
 // Run from web/:  node e2e/run.cjs portfolio-accounts   (the runner starts the servers this needs; see e2e/run.cjs)
@@ -298,6 +300,49 @@ const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq =
     const form = await p.evaluate(() => ({ err: document.querySelector("#pf-form-error")?.textContent.replace(/\s+/g, " ").trim() ?? null, drawn: !!document.querySelector("#pf-name") }));
     ck(`"Remember me" unticked and the device's store never answering: NEW PAPER PORTFOLIO read, the book deleted here (${gone}); the form's facts then unread: ${form.err ? `"${form.err.slice(0, 60)}…"` : form.drawn ? "the form drawn from the deleted book's copy" : "nothing"}`,
       gone && !!form.err && /could not be read/.test(form.err) && !form.drawn && errs.length === 0, { gone, form, errs });
+    await ctx.close();
+  }
+  {
+    // FOLLOW-2 (23 Dec 2026; on main too: FOLLOW-1's second closing check): a book deleted from another device, its page
+    // opened again, the book's read and the list's asked together, and the list's answer read by the server before the
+    // deletion, the book's row still in it, landing after the book's 404 (the 404 at once, the list 600 ms on). The 404
+    // forgets the book once and judged only the list kept before it: the one landing after was kept on the device with
+    // the deleted book's row until the list's next turn. A list that lands with the row of a book the page has seen gone
+    // is not kept now: nothing of the book stays on the device
+    const srv = standIn(E), { ctx, p, errs } = await open(b, srv, `#portfolio/${ID(1)}`);
+    await signIn(p, A, { then: "#pf-overview" });
+    await hop(p, "portfolio/all", "#pf-list"); await p.waitForTimeout(500);
+    const had = book(await keptKeys(p)).map((k) => k.split("|")[1]).sort();
+    const before = { rows: E.list.rows.filter((r) => r.id === ID(1)), cap: 5, open: 1 };   // the list as the server read it before the deletion
+    srv.books[A].length = 0;   // deleted from another device
+    const seq = []; srv.script.pf_list = (_c, r) => { setTimeout(() => { seq.push("pf_list 200"); void r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(before) }).catch(() => {}); }, 600); return "handled"; };
+    srv.script.pf_get = () => { seq.push("pf_get 404"); return { status: 404, body: { error: NO_SUCH } }; };
+    await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(1300);
+    const kept = await keptOf(p, A), left = Object.keys(kept ?? {}).sort();
+    ck(`the book and the list read (kept: ${had.join(", ")}); the book deleted elsewhere and its page opened again (the answers, in order: ${seq.join(", ")}), the list's with the book's row: kept on the device now ${left.join(", ") || "nothing"}${kept?.pf_list ? `, the list with ${kept.pf_list.rows?.length} book(s)` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
+      had.join() === "pf_get,pf_list" && seq.indexOf("pf_get 404") >= 0 && seq.indexOf("pf_list 200") > seq.lastIndexOf("pf_get 404") && left.length === 0 && !JSON.stringify(kept ?? {}).includes("Tokyo L/S") && errs.length === 0, { had, seq, kept, errs });
+    await ctx.close();
+  }
+  {
+    // FOLLOW-2's review: the same for a book deleted here. Its page's read of the list, asked as the page opened and read
+    // by the server before the deletion, the book's row in it, lands after DELETE (2.5 s on) and after ALL PORTFOLIOS'
+    // own read, already without the book: it was kept over that, with the deleted book's row, until the list's next
+    // turn. A book deleted here is one the page has seen gone too: that list is not kept, and the one without it stays
+    const srv = standIn(E), { ctx, p, errs } = await open(b, srv, "#portfolio/all");
+    await signIn(p, A, { then: "#pf-list" }); await p.waitForTimeout(500);
+    const before = { rows: E.list.rows.filter((r) => r.id === ID(1)), cap: 5, open: 1 };   // the list as the server read it before the deletion
+    let pressed = false; const seq = [];
+    srv.script.pf_list = (_c, r) => { if (pressed) { seq.push("pf_list 200"); return null; }
+      setTimeout(() => { seq.push("pf_list 200 (read before)"); void r.fulfill({ status: 200, contentType: "application/json", headers: CORS, body: JSON.stringify(before) }).catch(() => {}); }, 2500); return "handled"; };
+    srv.script.pf_delete = () => { pressed = true; seq.push("pf_delete 200"); return null; };
+    await hop(p, `portfolio/${ID(1)}/settings/delete`, "#pf-delete-open");
+    await p.click("#pf-delete-open"); await p.fill("#pf-delete-in", "Tokyo L/S"); await p.click("#pf-delete-go");
+    await p.waitForSelector("#pf-intro", { timeout: 15000 }).catch(() => undefined);
+    for (let i = 0; i < 40 && !seq.includes("pf_list 200 (read before)"); i++) await p.waitForTimeout(100);
+    await p.waitForTimeout(600);
+    const kept = await keptOf(p, A), list = kept?.pf_list ?? null;
+    ck(`a book deleted here (the answers, in order: ${seq.join(", ")}): kept on the device now ${Object.keys(kept ?? {}).sort().join(", ") || "nothing"}${list ? `, the list with ${list.rows?.length} book(s)` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
+      srv.of("pf_delete").length === 1 && seq.indexOf("pf_list 200") > seq.indexOf("pf_delete 200") && seq.lastIndexOf("pf_list 200 (read before)") > seq.indexOf("pf_list 200") && !!list && Array.isArray(list.rows) && list.rows.length === 0 && !JSON.stringify(kept ?? {}).includes("Tokyo L/S") && errs.length === 0, { seq, kept, errs });
     await ctx.close();
   }
 

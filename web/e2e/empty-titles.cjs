@@ -73,6 +73,7 @@ const none = (as) => Object.fromEntries(as.map((a) => [a, (r) => J(r, 200, NONE[
 const loading = (heads) => heads.map((h) => (Array.isArray(h) ? [h[0], h[1], "Loading", ""] : [h, 0, "Loading", ""]));
 const failed = (pairs) => pairs.map(([h, how]) => (Array.isArray(h) ? [h[0], h[1], "Not read", WORDS.get(how)] : [h, 0, "Not read", WORDS.get(how)]));
 const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).first().selectOption(value);
+const q2 = (s) => (s == null ? "none" : `"${s}"`);
 
 (async () => { const b = await chromium.launch(); const t0 = Date.now();
   for (const [layout, opts, q] of LAYOUTS) {
@@ -289,8 +290,9 @@ const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).fir
       await pick(p, "Impact", "all"); await p.waitForTimeout(500); const all = await look();
       ck(`USD's event at High drawn (${first.lines} line), Currency CAD picked (offered: ${ccys}): ${cal} says ${a ? `"${a.title}" over "${a.line}"` : "nothing"}${c && (c.title !== a?.title || c.line !== a?.line) ? `, then "${c.title}" over "${c.line}"` : ""}, its note "${cad.note}"; Impact All: ${all.lines} line`,
         first.lines === 1 && ccys === "All,USD,CAD" && a?.title === w[0][2] && a?.line === w[0][3] && c?.title === w[0][2] && c?.line === w[0][3] && !!cad.note && !/no upcoming events/.test(cad.note) && all.lines === 1
-        // (a phone's note over no list says nothing of scrolling inside it, and one event is "1 event": its review)
-        && (pc || (/^0 events · /.test(cad.note) && !/scroll inside/.test(cad.note) && /^1 event · /.test(all.note ?? "") && /scroll inside the box for more$/.test(all.note ?? ""))) && errs.length === 0, { first, ccys, a, c, cad, all, errs });
+        // (a phone's note over no list says nothing of scrolling inside it, and one event is "1 event": its review; nor
+        // over a list of one, which the box shows whole: FOLLOW-2, 23 Dec 2026, where this asked for the scroll words there)
+        && (pc || (/^0 events · /.test(cad.note) && !/scroll inside/.test(cad.note) && /^1 event · /.test(all.note ?? "") && !/scroll inside/.test(all.note ?? ""))) && errs.length === 0, { first, ccys, a, c, cad, all, errs });
       await ctx.close(); }
     // 11b. FOLLOW-1's review: the note's "no upcoming events in the feed yet" still stands where the feed has no event
     // ahead (both events past), as before: nothing checked it once it was read from the whole feed
@@ -306,6 +308,43 @@ const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).fir
       ck(`a feed whose events are both past: the note "${n0.note}"; Currency CAD picked: "${n1.note}"`,
         /no upcoming events in the feed yet/.test(n0.note ?? "") && /no upcoming events in the feed yet/.test(n1.note ?? "") && errs.length === 0, { n0, n1, errs });
       await ctx.close(); }
+    // 11c. FOLLOW-2 (23 Dec 2026; on main too): a phone's note under the calendar speaks of scrolling inside the box only
+    // where the box scrolls, more events than it shows at once, and gives the count of events only once the calendar is
+    // read. It said "scroll inside the box for more" over any list, also one of one to nine events that the box showed
+    // whole (FOLLOW-1's review, on an iPhone 13), and "0 events" under "Loading" and under "No calendar loaded" over a read
+    // that failed with nothing on hand. One feed, its events two days ahead and later in USD and CAD, and picks that leave
+    // 1 event, 9 on one day, 9 over three days and 14 on one day: the box whole for 1 and for 9 on one day, scrolling for
+    // 14, and the scroll words wherever it scrolls and nowhere else; then the calendar held and its read cut off
+    if (!pc) {
+      console.log(`\n[FOLLOW-2: the economic calendar's note, its scroll words only over a box that scrolls and its count once read, ${layout}]`);
+      const H = 3600e3, day = Math.floor((Date.now() + 8 * H) / 864e5) + 2, at = (d, h) => new Date((day + d) * 864e5 - 8 * H + h * H).toISOString();   // an hour of the SGT day `d` after the one two days ahead
+      const ev = (id, d, h, country, currency, impact) => ({ id, at: at(d, h), country, currency, title: `${currency} release ${id}`, impact, forecast: "0.3%", previous: "0.2%", actual: null, better: null, kind: "release" });
+      const rows = [ev(1, 0, 1, "US", "USD", "High"), ...[2, 3, 4, 5, 6, 7, 8, 9].map((h) => ev(h, 0, h, "US", "USD", "Medium")), ...[10, 11, 12, 13, 14].map((h) => ev(h, 0, h, "US", "USD", "Low")),
+        ...[0, 1, 2].flatMap((d) => [2, 4, 6].map((h) => ev(20 + d * 3 + h / 2, d + 1, h, "CA", "CAD", "Medium")))];
+      const { ctx, p, errs } = await page(b, opts, q, "#news", { hold: [], fail: {}, also: { calendar: (r) => J(r, 200, { rows }) } });
+      // the calendar's note, its lines, and whether its box scrolls: taller inside than it stands (`whole`: by no more than a pixel)
+      const look = () => p.evaluate(() => { const sec = [...document.querySelectorAll("section.mp-sec")].find((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === "Economic calendar"), box = sec?.querySelector(".mp-scroll");
+        return { note: sec?.querySelector(".mp-note")?.textContent.replace(/\s+/g, " ").trim() ?? null, lines: sec?.querySelectorAll(".ev-row").length ?? -1, inside: box ? [box.scrollHeight, box.clientHeight] : null }; });
+      const scrolls = (s) => !!s.inside && s.inside[0] > s.inside[1] + 4, whole = (s) => !!s.inside && s.inside[0] <= s.inside[1] + 1;
+      const said = (s, n) => new RegExp(`^${n} ${n === 1 ? "event" : "events"} · ForexFactory( · scroll inside the box for more)?$`).test(s.note ?? "") && /scroll inside/.test(s.note) === scrolls(s);
+      await p.waitForSelector("#cal-ccy select", { timeout: 8000 }); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(600);
+      const s1 = await look(); await pick(p, "Impact", "hm"); await pick(p, "Currency", "USD"); await p.waitForTimeout(500);
+      const s9 = await look(); await pick(p, "Currency", "CAD"); await p.waitForTimeout(500);
+      const s9c = await look(); await pick(p, "Impact", "all"); await pick(p, "Currency", "USD"); await p.waitForTimeout(500);
+      const s14 = await look(); const sz = (s) => (s.inside ? `${s.inside[0]} px in ${s.inside[1]}` : "no box");
+      ck(`1 event, then 9 on one day: the box shows them whole (${sz(s1)}; ${sz(s9)}) and the note says nothing of scrolling inside it ("${s1.note}"; "${s9.note}")`,
+        s1.lines === 1 && s9.lines === 9 && whole(s1) && whole(s9) && said(s1, 1) && said(s9, 9) && errs.length === 0, { s1, s9, errs });
+      ck(`9 over three days (${sz(s9c)}): "${s9c.note}"; 14 on one day, the box scrolling (${sz(s14)}): "${s14.note}"`,
+        s9c.lines === 9 && s14.lines === 14 && said(s9c, 9) && scrolls(s14) && said(s14, 14) && errs.length === 0, { s9c, s14, errs });
+      await ctx.close();
+      const held = await page(b, opts, q, "#news", { hold: ["calendar"], fail: { calendar: CUT } }), cal = [["Economic calendar", 0, "Loading", ""]], cut = [["Economic calendar", 0, "No calendar loaded", NO_CONN]];
+      const lookHeld = () => held.p.evaluate(() => [...document.querySelectorAll("section.mp-sec")].find((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === "Economic calendar")?.querySelector(".mp-note")?.textContent.replace(/\s+/g, " ").trim() ?? null);
+      const [w1] = await settle(held.p, cal, false), n1 = await lookHeld(); held.release();
+      const [w2] = await settle(held.p, cut, false), n2 = await lookHeld(), say = (w) => { const x = w["Economic calendar"]?.[0]; return x ? `"${x.title}"${x.line ? ` over "${x.line}"` : ""}` : "nothing"; };
+      ck(`the calendar on its way: ${say(w1)}, its note ${q2(n1)}; its read cut off with nothing on hand: ${say(w2)}, its note ${q2(n2)}: no count of events where none is known`,
+        w1["Economic calendar"]?.[0]?.title === "Loading" && w2["Economic calendar"]?.[0]?.title === "No calendar loaded" && w2["Economic calendar"]?.[0]?.line === NO_CONN && !/\bevents?\b/.test(n1 ?? "") && !/\bevents?\b/.test(n2 ?? "") && held.errs.length === 0, { w1: w1["Economic calendar"], w2: w2["Economic calendar"], n1, n2, errs: held.errs });
+      await held.ctx.close();
+    }
     for (const [name, hash, hold, also, want] of PAGES) {
       console.log(`\n[${name}, ${layout}, its reads answered with none]`);
       const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail: none(hold), also });

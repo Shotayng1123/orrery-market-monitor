@@ -57,6 +57,17 @@ onSignInEnd(() => inTab.clear());
 function hold(key: string, data: unknown): void { if (remembered()) keepSet(key, data); else inTab.set(key, { at: Date.now(), data }); }
 async function held<T>(key: string): Promise<Kept<T> | null> { return (inTab.get(key) as Kept<T> | undefined) ?? (remembered() ? await keepGet<T>(key) : null); }
 function drop(key: string): void { inTab.delete(key); keepDel(key); }
+/** The books this page has seen gone (deleted here, or answered 404: forgetBook), each for its account, until it answers
+ *  again. A list of books that lands with the row of one was read by the server before the book went: it is drawn, as
+ *  any answer is, and not kept, in memory or on the device, so that the kept list never counts the deleted book. Its
+ *  answer asked with the book's at their turn, landing after the book's 404, was kept with its row until the list's next
+ *  turn, five refreshes on, the deleted book then drawn in an offline ALL PORTFOLIOS: the 404 forgets the book once
+ *  (PF-R2's `forgot`), and so judged the list kept before it, not one landing after (FOLLOW-2, 23 Dec 2026; FOLLOW-1's
+ *  second closing check, on main too); so was the book's page's list, read before a DELETE made here and landing after
+ *  it, over ALL PORTFOLIOS' own read without the book (FOLLOW-2's review). Not stripped of the row: the list's open count
+ *  is the server's, and the copy kept is an answer as sent. */
+const gone = new Set<string>();   // `${account}|${book's id}`
+const namesGone = (who: string | null, l: ListAnswer): boolean => gone.size > 0 && Array.isArray(l?.rows) && l.rows.some((r) => gone.has(`${who}|${r?.id}`));
 /** A book is gone (deleted here, or no longer found in the account): its last answer and its orders' go from memory and
  *  from the device, and so does the form's (as on main), and the list's where it has the book's row. A list that does
  *  not name it stays: the list's answer at the book's turn, already without it, that landed just before the book's 404
@@ -64,9 +75,10 @@ function drop(key: string): void { inTab.delete(key); keepDel(key); }
  *  2026; the review of PF-R's fix). The form's facts hold no ids: rules that kept a form's copy, by the book's name or
  *  by its fit with the list kept, each kept a stale one in some order of answers or clocks, the deleted book then
  *  counted open (FOLLOW-1's review, re-check and closing check). Memory is judged at once; the device in its own
- *  transaction (lib/keep.ts keepDelIf). */
+ *  transaction (lib/keep.ts keepDelIf). The book is then one this page has seen gone (`gone`, below). */
 function forgetBook(id: string): void {
   const who = accountId(), lk = keepKey(who, "pf_list", {});
+  gone.add(`${who}|${id}`);
   const hasBook = (l: ListAnswer | null | undefined): boolean => !Array.isArray(l?.rows) || l!.rows.some((r) => r?.id === id);
   drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_form", {}));
   const ml = inTab.get(lk) as Kept<ListAnswer> | undefined;
@@ -200,8 +212,9 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
     call<T>(action, q)
       .then((d) => {
         forgot.current = null;
+        if (action === "pf_get" && typeof q.id === "string") gone.delete(`${tokenId(asked)}|${q.id}`);   // (the book answers again: FOLLOW-2's `gone`)
         if (alive) { const was = refusedLast.current; onItsWay.current = false; none.current = false; refusedLast.current = false; set({ data: d, error: null, loading: false, keptAt: null }); setGotAt(Date.now()); if (was) refusalOver(); }
-        if (kk && getToken() === asked) hold(kk, d);
+        if (kk && getToken() === asked && !(action === "pf_list" && namesGone(tokenId(asked), d as ListAnswer))) hold(kk, d);
       })
       .catch(async (e: unknown) => {
         const err = e instanceof PfError ? e : new PfError(0, String(e));
