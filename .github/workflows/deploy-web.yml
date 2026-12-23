@@ -42,8 +42,10 @@ jobs:
   # with its own 30 minutes; a publish needs all six. The logic checks run once, in `test`. All six draw in the page's
   # own faces (IBM Plex Mono, IBM Plex Sans JP, Cormorant Garamond), which the runner takes from fonts.googleapis.com
   # (web/index.html); README.md ("Tests") says how each job is drawn again on the engineer's machine. One suite is
-  # stopped at six minutes (web/e2e/run.cjs) and tried again; the longest here, limit-chip-5, took at most 254 s in the
-  # runs of 1 Dec 2026 above. Since slice 10 (23 Nov 2026) each job prints, after its run and whether it passed or not,
+  # stopped at six minutes (web/e2e/run.cjs) and tried again; the longest here, limit-chip-5, took 334 s of its 360 in
+  # test-2 of #137's run 51447146604 (23 Dec 2026; 207 to 333 s in the 48 part-2 jobs that ran it earlier that day): had
+  # its first try been stopped there and its second taken as long, the job would have run past its 30 minutes
+  # (web/e2e/run.cjs, CI-1). Since slice 10 (23 Nov 2026) each job prints, after its run and whether it passed or not,
   # the widths that portfolio (part 1), letter-placement and header (part 2) measured, at most 80 lines with the job's
   # placement on the first (web/e2e/widths.cjs; the suites run on stand-in data), to be set beside the same block from a
   # run on the engineer's machine (README.md, "Tests"); part 3 holds none of them, and its two jobs say so in one line.
