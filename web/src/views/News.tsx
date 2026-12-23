@@ -34,7 +34,11 @@ export function NewsView({ tick }: { tick: number }) {
   const [ccyPick, setCcy] = useState("All");
   const news = useApi<{ rows: NewsItem[] }>("news", { category: cat === "All" ? undefined : cat, n: 150 }, Math.floor(tick / 5));
   const { events, ccy, ccys } = useMemo(() => calendarRows(cal.data?.rows ?? [], imp, scope, ccyPick), [cal.data, imp, scope, ccyPick]);
-  const upcoming = events.some((e) => Date.parse(e.at) > Date.now());
+  // FOLLOW-1 (23 Dec 2026): a calendar read whose events the picks leave none of says "No events match", as EQUITIES'
+  // screener and the results calendar say theirs, and the note says "no upcoming events in the feed yet" only of the feed
+  // (`upcoming`: an event ahead in it, whatever the picks leave). Both said so of the events the picks left: "No calendar
+  // loaded" over "The calendar sync runs every hour.", and no events ahead, over a calendar loaded with some
+  const upcoming = (cal.data?.rows ?? []).some((e) => Date.parse(e.at) > Date.now());
   // The list starts five days back; open it at the next event (the last few results stay in view above it).
   const nextIdx = events.findIndex((e) => Date.parse(e.at) > Date.now());
   const nextRow = useRef<HTMLTableRowElement>(null), calBox = useRef<HTMLDivElement>(null), placed = useRef("");
@@ -87,7 +91,7 @@ export function NewsView({ tick }: { tick: number }) {
               </Fragment>
             ))}</tbody>
           </table></div>
-        ) : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>}
+        ) : cal.data?.rows.length ? <Empty title="No events match">Widen the impact, the countries or the currency.</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>}
       </Panel>
       {/* "Headlines" (the designer's glossary, §3.1): the publishers' items, one wording on both layouts */}
       <Panel no="02" title={HEADLINES.toUpperCase()} span={6} k="headlines" aux={<span className="chips" style={{ margin: 0 }}><Pick label="Category" value={cat} options={CATEGORY_OPTIONS} onChange={setCat} /><span className="mut" style={{ marginLeft: 4 }}>times in SGT</span></span>}>

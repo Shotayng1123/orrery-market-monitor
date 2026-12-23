@@ -269,6 +269,27 @@ const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).fir
       open(); let s2 = null; for (const t0 = Date.now(); Date.now() - t0 < 6000; await p.waitForTimeout(150)) { s2 = await sub(); if (s2 && s2.includes(DB_UNREAD)) break; }
       ck(`KOSPI's statistics answered with none (the head "${s0}"), then TOPIX picked, its statistics on their way: the head "${s1}", then refused: "${s2}"`, s1 === "loading…" && !!s2 && s2.includes(DB_UNREAD) && errs.length === 0, { s0, s1, s2, errs });
       await ctx.close(); }
+    // 11. FOLLOW-1 (23 Dec 2026; on main too): ECONOMIC CALENDAR read with events, none of which the picks leave (an event
+    // ahead in USD at High, one in CAD at Medium; Impact High and Currency CAD, which the Countries pick offers): its own
+    // words, "No events match" over "Widen the impact, the countries or the currency.", and its note no longer says the
+    // feed has no events ahead; it said "No calendar loaded" over "The calendar sync runs every hour." and "no upcoming
+    // events in the feed yet". Impact All then draws CAD's event
+    { console.log(`\n[FOLLOW-1: the economic calendar, its events none of which the picks leave, ${layout}]`);
+      const H = 3600e3, at = (h) => new Date(Date.now() + h * H).toISOString(), ev = (id, h, country, currency, title, impact) => ({ id, at: at(h), country, currency, title, impact, forecast: "0.3%", previous: "0.2%", actual: null, better: null, kind: "release" });
+      const rows = [ev(1, 5, "US", "USD", "US CPI m/m", "High"), ev(2, 7, "CA", "CAD", "CA Retail Sales m/m", "Medium")];
+      const { ctx, p, errs } = await page(b, opts, q, "#news", { hold: [], fail: {}, also: { calendar: (r) => J(r, 200, { rows }) } });
+      const cal = pc ? "ECONOMIC CALENDAR" : "Economic calendar";
+      // the calendar's note: a computer's beside its picks, a phone's under the box; and its lines drawn
+      const look = () => p.evaluate(([pc, cal]) => { const box = pc ? [...document.querySelectorAll(".panel")].find((e) => e.querySelector(":scope > .phead > .t")?.textContent.trim() === cal) : [...document.querySelectorAll("section.mp-sec")].find((e) => e.querySelector(":scope > h2 > span")?.textContent.trim() === cal);
+        return { note: (pc ? box?.querySelector(".phead .mut") : box?.querySelector(".mp-note"))?.textContent.replace(/\s+/g, " ").trim() ?? null, lines: box?.querySelectorAll(pc ? "tr.ecrow" : ".ev-row").length ?? -1 }; }, [pc, cal]);
+      await p.waitForSelector("#cal-ccy select", { timeout: 8000 }); await p.waitForTimeout(600);
+      const first = await look(), ccys = await p.locator("#cal-ccy select").evaluate((s) => [...s.options].map((o) => o.value).join(","));
+      await pick(p, "Currency", "CAD");
+      const w = [[cal, 0, "No events match", "Widen the impact, the countries or the currency."]], [v, z] = await settle(p, w, true), a = v[cal]?.[0], c = z[cal]?.[0], cad = await look();
+      await pick(p, "Impact", "all"); await p.waitForTimeout(500); const all = await look();
+      ck(`USD's event at High drawn (${first.lines} line), Currency CAD picked (offered: ${ccys}): ${cal} says ${a ? `"${a.title}" over "${a.line}"` : "nothing"}${c && (c.title !== a?.title || c.line !== a?.line) ? `, then "${c.title}" over "${c.line}"` : ""}, its note "${cad.note}"; Impact All: ${all.lines} line`,
+        first.lines === 1 && ccys === "All,USD,CAD" && a?.title === w[0][2] && a?.line === w[0][3] && c?.title === w[0][2] && c?.line === w[0][3] && !!cad.note && !/no upcoming events/.test(cad.note) && all.lines === 1 && errs.length === 0, { first, ccys, a, c, cad, all, errs });
+      await ctx.close(); }
     for (const [name, hash, hold, also, want] of PAGES) {
       console.log(`\n[${name}, ${layout}, its reads answered with none]`);
       const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail: none(hold), also });

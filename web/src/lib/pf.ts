@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, DB_UNREAD, getToken, onSignInEnd, remembered, tokenId } from "./api";
 import { BACK_EVENT, backsSoFar, keptShown, refusalOver, REFRESH_EVENT } from "./net";
-import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
+import { keepDel, keepDelIf, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
 import type { FillFrom, Venue } from "./pf/calendar.ts";
@@ -57,11 +57,29 @@ onSignInEnd(() => inTab.clear());
 function hold(key: string, data: unknown): void { if (remembered()) keepSet(key, data); else inTab.set(key, { at: Date.now(), data }); }
 async function held<T>(key: string): Promise<Kept<T> | null> { return (inTab.get(key) as Kept<T> | undefined) ?? (remembered() ? await keepGet<T>(key) : null); }
 function drop(key: string): void { inTab.delete(key); keepDel(key); }
+/** As drop, only where `goes` says the copy names what is gone: in memory at once, on the device in the same transaction
+ *  as its removal (lib/keep.ts keepDelIf). Resolves to the copy that went, memory's or else the device's, or null. */
+function dropIf<T>(key: string, goes: (data: T) => boolean): Promise<T | null> {
+  const m = inTab.get(key) as Kept<T> | undefined, mine = m && goes(m.data) ? m.data : null;
+  if (mine != null) inTab.delete(key);
+  return keepDelIf<T>(key, goes).then((d) => mine ?? d);
+}
 /** A book is gone (deleted here, or no longer found in the account): its last answer and its orders' go from memory and
- *  from the device, and so do the list's and the form's, which name it. */
-function forgetBook(id: string): void {
+ *  from the device, and so do the list's and the form's where they name it: the list's where it has the book's row, the
+ *  form's where it has its name (`name`, else the book's own last answer's or the list's row's; a form's copy goes where
+ *  the name is not known, as before). A copy that does not name it stays: the list's answer at the book's turn, already
+ *  without it, that landed just before the book's 404 went with the rest, and the device had no list until the list's
+ *  next turn, five refreshes on (FOLLOW-1, 23 Dec 2026; the review of PF-R's fix). */
+function forgetBook(id: string, name?: string): void {
   const who = accountId();
-  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_list", {})); drop(keepKey(who, "pf_form", {}));
+  let named = name ?? null;
+  const book = dropIf<BookAnswer>(keepKey(who, "pf_get", { id }), () => true); drop(keepKey(who, "pf_orders", { id }));
+  const list = dropIf<ListAnswer>(keepKey(who, "pf_list", {}), (l) => {
+    const row = Array.isArray(l?.rows) ? l.rows.find((r) => r?.id === id) : undefined;
+    if (row) named ??= row.name;
+    return !Array.isArray(l?.rows) || !!row;
+  });
+  void Promise.all([book, list]).then(([b]) => { named ??= b?.book?.name ?? null; return dropIf<FormFacts>(keepKey(who, "pf_form", {}), (f) => named == null || !Array.isArray(f?.names) || f.names.includes(named)); });
 }
 async function call<T>(action: string, query?: Query, body?: Record<string, unknown>): Promise<T> {
   if (MOCK) {
@@ -87,7 +105,7 @@ export const pfSettingSet = (id: string, key: string, value: string, reason: str
 export const pfTargetsSet = (id: string, x: string, vol: string): Promise<{ forYear: number }> => call("pf_targets_set", undefined, { id, x, vol });
 export const pfNoteAdd = (id: string, body: string): Promise<unknown> => call("pf_note_add", undefined, { id, body });
 export const pfNoteRemove = (id: string, note: number): Promise<unknown> => call("pf_note_remove", undefined, { id, note });
-export const pfDelete = (id: string, name: string): Promise<unknown> => call("pf_delete", undefined, { id, name }).then((r) => { forgetBook(id); return r; });
+export const pfDelete = (id: string, name: string): Promise<unknown> => call("pf_delete", undefined, { id, name }).then((r) => { forgetBook(id, name); return r; });
 export const consentAgree = (version: number): Promise<ConsentState> => call("consent_agree", undefined, { version });
 /** The order ticket's read (P-2.1): the name's latest print with its time, age and source, USD/JPY where the currencies
  *  differ, the book's capital and the sides its position allows. It places nothing. A server of before 23 Nov 2026 has

@@ -15,7 +15,10 @@
 //       pick carried them to and on the one Back returns to, and WATCHLIST's PERIOD; a fresh visit from the tab bar
 //       starts at the first choices. Until then they came back reset: thirty headlines, the page at its foot and the
 //       headline gone, the picks at their first choices, another name where the reader had been, and each WATCHLIST
-//       line on 1D;
+//       line on 1D. In the Home Screen app's frame a NEWS entry left while Back's hold still waits for its list comes
+//       back where it was left, not where the page had got to: left by a jump within the same address (PHONE-1's third
+//       closing check), and by a Back to a name's page or the bar's tab clicked with no touch before it (FOLLOW-1, 23 Dec
+//       2026; on main too: 487 px, where it was left at 1,500);
 //   [3] the README's phone rule, 44 x 44 px to the finger: each chip of the menu (39.6 px tall, "?" 36.3 px wide), Help's
 //       CLOSE (42.8 px tall), their letters in their middle, and each source of an opened RESEARCH piece (39 px with a
 //       title of two lines, about 19 px with one, which is then in the middle of its 44 px), on an iPhone SE and an
@@ -323,6 +326,34 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     await go(1); await go(1); const backE3 = await y();
     ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px; back to it by the company's page while NEWS's answer came 3 s late (its list drawn from the device's copy after 1.5 s), and back two entries before the list came (the page at ${mid} px); forward again by the company's page: ${backE3} px`,
       framed && leftE3 > 1000 && mid < leftE3 - 100 && Math.abs(backE3 - leftE3) <= 4 && !errs.length, { framed, leftE3, mid, backE3, errs });
+    await ctx.close(); }
+  // the same hold left by a change of address (FOLLOW-1, 23 Dec 2026; the related case of PHONE-1's third closing check,
+  // on main too): a Back to the company's page, or the bar's MARKETS clicked with no touch before it (as a screen reader
+  // or a script clicks; a touch ends the hold first), stored the place the page had got to, short of the hold's, and NEWS
+  // came back there; now the hold's place
+  for (const how of ["back", "bar"]) {
+    const ctx = await b.newContext({ ...devices["iPhone 13"] });
+    await ctx.addInitScript(() => { try { localStorage.setItem("om_a2hs_hide", "1"); } catch {}
+      Object.defineProperty(Navigator.prototype, "standalone", { get: () => true, configurable: true });
+      const mm = window.matchMedia.bind(window); window.matchMedia = (q) => { const m = mm(q); return /display-mode:\s*standalone/.test(q) ? Object.create(m, { matches: { value: true }, media: { value: q }, addEventListener: { value() {} }, removeEventListener: { value() {} } }) : m; }; });
+    const p = await ctx.newPage(), errs = watchErrors(p); await routes(p);
+    let late = 0; await p.route(/fakeapi\?.*action=news/, async (r) => { if (late) await new Promise((ok) => setTimeout(ok, late)); await r.fallback(); });
+    await p.goto(STANDIN + "#news", { waitUntil: "networkidle" }); await p.waitForSelector("a.nw-row"); await settle(p, 600);
+    const framed = await p.evaluate(() => document.documentElement.classList.contains("pframe"));
+    const y = () => p.evaluate(() => Math.round(document.getElementById("pscroll")?.scrollTop ?? -1));
+    const go = async (n, ms = 1800) => { await p.evaluate((n) => history.go(n), n); await settle(p, ms); };
+    const btn = p.locator(".nw-row .nw-tk button").first(); await btn.scrollIntoViewIfNeeded(); await settle(p, 300); await btn.tap(); await settle(p, 800);
+    await p.locator('#pnav a[href="#news"]').tap(); await p.waitForSelector("a.nw-row"); await settle(p, 600); await p.locator(".mp-more").tap(); await settle(p, 600);
+    await p.evaluate(() => { document.getElementById("pscroll").scrollTop = 1500; }); await settle(p, 400); const leftE3 = await y();
+    await go(-2); await go(1); const page = await p.evaluate(() => location.hash);
+    late = 3000;
+    // forward to the second NEWS, its answer 3 s late, and 300 ms on, the list not yet come, left by the way checked
+    await p.evaluate((how) => { addEventListener("hashchange", () => setTimeout(() => { window.__mid = Math.round(document.getElementById("pscroll").scrollTop);
+      if (how === "back") history.go(-1); else document.querySelector('#pnav a[href="#market"]').click(); }, 300), { once: true }); history.go(1); }, how);
+    await settle(p, 500); const away = await p.evaluate(() => location.hash), mid = await p.evaluate(() => window.__mid); await settle(p, 5000); late = 0;
+    await go(how === "back" ? 1 : -1); const back = await y(), hash = await p.evaluate(() => location.hash);
+    ck(`iPhone 13 in the frame (${framed}), the stand-in server: the second NEWS left at ${leftE3} px, forward to it while NEWS's answer came 3 s late, and ${how === "back" ? "Back to the company's page" : "the bar's MARKETS clicked with no touch"} before the list came (the page at ${mid} px; ${away}); ${how === "back" ? "forward" : "Back"} to NEWS again (${hash}): ${back} px`,
+      framed && leftE3 > 1000 && mid < leftE3 - 100 && /^#asset\//.test(page) && away === (how === "back" ? page : "#market") && hash === "#news" && Math.abs(back - leftE3) <= 4 && !errs.length, { framed, leftE3, mid, away, hash, back, errs });
     await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#watch", ".mp-row.tap");
