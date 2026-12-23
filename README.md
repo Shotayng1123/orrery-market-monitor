@@ -1046,6 +1046,25 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `layout-guard-2`: with them `stale-review` had grown to 60 checks, 277 to 285 s on the engineer's machine and 312 to
   318 s of its 360 on GitHub (0ba16cb's runs); now `stale-review` (32) takes about 121 s here (126 to 132 s on GitHub,
   b2a36a3's runs) and `stale-review-2` about 178 s (29 checks: 168 s here, 174 to 179 s on GitHub), part 2 being the lightest part (975 to 979 s of suites in 0ba16cb's jobs, part 3's 1,479 to 1,533 s).
+  Since CI-1 (23 Dec 2026) `stale-review`, `pf-refused` and `pf-ticket` run in part 1 and `sigma-moves` in part 2: part
+  3 had grown to the edge of its 30 minutes. In the 48 browser jobs of eight commits that day (38b1ff9 to 31f81e1, main's
+  run 51437643857), every one passed, its suites took 1,313 to 1,634 s and its jobs up to 27.7 min, a job's set-up (from
+  its start to the runner's) 19 to 70 s, the browser install 13 to 63 s of it (part 1's suites 922 to 1,169 s, part
+  2's 1,059 to 1,317 s), and in 49c106c's run 51408208476 a browser install of 212 s (a set-up of 219 s) had `test-3`
+  stopped at its 30 minutes with 27 of its 29 suites passed. With each suite's slowest time in those jobs and the 27
+  suites the stopped job ended, in the runner's order and lanes, the parts take 1,331 s of suites (part 1), 1,406 s
+  (part 2) and 1,412 s (part 3), against 1,180, 1,338 and 1,665 s before; with each suite's median 1,163, 1,257 and
+  1,314 s (1,024, 1,188 and 1,537 s before); with each run's own times, a moved suite's as its old part measured it,
+  1,073 to 1,311 s, 1,129 to 1,394 s and 1,116 to 1,400 s. Part 1 is lighter by about the logic checks `test` runs
+  after its suites (52 to 74 s). `standin-words` and `index-room-2` keep their neighbours, `index-room` the same light
+  ones (`phone-news-research`, `stock-news-links`, then `stock-moves-periods`). By those times `index-room-2` starts 223
+  to 335 s after `standin-words` has ended when `standin-words` takes both its tries, `standin-words-2` 392 to 602 s
+  after `index-room`'s two tries, `layout-guard-2` 30 to 49 s after `phone-equities` has ended, and `index-room-2` 21 to
+  54 s after `header-wide` has started (17 to 42 s before). No three parts do much better by them (the suites outside the
+  built site's lane take 8,248 s, at best about 1,375 s a lane), so a job with the stopped job's set-up has about 2.8
+  min to spare at the slowest (4.4 min by the medians), and one with the others' 5.2 min. With the others' set-up, at
+  the slowest that leaves no room for a suite's first try stopped at its six minutes late in a part (the job then up to
+  30.8 min); by the medians it does (0.9 to 2.2 min to spare, where part 3's job would have run 2.8 min over before).
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number

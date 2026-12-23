@@ -62,12 +62,14 @@ const SUITES = [
   // stale-switch, as every suite named in neither list (about 75 s alone where it was written; about 105 s with the checks
   // of its re-check, 22 Dec 2026: the book's page and the list of books over a refused re-read, the hold as the markets
   // line or the book's line goes, and a computer's drawer, which no line holds; with its final review's, 32 checks, about
-  // 121 s here and 126 to 132 s on GitHub, b2a36a3's runs)
+  // 121 s here and 126 to 132 s on GitHub, b2a36a3's runs); since CI-1 (23 Dec 2026, below) in part 1, beside pf-refused
+  // at the part's start (119 to 128 s in part 3's jobs of 38b1ff9 to 31f81e1)
   { name: "stale-review", needs: ["standin"] },
   // PF-R (22 Dec 2026): the paper book's reads the server refuses over a fresh answer (their lines and the bar), asked again
   // at the next refresh and where another refused part is answered, the book's line holding WORKING ORDERS, and one order's
   // read answering it cancelled; in part 3 beside the two above, as every suite named in neither list (71 and 74 s on the
-  // engineer's machine in two runs alone, 92 s beside another suite)
+  // engineer's machine in two runs alone, 92 s beside another suite); since CI-1 (23 Dec 2026, below) in part 1 beside
+  // stale-review, as in part 3 before (80 to 98 s in part 3's jobs of 38b1ff9 to 31f81e1)
   { name: "pf-refused", needs: ["standin"] },
   { name: "dropdowns", needs: ["mock", "standin"] },
   { name: "classic-phone", needs: ["standin"] },
@@ -214,8 +216,28 @@ const SUITES = [
 // 202 s and 169 s on the slowest runner seen); layout-guard-2 starts 108 to 174 s into part 2, after phone-equities
 // has ended; the parts take 15.0 to 19.9 min of suites (part 1; 15.9 to 21.2 before), 15.3 to 19.7 min (part 2; 14.3 to
 // 18.3 before) and 15.6 to 21.8 min (part 3, unchanged), at most 22.8 min with a half taking both its tries.
-const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "standin-words", "stock-page", "units-labels", "welcome-mail"];
-const PART_TWO = ["back-online", "back-online-2", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "stale-review-2", "tab-guard", "tab-top", "tour", "update-bar"];
+// CI-1 (23 Dec 2026): part 3 had grown to the edge of its jobs' 30 minutes. In the 48 browser jobs of eight commits that
+// day (38b1ff9 to 31f81e1, main's run 51437643857), every one passed, its suites took 1,313 to 1,634 s and its jobs up to
+// 27.7 min, a job's set-up (from its start to this runner's) 19 to 70 s, the browser install 13 to 63 s of it (part 1's
+// suites 922 to 1,169 s, part 2's 1,059 to 1,317 s); in 49c106c's run 51408208476 a browser install of 212 s (a set-up of
+// 219 s) had test-3 stopped at its 30 minutes with 27 of its 29 suites passed. So stale-review and pf-refused (side by
+// side at part 3's start, as now at part 1's) and pf-ticket (near part 1's end, beside the paper portfolio's suites
+// there) run in part 1, and sigma-moves in part 2 (after the built site's suites in SUITES, so in the part's middle).
+// Replayed through this runner's order and lanes with each suite's slowest time in those jobs and the 27 suites the
+// stopped job ended (README.md, "Tests"), parts 1, 2 and 3 take 1,331, 1,406 and 1,412 s of suites (1,180, 1,338 and
+// 1,665 s before); with each suite's median 1,163, 1,257 and 1,314 s (1,024, 1,188 and 1,537 s before); with each run's
+// own times 1,073 to 1,311 s, 1,129 to 1,394 s and 1,116 to 1,400 s. Part 1 is lighter by about test's logic checks (52
+// to 74 s). standin-words and index-room-2 keep their neighbours, index-room the same light ones (phone-news-research,
+// stock-news-links, then stock-moves-periods). By those times index-room-2 starts 223 to 335 s after standin-words ends
+// when standin-words takes both its tries, standin-words-2 392 to 602 s after index-room's two tries, layout-guard-2 30 to
+// 49 s after phone-equities ends, and index-room-2 21 to 54 s after header-wide starts (17 to 42 s before). No three
+// parts do much better by them (the suites outside the built site's lane, 8,248 s, are at best about 1,375 s a lane), so
+// a job with the stopped job's set-up has about 2.8 min to spare at the slowest (4.4 min with medians), 5.2 min with the
+// others' set-up; with that set-up, a suite's first try stopped at its six minutes late in a part takes the job up to
+// 30.8 min at the slowest (by the medians 0.9 to 2.2 min are left). A part that needs more is split again, as README.md
+// says, and no job's limit is raised.
+const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-refused", "pf-ticket", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "stale-review", "standin-words", "stock-page", "units-labels", "welcome-mail"];
+const PART_TWO = ["back-online", "back-online-2", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "sigma-moves", "stale-review-2", "tab-guard", "tab-top", "tour", "update-bar"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {
   1: (n) => PART_ONE.includes(n),
