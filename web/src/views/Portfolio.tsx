@@ -47,10 +47,13 @@ const keptLine = (list: Read<ListAnswer>): ReactNode => (list.error && list.erro
 
 /** With no book: what a paper portfolio is, the three starts that are offered, and the two that are not yet. The two
  *  are text: no border, no pointer, nothing that takes a tap or the focus. */
-function NoBook({ phone, state }: { phone: boolean; state: ReactNode | null }) {
+// (`line`: the list's own line over the starts, where its empty answer is a kept copy or its next read was refused: PF-R's
+// re-check, where an account with no book had the bar's part and no line)
+function NoBook({ phone, state, line = null }: { phone: boolean; state: ReactNode | null; line?: ReactNode }) {
   if (phone) return (
     <Screen title={PORTFOLIO} slim>
       <Section title="Paper portfolios" aux={<PaperMark phone />} pad><p className="pfp-intro" id="pf-intro">{INTRO}</p></Section>
+      {line}
       {state ?? (
         <>
           <div className="pfp-group">ABSOLUTE RETURN · against its own targets</div>
@@ -67,6 +70,7 @@ function NoBook({ phone, state }: { phone: boolean; state: ReactNode | null }) {
     <div className="pf">
       <Panel no="01" title="PAPER PORTFOLIOS" k="pf-none" csv={false} aux={<PaperMark />}>
         <p className="pf-intro" id="pf-intro">{INTRO}</p>
+        {line}
         {state ?? (
           <>
             <div className="pf-grouphd">ABSOLUTE RETURN · judged on risk-adjusted return against its own targets</div>
@@ -127,7 +131,7 @@ function Home({ all, phone, tick }: { all: boolean; phone: boolean; tick: number
   const list = useRead<ListAnswer>("pf_list", {}, Math.floor(tick / 5));
   if (!list.data) return <NoBook phone={phone} state={readError(list) ?? <Muted>loading…</Muted>} />;
   const rows = list.data.rows;
-  if (!rows.length) return <NoBook phone={phone} state={null} />;
+  if (!rows.length) return <NoBook phone={phone} state={null} line={keptLine(list)} />;
   const last = all ? null : lastBook();
   if (last && rows.some((r) => r.id === last)) return <Book id={last} view="overview" section="" phone={phone} tick={tick} />;
   return <List list={list} phone={phone} />;

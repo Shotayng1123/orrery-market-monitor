@@ -2176,7 +2176,9 @@ console.log("\n[PF-R] PF-R (22 Dec 2026): the README's words for the paper book'
     suite: suite.includes("the order's own read answering CANCELLED") && suite.includes(`w === "1 live" && log === "2 cancelled, 1 working"`) && suite.includes("the app's next refresh reads it"),
     // (PF-R's review: a deleted book forgotten once at its 404 asked again; the list's lines on a phone; the owner's items)
     review: flat.includes("a deleted book's 404, asked again at each refresh, forgets it once, not again each minute") && flat.includes("left to the owner: holding CANCEL while a read is refused, the lost cancel's line's words, a line on NEW PAPER PORTFOLIO, and a guard against identical notes saved twice")
-      && src("lib/pf.ts").includes("&& forgot.current !== q.id) { forgot.current = q.id; forgetBook(q.id); }") && src("styles/pf.css").includes(".mp>.pf-stale,.mp>.pf-kept{margin:12px 8px 0}") };
+      && src("lib/pf.ts").includes("&& forgot.current !== q.id) { forgot.current = q.id; forgetBook(q.id); }") && src("styles/pf.css").includes(".mp>.pf-stale,.mp>.pf-kept{margin:12px 8px 0}")
+      && src("styles/pf.css").includes(".mp>.pf-kept{font-size:12.5px}") && src("views/Portfolio.tsx").includes("if (!rows.length) return <NoBook phone={phone} state={null} line={keptLine(list)} />;")
+      && flat.includes("an account with no book gets the list's line too, over the starts, where it had the bar's part and no line (its re-check)") && suite.includes("no book, the list's empty answer read") };
   ck(`PF-R3: the README says one order's read that answers it cancelled takes it out of WORKING ORDERS, as components/pf/Orders.tsx has it, and the suite checks it beside a computer's drawer and on a phone back from the order's page, and the lost cancel's line kept at the next refresh (${Object.entries(r3).map(([k, v]) => `${k} ${v}`).join(", ")})`, Object.values(r3).every(Boolean), r3);
   // the suite in the README's lists: the history of the total, its entry's total the head's, and the untimed run
   // (since STALE-2 merged first, its entry, `stale-review-2`, comes before this one; this entry is the last and holds the head)

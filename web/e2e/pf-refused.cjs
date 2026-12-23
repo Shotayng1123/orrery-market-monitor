@@ -58,7 +58,7 @@ const book = async (p, st) => {
     if (get) st.asked[a] = (st.asked[a] ?? 0) + 1;
     if (st.off) return r.abort("internetdisconnected").catch(() => {});   // (a route's answer is given whatever the context's offline says)
     const answer = async (w, body) => { if ((await after(w)) === "500") return send(r, 500, { error: DB_UNREAD }); st.at[a] = Date.now(); return send(r, 200, body); };
-    if (KEY[a] && get) return answer(st[KEY[a]] ?? "ok", a === "pf_orders" ? { ...PF.pf_orders, orders: st.ids.map((i) => ord(i, st.done[i])) } : PF[a]);
+    if (KEY[a] && get) return answer(st[KEY[a]] ?? "ok", a === "pf_orders" ? { ...PF.pf_orders, orders: st.ids.map((i) => ord(i, st.done[i])) } : a === "pf_list" && st.lstBody ? st.lstBody : PF[a]);   // (`st.lstBody`: the list's own answer, PF-R's re-check)
     if (a === "pf_order" && get) { const id = Number(u.searchParams.get("order"));
       return answer(st.one ?? "ok", { ...PF.pf_order, order: ord(id, st.done[id]), events: [...PF.pf_order.events, ...(st.done[id] ? [{ kind: "cancelled", by: "account", at: st.done[id] }] : [])] }); }
     if (a === "pf_note_add") { st.afterNote?.(); return send(r, 200, {}); }
@@ -271,6 +271,23 @@ const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-o
     ck(`orders 3, 2 and 1 working under the book read fresh (${u0} under the press); at the book's turn (asked ${turn} time(s), ORDERS' list ${listed}, answered at once) its re-read refused 1.5 s on: ${line ? `${q2(s1)} comes over the lists and puts ${u1} under the press` : "no line comes"}; a press there 0.1 s later cancels no order (cancels sent: ${st.cancels.join(", ") || "none"})`,
       shown && u0 === "order 2's CANCEL, live" && turn === 1 && listed === 1 && line && BOOK_FRESH.test(s1 ?? "") && !/ live$/.test(u1) && st.cancels.length === 0 && errs.length === 0, { u0, u1, s1, turn, listed, cancels: st.cancels, errs });
     await ctx.close(); }
+  // 9 (PF-R1, its re-check) an account with no book: the list's empty answer read, then its re-read at its turn refused: its
+  // line over the starts, with RETRY, the starts still drawn, and the bar (it had the bar's part and no line, no RETRY); on a
+  // phone where the title stands
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[9 no book: the list's empty answer, its re-read at its turn refused, ${layout}]`);
+    const { ctx, p, errs } = await fresh(b, opts); const st = { lstBody: { ...PF.pf_list, rows: [], open: 0 } }; await book(p, st);
+    const t0 = Date.now(); await p.goto(LIVE + q + "#portfolio/all", { waitUntil: "networkidle" });
+    const read = await until(async () => (await p.$("#pf-cards")) != null, 10000); const t1 = Date.now();
+    st.lst = "500"; const n0 = st.asked.pf_list ?? 0;
+    await refresh(p, st, 5);
+    const said = await until(async () => (await look(p)).stale != null, 4000); await sleep(300); const l1 = await look(p), cards = (await p.$("#pf-cards")) != null;
+    const geo = await p.evaluate(() => { const e = document.querySelector("#pf-stale"), h = document.querySelector(".mp-ttl h1"); if (!e || !h) return null; return { left: Math.round(e.getBoundingClientRect().left), titleLeft: Math.round(h.getBoundingClientRect().left) }; });
+    ck(`no book, the list's empty answer read (${read}), five refreshes on its re-read refused (asked ${(st.asked.pf_list ?? 0) - n0} time(s)): ${q2(l1.stale)}${l1.retry ? "" : " (no RETRY)"} over the starts (${cards}), and the bar ${q2(l1.bar)}${layout === "desktop" ? "" : `; the line at ${geo?.left} px (the title at ${geo?.titleLeft})`}`,
+      read && (st.asked.pf_list ?? 0) - n0 === 1 && said && LIST_FRESH.test(l1.stale ?? "") && l1.retry && cards && DB_BAR.test(l1.bar ?? "") && datedIn(l1.bar, t0, t1) && (layout === "desktop" || (!!geo && geo.left === geo.titleLeft)) && errs.length === 0, { l1, geo, errs });
+    await ctx.close();
+  }
+
   await b.close();
   console.log(fails ? `\n✗ ${fails} check(s) failed` : "\n✓ all checks passed"); process.exit(fails ? 1 : 0);
 })();
