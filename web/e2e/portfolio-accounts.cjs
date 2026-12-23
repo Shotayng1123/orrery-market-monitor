@@ -6,7 +6,9 @@
 //       shown to the next account in the same tab, kept for the same person after an expired sign-in
 //   [2] what the page keeps on the device: nothing of a book on disk after a sign-in that was not to be remembered,
 //       nothing from an answer still on its way at sign-out, nothing of a deleted book, nothing at a start that
-//       finds no sign-in
+//       finds no sign-in; and the list of books answered just before a deleted book's 404, already without it, kept
+//       (FOLLOW-1, 23 Dec 2026: the 404 took it too), the form's facts going with the 404 as on main, from memory at
+//       once whether the device's store answers or not
 //   [3] a create whose answer was lost: the next press of a changed form announces no book that was not created
 // Nothing here reads the machine's clock for a check: no figure on these screens depends on the hour.
 // Run from web/:  node e2e/run.cjs portfolio-accounts   (the runner starts the servers this needs; see e2e/run.cjs)
@@ -108,6 +110,11 @@ const keptKeys = (p) => p.evaluate(() => new Promise((res) => {
   rq.onerror = () => res(["(no database)"]);
 }));
 const book = (keys) => keys.filter((k) => /\|pf_/.test(k));
+/** What the page keeps on this device of an account's paper reads, by action (lib/keep.ts): its answers. */
+const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq = indexedDB.open("om-keep", 1);
+  rq.onsuccess = () => { const db = rq.result, t = db.transaction("api").objectStore("api"), ks = t.getAllKeys(), vs = t.getAll();
+    vs.onsuccess = () => { const out = {}; ks.result.forEach((k, i) => { if (String(k).startsWith(`${who}|pf_`)) out[String(k).split("|")[1]] = vs.result[i].data; }); db.close(); res(out); }; };
+  rq.onerror = () => res(null); }), who);
 
 (async () => {
   const b = await chromium.launch();
@@ -233,6 +240,65 @@ const book = (keys) => keys.filter((k) => /\|pf_/.test(k));
     const keys = await keptKeys(two.p), after = book(keys).filter((k) => k.includes(ID(1))), names = await two.p.evaluate(() => new Promise((res) => { const rq = indexedDB.open("om-keep", 1); rq.onsuccess = () => { const db = rq.result, g = db.transaction("api").objectStore("api").getAll(); g.onsuccess = () => { db.close(); res(JSON.stringify(g.result).includes("Tokyo L/S")); }; }; }));
     ck(`DELETE, after the name is typed: the page says "${await two.p.evaluate(() => document.querySelector(".pf-flash")?.textContent ?? null)}" and nothing of the deleted book stays on the device (${before.length} kept answer before, ${after.length} after; its name in what is kept: ${names})`, srv2.of("pf_delete").length === 1 && before.length === 1 && after.length === 0 && names === false && errs.length === 0 && two.errs.length === 0, { before, keys, names, errs: [...errs, ...two.errs] });
     await two.ctx.close();
+  }
+  {
+    // FOLLOW-1 (23 Dec 2026; on main too): a book deleted from another device, its page opened again. The book's read and
+    // the list's are asked together, and the list's answer, already without the book, lands first; the book's 404, 400 ms
+    // on, took every copy that might name the book, that fresh list's too, and the device had no list of books until the
+    // list's next turn. Now the list's copy goes only where it has the book's row, and stays; the book's own and the
+    // form's go, as on main. (The dev server's page asks each read twice as it mounts: each list's answer lands before the
+    // first 404)
+    const srv = standIn(E), { ctx, p, errs } = await open(b, srv, `#portfolio/${ID(1)}`);
+    await signIn(p, A, { then: "#pf-overview" });
+    await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(500);
+    const had = book(await keptKeys(p)).map((k) => k.split("|")[1]).sort();
+    srv.books[A].length = 0;   // deleted from another device
+    const seq = []; srv.script.pf_list = (c) => { seq.push("pf_list 200"); return null; };
+    srv.script.pf_get = (_c, r) => { setTimeout(() => { seq.push("pf_get 404"); void r.fulfill({ status: 404, contentType: "application/json", headers: CORS, body: JSON.stringify({ error: NO_SUCH }) }).catch(() => {}); }, 400); return "handled"; };
+    await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(700);
+    const kept = await keptOf(p, A);
+    const list = kept?.pf_list ?? null, left = Object.keys(kept ?? {}).sort();
+    ck(`the book read, then NEW PAPER PORTFOLIO's facts (kept: ${had.join(", ")}); the book deleted elsewhere and its page opened again (the answers, in order: ${seq.join(", ")}): kept on the device now ${left.join(", ") || "nothing"}${list ? `, the list with ${list.rows?.length} book(s)` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
+      had.join() === "pf_form,pf_get,pf_list" && seq.includes("pf_list 200") && seq.indexOf("pf_get 404") > seq.lastIndexOf("pf_list 200") && !!list && Array.isArray(list.rows) && list.rows.length === 0 && left.join() === "pf_list" && !JSON.stringify(kept).includes("Tokyo L/S") && errs.length === 0, { had, seq, kept, errs });
+    await ctx.close();
+  }
+  {
+    // FOLLOW-1 (23 Dec 2026): the form's facts go with a deleted book's 404, also those read after the deletion, as on
+    // main: they hold no ids, and each rule that kept a form's copy (by the book's name; by its fit with the list kept,
+    // and a list no older than it) kept a stale one in some order of answers, the deleted book then counted open
+    // offline (FOLLOW-1's review, re-check and closing check). The list kept without the book stays
+    const srv = standIn(E), { ctx, p, errs } = await open(b, srv, `#portfolio/${ID(1)}`);
+    await signIn(p, A, { then: "#pf-overview" }); await p.waitForTimeout(500);
+    srv.books[A].length = 0;   // deleted from another device
+    await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(500);
+    const had = await keptOf(p, A), form0 = had?.pf_form?.names ?? null;
+    await hop(p, `portfolio/${ID(1)}`, "#pf-nosuch"); await p.waitForTimeout(700);
+    const kept = await keptOf(p, A), left = Object.keys(kept ?? {}).sort(), form1 = kept?.pf_form?.names ?? null;
+    ck(`the book read, deleted elsewhere, then NEW PAPER PORTFOLIO's facts read (kept: ${Object.keys(had ?? {}).sort().join(", ")}; the form's names ${JSON.stringify(form0)}); the book's page opened again, its 404 drawn: kept on the device now ${left.join(", ") || "nothing"}, the form's facts gone with it as on main${form1 ? `, the form's names ${JSON.stringify(form1)}` : ""}; the deleted book's name in what is kept: ${JSON.stringify(kept ?? {}).includes("Tokyo L/S")}`,
+      !!had?.pf_get && Array.isArray(form0) && form0.length === 0 && left.join() === "pf_list" && form1 == null && !JSON.stringify(kept).includes("Tokyo L/S") && errs.length === 0, { had: Object.keys(had ?? {}), form0, left, form1, errs });
+    await ctx.close();
+  }
+  {
+    // FOLLOW-1's review: a sign-in not to be remembered keeps its copies in this tab's memory only; the form's went from
+    // memory only once the device's store had answered, and where it never answered (an IndexedDB whose open hangs), the
+    // deleted book's form stayed: offline NEW PAPER PORTFOLIO drew its facts. Memory's copies now go at once
+    const srv = standIn(E);
+    const ctx = await b.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
+    await ctx.addInitScript(() => { try { IDBFactory.prototype.open = function () { return {}; }; } catch {} });   // an open that never answers
+    const p = await ctx.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
+    await srv.attach(p); await p.goto(GATE + `#portfolio/${ID(1)}`, { waitUntil: "networkidle" }); await p.waitForSelector(".gatewrap .modal", { timeout: 20000 });
+    await signIn(p, A, { remember: false, then: "#pf-overview" }); await p.waitForTimeout(500);
+    await hop(p, "portfolio/new/ar-ls-jp", "#pf-name"); await p.waitForTimeout(400);
+    await hop(p, `portfolio/${ID(1)}/settings/delete`, "#pf-delete-open");
+    await p.click("#pf-delete-open"); await p.fill("#pf-delete-in", "Tokyo L/S"); await p.click("#pf-delete-go");
+    await p.waitForSelector("#pf-intro", { timeout: 15000 }).catch(() => undefined); await p.waitForTimeout(500);
+    const gone = srv.books[A].length === 0;
+    srv.script.pf_form = (_c, r) => { void r.abort("failed"); return "handled"; };   // no connection for the form's facts
+    await hop(p, "portfolio/new/ar-ls-jp", null); await p.waitForTimeout(1200);
+    const form = await p.evaluate(() => ({ err: document.querySelector("#pf-form-error")?.textContent.replace(/\s+/g, " ").trim() ?? null, drawn: !!document.querySelector("#pf-name") }));
+    ck(`"Remember me" unticked and the device's store never answering: NEW PAPER PORTFOLIO read, the book deleted here (${gone}); the form's facts then unread: ${form.err ? `"${form.err.slice(0, 60)}…"` : form.drawn ? "the form drawn from the deleted book's copy" : "nothing"}`,
+      gone && !!form.err && /could not be read/.test(form.err) && !form.drawn && errs.length === 0, { gone, form, errs });
+    await ctx.close();
   }
 
   console.log("\n[3] a create whose answer was lost (RT-4)");

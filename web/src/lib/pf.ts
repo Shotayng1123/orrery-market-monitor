@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError, DB_UNREAD, getToken, onSignInEnd, remembered, tokenId } from "./api";
 import { BACK_EVENT, backsSoFar, keptShown, refusalOver, REFRESH_EVENT } from "./net";
-import { keepDel, keepGet, keepKey, keepSet, type Kept } from "./keep";
+import { keepDel, keepDelIf, keepGet, keepKey, keepSet, type Kept } from "./keep";
 import type { BookFull, BookRow, CashRate, ConsentState, FormFacts, OrderEvent, OrderRow, Refusal, Base, Kind, StartId } from "./pf/types.ts";
 import type { Side, SizeOut } from "./pf/size.ts";
 import type { FillFrom, Venue } from "./pf/calendar.ts";
@@ -58,10 +58,20 @@ function hold(key: string, data: unknown): void { if (remembered()) keepSet(key,
 async function held<T>(key: string): Promise<Kept<T> | null> { return (inTab.get(key) as Kept<T> | undefined) ?? (remembered() ? await keepGet<T>(key) : null); }
 function drop(key: string): void { inTab.delete(key); keepDel(key); }
 /** A book is gone (deleted here, or no longer found in the account): its last answer and its orders' go from memory and
- *  from the device, and so do the list's and the form's, which name it. */
+ *  from the device, and so does the form's (as on main), and the list's where it has the book's row. A list that does
+ *  not name it stays: the list's answer at the book's turn, already without it, that landed just before the book's 404
+ *  went with the rest, and the device had no list until the list's next turn, five refreshes on (FOLLOW-1, 23 Dec
+ *  2026; the review of PF-R's fix). The form's facts hold no ids: rules that kept a form's copy, by the book's name or
+ *  by its fit with the list kept, each kept a stale one in some order of answers or clocks, the deleted book then
+ *  counted open (FOLLOW-1's review, re-check and closing check). Memory is judged at once; the device in its own
+ *  transaction (lib/keep.ts keepDelIf). */
 function forgetBook(id: string): void {
-  const who = accountId();
-  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_list", {})); drop(keepKey(who, "pf_form", {}));
+  const who = accountId(), lk = keepKey(who, "pf_list", {});
+  const hasBook = (l: ListAnswer | null | undefined): boolean => !Array.isArray(l?.rows) || l!.rows.some((r) => r?.id === id);
+  drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_form", {}));
+  const ml = inTab.get(lk) as Kept<ListAnswer> | undefined;
+  if (ml && hasBook(ml.data)) inTab.delete(lk);
+  void keepDelIf<ListAnswer>(lk, hasBook);
 }
 async function call<T>(action: string, query?: Query, body?: Record<string, unknown>): Promise<T> {
   if (MOCK) {

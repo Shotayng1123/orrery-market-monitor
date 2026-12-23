@@ -7,8 +7,10 @@ export const MAJOR = new Set(["US", "JP", "EUR", "DE", "FR", "UK", "CN", "HK", "
 export const eventCcy = (e: Pick<EconEvent, "currency" | "country">): string => e.currency ?? e.country;
 /** The order of the Currency picker (B-12, I-4): the majors first, as B listed them, then the rest by name. */
 export const CCY_ORDER = ["USD", "EUR", "JPY", "GBP", "CNY", "AUD", "CAD", "CHF", "NZD", "KRW", "HKD", "SGD", "TWD", "INR"];
-/** The Currency picker's choices: All, then the currencies of the events the Countries pick leaves (so a currency on
- *  offer always has events, whatever the impact). A currency no longer on offer reads as All. */
+/** The Currency picker's choices: All, then the currencies of the events the Countries pick leaves, at any impact (so a
+ *  currency on offer has events in the feed, though the Impact pick may leave none of them: NEWS then says "No events
+ *  match", FOLLOW-1, 23 Dec 2026; this said a currency on offer always had events, whatever the impact, and NEWS said
+ *  "No calendar loaded" there). A currency no longer on offer reads as All. */
 export function currencyOptions(rows: Array<Pick<EconEvent, "currency" | "country">>): string[] {
   const have = new Set(rows.map(eventCcy).filter(Boolean));
   return ["All", ...CCY_ORDER.filter((c) => have.has(c)), ...[...have].filter((c) => !CCY_ORDER.includes(c)).sort()];

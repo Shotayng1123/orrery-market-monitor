@@ -2187,8 +2187,10 @@ console.log("\n[PF-R] PF-R (22 Dec 2026): the README's words for the paper book'
   // (since PHONE-1, 23 Dec 2026, an entry follows it, which starts from its total and ends at the head's: [PH1])
   const followed = !!entry && flat.includes(`(${entry[4]} in ${entry[5]} suites, counted on the engineer's machine; GitHub's letter placement counts 2 more), and PHONE-1's new suite \`phone-back\``);
   const sums = !!head && !!entry && n(entry[1]) + n(entry[3]) === n(entry[4]) && n(entry[2]) + 1 === n(entry[5]) && followed;
-  ck(`PF-R: the README's history of the browser checks adds \`pf-refused\` (${entry ? `${entry[3]}: ${entry[1]} in ${entry[2]} suites to ${entry[4]} in ${entry[5]}` : "no such entry"}), followed by PHONE-1's entry from that total (${followed}; the head ${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${flat.includes("and STALE-2's `stale-review-2` and PF-R's `pf-refused` and PHONE-1's `phone-back` together is not timed")}), and run.cjs runs it (${run.includes('{ name: "pf-refused", needs: ["standin"] }')})`,
-    sums && flat.includes("and STALE-2's `stale-review-2` and PF-R's `pf-refused` and PHONE-1's `phone-back` together is not timed") && run.includes('{ name: "pf-refused", needs: ["standin"] }'), { head: head?.slice(1), entry: entry?.slice(1) });
+  // (since FOLLOW-1, 23 Dec 2026, the sentence names its checks after PHONE-1's suite)
+  const untimed = /and STALE-2's `stale-review-2` and PF-R's `pf-refused` and PHONE-1's `phone-back` (?:and [^.;]*? )?together is not timed/.test(flat);
+  ck(`PF-R: the README's history of the browser checks adds \`pf-refused\` (${entry ? `${entry[3]}: ${entry[1]} in ${entry[2]} suites to ${entry[4]} in ${entry[5]}` : "no such entry"}), followed by PHONE-1's entry from that total (${followed}; the head ${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${untimed}), and run.cjs runs it (${run.includes('{ name: "pf-refused", needs: ["standin"] }')})`,
+    sums && untimed && run.includes('{ name: "pf-refused", needs: ["standin"] }'), { head: head?.slice(1), entry: entry?.slice(1) });
 }
 
 console.log("\n[PH1] PHONE-1 (22 Dec 2026): a name's page's own \"‹ Back\", NEWS's, EQUITIES' and WATCHLIST's lists kept after Back, and a phone's 44-px taps, as README.md says, held to the page's code and to the suite");
@@ -2240,10 +2242,65 @@ console.log("\n[PH1] PHONE-1 (22 Dec 2026): a name's page's own \"‹ Back\", NE
   // (4) the suite in the README's lists: the history of the total, from PF-R's to the head's, and the untimed run
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat), last = /PF-R's new suite `pf-refused` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and PHONE-1's new suite `phone-back` \((\d+)\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
-  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]) && last[4] === head[1] && last[5] === head[2];
+  // (since FOLLOW-1, 23 Dec 2026, an entry follows it, which starts from its total and ends at the head's: [FL1])
+  const followed = !!last && flat.includes(`(${last[4]} in ${last[5]} suites, counted on the engineer's machine; GitHub's letter placement counts 2 more), and FOLLOW-1's `);
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[4]) && n(last[2]) + 1 === n(last[5]) && followed;
+  const untimed = /and PHONE-1's `phone-back` (?:and [^.;]*? )?together is not timed/.test(flat);
   const listed = run.includes('{ name: "phone-back", needs: ["mock", "standin"] }'), checks = (suite.match(/\bck\(`/g) ?? []).length;
-  ck(`PHONE-1: the README's history of the browser checks adds \`phone-back\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${flat.includes("and PHONE-1's `phone-back` together is not timed")}), describes it by name (${flat.includes("(`phone-back`: a name's page's own")}), and run.cjs runs it (${listed})`,
-    sums && flat.includes("and PHONE-1's `phone-back` together is not timed") && flat.includes("(`phone-back`: a name's page's own") && listed && checks > 0, { head: head?.slice(1), last: last?.slice(1), checks });
+  ck(`PHONE-1: the README's history of the browser checks adds \`phone-back\` (${last ? `${last[3]}: ${last[1]} in ${last[2]} suites to ${last[4]} in ${last[5]}` : "no such entry"}), followed by FOLLOW-1's entry from that total (${followed}; the head ${head ? `${head[1]} in ${head[2]}` : "none"}), names it among the suites not timed in one run (${untimed}), describes it by name (${flat.includes("(`phone-back`: a name's page's own")}), and run.cjs runs it (${listed})`,
+    sums && untimed && flat.includes("(`phone-back`: a name's page's own") && listed && checks > 0, { head: head?.slice(1), last: last?.slice(1), checks });
+}
+
+console.log("\n[FL1] FOLLOW-1 (23 Dec 2026): three faults main had, left by the reviews of PF-R and PHONE-1 (a deleted book's 404 taking a list that does not name it, ECONOMIC CALENDAR's title where the picks leave no event, and an entry left during the frame's hold), as README.md says, held to the page's code and to the suites");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const pf = src("web/src/lib/pf.ts"), keep = src("web/src/lib/keep.ts"), nav = src("web/src/lib/nav.ts"), refused = src("web/e2e/pf-refused.cjs"), accounts = src("web/e2e/portfolio-accounts.cjs");
+  // (1) a deleted book's 404 (and DELETE) takes the kept copies that name the book, not every copy that might: the list's
+  // where it has the book's row, the form's as on main, the list's judged and removed in one transaction on the
+  // device (a list answered meanwhile is judged as itself)
+  const book = {
+    said: flat.includes("and since FOLLOW-1, 23 Dec 2026, takes the list of books' kept copy only where it has the book's row, with its own and the form's, as on main") && flat.includes("while the list of books answered just before its 404, already without it, is kept (since FOLLOW-1, 23 Dec 2026;")
+      && flat.includes("while the form's facts go with the 404, as on main, from memory at once whether the device's store answers or not (FOLLOW-1's review)"),
+    // (its review: the form's copy by its fit with the list kept, not by one name; memory judged at once)
+    // (its closing check: the form's copy goes as on main; only the list's is judged, by the book's row)
+    code: pf.includes('drop(keepKey(who, "pf_get", { id })); drop(keepKey(who, "pf_orders", { id })); drop(keepKey(who, "pf_form", {}));')
+      && pf.includes("if (ml && hasBook(ml.data)) inTab.delete(lk);") && pf.includes("void keepDelIf<ListAnswer>(lk, hasBook);") && !pf.includes("formFits")
+      && pf.includes(".then((r) => { forgetBook(id); return r; });") && !pf.includes('drop(keepKey(who, "pf_list", {}))'),
+    keep: keep.includes("const t = db.transaction(STORE, \"readwrite\"), st = t.objectStore(STORE), rq = st.get(key);") && keep.includes("if (named) { gone = v!.data; st.delete(key); }"),
+    suites: refused.includes("[10 a deleted book: the list's answer without it, landing before the book's 404") && refused.includes(`seq === "pf_list 200, pf_get 404"`) && accounts.includes(`left.join() === "pf_list"`) && accounts.includes(`seq.indexOf("pf_get 404") > seq.lastIndexOf("pf_list 200")`) && accounts.includes(`left.join() === "pf_list" && form1 == null`)
+      && accounts.includes("IDBFactory.prototype.open = function () { return {}; };"),
+  };
+  ck(`FOLLOW-1 (a deleted book): the README says its 404 takes the list of books' copy only where it has the book's row, the list answered just before it kept, and the form's facts as on main (${book.said}); web/src/lib/pf.ts forgetBook judges the list's copy by the book's row and drops the form's as main did (${book.code}), lib/keep.ts reads and removes in one transaction (${book.keep}), and pf-refused and portfolio-accounts check it (${book.suites})`, Object.values(book).every(Boolean), book);
+  // (2) ECONOMIC CALENDAR read with events none of which the picks leave: its own words, on both layouts, as the README
+  // quotes them; the note's "no upcoming events in the feed yet" of the feed; the failure's title left to the owner (ERR-2)
+  const cal = /ECONOMIC CALENDAR, read with events none of which the picks leave, says "([^"]+)" over "([^"]+)", and its note says the feed has no upcoming events only where it has none/.exec(flat);
+  const views = ["web/src/views/News.tsx", "web/src/views/NewsPhone.tsx"].filter((f) => { const t = src(f); return !!cal && t.includes(`cal.data?.rows.length ? <Empty title="${cal[1]}">${cal[2]}</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>`) && t.includes("const upcoming = (cal.data?.rows ?? []).some((e) => Date.parse(e.at) > Date.now());"); });
+  const calSuite = src("web/e2e/empty-titles.cjs");
+  const calChecked = !!cal && calSuite.includes("[FOLLOW-1: the economic calendar, its events none of which the picks leave") && calSuite.includes(`[[cal, 0, "${cal[1]}", "${cal[2]}"]]`) && calSuite.includes("!/no upcoming events/.test(cad.note)")
+    // (its review: the note where the feed has no event ahead, and a phone's note, "1 event", scrolling only over a list)
+    && calSuite.includes("[FOLLOW-1: the economic calendar, no event ahead in its feed") && calSuite.includes("/^1 event · /.test(all.note")
+    && src("web/src/views/NewsPhone.tsx").includes('{events.length} {events.length === 1 ? "event" : "events"}') && src("web/src/views/NewsPhone.tsx").includes('{events.length ? " · scroll inside the box for more" : ""}')
+    && flat.includes('a phone\'s note says "1 event" for one, and speaks of scrolling inside the box only over a list');
+  ck(`FOLLOW-1 (ECONOMIC CALENDAR): the README quotes ${cal ? `"${cal[1]}" over "${cal[2]}"` : "no such words"}, as both layouts draw them where the picks leave no event of a calendar with rows, with the note's feed read from the feed (${views.map((f) => f.split("/").pop()).join(", ") || "neither"}), and empty-titles checks them (${calChecked})`, !!cal && views.length === 2 && calChecked, { cal: cal?.slice(1), views, calChecked });
+  // (3) in the frame, an entry left while Back's hold still waits for its list keeps the hold's place, by a Back by a change
+  // of address (navChanged) and by the bar's tab (navLeaving) as by a jump within the same address (navPopped, PHONE-1)
+  const hold = {
+    said: flat.includes("an entry left while Back's hold still waits for its list keeps the place the hold puts it at, whatever leaves it (since FOLLOW-1, 23 Dec 2026:") && flat.includes("and one left then by a Back to a name's page, by the bar's MARKETS clicked with no touch before it or by a name's page opened then (since FOLLOW-1, 23 Dec 2026; on main too)"),
+    code: nav.includes("export function navLeaving(hash: string): void { const at = holdAt; stopHold?.(); leaving = hash !== location.hash && scroller() ? at ?? pageScroll() : null; }")
+      && nav.includes("const at = holdAt;   // (read before the hold ends, which forgets it)\n  stopHold?.();") && nav.includes("const k = keyOf(), framed = scroller() != null, left = leaving ?? (framed ? at : null);"),
+    suite: src("web/e2e/phone-back.cjs").includes('for (const how of ["back", "bar", "new"]) {') && src("web/e2e/phone-back.cjs").includes("Math.abs(back - leftE3) <= 4"),
+  };
+  ck(`FOLLOW-1 (the frame's hold): the README says an entry left while Back's hold waits for its list keeps the hold's place, whatever leaves it (${hold.said}); web/src/lib/nav.ts reads the hold's place before ending it in navLeaving and navChanged (${hold.code}); phone-back checks a Back, the bar and a new entry (${hold.suite})`, Object.values(hold).every(Boolean), hold);
+  // (4) the history of the total: FOLLOW-1's entry after PHONE-1's, its parts adding to its count and its total the head's,
+  // no suite added; the untimed run names its checks, and the whole run's count is the head's
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
+  const last = /PHONE-1's new suite `phone-back` \(\d+\) [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FOLLOW-1's (\d+) more, (\d+) in `pf-refused` and (\d+) in `portfolio-accounts` [^()]*?, (\d+) in `empty-titles` [^()]*?, and (\d+) in `phone-back` [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[8]) && n(last[4]) + n(last[5]) + n(last[6]) + n(last[7]) === n(last[3]) && last[2] === last[9] && last[8] === head[1] && last[9] === head[2];
+  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = flat.includes("and PHONE-1's `phone-back` and FOLLOW-1's checks in `pf-refused`, `portfolio-accounts`, `empty-titles` and `phone-back` together is not timed");
+  ck(`FOLLOW-1: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]} + ${last[6]} + ${last[7]}): ${last[1]} in ${last[2]} suites to ${last[8]} in ${last[9]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names its checks among those not timed in one run (${untimed})`,
+    sums && !!whole && whole[1] === head?.[2] && whole[2] === head?.[1] && untimed, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

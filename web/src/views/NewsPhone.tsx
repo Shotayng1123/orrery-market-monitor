@@ -92,7 +92,11 @@ export function NewsPhone({ tick }: { tick: number }) {
   const news = useApi<{ rows: NewsItem[] }>("news", { category: cat === "All" ? undefined : cat, n: 150 }, Math.floor(tick / 5));
   const { events, ccy, ccys } = useMemo(() => calendarRows(cal.data?.rows ?? [], imp, scope, ccyPick), [cal.data, imp, scope, ccyPick]);
   const companies = useMemo(() => earningsRows(ern.data).filter((r) => (region === "All" || REGION(r) === region) && (!big || (r.mcapUsd ?? 0) >= 1e10)), [ern.data, region, big]);
-  const upcoming = events.some((e) => Date.parse(e.at) > Date.now());
+  // FOLLOW-1 (23 Dec 2026): a calendar read whose events the picks leave none of says "No events match", as EQUITIES'
+  // screener and the results calendar say theirs, and the note says "no upcoming events in the feed yet" only of the feed
+  // (`upcoming`: an event ahead in it, whatever the picks leave). Both said so of the events the picks left: "No calendar
+  // loaded" over "The calendar sync runs every hour.", and no events ahead, over a calendar loaded with some
+  const upcoming = (cal.data?.rows ?? []).some((e) => Date.parse(e.at) > Date.now());
   const heads = news.data?.rows ?? [];
   const macro = calMode === "macro";
   return (
@@ -111,12 +115,12 @@ export function NewsPhone({ tick }: { tick: number }) {
         </div>
         <div className="mp-card">
           {macro
-            ? (events.length ? <MacroList events={events} listKey={`${imp}|${scope}|${ccy}`} /> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
+            ? (events.length ? <MacroList events={events} listKey={`${imp}|${scope}|${ccy}`} /> : cal.data?.rows.length ? <Empty title="No events match">Widen the impact, the countries or the currency.</Empty> : emptyOf(cal) === "loading" ? <Empty title="Loading" /> : <Empty title="No calendar loaded">{cal.error ?? "The calendar sync runs every hour."}</Empty>)
             : (companies.length ? <EarningsList rows={companies} /> : <ReadEmpty read={ern} title="No companies match" wait="Loading results dates">{ern.error ?? "Widen the region or the market cap."}</ReadEmpty>)}
         </div>
         <p className="mp-note">
           {macro
-            ? <>{events.length} events{cal.data?.rows[0]?.source === "fxstreet" ? " · FXStreet" : cal.data?.rows.length ? " · ForexFactory" : ""}{cal.data && !upcoming ? " · no upcoming events in the feed yet" : ""} · scroll inside the box for more</>
+            ? <>{events.length} {events.length === 1 ? "event" : "events"}{cal.data?.rows[0]?.source === "fxstreet" ? " · FXStreet" : cal.data?.rows.length ? " · ForexFactory" : ""}{cal.data && !upcoming ? " · no upcoming events in the feed yet" : ""}{events.length ? " · scroll inside the box for more" : ""}</>   /* (one event, "1 event"; the scroll only over a list: FOLLOW-1's review, on main too) */
             : <span id="ern-note">{companies.length} companies over three weeks · {RESULTS_NOTE} · {MARKS_NOTE}</span>}
         </p>
       </Section>

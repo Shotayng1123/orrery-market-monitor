@@ -1,5 +1,5 @@
 // PF-R (22 Dec 2026): the paper book's reads that the server refuses over data on screen, each checked so it fails on main
-// before PF-R and passes with it. A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
+// before PF-R and passes with it (section 10, FOLLOW-1's: on main before FOLLOW-1, 72bcf88). A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
 // (pf_form), with a fresh answer on screen and no kept copy, said nothing: no line on the page and no part in the bar, so the
 // page kept figures the server had not refreshed (a note saved and the book's re-read refused showed the notes as before
 // it); for those, since STALE-1, only a kept copy the server then refused said so. ORDERS' list (pf_orders) had its "Not
@@ -14,13 +14,16 @@
 // page shows the order's state once the server answers") is kept at the next refresh after the server serves the list
 // again, where the list waited five refreshes (7: PF-R3, the second with PF-R2). The book's line over a fresh answer, coming
 // over WORKING ORDERS, starts their hold as the book's other lines do (8: PF-R1; the review of PF-R, 22 Dec 2026: the page
-// drew the line with ORDERS told nothing of it, and every check above still passed).
+// drew the line with ORDERS told nothing of it, and every check above still passed). A deleted book's 404 takes the list's
+// kept copy only where it has the book's row (the form's goes, as on main): the list's answer at the book's turn, already without it, that lands before the 404 stays,
+// where it went too and ALL PORTFOLIOS said "could not be read" offline until the list's next turn (10: FOLLOW-1, 23 Dec
+// 2026; on main too).
 // Run from web/:  node e2e/run.cjs pf-refused   (the runner starts the server this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
 const LIVE = "http://localhost:5181/orrery-market-monitor/";
 const PF = require("./pf-net5.json");
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
-const DB_UNREAD = "the Monitor's database could not be read";
+const DB_UNREAD = "the Monitor's database could not be read", NO_SUCH = "No such paper portfolio in your account.";
 const H = { "access-control-allow-origin": "*" };
 const send = (r, status, body) => r.fulfill({ status, contentType: "application/json", headers: H, body: JSON.stringify(body) }).catch(() => {});
 const DESK = ["desktop", { viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 }, ""], PHONE = ["phone", { ...devices["iPhone 13"] }, "?phone=new"];
@@ -43,9 +46,9 @@ const fresh = async (b, opts) => {
   return { ctx, p, errs };
 };
 // the paper book's stand-in: how each read is answered now, `st.get` (the book), `st.lst` (the list of books), `st.form` (the
-// form's facts), `st.list` (ORDERS' list) and `st.one` (one order): "ok", "500" (the database's words), or [ms, either] after a
-// wait; `st.off`: no request answered; `st.asked`: the reads asked, by action (health's among them, which harness.cjs
-// answers), and `st.at`: when each was last answered; the orders `st.ids` (newest first), working until cancelled; a
+// form's facts), `st.list` (ORDERS' list) and `st.one` (one order): "ok", "500" (the database's words), "404" (no such book:
+// FOLLOW-1), or [ms, either] after a wait; `st.off`: no request answered; `st.asked`: the reads asked, by action (health's
+// among them, which harness.cjs answers), `st.at`: when each was last answered, and `st.seq`: each answer, in order; the orders `st.ids` (newest first), working until cancelled; a
 // cancel is made, then its answer lost where `st.lose` says so (`st.afterLose` then runs); a note is taken, `st.afterNote`
 // then runs
 const base = PF.pf_orders.orders[0];
@@ -57,7 +60,8 @@ const book = async (p, st) => {
   await p.route("**/fakeapi?*", async (r) => { const u = new URL(r.request().url()), a = u.searchParams.get("action"), get = r.request().method() === "GET";
     if (get) st.asked[a] = (st.asked[a] ?? 0) + 1;
     if (st.off) return r.abort("internetdisconnected").catch(() => {});   // (a route's answer is given whatever the context's offline says)
-    const answer = async (w, body) => { if ((await after(w)) === "500") return send(r, 500, { error: DB_UNREAD }); st.at[a] = Date.now(); return send(r, 200, body); };
+    const answer = async (w, body) => { const how = await after(w); (st.seq = st.seq ?? []).push(`${a} ${how === "500" || how === "404" ? how : 200}`);
+      if (how === "500") return send(r, 500, { error: DB_UNREAD }); if (how === "404") return send(r, 404, { error: NO_SUCH }); st.at[a] = Date.now(); return send(r, 200, body); };
     if (KEY[a] && get) return answer(st[KEY[a]] ?? "ok", a === "pf_orders" ? { ...PF.pf_orders, orders: st.ids.map((i) => ord(i, st.done[i])) } : a === "pf_list" && st.lstBody ? st.lstBody : PF[a]);   // (`st.lstBody`: the list's own answer, PF-R's re-check)
     if (a === "pf_order" && get) { const id = Number(u.searchParams.get("order"));
       return answer(st.one ?? "ok", { ...PF.pf_order, order: ord(id, st.done[id]), events: [...PF.pf_order.events, ...(st.done[id] ? [{ kind: "cancelled", by: "account", at: st.done[id] }] : [])] }); }
@@ -289,6 +293,28 @@ const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-o
     const cards = !!geo && geo.over;
     ck(`no book, the list's empty answer read (${read}), five refreshes on its re-read refused (asked ${(st.asked.pf_list ?? 0) - n0} time(s)): ${q2(l1.stale)}${l1.retry ? "" : " (no RETRY)"} over the starts (${cards}), and the bar ${q2(l1.bar)}${layout === "desktop" ? "" : `; the line at ${geo?.left} px (the title at ${geo?.titleLeft})`}`,
       read && (st.asked.pf_list ?? 0) - n0 === 1 && said && LIST_FRESH.test(l1.stale ?? "") && l1.retry && cards && DB_BAR.test(l1.bar ?? "") && datedIn(l1.bar, t0, t1) && (layout === "desktop" || (!!geo && geo.left === geo.titleLeft)) && errs.length === 0, { l1, geo, errs });
+    await ctx.close();
+  }
+
+  // 10 (FOLLOW-1, 23 Dec 2026; on main too) a book deleted elsewhere: at its turn the book's read and the list's are asked
+  // together, and the list's answer, already without it, lands before the book's 404 (400 ms on). The 404 took the list's
+  // fresh copy too, as it took every copy that might name the book: offline, ALL PORTFOLIOS then said "could not be read"
+  // until the list's next turn, five refreshes on. Now the list's copy goes only where it has the book's row: the list drawn
+  // as this device last read it, without the book
+  for (const [layout, opts, q] of [DESK, PHONE]) {
+    console.log(`\n[10 a deleted book: the list's answer without it, landing before the book's 404, ${layout}]`);
+    const { ctx, p, errs } = await fresh(b, opts); const st = {}; await book(p, st);
+    await p.goto(LIVE + q + "#portfolio/all", { waitUntil: "networkidle" });
+    const read = await until(async () => (await p.$$eval("#pf-list [data-book]", (e) => e.length)) === 3, 10000);
+    await go(p, `#portfolio/${PF.id}`); const opened = await p.waitForSelector("#pf-overview", { timeout: 10000 }).then(() => true, () => false); await sleep(800);
+    st.lstBody = { ...PF.pf_list, rows: PF.pf_list.rows.filter((x) => x.id !== PF.id), open: PF.pf_list.open - 1 }; st.get = [400, "404"]; st.seq = [];
+    const g0 = st.asked.pf_get ?? 0; for (let i = 0; i < 8 && (st.asked.pf_get ?? 0) === g0; i++) await refresh(p, st, 1);
+    const gone = await until(async () => (await p.$("#pf-nosuch")) != null, 4000); await sleep(600); const seq = st.seq.filter((x) => /^pf_(list|get) /.test(x)).join(", ");
+    st.off = true; await ctx.setOffline(true);
+    await p.click("#pf-nosuch a"); await until(async () => { const l = await look(p); return l.kept != null || l.readErr != null; }, 8000); await sleep(400);
+    const l1 = await look(p), rows = await p.$$eval("#pf-list [data-book]", (e) => e.map((x) => x.getAttribute("data-book")));
+    ck(`the list of 3 books read (${read}) and the book opened (${opened}); deleted elsewhere, at its turn the answers came ${seq || "none"}: ${gone ? "\"No such paper portfolio\"" : "no 404 drawn"}; offline, ALL PORTFOLIOS then shows ${rows.length} book(s)${rows.includes(PF.id) ? " (the deleted one among them)" : ""} under ${q2(l1.kept ?? l1.readErr)}`,
+      read && opened && seq === "pf_list 200, pf_get 404" && gone && rows.length === 2 && !rows.includes(PF.id) && /^Offline: what this device last read, as of /.test(l1.kept ?? "") && l1.readErr == null && errs.length === 0, { seq, l1, rows, errs });
     await ctx.close();
   }
 

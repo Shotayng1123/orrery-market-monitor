@@ -42,10 +42,11 @@
 //     restoring does not reach. Back or Forward to a tab showed it at the place of the tab just left, or at the top
 //     (0 of 36 returns right), and Forward to a name's page could show it at its list's place, the name off the screen
 //     (6 of 19; the checks of 30 Nov 2026: on the owner's own app since the frame's first day). So while the frame is
-//     on, the place of every entry is kept as it is left, whatever is opened next, and a return goes to it, held as a
-//     list's is; a return to an entry whose place is not kept (after a reload) goes to its top. The phone's bar sets
-//     the address and takes the page to its top in one go, before the change of address is told here: it says first
-//     that it is leaving (navLeaving). In a browser's tab and on a computer nothing of this runs.
+//     on, the place of every entry is kept as it is left, whatever is opened next (where a hold under way still waits
+//     for its list, the place the hold puts it at: PHONE-1's third closing check and FOLLOW-1), and a return goes to
+//     it, held as a list's is; a return to an entry whose place is not kept (after a reload) goes to its top. The
+//     phone's bar sets the address and takes the page to its top in one go, before the change of address is told
+//     here: it says first that it is leaving (navLeaving). In a browser's tab and on a computer nothing of this runs.
 //   - On a phone (lib/phone.ts's PHONE: the frame, a browser's tab, the classic layout) a tab other than the one on
 //     screen opens at its top whatever set its address (NAV-TOP, 30 Nov 2026). Only the bar took a tab there; after a
 //     key 1 to 7, a tapped notification that sets #news or #market (lib/offline.ts), a name's page's own "‹ Back" as
@@ -126,19 +127,25 @@ export function navStart(route: NavRoute): void { if (!current) { current = keyO
 
 /** For what sets a new address and moves the page in one go (the phone's bar: a tab, and its top): called before
  *  either, with the address it is about to set. In the frame the place the page stands at is kept for navChanged,
- *  which hears of the change only after the page has moved. The address already on screen: nothing changes, nothing
- *  is kept. A hold that a Back has started ends here, as it does at the reader's touch: the bar's move to the top came
- *  before the change of address was heard, and the hold put the page back (a click that no touch came before). */
-export function navLeaving(hash: string): void { stopHold?.(); leaving = hash !== location.hash && scroller() ? pageScroll() : null; }
+ *  which hears of the change only after the page has moved, or where a hold under way puts it (FOLLOW-1, below). The
+ *  address already on screen: nothing changes, nothing is kept. A hold that a Back has started ends here, as it does
+ *  at the reader's touch: the bar's move to the top came before the change of address was heard, and the hold put the
+ *  page back (a click that no touch came before). */
+export function navLeaving(hash: string): void { const at = holdAt; stopHold?.(); leaving = hash !== location.hash && scroller() ? at ?? pageScroll() : null; }
 
 /** On every change of address, before the new page is drawn. */
 export function navChanged(route: NavRoute): void {
+  const at = holdAt;   // (read before the hold ends, which forgets it)
   stopHold?.();
   // In the frame nothing has moved the page yet but the bar, which said where it stood (navLeaving). Outside the frame
   // the page's place is read exactly where it was read before the frame's fix, and nowhere else: a read on every
   // change of address made Back and Forward between tabs land differently in a browser's tab and on a computer (the
   // re-check of 30 Nov 2026, Chromium; Safari not measured), which this fix was not meant to touch.
-  const k = keyOf(), framed = scroller() != null, left = leaving;
+  // In the frame an entry left while a hold under way still waits for its list keeps the place the hold puts it at, as
+  // a jump within the same address does (navPopped, the third closing check of PHONE-1): its list not yet come, the
+  // page stood short of its place, and a Back by a change of address, or the bar's tab, kept that (FOLLOW-1, 23 Dec
+  // 2026: NEWS left at 1,500 px came back at 487). A browser's tab is as on main.
+  const k = keyOf(), framed = scroller() != null, left = leaving ?? (framed ? at : null);
   leaving = null;
   if (k == null) {   // a new entry: a link, a name in a list, search, a tab
     const top = opensAtTop(shown, route);
