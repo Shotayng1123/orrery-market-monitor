@@ -269,8 +269,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   "‹ Back" goes back to the Monitor's entry the page was opened from, also after the page is loaded again, and opens
   MARKETS where there is none, never doing nothing and never leaving the Monitor: on an iPhone SE and an iPhone 13,
   7203.T's page and USD/JPY's as their window's only entry after the source sheet closed by ✕, Help closed by CLOSE,
-  or NEWS and the browser's Back, the earlier stock page that a server not answering `stock` yet gets the same, and 7203.T's after another site's page, and a page opened from NEWS whose address is entered again, or with
-  Help's or the player's entry on it and neither on the screen, back to NEWS at one tap; NEWS's, EQUITIES' and WATCHLIST's lists as
+  or NEWS and the browser's Back, the earlier stock page that a server not answering `stock` yet gets the same, and 7203.T's after another site's page, and a page opened from NEWS whose address is entered again (also after the browser's Back to the page,
+  and over Help or its player open), or with Help's or the player's entry on it and neither on the screen, back to
+  NEWS at one tap; NEWS's, EQUITIES' and WATCHLIST's lists as
   they were left after a name's page and Back, the page's own or the browser's: the headlines shown after "Show 30
   more" with the one tapped where it stood, NEWS's Macro and Results picks, EQUITIES' PERIOD, σ window and open
   driver and its screener's search, picks, toggle and lines shown with the line tapped where it stood, also on an

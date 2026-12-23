@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Empty, ReadEmpty } from "../components/Panel";
 import { CHART_PERIODS, type ChartPeriod } from "../components/ChartPanel";
 import type { SigmaWindow } from "../components/SigmaChart";
@@ -132,6 +132,9 @@ function Screener({ s, limOn }: { s: IndexStats; limOn: boolean }) {
   // (a sector kept with the entry, or carried to another index, that this list has not: All, as the pick then shows;
   // it filtered every row out under a pick reading the old sector, which All could not clear: PHONE-1's review)
   const sec = sectors.includes(sector) ? sector : "All";
+  // (and the kept value goes too, once the list on hand has not that sector: kept, it came back on the first index by the
+  // Index pick, which the screen had not shown; the list stays the old index's until the new one lands: PHONE-1's re-check)
+  useEffect(() => { if (!sectors.includes(sector)) setSector("All"); }, [sectors]);   // eslint-disable-line react-hooks/exhaustive-deps
   const fits = useFitsLine(picks, jpLim, { wide: true, dep: `${sec}|${sort}|${desc}` }), side = jpLim && fits !== false ? limSide : "";
   const val = (r: StatRow): number | null => (sort === "vs200" ? vs(r.close, r.dma200) : sort === "pos52" ? pos52(r) : (r[sort] ?? null));
   const rows = useMemo(() => {

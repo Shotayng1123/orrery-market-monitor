@@ -69,9 +69,10 @@ const KEY = "omNav", FROM = "omNavFrom", STEPS = "omNavSteps", HOLD_MS = 5000, Q
 export const NAV_WAIT = "data-nav-wait";
 const INPUT = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
 let current: string | null = null;           // the key of the entry on screen
-// what the entry on screen names (stamp): the Monitor's entry it was made from, and how many entries of the same page
-// stand between them (the same address entered again: navPopped); PHONE-1's review
-let curFrom: string | null = null, curSteps = 0;
+// what the entry on screen names: the Monitor's entry it was made from, and how far back that stands (backBy: the same
+// page's entries and the sheet's, Help's and the player's between them), kept as the entry on screen changes (stamp,
+// heard, navPushed), for an address entered again over it (navPopped); PHONE-1's review and its re-check
+let curFrom: string | null = null, curBy = 0;
 let shown: NavRoute | null = null;            // its address, read
 let shownHash = "";                           // and as written
 let pending: { top: true } | { y: number } | null = null;
@@ -94,16 +95,19 @@ function stamp(from: string | null = null, steps = 0): string {
     delete was[FROM]; delete was[STEPS];
     history.replaceState({ ...was, [KEY]: k, ...(from ? { [FROM]: from, ...(steps > 0 ? { [STEPS]: steps } : {}) } : {}) }, "");
   } catch { /* the entry stays unmarked: Back is then the browser's alone */ }
-  curFrom = from; curSteps = from ? steps : 0;
+  curFrom = from; curBy = from ? backBy() ?? 0 : 0;
   return k;
 }
 /** What the entry on screen names, read from its state (Back or Forward to it, or a new load of the page on it). */
 function heard(): void {
   try { const s = history.state as Record<string, unknown> | null;
     curFrom = s && typeof s === "object" && typeof s[FROM] === "string" ? (s[FROM] as string) : null;
-    curSteps = curFrom && s && typeof s[STEPS] === "number" && Number.isInteger(s[STEPS]) && (s[STEPS] as number) > 0 ? (s[STEPS] as number) : 0;
-  } catch { curFrom = null; curSteps = 0; }
+  } catch { curFrom = null; }
+  curBy = curFrom ? backBy() ?? 0 : 0;
 }
+/** A sheet, Help or the player pushed its entry over the page's (Sheet.tsx, Tour.tsx), carrying its state: it is the
+ *  entry on screen now, one more step from the Monitor's entry the page was opened from. */
+export function navPushed(): void { heard(); }
 /** How far back the Monitor's entry the one on screen was made from stands: null where it names none. Past the entries
  *  of the same page (the same address entered again), and past those a sheet, Help and the tour push over the page,
  *  which carry its state (Sheet.tsx, Tour.tsx): there Back stepped to the page's own entry and nothing changed on the
@@ -157,9 +161,14 @@ export function navChanged(route: NavRoute): void {
  *  the Monitor's entry the one before it named, one more entry of the same page between them (it named none, and
  *  "‹ Back" opened MARKETS there: PHONE-1's review). */
 export function navPopped(): void {
-  if (keyOf() != null || location.hash !== shownHash) return;   // Back or Forward, or a new address (its hashchange follows)
+  const key = keyOf();
+  // Back or Forward between entries of the page on screen (its own, the same address entered again, a sheet's, Help's or
+  // the player's): no hashchange follows, so the entry on screen is heard here (an address entered again after it was
+  // counted from the one left: PHONE-1's re-check)
+  if (key != null) { if (location.hash === shownHash) { current = key; heard(); } return; }
+  if (location.hash !== shownHash) return;   // a new address: its hashchange follows
   const was = current;
-  current = curFrom ? stamp(curFrom, curSteps + 1) : stamp();
+  current = curFrom ? stamp(curFrom, curBy) : stamp();
   if (was) { leftAt.delete(was); const ui = entryUi.get(was); if (ui) entryUi.set(current, { ...ui }); }
 }
 

@@ -98,7 +98,8 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
   // (d) the page loaded again with Help open: "‹ Back" went back to the page itself, once or twice, nothing changing.
   // Each now goes back to NEWS at one tap
   { const ctx = await context(b, devices["iPhone 13"]), p = await ctx.newPage(), errs = watchErrors(p);
-    const fromNews = async () => { await p.goto(MOCK + "#news", { waitUntil: "networkidle" }); await p.waitForSelector(".nw-row .nw-tk button"); await settle(p, 400);
+    // (MARKETS before NEWS each time: a "‹ Back" past NEWS lands there, not on an earlier NEWS)
+    const fromNews = async () => { await p.goto(MOCK + "#market", { waitUntil: "networkidle" }); await p.waitForSelector(".mp-row"); await p.goto(MOCK + "#news", { waitUntil: "networkidle" }); await p.waitForSelector(".nw-row .nw-tk button"); await settle(p, 400);
       await p.locator(".nw-row .nw-tk button").first().tap(); await p.waitForSelector(".mp-doc h1"); await settle(p, 500); return (await where(p)).hash; };
     const help = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.locator("#pv2-btns button[aria-expanded]").tap(); await settle(p, 250); await p.locator("#help-ctl").tap(); await p.waitForSelector(".helpwrap"); await settle(p, 300); };
     const back1 = async () => { const w = await ownBack(p); await p.waitForSelector(".nw-row", { timeout: 8000 }).catch(() => undefined); return { ...(await where(p)), was: w.hash }; };
@@ -110,8 +111,15 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     await nav(() => p.goBack()); await nav(() => p.goBack()); await nav(() => p.goForward()); await nav(() => p.goForward());
     const cShown = await p.evaluate(() => !!document.querySelector(".helpwrap") || !!document.querySelector(".tourbox")); const c = await back1();
     await fromNews(); await help(); await p.reload({ waitUntil: "networkidle" }); await p.waitForSelector(".mp-doc h1"); await settle(p, 600); const d = await back1();
+    // (its re-check: the address again, the browser's Back, the address again, counted from the entry left, went back
+    // past NEWS, to the entry before it or another site; the address again over Help or the player open fell short)
+    const again = async () => { await p.goto(p.url(), { waitUntil: "networkidle" }); await p.waitForSelector(".mp-doc h1"); await settle(p, 500); };
+    await fromNews(); await again(); await nav(() => p.goBack()); await again(); const e = await back1();
+    await fromNews(); await help(); await again(); const f = await back1();
+    await fromNews(); await help(); await p.locator("#help-tour button").first().tap(); await p.waitForSelector(".tourbox", { timeout: 8000 }).catch(() => undefined); await settle(p, 500); await again(); const g = await back1();
     const news = (w) => w.hash === "#news" && w.origin === new URL(MOCK).origin;
-    ck(`iPhone 13, a page opened from NEWS (${page}) and its address entered again: its "‹ Back" goes back to NEWS at one tap (${a.hash}), where it opened MARKETS`, news(a) && errs.length === 0, { a, errs });
+    ck(`iPhone 13, a page opened from NEWS (${page}) and its address entered again: its "‹ Back" goes back to NEWS at one tap (${a.hash}), where it opened MARKETS; entered again, the browser's Back, entered again: ${e.origin === new URL(MOCK).origin ? "" : `${e.origin} `}${e.hash}; entered again over Help: ${f.hash}, over Help's player: ${g.hash}`,
+      news(a) && news(e) && news(f) && news(g) && errs.length === 0, { a, e, f, g, errs });
     ck(`iPhone 13, a page opened from NEWS with an entry of Help's or the player's on it and neither on the screen: Help, Back and Forward (Help shown ${bShown}): one tap to ${b2.hash}; Help, PLAY, Back, Back, Forward, Forward (shown ${cShown}): ${c.hash}; Help open and the page loaded again: ${d.hash}, where "‹ Back" went to the page itself first`,
       news(b2) && news(c) && news(d) && errs.length === 0, { b2, c, d, bShown, cShown, errs });
     await ctx.close(); }
@@ -234,8 +242,10 @@ const picks = (p) => p.evaluate(() => Object.fromEntries([...document.querySelec
     const r = scr.locator(".mp-row.tap").first(); let page = null;
     if (carried.rows) { await r.scrollIntoViewIfNeeded(); await r.click(); await p.waitForSelector(".mp-doc h1"); await settle(p, 500); page = (await where(p)).hash; await p.locator(".mp-head .mp-back").tap(); await p.waitForSelector(".mp-row.tap", { timeout: 8000 }).catch(() => undefined); await settle(p, 900); }
     const back = await look();
-    ck(`iPhone 13, EQUITIES: the screener's Sector ${only ?? "(none of NIKKEI 225's alone)"} on NIKKEI 225 (${onNk.note}), carried to TOPIX, which has none: the pick reads ${carried.shown}, ${carried.note}; a line (${page}) and its "‹ Back": ${back.shown}, ${back.note}`,
-      !!only && onNk.shown === only && carried.shown === "All" && carried.rows > 0 && !!page && back.shown === "All" && back.rows > 0 && !errs.length, { only, onNk, carried, back, page, errs });
+    // (its re-check: kept under the pick's All, the sector came back on NIKKEI 225 by the Index pick)
+    await to("nk225"); const home = await look();
+    ck(`iPhone 13, EQUITIES: the screener's Sector ${only ?? "(none of NIKKEI 225's alone)"} on NIKKEI 225 (${onNk.note}), carried to TOPIX, which has none: the pick reads ${carried.shown}, ${carried.note}; a line (${page}) and its "‹ Back": ${back.shown}, ${back.note}; the Index pick back to NIKKEI 225: ${home.shown}, ${home.note}`,
+      !!only && onNk.shown === only && carried.shown === "All" && carried.rows > 0 && !!page && back.shown === "All" && back.rows > 0 && home.shown === "All" && /^225 of 225 names/.test(home.note ?? "") && !errs.length, { only, onNk, carried, back, home, page, errs });
     await ctx.close(); }
   // WATCHLIST: PERIOD 3M, a name and the page's own Back
   { const { ctx, p, errs } = await opened(b, devices["iPhone SE (3rd gen)"], "#watch", ".mp-row.tap");
