@@ -532,7 +532,11 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   ORDERS too, as a cancel's answer is, where a cancel whose answer was lost and a read of the list the server then refused
   left it WORKING with a live CANCEL beside a computer's drawer that read it CANCELLED, and on a phone back from the
   order's page, and where no order's page is open the lists show it at the next refresh after the server serves the list
-  again, as the lost cancel's line says they will),
+  again, as the lost cancel's line says they will; a deleted book's 404, asked again at each refresh, forgets it once, not
+  again each minute, which dropped the list of books' and the form's copies written since; on a phone the list of books'
+  lines stand where the title does, 16 px from the left and 12 px under what is above them (PF-R's review); left to the
+  owner: holding CANCEL while a read is refused, the lost cancel's line's words, a line on NEW PAPER PORTFOLIO, and a
+  guard against identical notes saved twice),
   notifications (with
   the kinds a device receives and its σ line), a tab that fails
   while it is drawn (it says so in its own space; the header and the other tabs stay), the welcome email as its

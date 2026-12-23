@@ -167,6 +167,9 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
   // An answer after a refusal says that the server serves again: the other parts it refused ask again (refusalOver), as a
   // panel's answer does
   const none = useRef(false), onItsWay = useRef(false), askedAgain = useRef(false), refusedLast = useRef(false), backsSeen = useRef(0);
+  // (`forgot`: the book this read has forgotten at a 404, until the book answers: a 404 asked again at each refresh (PF-R2)
+  // forgets it once, not again each minute, which dropped the list of books' and the form's copies written since: PF-R's review)
+  const forgot = useRef<string | null>(null);
   useEffect(() => { backsSeen.current = backsSoFar(); const f = () => { const conn = backsSoFar() !== backsSeen.current; backsSeen.current = backsSoFar(); if (!onItsWay.current && (none.current || (refusedLast.current && !conn))) setAgain((n) => n + 1); }; window.addEventListener(BACK_EVENT, f); return () => window.removeEventListener(BACK_EVENT, f); }, []);
   useEffect(() => { const f = () => { if (refusedLast.current && !onItsWay.current) setAgain((n) => n + 1); }; window.addEventListener(REFRESH_EVENT, f); return () => window.removeEventListener(REFRESH_EVENT, f); }, []);
   useEffect(() => {
@@ -186,6 +189,7 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
     onItsWay.current = true;
     call<T>(action, q)
       .then((d) => {
+        forgot.current = null;
         if (alive) { const was = refusedLast.current; onItsWay.current = false; none.current = false; refusedLast.current = false; set({ data: d, error: null, loading: false, keptAt: null }); setGotAt(Date.now()); if (was) refusalOver(); }
         if (kk && getToken() === asked) hold(kk, d);
       })
@@ -204,7 +208,7 @@ export function useRead<T>(action: "pf_list" | "pf_form" | "pf_get" | "pf_orders
         if (alive) { onItsWay.current = false; none.current = err.status === 0; refusedLast.current = err.status !== 0 && err.status !== 401; }   // (PF-R2)
         // no longer a book of this account; not when the server's paper switch is off (its own sentence): the book and
         // what this device keeps of it stay (DC-3 of the second review of P-1)
-        if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string") forgetBook(q.id);
+        if (kk && err.status === 404 && action === "pf_get" && !switchedOff(err) && getToken() === asked && typeof q.id === "string" && forgot.current !== q.id) { forgot.current = q.id; forgetBook(q.id); }
         const kept = kk && err.status === 0 ? await held<T>(kk) : null;
         // (one order's own page keeps no answer through a failure, as before NET-5, where it was read once: it says it needs
         // the server, or that the server refused the read, until a read gets through. An answer held through a failure had

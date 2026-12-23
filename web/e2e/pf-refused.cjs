@@ -1,8 +1,9 @@
 // PF-R (22 Dec 2026): the paper book's reads that the server refuses over data on screen, each checked so it fails on main
-// before PF-R and passes with it. A refused re-read of the book (pf_get), the list of books (pf_list), the form's facts
-// (pf_form) or ORDERS' list (pf_orders), with a fresh answer on screen and no kept copy, said nothing: no line on the page and
-// no part in the bar, so the page kept figures the server had not refreshed (a note saved and the book's re-read refused
-// showed the notes as before it). Since STALE-1 only a kept copy the server then refused said so. Now the bar gives the
+// before PF-R and passes with it. A refused re-read of the book (pf_get), the list of books (pf_list) or the form's facts
+// (pf_form), with a fresh answer on screen and no kept copy, said nothing: no line on the page and no part in the bar, so the
+// page kept figures the server had not refreshed (a note saved and the book's re-read refused showed the notes as before
+// it); for those, since STALE-1, only a kept copy the server then refused said so. ORDERS' list (pf_orders) had its "Not
+// updated" line over a fresh answer since STALE-1, but no part in the bar (PF-R's review). Now the bar gives the
 // refusal's reason with the answer's time, as a panel's (useApi's DB-R2b), and the book and the list of books say "Not
 // updated: … It is as of its last read." / "… The list is as of its last read." with RETRY, as ORDERS' list did (1, 2, 3, 4:
 // PF-R1). A refused paper read waited for RETRY or its own turn, five refreshes: it now asks again at each of the app's
@@ -107,8 +108,12 @@ const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-o
     st.lst = "500"; const n0 = st.asked.pf_list ?? 0;
     await refresh(p, st, 5);
     const said = await until(async () => (await look(p)).stale != null, 4000); await sleep(300); const l1 = await look(p), rows1 = await p.$$eval("#pf-list [data-book]", (e) => e.length);
-    ck(`the list of ${rows0} books read (${read}), five refreshes on its re-read refused (500; asked ${(st.asked.pf_list ?? 0) - n0} time(s)): its ${rows1} rows under ${q2(l1.stale)}${l1.retry ? "" : " (no RETRY)"}, and the bar ${q2(l1.bar)}, dated as the list's answer (${sgt(t0)} to ${sgt(t1)})`,
-      read && rows0 === 3 && (st.asked.pf_list ?? 0) - n0 === 1 && said && rows1 === rows0 && LIST_FRESH.test(l1.stale ?? "") && l1.retry && l1.kept == null && DB_BAR.test(l1.bar ?? "") && datedIn(l1.bar, t0, t1) && errs.length === 0, { l1, rows1, errs });
+    // (on a phone the line stands where the title does, 12 px under what is above it, at the book line's 13.5 px: PF-R's review)
+    const geo = await p.evaluate(() => { const e = document.querySelector("#pf-stale"), h = document.querySelector(".mp-ttl h1"); if (!e || !h) return null; const cs = getComputedStyle(e);
+      return { left: Math.round(e.getBoundingClientRect().left), titleLeft: Math.round(h.getBoundingClientRect().left), mt: cs.marginTop, font: cs.fontSize }; });
+    const placed = layout === "desktop" || (!!geo && geo.left === geo.titleLeft && geo.mt === "12px" && geo.font === "13.5px");
+    ck(`the list of ${rows0} books read (${read}), five refreshes on its re-read refused (500; asked ${(st.asked.pf_list ?? 0) - n0} time(s)): its ${rows1} rows under ${q2(l1.stale)}${l1.retry ? "" : " (no RETRY)"}, and the bar ${q2(l1.bar)}, dated as the list's answer (${sgt(t0)} to ${sgt(t1)})${layout === "desktop" ? "" : `; the line at ${geo?.left} px (the title at ${geo?.titleLeft}), ${geo?.mt} above it, ${geo?.font}`}`,
+      read && rows0 === 3 && (st.asked.pf_list ?? 0) - n0 === 1 && said && rows1 === rows0 && LIST_FRESH.test(l1.stale ?? "") && l1.retry && l1.kept == null && DB_BAR.test(l1.bar ?? "") && datedIn(l1.bar, t0, t1) && placed && errs.length === 0, { l1, rows1, geo, errs });
     await ctx.close();
   }
 

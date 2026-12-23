@@ -12773,7 +12773,8 @@ for (const c of W.cases) {
     const on = new Map<string, Set<() => void>>(), fire = (t: string) => { for (const f of [...(on.get(t) ?? [])]) f(); };
     const win = { addEventListener: (t: string, f: () => void) => { if (!on.has(t)) on.set(t, new Set()); on.get(t)!.add(f); }, removeEventListener: (t: string, f: () => void) => { on.get(t)?.delete(f); } };
     const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", backsSoFar: () => backs, refusalOver: () => { overs++; }, keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; } };
-    const keepMod = { keepKey: (u: string | null, a: string, q: unknown) => `${u}|${a}|${JSON.stringify(q)}`, keepGet: async () => null, keepSet: () => undefined, keepDel: () => undefined };
+    const dels: string[] = [];   // (what the device's store was told to drop: PF-R's review)
+    const keepMod = { keepKey: (u: string | null, a: string, q: unknown) => `${u}|${a}|${JSON.stringify(q)}`, keepGet: async () => null, keepSet: () => undefined, keepDel: (k: string) => { dels.push(k); } };
     // one read: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
     // deno-lint-ignore no-explicit-any
     const cells: any[] = [], pending: Array<() => void> = []; let i = 0, queued = false;
@@ -12822,6 +12823,16 @@ for (const c of W.cases) {
     const b4 = bar; fire("om:refresh"); await settle(); const d3 = n();
     ck(`PF-R2: refused again, it is asked again ${c1 - c0} time(s) where another refused part is answered (a BACK_EVENT whose count did not move); answered, its part of the bar goes (${b2 == null}) and it sets the other refused parts asking ${o1} time(s) (refusalOver); a refresh then asks it ${c2 - c1} time(s). No answer (0) and a sign-in that ended (401) are not refusals: with no answer the bar gives ${b3 ? `"${b3.why}"` : "nothing"}, a refresh asks it again ${d1 - d0 - 1} time(s) and the connection's return ${d2 - d1}; its answer, as the book's first (${oFirst}), sets the other parts asking ${o3} time(s); after a 401 the bar gives ${b4 ? `"${b4.why}"` : "nothing"} and a refresh asks it again ${d3 - d2 - 1} time(s)`,
       c1 === c0 + 1 && b2 == null && o1 === 1 && c2 === c1 && (b3 == null || b3.why === "slow") && d1 === d0 + 1 && d2 === d1 + 1 && oFirst === 0 && o3 === 0 && b4 == null && d3 === d2 + 1, { c0, c1, c2, o1, b2, b3, b4, d0, d1, d2, d3, oFirst, o3 });
+    // its review: the book deleted, its 404 asked again at each refresh (PF-R2) forgets the book at the first 404 only: the
+    // list of books' and the form's copies, written since by their own reads, are not dropped again each minute (they were,
+    // and an offline ALL PORTFOLIOS said "could not be read" four minutes in five); answered again, a later 404 forgets anew
+    const NO_SUCH = "No such paper portfolio in your account.", lists = () => dels.filter((k) => /\|pf_list\|/.test(k)).length;
+    const g0 = lists(); state.reload(); await settle(); asked[n() - 1].no(new ApiError(404, NO_SUCH)); await settle(); const g1 = lists() - g0;
+    for (let r = 0; r < 3; r++) { fire("om:refresh"); await settle(); asked[n() - 1].no(new ApiError(404, NO_SUCH)); await settle(); }
+    const g2 = lists() - g0; fire("om:refresh"); await settle(); asked[n() - 1].ok(BOOK); await settle();
+    state.reload(); await settle(); asked[n() - 1].no(new ApiError(404, NO_SUCH)); await settle(); const g3 = lists() - g0;
+    ck(`PF-R2 (its review): the book's 404 forgets it (the list of books' copy dropped ${g1} time(s)); asked again at three refreshes, each 404 again: dropped ${g2} time(s) in all; the book answered, then a 404 again: ${g3}`,
+      g1 === 1 && g2 === 1 && g3 === 2, { g1, g2, g3, dels });
   }
 
   const reached: string[] = [];   // every file of the repository's own that this file imports, directly or through another ([AB]), for [AL]
