@@ -14,8 +14,8 @@
 // page shows the order's state once the server answers") is kept at the next refresh after the server serves the list
 // again, where the list waited five refreshes (7: PF-R3, the second with PF-R2). The book's line over a fresh answer, coming
 // over WORKING ORDERS, starts their hold as the book's other lines do (8: PF-R1; the review of PF-R, 22 Dec 2026: the page
-// drew the line with ORDERS told nothing of it, and every check above still passed). A deleted book's 404 takes only the
-// kept copies that name the book: the list's answer at the book's turn, already without it, that lands before the 404 stays,
+// drew the line with ORDERS told nothing of it, and every check above still passed). A deleted book's 404 takes the list's
+// kept copy only where it has the book's row (the form's goes, as on main): the list's answer at the book's turn, already without it, that lands before the 404 stays,
 // where it went too and ALL PORTFOLIOS said "could not be read" offline until the list's next turn (10: FOLLOW-1, 23 Dec
 // 2026; on main too).
 // Run from web/:  node e2e/run.cjs pf-refused   (the runner starts the server this needs; see e2e/run.cjs)
@@ -299,8 +299,8 @@ const cancelSel = (layout, id) => (layout === "desktop" ? `#pf-working tr[data-o
   // 10 (FOLLOW-1, 23 Dec 2026; on main too) a book deleted elsewhere: at its turn the book's read and the list's are asked
   // together, and the list's answer, already without it, lands before the book's 404 (400 ms on). The 404 took the list's
   // fresh copy too, as it took every copy that might name the book: offline, ALL PORTFOLIOS then said "could not be read"
-  // until the list's next turn, five refreshes on. Now only a copy that names the book goes: the list drawn as this device
-  // last read it, without the book
+  // until the list's next turn, five refreshes on. Now the list's copy goes only where it has the book's row: the list drawn
+  // as this device last read it, without the book
   for (const [layout, opts, q] of [DESK, PHONE]) {
     console.log(`\n[10 a deleted book: the list's answer without it, landing before the book's 404, ${layout}]`);
     const { ctx, p, errs } = await fresh(b, opts); const st = {}; await book(p, st);

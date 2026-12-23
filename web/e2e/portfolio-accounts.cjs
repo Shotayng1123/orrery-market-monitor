@@ -245,8 +245,8 @@ const keptOf = (p, who) => p.evaluate((who) => new Promise((res) => { const rq =
     // FOLLOW-1 (23 Dec 2026; on main too): a book deleted from another device, its page opened again. The book's read and
     // the list's are asked together, and the list's answer, already without the book, lands first; the book's 404, 400 ms
     // on, took every copy that might name the book, that fresh list's too, and the device had no list of books until the
-    // list's next turn. Now a copy goes only where it names the book: the book's own and the form's (read with its name),
-    // and the list's stays. (The dev server's page asks each read twice as it mounts: each list's answer lands before the
+    // list's next turn. Now the list's copy goes only where it has the book's row, and stays; the book's own and the
+    // form's go, as on main. (The dev server's page asks each read twice as it mounts: each list's answer lands before the
     // first 404)
     const srv = standIn(E), { ctx, p, errs } = await open(b, srv, `#portfolio/${ID(1)}`);
     await signIn(p, A, { then: "#pf-overview" });

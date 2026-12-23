@@ -12773,8 +12773,8 @@ for (const c of W.cases) {
     const on = new Map<string, Set<() => void>>(), fire = (t: string) => { for (const f of [...(on.get(t) ?? [])]) f(); };
     const win = { addEventListener: (t: string, f: () => void) => { if (!on.has(t)) on.set(t, new Set()); on.get(t)!.add(f); }, removeEventListener: (t: string, f: () => void) => { on.get(t)?.delete(f); } };
     const netMod = { BACK_EVENT: "om:back", REFRESH_EVENT: "om:refresh", backsSoFar: () => backs, refusalOver: () => { overs++; }, keptShown: (_id: symbol, at: number | null, why = "slow") => { bar = at == null ? null : { at, why }; } };
-    // (what the device's store was told to drop: PF-R's review; since FOLLOW-1, 23 Dec 2026, the list's and the form's
-    // copies only where they name the book, keepDelIf, told here as a drop: this store keeps none)
+    // (what the device's store was told to drop: PF-R's review; since FOLLOW-1, 23 Dec 2026, the list's copy only
+    // where it has the book's row, keepDelIf, told here as a drop: this store keeps none; the form's as on main)
     const dels: string[] = [];
     const keepMod = { keepKey: (u: string | null, a: string, q: unknown) => `${u}|${a}|${JSON.stringify(q)}`, keepGet: async () => null, keepSet: () => undefined, keepDel: (k: string) => { dels.push(k); }, keepDelIf: async (k: string) => { dels.push(k); return null; } };
     // one read: its hooks kept in call order; a change of state draws it again (after the current task), effects run after a draw
