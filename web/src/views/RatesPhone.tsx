@@ -67,8 +67,10 @@ export function RatesPhone({ tick }: { tick: number }) {
     <Screen title={TAB.rates} sub={table.data ? <>as of {fmtStampSafe(table.data.asOf)}</> : table.error ? <span className="warn">{table.error}</span> : "loading…"}
       right={<Pick label={PERIOD} value={period} options={CHART_PERIODS} onChange={setPeriod} title="The change shown on every line (bp for yields); the curve is compared with the same period ago, or one month for 1D and 1W" />}>
       <div className="mp-picks top"><JumpPick dep={`${fx.length}|${rates.length}`} /></div>
-      <Section title={FX} aux={`${fx.length} pairs`}>{lines(fx, "Pairs load with the market table.")}</Section>
-      <Section title={RATES} aux={`${rates.length} instruments`}>{lines(rates, "Yields load with the market table.")}</Section>
+      {/* each list's count only once the table is read (FOLLOW-3, 24 Dec 2026: "0 pairs" and "0 instruments" stood over
+          "Loading", and over "Not read" where the table's read failed with nothing on hand) */}
+      <Section title={FX} aux={table.data ? `${fx.length} pairs` : ""}>{lines(fx, "Pairs load with the market table.")}</Section>
+      <Section title={RATES} aux={table.data ? `${rates.length} instruments` : ""}>{lines(rates, "Yields load with the market table.")}</Section>
       <Section title="Yield curve" aux={<Pick label="Curve" value={codes.includes(curve) ? curve : "US"} options={codes.map((c) => ({ value: c, label: CURVE_NAMES[c] ?? c }))} onChange={setCurve} />}>
         <CurveCard key={curve} code={codes.includes(curve) ? curve : "US"} ago={period} tick={tick} />
       </Section>

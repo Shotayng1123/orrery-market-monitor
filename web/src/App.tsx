@@ -211,6 +211,10 @@ export default function App() {
     try {
       const h = await api<Health>("health"); answered = true;
       setHealth(h); setHealthErr(null); feedFrom(h);
+      // the header's UPD, "When the last payload landed": health's answer is one, so its time is set here, and nowhere
+      // else (FOLLOW-3, 24 Dec 2026: it was set after the read whatever its outcome, and said "UPD 13:58 SGT" where health
+      // got no connection or the server's error and no answer had landed; a failure now leaves the last landed time)
+      setUpdatedAt(new Date());
       if (h.holidays) setHolidays(h.holidays); else noHolidays();   // an answer without a calendar: a next open is then the scheduled one
     } catch (e) {
       // a server that answered with an error has answered (the panels' asks reached it too, and a refused one asks again at
@@ -219,7 +223,7 @@ export default function App() {
       setHealthErr(e instanceof Error ? e.message : String(e)); feedFrom(null); noHolidays();   // no calendar: a next open is then the scheduled one (lib/opens.ts)
     }
     finally { refreshing.current = false; }
-    setUpdatedAt(new Date()); if (!followUp && (!start || !answered)) setTick((t) => t + 1);
+    if (!followUp && (!start || !answered)) setTick((t) => t + 1);
     if (!followUp) window.dispatchEvent(new Event(REFRESH_EVENT));   // a refused panel asks again at each refresh (BR-1)
     setHit(true); setTimeout(() => setHit(false), 2000);
     nextAt.current = Date.now() + (anyOpen() ? OPEN_INTERVAL : CLOSED_INTERVAL) * 1000;

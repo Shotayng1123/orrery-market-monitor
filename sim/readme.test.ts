@@ -2452,13 +2452,76 @@ console.log("\n[CI2] CI-2 (23 Dec 2026): limit-chip-5's checks two suites, limit
     wired && sections && adds, { wired, in5, in8, halves: halves?.slice(1), l4: l4?.slice(1) });
   // the history of the total: CI-2's entry after FOLLOW-2's, no check added, one suite more, its total the head's; the
   // untimed run names it, and the whole run's count is the head's
+  // (since FOLLOW-3, 24 Dec 2026, an entry follows it, which starts from its total and ends at the head's, the suites
+  // the head's and run.cjs's still: [FL3])
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
-  const last = /reading nothing of the page's place \(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and CI-2's split of `limit-chip-5` in two, `limit-chip-5` \((\d+)\) and `limit-chip-8` \((\d+)\), with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\)\)/.exec(flat);
+  const last = /reading nothing of the page's place \(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and CI-2's split of `limit-chip-5` in two, `limit-chip-5` \((\d+)\) and `limit-chip-8` \((\d+)\), with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\), and FOLLOW-3's /.exec(flat);
   const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = /and FOLLOW-2's in [^.;]*? and CI-2's split of `limit-chip-5` (?:and [^.;]*? )?together is not timed/.test(flat);
   const runSuites = [...run.matchAll(/\{ name: "([^"]+)", needs:/g)].length;
-  const sums = !!head && !!last && n(last[1]) === n(last[5]) && n(last[6]) === n(last[2]) + 1 && n(last[3]) + n(last[4]) === n(l4?.[1]) + n(l4?.[2]) + n(l4?.[3]) && last[5] === head[1] && last[6] === head[2] && n(head[2]) === runSuites;
-  ck(`CI-2: the README's history of the browser checks moves ${last ? `${last[3]} + ${last[4]} checks into two suites: ${last[1]} in ${last[2]} suites to ${last[5]} in ${last[6]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names the split among the checks not timed in one run (${untimed})`,
+  const sums = !!head && !!last && n(last[1]) === n(last[5]) && n(last[6]) === n(last[2]) + 1 && n(last[3]) + n(last[4]) === n(l4?.[1]) + n(l4?.[2]) + n(l4?.[3]) && last[6] === head[2] && n(head[2]) === runSuites;
+  ck(`CI-2: the README's history of the browser checks moves ${last ? `${last[3]} + ${last[4]} checks into two suites: ${last[1]} in ${last[2]} suites to ${last[5]} in ${last[6]}` : "entry: none such"}, followed by FOLLOW-3's entry, the suites the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites), the whole run's count the head's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names the split among the checks not timed in one run (${untimed})`,
     sums && !!whole && whole[1] === head?.[2] && whole[2] === head?.[1] && untimed, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1) });
+}
+
+console.log("\n[FL3] FOLLOW-3 (24 Dec 2026): no count, nor any word that says there is none, over a read on its way or failed with nothing on hand (a computer's RESULTS CALENDAR, which FOLLOW-2's review left, and the heads, lines and lists like it the sweep of 24 Dec 2026 found), each count kept over a re-read, as README.md says, held to the page's code and to the suites");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const w = (f: string) => src(`web/src/${f}`), titles = src("web/e2e/empty-titles.cjs"), dates = src("web/e2e/results-dates.cjs"), run = src("web/e2e/run.cjs");
+  // (1) the README: a computer's RESULTS CALENDAR and the classic phone layout's, every other head, line and list by name,
+  // each count given once its read has answered and kept while it is read again and where that read is refused
+  const said = {
+    results: flat.includes(`a computer's RESULTS CALENDAR said "0 companies" there until FOLLOW-3), and so does a computer's RESULTS CALENDAR beside its picks, and the classic phone layout's, a dash in its place until then, "– companies · Yahoo Finance · …", as wide as a figure, so that the note keeps its length (since FOLLOW-3, 24 Dec 2026, \`results-dates\`;`)
+      && !flat.includes(`a computer's RESULTS CALENDAR still says "0 companies"`)
+      && flat.includes(`on a computer and in the classic phone layout the count of companies beside the calendar's picks only once its dates are read, never beside "Loading results dates" or "Not read", where a dash stands in its place and the picks' row is as tall as once read, and kept while they are read again and where that read is refused, since FOLLOW-3, 24 Dec 2026)`),
+    rest: flat.includes("nor does any other head, line or list give a count, or say there is none, over a read on its way or failed with nothing on hand (since FOLLOW-3, 24 Dec 2026, `empty-titles`;")
+      && flat.includes("each count is given once its read has answered, a count of none too, and kept while it is read again and where that read is refused, the data on hand;")
+      && flat.includes(`a kind with nothing listed cannot be picked, as before, and says "(to be added)" only once both reads have answered;`) && flat.includes("and UPD is set only when health's answer lands;")
+      && flat.includes(`RESEARCH's count is "– of –" until both reads have answered, and a phone's "– of – pieces", the line kept so that the list under it does not move`),
+  };
+  // (2) the code: each count from its read's data on hand, whatever is on its way or has failed since (a read asked again
+  // over data on hand, or refused over it, keeps it); a chart head's period and MY NAMES' "times in SGT" stay
+  const market = w("views/Market.tsx"), rates = w("views/RatesFx.tsx"), ratesP = w("views/RatesPhone.tsx"), research = w("views/Research.tsx"), researchP = w("views/ResearchPhone.tsx"), alerts = w("components/Alerts.tsx"), app = w("App.tsx");
+  const code = {
+    results: w("components/Earnings.tsx").includes('{e.data ? rows.length : "–"} companies · {RESULTS_NOTE} · {MARKS_NOTE}</span>'),
+    charts: market.includes("aux={read.data != null ? `${rows.length} panels · ${period}` : period}") && rates.includes("aux={table.data ? `${fx.length} panels · ${period}` : period}") && rates.includes("aux={table.data ? `${rates.length} panels · ${period}` : period}"),
+    lists: ratesP.includes('aux={table.data ? `${fx.length} pairs` : ""}') && ratesP.includes('aux={table.data ? `${rates.length} instruments` : ""}')
+      && w("views/Equities.tsx").includes('aux={table.data ? `${support.length} of 4` : ""}') && w("views/EquitiesPhone.tsx").includes('aux={table.data ? `${support.length} of 4` : ""}')
+      && w("views/Watchlist.tsx").includes('aux={<>{list.data ? <>{rows.length} name{rows.length === 1 ? "" : "s"}{sources ? ` · ${sources}` : ""} · </> : ""}times in SGT</>}'),
+    research: research.includes("const read = list.data != null;") && research.includes('(read ? `${shown} of ${listed}` : "– of –")') && research.includes('<span className="cnt">{countOf(shown.length, items.length, read)}</span>') && research.includes("label: has(k) || !read ? k : `${k} (to be added)`, disabled: !has(k)")
+      && researchP.includes("const list = allRead(reports, notes), read = list.data != null;") && researchP.includes("sub={`${countOf(shown.length, items.length, read)} pieces`}") && [research, researchP].every((f) => f.includes("options={kindOptions(has, read)}")),
+    alerts: (alerts.match(/\$\{a\.data \? `Last \$\{rows\.length\} alerts · ` : ""\}times in SGT/g) ?? []).length === 2 && (alerts.match(/a\.data \? <div className="empty">\{NONE_YET\}<\/div> : <ReadEmpty read=\{a\} title=\{NONE_YET\} \/>/g) ?? []).length === 2,
+    curves: market.includes('{emptyOf(read) === "loading" ? "loading…" : read.error ?? "no curve yet"}') && !market.includes('{err ?? "no curve yet"}'),
+    upd: (app.match(/setUpdatedAt\(/g) ?? []).length === 1 && /setHealth\(h\); setHealthErr\(null\); feedFrom\(h\);[^}]*?setUpdatedAt\(new Date\(\)\);\s*if \(h\.holidays\)/.test(app),
+  };
+  // (3) the suites: empty-titles for each head, line and list over a read held and failed, its re-reads and the counts
+  // once read with none; results-dates for a computer's RESULTS CALENDAR and the classic phone layout's, and the re-read
+  const suites = {
+    titles: titles.includes("[FOLLOW-3: the alert line's list, its read on its way and then refused") && titles.includes("[FOLLOW-3: the header's UPD where no answer has landed")
+      && titles.includes("[FOLLOW-3: MARKETS' yield curve tiles under an answered table, their reads on their way and then refused") && titles.includes("its count kept while read again and over a refused re-read")
+      && titles.includes("same(h1[drivers], [\"\"]) && same(h2[drivers], [\"\"])") && titles.includes('gs.every((h) => same(h1[h], ["12M"]) && same(h2[h], ["12M"]))') && titles.includes('same(h1[names], ["times in SGT"]) && same(h2[names], ["times in SGT"])')
+      && titles.includes("ready(v0) && a1 > 0 && barred && same(v1, v0) && a2 > 0 && same(v2, v0)") && titles.includes('u1.chip === "DATA ✕" && u1b.upd === "" && a2 && u2.chip === "DATA ✕" && u2.upd === ""')
+      && titles.includes('const UNCOUNTED = { cnt: "– of –", sub: "– of – pieces" };') && titles.includes("g1 != null && g1 > 0 && g1 === g2")
+      && titles.includes("[FOLLOW-3: the alert line's list, its alerts read with none") && titles.includes('/^Last 0 alerts · times in SGT · /.test(l.head) && l.title === null && l.line === "No excessive moves recorded yet."'),
+    dates: dates.includes("[FOLLOW-3: NEWS › Results calendar, ${lay}: its count of companies once its dates are read;") && dates.includes('v1.title === "Loading results dates" && bare(v1.note) && v2.title === "Not read"')
+      && dates.includes("a3 && v5.rows === v3b.rows && counted(v5, v3b.rows)") && dates.includes('"the classic phone layout (?phone=old)"') && dates.includes('(phone ? "?phone=old" : "")')
+      && dates.includes("const bare = (n) => /^– companies · Yahoo Finance · ") && dates.includes("v1.row > 0 && v1.row === v3b.row && v2b.row === v3b.row"),
+  };
+  ck(`FOLLOW-3: the README says no count is given over a read on its way or failed, a computer's RESULTS CALENDAR among them, each kept over a re-read (${Object.entries(said).map(([k, v]) => `${k} ${v}`).join(", ")}); the page's code draws each from its read's data on hand (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}); empty-titles and results-dates check it (${Object.entries(suites).map(([k, v]) => `${k} ${v}`).join(", ")})`,
+    [said, code, suites].every((o) => Object.values(o).every(Boolean)), { said, code, suites });
+  // (4) the history of the total: FOLLOW-3's entry after CI-2's, its parts adding to its count and its total the head's,
+  // no suite added; the untimed run names its checks, the whole run's count is the head's, and the suites' times are
+  // said in the parts they run in
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
+  const last = /with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\), and FOLLOW-3's (\d+) more, (\d+) in `empty-titles` [^;]*?, and (\d+) in `results-dates` [^;]*?\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const runSuites = [...run.matchAll(/\{ name: "([^"]+)", needs:/g)].length, part = (k: string) => (new RegExp(`const ${k} = \\[([^\\]]*)\\]`).exec(run)?.[1] ?? "");
+  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat);
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[6]) && n(last[4]) + n(last[5]) === n(last[3]) && last[2] === last[7] && last[6] === head[1] && last[7] === head[2] && n(head[2]) === runSuites && !!whole && whole[1] === head[2] && whole[2] === head[1];
+  const untimed = /and CI-2's split of `limit-chip-5` and FOLLOW-3's checks in `empty-titles` and `results-dates` (?:and [^.;]*? )?together is not timed/.test(flat);
+  const timed = !!last && flat.includes(`FOLLOW-3 (24 Dec 2026) adds ${last[4]} checks to \`empty-titles\` (part 3) and ${last[5]} to \`results-dates\` (part 1)`) && part("PART_THREE").includes('"empty-titles"') && part("PART_ONE").includes('"results-dates"');
+  ck(`FOLLOW-3: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]}): ${last[1]} in ${last[2]} suites to ${last[6]} in ${last[7]}` : "entry: none such"}, the head's (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), names its checks among those not timed in one run (${untimed}), and gives the two suites' times in their parts (${timed})`,
+    sums && untimed && timed, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1), untimed, timed });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

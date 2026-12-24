@@ -51,7 +51,8 @@ const SUITES = [
   { name: "failed-titles", needs: ["standin"] },
   // ERR-2 (22 Dec 2026): a box with nothing to draw says "Not read" over its read's failure and "Loading" while the read is
   // on its way (EQUITIES, RATES & FX, MARKETS, NEWS, WATCHLIST, RESEARCH); in part 3, as every suite named in neither list
-  // (about 60 s on the engineer's machine)
+  // (about 60 s on the engineer's machine; 118 s with FOLLOW-1's and FOLLOW-2's checks, and 162 s with FOLLOW-3's, 24
+  // Dec 2026: no count over a read on its way or failed, each count kept over a re-read)
   { name: "empty-titles", needs: ["standin"] },
   // STALE-1 (21 Dec 2026): the data on hand is the request's own (RESEARCH's piece, the stock page's symbol, WORKING
   // ORDERS and one order's page after a cancel); in part 3, as every suite named in neither list (about 80 s on the

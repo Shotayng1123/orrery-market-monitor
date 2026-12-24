@@ -34,12 +34,18 @@ export function EarningsCalendar({ tick }: { tick: number }) {
   const rows = useMemo(() => calendarDays(earningsRows(e.data).filter((r) => (region === "All" || REGION(r) === region) && (!big || (r.mcapUsd ?? 0) >= 1e10))), [e.data, region, big]);
   const box = useRef<HTMLDivElement>(null);
   useRowCap(box, 10, "tr.ecrow", "tr.cls", [rows.length > 0]);   // phone: ten companies at a time, the rest by scrolling inside the panel
+  // the note beside the picks gives its count of companies only once the dates are read, a dash in its place until then
+  // (FOLLOW-3, 24 Dec 2026: "0 companies" stood beside "Loading results dates", and beside "Not read" over a read that
+  // failed with nothing on hand, where no count is known; a read asked again, or refused, with the dates on hand keeps
+  // the count of those drawn). The dash, as wide as a figure, keeps the note's length: with the count left out, the
+  // classic phone layout's note, which wraps above the list, was a line shorter, and the list stood 16 px higher until
+  // the dates came (a phone's note, under its list, leaves the count out: FOLLOW-2's review)
   return (
     <>
       <div className="chips ernchips">
         <Pick label="Region" value={region} options={REGIONS} onChange={setRegion} />
         <Pick label={MKT_CAP} value={big ? "big" : "all"} options={SIZES} onChange={(v) => setBig(v === "big")} />
-        <span className="mut" style={{ marginLeft: 4 }} id="ern-note" title="Each company's day in its own market (Tokyo, New York …), as the source gives it. No time of day: the source gives a time with the date but does not say that it is the company's release time.">{rows.length} companies · {RESULTS_NOTE} · {MARKS_NOTE}</span>
+        <span className="mut" style={{ marginLeft: 4 }} id="ern-note" title="Each company's day in its own market (Tokyo, New York …), as the source gives it. No time of day: the source gives a time with the date but does not say that it is the company's release time.">{e.data ? rows.length : "–"} companies · {RESULTS_NOTE} · {MARKS_NOTE}</span>
       </div>
       {rows.length ? (
         <div className="calwrap" ref={box}><table className="mini calT ernT">

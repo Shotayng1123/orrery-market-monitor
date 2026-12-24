@@ -214,7 +214,8 @@ export function EquitiesPhone({ sub, onSub, tick }: { sub: string; onSub: (s: st
       <Section title={ix.label} aux={<KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} phone />}>
         {main ? <InstrumentRow r={main} period={period} tick={tick} open fixed sigmaWindow={sigmaWindow} /> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</ReadEmpty>}
       </Section>
-      <Section title={DRIVERS} aux={`${support.length} of 4`}>
+      {/* its count only once the table is read (FOLLOW-3, 24 Dec 2026: "0 of 4" stood over "Loading" and "Not read") */}
+      <Section title={DRIVERS} aux={table.data ? `${support.length} of 4` : ""}>
         {support.length ? support.map((r) => <InstrumentRow key={r.symbol} r={r} period={period} tick={tick} sigmaWindow={sigmaWindow} open={open === r.symbol} onToggle={() => setOpen(open === r.symbol ? null : r.symbol)} />) : <ReadEmpty read={table} title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</ReadEmpty>}
       </Section>
       <Section title="Market breadth" card={false}>{s ? <div className="mp-card pad">{s.breadth ? <Breadth s={s} hist={hist} /> : <Empty title="No breadth yet" />}</div> : noStats}</Section>

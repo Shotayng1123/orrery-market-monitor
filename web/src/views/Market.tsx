@@ -6,7 +6,7 @@ import { PeriodBar } from "../components/PeriodBar";
 import { TileGrid } from "../components/TileGrid";
 import type { SigmaWindow } from "../components/SigmaChart";
 import { CurveChart, spread } from "../components/CurveChart";
-import { useApi, DEV_MOCK } from "../lib/useApi";
+import { useApi, DEV_MOCK, type ApiState } from "../lib/useApi";
 import { fmtPct, fmtChg, fmtLevel, fmtSigma, fmtStampSafe, isYield, signCls } from "./shared";
 import { notUpdatedTip } from "../lib/net";
 import { cellBp, cellPct } from "../lib/fmt";
@@ -167,10 +167,12 @@ function GroupRows({ cls, rs }: { cls: string; rs: TableRow[] }) {
 }
 
 /** A group of charts; with no table, the table's read says why (`read`: "Loading", or "Not read" over its words, ERR-2),
- *  where "No instruments in this group yet" said the group had none. */
+ *  where "No instruments in this group yet" said the group had none. Its head counts the charts only once the table is
+ *  read (FOLLOW-3, 24 Dec 2026: "0 panels · 12M" stood over "Loading", and over "Not read" where the table's read failed
+ *  with nothing on hand); the period stays. */
 function ChartGroup({ no, k, title, rows, read, period, tick, sigmaWindow, show, children }: { no: string; k: string; title: string; rows: TableRow[]; read: ReadState; period: ChartPeriod; tick: number; sigmaWindow: SigmaWindow; show: number; children?: React.ReactNode }) {
   return (
-    <Panel no={no} k={k} title={title} span={12} aux={`${rows.length} panels · ${period}`}>
+    <Panel no={no} k={k} title={title} span={12} aux={read.data != null ? `${rows.length} panels · ${period}` : period}>
       {children}
       {rows.length ? <TileGrid n={rows.length} rows={show} group="market">{rows.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <ReadEmpty read={read} title="No instruments in this group yet" />}
     </Panel>
@@ -181,8 +183,8 @@ export function CurvePanel({ period, tick }: { period: ChartPeriod; tick: number
   const ago = period === "1D" || period === "1W" ? "1M" : period;
   const us = useApi<{ current: Curve | null; ghost: Curve | null }>("curve", { country: "US", ago }, Math.floor(tick / 30));   // curves are daily
   const jp = useApi<{ current: Curve | null; ghost: Curve | null }>("curve", { country: "JP", ago }, Math.floor(tick / 30));
-  const one = (label: string, raw: { current: Curve | null; ghost: Curve | null } | null, err: string | null) => {
-    const d = raw ? { current: filterCurve(raw.current, "std"), ghost: filterCurve(raw.ghost, "std") } : null;
+  const one = (label: string, read: ApiState<{ current: Curve | null; ghost: Curve | null }>) => {
+    const raw = read.data, d = raw ? { current: filterCurve(raw.current, "std"), ghost: filterCurve(raw.ghost, "std") } : null;
     return (
     <div className="mtile cp">
       <div className="lb"><span className="lbtxt">{label}</span><span className="asof">{d?.current ? `${fmtDate(d.current.date)} · ${dottedLine(fmtDate(d.ghost?.date), ago)}` : ""}</span></div>
@@ -194,11 +196,13 @@ export function CurvePanel({ period, tick }: { period: ChartPeriod; tick: number
             {d.ghost && <> · vs {ago} ago: 2s10s {fmtChg((spread(d.current, 2, 10) ?? 0) - (spread(d.ghost, 2, 10) ?? 0), 0)}bp</>} · {d.current.source}
           </div>
         </>
-      ) : <div className="empty" style={{ minHeight: 190 }}>{err ?? "no curve yet"}</div>}
+      ) : <div className="empty" style={{ minHeight: 190 }}>{emptyOf(read) === "loading" ? "loading…" : read.error ?? "no curve yet"}</div>}
     </div>
     );
   };
-  return <div className="cgrid two">{one("US TREASURY CURVE", us.data, us.error)}{one("JGB CURVE", jp.data, jp.error)}</div>;
+  // "no curve yet" only once the curve is read with none, "loading…" while it is on its way, as a chart's tile beside it
+  // says (FOLLOW-3, 24 Dec 2026: "no curve yet" stood while the read was on its way); a failure's words as before
+  return <div className="cgrid two">{one("US TREASURY CURVE", us)}{one("JGB CURVE", jp)}</div>;
 }
 
 /** The strip's two readings as two joined chips right after its title (B-32; the designer's note of 21 Nov 2026):

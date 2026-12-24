@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Empty, Panel, ReadEmpty } from "../components/Panel";
 import { Md } from "../components/Md";
-import { Pick } from "../components/Pick";
+import { Pick, type PickOption } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { useApi } from "../lib/useApi";
 import { allRead, failedTitle } from "../lib/failed";
@@ -16,6 +16,17 @@ import { fmtStampSafe } from "./shared";
 export const KINDS = ["Daily", "Weekly", "Alpha", "Deep-dive"] as const;
 export type Kind = (typeof KINDS)[number];
 export const kindOf = (k: string | undefined): Kind => { const s = (k ?? "").toLowerCase(); return s.startsWith("week") ? "Weekly" : s.startsWith("alpha") ? "Alpha" : s.startsWith("deep") ? "Deep-dive" : "Daily"; };
+/** The Kind pick's options (both layouts): a kind with nothing listed cannot be picked, as before, and says "(to be
+ *  added)" only once both reads have answered (`read`; FOLLOW-3, 24 Dec 2026: it said so while they were on their way or
+ *  had failed). */
+export const kindOptions = (has: (k: Kind) => boolean, read: boolean): PickOption<Kind | "All">[] =>
+  [{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) || !read ? k : `${k} (to be added)`, disabled: !has(k) }))];
+/** The list's count (both layouts): the pieces shown of those listed once both reads have answered (`read`), and until
+ *  then a dash for each figure, as the Monitor writes a figure it does not know (FOLLOW-3, 24 Dec 2026: "0 of 0" stood
+ *  there). A dash is as wide as a figure, so the line keeps its length and nothing under it moves: left out, the count's
+ *  line went, the search row on a computer and the screen's head on a phone a line shorter, and the list stood 12 to 15
+ *  px higher until both reads had answered. */
+export const countOf = (shown: number, listed: number, read: boolean): string => (read ? `${shown} of ${listed}` : "– of –");
 /** The daily note's opening summary (yesterday in brief, then today's view): shown under the title, above the tables. */
 const IN_BRIEF = /^in brief/i;
 /** A piece's date as every date on the Monitor (the designer's D-16; I-5): "15 Nov 2026", from a date (YYYY-MM-DD,
@@ -73,10 +84,16 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
   // the list's two reads as one (ERR-2): "Not read" where one failed with nothing of it on hand, "Loading" while one is
   // on its way; with nothing listed, the document pane says the same, where it offered a piece to select
   const list = allRead(reports, notes);
+  // FOLLOW-3 (24 Dec 2026): the count beside the search box, and a kind's "(to be added)", only once both reads have
+  // answered (`read`): "0 of 0" stood over "Loading" and over "Not read", and "6 of 6" with the reports read and the
+  // notes on their way or failed, and every kind "(to be added)" while the reads that would list them were on their way
+  // or had failed. Until then the count is "– of –" (countOf above), and a kind with nothing listed still cannot be
+  // picked, with no words of its own
+  const read = list.data != null;
   return (
     <>
-      {(!phone || !reading) && <Panel no="01" title="RESEARCH" span={4} k="replist" aux={<span className="chips" style={{ margin: 0 }}><Pick<Kind | "All"> label="Kind" value={filter} options={[{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) ? k : `${k} (to be added)`, disabled: !has(k) }))]} onChange={setFilter} /></span>}>
-        <div className="searchrow"><input type="text" placeholder="search titles, e.g. nvidia or 14 nov" value={find} onChange={(e) => setFind(e.target.value)} /><span className="cnt">{shown.length} of {items.length}</span></div>
+      {(!phone || !reading) && <Panel no="01" title="RESEARCH" span={4} k="replist" aux={<span className="chips" style={{ margin: 0 }}><Pick<Kind | "All"> label="Kind" value={filter} options={kindOptions(has, read)} onChange={setFilter} /></span>}>
+        <div className="searchrow"><input type="text" placeholder="search titles, e.g. nvidia or 14 nov" value={find} onChange={(e) => setFind(e.target.value)} /><span className="cnt">{countOf(shown.length, items.length, read)}</span></div>
         <div className="reprows">{shown.length ? (
           <table className="mini repT">
             <colgroup><col className="dt" /><col className="kd" /><col /></colgroup>

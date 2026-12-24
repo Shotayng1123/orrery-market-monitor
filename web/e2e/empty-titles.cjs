@@ -16,7 +16,7 @@
 // Each page is then opened once more per layout, its reads held and then answered with none: each box says "Loading"
 // while they are on its way and, once answered, its own words, as before ERR-2 (one check a box, the two states).
 // Run from web/:  node e2e/run.cjs empty-titles   (the runner starts the servers this needs; see e2e/run.cjs)
-const { chromium, devices } = require("playwright"); const { routes } = require("./harness.cjs");
+const { chromium, devices } = require("playwright"); const { routes, S } = require("./harness.cjs");
 const LIVE = "http://localhost:5181/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d)}`); };
 const NO_CONN = "No connection to the Monitor's server", DB_UNREAD = "the Monitor's database could not be read", SOURCE_UNREAD = "Yahoo Finance could not be read";
@@ -74,6 +74,32 @@ const loading = (heads) => heads.map((h) => (Array.isArray(h) ? [h[0], h[1], "Lo
 const failed = (pairs) => pairs.map(([h, how]) => (Array.isArray(h) ? [h[0], h[1], "Not read", WORDS.get(how)] : [h, 0, "Not read", WORDS.get(how)]));
 const pick = (p, label, value) => p.locator(`select[aria-label="${label}"]`).first().selectOption(value);
 const q2 = (s) => (s == null ? "none" : `"${s}"`);
+// FOLLOW-3 (24 Dec 2026): what a page says of its counts. Each head's words beside its title, by the title (a panel's on a
+// computer, a section's on a phone; a head drawn twice, twice); the screen's line under its title on a phone (`sub`);
+// RESEARCH's count beside its search box (`cnt`) and its Kind pick's options, each with "[off]" where it cannot be picked
+const heads = (p) => p.evaluate(() => { const out = {}, put = (t, v) => { if (t) (out[t] = out[t] ?? []).push(v); }, words = (e) => (e ? e.textContent.replace(/\s+/g, " ").trim() : null);
+  for (const h of document.querySelectorAll(".panel > .phead")) if (h.getClientRects().length) put(h.querySelector(":scope > .t")?.textContent.trim(), words(h.querySelector(":scope > .aux")));
+  for (const h of document.querySelectorAll(".mp-sec > h2")) if (h.getClientRects().length) put(h.querySelector(":scope > span")?.textContent.trim(), words(h.querySelector(":scope > .aux")));
+  return { ...out, sub: words(document.querySelector(".mp-head .mp-asof")), cnt: words(document.querySelector('.panel[data-k="replist"] .cnt')),
+    kinds: [...(document.querySelector('select[aria-label="Kind"]')?.options ?? [])].map((o) => `${o.textContent}${o.disabled ? " [off]" : ""}`) }; });
+// the Kind pick with no kind "(to be added)" and none but All to be picked (nothing listed), and once both reads have
+// answered with nothing, each kind "(to be added)"
+const KINDS_UNSAID = ["All", "Daily [off]", "Weekly [off]", "Alpha [off]", "Deep-dive [off]"], KINDS_NONE = ["All", "Daily (to be added) [off]", "Weekly (to be added) [off]", "Alpha (to be added) [off]", "Deep-dive (to be added) [off]"];
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// RESEARCH's count until both reads have answered: a dash for each figure, so that its line keeps its length
+const UNCOUNTED = { cnt: "– of –", sub: "– of – pieces" };
+// the height of the line RESEARCH's count stands on: the search row on a computer, the screen's head on a phone, read once
+// the page and its faces have loaded (a face that lands later moves a line by a pixel)
+const countLineH = async (p) => { await p.waitForLoadState("load").catch(() => {}); await p.evaluate(() => document.fonts.ready.then(() => null));
+  return p.evaluate(() => { const e = document.querySelector('.panel[data-k="replist"] .searchrow') ?? document.querySelector(".mp-head"); return e ? Math.round(e.getBoundingClientRect().height * 10) / 10 : null; }); };
+// the alert line's list, opened and closed again: its head's words (without "Notifications…"), and the box under it
+const alertList = async (p) => { await p.locator("#alerts .alrt").click(); await p.waitForTimeout(300);
+  const v = await p.evaluate(() => { const d = document.querySelector(".aldrop"); if (!d) return null; const m = d.querySelector(".minih"), all = m?.textContent ?? "", n = m?.querySelector(".alntf")?.textContent ?? "", e = d.querySelector(":scope > .empty"), t = e?.querySelector(":scope > b")?.textContent ?? null;
+    return { head: all.slice(0, all.length - n.length).trim(), title: t, line: e ? e.textContent.slice((t ?? "").length).trim() : null, rows: d.querySelectorAll(".nw-row, tbody tr").length }; });
+  await p.locator("#alerts .alrt").click(); await p.waitForTimeout(150); return v; };
+// a market table of three rows (stand-in figures), one chart in each of EQUITIES, RATES and FX
+const T_NOW = new Date().toISOString(), ROW = (symbol, name, group, cls, order, market) => ({ symbol, name, cls, market, currency: "USD", decimals: 2, group, order, last: 100, lastAt: T_NOW, source: "yahoo", live: false, closes: { d1: 99 }, closeDates: { d1: T_NOW.slice(0, 10) }, pct: { d1: 1.01 }, marketTab: true, chart: true });
+const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"), ROW("JPY=X", "USD/JPY", "fx", "Currency", 2, "FX"), ROW("^TNX", "UST 10Y", "rates", "Fixed income", 3, "NYSE")], asOf: T_NOW };
 
 (async () => { const b = await chromium.launch(); const t0 = Date.now();
   for (const [layout, opts, q] of LAYOUTS) {
@@ -84,9 +110,11 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#equities/topix", { hold: ["table", "index_stats", "jp_shorts"], fail: { table: YAHOO, index_stats: DB, jp_shorts: CUT } });
       const stats = pc ? ["SECTOR PERFORMANCE", "FLOW BY SECTOR · 1D", "MOVERS", "MARKET BREADTH", "HEAT MAP", "SCREENER"] : ["Market breadth", "Flow by sector · 1D", "Sector performance · 12M", "Movers · 1D", "Heat map", "Screener"];
       const index = "TOPIX", drivers = pc ? "DRIVERS" : "Drivers", short = pc ? "SHORT INTEREST" : "Short interest";
-      const w1 = loading([index, drivers, ...stats]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      const w1 = loading([index, drivers, ...stats]); each("its reads on their way", w1, await settle(p, w1, false), errs); const h1 = await heads(p);
       release();
-      const w2 = failed([[index, YAHOO], [drivers, YAHOO], ...stats.map((h) => [h, DB]), [short, CUT]]); each("its reads failed", w2, await settle(p, w2, true), errs);
+      const w2 = failed([[index, YAHOO], [drivers, YAHOO], ...stats.map((h) => [h, DB]), [short, CUT]]); each("its reads failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p);
+      // (FOLLOW-3, 24 Dec 2026; on main too: DRIVERS' head said "0 of 4" there)
+      ck(`FOLLOW-3: ${drivers}'s head with no count while the table is on its way (${q2(h1[drivers]?.[0])}) and where its read failed (${q2(h2[drivers]?.[0])})`, same(h1[drivers], [""]) && same(h2[drivers], [""]) && errs.length === 0, { h1: h1[drivers], h2: h2[drivers], errs });
       await ctx.close(); }
     // 2. EQUITIES, S&P 500: SHORT INTEREST's FINRA figures come with the statistics; their read gets no connection
     { console.log(`\n[EQUITIES, S&P 500, ${layout}]`);
@@ -101,17 +129,29 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
     { console.log(`\n[RATES & FX, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#rates", { hold: ["table", "curve", "policy_history", "policy"], fail: { table: YAHOO, curve: DB, policy_history: CUT } });
       const lists = pc ? ["FX", "FX CHARTS", "YIELD CHARTS"] : ["FX", "Rates"], curves = pc ? ["US TREASURY CURVE", "JGB CURVE", "US T-BILLS (1Y AND UNDER)"] : ["Yield curve"], pol = pc ? "POLICY RATES" : "Policy rates";
-      const w1 = loading([...lists, ...curves, [pol, 0], [pol, 1]]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      const w1 = loading([...lists, ...curves, [pol, 0], [pol, 1]]); each("its reads on their way", w1, await settle(p, w1, false), errs); const h1 = await heads(p);
       release();
-      const w2 = failed([...lists.map((h) => [h, YAHOO]), ...curves.map((h) => [h, DB]), [[pol, 0], CUT]]); each("its reads failed", w2, await settle(p, w2, true), errs);
+      const w2 = failed([...lists.map((h) => [h, YAHOO]), ...curves.map((h) => [h, DB]), [[pol, 0], CUT]]); each("its reads failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p);
+      // (FOLLOW-3, 24 Dec 2026; on main too: "0 panels · 12M" over the two chart panels, "0 pairs" and "0 instruments" over a
+      // phone's lists; the period stays)
+      const counted = pc ? [["FX CHARTS", "12M"], ["YIELD CHARTS", "12M"]] : [["FX", ""], ["Rates", ""]];
+      ck(`FOLLOW-3: the heads with no count while the table is on its way (${counted.map(([h]) => `${h} ${q2(h1[h]?.[0])}`).join(", ")}) and where its read failed (${counted.map(([h]) => `${h} ${q2(h2[h]?.[0])}`).join(", ")})`,
+        counted.every(([h, w]) => same(h1[h], [w]) && same(h2[h], [w])) && errs.length === 0, { h1: counted.map(([h]) => h1[h]), h2: counted.map(([h]) => h2[h]), errs });
       await ctx.close(); }
     // 4. MARKETS: the market table gets no connection (MOVERS IN σ keeps its own "loading…" while it waits)
     { console.log(`\n[MARKETS, ${layout}]`);
-      const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["table"], fail: { table: CUT } });
-      const heads = pc ? ["MARKETS", "EQUITIES", "RATES", "FX", "COMMODITIES"] : ["screen"];
-      const w1 = loading(heads); each("the table on its way", w1, await settle(p, w1, false), errs);
+      // (and on a computer the yield curves' reads, held and refused: FOLLOW-3's tiles under RATES)
+      const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["table", "curve"], fail: { table: CUT, curve: DB } });
+      const groups = pc ? ["MARKETS", "EQUITIES", "RATES", "FX", "COMMODITIES"] : ["screen"];
+      const tiles = () => p.evaluate(() => [...document.querySelectorAll(".mtile.cp")].map((t) => t.querySelector(".empty")?.textContent.trim() ?? "a curve"));
+      const w1 = loading(groups); each("the table on its way", w1, await settle(p, w1, false), errs); const h1 = await heads(p), t1 = await tiles();
       release();
-      const w2 = failed([...(pc ? ["MOVERS IN σ"] : []), ...heads].map((h) => [h, CUT])); each("the table's read failed", w2, await settle(p, w2, true), errs);
+      const w2 = failed([...(pc ? ["MOVERS IN σ"] : []), ...groups].map((h) => [h, CUT])); each("the table's read failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p), t2 = await tiles();
+      // (FOLLOW-3, 24 Dec 2026; on main too: each chart group's head said "0 panels · 12M" there, and the curve tiles "no
+      // curve yet" while their reads were on their way)
+      if (pc) { const gs = ["EQUITIES", "RATES", "FX", "COMMODITIES"];
+        ck(`FOLLOW-3: the chart groups' heads with no count while the table is on its way (${gs.map((h) => q2(h1[h]?.[0])).join(", ")}) and where its read failed (${gs.map((h) => q2(h2[h]?.[0])).join(", ")})`, gs.every((h) => same(h1[h], ["12M"]) && same(h2[h], ["12M"])) && errs.length === 0, { h1: gs.map((h) => h1[h]), h2: gs.map((h) => h2[h]), errs });
+        ck(`FOLLOW-3: the yield curves' tiles say ${t1.map(q2).join(" and ")} while their reads are on their way, then ${t2.map(q2).join(" and ")}: no "no curve yet" before they are read`, same(t1, ["loading…", "loading…"]) && same(t2, [DB_UNREAD, DB_UNREAD]) && errs.length === 0, { t1, t2, errs }); }
       await ctx.close(); }
     // 5. NEWS: the calendar and the headlines on their way; then All's headlines drawn, and another category's read refused
     // (the database's 500): its box said "No headlines", the category had none; then a third category (Currency), held
@@ -139,18 +179,25 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
     { console.log(`\n[WATCHLIST, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#watch", { hold: ["watch_list", "watch_feed"], fail: { watch_list: DB, watch_feed: CUT }, also: { watch_syms: (r) => J(r, 200, { symbols: ["AAPL", "7203.T"] }) } });
       const names = pc ? "MY NAMES" : "My names", ahead = pc ? "RESULTS AHEAD" : "Results ahead", feed = pc ? ["ALERTS ON MY NAMES", "HEADLINES ON MY NAMES", "IN RESEARCH"] : ["Alerts on my names", "Headlines on my names", "In research"];
-      const w1 = loading([ahead, ...feed]); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      const w1 = loading([ahead, ...feed]); each("its reads on their way", w1, await settle(p, w1, false), errs); const h1 = await heads(p);
       release();
-      const w2 = failed([[names, DB], [ahead, DB], ...feed.map((h) => [h, CUT])]); each("its reads failed", w2, await settle(p, w2, true), errs);
+      const w2 = failed([[names, DB], [ahead, DB], ...feed.map((h) => [h, CUT])]); each("its reads failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p);
+      // (FOLLOW-3, 24 Dec 2026; on main too: MY NAMES' head said "0 names · times in SGT" there, two names on the list; a
+      // phone's line under the title says "loading…" or the failure, as before)
+      if (pc) ck(`FOLLOW-3: MY NAMES' head with no count while the names are on their way (${q2(h1[names]?.[0])}) and where their read failed (${q2(h2[names]?.[0])})`, same(h1[names], ["times in SGT"]) && same(h2[names], ["times in SGT"]) && errs.length === 0, { h1: h1[names], h2: h2[names], errs });
       await ctx.close(); }
     // 7. RESEARCH: the reports (500) and the notes (no connection); on a computer the document pane beside the empty list
     // offered "Select a piece"
     { console.log(`\n[RESEARCH, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#research", { hold: ["reports", "notes"], fail: { reports: DB, notes: CUT } });
-      const heads = pc ? ["RESEARCH", "REPORT"] : ["screen"];
-      const w1 = loading(heads); each("its reads on their way", w1, await settle(p, w1, false), errs);
+      const boxes_ = pc ? ["RESEARCH", "REPORT"] : ["screen"];
+      const w1 = loading(boxes_); each("its reads on their way", w1, await settle(p, w1, false), errs); const h1 = await heads(p);
       release();
-      const w2 = failed(heads.map((h) => [h, DB])); each("its reads failed", w2, await settle(p, w2, true), errs);
+      const w2 = failed(boxes_.map((h) => [h, DB])); each("its reads failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p);
+      // (FOLLOW-3, 24 Dec 2026; on main too: "0 of 0" beside the search box, a phone's "0 of 0 pieces", and every kind "(to
+      // be added)" there; a dash for each figure since)
+      const said = (h) => (pc ? h.cnt === UNCOUNTED.cnt : h.sub === UNCOUNTED.sub) && same(h.kinds, KINDS_UNSAID);
+      ck(`FOLLOW-3: no count and no kind "(to be added)" while both reads are on their way (${pc ? `count ${q2(h1.cnt)}` : `line ${q2(h1.sub)}`}; ${h1.kinds.join(", ")}) and where they failed (${pc ? `count ${q2(h2.cnt)}` : `line ${q2(h2.sub)}`}; ${h2.kinds.join(", ")})`, said(h1) && said(h2) && errs.length === 0, { h1, h2, errs });
       await ctx.close(); }
     // 8. each page again, its reads held and then answered with none: "Loading", then the box's own words, as before
     // ERR-2 (JPX's short data, which has no such box, gets no connection; WATCHLIST has no names)
@@ -215,10 +262,14 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
       await ctx.close(); }
     { console.log(`\n[ERR-2's review: RESEARCH, its reports answered with none, its notes on their way and then with no connection, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#research", { hold: ["notes"], fail: { notes: CUT }, also: { reports: (r) => J(r, 200, NONE.reports) } });
-      const heads = pc ? ["RESEARCH", "REPORT"] : ["screen"];
-      const w1 = loading(heads); each("the notes on their way", w1, await settle(p, w1, true), errs);
+      const boxes_ = pc ? ["RESEARCH", "REPORT"] : ["screen"];
+      const w1 = loading(boxes_); each("the notes on their way", w1, await settle(p, w1, true), errs); const h1 = await heads(p);
       release();
-      const w2 = failed(heads.map((h) => [h, CUT])); each("the notes' read failed", w2, await settle(p, w2, true), errs);
+      const w2 = failed(boxes_.map((h) => [h, CUT])); each("the notes' read failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p);
+      // (FOLLOW-3, 24 Dec 2026; on main too: "0 of 0" and every kind "(to be added)" with the reports read and the notes on
+      // their way or failed: the count left out what the notes would list; a dash for each figure since)
+      const said = (h) => (pc ? h.cnt === UNCOUNTED.cnt : h.sub === UNCOUNTED.sub) && same(h.kinds, KINDS_UNSAID);
+      ck(`FOLLOW-3: the reports read with none: no count and no kind "(to be added)" while the notes are on their way (${pc ? `count ${q2(h1.cnt)}` : `line ${q2(h1.sub)}`}; ${h1.kinds.join(", ")}) and where their read failed (${pc ? `count ${q2(h2.cnt)}` : `line ${q2(h2.sub)}`}; ${h2.kinds.join(", ")})`, said(h1) && said(h2) && errs.length === 0, { h1, h2, errs });
       await ctx.close(); }
     if (!pc) { console.log(`\n[ERR-2's review: EQUITIES' head over the statistics' failure, ${layout}]`);
       const { ctx, p, errs } = await page(b, opts, q, "#equities/topix", { hold: [], fail: { index_stats: DB, jp_shorts: CUT } });   // (JPX's short data with no connection, as in 1: the stand-in has no answer of its own)
@@ -240,6 +291,9 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
       for (const [h, i, t, l] of w) { const v = s1[0][h]?.[i], [x, z] = await settle(p, w, true), a = x[h]?.[i], c = z[h]?.[i];
         ck(`on its way, then answered with none: ${h} says "Loading results dates", then "${t}" over "${l}" (it says ${v ? `"${v.title}"` : "nothing"}, then ${a ? `"${a.title}" over "${a.line}"` : "nothing"})`,
           v?.title === "Loading results dates" && a?.title === t && a?.line === l && c?.title === t && c?.line === l && errs.length === 0, { v, a, c, errs }); }
+      // (FOLLOW-3, 24 Dec 2026: once read with none, the note gives its count, 0, on both layouts)
+      const note = await p.evaluate(() => document.querySelector("#ern-note")?.textContent.replace(/\s+/g, " ").trim() ?? null);
+      ck(`FOLLOW-3: answered with none, the note gives its count: ${q2(note)}`, (note ?? "").startsWith(pc ? "0 companies · Yahoo Finance · " : "0 companies over three weeks · Yahoo Finance · ") && errs.length === 0, { note, errs });
       await ctx.close(); }
     { console.log(`\n[ERR-2's re-check: a category asked after one answered with none, ${layout}]`);
       let open; const gate = new Promise((res) => { open = res; });
@@ -400,12 +454,119 @@ const q2 = (s) => (s == null ? "none" : `"${s}"`);
         && refused > 0 && bar && n5 === n3 && (e5 ?? "").startsWith(`${n3} companies over three weeks · Yahoo Finance · `) && ern.errs.length === 0, { r1: r1["Results calendar"], r2: r2["Results calendar"], e1, e2, n3, e3, again, n4, e4, refused, bar, n5, e5, errs: ern.errs });
       await ern.ctx.close();
     }
+    // 12. FOLLOW-3 (24 Dec 2026; on main too): no count, nor any word that says there is none, over a read on its way or
+    // failed with nothing on hand (the checks of 1, 3, 4, 6, 7 and the ERR-2's review's RESEARCH above, and results-dates
+    // for a computer's RESULTS CALENDAR); here (a) the alert line's list, its alerts' read held and then refused (the
+    // database's 500): its head said "Last 0 alerts" over "No excessive moves recorded yet." in both states (on a computer
+    // both are said once the alerts are read with none); (b) a phone's
+    // yield curve tiles on MARKETS, drawn under an answered table, their reads held and refused: "no curve yet" while
+    // they were on their way; (c) on a computer, the header's UPD, "When the last payload landed", where health's read
+    // got no connection and then the server's error with every other read held: it said "UPD 13:58 SGT", no payload
+    // having landed; (d) each count kept while its read is asked again and where that read is refused, the data on hand:
+    // the refresh button pressed until each read is asked again, refused (the database's 500, the connection bar saying
+    // so over the data on hand), then pressed until it is asked again, held (a count given only while no read is on its
+    // way, or only while none has failed, fails here)
+    { console.log(`\n[FOLLOW-3: the alert line's list, its read on its way and then refused, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["alerts"], fail: { alerts: DB } });
+      await p.locator("#alerts .alrt").waitFor({ timeout: 8000 }); await p.waitForTimeout(600);
+      const l1 = await alertList(p); release();
+      for (let i = 0; i < 40 && !/unavailable/.test(await p.locator("#alerts .alrt").textContent()); i++) await p.waitForTimeout(150);
+      await p.waitForTimeout(300); const l2 = await alertList(p);
+      const rules = pc ? / · stock ±5% intraday \(large companies\) or ±7% · index ±3% · σ moves from 2\.5σ · buybacks and guidance \(USD 5bn\+ companies\) · M&A \(USD 1bn\+\)$/ : /^times in SGT$/;
+      ck(`the alerts on their way: the list's head "${l1?.head}" over ${q2(l1?.title)}${l1?.line ? ` "${l1.line}"` : ""}; refused: "${l2?.head}" over ${q2(l2?.title)} "${l2?.line}": no count of alerts, nor "No excessive moves recorded yet.", where none was read`,
+        !!l1 && !!l2 && [l1, l2].every((l) => /^times in SGT\b/.test(l.head) && rules.test(l.head) && !/\d+ alerts/.test(l.head) && l.rows === 0) && l1.title === "Loading" && l1.line === "" && l2.title === "Not read" && l2.line === DB_UNREAD && errs.length === 0, { l1, l2, errs });
+      await ctx.close(); }
+    // (and on a computer, the alerts read with none: the list's head counts them, "Last 0 alerts", over "No excessive moves
+    // recorded yet."; a phone draws no alert line then, so no list)
+    if (pc) { console.log(`\n[FOLLOW-3: the alert line's list, its alerts read with none, ${layout}]`);
+      const { ctx, p, errs } = await page(b, opts, q, "#market", { hold: [], fail: {}, also: { alerts: (r) => J(r, 200, { rows: [] }) } });
+      await p.locator("#alerts .alrt").waitFor({ timeout: 8000 });
+      let line = ""; for (let i = 0; i < 40 && !/no excessive moves/.test(line); i++) { line = (await p.locator("#alerts .alrt").textContent()) ?? ""; if (!/no excessive moves/.test(line)) await p.waitForTimeout(150); }
+      const l = await alertList(p);
+      ck(`the alerts read with none: the line "${line.replace(/\s+/g, " ").trim()}", its list's head "${l?.head}" over "${l?.line}": the count of none given once read`,
+        /no excessive moves/.test(line) && !!l && /^Last 0 alerts · times in SGT · /.test(l.head) && l.title === null && l.line === "No excessive moves recorded yet." && l.rows === 0 && errs.length === 0, { line, l, errs });
+      await ctx.close(); }
+    if (!pc) { console.log(`\n[FOLLOW-3: MARKETS' yield curve tiles under an answered table, their reads on their way and then refused, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["curve"], fail: { curve: DB }, also: { table: (r) => J(r, 200, TABLE) } });
+      const tiles = () => p.evaluate(() => [...document.querySelectorAll(".mtile.cp")].map((t) => t.querySelector(".empty")?.textContent.trim() ?? "a curve"));
+      let t1 = []; for (let i = 0; i < 40 && t1.length < 2; i++) { t1 = await tiles(); if (t1.length < 2) await p.waitForTimeout(150); }
+      release(); let t2 = []; for (let i = 0; i < 40 && !same(t2, [DB_UNREAD, DB_UNREAD]); i++) { await p.waitForTimeout(150); t2 = await tiles(); }
+      ck(`the tiles say ${t1.map(q2).join(" and ") || "nothing"} while the curves are on their way, then ${t2.map(q2).join(" and ") || "nothing"}: no "no curve yet" before they are read`, same(t1, ["loading…", "loading…"]) && same(t2, [DB_UNREAD, DB_UNREAD]) && errs.length === 0, { t1, t2, errs });
+      await ctx.close(); }
+    if (pc) { console.log(`\n[FOLLOW-3: the header's UPD where no answer has landed, ${layout}]`);
+      let hnow = "cut", hasks = 0; const { ctx, p, errs } = await fresh(b, opts);
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a !== "health") return new Promise(() => {});   // every other read held for the whole check
+        hasks++; return (hnow === "cut" ? CUT(r) : hnow === "500" ? DB(r) : r.fallback()).catch(() => {}); });
+      await p.goto(LIVE + q + "#market", { waitUntil: "domcontentloaded" });
+      const hdr = () => p.evaluate(() => ({ upd: document.querySelector("#upd")?.textContent ?? null, chip: document.querySelector("#hlth")?.textContent.replace(/\s+/g, " ").trim() ?? null }));
+      const until = async (f) => { let v; for (let i = 0; i < 60; i++) { v = await hdr(); if (f(v)) break; await p.waitForTimeout(100); } return v; };
+      const press = async () => { const n = hasks; await p.locator("#nxt").click(); for (let i = 0; i < 80 && hasks === n; i++) await p.waitForTimeout(25); await p.waitForTimeout(400); return hasks > n; };
+      const u1 = await until((v) => v.chip === "DATA ✕"); await p.waitForTimeout(800); const u1b = await hdr();
+      hnow = "500"; const a2 = await press(); const u2 = await until((v) => v.chip === "DATA ✕");
+      hnow = "ok"; const a3 = await press(); const u3 = await until((v) => /^UPD \d\d:\d\d SGT$/.test(v.upd ?? ""));
+      ck(`health's read with no connection, every other read held: UPD ${q2(u1b.upd)} beside "${u1b.chip}"; then the server's error (${a2 ? "asked" : "not asked"}): UPD ${q2(u2.upd)} beside "${u2.chip}"; then answered (${a3 ? "asked" : "not asked"}): ${q2(u3.upd)}`,
+        u1.chip === "DATA ✕" && u1b.upd === "" && a2 && u2.chip === "DATA ✕" && u2.upd === "" && a3 && /^UPD \d\d:\d\d SGT$/.test(u3.upd ?? "") && errs.length === 0, { u1, u1b, u2, u3, errs });
+      await ctx.close(); }
+    { // (d) the re-read: a page's reads `reads` answered (`ans` where it has them, the stand-in's otherwise), `look` read
+      // once `ready` says it is drawn, then over each refused re-read and while each is asked again, held
+      const reread = async (what, hash, reads, ans, look, ready) => {
+        console.log(`\n[FOLLOW-3: ${what}, its count kept while read again and over a refused re-read, ${layout}]`);
+        const { ctx, p, errs } = await fresh(b, opts);
+        let now = "ok", asks = 0, health = 0, go; const gate = () => new Promise((res) => { go = res; }); let held = gate();
+        await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+          if (a === "health") { health++; return r.fallback(); }
+          const x = reads.includes(a) ? now : "ok"; if (reads.includes(a)) asks++;
+          if (x === "hold") await held;
+          return (x === "500" ? DB(r) : ans[a] ? J(r, 200, ans[a]) : r.fallback()).catch(() => {}); });
+        await p.goto(LIVE + q + hash, { waitUntil: "domcontentloaded" });
+        // the refresh button (on a phone in the header's menu), pressed until one of `reads` is asked again: the presses it took
+        const menu = async (on) => { if (pc) return; if (await p.evaluate(() => document.querySelector("#topbar")?.classList.contains("open")) !== on) { await p.locator("#topbar button[aria-expanded]").click(); await p.waitForTimeout(250); } };
+        const press = async () => { const n0 = asks; let i = 0; for (; i < 45 && asks === n0; i++) { const h = health; await menu(true); await p.locator("#nxt").click(); await menu(false); for (let j = 0; j < 80 && health === h; j++) await p.waitForTimeout(25); await p.waitForTimeout(80); } return asks > n0 ? i : 0; };
+        const bar = () => p.evaluate(() => /^The Monitor's database could not be read\. Data from /.test(document.querySelector("#netbar")?.textContent.trim() ?? ""));
+        let v0; for (let i = 0; i < 50; i++) { v0 = await look(p); if (ready(v0)) break; await p.waitForTimeout(150); }
+        await p.waitForTimeout(400); v0 = await look(p);
+        now = "500"; const a1 = await press(); let barred = false; for (let i = 0; i < 60 && !(barred = await bar()); i++) await p.waitForTimeout(100);
+        await p.waitForTimeout(300); const v1 = await look(p);
+        held = gate(); now = "hold"; const a2 = await press(); await p.waitForTimeout(500); const v2 = await look(p); go(); await p.waitForTimeout(500);
+        const say = (v) => Object.entries(v ?? {}).map(([k, x]) => `${k} ${Array.isArray(x) ? x.map(q2).join(" / ") : q2(x)}`).join(", ");
+        ck(`read: ${say(v0)}; asked again at press ${a1 || "none"} and refused (${barred ? "the connection bar: the database's words over the data on hand" : "the bar not saying so"}): ${same(v1, v0) ? "the same" : say(v1)}; asked again at press ${a2 || "none"}, on its way: ${same(v2, v0) ? "the same" : say(v2)}`,
+          ready(v0) && a1 > 0 && barred && same(v1, v0) && a2 > 0 && same(v2, v0) && errs.length === 0, { v0, a1, barred, v1, a2, v2, errs });
+        go(); await ctx.close(); };
+      const pick_ = (h, ks) => Object.fromEntries(ks.map((k) => [k, h[k] ?? null]));
+      const ALERTS = { rows: S.alerts.slice(0, 20) }, RATES_ANS = { table: TABLE, alerts: ALERTS, policy_history: NONE.policy_history, policy: NONE.policy };
+      const alertHead = async (p) => (await alertList(p))?.head ?? null;
+      if (pc) {
+        await reread("MARKETS' chart groups and the alert line's list", "#market", ["table", "alerts"], { table: TABLE, alerts: ALERTS },
+          async (p) => ({ ...pick_(await heads(p), ["EQUITIES", "RATES", "FX", "COMMODITIES"]), alerts: await alertHead(p) }),
+          (v) => same(v.EQUITIES, ["1 panels · 12M"]) && same(v.RATES, ["1 panels · 12M"]) && same(v.FX, ["1 panels · 12M"]) && same(v.COMMODITIES, ["0 panels · 12M"]) && (v.alerts ?? "").startsWith(`Last ${ALERTS.rows.length} alerts · times in SGT · `));
+        await reread("RATES & FX's chart panels", "#rates", ["table"], RATES_ANS, async (p) => pick_(await heads(p), ["FX CHARTS", "YIELD CHARTS"]), (v) => same(v["FX CHARTS"], ["1 panels · 12M"]) && same(v["YIELD CHARTS"], ["1 panels · 12M"]));
+        await reread("EQUITIES' DRIVERS (S&P 500)", "#equities/spx", ["table"], { table: TABLE }, async (p) => pick_(await heads(p), ["DRIVERS"]), (v) => same(v.DRIVERS, ["1 of 4"]));
+        await reread("WATCHLIST's MY NAMES", "#watch", ["watch_list"], { watch_syms: { symbols: S.watch.rows.slice(0, 2).map((r) => r.symbol) }, watch_list: { rows: S.watch.rows.slice(0, 2) } }, async (p) => pick_(await heads(p), ["MY NAMES"]), (v) => /^2 names · .*times in SGT$/.test(v["MY NAMES"]?.[0] ?? ""));
+        await reread("RESEARCH's count and Kind pick", "#research", ["reports", "notes"], {}, async (p) => pick_(await heads(p), ["cnt", "kinds"]), (v) => /^(\d+) of \1$/.test(v.cnt ?? "") && v.cnt !== "0 of 0" && same(v.kinds, ["All", "Daily", "Weekly", "Alpha (to be added) [off]", "Deep-dive (to be added) [off]"]));
+      } else {
+        await reread("RATES & FX's lists and the alert line's list", "#rates", ["table", "alerts"], RATES_ANS, async (p) => ({ ...pick_(await heads(p), ["FX", "Rates"]), alerts: await alertHead(p) }),
+          (v) => same(v.FX, ["1 pairs"]) && same(v.Rates, ["1 instruments"]) && v.alerts === `Last ${ALERTS.rows.length} alerts · times in SGT`);
+        await reread("EQUITIES' Drivers (S&P 500)", "#equities/spx", ["table"], { table: TABLE }, async (p) => pick_(await heads(p), ["Drivers"]), (v) => same(v.Drivers, ["1 of 4"]));
+        await reread("RESEARCH's count and Kind pick", "#research", ["reports", "notes"], {}, async (p) => pick_(await heads(p), ["sub", "kinds"]), (v) => /^(\d+) of \1 pieces$/.test(v.sub ?? "") && v.sub !== "0 of 0 pieces" && same(v.kinds, ["All", "Daily", "Weekly", "Alpha (to be added) [off]", "Deep-dive (to be added) [off]"]));
+      } }
+    // (8's pages, once answered with none: each count drawn, a count of none, FOLLOW-3; on main too, as before)
+    const READ = { "EQUITIES, TOPIX": [[pc ? "DRIVERS" : "Drivers", ["0 of 4"]]], "RATES & FX": pc ? [["FX CHARTS", ["0 panels · 12M"]], ["YIELD CHARTS", ["0 panels · 12M"]]] : [["FX", ["0 pairs"]], ["Rates", ["0 instruments"]]],
+      MARKETS: pc ? ["EQUITIES", "RATES", "FX", "COMMODITIES"].map((h) => [h, ["0 panels · 12M"]]) : [], WATCHLIST: pc ? [["MY NAMES", ["0 names · times in SGT"]]] : [], RESEARCH: [[pc ? "cnt" : "sub", pc ? "0 of 0" : "0 of 0 pieces"], ["kinds", KINDS_NONE]] };
     for (const [name, hash, hold, also, want] of PAGES) {
       console.log(`\n[${name}, ${layout}, its reads answered with none]`);
       const { ctx, p, errs, release } = await page(b, opts, q, hash, { hold, fail: none(hold), also });
-      const w1 = want.map(([h, i]) => [h, i, "Loading", ""]), s1 = await settle(p, w1, false);
+      const w1 = want.map(([h, i]) => [h, i, "Loading", ""]), s1 = await settle(p, w1, false), g1 = name === "RESEARCH" ? await countLineH(p) : null;
       release();
       both("on its way, then answered with none", want, s1, await settle(p, want, true), errs);
+      // (FOLLOW-3, 24 Dec 2026: RESEARCH's count keeps its line while both reads are on their way, "– of –", so the list
+      // under it does not move when they land: left out, the search row and a phone's head were a line shorter until then,
+      // and the list stood 12 to 15 px higher)
+      if (name === "RESEARCH") { const g2 = await countLineH(p);
+        ck(`FOLLOW-3: the list stays where it stands: ${pc ? "the search row" : "the screen's head"} ${g1} px while both reads are on their way, ${g2} px once read`, g1 != null && g1 > 0 && g1 === g2 && errs.length === 0, { g1, g2, errs }); }
+      if (READ[name]?.length) { const h = await heads(p);
+        const say = (k) => (k === "kinds" ? (h.kinds ?? []).join(", ") : Array.isArray(h[k]) ? h[k].map(q2).join(" / ") : q2(h[k]));
+        ck(`FOLLOW-3: once read, each count: ${READ[name].map(([k]) => `${k} ${say(k)}`).join("; ")}`, READ[name].every(([k, w]) => same(h[k], w)) && errs.length === 0, { h, errs }); }
       await ctx.close(); }
   }
   await b.close();

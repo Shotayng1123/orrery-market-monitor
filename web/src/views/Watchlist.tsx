@@ -134,7 +134,10 @@ export function WatchlistView({ tick }: { tick: number }) {
     <>
       {/* until the names and their markets have come, Back holds the page where it stood (lib/nav.ts; B-33) */}
       {(!w.ready || (!list.data && !list.error) || !market.ready) && <span {...{ [NAV_WAIT]: "" }} hidden />}
-      <Panel no="01" title="MY NAMES" span={12} k="wl" aux={<>{rows.length} name{rows.length === 1 ? "" : "s"}{sources ? ` · ${sources}` : ""} · times in SGT</>}>
+      {/* the count of names, and their sources, only once the list is read; "times in SGT" stays (FOLLOW-3, 24 Dec 2026:
+          "0 names" stood over "Loading your watchlist", and over "Not read" where its read failed with nothing on hand, as
+          a phone's head says no count there) */}
+      <Panel no="01" title="MY NAMES" span={12} k="wl" aux={<>{list.data ? <>{rows.length} name{rows.length === 1 ? "" : "s"}{sources ? ` · ${sources}` : ""} · </> : ""}times in SGT</>}>
         <div className="searchrow">
           <span className="addbox">
             <input type="text" id="wl-add" ref={inp} aria-label="add a name to the watchlist" placeholder="add a name or a symbol: toyota, NVDA, 7203" value={box.text} autoComplete="off" style={{ width: 330 }}

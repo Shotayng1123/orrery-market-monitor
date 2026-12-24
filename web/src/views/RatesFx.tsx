@@ -118,12 +118,14 @@ export function RatesFxView({ tick }: { sub: string; onSub: (s: string) => void;
         {fx.length > 0 && <ClosedNow id="fx-opens" rows={fx.map(panelRowOf)} />}
         {fx.length ? <FxTable rows={fx} /> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "Pairs load with the market table."}</ReadEmpty>}
       </Panel>
-      <Panel no="02" title={FX_CHARTS.toUpperCase()} span={12} k="pairs" aux={`${fx.length} panels · ${period}`}>
+      {/* the chart heads count their charts only once the table is read; the period stays (FOLLOW-3, 24 Dec 2026: "0
+          panels · 12M" stood over "Loading", and over "Not read" where the table's read failed with nothing on hand) */}
+      <Panel no="02" title={FX_CHARTS.toUpperCase()} span={12} k="pairs" aux={table.data ? `${fx.length} panels · ${period}` : period}>
         {fx.length ? <TileGrid n={fx.length}>{fx.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <ReadEmpty read={table} title="No pairs yet" />}
       </Panel>
       <CurvesGrid ago={period} tick={tick} />
       <PolicyTable tick={tick} />
-      <Panel no="12" title={YIELD_CHARTS.toUpperCase()} span={12} k="yields" aux={`${rates.length} panels · ${period}`}>
+      <Panel no="12" title={YIELD_CHARTS.toUpperCase()} span={12} k="yields" aux={table.data ? `${rates.length} panels · ${period}` : period}>
         {rates.length ? <TileGrid n={rates.length}>{rates.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} link />)}</TileGrid> : <ReadEmpty read={table} title="No yields yet" />}
       </Panel>
     </>
