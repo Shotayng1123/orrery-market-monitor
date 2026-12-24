@@ -71,13 +71,13 @@ jobs:
   # runner's three mirrors gave apt three fonts. Of the 1,432 installs that ran to their end in the 335 deploy-web runs
   # that had one (all runs listed, 18 Nov to 24 Dec) 42 took 120 s or more (median 18 s); in December's 25 such, apt's
   # .deb downloads took 111 to 1,197 s of them, at 19 to 280 kB/s (the other installs' median 26 MB/s), while apt-get
-  # update took at most 56 s and Chromium from Playwright's CDN 32 s; in 17 of the 25 apt saw no failed fetch, a trickle
+  # update took at most 56 s and Chromium from Playwright's CDN at most 31 s; in 17 of the 25 apt saw no failed fetch, a trickle
   # no apt timeout or retry ends. So each job gives apt a folder of its own, /var/tmp/playwright-debs
   # (/etc/apt/apt.conf.d/99playwright-debs), restores into it (actions/cache/restore) the files of the newest save
   # under playwright-debs-<ImageOS>-<arch>-<ImageVersion>-pw<Playwright's version>- (else under
   # playwright-debs-<ImageOS>-<arch>-, of another runner image or Playwright version) and moves them into its partial/,
   # where apt takes each as an unfinished download: a whole file it checks against the lists of that install's own
-  # apt-get update without asking a mirror, and it fetches a file that differs, the rest of one cut short, and one not
+  # apt-get update and does not download again (apt connects to a mirror for it, sending no request), and it fetches a file that differs, the rest of one cut short, and one not
   # restored (left in the folder itself, a file is taken on its size alone). So Playwright's command, its apt-get
   # update and the packages and versions it installs are as before; Chromium is not cached. After the install the
   # folder holds the files it used, saved (actions/cache/save) under that prefix and their names' hash when that is not

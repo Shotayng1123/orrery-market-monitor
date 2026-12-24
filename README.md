@@ -1139,7 +1139,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   had one (all runs listed, 18 Nov to 24 Dec 2026) the median took 18 s, 42 took 120 s or more, 14 took 300 s or more
   and 3 took 600 s or more. In December's 1,129 such installs `apt-get update` took 2 to 56 s, the `.deb` downloads
   under 1 to 1,197 s (median 1 s), their unpacking 3 to 29 s and Chromium, its headless shell and FFmpeg from
-  Playwright's CDN 0 to 32 s (median 7 s); in the 25 installs of 120 s or more the downloads took 111 to 1,197 s, 7,514
+  Playwright's CDN 4 to 32 s (median 7 s) where they ran; in the 25 installs of 120 s or more the downloads took 111 to 1,197 s, 7,514
   of their 8,267 s, at 19 to 280 kB/s where the other installs' median was 26 MB/s, the slowest file in each a font
   (`fonts-wqy-zenhei` in 15) or `mesa-libgallium` (in 5), from azure.archive.ubuntu.com (and in two from
   us-west-2.ec2.archive.ubuntu.com); in 17 of the 25 apt saw no failed fetch at all, a trickle that no timeout of apt's
@@ -1149,12 +1149,14 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   the `.deb` files of the newest save under `playwright-debs-<ImageOS>-<arch>-<ImageVersion>-pw<Playwright's version>-`
   (else under `playwright-debs-<ImageOS>-<arch>-`, of another runner image or version of Playwright), and moves them
   into its `partial/`, where apt takes each as a download not finished: a whole file it checks against the lists of that
-  install's own `apt-get update` without asking any mirror, a file that differs it fetches anew, one cut short it
+  install's own `apt-get update` and does not download again (apt opens a connection to a mirror for it but sends no
+  request), a file that differs it fetches anew, one cut short it
   completes, and one not restored it downloads. Left in the folder itself a file would be taken on its size alone. Tried
   for CI-7 on 24 Dec 2026 with Ubuntu 26.04's apt 3.2.0 (the runner's release, with its three mirrors and its amd64v3
   lists) on the 44 files (28.8 MB) apt fetched for `test-4`'s 12 packages in a bare 26.04.1, restored from a tar by a
-  user other than root as the runner restores them: through `partial/` all 44 were taken in 0.6 s, the same with
-  azure.archive.ubuntu.com unreachable; one with a byte changed was fetched again (97.3 kB) and one cut to half was
+  user other than root as the runner restores them: through `partial/` all 44 were taken in 0.6 s with no request sent
+  (and, with no mirror reachable, refused as a download that failed: a hit still needs a mirror to answer, as
+  `apt-get update` does; CI-7's review); one with a byte changed was fetched again (97.3 kB) and one cut to half was
   completed (1,584 kB), each then the archive's file; left in the folder itself, the changed one was kept. Playwright's
   command, its `apt-get update` and the packages and versions it installs are what they were, and Chromium still comes
   from Playwright's CDN, not from the cache (in December its downloads took at most 32 s). After the install the folder
@@ -1162,11 +1164,12 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   saves them under the same prefix and the first 16 hex digits of the SHA-256 of their sorted names, unless that is the
   key restored. Restore and save are given 2 minutes each and never fail a job; a job that restores nothing downloads as
   before. Replayed through December's 1,129 installs in their order (each job's own times; it restores the newest save
-  it may read, of its pull request before main's and of its runner image before another's, the files that save lacks
-  fetched at the job's own rate and the rest taken in 1 s), 1,068 jobs find every file, 57 fetch the 272 to 13,187 kB a
+  it may read, of its own pull request before main's (each pull request a scope of its own) and of its runner image
+  before another's, the files that save lacks
+  fetched at the job's own rate and the rest taken in 1 s), 1,041 jobs find every file, 84 fetch the 272 to 13,187 kB a
   new runner image or an Ubuntu update had changed and 4 find no save; the 25 installs of 120 s or more take 15 to 66 s
-  and none takes 120 s (2dcca9a's `test-4` 24 s, e0d9fd4's `test` 57 s). Keyed without the runner image, 35 jobs, not
-  12, would fetch more than 5 MB, as two runner images ran side by side from 9 to 11 Dec. A pull request's runs read
+  and none takes 120 s (2dcca9a's `test-4` 24 s, e0d9fd4's `test` 66 s). Keyed without the runner image, 39 jobs, not
+  14, would fetch more than 5 MB, as two runner images ran side by side from 9 to 11 Dec. A pull request's runs read
   their own saves and main's, main's runs only main's: the first runs after CI-7 (its pull request's first and main's
   first after the merge) download as before, and after a change of the set a job fetches the files that changed. Each
   job keeps its 30 minutes.
