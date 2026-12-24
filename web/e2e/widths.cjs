@@ -19,7 +19,7 @@
 // Use (from web/): node e2e/widths.cjs [the e2e/.out folder of another copy]
 const fs = require("fs"), path = require("path");
 
-const WATCHED = ["portfolio", "letter-placement", "header"];   // part 1: portfolio; part 2: letter-placement, header; part 3: none
+const WATCHED = ["portfolio", "letter-placement", "header"];   // part 1: portfolio; part 2: letter-placement, header; parts 3, 4: none
 const MAX = 80;                                                // lines a part, its first line among them
 const PX = /\d(?:\s|-)?px\b/;
 const mask = (s) => s
@@ -35,7 +35,7 @@ function blocks(run, read, job) {
   const switches = Array.isArray(run.switches) && run.switches.length ? ` (${run.switches.join(" ")})` : " (the browser's own)";
   const also = Array.isArray(run.preloads) && run.preloads.length ? `, also loaded: ${run.preloads.join(", ")}` : "";
   const out = [];
-  // a block for each part the run held, in the order of their numbers (three parts since 8 Dec 2026)
+  // a block for each part the run held, in the order of their numbers (three parts since 8 Dec 2026, four since CI-2)
   const parts = [...new Set(run.suites.map((s) => s && s.part).filter((p) => Number.isInteger(p)))].sort((a, b) => a - b);
   for (const part of parts) {
     const names = WATCHED.filter((n) => run.suites.some((s) => s && s.name === n && s.part === part));

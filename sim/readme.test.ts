@@ -155,14 +155,16 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const runs = (wf.match(/^ {8}run: node e2e\/widths\.cjs$/gm) ?? []).length, legs = (wf.match(/^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/gm) ?? []).length;
   const nWords = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
   ck(`V8-2: the README says each of the ${nWords[legs] ?? legs} browser jobs prints, passed or failed, the widths of ${named.join(", ") || "no suite"} (web/e2e/widths.cjs watches ${watched.join(", ")}), at most ${max || "?"} lines a job, and how to print the same block from a local run (cd web && node e2e/widths.cjs); deploy-web.yml runs it ${runs} times, once in each of its ${legs} browser jobs`,
-    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === legs && legs === 6 && said.includes(`each of the ${nWords[legs]} jobs`), { watched, named, max, runs, legs, said: said.slice(0, 200) });
+    watched.length === 3 && JSON.stringify(named) === JSON.stringify(watched) && max !== "" && said.includes(`at most ${max} lines`) && said.includes("`cd web && node e2e/widths.cjs`") && /passed or failed/.test(said) && runs === legs && legs === 8 && said.includes(`each of the ${nWords[legs]} jobs`), { watched, named, max, runs, legs, said: said.slice(0, 200) });
   ck("V8-1 and V8-3: the README says that the engineer's machine, its launcher left out, draws the page's faces on whole px as GitHub's runner does, a line in a font of the machine itself keeping its widths either way, and that with --font-render-hinting=full every line in the page's own faces (not every line) is on whole px",
     !/every line is then on whole px/.test(flat) && /every line in the page's own faces is then on whole px/.test(flat) && /without the launcher[^.]*? draws them on whole px/.test(flat), { full: /every line is then on whole px/.test(flat) });
 }
 
 {
   // CI-3 (8 Dec 2026): on 1 Dec 2026 deploy-web's test-2-installed ran out of its 30 minutes (run 46714674187) and the
-  // site was not published; since then the browser suites run in three parts. What the README says of the parts and of
+  // site was not published; since then the browser suites run in three parts (four since CI-2, 23 Dec 2026: a 628 s
+  // set-up in main's run 51274656399 would have taken every job of three parts over its 30 minutes, and limit-chip-5
+  // took 334 s of its six minutes in CI-1's test-2). What the README says of the parts and of
   // GitHub's browser jobs is held to web/e2e/run.cjs's own listing (--list, which starts nothing) and to
   // deploy-web.yml's jobs: how many parts, the command that lists them, the part a suite added later runs in, how many
   // suites each part runs at once, which jobs run in which letter placement and how many a publish needs, and the
@@ -177,20 +179,20 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const partOf = (n: string) => parts.find((p) => p.names.includes(n))?.part;
   const suites = [...runSrc.matchAll(/\{ name: "([^"]+)", needs:/g)].map((m) => m[1]);
   const inList = (k: string): string[] => { try { return JSON.parse(new RegExp(`const ${k} = (\\[[^\\]]*\\])`).exec(runSrc)?.[1] ?? "[]"); } catch { return []; } };
-  const rest = [...new Set(suites.filter((n) => !inList("PART_ONE").includes(n) && !inList("PART_TWO").includes(n)).map(partOf))];
+  const rest = [...new Set(suites.filter((n) => !inList("PART_ONE").includes(n) && !inList("PART_TWO").includes(n) && !inList("PART_THREE").includes(n)).map(partOf))];
   const said = /On GitHub the publish runs them in (.*?)\*\*The two letter placements\.\*\*/.exec(flat)?.[1] ?? "";
   const ruleSaid = /a suite added to the runner later runs in part (\d+)/.exec(said)?.[1];
-  const lanes = /Parts (\d+) and (\d+) run two suites at a time, part (\d+) three/.exec(said);
-  ck(`CI-3: the README says the browser suites run on GitHub in ${nWords[parts.length] ?? parts.length} parts, as web/e2e/run.cjs --list lists them (${parts.map((p) => `part ${p.part}: ${p.names.length}, ${p.atOnce} at once`).join("; ") || "no listing"}), names the command that lists them, PART_ONE and PART_TWO, the part a suite added later runs in (it says ${ruleSaid ?? "none"}; run.cjs puts the suites in neither list in ${rest.join(", ") || "none"}), and how many suites each part runs at once`,
-    parts.length === 3 && said.startsWith(`${nWords[parts.length]} parts`) && said.includes("`node e2e/run.cjs --list`") && parts.every((p) => said.includes(`--part=${p.part}`)) && said.includes("`PART_ONE`") && said.includes("`PART_TWO`")
-    && rest.length === 1 && ruleSaid === String(rest[0]) && !!lanes && [lanes[1], lanes[2]].every((x) => parts.find((p) => String(p.part) === x)?.atOnce === "two") && parts.find((p) => String(p.part) === lanes[3])?.atOnce === "three" && /stops before it starts anything when a suite is in no part or in two/.test(said),
+  const lanes = /Parts (\d+), (\d+) and (\d+) run two suites at a time, part (\d+) three/.exec(said);
+  ck(`CI-3: the README says the browser suites run on GitHub in ${nWords[parts.length] ?? parts.length} parts, as web/e2e/run.cjs --list lists them (${parts.map((p) => `part ${p.part}: ${p.names.length}, ${p.atOnce} at once`).join("; ") || "no listing"}), names the command that lists them, PART_ONE, PART_TWO and PART_THREE, the part a suite added later runs in (it says ${ruleSaid ?? "none"}; run.cjs puts the suites in neither list in ${rest.join(", ") || "none"}), and how many suites each part runs at once`,
+    parts.length === 4 && said.startsWith(`${nWords[parts.length]} parts`) && said.includes("`node e2e/run.cjs --list`") && parts.every((p) => said.includes(`--part=${p.part}`)) && said.includes("`PART_ONE`") && said.includes("`PART_TWO`") && said.includes("`PART_THREE`")
+    && rest.length === 1 && ruleSaid === String(rest[0]) && !!lanes && [lanes[1], lanes[2], lanes[3]].every((x) => parts.find((p) => String(p.part) === x)?.atOnce === "two") && parts.find((p) => String(p.part) === lanes[4])?.atOnce === "three" && /stops before it starts anything when a suite is in no part or in two/.test(said),
     { parts: parts.map((p) => [p.part, p.atOnce, p.names.length]), rest, ruleSaid, lanes: lanes?.slice(1), said: said.slice(0, 300), status: listed?.status ?? "no --list" });
   const legs = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].filter((m) => /^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/m.test(m[2])).map((m) => ({ name: m[1], part: Number(/--part=(\d+)/.exec(m[2])?.[1]), placement: /^ {10}E2E_PLACEMENT: (\S+)$/m.exec(m[2])?.[1] ?? "" }));
   const named = (pl: string) => legs.filter((j) => j.placement === pl).map((j) => `\`${j.name}\``), and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0] ?? "");
   const n = nWords[legs.length] ?? String(legs.length), lp = partOf("letter-placement"), lpJobs = legs.filter((j) => j.part === lp).map((j) => `\`${j.name}\``);
   const widthsSaid = /`portfolio` \(part (\d+)\), `letter-placement` and `header` \(part (\d+)\)/.exec(flat);
   ck(`CI-3: the README names GitHub's ${legs.length} browser jobs as deploy-web.yml has them, ${and(named("github"))} in the browser's own placement and ${and(named("installed"))} with E2E_PLACEMENT=installed, "${n} jobs of \`deploy-web\`" with all ${n} needed for a publish; and the parts it gives portfolio, letter-placement and header (${widthsSaid ? `${widthsSaid[1]}, ${widthsSaid[2]}` : "none"}) and letter-placement's jobs (${and(lpJobs)}) are run.cjs's and deploy-web.yml's`,
-    legs.length === 6 && said.includes(`${n} jobs of \`deploy-web\``) && said.includes(`all ${n} needed for a publish`) && said.includes(`${and(named("github"))} run in the browser's own placement`) && said.includes(`${and(named("installed"))} with \`E2E_PLACEMENT=installed\``)
+    legs.length === 8 && said.includes(`${n} jobs of \`deploy-web\``) && said.includes(`all ${n} needed for a publish`) && said.includes(`${and(named("github"))} run in the browser's own placement`) && said.includes(`${and(named("installed"))} with \`E2E_PLACEMENT=installed\``)
     && !!widthsSaid && Number(widthsSaid[1]) === partOf("portfolio") && Number(widthsSaid[2]) === partOf("letter-placement") && partOf("header") === partOf("letter-placement")
     && flat.includes(`\`letter-placement\` (part ${lp}, so in ${and(lpJobs)})`) && flat.includes(`once these ${n} jobs pass`) && flat.includes(`All ${n} draw in the page's own faces`), { legs, widthsSaid: widthsSaid?.slice(1), lp, lpJobs });
   // CI-1 (23 Dec 2026): part 3's suites had grown to 1,310 to 1,634 s (the 66 browser jobs of 38b1ff9 to 31f81e1), and
@@ -199,6 +201,15 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const ci1 = /Since CI-1 \(23 Dec 2026\) `stale-review`, `pf-refused` and `pf-ticket` run in part (\d+) and `sigma-moves` in part (\d+):/.exec(said);
   ck(`CI-1: the README gives stale-review, pf-refused and pf-ticket part ${ci1?.[1] ?? "none"} and sigma-moves part ${ci1?.[2] ?? "none"}, as run.cjs --list runs them (${["stale-review", "pf-refused", "pf-ticket", "sigma-moves"].map((x) => `${x} ${partOf(x) ?? "none"}`).join(", ")})`,
     !!ci1 && ["stale-review", "pf-refused", "pf-ticket"].every((x) => String(partOf(x)) === ci1[1]) && String(partOf("sigma-moves")) === ci1[2], { ci1: ci1?.slice(1) });
+  // CI-2 (23 Dec 2026): a fourth part. The suites the README names as part 4's are run.cjs's part 4, every one of them
+  // (no suite in part 4 that it does not name), the part each came from is a part it is no longer in, and limit-chip-8,
+  // the second half of limit-chip-5's checks, runs in part 2, last in SUITES
+  const ci2 = /Part 3 is the runner's `PART_THREE`, and (\w+) suites run in part (\d+): (.*?) from part 1, (.*?) from part 2, and (.*?) from part 3; `limit-chip-8` runs in part (\d+), last; every other suite stays in its part\./.exec(said);
+  const named2 = (x: string | undefined) => [...(x ?? "").matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
+  const ci2From = ci2 ? [named2(ci2[3]), named2(ci2[4]), named2(ci2[5])] : [[], [], []], ci2All = ci2From.flat(), p4 = parts.find((p) => String(p.part) === ci2?.[2])?.names ?? [];
+  ck(`CI-2: the README names ${ci2All.length} suites in part ${ci2?.[2] ?? "none"} (it says "${ci2?.[1] ?? "none"}"), as run.cjs --list runs them (part 4: ${p4.length}; named but elsewhere: ${ci2All.filter((x) => !p4.includes(x)).join(", ") || "none"}; in part 4 but not named: ${p4.filter((x) => !ci2All.includes(x)).join(", ") || "none"}), and limit-chip-8 in part ${ci2?.[6] ?? "none"} (run.cjs: ${partOf("limit-chip-8") ?? "none"}), last in SUITES (${suites[suites.length - 1]})`,
+    !!ci2 && Number(ci2[1]) === ci2All.length && ci2[2] === "4" && p4.length === ci2All.length && ci2All.every((x) => p4.includes(x)) && ci2From.every((xs, i) => xs.length > 0 && xs.every((x) => partOf(x) !== i + 1))
+    && String(partOf("limit-chip-8")) === ci2[6] && suites[suites.length - 1] === "limit-chip-8" && partOf("limit-chip-5") === 4, { ci2: ci2?.slice(1, 3), p4, ci2From });
 }
 
 {
@@ -1007,7 +1018,7 @@ console.log("\n[L6] L-6 (8 Dec 2026): what README.md, supabase/README.md and Hel
   const after = para.includes("After the session the chip's card reads closed at the limit and there is no line: the next session has limits of its own.")
     && /closed at LIMIT UP \\\(ストップ高\\\) · 24 Nov · \/\.test\(s\.chip\.title/.test(suite) && suite.includes("s.warn === null");
   const ckd = para.includes("`e2e/limit-chip-7.cjs`") && run.includes('{ name: "limit-chip-7", needs:') && ["[8] a computer", "[8b] at LIMIT DOWN", "[8c] off the limit", "[8d] the switch off", "[8e] the line with the chip", "[8f] a phone"].every((m) => suite.includes(m))
-    && main.includes("`limit-chip-5`, `limit-chip-6` and `limit-chip-7`");
+    && main.includes("`limit-chip-6`, `limit-chip-7` and `limit-chip-8`");
   ck(`README.md says what the ticket draws at a daily limit: the words as size.ts writes them (${words}), the sides as the fill rule's (${sides}), never a refusal (${never}), the chip as the stock page's (${chip}), no short-selling restriction named (${short}), the line at the ticket's foot and the size field, SEND and the note where they stand without it (${under}), the chip's card closed and no line after the session (${after}), the check that holds it (${ckd})`, words && sides && never && chip && short && under && after && ckd, { words, sides, never, chip, short, under, after, ckd, para: para.slice(0, 160) });
   const HS = "Where a Tokyo name's last trade is at its daily price limit, the line of the last price carries the LIMIT UP or LIMIT DOWN chip after the price, as on the stock page, and at the ticket's foot, after SEND and the note under it, one amber line on a buy or a cover at LIMIT UP, or on a sale or a short at LIMIT DOWN: while the price stays locked there, a paper order on that side does not fill. The ticket never refuses the order for it and sizes it on the last price as before; after the session the chip's card reads closed at the limit and there is no amber line.";
   const helpSaid = help.includes(`const TICKET_LIMIT = "${HS}";`) && /r\[0\] === "Order ticket" \? \[r\[0\], `\$\{r\[1\]\} \$\{TICKET_LIMIT\}`\]/.test(help) && /limit && x\.title === "Portfolio"|limit \? [^:]*TICKET_LIMIT/.test(help);
@@ -2375,12 +2386,53 @@ console.log("\n[FL2] FOLLOW-2 (23 Dec 2026): three faults main had, left by the 
   // (4) the history of the total: FOLLOW-2's entry after FOLLOW-1's, its parts adding to its count and its total the head's,
   // no suite added; the untimed run names its checks, and the whole run's count is the head's (since its review, a part
   // in `tab-top` too)
+  // (since CI-2, 23 Dec 2026, an entry follows it, which starts from its total and ends at the head's, and the whole
+  // run's count is held there: [CI2])
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
   const last = /FOLLOW-1's (?:\d+) more, [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and FOLLOW-2's (\d+) more, (\d+) in `pf-refused` and (\d+) in `portfolio-accounts` [^()]*?, (\d+) in `empty-titles` [^()]*?, (\d+) in `page-top` [^()]*?, and (\d+) in `tab-top` [^()]*\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)/.exec(flat);
   const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
-  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[9]) && n(last[4]) + n(last[5]) + n(last[6]) + n(last[7]) + n(last[8]) === n(last[3]) && last[2] === last[10] && last[9] === head[1] && last[10] === head[2];
-  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = flat.includes("and FOLLOW-2's in `pf-refused`, `portfolio-accounts`, `empty-titles`, `page-top` and `tab-top` together is not timed");
-  ck(`FOLLOW-2: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]} + ${last[6]} + ${last[7]} + ${last[8]}): ${last[1]} in ${last[2]} suites to ${last[9]} in ${last[10]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names its checks among those not timed in one run (${untimed})`,
+  const followed = !!last && flat.includes(`(${last[9]} in ${last[10]} suites, counted on the engineer's machine; GitHub's letter placement counts 2 more), and CI-2's `);
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[9]) && n(last[4]) + n(last[5]) + n(last[6]) + n(last[7]) + n(last[8]) === n(last[3]) && last[2] === last[10] && followed;
+  const untimed = /and FOLLOW-2's in `pf-refused`, `portfolio-accounts`, `empty-titles`, `page-top` and `tab-top` (?:and [^.;]*? )?together is not timed/.test(flat);
+  ck(`FOLLOW-2: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]} + ${last[6]} + ${last[7]} + ${last[8]}): ${last[1]} in ${last[2]} suites to ${last[9]} in ${last[10]}` : "entry: none such"}, followed by CI-2's entry from that total (${followed}; the head ${head ? `${head[1]} in ${head[2]}` : "none"}), and names its checks among those not timed in one run (${untimed})`,
+    sums && untimed, { head: head?.slice(1), last: last?.slice(1) });
+}
+
+console.log("\n[CI2] CI-2 (23 Dec 2026): limit-chip-5's checks two suites, limit-chip-5 and limit-chip-8, with no check added or left out, as README.md says, held to e2e/limit-chip.cjs's sections and to the README's history of the total");
+{
+  // limit-chip-5 took 207 to 334 s of a suite's six minutes in GitHub's part-2 jobs of 23 Dec 2026 (334 s in CI-1's
+  // test-2), where a first try stopped at six minutes is tried again at once; its sections are two suites since, as
+  // limit-chip's, layout-guard's and index-room's are: limit-chip-5 runs [7], [7b] and [7c] (EQUITIES on a computer),
+  // limit-chip-8 [7d], [7f], [7g] and [7e]. Held here: the two files wired to limit-chip.cjs, each section's heading
+  // inside its own suite's gate and none in the other's, the README's counts of the halves adding to L-4's checks of
+  // limit-chip-5 as the README's history gives them (148, 21 and 9), and the history's CI-2 entry from FOLLOW-2's total
+  // to the head's
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const lc = src("web/e2e/limit-chip.cjs"), lc5 = src("web/e2e/limit-chip-5.cjs"), lc8 = src("web/e2e/limit-chip-8.cjs"), run = src("web/e2e/run.cjs");
+  const wired = lc.includes("const PART = ({ 2: 2, 3: 3, 4: 4, 5: 5, 8: 8 })[process.env.LIMIT_CHIP_PART] ?? 1;")
+    && /^process\.env\.LIMIT_CHIP_PART = "5";\nrequire\("\.\/limit-chip\.cjs"\);$/m.test(lc5) && /^process\.env\.LIMIT_CHIP_PART = "8";\nrequire\("\.\/limit-chip\.cjs"\);$/m.test(lc8)
+    && run.includes('{ name: "limit-chip-5", needs: ["mock"] }') && run.includes('{ name: "limit-chip-8", needs: ["mock"] }');
+  // each part's block: from its gate to the next gate at the same depth (or the file's last section)
+  const at5 = lc.indexOf("\n    if (PART === 5) {\n"), at8 = lc.indexOf("\n    if (PART === 8) {\n"), end = lc.indexOf("\n  } finally { await b.close(); }", at8);
+  const heads = (from: number, to: number) => (from < 0 || to < from ? [] : [...lc.slice(from, to).matchAll(/console\.log\("\\n\[(7[a-z]?)\] /g)].map((m) => m[1]));
+  const in5 = heads(at5, at8), in8 = heads(at8, end);
+  const sections = JSON.stringify(in5) === JSON.stringify(["7", "7b", "7c"]) && JSON.stringify(in8) === JSON.stringify(["7d", "7f", "7g", "7e"]) && at5 > 0 && at8 > at5 && end > at8
+    && (lc.match(/console\.log\("\\n\[7[a-z]?\] /g) ?? []).length === 7;
+  const halves = /CI-2's split of `limit-chip-5` in two, `limit-chip-5` \((\d+)\) and `limit-chip-8` \((\d+)\), with no check added or left out/.exec(flat);
+  const l4 = /L-4's new suite `limit-chip-5` \((\d+) as installed\), EQUITIES' chip, and (\d+) more in it from L-4's fix, [^()]*? and (\d+) more in it from L-4's fix 3,/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const adds = !!halves && !!l4 && n(halves[1]) + n(halves[2]) === n(l4[1]) + n(l4[2]) + n(l4[3]) && flat.includes(`\`limit-chip-5\` (${halves?.[1]}: EQUITIES on a computer`) && flat.includes(`\`limit-chip-8\` (${halves?.[2]}: EQUITIES on a phone's screen`);
+  ck(`CI-2: limit-chip-5's sections are two suites (${wired}): limit-chip-5 runs ${in5.map((x) => `[${x}]`).join(", ")} and limit-chip-8 ${in8.map((x) => `[${x}]`).join(", ")}, each in its own gate (${sections}); the README gives them ${halves ? `${halves[1]} and ${halves[2]}` : "no counts"} checks, L-4's ${l4 ? `${l4[1]} + ${l4[2]} + ${l4[3]}` : "none"} (${adds})`,
+    wired && sections && adds, { wired, in5, in8, halves: halves?.slice(1), l4: l4?.slice(1) });
+  // the history of the total: CI-2's entry after FOLLOW-2's, no check added, one suite more, its total the head's; the
+  // untimed run names it, and the whole run's count is the head's
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
+  const last = /reading nothing of the page's place \(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and CI-2's split of `limit-chip-5` in two, `limit-chip-5` \((\d+)\) and `limit-chip-8` \((\d+)\), with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\)\)/.exec(flat);
+  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = /and FOLLOW-2's in [^.;]*? and CI-2's split of `limit-chip-5` (?:and [^.;]*? )?together is not timed/.test(flat);
+  const runSuites = [...run.matchAll(/\{ name: "([^"]+)", needs:/g)].length;
+  const sums = !!head && !!last && n(last[1]) === n(last[5]) && n(last[6]) === n(last[2]) + 1 && n(last[3]) + n(last[4]) === n(l4?.[1]) + n(l4?.[2]) + n(l4?.[3]) && last[5] === head[1] && last[6] === head[2] && n(head[2]) === runSuites;
+  ck(`CI-2: the README's history of the browser checks moves ${last ? `${last[3]} + ${last[4]} checks into two suites: ${last[1]} in ${last[2]} suites to ${last[5]} in ${last[6]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names the split among the checks not timed in one run (${untimed})`,
     sums && !!whole && whole[1] === head?.[2] && whole[2] === head?.[1] && untimed, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1) });
 }
 

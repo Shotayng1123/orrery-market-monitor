@@ -4,20 +4,21 @@
 //   node e2e/run.cjs                          every suite
 //   node e2e/run.cjs offline notifications    only these (names as in SUITES below)
 //   node e2e/run.cjs --serial                 one suite at a time (default: up to three at once, two of the dev
-//                                             servers' suites and one of the built site's; parts 1 and 3 have none
-//                                             of those)
-//   node e2e/run.cjs --part=1                 one of the three parts GitHub runs as jobs of their own (deploy-web.yml):
-//   node e2e/run.cjs --part=2                 PART_ONE below, PART_TWO (the built site's suites among them), and
-//   node e2e/run.cjs --part=3                 every suite in neither list (a suite added later runs there)
+//                                             servers' suites and one of the built site's; parts 1, 3 and 4 have
+//                                             none of those)
+//   node e2e/run.cjs --part=1                 one of the four parts GitHub runs as jobs of their own (deploy-web.yml):
+//   node e2e/run.cjs --part=2                 PART_ONE below, PART_TWO (the built site's suites among them),
+//   node e2e/run.cjs --part=3                 PART_THREE, and every suite in none of the three lists (a suite added
+//   node e2e/run.cjs --part=4                 later runs there)
 //   node e2e/run.cjs --list [--part=N] [suite …]   each part's suites in the order they run; nothing is started
 //   E2E_PLACEMENT=installed node e2e/run.cjs  the same with letters placed as on the engineer's machine (fractional
 //                                             widths): e2e/placement.cjs, which this runner loads into every suite;
 //                                             E2E_PLACEMENT=github, or none, leaves the browser's own placement
 //
-// GitHub runs each part in both letter placements, six jobs that a publish needs all of (deploy-web.yml; both ways
-// since slice 8 of 23 Nov 2026, three parts since 8 Dec 2026): a slice is checked both ways there, and the engineer's
-// whole run as installed is no longer needed for it. README.md ("Tests") says what each of GitHub's jobs draws in and
-// how each is drawn again here.
+// GitHub runs each part in both letter placements, eight jobs that a publish needs all of (deploy-web.yml; both ways
+// since slice 8 of 23 Nov 2026, three parts since 8 Dec 2026, four since CI-2 of 23 Dec 2026): a slice is checked both
+// ways there, and the engineer's whole run as installed is no longer needed for it. README.md ("Tests") says what each
+// of GitHub's jobs draws in and how each is drawn again here.
 //
 // The runner starts the servers the chosen suites need, runs the suites, tries a failed one once more, prints
 // one line per suite (with the failed lines of a first try that the second try passed) and exits with 1 if any
@@ -165,12 +166,18 @@ const SUITES = [
   { name: "limit-chip-2", needs: ["mock"] },
   { name: "limit-chip-3", needs: ["mock"] },
   { name: "limit-chip-4", needs: ["mock"] },
+  // L-4 (1 Dec 2026): EQUITIES' chip; since CI-2 (23 Dec 2026, below) its checks on a computer ([7], [7b] and [7c] of
+  // e2e/limit-chip.cjs, 111), in part 4, and limit-chip-8 the rest
   { name: "limit-chip-5", needs: ["mock"] },
   { name: "limit-chip-6", needs: ["mock"] },
   { name: "limit-chip-7", needs: ["mock"] },
   { name: "standin-words-2", needs: ["mock"] },
   { name: "tab-top", needs: ["mock"] },
   { name: "key-volume", needs: ["mock", "standin"] },
+  // CI-2 (23 Dec 2026, below): limit-chip-5's other checks ([7d], [7f], [7g] and [7e] of e2e/limit-chip.cjs: EQUITIES
+  // on a phone's screen, a long name at the limit, the phone SCREENER's pick and the next print; 67), a suite of their
+  // own, in part 2, where limit-chip-5 ran; last here, so part 2 starts it last, after tab-top
+  { name: "limit-chip-8", needs: ["mock"] },
 ];
 // The publish's browser checks run on GitHub in parts, each part a job with its own 30-minute limit in each letter
 // placement (deploy-web.yml). At the fixes after the final review of pull request #50 the one job took 25 min 17 s of
@@ -184,8 +191,9 @@ const SUITES = [
 // in part 3 then (README.md, "Tests", has the times since). The suites of the built site stay together in part 2 (the
 // build is made once there), and so do letter-placement and header, and portfolio in part 1: the widths each job
 // prints (e2e/widths.cjs).
-// Part 3 is every suite named in neither list, so a suite is never left out: one added to SUITES later runs in part 3
-// until it is placed in a list, and a list that names a suite twice, or a suite SUITES lacks, stops the run.
+// The last part is every suite named in no list (part 3 then, part 4 since CI-2, below), so a suite is never left out:
+// one added to SUITES later runs in that part until it is placed in a list, and a list that names a suite twice, or a
+// suite SUITES lacks, stops the run.
 // `node e2e/run.cjs --list` prints each part's suites and starts nothing.
 // Two suites that each draw four pages at once (each its own context) do not start side by side: IDX-4b's
 // standin-words, new in part 3, started there beside index-room, and in pull request #101's run 48410824028 both were
@@ -250,20 +258,54 @@ const SUITES = [
 // 360 s and its second taken as long, the job would have run 30.1 min (29.0 with part 2 as before). The replayed
 // figures are one day's runs, not bounds. Next, CI-2: a fourth part, as README.md says of a part that grows towards its
 // 30 minutes, and limit-chip-5's checks in two suites; no job's limit is raised.
-const PART_ONE = ["accounts", "calendar-default", "chart-pointer", "classic-phone", "dropdowns", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-closed", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-refused", "pf-ticket", "pf-verdicts-forms", "phone-default", "phone-first", "phone-market", "portfolio", "portfolio-fixes", "results-dates", "source-lines-fit", "stale-feed", "stale-review", "standin-words", "stock-page", "units-labels", "welcome-mail"];
-const PART_TWO = ["back-online", "back-online-2", "header", "instrument-pages", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-5", "local-copy", "nav-hold", "notifications", "offline", "one-format", "page-top", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "sigma-moves", "stale-review-2", "tab-guard", "tab-top", "tour", "update-bar"];
+// CI-2 (23 Dec 2026): four parts, and limit-chip-5's checks two suites. In the 72 browser jobs of 23 Dec 2026 (the 66
+// of the 11 commits 38b1ff9 to 31f81e1 and CI-1's 6, ba988e2's; every suite passed its first try) a job's set-up took
+// 19 to 70 s but 212 s and 302 s (d2b9168's test-3-installed, 85ede0e's test-2-installed), 219 s in the stopped job
+// above, and 628 s in main's run 51274656399 that morning (72bcf88, test-2-installed: a browser install of 621 s);
+// limit-chip-5 took 208 to 334 s of its 360 (334 s in ba988e2's test-2). Replayed through this runner's order and lanes
+// with each suite's slowest time in those jobs and the 27 suites the stopped job ended, CI-1's three parts take 1,359,
+// 1,424 and 1,413 s of suites, so with a 628 s set-up each job would run 4.1 to 4.4 min over its 30. So since CI-2
+// there are four parts: PART_ONE, PART_TWO, PART_THREE and part 4, every suite in none of the three lists (a suite
+// added later runs there). 17 suites run in part 4: accounts, dropdowns, layout-guard-closed, pf-verdicts-forms,
+// phone-first, phone-market, portfolio-fixes, source-lines-fit and stock-page of part 1, instrument-pages, limit-chip,
+// limit-chip-5 and page-top of part 2, and header-sizes, limit-chip-7, phone-frame and source-lines of part 3; every
+// other suite stays in its part (those the comments above put in part 3 "as every suite named in neither list" are
+// named in PART_THREE). limit-chip-5's checks are two suites, with no check added or left out (e2e/limit-chip.cjs,
+// LIMIT_CHIP_PART): limit-chip-5 (EQUITIES on a computer, 111) in part 4 and limit-chip-8 (the rest, 67) in part 2,
+// last in SUITES; on a four-core machine on 23 Dec, in eight runs of the three, they took 80.7 to 102.4 s and 85.1 to
+// 98.2 s where the whole took 166.0 to 194.4 s (never more than 0.528 and 0.521 of the whole's time in the same run),
+// so at 0.543 and 0.521 of its 334 s at most an estimated 181 s and 174 s. By the same replay the four parts take
+// 1,002, 1,072, 1,077 and 1,070 s of suites at the slowest (part 1 has test's logic checks after them, 52 to 75 s),
+// 865, 935, 958 and 923 s by the medians, and 788 to 993, 881 to 1,068, 825 to 1,066 and 872 to 1,020 s by each run's
+// own times: a job with the 628 s set-up has 1.5 to 1.6 min to spare at the slowest, with 302 s 6.9 to 7.1 min, with up
+// to 70 s 10.8 to 10.9 min, and with up to 70 s a suite's first try stopped at its six minutes takes a job to 25.2 min
+// at most (29.1 min with 302 s). No four parts do much better by those times: the suites outside the built site's lane
+// take 8,369 s, so with part 1's logic checks the longest job takes at least about 1,068 s of suites and checks (a
+// search with every suite free to move found 1,069 s at best, with 37 suites or more moved). The rules hold by those
+// times: the built site's suites, letter-placement and header in part 2 and portfolio in part 1 (part 4, as part 3,
+// holds none of the suites whose widths the jobs print, and its jobs say so in one line); standin-words and
+// index-room-2 in part 1, index-room-2 after header-wide, starting 77 to 216 s after standin-words ends when
+// standin-words takes both its six minutes (212 to 288 s when its second try passes in its time); index-room and
+// standin-words-2 in part 3, standin-words-2 second to last (after limit-chip-6 now: limit-chip-7 runs in part 4),
+// starting 122 to 303 s after index-room's two six-minute tries; layout-guard-2 30 to 49 s after phone-equities ends;
+// index-room-2 now 101 to 125 s after header-wide starts (21 to 70 s with CI-1's parts). Parts 1, 3 and 4 run two
+// suites at a time, part 2 three. A part that grows towards its 30 minutes is split again; no job's limit is raised.
+const PART_ONE = ["calendar-default", "chart-pointer", "classic-phone", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-refused", "pf-ticket", "phone-default", "portfolio", "results-dates", "stale-feed", "stale-review", "standin-words", "units-labels", "welcome-mail"];
+const PART_TWO = ["back-online", "back-online-2", "header", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-8", "local-copy", "nav-hold", "notifications", "offline", "one-format", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "sigma-moves", "stale-review-2", "tab-guard", "tab-top", "tour", "update-bar"];
+const PART_THREE = ["empty-titles", "failed-titles", "index-room", "key-volume", "limit-chip-6", "morning", "pf-preview", "pf-verdicts-settings", "pf-volume", "phone-back", "phone-news-research", "phone-portfolio", "portfolio-accounts", "research", "shut-reasons", "source-lines-min", "stale-switch", "standin-words-2", "stock-line", "stock-moves-periods", "stock-news-links"];
 // which suites each part runs: every suite of SUITES must be in exactly one (checked below, before anything starts)
 const PARTS = {
   1: (n) => PART_ONE.includes(n),
   2: (n) => PART_TWO.includes(n),
-  3: (n) => !PART_ONE.includes(n) && !PART_TWO.includes(n),
+  3: (n) => PART_THREE.includes(n),
+  4: (n) => !PART_ONE.includes(n) && !PART_TWO.includes(n) && !PART_THREE.includes(n),
 };
 const partsOf = (n) => Object.keys(PARTS).filter((p) => PARTS[p](n)).map(Number);
 
 const args = process.argv.slice(2), serial = args.includes("--serial"), listing = args.includes("--list"), names = args.filter((a) => !a.startsWith("--"));
 const part = (args.find((a) => a.startsWith("--part=")) ?? "").slice(7);
 if (part && !Object.keys(PARTS).includes(part)) { console.error(`--part=${Object.keys(PARTS).join(", --part=")}, not "${part}"`); process.exit(2); }
-for (const [list, label] of [[PART_ONE, "PART_ONE"], [PART_TWO, "PART_TWO"]]) {
+for (const [list, label] of [[PART_ONE, "PART_ONE"], [PART_TWO, "PART_TWO"], [PART_THREE, "PART_THREE"]]) {
   const strays = list.filter((n) => !SUITES.some((s) => s.name === n)), again = list.filter((n, i) => list.indexOf(n) !== i);
   if (strays.length) { console.error(`${label} names a suite that is not in SUITES: ${strays.join(", ")}`); process.exit(2); }
   if (again.length) { console.error(`${label} names a suite twice: ${again.join(", ")}`); process.exit(2); }
