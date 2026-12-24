@@ -1151,7 +1151,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   into its `partial/`, where apt takes each as a download not finished: a whole file it checks against the lists of that
   install's own `apt-get update` and does not download again (apt opens a connection to a mirror for it but sends no
   request), a file that differs it fetches anew, one cut short it
-  completes, and one not restored it downloads. Left in the folder itself a file would be taken on its size alone. Tried
+  completes, and one not restored it downloads (on a hit the install's log still says "Need to get" the files' size and prints a
+  `Get:` line for each, but no `Fetched` line follows them; the one `Fetched` line is `apt-get update`'s, as in
+  pull request #139's second run). Left in the folder itself a file would be taken on its size alone. Tried
   for CI-7 on 24 Dec 2026 with Ubuntu 26.04's apt 3.2.0 (the runner's release, with its three mirrors and its amd64v3
   lists) on the 44 files (28.8 MB) apt fetched for `test-4`'s 12 packages in a bare 26.04.1, restored from a tar by a
   user other than root as the runner restores them: through `partial/` all 44 were taken in 0.6 s with no request sent
