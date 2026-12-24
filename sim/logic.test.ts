@@ -3160,6 +3160,86 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       ck(`deploy-web.yml: each of the ${legs.length} browser jobs drops the apt sources naming packages.microsoft.com in the step right before Playwright's --with-deps install (${dropped.filter((d) => d.ok).length} of ${legs.length}); the command on stand-in files leaves ${JSON.stringify(left)} (exit ${r1.status}), and passes with none left to drop (exit ${r2.status}) and with no such folder (exit ${r3.status})`,
         legs.length === 8 && dropped.every((d) => d.ok) && JSON.stringify(left) === JSON.stringify(["ubuntu.sources"]) && r1.status === 0 && r2.status === 0 && r3.status === 0, { dropped, left, err: [r1.stderr, r2.stderr, r3.stderr] });
     }
+    // 4c. CI-7 (24 Dec 2026): in main's publish run 51484701013 test-4 spent 20 min 20 s in Playwright's install, 1,197 s
+    // of it in apt's downloads of 22.2 MB of fonts and libraries from azure.archive.ubuntu.com at 18.5 kB/s, and was stopped
+    // at its 30 minutes (test of run 49314436631 so after 1,090 s on 14 Dec). Each browser job keeps the .deb files apt
+    // downloads in GitHub's cache: apt's download folder is one of the job's own, the files restored into it go into its
+    // partial/, where apt checks each against the day's lists as it checks a download (left in the folder itself a file
+    // would be taken on its size alone), and the files the install used are saved when their names differ from the key
+    // restored. Here: every browser job carries the same steps between `npm ci` and its run, in that order; restore and
+    // save are GitHub's own actions, on the folder apt is given, with 2 minutes each and never failing the job, the save
+    // only when the key changed, debs-key run in web/ (where Playwright's version is read: elsewhere the key would lose it
+    // and bash would not stop) and the save keyed by debs-key's own key (CI-7's review); no step caches the browsers (Chromium still comes from Playwright's CDN); and the three
+    // scripts, run on stand-in files in a folder of their own, write the apt configuration and the key (by the runner's
+    // image and Playwright's version, else any), move what was restored into partial/, and name the save by the files
+    // the install used
+    {
+      const bodies = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].map((m) => ({ name: m[1], body: m[2] }));
+      const FROM = "      - run: npm ci\n        working-directory: web\n", TO = /^ {6}- run: node e2e\/run\.cjs --part=\d+$/m;
+      const DIR = "/var/tmp/playwright-debs", CONF = "/etc/apt/apt.conf.d/99playwright-debs";
+      const DROP = "sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)";
+      // the steps a job runs from npm ci to its run of run.cjs, as text, and each step's lines
+      const blockOf = (name: string) => { const b = bodies.find((x) => x.name === name)?.body ?? "", i = b.indexOf(FROM), t = TO.exec(b.slice(i + FROM.length)); return i < 0 || !t ? "" : b.slice(i + FROM.length, i + FROM.length + t.index); };
+      const stepsOf = (block: string) => block.split(/\n(?= {6}- )/).filter((x) => /^ {6}- /m.test(x)).map((x) => x.slice(x.search(/^ {6}- /m)));
+      const kind = (st: string) => /^ {6}- id: debs-key$/m.test(st) ? "key" : /uses: actions\/cache\/restore@/.test(st) ? "restore" : /mv -t partial/.test(st) ? "partial"
+        : st.includes(`run: ${DROP}`) ? "drop" : /run: npx playwright install --with-deps chromium$/m.test(st) ? "install" : /^ {6}- id: debs-used$/m.test(st) ? "used" : /uses: actions\/cache\/save@/.test(st) ? "save" : "other";
+      const ORDER = ["key", "restore", "partial", "drop", "install", "used", "save"];
+      const blocks = legs.map((l) => ({ name: l.name, block: blockOf(l.name) })), ref = blocks.find((b) => b.name === "test-2")?.block ?? "";
+      const seqs = blocks.map((b) => ({ name: b.name, seq: stepsOf(b.block).map(kind), same: b.block !== "" && b.block === ref }));
+      ck(`CI-7: each of the ${legs.length} browser jobs runs, between npm ci and its run of run.cjs, the same steps word for word, in this order: ${ORDER.join(", ")} (${seqs.filter((x) => x.same && JSON.stringify(x.seq) === JSON.stringify(ORDER)).length} of ${legs.length}${seqs.filter((x) => !(x.same && JSON.stringify(x.seq) === JSON.stringify(ORDER))).map((x) => `; ${x.name}: ${x.seq.join(" ") || "none"}${x.same ? "" : ", not test-2's text"}`).join("")})`,
+        legs.length === 8 && seqs.every((x) => x.same && JSON.stringify(x.seq) === JSON.stringify(ORDER)), seqs);
+      const steps = stepsOf(ref), st = (k: string) => steps.find((x) => kind(x) === k) ?? "", line = (x: string, key: string) => new RegExp(`^(?: {6}- | {8})${key}: (.*)$`, "m").exec(x)?.[1]?.trim() ?? null;
+      // a step's own fields at its own level (line), the inputs under its with: or env: one level down (sub): a field moved
+      // under env: or with: in every job is not the step's (CI-7's re-check: working-directory under env:, continue-on-error
+      // under with:, passed)
+      // a step's with: or env: block (the lines below it, indented further), and an input or variable read inside that block
+      // only: an action takes its inputs from with: alone, so path or key moved under env: is no input (CI-7's second
+      // re-check: moved so in every job, restore and save had none and continued on error, and this passed)
+      const blockOf2 = (x: string, map: string) => new RegExp(`^ {8}${map}:\n((?: {10,}.*(?:\n|$))*)`, "m").exec(x)?.[1] ?? "";
+      const sub = (x: string, map: string, key: string) => new RegExp(`^ {10}${key}: (.*)$`, "m").exec(blockOf2(x, map))?.[1]?.trim() ?? null;
+      const restore = st("restore"), save = st("save"), keyStep = st("key"), partial = st("partial"), used = st("used");
+      const uses = [...wf.matchAll(/^ {6}(?:- | {2})uses: (\S+)$/gm)].map((m) => m[1]);
+      ck(`CI-7: debs-key runs in ${line(keyStep, "working-directory") ?? "no folder of its own"}/ (where Playwright's version is read) and debs-used keys the save by ${sub(used, "env", "KEY") ?? "nothing"}; restore and save are GitHub's own (${line(restore, "uses")}, ${line(save, "uses")}), on ${sub(restore, "with", "path")} and ${sub(save, "with", "path")}, the folder ${CONF} gives apt; 2 minutes each (${line(restore, "timeout-minutes")}, ${line(save, "timeout-minutes")}) and never failing the job; restored by the key debs-key writes, saved by the one debs-used writes and only when it is not the key restored (if: ${line(save, "if") ?? "none"}); every action of the workflow is GitHub's own (${[...new Set(uses)].join(", ")}), and no step caches the browsers`,
+        line(restore, "uses") === "actions/cache/restore@v4" && line(save, "uses") === "actions/cache/save@v4" && sub(restore, "with", "path") === `${DIR}/*.deb` && sub(save, "with", "path") === `${DIR}/*.deb`
+        && line(restore, "timeout-minutes") === "2" && line(save, "timeout-minutes") === "2" && line(restore, "continue-on-error") === "true" && line(save, "continue-on-error") === "true"
+        && sub(restore, "with", "key") === "${{ steps.debs-key.outputs.key }}" && /^ {10}restore-keys: \|\n {12}\$\{\{ steps\.debs-key\.outputs\.key \}\}\n {12}\$\{\{ steps\.debs-key\.outputs\.any \}\}$/m.test(blockOf2(restore, "with"))
+        && line(save, "if") === "steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key" && sub(save, "with", "key") === "${{ steps.debs-used.outputs.key }}" && /^ {6}- id: debs$/m.test(restore)
+        && keyStep.includes(`printf 'Dir::Cache::Archives "${DIR}/";\\nAPT::Keep-Downloaded-Packages "true";\\n' | sudo tee ${CONF}`)
+        && line(keyStep, "working-directory") === "web" && sub(used, "env", "KEY") === "${{ steps.debs-key.outputs.key }}"
+        && uses.length > 0 && uses.every((u) => u.startsWith("actions/")) && !/ms-playwright|PLAYWRIGHT_BROWSERS_PATH/.test(wf), { restore, save, uses: [...new Set(uses)] });
+      // the three scripts, as the workflow has them, on stand-in files: the folder and the configuration's file moved
+      // into a folder of their own (and no sudo), GitHub's expressions given as the runner gives them
+      const script = (x: string) => { const m = /^ {6}(?:- | {2})run: \|\n((?: {10}.*\n?)+)/m.exec(x); return (m?.[1] ?? "").replace(/^ {10}/gm, ""); };
+      const tmp = mkdtempSync(joinPath(tmpdir(), "orrery-debs-")), dir = joinPath(tmp, "playwright-debs"), webDir = joinPath(tmp, "web");
+      const local = (x: string) => x.split(DIR).join(dir).split(`sudo tee ${CONF}`).join(`tee ${joinPath(tmp, "99playwright-debs")}`);
+      const sh = (x: string, cwd: string, env: Record<string, string>) => {
+        const out = joinPath(tmp, `out-${Math.random().toString(36).slice(2)}`); writeFileSync(out, "");
+        const r = spawnSync("bash", ["-e", "-c", local(x)], { cwd, encoding: "utf8", timeout: 20e3, env: { ...process.env, GITHUB_OUTPUT: out, ...env } });
+        return { status: r.status, stdout: (r.stdout || "").trim(), stderr: (r.stderr || "").slice(0, 300), out: Object.fromEntries(readText(out, "utf8").split("\n").filter((l) => l.includes("=")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)])) };
+      };
+      try {
+        mkdirSync(joinPath(webDir, "node_modules", "playwright-core"), { recursive: true });
+        writeFileSync(joinPath(webDir, "node_modules", "playwright-core", "package.json"), JSON.stringify({ name: "playwright-core", version: "9.8.7" }));
+        const k = sh(script(keyStep), webDir, { ImageOS: "ubuntu26", RUNNER_ARCH: "X64", ImageVersion: "20261214.36.1" });
+        const conf = (() => { try { return readText(joinPath(tmp, "99playwright-debs"), "utf8"); } catch { return ""; } })();
+        // a restore of two .deb files (one with an epoch's %3a), beside apt's lock, which is no .deb
+        for (const f of ["fonts-x_1%3a2.0-1_all.deb", "libz_1.0-1_amd64v3.deb", "lock"]) writeFileSync(joinPath(dir, f), f);
+        const p = sh(script(partial), tmp, { CACHED: "playwright-debs-ubuntu26-X64-20261214.36.1-pw9.8.7-0123456789abcdef" });
+        const inPartial = readdirSync(joinPath(dir, "partial")).sort(), inDir = readdirSync(dir).filter((f) => f.endsWith(".deb")).sort();
+        // apt then moves the one it checked (and needed) out of partial/ and adds one it fetched
+        spawnSync("mv", [joinPath(dir, "partial", "libz_1.0-1_amd64v3.deb"), dir]); writeFileSync(joinPath(dir, "libnew_3_amd64.deb"), "new");
+        const u1 = sh(script(used), tmp, { KEY: k.out.key ?? "" }), u2 = sh(script(used), tmp, { KEY: k.out.key ?? "" });
+        const names = "libnew_3_amd64.deb\nlibz_1.0-1_amd64v3.deb\n", want = `${k.out.key}${createHash("sha256").update(names).digest("hex").slice(0, 16)}`;
+        rmSync(joinPath(dir, "libnew_3_amd64.deb")); const u3 = sh(script(used), tmp, { KEY: k.out.key ?? "" });
+        ck(`CI-7: the scripts on stand-in files: debs-key writes the key "${k.out.key}" (and "${k.out.any}") and an apt configuration that gives the folder and keeps the downloads; the step after the restore moves the restored .deb files into partial/ (${inPartial.join(", ")}; left beside: ${inDir.join(", ") || "none"}) and says "${p.stdout}"; debs-used names the save by the files the install used ("${u1.out.key}", the same again: ${u1.out.key === u2.out.key}; with one fewer: ${u3.out.key !== u1.out.key ? "another" : "the same"}) and says "${u1.stdout}"`,
+          k.status === 0 && k.out.key === "playwright-debs-ubuntu26-X64-20261214.36.1-pw9.8.7-" && k.out.any === "playwright-debs-ubuntu26-X64-" && conf === `Dir::Cache::Archives "${dir}/";\nAPT::Keep-Downloaded-Packages "true";\n`
+          && p.status === 0 && JSON.stringify(inPartial) === JSON.stringify(["fonts-x_1%3a2.0-1_all.deb", "libz_1.0-1_amd64v3.deb"]) && inDir.length === 0 && readdirSync(dir).includes("lock")
+          && readText(joinPath(dir, "restored.txt"), "utf8") === "fonts-x_1%3a2.0-1_all.deb\nlibz_1.0-1_amd64v3.deb\n" && p.stdout === "2 .deb restored (playwright-debs-ubuntu26-X64-20261214.36.1-pw9.8.7-0123456789abcdef), handed to apt as unfinished downloads"
+          && u1.status === 0 && u1.out.key === want && u2.out.key === want && u3.status === 0 && u3.out.key !== want && /^playwright-debs-ubuntu26-X64-20261214\.36\.1-pw9\.8\.7-[0-9a-f]{16}$/.test(u3.out.key ?? "")
+          && u1.stdout === "2 .deb in this install, 1 of them by names restored", { k, conf, p, inPartial, inDir, u1, u3 });
+      } catch (e) { ck(`CI-7: the scripts ran on stand-in files (${(e as Error).message})`, false); }
+      rmSync(tmp, { recursive: true, force: true });
+    }
     // 5. a part of any number prints its block: a run of part 3 that held header (were it ever moved there) prints it as
     // part 3, and a run of part 3 that holds none of the three says so in one line (test-3 and test-3-installed), as does
     // a run of part 4 (test-4 and test-4-installed, since CI-2)

@@ -62,6 +62,27 @@ jobs:
   # jobs drops the runner's apt sources that name packages.microsoft.com: Chromium's packages come from Ubuntu's archive,
   # and apt-get update stops the install when any one source fails. On 12 Dec 2026 that host answered 403 to
   # test-installed of run 48913548155 and to its re-run (pull request #109), while the other five jobs' installs read it.
+  # Since CI-7 (24 Dec 2026) the .deb files apt downloads in that install come from GitHub's cache when an earlier run
+  # downloaded them. In main's publish run 51484701013 (2dcca9a) `test-4` spent 20 min 20 s in it (01:41:55 to 02:02:15
+  # UTC), 1,197 s in apt's downloads of 22.2 MB from azure.archive.ubuntu.com at 18.5 kB/s (fonts-wqy-zenhei 393 s,
+  # fonts-freefont-ttf 320 s, fonts-unifont 199 s, fonts-ipafont-gothic 198 s), and was stopped at its 30 minutes with
+  # 12 of its 17 suites passed: the site was published only by a re-run. `test` of run 49314436631 (e0d9fd4, 14 Dec) was
+  # stopped so after an install of 1,090 s, and `test-2` of run 46674226602 (1 Dec) failed its install when none of the
+  # runner's three mirrors gave apt three fonts. Of the 1,432 installs that ran to their end in the 335 deploy-web runs
+  # that had one (all runs listed, 18 Nov to 24 Dec) 42 took 120 s or more (median 18 s); in December's 25 such, apt's
+  # .deb downloads took 111 to 1,197 s of them, at 19 to 280 kB/s (the other installs' median 26 MB/s), while apt-get
+  # update took at most 56 s and Chromium from Playwright's CDN at most 31 s; in 17 of the 25 apt saw no failed fetch, a trickle
+  # no apt timeout or retry ends. So each job gives apt a folder of its own, /var/tmp/playwright-debs
+  # (/etc/apt/apt.conf.d/99playwright-debs), restores into it (actions/cache/restore) the files of the newest save
+  # under playwright-debs-<ImageOS>-<arch>-<ImageVersion>-pw<Playwright's version>- (else under
+  # playwright-debs-<ImageOS>-<arch>-, of another runner image or Playwright version) and moves them into its partial/,
+  # where apt takes each as an unfinished download: a whole file it checks against the lists of that install's own
+  # apt-get update and does not download again (apt connects to a mirror for it, sending no request), and it fetches a file that differs, the rest of one cut short, and one not
+  # restored (left in the folder itself, a file is taken on its size alone). So Playwright's command, its apt-get
+  # update and the packages and versions it installs are as before; Chromium is not cached. After the install the
+  # folder holds the files it used, saved (actions/cache/save) under that prefix and their names' hash when that is not
+  # the key restored. Restore and save have 2 minutes each and never fail a job; a job that restores nothing downloads
+  # as before, and keeps its 30 minutes (README.md, "Tests").
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -76,9 +97,51 @@ jobs:
             jobs/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=1
         working-directory: web
         env:
@@ -110,9 +173,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=2
         working-directory: web
         env:
@@ -142,9 +247,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=3
         working-directory: web
         env:
@@ -174,9 +321,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=4
         working-directory: web
         env:
@@ -207,9 +396,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=1
         working-directory: web
         env:
@@ -239,9 +470,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=2
         working-directory: web
         env:
@@ -271,9 +544,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=3
         working-directory: web
         env:
@@ -303,9 +618,51 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
         working-directory: web
+      # Chromium's system packages as the .deb files an earlier run downloaded (CI-7): apt downloads into a folder of
+      # the job's own; restored there from GitHub's cache, they go into its partial/, where apt checks each against
+      # today's lists as it checks a download and fetches only what differs or is missing; saved when the set changed
+      - id: debs-key
+        run: |
+          mkdir -p /var/tmp/playwright-debs
+          printf 'Dir::Cache::Archives "/var/tmp/playwright-debs/";\nAPT::Keep-Downloaded-Packages "true";\n' | sudo tee /etc/apt/apt.conf.d/99playwright-debs
+          echo "any=playwright-debs-$ImageOS-$RUNNER_ARCH-" >> "$GITHUB_OUTPUT"
+          echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"
+        working-directory: web
+      - id: debs
+        uses: actions/cache/restore@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-key.outputs.key }}
+          restore-keys: |
+            ${{ steps.debs-key.outputs.key }}
+            ${{ steps.debs-key.outputs.any }}
+      - run: |
+          cd /var/tmp/playwright-debs && mkdir -p partial
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > restored.txt
+          xargs -r mv -t partial < restored.txt
+          echo "$(wc -l < restored.txt) .deb restored ($CACHED), handed to apt as unfinished downloads"
+        env:
+          CACHED: ${{ steps.debs.outputs.cache-matched-key || 'no cache' }}
       - run: sudo rm -f $(grep -rls packages.microsoft.com /etc/apt/sources.list /etc/apt/sources.list.d)
       - run: npx playwright install --with-deps chromium
         working-directory: web
+      - id: debs-used
+        run: |
+          cd /var/tmp/playwright-debs
+          find . -maxdepth 1 -name '*.deb' -printf '%f\n' | LC_ALL=C sort > used.txt
+          echo "key=$KEY$(sha256sum < used.txt | cut -c1-16)" >> "$GITHUB_OUTPUT"
+          echo "$(wc -l < used.txt) .deb in this install, $(LC_ALL=C comm -12 restored.txt used.txt | wc -l) of them by names restored"
+        env:
+          KEY: ${{ steps.debs-key.outputs.key }}
+      - if: steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key
+        uses: actions/cache/save@v4
+        timeout-minutes: 2
+        continue-on-error: true
+        with:
+          path: /var/tmp/playwright-debs/*.deb
+          key: ${{ steps.debs-used.outputs.key }}
       - run: node e2e/run.cjs --part=4
         working-directory: web
         env:
