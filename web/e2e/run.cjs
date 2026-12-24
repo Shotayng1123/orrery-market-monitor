@@ -53,7 +53,8 @@ const SUITES = [
   // on its way (EQUITIES, RATES & FX, MARKETS, NEWS, WATCHLIST, RESEARCH); in part 3, as every suite named in neither list
   // (about 60 s on the engineer's machine; 118 s with FOLLOW-1's and FOLLOW-2's checks, 162 s with FOLLOW-3's, 24 Dec
   // 2026: no count over a read on its way or failed, each count kept over a re-read; and 170 s with FOLLOW-3's and its
-  // review's, 24 Dec 2026: UPD at the newest payload's arrival, the curve tiles once read with none)
+  // review's, 24 Dec 2026: UPD at the newest payload's arrival, the curve tiles once read with none; and 180 s with the
+  // fourth re-check of its review's, 24 Dec 2026: the alert line's list's head as tall as once read)
   { name: "empty-titles", needs: ["standin"] },
   // STALE-1 (21 Dec 2026): the data on hand is the request's own (RESEARCH's piece, the stock page's symbol, WORKING
   // ORDERS and one order's page after a cancel); in part 3, as every suite named in neither list (about 80 s on the
@@ -285,8 +286,8 @@ const SUITES = [
 // 1.6 min to spare at the slowest, with 302 s 6.9 to 7.1 min, with up to 70 s 10.8 to 10.9 min, and with up to 70 s a
 // suite's first try stopped at its six minutes took a job to 25.2 min at most (29.1 min with 302 s). Since FOLLOW-3 and
 // its review (24 Dec 2026: empty-titles and results-dates longer), by the same replay, part 1 takes 1,021 s and part 3
-// 1,110 s at the slowest, so a job with the 628 s set-up has 1.0 to 1.6 min to spare at the slowest, and with up to
-// 70 s a suite's first try stopped at its six minutes takes a job to 25.7 min at most (29.6 min with 302 s; README.md,
+// 1,114 s at the slowest, so a job with the 628 s set-up has 0.9 to 1.6 min to spare at the slowest, and with up to
+// 70 s a suite's first try stopped at its six minutes takes a job to 25.8 min at most (29.7 min with 302 s; README.md,
 // "Tests", gives FOLLOW-3's times). No four parts did
 // much better by CI-2's times: the suites outside the built site's lane took 8,369 s, so with part 1's logic checks the
 // longest job took at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s

@@ -92,10 +92,15 @@ const UNCOUNTED = { cnt: "– of –", sub: "– of – pieces" };
 // the page and its faces have loaded (a face that lands later moves a line by a pixel)
 const countLineH = async (p) => { await p.waitForLoadState("load").catch(() => {}); await p.evaluate(() => document.fonts.ready.then(() => null));
   return p.evaluate(() => { const e = document.querySelector('.panel[data-k="replist"] .searchrow') ?? document.querySelector(".mp-head"); return e ? Math.round(e.getBoundingClientRect().height * 10) / 10 : null; }); };
-// the alert line's list, opened and closed again: its head's words (without "Notifications…"), and the box under it
+// the alert line's list as it stands open: its head's words (without "Notifications…"), and the box under it; with its
+// head's height and the top of what stands under the head, from the list's top, in px to 0.01 (the fourth re-check of
+// FOLLOW-3's review)
+const alertOpen = (p) => p.evaluate(() => { const d = document.querySelector(".aldrop"); if (!d) return null; const m = d.querySelector(".minih"), all = m?.textContent ?? "", n = m?.querySelector(".alntf")?.textContent ?? "", e = d.querySelector(":scope > .empty"), t = e?.querySelector(":scope > b")?.textContent ?? null, r2 = (x) => Math.round(x * 100) / 100;
+  return { head: all.slice(0, all.length - n.length).trim(), title: t, line: e ? e.textContent.slice((t ?? "").length).trim() : null, rows: d.querySelectorAll(".nw-row, tbody tr").length,
+    hh: m ? r2(m.getBoundingClientRect().height) : null, top: m?.nextElementSibling ? r2(m.nextElementSibling.getBoundingClientRect().top - d.getBoundingClientRect().top) : null }; });
+// the alert line's list, opened and closed again
 const alertList = async (p) => { await p.locator("#alerts .alrt").click(); await p.waitForTimeout(300);
-  const v = await p.evaluate(() => { const d = document.querySelector(".aldrop"); if (!d) return null; const m = d.querySelector(".minih"), all = m?.textContent ?? "", n = m?.querySelector(".alntf")?.textContent ?? "", e = d.querySelector(":scope > .empty"), t = e?.querySelector(":scope > b")?.textContent ?? null;
-    return { head: all.slice(0, all.length - n.length).trim(), title: t, line: e ? e.textContent.slice((t ?? "").length).trim() : null, rows: d.querySelectorAll(".nw-row, tbody tr").length }; });
+  const v = await alertOpen(p);
   await p.locator("#alerts .alrt").click(); await p.waitForTimeout(150); return v; };
 // a market table of three rows (stand-in figures), one chart in each of EQUITIES, RATES and FX
 const T_NOW = new Date().toISOString(), ROW = (symbol, name, group, cls, order, market) => ({ symbol, name, cls, market, currency: "USD", decimals: 2, group, order, last: 100, lastAt: T_NOW, source: "yahoo", live: false, closes: { d1: 99 }, closeDates: { d1: T_NOW.slice(0, 10) }, pct: { d1: 1.01 }, marketTab: true, chart: true });
@@ -466,15 +471,28 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
     // the refresh button pressed until each read is asked again, refused (the database's 500, the connection bar saying
     // so over the data on hand), then pressed until it is asked again, held (a count given only while no read is on its
     // way, or only while none has failed, fails here)
+    // (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: the list's head with a dash for its count while the
+    // alerts are on their way and where their read failed, "Last – alerts · times in SGT · …" on a computer and in the
+    // classic phone layout and "Last – alerts · times in SGT" on a phone, as RESEARCH's "– of –", so that the list
+    // under it does not move when they are read. As FOLLOW-3 was first written the head left the count out there with
+    // no dash, and was a line shorter where its words wrap: in the classic layout, where it is a computer's head over a
+    // list 79% of the window wide, at 184 of the 481 widths from 240 to 720 px, 844 px high, 320 and 412 px among them,
+    // where the list moved 12.1 px when the alerts came, and in a phone's new layout from 240 to 284 px, where it moved
+    // 22.0 px up to 269 px and 5.5 px from 270 px; at 390 px it did not move in either. Below, on a computer at this
+    // size, in the classic layout at 320, 390 and 412 px and in a phone's new layout at 260, 280 and 390 px: the head's
+    // height, and the top of what stands under it, the same while the alerts are on their way, once refused and once
+    // read, with none, or with five in a phone's new layout, which draws no alert line when none is read)
+    const headAt = {};   // on a computer: the list's head on its way and refused, for the check once read
     { console.log(`\n[FOLLOW-3: the alert line's list, its read on its way and then refused, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["alerts"], fail: { alerts: DB } });
       await p.locator("#alerts .alrt").waitFor({ timeout: 8000 }); await p.waitForTimeout(600);
       const l1 = await alertList(p); release();
       for (let i = 0; i < 40 && !/unavailable/.test(await p.locator("#alerts .alrt").textContent()); i++) await p.waitForTimeout(150);
       await p.waitForTimeout(300); const l2 = await alertList(p);
-      const rules = pc ? / · stock ±5% intraday \(large companies\) or ±7% · index ±3% · σ moves from 2\.5σ · buybacks and guidance \(USD 5bn\+ companies\) · M&A \(USD 1bn\+\)$/ : /^times in SGT$/;
-      ck(`the alerts on their way: the list's head "${l1?.head}" over ${q2(l1?.title)}${l1?.line ? ` "${l1.line}"` : ""}; refused: "${l2?.head}" over ${q2(l2?.title)} "${l2?.line}": no count of alerts, nor "No excessive moves recorded yet.", where none was read`,
-        !!l1 && !!l2 && [l1, l2].every((l) => /^times in SGT\b/.test(l.head) && rules.test(l.head) && !/\d+ alerts/.test(l.head) && l.rows === 0) && l1.title === "Loading" && l1.line === "" && l2.title === "Not read" && l2.line === DB_UNREAD && errs.length === 0, { l1, l2, errs });
+      const rules = pc ? /^Last – alerts · times in SGT · stock ±5% intraday \(large companies\) or ±7% · index ±3% · σ moves from 2\.5σ · buybacks and guidance \(USD 5bn\+ companies\) · M&A \(USD 1bn\+\)$/ : /^Last – alerts · times in SGT$/;
+      ck(`the alerts on their way: the list's head "${l1?.head}" over ${q2(l1?.title)}${l1?.line ? ` "${l1.line}"` : ""}; refused: "${l2?.head}" over ${q2(l2?.title)} "${l2?.line}": a dash for the count of alerts, no count, nor "No excessive moves recorded yet.", where none was read`,
+        !!l1 && !!l2 && [l1, l2].every((l) => rules.test(l.head) && !/\d+ alerts/.test(l.head) && !/Last 0/.test(l.head) && l.rows === 0) && l1.title === "Loading" && l1.line === "" && l2.title === "Not read" && l2.line === DB_UNREAD && errs.length === 0, { l1, l2, errs });
+      headAt.held = l1; headAt.refused = l2;
       await ctx.close(); }
     // (and on a computer, the alerts read with none: the list's head counts them, "Last 0 alerts", over "No excessive moves
     // recorded yet."; a phone draws no alert line then, so no list)
@@ -485,7 +503,34 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       const l = await alertList(p);
       ck(`the alerts read with none: the line "${line.replace(/\s+/g, " ").trim()}", its list's head "${l?.head}" over "${l?.line}": the count of none given once read`,
         /no excessive moves/.test(line) && !!l && /^Last 0 alerts · times in SGT · /.test(l.head) && l.title === null && l.line === "No excessive moves recorded yet." && l.rows === 0 && errs.length === 0, { line, l, errs });
-      await ctx.close(); }
+      const { held: h1, refused: h2 } = headAt, tall = [h1, h2, l].map((x) => x?.hh), tops = [h1, h2, l].map((x) => x?.top);
+      ck(`the fourth re-check of FOLLOW-3's review: the list's head ${tall.join(", ")} px tall on its way, refused and once read with none, the box under it at ${tops.join(", ")} px: the list does not move`,
+        !!h1 && !!h2 && !!l && h1.hh > 0 && tall.every((x) => x === h1.hh) && h1.top > 0 && tops.every((x) => x === h1.top) && errs.length === 0, { h1, h2, l, errs });
+      await ctx.close();
+      // (and in the classic phone layout, a computer's head over a list 79% of the window wide, and in a phone's new
+      // layout: in each, one page whose alerts are refused and one whose alerts are read, with none in the classic layout
+      // and with five in the new one, which draws no alert line when none is read; each held first, and the page resized
+      // to each width while the list is open)
+      const PHONES = [["the classic phone layout (?phone=old)", "?phone=old", [320, 390, 412], { rows: [] }, / · stock ±5% intraday \(large companies\) or ±7% · /],
+        ["a phone's new layout (?phone=new)", "?phone=new", [260, 280, 390], { rows: S.alerts.slice(0, 5) }, /^Last [–\d]+ alerts · times in SGT$/]];
+      for (const [lay, qq, WIDE, answer, rules] of PHONES) {
+        console.log(`\n[the fourth re-check of FOLLOW-3's review: the alert line's list in ${lay}, its alerts on their way, then refused or read]`);
+        const PH = { viewport: { width: WIDE[0], height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }, seen = {}, cerrs = [], n = answer.rows.length;
+        for (const [k, how] of [["refused", DB], ["read", (r) => J(r, 200, answer)]]) {
+          const { ctx: c2, p: p2, errs: e2, release } = await page(b, PH, qq, "#market", { hold: ["alerts"], fail: { alerts: how } });
+          await p2.locator("#alerts .alrt").waitFor({ timeout: 8000 }); await p2.waitForTimeout(600); await p2.evaluate(() => document.fonts.ready.then(() => null));
+          await p2.locator("#alerts .alrt").click(); await p2.waitForTimeout(300);
+          const at = async (w) => { await p2.setViewportSize({ width: w, height: 844 }); await p2.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); await p2.waitForTimeout(100); return alertOpen(p2); };
+          for (const w of WIDE) (seen[w] = seen[w] ?? {})[`${k}: on its way`] = await at(w);
+          release(); for (let i = 0; i < 40 && (await alertOpen(p2))?.title === "Loading"; i++) await p2.waitForTimeout(150);
+          await p2.waitForTimeout(300); for (const w of WIDE) seen[w][k] = await at(w);
+          cerrs.push(...e2); await c2.close(); }
+        for (const w of WIDE) { const v = seen[w], all = Object.values(v), h = all[0], was = [v["refused: on its way"], v.refused, v["read: on its way"]];
+          ck(`${lay} at ${w} px: the list's head ${Object.entries(v).map(([k, x]) => `${k} "${x?.head.slice(0, 22)}…" ${x?.hh} px over ${x?.rows ? `${x.rows} alerts` : q2(x?.title ?? x?.line)}`).join("; ")}: the box under it at ${all.map((x) => x?.top).join(", ")} px, so the list does not move`,
+            all.length === 4 && all.every((x) => !!x && rules.test(x.head)) && h.hh > 0 && all.every((x) => x.hh === h.hh && x.top === h.top)
+            && was.every((x) => x.head.startsWith("Last – alerts · times in SGT") && x.rows === 0) && v.read.head.startsWith(`Last ${n} alerts · times in SGT`) && v.read.rows === n
+            && v["refused: on its way"].title === "Loading" && v["read: on its way"].title === "Loading" && v.refused.title === "Not read" && v.refused.line === DB_UNREAD
+            && (n ? v.read.title === null && v.read.line === null : v.read.title === null && v.read.line === "No excessive moves recorded yet.") && cerrs.length === 0, { v, cerrs }); } } }
     if (!pc) { console.log(`\n[FOLLOW-3: MARKETS' yield curve tiles under an answered table, their reads on their way and then refused, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["curve"], fail: { curve: DB }, also: { table: (r) => J(r, 200, TABLE) } });
       const tiles = () => p.evaluate(() => [...document.querySelectorAll(".mtile.cp")].map((t) => t.querySelector(".empty")?.textContent.trim() ?? "a curve"));

@@ -333,10 +333,16 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
           The head says once that the times are in SGT.
           FOLLOW-3 (24 Dec 2026): the head counts the alerts, and the list says there are none, only once the alerts are
           read; while the read is on its way the list says "Loading", and where it failed with nothing on hand "Not read"
-          over its words (ERR-2's ReadEmpty). It said "Last 0 alerts" over "No excessive moves recorded yet." there. */}
+          over its words (ERR-2's ReadEmpty). It said "Last 0 alerts" over "No excessive moves recorded yet." there.
+          Until then a dash stands for the count, "Last – alerts", as RESEARCH's "– of –", so the head keeps its lines and
+          the list under it does not move when the alerts are read (the fourth re-check of FOLLOW-3's review, 24 Dec
+          2026: as FOLLOW-3 was first written the count was left out with no dash, and the head was a line shorter where
+          its words wrap, so the list moved when they came, at text AUTO with COMPACT off 12.1 px in the classic phone
+          layout, which draws a computer's head over a list 79% of the window wide, at 184 of the 481 widths from 240 to
+          720 px, and 22.0 or 5.5 px in a phone's new layout from 240 to 284 px; README.md gives the sizes measured). */}
       {open && (phone ? (
         <div className="aldrop ph" ref={drop}>
-          <div className="minih"><Sig>{`${a.data ? `Last ${rows.length} alerts · ` : ""}times in SGT`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
+          <div className="minih"><Sig>{`Last ${a.data ? rows.length : "–"} alerts · times in SGT`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
           {rows.length ? rows.map((r) => {
             const sg = isSigma(r), v = sg ? r.sigma ?? null : isNews(r) ? null : r.pct;
             const body: ReactNode = <>
@@ -353,7 +359,7 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
       ) : (
         <div className="aldrop" ref={drop}>
           {/* the head is upper-cased (.minih): every σ in it stays σ, never the sum sign Σ (the designer's D-11) */}
-          <div className="minih"><Sig>{`${a.data ? `Last ${rows.length} alerts · ` : ""}times in SGT · stock ±5% intraday (large companies) or ±7% · index ±3% · σ moves from 2.5σ · buybacks and guidance (USD 5bn+ companies) · M&A (USD 1bn+)`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
+          <div className="minih"><Sig>{`Last ${a.data ? rows.length : "–"} alerts · times in SGT · stock ±5% intraday (large companies) or ±7% · index ±3% · σ moves from 2.5σ · buybacks and guidance (USD 5bn+ companies) · M&A (USD 1bn+)`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
           {rows.length ? (
             <table className="secT"><tbody>{rows.map((r) => <tr key={r.id} data-kind={r.kind} title={fmtStamp(r.at)}><td className="l mut num al-t">{fmtWhen(r.at)}</td><td className="l al-msg">{isNews(r) && r.url ? <><a href={r.url} target="_blank" rel="noreferrer" title="Open the article">{r.msg}</a>{hasPage(r) && <span className="lnk alpg" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}> ›</span>}</> : hasPage(r) ? <span className="lnk" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}>{r.msg}</span> : r.msg}{isSigma(r) && r.note && <small className="alnote">{r.note}</small>}{deskLim && r.pct != null && chip(r)}</td><td className="l mut al-kind">{isNews(r) || isSigma(r) ? KIND_LABEL[r.kind] : r.kind === "index" ? "index" : r.market}</td><td className={`num al-fig ${signCls(isSigma(r) ? r.sigma : r.pct, 1)}`}>{isNews(r) ? "" : isSigma(r) ? fmtSigma(r.sigma) : r.pct == null ? "" : fmtPct(r.pct, 1)}</td></tr>)}</tbody></table>
           ) : a.data ? <div className="empty">{NONE_YET}</div> : <ReadEmpty read={a} title={NONE_YET} />}
