@@ -254,7 +254,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   with the chip, the classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
   the limit; NVDA and 1306.T never; EQUITIES' chip (`limit-chip-5` since L-4; since CI-2 `limit-chip-5` its
   sections [7] to [7c], EQUITIES on a computer, and `limit-chip-8` [7d], [7f], [7g] and [7e], the phone's screen, the
-  long name, at computer sizes too, the phone SCREENER's pick and the next print): at the same computer sizes every MOVERS and
+  long name at computer sizes, the phone SCREENER's pick and the next print on a computer and a phone): at the same computer sizes every MOVERS and
   SCREENER row's box, every cell's and figure's place and every panel's box as with the switch off within 0.05 px,
   MOVERS' chip at the end of NAME beside the whole name only, SCREENER's Last cell and filter
   line, the filters' "1 of N" and "0 of N" and none on a US list, the sector drawer and the hover card, a 37-letter name

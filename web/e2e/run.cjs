@@ -167,8 +167,8 @@ const SUITES = [
   { name: "limit-chip-3", needs: ["mock"] },
   { name: "limit-chip-4", needs: ["mock"] },
   // L-4 (1 Dec 2026): EQUITIES' chip; since CI-2 (23 Dec 2026, below) [7], [7b] and [7c] of e2e/limit-chip.cjs (EQUITIES
-  // on a computer, 111), in part 4, and limit-chip-8 [7d], [7f], [7g] and [7e] (the phone's screen, the long name, at
-  // computer sizes too, the phone SCREENER's pick and the next print, 67)
+  // on a computer, 111), in part 4, and limit-chip-8 [7d], [7f], [7g] and [7e] (the phone's screen, the long name at
+  // computer sizes, the phone SCREENER's pick and the next print on a computer and a phone, 67)
   { name: "limit-chip-5", needs: ["mock"] },
   { name: "limit-chip-6", needs: ["mock"] },
   { name: "limit-chip-7", needs: ["mock"] },
@@ -273,26 +273,26 @@ const SUITES = [
 // source-lines of part 3; every other suite stays in its part (those the comments above put in part 3 "as every suite
 // named in neither list" are named in PART_THREE). limit-chip-5's checks are two suites, with no check added or left
 // out (e2e/limit-chip.cjs, LIMIT_CHIP_PART): limit-chip-5 ([7] to [7c], EQUITIES on a computer, 111) in part 4 and
-// limit-chip-8 ([7d], [7f], [7g] and [7e]: the phone's screen, the long name, at computer sizes too, the phone
-// SCREENER's pick and the next print, 67) in part 2, last in SUITES; on a four-core machine on 23 Dec, in eight runs of
-// the three, they took 80.7 to 102.4 s and 85.1 to 98.2 s where the whole took 166.0 to 194.4 s (never more than 0.528
-// and 0.521 of the whole's time in the same run), so at 0.543 and 0.521 of its 334 s at most an estimated 181 s and 174
-// s. By the same replay the four parts take 1,002, 1,072, 1,077 and 1,070 s of suites at the slowest (part 1 has test's
-// logic checks after them, 52 to 75 s), 865, 935, 958 and 923 s by the medians, and 788 to 993, 881 to 1,068, 825 to
-// 1,066 and 872 to 1,020 s by each run's own times: a job with the 628 s set-up has 1.5 to 1.6 min to spare at the
-// slowest, with 302 s 6.9 to 7.1 min, with up to 70 s 10.8 to 10.9 min, and with up to 70 s a suite's first try stopped
-// at its six minutes takes a job to 25.2 min at most (29.1 min with 302 s). No four parts do much better by those
-// times: the suites outside the built site's lane take 8,369 s, so with part 1's logic checks the longest job takes at
-// least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s at best, with 37
-// suites or more moved). The rules hold by those times: the built site's suites, letter-placement and header in part 2
-// and portfolio in part 1 (part 4, as part 3, holds none of the suites whose widths the jobs print, and its jobs say so
-// in one line); standin-words and index-room-2 in part 1, index-room-2 after header-wide, starting 77 to 216 s after
-// standin-words ends when standin-words takes both its six minutes (212 to 288 s when its second try passes in its
-// time); index-room and standin-words-2 in part 3, standin-words-2 second to last (after limit-chip-6 now: limit-chip-7
-// runs in part 4), starting 122 to 303 s after index-room's two six-minute tries; layout-guard-2 30 to 49 s after
-// phone-equities ends; index-room-2 now 101 to 125 s after header-wide starts (21 to 70 s with CI-1's parts). Parts 1,
-// 3 and 4 run two suites at a time, part 2 three. A part that grows towards its 30 minutes is split again; no job's
-// limit is raised.
+// limit-chip-8 ([7d], [7f], [7g] and [7e]: the phone's screen, the long name at computer sizes, the phone SCREENER's
+// pick and the next print on a computer and a phone, 67) in part 2, last in SUITES; on a four-core machine on 23 Dec,
+// in eight runs of the three, they took 80.7 to 102.4 s and 85.1 to 98.2 s where the whole took 166.0 to 194.4 s (never
+// more than 0.528 and 0.521 of the whole's time in the same run), so at 0.543 and 0.521 of its 334 s at most an
+// estimated 181 s and 174 s. By the same replay the four parts take 1,002, 1,072, 1,077 and 1,070 s of suites at the
+// slowest (part 1 has test's logic checks after them, 52 to 75 s), 865, 935, 958 and 923 s by the medians, and 788 to
+// 993, 881 to 1,068, 825 to 1,066 and 872 to 1,020 s by each run's own times: a job with the 628 s set-up has 1.5 to
+// 1.6 min to spare at the slowest, with 302 s 6.9 to 7.1 min, with up to 70 s 10.8 to 10.9 min, and with up to 70 s a
+// suite's first try stopped at its six minutes takes a job to 25.2 min at most (29.1 min with 302 s). No four parts do
+// much better by those times: the suites outside the built site's lane take 8,369 s, so with part 1's logic checks the
+// longest job takes at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s
+// at best, with 37 suites or more moved). The rules hold by those times: the built site's suites, letter-placement and
+// header in part 2 and portfolio in part 1 (part 4, as part 3, holds none of the suites whose widths the jobs print,
+// and its jobs say so in one line); standin-words and index-room-2 in part 1, index-room-2 after header-wide, starting
+// 77 to 216 s after standin-words ends when standin-words takes both its six minutes (212 to 288 s when its second try
+// passes in its time); index-room and standin-words-2 in part 3, standin-words-2 second to last (after limit-chip-6
+// now: limit-chip-7 runs in part 4), starting 122 to 303 s after index-room's two six-minute tries; layout-guard-2 30
+// to 49 s after phone-equities ends; index-room-2 now 101 to 125 s after header-wide starts (21 to 70 s with CI-1's
+// parts). Parts 1, 3 and 4 run two suites at a time, part 2 three. A part that grows towards its 30 minutes is split
+// again; no job's limit is raised.
 const PART_ONE = ["calendar-default", "chart-pointer", "classic-phone", "header-wide", "index-room-2", "install-hint", "layout-guard", "layout-guard-instruments", "nothing-cut", "opening", "opens", "pf-refused", "pf-ticket", "phone-default", "portfolio", "results-dates", "stale-feed", "stale-review", "standin-words", "units-labels", "welcome-mail"];
 const PART_TWO = ["back-online", "back-online-2", "header", "layout-guard-2", "layout-guard-portfolio", "letter-placement", "limit-chip-2", "limit-chip-3", "limit-chip-4", "limit-chip-8", "local-copy", "nav-hold", "notifications", "offline", "one-format", "pf-orders", "pf-sessions", "phone-equities", "phone-rates-watchlist-stock", "sigma-moves", "stale-review-2", "tab-guard", "tab-top", "tour", "update-bar"];
 const PART_THREE = ["empty-titles", "failed-titles", "index-room", "key-volume", "limit-chip-6", "morning", "pf-preview", "pf-verdicts-settings", "pf-volume", "phone-back", "phone-news-research", "phone-portfolio", "portfolio-accounts", "research", "shut-reasons", "source-lines-min", "stale-switch", "standin-words-2", "stock-line", "stock-moves-periods", "stock-news-links"];
