@@ -24,21 +24,22 @@ export const kindOptions = (has: (k: Kind) => boolean, read: boolean): PickOptio
 /** The list's count (both layouts): the pieces shown of those listed once both reads have answered (`read`), and until
  *  then a dash for each figure, as the Monitor writes a figure it does not know (FOLLOW-3, 24 Dec 2026: "0 of 0" stood
  *  there). The count stands on a line of its own (under the search box on a computer and in the classic layout, under
- *  the title in a phone's new layout), and that line keeps its height: measured with 5, 45 and 150 pieces ("150 of 150"
- *  four characters longer than "– of –"), the list does not move as the reads land at every px from 300 to 500 px in a
- *  phone's new layout and in the classic layout and every 8 px from 760 to 1,920 px on a computer (every 20 px from
- *  1,180 to 1,920 px in the one-screen layout, 760 px high: 0.1 px at 32 of those 38 widths, with each count), and at
- *  every px from 255 to 299 px in a phone's new layout with 45 pieces; on a phone 240 to 254 px wide the list stood
- *  18.1 px lower once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec 2026). Left
- *  out, the count's line went, the search row on a computer and the screen's head on a phone a line shorter, and the
- *  list stood higher until both reads had answered, by more the larger the page's zoom (lib/prefs.ts autoZoom), at
- *  text AUTO: 26.4 px on a phone 240 to 254 px wide, 8.3 from 255 to 350 and 12.5 wider, on its side too, 14.0 in the
- *  classic layout up to 720 px wide and on its side as on a computer, on a computer 14.4 up to 1,350 px wide, 20.4 at
- *  1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom stops at 1.8 (in COMPACT's scrolling layout 12.9 up to
- *  1,350 px wide and 25.7 from 2,700), and in the one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900,
- *  17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom
- *  stops at 3 (FOLLOW-3's review and its re-check, 24 Dec 2026; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the
- *  sizes it measured). */
+ *  the title in a phone's new layout), and that line keeps its height: measured at text AUTO with 5, 45 and 150 pieces
+ *  ("150 of 150" four characters longer than "– of –"), the list does not move as the reads land, with COMPACT off at
+ *  every px from 300 to 500 px in a phone's new layout and in the classic layout and every 8 px from 760 to 1,920 px on
+ *  a computer, with COMPACT on every 20 px from 1,180 to 1,920 px in the one-screen layout, 760 px high (the list less
+ *  than 0.1 px lower once read, with each count), and with COMPACT off at every px from 255 to 299 px in a phone's new
+ *  layout with 45 pieces; in a phone's new layout 240 to 254 px wide, with COMPACT off, the list stood 18.1 px lower
+ *  once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec 2026). Left out, the count's line went,
+ *  the search row on a computer and the screen's head on a phone shorter, and the list stood higher until both reads
+ *  had answered, in each layout by more the larger the page's zoom (lib/prefs.ts autoZoom), with the stand-in's 45
+ *  pieces at text AUTO: with COMPACT off 26.4 px in a phone's new layout 240 to 254 px wide, 8.3 from 255 to 350 and
+ *  12.5 wider, on its side too, at a zoom of 1, 14.0 in the classic layout up to 720 px wide and on its side as on a
+ *  computer, on a computer 14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom
+ *  stops at 1.8, and with COMPACT on, in its scrolling layout 12.9 up to 1,350 px wide and 25.7 from 2,700, and in the
+ *  one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900, 17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at
+ *  3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom stops at 3 (FOLLOW-3's review and its re-check, 24 Dec
+ *  2026; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured). */
 export const countOf = (shown: number, listed: number, read: boolean): string => (read ? `${shown} of ${listed}` : "– of –");
 /** The daily note's opening summary (yesterday in brief, then today's view): shown under the title, above the tables. */
 const IN_BRIEF = /^in brief/i;

@@ -287,10 +287,10 @@ const SUITES = [
 // its review (24 Dec 2026: empty-titles and results-dates longer), by the same replay, part 1 takes 1,021 s and part 3
 // 1,110 s at the slowest, so a job with the 628 s set-up has 1.0 to 1.6 min to spare at the slowest, and with up to
 // 70 s a suite's first try stopped at its six minutes takes a job to 25.7 min at most (29.6 min with 302 s; README.md,
-// "Tests", gives FOLLOW-3's times). No four parts do
-// much better by those times: the suites outside the built site's lane take 8,369 s, so with part 1's logic checks the
-// longest job takes at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s
-// at best, with 37 suites or more moved). The rules hold by those times: the built site's suites, letter-placement and
+// "Tests", gives FOLLOW-3's times). No four parts did
+// much better by CI-2's times: the suites outside the built site's lane took 8,369 s, so with part 1's logic checks the
+// longest job took at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s
+// at best, with 37 suites or more moved). The rules held by those times: the built site's suites, letter-placement and
 // header in part 2 and portfolio in part 1 (part 4, as part 3, holds none of the suites whose widths the jobs print,
 // and its jobs say so in one line); standin-words and index-room-2 in part 1, index-room-2 after header-wide, starting
 // 77 to 216 s after standin-words ends when standin-words takes both its six minutes (212 to 288 s when its second try

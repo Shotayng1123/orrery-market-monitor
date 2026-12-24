@@ -611,12 +611,11 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       const w1 = want.map(([h, i]) => [h, i, "Loading", ""]), s1 = await settle(p, w1, false), g1 = name === "RESEARCH" ? await countLineH(p) : null;
       release();
       both("on its way, then answered with none", want, s1, await settle(p, want, true), errs);
-      // (FOLLOW-3, 24 Dec 2026: RESEARCH's count keeps its line while both reads are on their way, "– of –", so the list
-      // under it does not move when they land: left out, the search row and a phone's head were a line shorter until then,
-      // and the list stood higher, by more the larger the page's zoom; FOLLOW-3's review and its re-check, 24 Dec 2026,
-      // measured 8.3 px on a phone from 255 to 350 px wide, 11.9 in the one-screen layout at 1,280 x 720, 20.4 on a
-      // computer at 1,920 and 39.7 in the one-screen layout from 4,320 x 2,400 (each size in Research.tsx's countOf);
-      // FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured)
+      // (FOLLOW-3, 24 Dec 2026: RESEARCH's count keeps its line while both reads are on their way, "– of –", so the
+      // list under it does not move when they land here (Research.tsx's countOf gives the other sizes measured, and
+      // where it still moved): left out, the search row and a phone's head were shorter until then, and the list stood
+      // higher, in each layout by more the larger the page's zoom (countOf gives it by size, as FOLLOW-3's review and
+      // its re-check measured it, 24 Dec 2026; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured))
       if (name === "RESEARCH") { const g2 = await countLineH(p);
         ck(`FOLLOW-3: the list stays where it stands: ${pc ? "the search row" : "the screen's head"} ${g1} px while both reads are on their way, ${g2} px once read`, g1 != null && g1 > 0 && g1 === g2 && errs.length === 0, { g1, g2, errs }); }
       if (READ[name]?.length) { const h = await heads(p);

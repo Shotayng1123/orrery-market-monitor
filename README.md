@@ -509,16 +509,17 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   frame the note, under the list, reads "Yahoo Finance · …" until then), and so does a computer's RESULTS
   CALENDAR beside its picks, and the classic phone layout's, a dash in its place until then, "– companies · Yahoo
   Finance · …" (since FOLLOW-3, 24 Dec 2026, `results-dates`; on main too: "0 companies · Yahoo Finance · …" beside
-  "Loading results dates", and beside "Not read" over Yahoo Finance's 502 or no connection; left out, the classic
-  layout's note was a line shorter until the dates came at 55 of the 201 widths from 300 to 500 px (390 px among
-  them), and a computer's at 54 of the 1,200 from 721 to 1,920 px, every px from 727 to 780, and the list under it
-  moved 16 px when they did); the dash is
+  "Loading results dates", and beside "Not read" over Yahoo Finance's 502 or no connection; left out, with the
+  stand-in's 43 companies at text AUTO with COMPACT off, the classic layout's note was a line shorter until the dates
+  came at 55 of the 201 widths from 300 to 500 px (390 px among them), and a computer's at 54 of the 1,200 from 721 to
+  1,920 px, every px from 727 to 780, and the list under it moved 16 px when they did); the dash is
   one figure wide, so the note keeps its length for a count of one figure and is one or two characters longer once read
-  for a count of two or three (FOLLOW-3 said the dash kept the note's length; its review measured it, 24 Dec 2026): with 5,
-  43, 95, 143 and 956 companies the picks' row is as tall while the dates are on their way as once read at every 8 px
-  from 760 to 1,920 px on a computer and every px from 300 to 500 px in the classic layout, but for 143 and 956 there at
-  335 to 340 px, where the note takes one more line once read and the row grows from 115.4 to 131.4 px, as on main ("0
-  companies" to "143 companies"); nor does any other head, line or list give a count, or say there is none, over a read
+  for a count of two or three (FOLLOW-3 said the dash kept the note's length; its review measured it, 24 Dec 2026): at
+  text AUTO with COMPACT off, with 5, 43, 95, 143 and 956 companies the picks' row is as tall while the dates are on
+  their way as once read at every 8 px from 760 to 1,920 px on a computer and every px from 300 to 500 px in the classic
+  layout, but for 143 and 956 there at 335 to 340 px, where the note takes one more line once read and the row grows
+  from 115.4 to 131.4 px, as on main ("0 companies" to "143 companies"); nor does any other head, line or list give a
+  count, or say there is none, over a read
   on its way or failed with nothing on hand (since FOLLOW-3, 24 Dec 2026, `empty-titles`; on main too: EQUITIES' DRIVERS "0 of 4",
   RATES & FX's FX CHARTS and YIELD CHARTS and MARKETS' four chart groups "0 panels · 12M", a phone's FX and Rates "0
   pairs" and "0 instruments", WATCHLIST's MY NAMES "0 names · times in SGT" with names on the list, RESEARCH's "0 of
@@ -532,21 +533,23 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   once its read has answered, a count of none too, and kept while it is read again and where that read is refused, the
   data on hand; a chart head keeps its period and MY NAMES "times in SGT"; RESEARCH's count is "– of –" until both reads have
   answered, and a phone's "– of – pieces", the line kept so that the list under it does not move, at the sizes given below (left out, the search
-  row on a computer and a phone's head under the title were a line shorter, and the list moved as the reads landed, by
-  more the larger the page's zoom, at text AUTO: 26.4 px on a phone 240 to 254 px wide, 8.3 from 255 to 350 and 12.5
-  wider, on its side too, 14.0 in the classic layout up to 720 px wide and on its side as on a computer, on a computer
-  14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom stops at 1.8 (in COMPACT's
-  scrolling layout 12.9 up to 1,350 px wide and 25.7 from 2,700), and in the one-screen layout 11.9 at 1,280 x 720,
-  13.2 at 1,440 x 900, 17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400,
-  where its zoom stops at 3; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured; its re-check
-  measured it by size, 24 Dec 2026); the count stands on a line of its own, under the search box on a
-  computer and in the classic layout and under the title in a phone's new layout and the Home Screen frame, and that
-  line is as tall once read with 5, 45 and 150 pieces as with the dash, at every px from 300 to 500 px in a phone's
-  new layout and in the classic layout, every 8 px from 760 to 1,920 px on a computer and every 20 px from 1,180 to
-  1,920 px in the one-screen layout, 760 px high (where the list is 0.1 px lower once read at 32 of those 38 widths,
-  with each count), and at every px from 255 to 299 px in a phone's new layout with 45 pieces; on a phone 240 to 254
-  px wide the list stood 18.1 px lower once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec
-  2026); a phone's RESEARCH says "– of – pieces" under its title while its reads are on their way and where they
+  row on a computer and a phone's head under the title were shorter, and the list moved as the reads landed, in each
+  layout by more the larger the page's zoom, with the stand-in's 45 pieces at text AUTO: with COMPACT off 26.4 px in a
+  phone's new layout 240 to 254 px wide, 8.3 from 255 to 350 and 12.5 wider, on its side too, at a zoom of 1, 14.0 in
+  the classic layout up to 720 px wide and on its side as on a computer, on a computer 14.4 up to 1,350 px wide, 20.4 at
+  1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom stops at 1.8, and with COMPACT on, in its scrolling layout
+  12.9 up to 1,350 px wide and 25.7 from 2,700, and in the one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900,
+  17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom stops
+  at 3; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured; its re-check measured it by size,
+  24 Dec 2026); the count stands on a line of its own, under the search box on a computer and in the classic layout and
+  under the title in a phone's new layout and the Home Screen frame, and that line is as tall once read with 5, 45 and
+  150 pieces as with the dash, at text AUTO, with COMPACT off at every px from 300 to 500 px in a phone's new layout and
+  in the classic layout and every 8 px from 760 to 1,920 px on a computer, with COMPACT on every 20 px from 1,180 to
+  1,920 px in the one-screen layout, 760 px high (where the list is less than 0.1 px lower once read, with each count),
+  and with COMPACT off at every px from 255 to 299 px in a phone's new layout with 45 pieces; in a phone's new layout
+  240 to 254 px wide, with COMPACT off, the list stood 18.1 px lower once read with 45 pieces than under the dash
+  (FOLLOW-3's re-check, 24 Dec 2026); a phone's RESEARCH says "– of – pieces" under its title while its reads are on
+  their way and where they
   failed, where a phone's MARKETS, EQUITIES, RATES & FX and WATCHLIST say "loading…" and then their read's
   failure (NEWS says "times in SGT" throughout), the owner to rule which form they keep; a kind with nothing
   listed cannot be picked, as before, and says "(to be added)" only once both reads have answered; the alert line's
@@ -555,13 +558,14 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   newest payload of the visit, whichever request it answered, and is kept over a refresh where none lands (since
   FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was first written it was set only when health's answer landed, and stood
   blank, or at an older time, beside a market table that had landed where health was refused or cut): a payload is an
-  answer to `api()` (`web/src/lib/api.ts`) read whole with an ok status and a body: health, every panel's read, the
-  account's own record (`me`), the watchlist's, the paper book's and the notifications' reads and writes, search, and
-  the manager's list of accounts; not a refusal (a 404's too), an answer cut off or none, nor a kept copy drawn
-  without a connection, nor an answer to `post()` or `authInfo()` there, the sign-in screens' requests (a sign-in, a
-  sign-up and the question of how an account is opened), a new password, and the manager's approve, enable, disable,
-  reset and test email, which answer the person's action with its outcome (a token, a sent email, a temporary
-  password); SHORT INTEREST on a Tokyo list, the results calendar and MY NAMES still say "Loading JPX short data",
+  answer to `api()` (`web/src/lib/api.ts`) read whole with an ok status and a body that parses as JSON: health, every
+  panel's read, the account's own record (`me`), the watchlist's, the paper book's and the notifications' reads and
+  writes, search, and the manager's list of accounts; not a refusal (a 404's too), an answer cut off or none, nor a
+  kept copy drawn without a connection, nor an answer to `post()` or `authInfo()` there, the sign-in screens' requests
+  (a sign-in, a sign-up and the question of how an account is opened), a new password, and the manager's approve,
+  enable, disable, reset and test email, which answer the person's action with its outcome (a token, a sent email, a
+  temporary password); SHORT INTEREST on a Tokyo list, the results calendar and MY NAMES still say
+  "Loading JPX short data",
   "Loading results dates" and "Loading your watchlist" while they wait, and MOVERS IN σ its "loading…"; ECONOMIC CALENDAR and
   the policy rates' table say "Loading" while they wait and keep "No calendar loaded" and "No policy rates loaded" over
   a failure, which say nothing false, until the owner rules on them; a read asked again for the same request after a failure keeps "Not read" while it is on its way (since its review: it
@@ -1187,10 +1191,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   with 302 s 6.9 to 7.1 min and with up to 70 s 10.8 to 10.9 min; with up to 70 s, a suite's first try stopped at its
   six minutes took a job to 25.2 min at most at the slowest (29.1 min with 302 s; with the 628 s set-up it would not
   fit). Since FOLLOW-3 and its review, by the same replay, 1.0 to 1.6 min to spare at the slowest with the 628 s
-  set-up, and with up to 70 s 25.7 min at most with a stopped first try (below). No four parts do much better by those
-  times: the suites outside the built site's lane take 8,369 s, so with part
-  1's logic checks the longest job takes at least about 1,068 s of suites and checks (a search with every suite free to
-  move found 1,069 s at best, with 37 suites or more moved). The rules hold by those times: the built site's suites,
+  set-up, and with up to 70 s 25.7 min at most with a stopped first try (below). No four parts did much better by
+  CI-2's times: the suites outside the built site's lane took 8,369 s, so with part 1's logic checks the longest job
+  took at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s at best, with
+  37 suites or more moved). The rules held by those times: the built site's suites,
   `letter-placement` and `header` in part 2 and `portfolio` in part 1 (part 4, as part 3, holds none of the suites whose
   widths the jobs print); `standin-words` and `index-room-2` in part 1, `index-room-2` after `header-wide`, starting 77
   to 216 s after `standin-words` has ended when `standin-words` takes both its six minutes (212 to 288 s when its second
