@@ -87,11 +87,18 @@
 // [3c] (the classic phone layout, the chart's height wherever the chip shows on a phone's screen), e2e/limit-chip-3.cjs
 // [1c] (KEY DATA's line on a phone's screen, slice L-3b) and e2e/limit-chip-4.cjs [6] (WATCHLIST, slice L-3c). One suite of the first two's checks took
 // 299 to 302 s on the engineer's machine and 248 to 264 s on GitHub's runners of the runner's six minutes (the ledger's
-// L3-T, 30 Nov 2026): split so that each stays well inside them, as e2e/header-sizes.cjs is.
-// Run from web/:  node e2e/run.cjs limit-chip limit-chip-2 limit-chip-3 limit-chip-4   (the runner starts the server this needs)
+// L3-T, 30 Nov 2026): split so that each stays well inside them, as e2e/header-sizes.cjs is. e2e/limit-chip-5.cjs runs
+// [7], [7b] and [7c] (EQUITIES on a computer, slice L-4) and, since CI-2 (23 Dec 2026), e2e/limit-chip-8.cjs [7d],
+// [7f], [7g] and [7e] (EQUITIES on a phone's screen, a long name at the limit, the phone SCREENER's pick, the next
+// print). As one suite, limit-chip-5, those took 207 to 334 s of the runner's six minutes in GitHub's part-2 jobs of
+// 23 Dec 2026 (334 s in CI-1's test-2, ba988e2), where a first try stopped at six minutes is tried again at once; split
+// by whole sections, with no check added or left out, the two took 80.7 to 102.4 s and 85.1 to 98.2 s on a four-core
+// machine on 23 Dec, where the whole took 166.0 to 194.4 s, their check lines the whole's line for line in both letter
+// placements (README.md, "Tests").
+// Run from web/:  node e2e/run.cjs limit-chip limit-chip-2 limit-chip-3 limit-chip-4 limit-chip-5 limit-chip-8   (the runner starts the server this needs)
 const { chromium, devices } = require("playwright");
 const { keepFaces } = require("./faces.cjs");   // the page's faces from Google once per process, not once per fresh context (CI-4)
-const PART = ({ 2: 2, 3: 3, 4: 4, 5: 5 })[process.env.LIMIT_CHIP_PART] ?? 1;
+const PART = ({ 2: 2, 3: 3, 4: 4, 5: 5, 8: 8 })[process.env.LIMIT_CHIP_PART] ?? 1;
 const MOCK = "http://localhost:5179/orrery-market-monitor/";
 let fails = 0; const ck = (name, ok, d) => { if (!ok) fails++; console.log(`  ${ok ? "✓" : "✗"} ${name}${ok ? "" : "  -> " + JSON.stringify(d).slice(0, 2400)}`); };
 const AT = "2026-11-24T01:50:00Z";   // Tue 24 Nov 09:50 SGT, 10:50 JST: the print of 10:30 JST is at the limit since 10:12
@@ -781,7 +788,7 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
         ck(`${what}: the drawer: every row (${on.d.length}) as with the switch off on the same answers (${moved.length} moved or other words${moved.length ? `: ${moved.join(", ")}` : ""})`, on.d.length > 3 && on.d.length === off.d.length && moved.length === 0, { moved });
         const missing = !t?.chip?.shown ? [] : t.chip.title ? CARD.filter((x) => !x.startsWith("since") && !t.chip.title.includes(x)) : ["no card"];
         // shown only beside the whole name (the PM's B-1 of L-4); where the whole name and the chip do not fit, the row is
-        // the live site's (the row check above; [7f] holds which of the two each size must be)
+        // the live site's (the row check above; limit-chip-8's [7f] holds which of the two each size must be)
         ck(`${what}: the drawer: 7203.T's chip "${t?.chip?.text}" ${t?.chip?.shown ? `shown, whole in its cell (${t?.chip?.inCell}), beside the whole name (${r1(t?.nameW ?? 0)} px of its ${r1(t?.w7 ?? 0)})` : `not shown: the whole name (${r1(t?.w7 ?? 0)} px) has no room beside it`}; its card the stock page's but "since" (${missing.length} missing); the whole name in the cell's tooltip ("${t?.tip}"); no other chip (${on.d.filter((r) => r.chip).length - 1})`,
           !!t?.chip && t.chip.text === "LIMIT UP" && (t.chip.shown ? t.chip.inCell && t.nameW >= t.w7 - 0.5 : true) && missing.length === 0 && t.tip === "Toyota Motor Corp (7203.T)" && on.d.filter((r) => r.chip).length === 1 && off.d.every((r) => !r.chip), { t, missing });
         const cm = on.card?.chip?.title ? CARD.filter((x) => !x.startsWith("since") && !on.card.chip.title.includes(x)) : ["no card"];
@@ -791,7 +798,12 @@ const C1440 = { viewport: { width: 1440, height: 900 } }, C1280 = { viewport: { 
           !!on.card?.chip?.onLine && on.card.chip.inCard && on.card.h <= off.card.h + 0.5 && on.card.pxH <= off.card.pxH + 0.5 && on.card.inWin && off.card.inWin && on.card.w >= off.card.w - 0.5, { on: on.card, off: off.card });
         ck(`${what}: no page errors`, on.errs.length === 0 && off.errs.length === 0, [on.errs, off.errs]);
       }
+    }
 
+    // limit-chip-8 (CI-2, 23 Dec 2026): the rest of L-4's checks of EQUITIES, [7d], [7f], [7g] and [7e], moved whole out
+    // of limit-chip-5 (LIMIT_CHIP_PART above says why)
+    if (PART === 8) {
+      const SZ = (z) => ({ size: z, compact: false, v: 2 });
       console.log("\n[7d] EQUITIES in the phone layout and the Home Screen frame (430, 390 and 320 px): the short form 1 px under the price's figures on the movers' line, inside the line's own height, the price's right edge where it is, every line as with the switch off; no tap of its own (a tap on it opens the stock page); the screener's line where the words under the name leave it room; the classic layout as with the switch off");
       for (const [what, opts, home, q] of [["the phone layout, 430x800", { ...devices["iPhone 13"], viewport: { width: 430, height: 800 } }, false, ""], ["the phone layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, ""], ["the phone layout, 320x640", P320, false, ""], ["the Home Screen frame, 390x844", { ...devices["iPhone 13"], viewport: { width: 390, height: 844 } }, true, ""], ["the Home Screen frame, 320x568", { ...devices["iPhone 13"], viewport: { width: 320, height: 568 } }, true, ""], ["the classic layout, 390x664", { ...devices["iPhone 13"], viewport: { width: 390, height: 664 } }, false, "?phone=old"], ["the classic layout, 320x640", P320, false, "?phone=old"]]) {
         const classic = q !== "";
