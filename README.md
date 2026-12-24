@@ -211,8 +211,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   more), and FOLLOW-3's 49 more, 42 in `empty-titles` for no count, and no word that says there is none, over a read
   on its way or failed with nothing on hand (EQUITIES' DRIVERS, RATES & FX's chart panels and a phone's lists, MARKETS'
   chart groups and yield curve tiles, WATCHLIST's MY NAMES, RESEARCH's count, a dash for each figure with its line
-  kept, and Kind pick, the alert line's list and a computer's UPD), each count kept while its read is asked again and
-  where that read is refused, and each drawn once read with none, and from its review MARKETS' yield curve tiles once
+  kept, and Kind pick, and the alert line's list), each count kept while its read is asked again and where that read
+  is refused, and each drawn once read with none, and for no time in a computer's UPD until a payload has landed, and
+  from its review MARKETS' yield curve tiles once
   read with none, on both layouts, and UPD at the newest payload's arrival whichever request it answered, with health
   refused or cut from the start and refused on a later refresh, and kept over a refresh where nothing lands, and 7 in
   `results-dates` for a computer's and the classic phone layout's RESULTS CALENDAR, its count of companies only once
@@ -519,25 +520,26 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   their way as once read at every 8 px from 760 to 1,920 px on a computer and every px from 300 to 500 px in the classic
   layout, but for 143 and 956 there at 335 to 340 px, where the note takes one more line once read and the row grows
   from 115.4 to 131.4 px, as on main ("0 companies" to "143 companies"); nor does any other head, line or list give a
-  count, or say there is none, over a read
-  on its way or failed with nothing on hand (since FOLLOW-3, 24 Dec 2026, `empty-titles`; on main too: EQUITIES' DRIVERS "0 of 4",
+  count, or say there is none, over a read on its way or failed with nothing on hand, and a computer's UPD gives no
+  time until a payload has landed (since FOLLOW-3, 24 Dec 2026, `empty-titles`; on main too: EQUITIES' DRIVERS "0 of 4",
   RATES & FX's FX CHARTS and YIELD CHARTS and MARKETS' four chart groups "0 panels · 12M", a phone's FX and Rates "0
   pairs" and "0 instruments", WATCHLIST's MY NAMES "0 names · times in SGT" with names on the list, RESEARCH's "0 of
   0" and a phone's "0 of 0 pieces", with every kind in its Kind pick "(to be added)", while neither read had listed a
   piece (both on their way or failed, or one read with none and the other on its way or failed), and with one read
   listed and the other on its way or failed that read's count alone, with every kind it did not list "(to be added)":
   the stand-in's six weekly reports "6 of 6" and a phone's "6 of 6 pieces", Weekly listed, and its notes "39 of 39",
-  Daily listed, the alert line's list "Last 0 alerts" over "No excessive moves recorded yet.",
-  MARKETS' yield curve tiles "no curve yet" while their reads were on their way, and a computer's UPD, "When the last
-  payload landed", where health got no connection or the server's error and nothing had landed): each count is given
+  Daily listed, the alert line's list "Last 0 alerts" over "No excessive moves recorded yet.", and MARKETS' yield curve
+  tiles "no curve yet" while their reads were on their way; and a computer's UPD, "When the last payload landed", gave a
+  time where health got no connection or the server's error and nothing had landed): each count is given
   once its read has answered, a count of none too, and kept while it is read again and where that read is refused, the
   data on hand; a chart head keeps its period and MY NAMES "times in SGT"; RESEARCH's count is "– of –" until both reads have
   answered, and a phone's "– of – pieces", the line kept so that the list under it does not move, at the sizes given below (left out, the search
   row on a computer and a phone's head under the title were shorter, and the list moved as the reads landed, in each
   layout by more the larger the page's zoom, with the stand-in's 45 pieces at text AUTO: with COMPACT off 26.4 px in a
   phone's new layout 240 to 254 px wide, 8.3 from 255 to 350 and 12.5 wider, on its side too, at a zoom of 1, 14.0 in
-  the classic layout up to 720 px wide and on its side as on a computer, on a computer 14.4 up to 1,350 px wide, 20.4 at
-  1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom stops at 1.8, and with COMPACT on, in its scrolling layout
+  the classic layout up to 720 px wide, upright or on its side, and on its side from 721 px as on a computer, on a
+  computer 14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom stops at 1.8,
+  and with COMPACT on, in its scrolling layout
   12.9 up to 1,350 px wide and 25.7 from 2,700, and in the one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900,
   17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom stops
   at 3; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured; its re-check measured it by size,

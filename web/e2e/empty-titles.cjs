@@ -456,9 +456,9 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
     }
     // 12. FOLLOW-3 (24 Dec 2026; on main too): no count, nor any word that says there is none, over a read on its way or
     // failed with nothing on hand (the checks of 1, 3, 4, 6, 7 and the ERR-2's review's RESEARCH above, and results-dates
-    // for a computer's RESULTS CALENDAR); here (a) the alert line's list, its alerts' read held and then refused (the
-    // database's 500): its head said "Last 0 alerts" over "No excessive moves recorded yet." in both states (on a computer
-    // both are said once the alerts are read with none); (b) a phone's
+    // for a computer's RESULTS CALENDAR), and no time in a computer's UPD until a payload has landed; here (a) the alert
+    // line's list, its alerts' read held and then refused (the database's 500): its head said "Last 0 alerts" over "No
+    // excessive moves recorded yet." in both states (on a computer both are said once the alerts are read with none); (b) a phone's
     // yield curve tiles on MARKETS, drawn under an answered table, their reads held and refused: "no curve yet" while
     // they were on their way; (c) on a computer, the header's UPD, "When the last payload landed", where health's read
     // got no connection and then the server's error with every other read held: it said "UPD 13:58 SGT", no payload

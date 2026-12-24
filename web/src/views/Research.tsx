@@ -34,12 +34,13 @@ export const kindOptions = (has: (k: Kind) => boolean, read: boolean): PickOptio
  *  the search row on a computer and the screen's head on a phone shorter, and the list stood higher until both reads
  *  had answered, in each layout by more the larger the page's zoom (lib/prefs.ts autoZoom), with the stand-in's 45
  *  pieces at text AUTO: with COMPACT off 26.4 px in a phone's new layout 240 to 254 px wide, 8.3 from 255 to 350 and
- *  12.5 wider, on its side too, at a zoom of 1, 14.0 in the classic layout up to 720 px wide and on its side as on a
- *  computer, on a computer 14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom
- *  stops at 1.8, and with COMPACT on, in its scrolling layout 12.9 up to 1,350 px wide and 25.7 from 2,700, and in the
- *  one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900, 17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at
- *  3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom stops at 3 (FOLLOW-3's review and its re-check, 24 Dec
- *  2026; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured). */
+ *  12.5 wider, on its side too, at a zoom of 1, 14.0 in the classic layout up to 720 px wide, upright or on its side,
+ *  and on its side from 721 px as on a computer, on a computer 14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560
+ *  and 28.7 from 2,700, where its zoom stops at 1.8, and with COMPACT on, in its scrolling layout 12.9 up to 1,350 px
+ *  wide and 25.7 from 2,700, and in the one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900, 17.6 at 1,920 x
+ *  1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom stops at 3
+ *  (FOLLOW-3's review and its re-check, 24 Dec 2026; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it
+ *  measured). */
 export const countOf = (shown: number, listed: number, read: boolean): string => (read ? `${shown} of ${listed}` : "– of –");
 /** The daily note's opening summary (yesterday in brief, then today's view): shown under the title, above the tables. */
 const IN_BRIEF = /^in brief/i;
