@@ -37,9 +37,15 @@ export function EarningsCalendar({ tick }: { tick: number }) {
   // the note beside the picks gives its count of companies only once the dates are read, a dash in its place until then
   // (FOLLOW-3, 24 Dec 2026: "0 companies" stood beside "Loading results dates", and beside "Not read" over a read that
   // failed with nothing on hand, where no count is known; a read asked again, or refused, with the dates on hand keeps
-  // the count of those drawn). The dash, as wide as a figure, keeps the note's length: with the count left out, the
-  // classic phone layout's note, which wraps above the list, was a line shorter, and the list stood 16 px higher until
-  // the dates came (a phone's note, under its list, leaves the count out: FOLLOW-2's review)
+  // the count of those drawn). The dash is one figure wide, so the note keeps its length for a count of one figure, and
+  // is one or two characters longer once read for a count of two or three (FOLLOW-3's review, 24 Dec 2026: it said the
+  // dash kept the note's length). Measured, the picks' row is as tall while the dates are on their way as once read,
+  // with 5, 43, 95, 143 and 956 companies, at every 8 px from 760 to 1,920 px on a computer, and with 5, 43 and 95 at
+  // every px from 300 to 500 px in the classic phone layout; with 143 or 956 the classic layout's note takes one more
+  // line once read at 335 to 340 px wide, and the row grows from 115.4 to 131.4 px, as on main ("0 companies" there).
+  // With the count left out the classic layout's note was a line shorter until the dates came at 55 of those 201 widths
+  // (390 px among them), and a computer's at 760 to 776 px, and the list stood 16 px higher there (a phone's note,
+  // "Yahoo Finance · …" until then, leaves the count out: it stands under its list; FOLLOW-2's review)
   return (
     <>
       <div className="chips ernchips">

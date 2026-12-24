@@ -65,6 +65,30 @@ export function onReturn(f: () => void): () => void {
 }
 /** A request did not get through. */
 export function netFail(): void { if (!failing) { failing = true; emit(); } }
+
+// FOLLOW-3's review (24 Dec 2026): the header's UPD, "When the last payload landed" (components/Topbar.tsx), is the
+// arrival of the newest payload in this visit, as `lastAnswerAt` takes an answer's (NC-1), whichever request it
+// answered. A payload is an answer to api() (lib/api.ts), read whole with an ok status and a body: health, every
+// panel's read, the account's own record (`me`), the watchlist's, the paper book's and the notifications' reads and
+// writes, search, and the manager's list of accounts. Not a payload: a refusal (the server's error words, a 404's "Not
+// found" too), a 401, an answer cut off, or none; a kept copy drawn without a connection (lib/keep.ts), which did not
+// land in this visit; the answers to post() and authInfo() (lib/api.ts), the sign-in screens' requests (a sign-in, a
+// sign-up and the question of how an account is opened), a new password, and the manager's approve, enable, disable,
+// reset and test email, which answer the person's action with its outcome (a token, a sent email, a temporary
+// password); and the site's own version.json (lib/update.ts), not the server's. Until then UPD was set after each
+// refresh whatever it got (main: "UPD 13:58 SGT" where health got no connection and nothing had landed), and since
+// FOLLOW-3 only at health's answer (blank, or an older time, where health was refused or cut while the market table
+// landed)
+let landedAt: number | null = null;
+const LANDED = "om:landed";
+/** A payload landed (lib/api.ts), its answer arriving at `at`. */
+export function landed(at: number): void { if (landedAt != null && at <= landedAt) return; landedAt = at; window.dispatchEvent(new Event(LANDED)); }
+/** When the newest payload of this visit landed (epoch ms), or null where none has. */
+export function useLanded(): number | null {
+  const [s, setS] = useState(landedAt);
+  useEffect(() => { const f = () => setS(landedAt); f(); window.addEventListener(LANDED, f); return () => window.removeEventListener(LANDED, f); }, []);
+  return s;
+}
 /** A panel starts (`at`: when the data it shows was received) or stops (null) showing data that is not a fresh
  *  answer, and why (`why`). */
 export function keptShown(id: symbol, at: number | null, why: NotFresh = "slow"): void {

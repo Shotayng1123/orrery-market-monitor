@@ -11714,8 +11714,9 @@ for (const kind of ["42703", "PGRST204", "57014", "nocode", "throw"]) {
         keepClear: async () => { calls.keepClear++; store.clear(); },
         keepDel: (k: string) => { store.delete(k); },   // (a 404's: STALE-2's final check)
       };
-      // (backsSoFar: NET-2, 21 Dec 2026, which useApi reads at each ask: the connection never comes back in this world)
-      const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, netOk: () => undefined, netFail: () => undefined, backsSoFar: () => 0 }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
+      // (backsSoFar: NET-2, 21 Dec 2026, which useApi reads at each ask: the connection never comes back in this world;
+      // landed: FOLLOW-3's review, 24 Dec 2026, which api() calls at an ok answer with a body, for the header's UPD, not drawn here)
+      const netMod = { BACK_EVENT: "om:back", keptShown: () => undefined, netOk: () => undefined, netFail: () => undefined, backsSoFar: () => 0, landed: () => undefined }, holdMod = { held: () => null }, mockMod = { mockAction: () => null };
       const standInFetch = async () => new Response(answerNext.body == null ? "" : JSON.stringify(answerNext.body), { status: answerNext.status, headers: { "content-type": "application/json" } });
       const load = (code: string, mods: Record<string, unknown>) => { const module = { exports: {} as Record<string, unknown> }; new Function("require", "module", "exports", "__ENV", "fetch", "localStorage", "sessionStorage", "window", code)((n: string) => { if (!(n in mods)) throw new Error(`no stand-in for ${n}`); return mods[n]; }, module, module.exports, ENV, standInFetch, local, session, win); return module.exports; };
       const apiMod = load(apiJs, { "./keep": keep, "./net": netMod, "./hold": holdMod });

@@ -74,7 +74,9 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
   }
   return (
     // (the count, and a kind's "(to be added)", only once both reads have answered, the count "– of –" until then: FOLLOW-3,
-    // 24 Dec 2026, as Research.tsx)
+    // 24 Dec 2026, as Research.tsx. A phone's MARKETS, EQUITIES, RATES & FX and WATCHLIST say "loading…" on this line, then
+    // their read's failure, and NEWS "times in SGT" throughout; which form a phone's screens keep is the owner's to rule:
+    // FOLLOW-3's review)
     <Screen title="Research" sub={`${countOf(shown.length, items.length, read)} pieces`} right={<Pick<Kind | "All"> label="Kind" value={filter} options={kindOptions(has, read)} onChange={setFilter} />}>
       <input className="mp-find" type="text" placeholder="Search titles, e.g. nvidia or 14 nov" value={find} onChange={(e) => setFind(e.target.value)} />
       {shown.length ? (

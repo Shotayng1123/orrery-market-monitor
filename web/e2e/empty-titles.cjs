@@ -86,7 +86,7 @@ const heads = (p) => p.evaluate(() => { const out = {}, put = (t, v) => { if (t)
 // answered with nothing, each kind "(to be added)"
 const KINDS_UNSAID = ["All", "Daily [off]", "Weekly [off]", "Alpha [off]", "Deep-dive [off]"], KINDS_NONE = ["All", "Daily (to be added) [off]", "Weekly (to be added) [off]", "Alpha (to be added) [off]", "Deep-dive (to be added) [off]"];
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-// RESEARCH's count until both reads have answered: a dash for each figure, so that its line keeps its length
+// RESEARCH's count until both reads have answered: a dash for each figure, its line kept (as tall as once read)
 const UNCOUNTED = { cnt: "– of –", sub: "– of – pieces" };
 // the height of the line RESEARCH's count stands on: the search row on a computer, the screen's head on a phone, read once
 // the page and its faces have loaded (a face that lands later moves a line by a pixel)
@@ -266,8 +266,8 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       const w1 = loading(boxes_); each("the notes on their way", w1, await settle(p, w1, true), errs); const h1 = await heads(p);
       release();
       const w2 = failed(boxes_.map((h) => [h, CUT])); each("the notes' read failed", w2, await settle(p, w2, true), errs); const h2 = await heads(p);
-      // (FOLLOW-3, 24 Dec 2026; on main too: "0 of 0" and every kind "(to be added)" with the reports read and the notes on
-      // their way or failed: the count left out what the notes would list; a dash for each figure since)
+      // (FOLLOW-3, 24 Dec 2026; on main too: "0 of 0" and every kind "(to be added)" with the reports read with none and the
+      // notes on their way or failed: the count left out what the notes would list; a dash for each figure since)
       const said = (h) => (pc ? h.cnt === UNCOUNTED.cnt : h.sub === UNCOUNTED.sub) && same(h.kinds, KINDS_UNSAID);
       ck(`FOLLOW-3: the reports read with none: no count and no kind "(to be added)" while the notes are on their way (${pc ? `count ${q2(h1.cnt)}` : `line ${q2(h1.sub)}`}; ${h1.kinds.join(", ")}) and where their read failed (${pc ? `count ${q2(h2.cnt)}` : `line ${q2(h2.sub)}`}; ${h2.kinds.join(", ")})`, said(h1) && said(h2) && errs.length === 0, { h1, h2, errs });
       await ctx.close(); }
@@ -493,6 +493,19 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       release(); let t2 = []; for (let i = 0; i < 40 && !same(t2, [DB_UNREAD, DB_UNREAD]); i++) { await p.waitForTimeout(150); t2 = await tiles(); }
       ck(`the tiles say ${t1.map(q2).join(" and ") || "nothing"} while the curves are on their way, then ${t2.map(q2).join(" and ") || "nothing"}: no "no curve yet" before they are read`, same(t1, ["loading…", "loading…"]) && same(t2, [DB_UNREAD, DB_UNREAD]) && errs.length === 0, { t1, t2, errs });
       await ctx.close(); }
+    // (FOLLOW-3's review, 24 Dec 2026: and on both layouts, their reads answered with none: "no curve yet" once read, and
+    // only then. No check read the tiles in that state, and tiles that said "loading…" for good passed every check)
+    { console.log(`\n[FOLLOW-3's review: MARKETS' yield curve tiles under an answered table, their reads on their way and then answered with none, ${layout}]`);
+      const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["curve"], fail: none(["curve"]), also: { table: (r) => J(r, 200, TABLE) } });
+      // (the two curve tiles by their labels: on a computer the RATES group's chart tiles stand beside them)
+      const tiles = () => p.evaluate(() => [...document.querySelectorAll(".mtile.cp")].filter((t) => /^(US TREASURY|JGB) CURVE$/.test(t.querySelector(".lbtxt")?.textContent.trim() ?? "")).map((t) => t.querySelector(".empty")?.textContent.trim() ?? "a curve"));
+      const NO_CURVE = ["no curve yet", "no curve yet"];
+      let t1 = []; for (let i = 0; i < 40 && t1.length < 2; i++) { t1 = await tiles(); if (t1.length < 2) await p.waitForTimeout(150); }
+      release(); let t2 = []; for (let i = 0; i < 40 && !same(t2, NO_CURVE); i++) { await p.waitForTimeout(150); t2 = await tiles(); }
+      await p.waitForTimeout(1000); const t3 = await tiles();
+      ck(`the tiles say ${t1.map(q2).join(" and ") || "nothing"} while the curves are on their way, then ${t2.map(q2).join(" and ") || "nothing"} once they are read with none${same(t3, t2) ? "" : `, then ${t3.map(q2).join(" and ") || "nothing"}`}: "no curve yet" once read, and only then`,
+        same(t1, ["loading…", "loading…"]) && same(t2, NO_CURVE) && same(t3, NO_CURVE) && errs.length === 0, { t1, t2, t3, errs });
+      await ctx.close(); }
     if (pc) { console.log(`\n[FOLLOW-3: the header's UPD where no answer has landed, ${layout}]`);
       let hnow = "cut", hasks = 0; const { ctx, p, errs } = await fresh(b, opts);
       await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
@@ -507,6 +520,45 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       hnow = "ok"; const a3 = await press(); const u3 = await until((v) => /^UPD \d\d:\d\d SGT$/.test(v.upd ?? ""));
       ck(`health's read with no connection, every other read held: UPD ${q2(u1b.upd)} beside "${u1b.chip}"; then the server's error (${a2 ? "asked" : "not asked"}): UPD ${q2(u2.upd)} beside "${u2.chip}"; then answered (${a3 ? "asked" : "not asked"}): ${q2(u3.upd)}`,
         u1.chip === "DATA ✕" && u1b.upd === "" && a2 && u2.chip === "DATA ✕" && u2.upd === "" && a3 && /^UPD \d\d:\d\d SGT$/.test(u3.upd ?? "") && errs.length === 0, { u1, u1b, u2, u3, errs });
+      await ctx.close(); }
+    // (FOLLOW-3's review, 24 Dec 2026: UPD is the arrival of the newest payload in the visit, whichever request it
+    // answered, and stays over a refresh where nothing lands: lib/net.ts landed(). As FOLLOW-3 was first written it was
+    // set at health's answer alone, so it stayed blank beside a market table that had landed where health was refused or
+    // cut from the start, and kept an older time where health was refused on a later refresh; on main it was each
+    // refresh's time, whatever landed. The page's clock is set (Playwright's) and moved two minutes on before each
+    // refresh, so that each refresh's answers have a minute of their own; every read but health and the table is held)
+    if (pc) for (const start of ["cut", "500"]) {
+      console.log(`\n[FOLLOW-3's review: the header's UPD, the newest payload's time whichever read it answered, health ${start === "cut" ? "with no connection" : "refused"} from the start, ${layout}]`);
+      const T1 = Date.parse("2026-12-24T09:04:20Z"), MIN = 60e3, hm = (t) => new Date(t + 8 * 3600e3).toISOString().slice(11, 16), upd = (t) => `UPD ${hm(t)} SGT`;
+      let hnow = start, tnow = "ok", hasks = 0, tables = 0;
+      const { ctx, p, errs } = await fresh(b, opts); await p.clock.setFixedTime(new Date(T1));
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a === "health") { hasks++; return (hnow === "cut" ? CUT(r) : hnow === "500" ? DB(r) : r.fallback()).catch(() => {}); }
+        if (a === "table") { await (tnow === "ok" ? J(r, 200, TABLE) : DB(r)).catch(() => {}); tables++; return; }
+        if (tnow === "500") return DB(r).catch(() => {});   // (the refresh where every read fails)
+        return new Promise(() => {}); });   // every other read held
+      await p.goto(LIVE + q + "#market", { waitUntil: "domcontentloaded" });
+      const hdr = () => p.evaluate(() => ({ upd: document.querySelector("#upd")?.textContent ?? null, chip: document.querySelector("#hlth")?.textContent.replace(/\s+/g, " ").trim() ?? null }));
+      const until = async (f) => { let v; for (let i = 0; i < 60; i++) { v = await hdr(); if (f(v)) break; await p.waitForTimeout(100); } return v; };
+      // the clock moved two minutes on: the refresh loop finds its minute over and refreshes (the button, should it not
+      // within 2 s); done once health has been asked and the table answered
+      const later = async (t) => { const n = hasks, d = tables; await p.clock.setFixedTime(new Date(t));
+        for (let i = 0; i < 80 && hasks === n; i++) await p.waitForTimeout(25);
+        if (hasks === n) await p.locator("#nxt").click();
+        for (let i = 0; i < 80 && tables === d; i++) await p.waitForTimeout(50);
+        await p.waitForTimeout(500); return hasks > n && tables > d; };
+      const u1 = await until((v) => v.chip === "DATA ✕" && v.upd === upd(T1));
+      ck(`health ${start === "cut" ? "with no connection" : "refused (the database's 500)"} from the start, the market table answered at ${hm(T1)} SGT (${tables} times), every other read held: UPD ${q2(u1.upd)} beside "${u1.chip}", the table's time`,
+        tables > 0 && u1.chip === "DATA ✕" && u1.upd === upd(T1) && errs.length === 0, { u1, tables, hasks, errs });
+      if (start === "500") {
+        const a2 = await later(T1 + 2 * MIN), u2 = await until((v) => v.upd === upd(T1 + 2 * MIN));
+        ck(`then, two minutes on, a refresh (${a2 ? "asked" : "not asked"}) with health refused again and the table answered: UPD ${q2(u2.upd)} beside "${u2.chip}", the table's new time (${hm(T1 + 2 * MIN)})`,
+          a2 && u2.chip === "DATA ✕" && u2.upd === upd(T1 + 2 * MIN) && errs.length === 0, { u2, errs });
+        hnow = "ok"; const a3 = await later(T1 + 4 * MIN), u3 = await until((v) => v.upd === upd(T1 + 4 * MIN) && v.chip !== "DATA ✕");
+        hnow = "cut"; tnow = "500"; const a4 = await later(T1 + 6 * MIN), u4 = await until((v) => v.chip === "DATA ✕");
+        ck(`then health and the table answered (${a3 ? "asked" : "not asked"}): UPD ${q2(u3.upd)} beside "${u3.chip}"; then, two minutes on, a refresh where every read fails (${a4 ? "asked" : "not asked"}; health with no connection, the table and the rest refused): UPD ${q2(u4.upd)} beside "${u4.chip}", the last payload's time kept`,
+          a3 && u3.upd === upd(T1 + 4 * MIN) && u3.chip !== "DATA ✕" && a4 && u4.upd === upd(T1 + 4 * MIN) && u4.chip === "DATA ✕" && errs.length === 0, { u3, u4, errs });
+      }
       await ctx.close(); }
     { // (d) the re-read: a page's reads `reads` answered (`ans` where it has them, the stand-in's otherwise), `look` read
       // once `ready` says it is drawn, then over each refused re-read and while each is asked again, held
@@ -561,7 +613,8 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       both("on its way, then answered with none", want, s1, await settle(p, want, true), errs);
       // (FOLLOW-3, 24 Dec 2026: RESEARCH's count keeps its line while both reads are on their way, "– of –", so the list
       // under it does not move when they land: left out, the search row and a phone's head were a line shorter until then,
-      // and the list stood 12 to 15 px higher)
+      // and the list stood 8 to 20 px higher; FOLLOW-3's review, 24 Dec 2026, measured 8.3 px on a phone up to 350 px wide,
+      // 11.9 in the one-screen layout at 1,280 x 720 and 20.4 on a computer at 1,920, where FOLLOW-3 said 12 to 15)
       if (name === "RESEARCH") { const g2 = await countLineH(p);
         ck(`FOLLOW-3: the list stays where it stands: ${pc ? "the search row" : "the screen's head"} ${g1} px while both reads are on their way, ${g2} px once read`, g1 != null && g1 > 0 && g1 === g2 && errs.length === 0, { g1, g2, errs }); }
       if (READ[name]?.length) { const h = await heads(p);

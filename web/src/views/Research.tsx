@@ -23,9 +23,15 @@ export const kindOptions = (has: (k: Kind) => boolean, read: boolean): PickOptio
   [{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) || !read ? k : `${k} (to be added)`, disabled: !has(k) }))];
 /** The list's count (both layouts): the pieces shown of those listed once both reads have answered (`read`), and until
  *  then a dash for each figure, as the Monitor writes a figure it does not know (FOLLOW-3, 24 Dec 2026: "0 of 0" stood
- *  there). A dash is as wide as a figure, so the line keeps its length and nothing under it moves: left out, the count's
- *  line went, the search row on a computer and the screen's head on a phone a line shorter, and the list stood 12 to 15
- *  px higher until both reads had answered. */
+ *  there). The count stands on a line of its own (under the search box on a computer and in the classic layout, under
+ *  the title in a phone's new layout), and that line keeps its height: measured with 5, 45 and 150 pieces ("150 of 150"
+ *  four characters longer than "– of –"), the list does not move as the reads land at every px from 300 to 500 px in a
+ *  phone's new layout and in the classic layout and every 8 px from 760 to 1,920 px on a computer (every 20 px from
+ *  1,180 to 1,920 px in the one-screen layout, 760 px high: 0.1 px at 32 of those 38 widths, with each count). Left
+ *  out, the count's line went, the search row on a computer and the screen's head on a phone a line shorter, and the
+ *  list stood 8 to 20 px higher until both reads had answered (8.3 on a phone up to 350 px wide and 12.5 wider, 14.0 to
+ *  14.1 in the classic layout, 11.9 to 13.3 in the one-screen layout, and 14.3 to 14.4 on a computer up to 1,352 px
+ *  wide, rising to 20.4 at 1,920: FOLLOW-3's review, 24 Dec 2026; it said 12 to 15). */
 export const countOf = (shown: number, listed: number, read: boolean): string => (read ? `${shown} of ${listed}` : "– of –");
 /** The daily note's opening summary (yesterday in brief, then today's view): shown under the title, above the tables. */
 const IN_BRIEF = /^in brief/i;

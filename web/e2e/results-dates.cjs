@@ -166,17 +166,19 @@ const mockAnswer = (p, action, params) => p.evaluate(async ([a, q]) => { const {
       await ctx.close(); }
     }
 
-    // FOLLOW-3 (24 Dec 2026; on main too): a computer's RESULTS CALENDAR, and the classic phone layout's (?phone=old), which
-    // draws the same component, give the count of companies beside the picks only once the dates are read, as a phone's
-    // note under the results calendar has since FOLLOW-2's review: they said "0 companies · Yahoo Finance · …" beside
-    // "Loading results dates", and beside "Not read" over Yahoo Finance's 502 or over no connection. Until then a dash
-    // stands in its place, "– companies", as wide as a figure: the note keeps its length, and the picks' row its height
-    // (left out, the classic layout's note was a line shorter, and the list under it stood 16 px higher until the dates
-    // came). The source and the marks stay. After the 502 the refused read is asked again at the next refresh and answered
-    // (the count of the companies drawn, the row as tall as before); on a computer the page then goes on: asked again at
-    // the refresh that moves its half-hour (the refresh button pressed until it is) and refused (the database's 500), and
-    // asked again at the next refresh, on its way: the count stays, the dates on hand (a count given only while no read is
-    // on its way, or only while none has failed, fails here)
+    // FOLLOW-3 (24 Dec 2026; on main too): a computer's RESULTS CALENDAR, and the classic phone layout's (?phone=old),
+    // which draws the same component, give the count of companies beside the picks only once the dates are read, as a
+    // phone's note under the results calendar has since FOLLOW-2's review: they said "0 companies · Yahoo Finance · …"
+    // beside "Loading results dates", and beside "Not read" over Yahoo Finance's 502 or over no connection. Until then a
+    // dash stands in its place, "– companies", one figure wide, and with the stand-in's 43 companies the picks' row keeps
+    // its height (left out, the classic layout's note was a line shorter here, at 390 px, and the list under it stood 16
+    // px higher until the dates came; with a count of three figures the note is two characters longer once read, and at
+    // 335 to 340 px wide the classic layout's row one line taller, as on main: FOLLOW-3's review, 24 Dec 2026). The
+    // source and the marks stay. After the 502 the refused read is asked again at the next refresh and answered (the
+    // count of the companies drawn, the row as tall as before); on a computer the page then goes on: asked again at the
+    // refresh that moves its half-hour (the refresh button pressed until it is) and refused (the database's 500), and
+    // asked again at the next refresh, on its way: the count stays, the dates on hand (a count given only while no read
+    // is on its way, or only while none has failed, fails here)
     for (const [how, fail] of [["Yahoo Finance's 502", "502"], ["no connection", "cut"]]) {
       const lay = phone ? "the classic phone layout (?phone=old)" : "a computer", readBack = fail === "502", reread = !phone && readBack;
       console.log(`\n[FOLLOW-3: NEWS › Results calendar, ${lay}: its count of companies once its dates are read; held, then ${how}${reread ? ", then read, read again and refused, and asked again" : readBack ? ", then read" : ""}]`);

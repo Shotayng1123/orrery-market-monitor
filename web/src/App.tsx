@@ -89,7 +89,6 @@ export default function App() {
   const [term, setTerm] = useState(false);   // re-render when the one-screen layout switches on or off (views read it from <body>)
   const [health, setHealth] = useState<Health | null>(null);
   const [healthErr, setHealthErr] = useState<string | null>(null);
-  const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
   const [polling, setPolling] = useState(false);   // whether the refresh loop is running (the countdown itself lives in the top bar)
   const [hit, setHit] = useState(false);
   const [tick, setTick] = useState(0);
@@ -211,10 +210,10 @@ export default function App() {
     try {
       const h = await api<Health>("health"); answered = true;
       setHealth(h); setHealthErr(null); feedFrom(h);
-      // the header's UPD, "When the last payload landed": health's answer is one, so its time is set here, and nowhere
-      // else (FOLLOW-3, 24 Dec 2026: it was set after the read whatever its outcome, and said "UPD 13:58 SGT" where health
-      // got no connection or the server's error and no answer had landed; a failure now leaves the last landed time)
-      setUpdatedAt(new Date());
+      // (the header's UPD, "When the last payload landed", is set by every payload that lands, health's among them, and by
+      // nothing else: lib/net.ts landed(). Until FOLLOW-3 it was set after this read whatever its outcome, and said "UPD
+      // 13:58 SGT" where nothing had landed; FOLLOW-3 set it here alone, and it stayed blank, or an older time, where health
+      // was refused or cut while the market table landed: FOLLOW-3's review, 24 Dec 2026)
       if (h.holidays) setHolidays(h.holidays); else noHolidays();   // an answer without a calendar: a next open is then the scheduled one
     } catch (e) {
       // a server that answered with an error has answered (the panels' asks reached it too, and a refused one asks again at
@@ -330,7 +329,7 @@ export default function App() {
       {/* what scrolls: the window, or in the Home Screen app's frame this element (lib/scroller.ts); no box otherwise */}
       <div id="pscroll">
       {DEV_MOCK && <div id="mockbar">MOCK PREVIEW — synthetic data for layout checks only. Nothing here is real. The live Monitor is at https://shotayng1123.github.io/orrery-market-monitor/{clockSet() && <span id="mockclock"> · {clockIsNow() ? "rows by the session table at the machine's clock" : "clock set"} (om_mock_now): {fmtStamp(new Date())}</span>}</div>}
-      <Topbar view={view} tick={tick} onNav={(v) => setHash(v)} userId={me?.email ?? userId} onSignOut={() => (me ? setAcct(true) : signOut())} updatedAt={updatedAt} nextAt={nextAt} polling={polling} hit={hit} health={healthState} healthTitle={healthTitle} onRefresh={() => void refresh()} prefs={prefs} onPrefs={setPrefs} onFull={goFull} pv2={pv2} canPreview={phone} term={term} />
+      <Topbar view={view} tick={tick} onNav={(v) => setHash(v)} userId={me?.email ?? userId} onSignOut={() => (me ? setAcct(true) : signOut())} nextAt={nextAt} polling={polling} hit={hit} health={healthState} healthTitle={healthTitle} onRefresh={() => void refresh()} prefs={prefs} onPrefs={setPrefs} onFull={goFull} pv2={pv2} canPreview={phone} term={term} />
       <div id="fsx" onClick={() => goFull(false)} title="Leave fullscreen (Esc)"><span className="mut">1–{paper === "off" ? 6 : 7} TABS · ESC</span><span>&#9974;</span></div>
       <div id="wrap">
         <div id="grid" data-view={view}>

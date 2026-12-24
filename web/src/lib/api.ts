@@ -1,6 +1,6 @@
 // Monitor API client. One Edge Function, one query parameter `action`, bearer token on every call.
 import { keepClear } from "./keep";
-import { netFail, netOk } from "./net";
+import { landed, netFail, netOk } from "./net";
 import { held } from "./hold";
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/+$/, "") ?? "";
 export const apiConfigured = BASE.length > 0;
@@ -110,6 +110,7 @@ export async function api<T>(action: string, params?: Params, init?: RequestInit
   let body: unknown = null;
   try { body = text ? JSON.parse(text) : null; } catch { throw new ApiError(r.status, `Bad response (${r.status})`); }
   if (!r.ok) throw new ApiError(r.status, (body as { error?: string } | null)?.error ?? `HTTP ${r.status}`, body);
+  if (text) landed(arrived);   // a payload landed: the header's UPD (lib/net.ts; FOLLOW-3's review)
   return body as T;
 }
 
