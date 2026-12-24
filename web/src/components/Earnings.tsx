@@ -44,8 +44,9 @@ export function EarningsCalendar({ tick }: { tick: number }) {
   // every px from 300 to 500 px in the classic phone layout; with 143 or 956 the classic layout's note takes one more
   // line once read at 335 to 340 px wide, and the row grows from 115.4 to 131.4 px, as on main ("0 companies" there).
   // With the count left out the classic layout's note was a line shorter until the dates came at 55 of those 201 widths
-  // (390 px among them), and a computer's at 760 to 776 px, and the list stood 16 px higher there (a phone's note,
-  // "Yahoo Finance · …" until then, leaves the count out: it stands under its list; FOLLOW-2's review)
+  // (390 px among them), and a computer's at 54 of the 1,200 from 721 to 1,920 px, every px from 727 to 780 (FOLLOW-3's
+  // review and its re-check, 24 Dec 2026), and the list stood 16 px higher there (a phone's note, "Yahoo Finance · …"
+  // until then, leaves the count out: it stands under its list; FOLLOW-2's review)
   return (
     <>
       <div className="chips ernchips">

@@ -213,7 +213,7 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   chart groups and yield curve tiles, WATCHLIST's MY NAMES, RESEARCH's count, a dash for each figure with its line
   kept, and Kind pick, the alert line's list and a computer's UPD), each count kept while its read is asked again and
   where that read is refused, and each drawn once read with none, and from its review MARKETS' yield curve tiles once
-  read with none, on both layouts, and UPD at the newest payload's arrival whichever read it answered, with health
+  read with none, on both layouts, and UPD at the newest payload's arrival whichever request it answered, with health
   refused or cut from the start and refused on a later refresh, and kept over a refresh where nothing lands, and 7 in
   `results-dates` for a computer's and the classic phone layout's RESULTS CALENDAR, its count of companies only once
   its dates are read, a dash in its place until then with the picks' row as tall as once read with the stand-in's 43
@@ -511,7 +511,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   Finance · …" (since FOLLOW-3, 24 Dec 2026, `results-dates`; on main too: "0 companies · Yahoo Finance · …" beside
   "Loading results dates", and beside "Not read" over Yahoo Finance's 502 or no connection; left out, the classic
   layout's note was a line shorter until the dates came at 55 of the 201 widths from 300 to 500 px (390 px among
-  them), and a computer's at 760 to 776 px, and the list under it moved 16 px when they did); the dash is
+  them), and a computer's at 54 of the 1,200 from 721 to 1,920 px, every px from 727 to 780, and the list under it
+  moved 16 px when they did); the dash is
   one figure wide, so the note keeps its length for a count of one figure and is one or two characters longer once read
   for a count of two or three (FOLLOW-3 said the dash kept the note's length; its review measured it, 24 Dec 2026): with 5,
   43, 95, 143 and 956 companies the picks' row is as tall while the dates are on their way as once read at every 8 px
@@ -530,17 +531,23 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   payload landed", where health got no connection or the server's error and nothing had landed): each count is given
   once its read has answered, a count of none too, and kept while it is read again and where that read is refused, the
   data on hand; a chart head keeps its period and MY NAMES "times in SGT"; RESEARCH's count is "– of –" until both reads have
-  answered, and a phone's "– of – pieces", the line kept so that the list under it does not move (left out, the search
-  row on a computer and a phone's head under the title were a line shorter, and the list moved 8 to 20 px as the reads
-  landed: 8.3 px on a phone up to 350 px wide and 12.5 wider, 14.0 to 14.1 in the classic layout, 11.9 to 13.3 in the
-  one-screen layout, and 14.3 to 14.4 on a computer up to 1,352 px wide, rising to 20.4 at 1,920; FOLLOW-3 said 12 to
-  15; its review measured it); the count stands on a line of its own, under the search box on a
+  answered, and a phone's "– of – pieces", the line kept so that the list under it does not move, at the sizes given below (left out, the search
+  row on a computer and a phone's head under the title were a line shorter, and the list moved as the reads landed, by
+  more the larger the page's zoom, at text AUTO: 26.4 px on a phone 240 to 254 px wide, 8.3 from 255 to 350 and 12.5
+  wider, on its side too, 14.0 in the classic layout up to 720 px wide and on its side as on a computer, on a computer
+  14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560 and 28.7 from 2,700, where its zoom stops at 1.8 (in COMPACT's
+  scrolling layout 12.9 up to 1,350 px wide and 25.7 from 2,700), and in the one-screen layout 11.9 at 1,280 x 720,
+  13.2 at 1,440 x 900, 17.6 at 1,920 x 1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400,
+  where its zoom stops at 3; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured; its re-check
+  measured it by size, 24 Dec 2026); the count stands on a line of its own, under the search box on a
   computer and in the classic layout and under the title in a phone's new layout and the Home Screen frame, and that
   line is as tall once read with 5, 45 and 150 pieces as with the dash, at every px from 300 to 500 px in a phone's
   new layout and in the classic layout, every 8 px from 760 to 1,920 px on a computer and every 20 px from 1,180 to
   1,920 px in the one-screen layout, 760 px high (where the list is 0.1 px lower once read at 32 of those 38 widths,
-  with each count); a phone's RESEARCH says "– of – pieces" under its title while its reads are on their way and where
-  they failed, where a phone's MARKETS, EQUITIES, RATES & FX and WATCHLIST say "loading…" and then their read's
+  with each count), and at every px from 255 to 299 px in a phone's new layout with 45 pieces; on a phone 240 to 254
+  px wide the list stood 18.1 px lower once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec
+  2026); a phone's RESEARCH says "– of – pieces" under its title while its reads are on their way and where they
+  failed, where a phone's MARKETS, EQUITIES, RATES & FX and WATCHLIST say "loading…" and then their read's
   failure (NEWS says "times in SGT" throughout), the owner to rule which form they keep; a kind with nothing
   listed cannot be picked, as before, and says "(to be added)" only once both reads have answered; the alert line's
   list says "Loading", or "Not read" over its read's words, as a box does; the curve tiles say "loading…", as a
@@ -1173,9 +1180,10 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   `phone-market`, `portfolio-fixes`, `source-lines-fit` and `stock-page` from part 1, `instrument-pages`, `limit-chip`,
   `limit-chip-5` and `page-top` from part 2, and `header-sizes`, `limit-chip-7`, `phone-frame` and `source-lines` from
   part 3; `limit-chip-8` runs in part 2, last; every other suite stays in its part. By the same times the four parts
-  take 1,002 s, 1,072 s, 1,077 s and 1,070 s of suites (part 1 has the logic checks after them, 52 to 75 s), 865, 935,
-  958 and 923 s by the medians, and 788 to 993 s, 881 to 1,068 s, 825 to 1,066 s and 872 to 1,020 s by each run's own
-  times. A job with the 628 s set-up then had 1.5 to 1.6 min to spare at the slowest (3.5 to 4.1 min by the medians),
+  took 1,002 s, 1,072 s, 1,077 s and 1,070 s of suites (part 1 has the logic checks after them, 52 to 75 s; since
+  FOLLOW-3 and its review, by the same replay, part 1 takes 1,021 s and part 3 1,110 s, below), 865, 935, 958 and 923 s
+  by the medians, and 788 to 993 s, 881 to 1,068 s, 825 to 1,066 s and 872 to 1,020 s by each run's own times. A job
+  with the 628 s set-up then had 1.5 to 1.6 min to spare at the slowest (3.5 to 4.1 min by the medians),
   with 302 s 6.9 to 7.1 min and with up to 70 s 10.8 to 10.9 min; with up to 70 s, a suite's first try stopped at its
   six minutes took a job to 25.2 min at most at the slowest (29.1 min with 302 s; with the 628 s set-up it would not
   fit). Since FOLLOW-3 and its review, by the same replay, 1.0 to 1.6 min to spare at the slowest with the 628 s

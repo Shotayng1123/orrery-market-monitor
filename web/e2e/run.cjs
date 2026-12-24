@@ -279,11 +279,15 @@ const SUITES = [
 // pick and the next print on a computer and a phone, 67) in part 2, last in SUITES; on a four-core machine on 23 Dec,
 // in eight runs of the three, they took 80.7 to 102.4 s and 85.1 to 98.2 s where the whole took 166.0 to 194.4 s (never
 // more than 0.528 and 0.521 of the whole's time in the same run), so at 0.543 and 0.521 of its 334 s at most an
-// estimated 181 s and 174 s. By the same replay the four parts take 1,002, 1,072, 1,077 and 1,070 s of suites at the
+// estimated 181 s and 174 s. By the same replay the four parts took 1,002, 1,072, 1,077 and 1,070 s of suites at the
 // slowest (part 1 has test's logic checks after them, 52 to 75 s), 865, 935, 958 and 923 s by the medians, and 788 to
-// 993, 881 to 1,068, 825 to 1,066 and 872 to 1,020 s by each run's own times: a job with the 628 s set-up has 1.5 to
+// 993, 881 to 1,068, 825 to 1,066 and 872 to 1,020 s by each run's own times: a job with the 628 s set-up had 1.5 to
 // 1.6 min to spare at the slowest, with 302 s 6.9 to 7.1 min, with up to 70 s 10.8 to 10.9 min, and with up to 70 s a
-// suite's first try stopped at its six minutes takes a job to 25.2 min at most (29.1 min with 302 s). No four parts do
+// suite's first try stopped at its six minutes took a job to 25.2 min at most (29.1 min with 302 s). Since FOLLOW-3 and
+// its review (24 Dec 2026: empty-titles and results-dates longer), by the same replay, part 1 takes 1,021 s and part 3
+// 1,110 s at the slowest, so a job with the 628 s set-up has 1.0 to 1.6 min to spare at the slowest, and with up to
+// 70 s a suite's first try stopped at its six minutes takes a job to 25.7 min at most (29.6 min with 302 s; README.md,
+// "Tests", gives FOLLOW-3's times). No four parts do
 // much better by those times: the suites outside the built site's lane take 8,369 s, so with part 1's logic checks the
 // longest job takes at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s
 // at best, with 37 suites or more moved). The rules hold by those times: the built site's suites, letter-placement and

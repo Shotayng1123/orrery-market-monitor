@@ -528,7 +528,7 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
     // refresh's time, whatever landed. The page's clock is set (Playwright's) and moved two minutes on before each
     // refresh, so that each refresh's answers have a minute of their own; every read but health and the table is held)
     if (pc) for (const start of ["cut", "500"]) {
-      console.log(`\n[FOLLOW-3's review: the header's UPD, the newest payload's time whichever read it answered, health ${start === "cut" ? "with no connection" : "refused"} from the start, ${layout}]`);
+      console.log(`\n[FOLLOW-3's review: the header's UPD, the newest payload's time whichever request it answered, health ${start === "cut" ? "with no connection" : "refused"} from the start, ${layout}]`);
       const T1 = Date.parse("2026-12-24T09:04:20Z"), MIN = 60e3, hm = (t) => new Date(t + 8 * 3600e3).toISOString().slice(11, 16), upd = (t) => `UPD ${hm(t)} SGT`;
       let hnow = start, tnow = "ok", hasks = 0, tables = 0;
       const { ctx, p, errs } = await fresh(b, opts); await p.clock.setFixedTime(new Date(T1));
@@ -613,8 +613,10 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
       both("on its way, then answered with none", want, s1, await settle(p, want, true), errs);
       // (FOLLOW-3, 24 Dec 2026: RESEARCH's count keeps its line while both reads are on their way, "– of –", so the list
       // under it does not move when they land: left out, the search row and a phone's head were a line shorter until then,
-      // and the list stood 8 to 20 px higher; FOLLOW-3's review, 24 Dec 2026, measured 8.3 px on a phone up to 350 px wide,
-      // 11.9 in the one-screen layout at 1,280 x 720 and 20.4 on a computer at 1,920, where FOLLOW-3 said 12 to 15)
+      // and the list stood higher, by more the larger the page's zoom; FOLLOW-3's review and its re-check, 24 Dec 2026,
+      // measured 8.3 px on a phone from 255 to 350 px wide, 11.9 in the one-screen layout at 1,280 x 720, 20.4 on a
+      // computer at 1,920 and 39.7 in the one-screen layout from 4,320 x 2,400 (each size in Research.tsx's countOf);
+      // FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it measured)
       if (name === "RESEARCH") { const g2 = await countLineH(p);
         ck(`FOLLOW-3: the list stays where it stands: ${pc ? "the search row" : "the screen's head"} ${g1} px while both reads are on their way, ${g2} px once read`, g1 != null && g1 > 0 && g1 === g2 && errs.length === 0, { g1, g2, errs }); }
       if (READ[name]?.length) { const h = await heads(p);
