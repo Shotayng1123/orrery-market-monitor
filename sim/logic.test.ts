@@ -3192,16 +3192,20 @@ console.log("\n[H] stock alerts beyond the Nikkei 225 and S&P 500: the day range
       // a step's own fields at its own level (line), the inputs under its with: or env: one level down (sub): a field moved
       // under env: or with: in every job is not the step's (CI-7's re-check: working-directory under env:, continue-on-error
       // under with:, passed)
-      const sub = (x: string, key: string) => new RegExp(`^ {10}${key}: (.*)$`, "m").exec(x)?.[1]?.trim() ?? null;
+      // a step's with: or env: block (the lines below it, indented further), and an input or variable read inside that block
+      // only: an action takes its inputs from with: alone, so path or key moved under env: is no input (CI-7's second
+      // re-check: moved so in every job, restore and save had none and continued on error, and this passed)
+      const blockOf2 = (x: string, map: string) => new RegExp(`^ {8}${map}:\n((?: {10,}.*(?:\n|$))*)`, "m").exec(x)?.[1] ?? "";
+      const sub = (x: string, map: string, key: string) => new RegExp(`^ {10}${key}: (.*)$`, "m").exec(blockOf2(x, map))?.[1]?.trim() ?? null;
       const restore = st("restore"), save = st("save"), keyStep = st("key"), partial = st("partial"), used = st("used");
       const uses = [...wf.matchAll(/^ {6}(?:- | {2})uses: (\S+)$/gm)].map((m) => m[1]);
-      ck(`CI-7: debs-key runs in ${line(keyStep, "working-directory") ?? "no folder of its own"}/ (where Playwright's version is read) and debs-used keys the save by ${sub(used, "KEY") ?? "nothing"}; restore and save are GitHub's own (${line(restore, "uses")}, ${line(save, "uses")}), on ${sub(restore, "path")} and ${sub(save, "path")}, the folder ${CONF} gives apt; 2 minutes each (${line(restore, "timeout-minutes")}, ${line(save, "timeout-minutes")}) and never failing the job; restored by the key debs-key writes, saved by the one debs-used writes and only when it is not the key restored (if: ${line(save, "if") ?? "none"}); every action of the workflow is GitHub's own (${[...new Set(uses)].join(", ")}), and no step caches the browsers`,
-        line(restore, "uses") === "actions/cache/restore@v4" && line(save, "uses") === "actions/cache/save@v4" && sub(restore, "path") === `${DIR}/*.deb` && sub(save, "path") === `${DIR}/*.deb`
+      ck(`CI-7: debs-key runs in ${line(keyStep, "working-directory") ?? "no folder of its own"}/ (where Playwright's version is read) and debs-used keys the save by ${sub(used, "env", "KEY") ?? "nothing"}; restore and save are GitHub's own (${line(restore, "uses")}, ${line(save, "uses")}), on ${sub(restore, "with", "path")} and ${sub(save, "with", "path")}, the folder ${CONF} gives apt; 2 minutes each (${line(restore, "timeout-minutes")}, ${line(save, "timeout-minutes")}) and never failing the job; restored by the key debs-key writes, saved by the one debs-used writes and only when it is not the key restored (if: ${line(save, "if") ?? "none"}); every action of the workflow is GitHub's own (${[...new Set(uses)].join(", ")}), and no step caches the browsers`,
+        line(restore, "uses") === "actions/cache/restore@v4" && line(save, "uses") === "actions/cache/save@v4" && sub(restore, "with", "path") === `${DIR}/*.deb` && sub(save, "with", "path") === `${DIR}/*.deb`
         && line(restore, "timeout-minutes") === "2" && line(save, "timeout-minutes") === "2" && line(restore, "continue-on-error") === "true" && line(save, "continue-on-error") === "true"
-        && sub(restore, "key") === "${{ steps.debs-key.outputs.key }}" && /restore-keys: \|\n {12}\$\{\{ steps\.debs-key\.outputs\.key \}\}\n {12}\$\{\{ steps\.debs-key\.outputs\.any \}\}$/.test(restore)
-        && line(save, "if") === "steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key" && sub(save, "key") === "${{ steps.debs-used.outputs.key }}" && /^ {6}- id: debs$/m.test(restore)
+        && sub(restore, "with", "key") === "${{ steps.debs-key.outputs.key }}" && /^ {10}restore-keys: \|\n {12}\$\{\{ steps\.debs-key\.outputs\.key \}\}\n {12}\$\{\{ steps\.debs-key\.outputs\.any \}\}$/m.test(blockOf2(restore, "with"))
+        && line(save, "if") === "steps.debs-used.outputs.key != steps.debs.outputs.cache-matched-key" && sub(save, "with", "key") === "${{ steps.debs-used.outputs.key }}" && /^ {6}- id: debs$/m.test(restore)
         && keyStep.includes(`printf 'Dir::Cache::Archives "${DIR}/";\\nAPT::Keep-Downloaded-Packages "true";\\n' | sudo tee ${CONF}`)
-        && line(keyStep, "working-directory") === "web" && sub(used, "KEY") === "${{ steps.debs-key.outputs.key }}"
+        && line(keyStep, "working-directory") === "web" && sub(used, "env", "KEY") === "${{ steps.debs-key.outputs.key }}"
         && uses.length > 0 && uses.every((u) => u.startsWith("actions/")) && !/ms-playwright|PLAYWRIGHT_BROWSERS_PATH/.test(wf), { restore, save, uses: [...new Set(uses)] });
       // the three scripts, as the workflow has them, on stand-in files: the folder and the configuration's file moved
       // into a folder of their own (and no sudo), GitHub's expressions given as the runner gives them
