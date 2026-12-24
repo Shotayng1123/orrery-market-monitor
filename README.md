@@ -252,8 +252,9 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   it seen where it does not fit; in the phone layout and the Home Screen frame at 390 and 320 px the short form under
   the price inside the line's height, no tap of its own: a tap on it and one on the price open the stock page, its head
   with the chip, the classic layout without it; its card the stock page's but "since", by date before Tokyo opens; the next print off
-  the limit; NVDA and 1306.T never; EQUITIES' chip (`limit-chip-5` since L-4; since CI-2 `limit-chip-5` on a computer
-  and `limit-chip-8` from the long name to the next print): at the same computer sizes every MOVERS and
+  the limit; NVDA and 1306.T never; EQUITIES' chip (`limit-chip-5` since L-4; since CI-2 `limit-chip-5` its
+  sections [7] to [7c], EQUITIES on a computer, and `limit-chip-8` [7d], [7f], [7g] and [7e], the phone's screen, the
+  long name, at computer sizes too, the phone SCREENER's pick and the next print): at the same computer sizes every MOVERS and
   SCREENER row's box, every cell's and figure's place and every panel's box as with the switch off within 0.05 px,
   MOVERS' chip at the end of NAME beside the whole name only, SCREENER's Last cell and filter
   line, the filters' "1 of N" and "0 of N" and none on a US list, the sector drawer and the hover card, a 37-letter name
@@ -1104,8 +1105,8 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   102.4 s and `limit-chip-8` 85.1 to 98.2 s, every check passing, and in both placements the halves' 111 and 67 check
   lines were the whole's 178, line for line and in its order, and so were the sections' headings. In no run did a half
   take more than 0.528 (`limit-chip-5`) or 0.521 (`limit-chip-8`) of the whole's time; at 0.543 and 0.521 of
-  `limit-chip-5`'s 334 s they take at most an estimated 181 s and 174 s. Part 3 is the runner's `PART_THREE`, and 17
-  suites run in part 4: `accounts`, `dropdowns`, `layout-guard-closed`, `pf-verdicts-forms`, `phone-first`,
+  `limit-chip-5`'s 334 s they take at most an estimated 181 s and 174 s. Part 3 is the runner's `PART_THREE`, and CI-2
+  moved 17 suites into part 4: `accounts`, `dropdowns`, `layout-guard-closed`, `pf-verdicts-forms`, `phone-first`,
   `phone-market`, `portfolio-fixes`, `source-lines-fit` and `stock-page` from part 1, `instrument-pages`, `limit-chip`,
   `limit-chip-5` and `page-top` from part 2, and `header-sizes`, `limit-chip-7`, `phone-frame` and `source-lines` from
   part 3; `limit-chip-8` runs in part 2, last; every other suite stays in its part. By the same times the four parts

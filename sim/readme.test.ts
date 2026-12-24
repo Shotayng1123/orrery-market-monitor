@@ -201,15 +201,23 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   const ci1 = /Since CI-1 \(23 Dec 2026\) `stale-review`, `pf-refused` and `pf-ticket` run in part (\d+) and `sigma-moves` in part (\d+):/.exec(said);
   ck(`CI-1: the README gives stale-review, pf-refused and pf-ticket part ${ci1?.[1] ?? "none"} and sigma-moves part ${ci1?.[2] ?? "none"}, as run.cjs --list runs them (${["stale-review", "pf-refused", "pf-ticket", "sigma-moves"].map((x) => `${x} ${partOf(x) ?? "none"}`).join(", ")})`,
     !!ci1 && ["stale-review", "pf-refused", "pf-ticket"].every((x) => String(partOf(x)) === ci1[1]) && String(partOf("sigma-moves")) === ci1[2], { ci1: ci1?.slice(1) });
-  // CI-2 (23 Dec 2026): a fourth part. The suites the README names as part 4's are run.cjs's part 4, every one of them
-  // (no suite in part 4 that it does not name), the part each came from is a part it is no longer in, and limit-chip-8,
-  // the second half of limit-chip-5's checks, runs in part 2, last in SUITES
-  const ci2 = /Part 3 is the runner's `PART_THREE`, and (\w+) suites run in part (\d+): (.*?) from part 1, (.*?) from part 2, and (.*?) from part 3; `limit-chip-8` runs in part (\d+), last; every other suite stays in its part\./.exec(said);
+  // CI-2 (23 Dec 2026): a fourth part. The 17 suites the README says CI-2 moved into part 4 are each in run.cjs's part
+  // 4, each under the part CI-1's listing ran it in (c42b633's `run.cjs --list`, recorded here: a part named wrongly or
+  // two lists swapped fails), and limit-chip-8, the second half of limit-chip-5's checks, is the last suite part 2 runs
+  // (CI-2's review: a check of part 4's whole list and of the last entry of SUITES failed a suite added later)
+  const CI2_FROM: Record<string, number> = {
+    accounts: 1, dropdowns: 1, "layout-guard-closed": 1, "pf-verdicts-forms": 1, "phone-first": 1, "phone-market": 1, "portfolio-fixes": 1, "source-lines-fit": 1, "stock-page": 1,
+    "instrument-pages": 2, "limit-chip": 2, "limit-chip-5": 2, "page-top": 2,
+    "header-sizes": 3, "limit-chip-7": 3, "phone-frame": 3, "source-lines": 3,
+  };
+  const ci2 = /Part 3 is the runner's `PART_THREE`, and CI-2 moved (\w+) suites into part (\d+): (.*?) from part 1, (.*?) from part 2, and (.*?) from part 3; `limit-chip-8` runs in part (\d+), last; every other suite stays in its part\./.exec(said);
   const named2 = (x: string | undefined) => [...(x ?? "").matchAll(/`([a-z0-9-]+)`/g)].map((m) => m[1]);
   const ci2From = ci2 ? [named2(ci2[3]), named2(ci2[4]), named2(ci2[5])] : [[], [], []], ci2All = ci2From.flat(), p4 = parts.find((p) => String(p.part) === ci2?.[2])?.names ?? [];
-  ck(`CI-2: the README names ${ci2All.length} suites in part ${ci2?.[2] ?? "none"} (it says "${ci2?.[1] ?? "none"}"), as run.cjs --list runs them (part 4: ${p4.length}; named but elsewhere: ${ci2All.filter((x) => !p4.includes(x)).join(", ") || "none"}; in part 4 but not named: ${p4.filter((x) => !ci2All.includes(x)).join(", ") || "none"}), and limit-chip-8 in part ${ci2?.[6] ?? "none"} (run.cjs: ${partOf("limit-chip-8") ?? "none"}), last in SUITES (${suites[suites.length - 1]})`,
-    !!ci2 && Number(ci2[1]) === ci2All.length && ci2[2] === "4" && p4.length === ci2All.length && ci2All.every((x) => p4.includes(x)) && ci2From.every((xs, i) => xs.length > 0 && xs.every((x) => partOf(x) !== i + 1))
-    && String(partOf("limit-chip-8")) === ci2[6] && suites[suites.length - 1] === "limit-chip-8" && partOf("limit-chip-5") === 4, { ci2: ci2?.slice(1, 3), p4, ci2From });
+  const p2 = parts.find((p) => String(p.part) === ci2?.[6])?.names ?? [], wrongFrom = ci2From.flatMap((xs, i) => xs.filter((x) => CI2_FROM[x] !== i + 1));
+  const recorded = Object.keys(CI2_FROM), notNamed = recorded.filter((x) => !ci2All.includes(x)), notRecorded = ci2All.filter((x) => !(x in CI2_FROM));
+  ck(`CI-2: the README says CI-2 moved ${ci2?.[1] ?? "none"} suites into part ${ci2?.[2] ?? "none"} and names ${ci2All.length} (of ${recorded.length} recorded: not named ${notNamed.join(", ") || "none"}; named but not recorded ${notRecorded.join(", ") || "none"}), each in run.cjs --list's part 4 (elsewhere: ${ci2All.filter((x) => !p4.includes(x)).join(", ") || "none"}), under the part CI-1 ran it in (wrongly placed: ${wrongFrom.join(", ") || "none"}), and limit-chip-8 in part ${ci2?.[6] ?? "none"} (run.cjs: ${partOf("limit-chip-8") ?? "none"}), the last suite that part runs (${p2[p2.length - 1] ?? "none"})`,
+    !!ci2 && Number(ci2[1]) === recorded.length && ci2All.length === recorded.length && notNamed.length === 0 && notRecorded.length === 0 && ci2[2] === "4" && ci2All.every((x) => p4.includes(x))
+    && wrongFrom.length === 0 && ci2From.every((xs) => xs.length > 0) && String(partOf("limit-chip-8")) === ci2[6] && p2[p2.length - 1] === "limit-chip-8" && partOf("limit-chip-5") === 4, { ci2: ci2?.slice(1, 3), wrongFrom, notNamed, notRecorded });
 }
 
 {
