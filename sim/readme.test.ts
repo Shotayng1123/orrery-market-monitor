@@ -218,6 +218,23 @@ console.log("\n[AK] what the README says of the checks is what the repository ho
   ck(`CI-2: the README says CI-2 moved ${ci2?.[1] ?? "none"} suites into part ${ci2?.[2] ?? "none"} and names ${ci2All.length} (of ${recorded.length} recorded: not named ${notNamed.join(", ") || "none"}; named but not recorded ${notRecorded.join(", ") || "none"}), each in run.cjs --list's part 4 (elsewhere: ${ci2All.filter((x) => !p4.includes(x)).join(", ") || "none"}), under the part CI-1 ran it in (wrongly placed: ${wrongFrom.join(", ") || "none"}), and limit-chip-8 in part ${ci2?.[6] ?? "none"} (run.cjs: ${partOf("limit-chip-8") ?? "none"}), the last suite that part runs (${p2[p2.length - 1] ?? "none"})`,
     !!ci2 && Number(ci2[1]) === recorded.length && ci2All.length === recorded.length && notNamed.length === 0 && notRecorded.length === 0 && ci2[2] === "4" && ci2All.every((x) => p4.includes(x))
     && wrongFrom.length === 0 && ci2From.every((xs) => xs.length > 0) && String(partOf("limit-chip-8")) === ci2[6] && p2[p2.length - 1] === "limit-chip-8" && partOf("limit-chip-5") === 4, { ci2: ci2?.slice(1, 3), wrongFrom, notNamed, notRecorded });
+  // CI-7 (24 Dec 2026): main's publish run 51484701013 lost test-4 to a 20-minute browser install (1,197 s of apt's
+  // downloads at 18.5 kB/s), and since then each browser job keeps the .deb files in GitHub's cache. What the README says
+  // of it is deploy-web.yml's: how many jobs carry it (all of the browser jobs: one without it fails here), the folder apt
+  // is given and the file that gives it, GitHub's two cache actions and their minutes, the key's form, partial/, and
+  // Playwright's command, unchanged
+  const ci7 = /Since CI-7 \(24 Dec 2026\)(.*?)Each job keeps its 30 minutes\./.exec(said)?.[1] ?? "";
+  const bodies7 = [...wf.matchAll(/^  ([\w-]+):\n((?:(?: {4}.*)?\n)+)/gm)].filter((m) => /^ {6}(?:- | {2})run: node e2e\/run\.cjs --part=\d+$/m.test(m[2]));
+  const carry = bodies7.filter((m) => /^ {6}- id: debs-key$/m.test(m[2]) && /^ {8}uses: actions\/cache\/restore@v4$/m.test(m[2]) && m[2].includes("xargs -r mv -t partial < restored.txt") && /^ {6}- id: debs-used$/m.test(m[2])
+    && /^ {8}uses: actions\/cache\/save@v4$/m.test(m[2]) && /^ {6}- run: npx playwright install --with-deps chromium$/m.test(m[2])).map((m) => m[1]);
+  const folder = /Dir::Cache::Archives "([^"]+)\/"/.exec(wf)?.[1] ?? "", conf = /\| sudo tee (\/etc\/apt\/apt\.conf\.d\/\S+)$/m.exec(wf)?.[1] ?? "";
+  const mins = [...wf.matchAll(/^ {8}uses: actions\/cache\/(?:restore|save)@v4\n {8}timeout-minutes: (\d+)$/gm)].map((m) => m[1]);
+  const keyForm = wf.includes(`echo "key=playwright-debs-$ImageOS-$RUNNER_ARCH-$ImageVersion-pw$(node -p "require('playwright-core/package.json').version")-" >> "$GITHUB_OUTPUT"`);
+  ck(`CI-7: the README says each of the ${nWords[carry.length] ?? carry.length} jobs keeps the .deb files in GitHub's cache (${carry.length} of deploy-web.yml's ${bodies7.length} browser jobs carry it${bodies7.length > carry.length ? `; not ${bodies7.map((m) => m[1]).filter((n) => !carry.includes(n)).join(", ")}` : ""}): apt given ${folder || "no folder"} by ${conf || "no file"}, actions/cache/restore@v4 and actions/cache/save@v4 with ${[...new Set(mins)].join(", ") || "no"} minutes each, the key playwright-debs-<ImageOS>-<arch>-<ImageVersion>-pw<Playwright's version>- (else playwright-debs-<ImageOS>-<arch>-), partial/, and Playwright's command as before`,
+    ci7 !== "" && bodies7.length === 8 && carry.length === bodies7.length && ci7.includes(`each of the ${nWords[carry.length]} jobs writes \`${conf}\``) && conf !== "" && folder === "/var/tmp/playwright-debs" && ci7.includes(`folder \`${folder}\``)
+    && ci7.includes("`actions/cache/restore@v4`") && ci7.includes("`actions/cache/save@v4`") && mins.length === 2 * carry.length && mins.every((m) => m === "2") && ci7.includes("given 2 minutes each")
+    && keyForm && ci7.includes("`playwright-debs-<ImageOS>-<arch>-<ImageVersion>-pw<Playwright's version>-`") && ci7.includes("(else under `playwright-debs-<ImageOS>-<arch>-`,") && ci7.includes("into its `partial/`") && ci7.includes("`npx playwright install --with-deps chromium`"),
+    { carry, folder, conf, mins, keyForm, ci7: ci7.slice(0, 160) });
 }
 
 {

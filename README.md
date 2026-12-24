@@ -1126,6 +1126,50 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   s after `phone-equities` has ended; `index-room-2` now 101 to 125 s after `header-wide` has started (21 to 70 s with
   CI-1's parts); `stale-review`, `pf-refused` and `pf-ticket` still in part 1 and `sigma-moves` in part 2. A part that
   grows towards its 30 minutes is split again; its limit is not raised.
+  Since CI-7 (24 Dec 2026) the `.deb` files of Chromium's system packages come from GitHub's cache where an earlier run
+  downloaded them, and apt checks each against the day's lists before Playwright's install uses it. In main's publish
+  run 51484701013 (2dcca9a, 24 Dec) `test-4` spent 20 min 20 s in `npx playwright install --with-deps chromium`
+  (01:41:55 to 02:02:15 UTC), 1,197 s of it in apt's downloads of 22.2 MB from azure.archive.ubuntu.com at 18.5 kB/s
+  (`fonts-wqy-zenhei` 393 s, `fonts-freefont-ttf` 320 s, `fonts-unifont` 199 s, `fonts-ipafont-gothic` 198 s), and was
+  stopped at its 30 minutes with 12 of its 17 suites passed, so the site was published only by a re-run; `test` of run
+  49314436631 (e0d9fd4, 14 Dec) was stopped so after an install of 1,090 s (1,034 s of downloads, `mesa-libgallium`'s
+  12.4 MB 401 s), and `test-2` of run 46674226602 (66df59c, 1 Dec) failed its install when none of the runner's three
+  mirrors (azure.archive.ubuntu.com, archive.ubuntu.com and security.ubuntu.com, tried in that order) gave apt three of
+  the fonts. Of the 1,432 browser installs that ran to their end (passed or failed) in the 335 `deploy-web` runs that
+  had one (all runs listed, 18 Nov to 24 Dec 2026) the median took 18 s, 42 took 120 s or more, 14 took 300 s or more
+  and 3 took 600 s or more. In December's 1,129 such installs `apt-get update` took 2 to 56 s, the `.deb` downloads
+  under 1 to 1,197 s (median 1 s), their unpacking 3 to 29 s and Chromium, its headless shell and FFmpeg from
+  Playwright's CDN 0 to 32 s (median 7 s); in the 25 installs of 120 s or more the downloads took 111 to 1,197 s, 7,514
+  of their 8,267 s, at 19 to 280 kB/s where the other installs' median was 26 MB/s, the slowest file in each a font
+  (`fonts-wqy-zenhei` in 15) or `mesa-libgallium` (in 5), from azure.archive.ubuntu.com (and in two from
+  us-west-2.ec2.archive.ubuntu.com); in 17 of the 25 apt saw no failed fetch at all, a trickle that no timeout of apt's
+  ends (it has one for silence, none for speed) and that its retries and the runner's other mirrors never see. So each
+  of the eight jobs writes `/etc/apt/apt.conf.d/99playwright-debs`, which gives apt the folder
+  `/var/tmp/playwright-debs` for its downloads and keeps them there, restores into it with `actions/cache/restore@v4`
+  the `.deb` files of the newest save under `playwright-debs-<ImageOS>-<arch>-<ImageVersion>-pw<Playwright's version>-`
+  (else under `playwright-debs-<ImageOS>-<arch>-`, of another runner image or version of Playwright), and moves them
+  into its `partial/`, where apt takes each as a download not finished: a whole file it checks against the lists of that
+  install's own `apt-get update` without asking any mirror, a file that differs it fetches anew, one cut short it
+  completes, and one not restored it downloads. Left in the folder itself a file would be taken on its size alone. Tried
+  for CI-7 on 24 Dec 2026 with Ubuntu 26.04's apt 3.2.0 (the runner's release, with its three mirrors and its amd64v3
+  lists) on the 44 files (28.8 MB) apt fetched for `test-4`'s 12 packages in a bare 26.04.1, restored from a tar by a
+  user other than root as the runner restores them: through `partial/` all 44 were taken in 0.6 s, the same with
+  azure.archive.ubuntu.com unreachable; one with a byte changed was fetched again (97.3 kB) and one cut to half was
+  completed (1,584 kB), each then the archive's file; left in the folder itself, the changed one was kept. Playwright's
+  command, its `apt-get update` and the packages and versions it installs are what they were, and Chromium still comes
+  from Playwright's CDN, not from the cache (in December its downloads took at most 32 s). After the install the folder
+  holds the files that install used (a restored file it did not use stays in `partial/`), and `actions/cache/save@v4`
+  saves them under the same prefix and the first 16 hex digits of the SHA-256 of their sorted names, unless that is the
+  key restored. Restore and save are given 2 minutes each and never fail a job; a job that restores nothing downloads as
+  before. Replayed through December's 1,129 installs in their order (each job's own times; it restores the newest save
+  it may read, of its pull request before main's and of its runner image before another's, the files that save lacks
+  fetched at the job's own rate and the rest taken in 1 s), 1,068 jobs find every file, 57 fetch the 272 to 13,187 kB a
+  new runner image or an Ubuntu update had changed and 4 find no save; the 25 installs of 120 s or more take 15 to 66 s
+  and none takes 120 s (2dcca9a's `test-4` 24 s, e0d9fd4's `test` 57 s). Keyed without the runner image, 35 jobs, not
+  12, would fetch more than 5 MB, as two runner images ran side by side from 9 to 11 Dec. A pull request's runs read
+  their own saves and main's, main's runs only main's: the first runs after CI-7 (its pull request's first and main's
+  first after the merge) download as before, and after a change of the set a job fetches the files that changed. Each
+  job keeps its 30 minutes.
   **The two letter placements.** A line of text is not as wide in every browser: the engineer's machine starts
   Playwright's Chromium through a launcher that adds `--font-render-hinting=none` and `--disable-lcd-text`, and each
   letter keeps its fractional width there; GitHub's runner starts it without them, and a letter takes a whole number
