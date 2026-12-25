@@ -475,13 +475,14 @@ const TABLE = { rows: [ROW("^N225", "Nikkei 225", "equity", "Equities", 1, "TSE"
     // alerts are on their way and where their read failed, "Last – alerts · times in SGT · …" on a computer and in the
     // classic phone layout and "Last – alerts · times in SGT" on a phone, as RESEARCH's "– of –", so that the list
     // under it does not move when they are read. As FOLLOW-3 was first written the head left the count out there with
-    // no dash, and was a line shorter where its words wrap: in the classic layout, where it is a computer's head over a
-    // list 79% of the window wide, at 184 of the 481 widths from 240 to 720 px, 844 px high, 320 and 412 px among them,
-    // where the list moved 12.1 px when the alerts came, and in a phone's new layout from 240 to 284 px, where it moved
-    // 22.0 px up to 269 px and 5.5 px from 270 px; at 390 px it did not move in either. Below, on a computer at this
-    // size, in the classic layout at 320, 390 and 412 px and in a phone's new layout at 260, 280 and 390 px: the head's
-    // height, and the top of what stands under it, the same while the alerts are on their way, once refused and once
-    // read, with none, or with five in a phone's new layout, which draws no alert line when none is read)
+    // no dash, and was shorter at some widths, at text AUTO with COMPACT off, as installed: in the classic layout,
+    // where it is a computer's head over a list 79% of the window wide, a line shorter at 184 of the 481 widths from
+    // 240 to 720 px, 844 px high, 320 and 412 px among them, where the list moved 12.1 px when the alerts came, and in
+    // a phone's new layout from 240 to 284 px, where its words took two lines fewer and the list moved 22.0 px up to
+    // 269 px and 5.5 px from 270 px; at 390 px it did not move in either. Below, on a computer at this size, in the
+    // classic layout at 320, 390 and 412 px and in a phone's new layout at 260, 280 and 390 px: the head's height, and
+    // the top of what stands under it, the same while the alerts are on their way, once refused and once read, with
+    // none, or with five in a phone's new layout, which draws no alert line when none is read)
     const headAt = {};   // on a computer: the list's head on its way and refused, for the check once read
     { console.log(`\n[FOLLOW-3: the alert line's list, its read on its way and then refused, ${layout}]`);
       const { ctx, p, errs, release } = await page(b, opts, q, "#market", { hold: ["alerts"], fail: { alerts: DB } });

@@ -561,24 +561,37 @@ Three sets, none of which needs the real API, the live database or a sign-in:
   until its read has answered, "Last – alerts · times in SGT · …" on a computer and in the classic phone layout and
   "Last – alerts · times in SGT" in a phone's new layout and the Home Screen frame, so that the list under it does not
   move when the alerts are read (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was first
-  written the head left the count out until then, with no dash, and was a line shorter where its words wrap, so that
-  the list under it moved when the alerts came, at text AUTO with COMPACT off: in the classic layout, where the head
-  is a computer's over a list 79% of the window wide and wraps over two to seven lines, 12.1 px at 184 of the 481
-  widths from 240 to 720 px, 844 px high (240 to 246, 269 to 290, 320 to 356, 401 to 459 and 593 to 651 px), read with
-  none, 5, 12 or 50 alerts, and in a phone's new layout and the Home Screen frame 22.0 px from 240 to 269 px and 5.5
-  px from 270 to 284 px, read with 5, 12 or 50; on main the head said "Last 0 alerts" there and kept its height): at
-  text AUTO with COMPACT off the head is as tall, and the box under it where it stood, while the alerts are on their
-  way and once their read is refused as once read with none, 5, 12 or 50 (with 12 and 50 a character longer than with
-  the dash, it took one more line at none of these sizes), at every px from 240 to 720 px, 844 px high, in the classic
-  layout and, with 5, 12 or 50, in a phone's new layout and the Home Screen frame (read with none, a phone draws no
-  alert line), and every 8 px from 760 to 1,920 px, 900 px high, on a computer, and as tall as main's head in each of
-  those states at each of those sizes, but for the table of the alerts once read in the classic layout, which stands
-  below the head's "Notifications…" and so 7.7 px lower than "Loading" at 137 of those widths with 5 alerts and 139
-  with 12 or 50, as on main, and for the list as a whole on a computer from 768 to 960 px wide, whose alert line, once
-  it says more than "loading…", goes to the header's next row and takes the list 35.2 px down with it, with 5, 12 or
-  50 alerts at each width swept there, with none to 816 px and refused to 776 px, as on main; the curve tiles say
-  "loading…", as a
-  chart's tile beside them, and "no curve yet" once read with none, on both layouts; and UPD gives the arrival of the
+  written the head left the count out until then, with no dash, and was shorter at some widths, so that the list under
+  it moved when the alerts came, at text AUTO with COMPACT off, as installed: in the classic layout, where the head is
+  a computer's over a list 79% of the window wide and wraps over two to seven lines, a line shorter, 12.1 px, at 184
+  of the 481 widths from 240 to 720 px, 844 px high (240 to 246, 269 to 290, 320 to 356, 401 to 459 and 593 to 651
+  px), read with none, 5, 12 or 50 alerts, and in a phone's new layout and the Home Screen frame, where the head is
+  never less than the 44 px of its "Notifications…", 22.0 px from 240 to 269 px, where its words took two lines
+  against four once read, and 5.5 px from 270 to 284 px, one line against three, read with 5, 12 or 50, and from 285
+  px, where they took one line fewer or as many, not at all; on main the head said "Last 0 alerts" there and kept its
+  height): at text AUTO with COMPACT off, as installed, the head is as tall, and the box under it where it stood,
+  while the alerts are on their way and once their read is refused as once read with none, 5, 12 or 50 (with 12 and
+  50, a character longer than with the dash, its words took one more line only in a phone's new layout and the Home
+  Screen frame from 393 to 400 px, inside the head's 44 px), at every px from 240 to 720 px, 844 px high, in the
+  classic layout and, with 5, 12 or 50, in a phone's new layout and the Home Screen frame (read with none, a phone
+  draws no alert line), and every 8 px from 760 to 1,920 px, 900 px high, on a computer, and as tall as main's head in
+  each of those states at each of those sizes, but for the table of the alerts once read in the classic layout, which
+  stands below the head's "Notifications…" and so 7.7 px lower than "Loading" at 137 of those widths with 5 alerts and
+  139 with 12 or 50, the two more at 695 and 696 px, where a count of two figures takes "Notifications…" a line down,
+  under the head's words, as on main, and for the list as a whole on a computer from 762 px wide, whose alert line,
+  once it says more than "loading…", goes to the header's next row and takes the list 35.2 px down with it, as on
+  main, up to a width set by the line's words: with the stand-in's 5, 12 or 50 alerts to 997 px while it says "NEW
+  ALERT" over the newest, raised minutes before, and to 964 px once it says "ALERT", the same alerts two hours older,
+  the newest raised that day in both, with none to 820 px and refused to 779 px (every px near each end, every 8 px
+  between); with GitHub's letter placement, measured the same way, the head is as tall, and the box under it where it
+  stood, in each state at each of those sizes, but for the table of the alerts, 7.7 px lower than "Loading" in the
+  classic layout at 136 of those widths with 5 alerts and 138 with 12 or 50 (the two more at 694 and 695 px) and 9.7
+  px lower on a computer at 1,664 px, where "Notifications…" stands on a third line (at every px near it, from 1,659
+  to 1,665 px with 5, 12 or 50 alerts, and from 1,666 to 1,668 px with 12 or 50, where a count of two figures takes it
+  there, 9.7 to 9.8 px), and for the list as a whole, which moves from 765 px to 1,002 px while the line says "NEW
+  ALERT" and to 969 px once it says "ALERT", with none to 824 px and refused to 782 px, each as on main; the curve
+  tiles say "loading…", as a chart's tile beside them, and "no curve yet" once read with none, on both layouts; and
+  UPD gives the arrival of the
   newest payload of the visit, whichever request it answered, and is kept over a refresh where none lands (since
   FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was first written it was set only when health's answer landed, and stood
   blank, or at an older time, beside a market table that had landed where health was refused or cut): a payload is an

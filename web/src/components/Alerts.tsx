@@ -334,12 +334,15 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
           FOLLOW-3 (24 Dec 2026): the head counts the alerts, and the list says there are none, only once the alerts are
           read; while the read is on its way the list says "Loading", and where it failed with nothing on hand "Not read"
           over its words (ERR-2's ReadEmpty). It said "Last 0 alerts" over "No excessive moves recorded yet." there.
-          Until then a dash stands for the count, "Last – alerts", as RESEARCH's "– of –", so the head keeps its lines and
-          the list under it does not move when the alerts are read (the fourth re-check of FOLLOW-3's review, 24 Dec
-          2026: as FOLLOW-3 was first written the count was left out with no dash, and the head was a line shorter where
-          its words wrap, so the list moved when they came, at text AUTO with COMPACT off 12.1 px in the classic phone
-          layout, which draws a computer's head over a list 79% of the window wide, at 184 of the 481 widths from 240 to
-          720 px, and 22.0 or 5.5 px in a phone's new layout from 240 to 284 px; README.md gives the sizes measured). */}
+          Until then a dash stands for the count, "Last – alerts", as RESEARCH's "– of –", so that the head keeps its
+          height when the alerts are read, at each size README.md gives; there, at some widths, a count of two figures
+          still takes the head's "Notifications…" a line down, under its words, and the table of the alerts with it, as
+          on main, and README.md names them (the fourth re-check of FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was
+          first written the count was left out with no dash, and the head was shorter at some widths, so the list moved
+          when they came, at text AUTO with COMPACT off, as installed, 12.1 px in the classic phone layout, which draws
+          a computer's head over a list 79% of the window wide, where its words took a line fewer, at 184 of the 481
+          widths from 240 to 720 px, and 22.0 or 5.5 px in a phone's new layout from 240 to 284 px, where they took two
+          lines fewer). */}
       {open && (phone ? (
         <div className="aldrop ph" ref={drop}>
           <div className="minih"><Sig>{`Last ${a.data ? rows.length : "–"} alerts · times in SGT`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
