@@ -909,7 +909,11 @@ What the Monitor does about it:
 
 - **On screen.** `health.feed` (`_shared/feedhealth.ts`) reads the prints themselves: among the instruments whose
   market is open, and has been for half an hour, it takes the one that printed most recently, allowing each
-  market its feed's own delay; if even that one is more than twenty minutes behind, the feed has stopped. In the
+  market its feed's own delay; if even that one is more than twenty minutes behind, the feed has stopped. On its
+  own 25 December or 1 January, an exchange whose holidays the Monitor does not hold (every one but those with dates
+  in `sessions_cal`, Tokyo and New York) counts only once it has printed that day, by its own clock: until 25 Dec
+  2026 the day before's prints of the exchanges shut that day read as a stopped feed once Tokyo and Shanghai had
+  closed, and from 07:00 UTC every run of the second path gave up with a red run. In the
   week's first hours a currency's or a future's print from before the weekend is not counted: the session table
   opens currencies on Sunday at 17:00 New York, and the source's own bars for them begin on Monday at 00:00 UTC, so
   until half an hour after that hour Friday's prints say nothing about the feed; one that has printed since the week

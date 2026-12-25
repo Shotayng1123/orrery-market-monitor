@@ -56,6 +56,16 @@ export function feedState(prints: Print[], nowMs: number, holidays: Holidays = {
     // currencies and futures have no exchange calendar here, and on the two days the whole world is shut they do
     // not trade either: without this, 25 December and 1 January would read as a feed that has stopped
     if ((m.id === "FX" || m.id === "CME") && WORLD_SHUT.has(now.toISOString().slice(5, 10))) continue;
+    // nor do most exchanges on those two days, and the Monitor holds the holidays of only a few (sessions_cal; the
+    // markets with no date there read as open on every weekday): on its own 25 December or 1 January, an exchange
+    // whose holidays are not held counts only once it has printed that day, by its own clock. Its print from the day
+    // before says nothing about the feed (25 Dec 2026: from 07:00 UTC, with Tokyo and Shanghai closed for the day,
+    // Mumbai, then Frankfurt, Zurich and London, then São Paulo and Mexico City read as open with the day before's
+    // prints, the feed as stopped, and every run of the second path gave up with a red run)
+    if (m.id !== "CRYPTO" && m.id !== "FX" && m.id !== "CME" && !holidays[m.id]?.size) {
+      const day = partsIn(m.tz, now).ymd;
+      if (WORLD_SHUT.has(day.slice(5)) && partsIn(m.tz, new Date(t)).ymd < day) continue;
+    }
     // open now, and already open a while ago: just after an open or a lunch break the newest print is the one
     // from before it, and says nothing about the feed
     if (!open(m, now) || !open(m, new Date(nowMs - (FEED_OPEN_MIN + m.delayMin) * 60000))) continue;
