@@ -34,12 +34,26 @@ export function EarningsCalendar({ tick }: { tick: number }) {
   const rows = useMemo(() => calendarDays(earningsRows(e.data).filter((r) => (region === "All" || REGION(r) === region) && (!big || (r.mcapUsd ?? 0) >= 1e10))), [e.data, region, big]);
   const box = useRef<HTMLDivElement>(null);
   useRowCap(box, 10, "tr.ecrow", "tr.cls", [rows.length > 0]);   // phone: ten companies at a time, the rest by scrolling inside the panel
+  // the note beside the picks gives its count of companies only once the dates are read, a dash in its place until then
+  // (FOLLOW-3, 24 Dec 2026: "0 companies" stood beside "Loading results dates", and beside "Not read" over a read that
+  // failed with nothing on hand, where no count is known; a read asked again, or refused, with the dates on hand keeps
+  // the count of those drawn). The dash is one figure wide, so the note keeps its length for a count of one figure, and
+  // is one or two characters longer once read for a count of two or three (FOLLOW-3's review, 24 Dec 2026: it said the
+  // dash kept the note's length). Measured at text AUTO with COMPACT off, the picks' row is as tall while the dates are
+  // on their way as once read, with 5, 43, 95, 143 and 956 companies, at every 8 px from 760 to 1,920 px on a computer,
+  // and with 5, 43 and 95 at every px from 300 to 500 px in the classic phone layout; with 143 or 956 the classic
+  // layout's note takes one more line once read at 335 to 340 px wide, and the row grows from 115.4 to 131.4 px, as on
+  // main ("0 companies" there). With the count left out (the stand-in's 43 companies, text AUTO, COMPACT off) the
+  // classic layout's note was a line shorter until the dates came at 55 of those 201 widths (390 px among them), and a
+  // computer's at 54 of the 1,200 from 721 to 1,920 px, every px from 727 to 780 (FOLLOW-3's review and its re-check,
+  // 24 Dec 2026), and the list stood 16 px higher there (a phone's note, "Yahoo Finance · …" until then, leaves the
+  // count out: it stands under its list; FOLLOW-2's review)
   return (
     <>
       <div className="chips ernchips">
         <Pick label="Region" value={region} options={REGIONS} onChange={setRegion} />
         <Pick label={MKT_CAP} value={big ? "big" : "all"} options={SIZES} onChange={(v) => setBig(v === "big")} />
-        <span className="mut" style={{ marginLeft: 4 }} id="ern-note" title="Each company's day in its own market (Tokyo, New York …), as the source gives it. No time of day: the source gives a time with the date but does not say that it is the company's release time.">{rows.length} companies · {RESULTS_NOTE} · {MARKS_NOTE}</span>
+        <span className="mut" style={{ marginLeft: 4 }} id="ern-note" title="Each company's day in its own market (Tokyo, New York …), as the source gives it. No time of day: the source gives a time with the date but does not say that it is the company's release time.">{e.data ? rows.length : "–"} companies · {RESULTS_NOTE} · {MARKS_NOTE}</span>
       </div>
       {rows.length ? (
         <div className="calwrap" ref={box}><table className="mini calT ernT">

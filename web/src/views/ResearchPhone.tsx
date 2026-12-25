@@ -9,7 +9,7 @@ import { allRead, failedTitle } from "../lib/failed";
 import { pageScroll, scrollToY } from "../lib/scroller";
 import type { Note, Report } from "../lib/types";
 import { fmtStampSafe } from "./shared";
-import { kindOf, KINDS, pieceDate, type Item, type Kind } from "./Research";
+import { countOf, kindOf, kindOptions, pieceDate, type Item, type Kind } from "./Research";
 
 /** RESEARCH for a phone (preview, lib/phone.ts; Shota, 17 Nov 2026). The tab opens on the titles, newest first; a
  *  tap opens the piece in their place, at reading size, and the phone's Back (or the button) returns to the list
@@ -28,6 +28,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
   const words = find.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const shown = items.filter((i) => (filter === "All" || i.kind === filter) && (!words.length || words.every((w) => `${i.title} ${pieceDate(i.d)} ${i.kind}`.toLowerCase().includes(w))));
   const has = (k: Kind) => items.some((i) => i.kind === k);
+  const list = allRead(reports, notes), read = list.data != null;   // both reads answered (FOLLOW-3, as Research.tsx)
   const sel = sub ? items.find((i) => i.key === sub) ?? null : null;
   const reading = !!sel;
   const listY = useRef(0), viaList = useRef(false);   // where the list was left, and whether the piece was opened from it
@@ -72,7 +73,11 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
     );
   }
   return (
-    <Screen title="Research" sub={`${shown.length} of ${items.length} pieces`} right={<Pick<Kind | "All"> label="Kind" value={filter} options={[{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) ? k : `${k} (to be added)`, disabled: !has(k) }))]} onChange={setFilter} />}>
+    // (the count, and a kind's "(to be added)", only once both reads have answered, the count "– of –" until then: FOLLOW-3,
+    // 24 Dec 2026, as Research.tsx. A phone's MARKETS, EQUITIES, RATES & FX and WATCHLIST say "loading…" on this line, then
+    // their read's failure, and NEWS "times in SGT" throughout; which form a phone's screens keep is the owner's to rule:
+    // FOLLOW-3's review)
+    <Screen title="Research" sub={`${countOf(shown.length, items.length, read)} pieces`} right={<Pick<Kind | "All"> label="Kind" value={filter} options={kindOptions(has, read)} onChange={setFilter} />}>
       <input className="mp-find" type="text" placeholder="Search titles, e.g. nvidia or 14 nov" value={find} onChange={(e) => setFind(e.target.value)} />
       {shown.length ? (
         <div className="mp-card">
@@ -83,7 +88,7 @@ export function ResearchPhone({ tick, sub, onSub }: { tick: number; sub?: string
             </button>
           ))}
         </div>
-      ) : <div className="mp-card">{items.length ? <Empty title="Nothing matches">Clear the search box or pick another kind.</Empty> : <ReadEmpty read={allRead(reports, notes)} title="Nothing published yet">{reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</ReadEmpty>}</div>}
+      ) : <div className="mp-card">{items.length ? <Empty title="Nothing matches">Clear the search box or pick another kind.</Empty> : <ReadEmpty read={list} title="Nothing published yet">{reports.error ?? notes.error ?? "Daily notes arrive around 07:00 SGT, the weekly strategy report on Fridays at 15:00 SGT."}</ReadEmpty>}</div>}
     </Screen>
   );
 }

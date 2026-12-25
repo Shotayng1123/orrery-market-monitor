@@ -15,6 +15,10 @@
 //     missing mark as false, no "conf." at all (the reviewer's F4); each row's tooltip with the company's memberships, the
 //     lists read for personal use credited after them, "· NK225 (Nikkei · personal use)", "· SP500, NDX (Nasdaq ·
 //     personal use)" (W7-B2 of IDX-1c's check).
+//   - FOLLOW-3 (24 Dec 2026): NEWS › Results calendar on a computer and in the classic phone layout gives its count of
+//     companies only once the dates are read, a dash in its place until then ("– companies"), never "0 companies" beside
+//     "Loading results dates" or "Not read", its picks' row as tall then as once read (the list under it does not move),
+//     and keeps the count while the dates on hand are read again and where that read is refused.
 // The expected days are worked out here with the browser's own calendar for each market, not with the page's code.
 // Run from web/:  node e2e/run.cjs results-dates   (the runner starts the servers this needs; see e2e/run.cjs)
 const { chromium, devices } = require("playwright");
@@ -160,6 +164,68 @@ const mockAnswer = (p, action, params) => p.evaluate(async ([a, q]) => { const {
       ck(`the line under the picks: "${v.note.slice(0, 160)}…"${phone ? "" : `; the first column is "${v.head?.[0]}"`}`, /Yahoo Finance · each company's day in its own market · no time of day: the source states no release time · conf\. or est\. as Yahoo marks the date; a Tokyo company's est\. until JPX's own calendar is read/.test(v.note) && (phone || v.head?.[0] === "Date"), { note: v.note, head: v.head });
       ck("no page errors", errs.length === 0, errs);
       await ctx.close(); }
+    }
+
+    // FOLLOW-3 (24 Dec 2026; on main too): a computer's RESULTS CALENDAR, and the classic phone layout's (?phone=old),
+    // which draws the same component, give the count of companies beside the picks only once the dates are read, as a
+    // phone's note under the results calendar has since FOLLOW-2's review: they said "0 companies · Yahoo Finance · …"
+    // beside "Loading results dates", and beside "Not read" over Yahoo Finance's 502 or over no connection. Until then a
+    // dash stands in its place, "– companies", one figure wide, and with the stand-in's 43 companies the picks' row keeps
+    // its height (left out, the classic layout's note was a line shorter here, at 390 px, and the list under it stood 16
+    // px higher until the dates came; with a count of three figures the note is two characters longer once read, and at
+    // 335 to 340 px wide the classic layout's row one line taller, as on main: FOLLOW-3's review, 24 Dec 2026). The
+    // source and the marks stay. After the 502 the refused read is asked again at the next refresh and answered (the
+    // count of the companies drawn, the row as tall as before); on a computer the page then goes on: asked again at the
+    // refresh that moves its half-hour (the refresh button pressed until it is) and refused (the database's 500), and
+    // asked again at the next refresh, on its way: the count stays, the dates on hand (a count given only while no read
+    // is on its way, or only while none has failed, fails here)
+    for (const [how, fail] of [["Yahoo Finance's 502", "502"], ["no connection", "cut"]]) {
+      const lay = phone ? "the classic phone layout (?phone=old)" : "a computer", readBack = fail === "502", reread = !phone && readBack;
+      console.log(`\n[FOLLOW-3: NEWS › Results calendar, ${lay}: its count of companies once its dates are read; held, then ${how}${reread ? ", then read, read again and refused, and asked again" : readBack ? ", then read" : ""}]`);
+      const { ctx, p, errs } = await page(b, opts);
+      // each read of the dates answered as `now` says when it is asked ("hold:X": held until `go`, then X; "ok": the
+      // stand-in's), every ask of a phase alike (a page in development asks twice as a panel is drawn)
+      let now = `hold:${fail}`, asks = 0, health = 0, go; const gate = () => new Promise((res) => { go = res; }); let held = gate();
+      const J = (r, status, body) => r.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) }).catch(() => {});
+      await routes(p);
+      await p.route("**/fakeapi?*", async (r) => { const a = new URL(r.request().url()).searchParams.get("action");
+        if (a === "health") { health++; return r.fallback(); }
+        if (a !== "earnings") return r.fallback();
+        asks++; let x = now;
+        if (x.startsWith("hold:")) { await held; x = x.slice(5); }
+        return x === "502" ? J(r, 502, { error: "Yahoo Finance could not be read" }) : x === "500" ? J(r, 500, { error: "the Monitor's database could not be read" }) : x === "cut" ? r.abort("internetdisconnected").catch(() => {}) : r.fallback(); });
+      await p.goto(STANDIN + (phone ? "?phone=old" : "") + "#news", { waitUntil: "domcontentloaded" }); await p.waitForSelector(".panel", { timeout: 8000 }); await p.waitForTimeout(600);
+      // (the page and its faces loaded before the picks' row is measured: a face that lands later moves a line by a pixel)
+      await p.waitForLoadState("load").catch(() => {}); await p.evaluate(() => document.fonts.ready.then(() => null));
+      await p.locator('select[aria-label="Type"]').first().selectOption("earnings");
+      const look = () => p.evaluate(() => { const pn = [...document.querySelectorAll(".panel")].find((e) => e.querySelector(":scope > .phead > .t")?.textContent.trim() === "RESULTS CALENDAR"), box = pn?.querySelector(".empty");
+        return { note: document.querySelector("#ern-note")?.textContent.replace(/\s+/g, " ").trim() ?? null, title: box?.querySelector(":scope > b")?.textContent ?? null, line: box ? box.textContent.slice((box.querySelector(":scope > b")?.textContent ?? "").length).trim() : null, rows: pn?.querySelectorAll("table.ernT tr.ecrow").length ?? -1, bar: document.querySelector("#netbar")?.textContent.trim() ?? null,
+          row: Math.round((document.querySelector(".ernchips")?.getBoundingClientRect().height ?? 0) * 10) / 10 }; });
+      const until = async (f) => { let v; for (let i = 0; i < 60; i++) { v = await look(); if (f(v)) break; await p.waitForTimeout(100); } return v; };
+      const words = fail === "502" ? "Yahoo Finance could not be read" : "No connection to the Monitor's server";
+      const v1 = await until((v) => v.title === "Loading results dates"); go();
+      const v2 = await until((v) => v.title === "Not read"); await p.waitForTimeout(800); const v2b = await look();
+      const bare = (n) => /^– companies · Yahoo Finance · each company's day in its own market · no time of day: the source states no release time · conf\. or est\. as Yahoo marks the date; a Tokyo company's est\. until JPX's own calendar is read$/.test(n ?? "");
+      ck(`the dates on their way: "${v1.title}", its note "${v1.note}"; then ${how} with nothing on hand: "${v2b.title}" over "${v2b.line}", its note "${v2b.note}": no count of companies where none is known, a dash in its place, the source and the marks as before`,
+        v1.title === "Loading results dates" && bare(v1.note) && v2.title === "Not read" && v2b.title === "Not read" && v2b.line === words && bare(v2.note) && bare(v2b.note) && errs.length === 0, { v1, v2, v2b, errs });
+      // the refresh button, pressed until the dates are asked again (each press asks health, then moves the page's tick)
+      // (the number of presses it took, 0 where 45 did not)
+      const press = async (n0) => { let i = 0; for (; i < 45 && asks === n0; i++) { const h = health; await p.locator("#nxt").click(); for (let j = 0; j < 80 && health === h; j++) await p.waitForTimeout(25); await p.waitForTimeout(60); } return asks > n0 ? i : 0; };
+      let a1 = 0, v3b = null;
+      if (readBack) {
+        now = "ok"; const n0 = asks; a1 = await press(n0); await until((v) => v.rows > 0); await p.waitForTimeout(300); v3b = await look();
+        ck(`the picks' row ${v1.row} px while the dates were on their way and ${v2b.row} px over "Not read", then read (${a1 ? `asked again at press ${a1}` : "not asked"}): ${v3b.rows} companies drawn, "${(v3b.note ?? "").split(" · ")[0]}", the row ${v3b.row} px: the list under it where it stood`,
+          a1 > 0 && v3b.rows > 0 && v1.row > 0 && v1.row === v3b.row && v2b.row === v3b.row && (v3b.note ?? "").startsWith(`${v3b.rows} companies · `) && errs.length === 0, { v1, v2b, a1, v3b, errs });
+      }
+      if (reread) {
+        now = "500"; const n1 = asks, a2 = await press(n1), v4 = await until((v) => /^The Monitor's database could not be read\. Data from /.test(v.bar ?? "")); await p.waitForTimeout(300); const v4b = await look();
+        held = gate(); now = "hold:ok"; const n2 = asks, a3 = await press(n2); await p.waitForTimeout(500); const v5 = await look(); go(); await p.waitForTimeout(500); const v6 = await look();
+        const counted = (v, n) => (v.note ?? "").startsWith(`${n} companies · Yahoo Finance · each company's day in its own market · `) && /conf\. or est\. as Yahoo marks the date/.test(v.note ?? "");
+        ck(`then asked again at the next refresh (${a1 ? `asked at press ${a1}` : "not asked"}) and read, ${v3b.rows} companies drawn: its note "${v3b.note}"; asked again at the refresh that moves its half-hour (${a2 ? `asked at press ${a2}` : "not asked"}) and refused (${/^The Monitor's database could not be read\. Data from /.test(v4.bar ?? "") ? "the connection bar: the database's words over the dates on hand" : `the bar "${v4.bar}"`}), ${v4b.rows} drawn: "${v4b.note}"; asked again at the next refresh (${a3 ? `asked at press ${a3}, on its way` : "not asked"}), ${v5.rows} drawn: "${v5.note}"; then answered: "${v6.note}"`,
+          a1 && v3b.rows > 0 && counted(v3b, v3b.rows) && a2 && /^The Monitor's database could not be read\. Data from /.test(v4.bar ?? "") && v4b.rows === v3b.rows && counted(v4b, v3b.rows)
+          && a3 && v5.rows === v3b.rows && counted(v5, v3b.rows) && v6.rows === v3b.rows && counted(v6, v3b.rows) && errs.length === 0, { a1, v3b, a2, v4, v4b, a3, v5, v6, errs });
+      }
+      go(); await ctx.close();
     }
   }
   await b.close();

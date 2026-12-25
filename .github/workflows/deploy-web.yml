@@ -40,7 +40,8 @@ jobs:
   # by each suite's slowest time in 72 of that day's browser jobs (38b1ff9 to 31f81e1, and ba988e2's), the three parts'
   # suites take 1,359 to 1,424 s, so such a set-up would run every job over its 30 minutes. Part 3 is run.cjs's
   # PART_THREE since, and part 4 (--part=4) every suite in none of its three lists, so a suite added later runs there;
-  # by those times the four parts' suites take 1,002 to 1,077 s (README.md, "Tests", and run.cjs say how).
+  # by those times the four parts' suites took 1,002 to 1,077 s, and since FOLLOW-3 and its review (24 Dec 2026) by the
+  # same replay 1,021 to 1,114 s (README.md, "Tests", and run.cjs say how).
   # Since slice 8 (23 Nov 2026) each part runs in both letter placements (web/e2e/placement.cjs): `test`, `test-2`,
   # `test-3` and `test-4` in the browser's own, GitHub's (each letter on whole px), and `test-installed`,
   # `test-2-installed`, `test-3-installed` and `test-4-installed` with E2E_PLACEMENT=installed, as the engineer's machine

@@ -481,7 +481,9 @@ export function EquitiesView({ sub, onSub, tick }: { sub: string; onSub: (s: str
       <Panel no="01" title={ix.label} span={8} k="eq-index" aux={<><KeyDataLink symbol={ix.symbol} name={main && !main.proxyFor ? main.name : ix.symbol} />{main?.proxyFor && <span className="badge proxy" title="1306.T, an ETF, stands in for TOPIX: its prices, intraday and daily, are Yahoo Finance's. No JPX value of the index is read.">PROXY</span>}</>}>
         {main ? <div className="bigwrap"><ChartPanel row={main} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="large" axes /></div> : <ReadEmpty read={table} title="Awaiting the data feed">{table.error ?? "The index chart loads with the market table."}</ReadEmpty>}
       </Panel>
-      <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={`${support.length} of 4`}>
+      {/* its count only once the table is read (FOLLOW-3, 24 Dec 2026: "0 of 4" stood over "Loading", and over "Not read"
+          where the table's read failed with nothing on hand) */}
+      <Panel no="02" title={DRIVERS.toUpperCase()} span={4} k="eq-drivers" aux={table.data ? `${support.length} of 4` : ""}>
         {support.length ? <div className="sqgrid">{support.map((r) => <ChartPanel key={r.symbol} row={r} period={period} tick={tick} sigmaWindow={sigmaWindow} shape="square" />)}</div> : <ReadEmpty read={table} title="Drivers">Four related markets shown beside the index (an index future, other indices, a currency, a yield, the VIX or copper) load with the market table.</ReadEmpty>}
       </Panel>
       <Panel no="03" title="SECTOR PERFORMANCE" span={6} k="eq-sectors" auxShort={s ? <SrcParts parts={[...statsShort, "GICS"]} /> : undefined} auxCompact={s ? <SrcParts parts={statsCompact} /> : undefined} auxMin={s ? <SrcParts parts={statsMin(true)} /> : undefined} aux={<>{statsAux} · <span title={sectorsTip(sx, here)}>GICS sectors · cap-weighted</span></>}>{s ? <Sectors s={s} onSector={setDrawer} here={here} /> : noStats}</Panel>

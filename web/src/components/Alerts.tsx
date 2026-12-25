@@ -11,6 +11,7 @@ import { alertFigWord, alertHeadline, sigmaNoteLine } from "../lib/alertline";
 import { Sig } from "./Sig";
 import { alertLimCard, LIM_WORD, useLimitChip } from "../lib/limit";
 import { usePhone } from "../lib/phone";
+import { ReadEmpty } from "./Panel";
 
 const SEEN_KEY = "om_alert_seen";
 const NEW_FOR_MS = 30 * 60e3;   // an alert nobody has opened stays lit for half an hour after it was raised
@@ -227,6 +228,8 @@ function useListChips(drop: RefObject<HTMLDivElement | null>, listKey: string): 
   }, [drop, listKey]);
 }
 
+/** What the list says where the alerts are read with none. */
+const NONE_YET = "No excessive moves recorded yet.";
 /** Alerts: the latest one as a single line next to the tabs, refreshed with every load; click for the last
  *  twenty. Excessive moves (a single stock beyond ±5% intraday if it is a large company, ±7% otherwise; an index beyond ±3%) and news alerts: buybacks
  *  and guidance revisions at companies worth USD 5bn or more, M&A with a stated size of USD 1bn or more.
@@ -327,10 +330,22 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
           colour; the message, wrapping; for a σ move its kind, window and source under it. A tap opens the page (the
           article for a news alert, whose company keeps its own button). The rules are a note under the list.
           A computer: the message wraps; the time, the kind and the figure never leave the box.
-          The head says once that the times are in SGT. */}
+          The head says once that the times are in SGT.
+          FOLLOW-3 (24 Dec 2026): the head counts the alerts, and the list says there are none, only once the alerts are
+          read; while the read is on its way the list says "Loading", and where it failed with nothing on hand "Not read"
+          over its words (ERR-2's ReadEmpty). It said "Last 0 alerts" over "No excessive moves recorded yet." there.
+          Until then a dash stands for the count, "Last – alerts", as RESEARCH's "– of –", so that the head keeps its
+          height when the alerts are read, at each size README.md gives; there, at some widths, a count of two figures
+          still takes the head's "Notifications…" a line down, under its words, and the table of the alerts with it, as
+          on main, and README.md names them (the fourth re-check of FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was
+          first written the count was left out with no dash, and the head was shorter at some widths, so the list moved
+          when they came, at text AUTO with COMPACT off, as installed, 12.1 px in the classic phone layout, which draws
+          a computer's head over a list 79% of the window wide, where its words took a line fewer, at 184 of the 481
+          widths from 240 to 720 px, and 22.0 or 5.5 px in a phone's new layout from 240 to 284 px, where they took two
+          lines fewer). */}
       {open && (phone ? (
         <div className="aldrop ph" ref={drop}>
-          <div className="minih"><Sig>{`Last ${rows.length} alerts · times in SGT`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
+          <div className="minih"><Sig>{`Last ${a.data ? rows.length : "–"} alerts · times in SGT`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
           {rows.length ? rows.map((r) => {
             const sg = isSigma(r), v = sg ? r.sigma ?? null : isNews(r) ? null : r.pct;
             const body: ReactNode = <>
@@ -341,16 +356,16 @@ export function Alerts({ tick, phone = false }: { tick: number; phone?: boolean 
             const go = () => { setOpen(false); openAsset(r.symbol); };
             if (isNews(r) && r.url) return <a className="nw-row" key={r.id} data-kind={r.kind} href={r.url} target="_blank" rel="noreferrer" title="Open the article">{body}{hasPage(r) && <span className="nw-tk"><button type="button" title={`Open ${r.name}`} onClick={(e) => { e.preventDefault(); e.stopPropagation(); go(); }}>{r.name}</button></span>}</a>;
             return hasPage(r) ? <div className="nw-row" key={r.id} data-kind={r.kind} role="button" tabIndex={0} title={`Open ${r.name}`} onClick={go}>{body}</div> : <div className="nw-row plain" key={r.id} data-kind={r.kind}>{body}</div>;
-          }) : <div className="empty">No excessive moves recorded yet.</div>}
+          }) : a.data ? <div className="empty">{NONE_YET}</div> : <ReadEmpty read={a} title={NONE_YET} />}
           <p className="mp-note alrules">Stock moves beyond ±5% intraday (large companies) or ±7%, index moves beyond ±3%, σ moves from 2.5σ (a currency, yield, commodity, volatility index, future or coin against its own daily changes over 63 sessions), buybacks and guidance changes (USD 5bn+ companies), M&A (USD 1bn+).</p>
         </div>
       ) : (
         <div className="aldrop" ref={drop}>
           {/* the head is upper-cased (.minih): every σ in it stays σ, never the sum sign Σ (the designer's D-11) */}
-          <div className="minih"><Sig>{`Last ${rows.length} alerts · times in SGT · stock ±5% intraday (large companies) or ±7% · index ±3% · σ moves from 2.5σ · buybacks and guidance (USD 5bn+ companies) · M&A (USD 1bn+)`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
+          <div className="minih"><Sig>{`Last ${a.data ? rows.length : "–"} alerts · times in SGT · stock ±5% intraday (large companies) or ±7% · index ±3% · σ moves from 2.5σ · buybacks and guidance (USD 5bn+ companies) · M&A (USD 1bn+)`}</Sig><span className="lnk alntf" title="Get these alerts as notifications on this device" onClick={() => { setOpen(false); openNotify(); }}>Notifications…</span></div>
           {rows.length ? (
             <table className="secT"><tbody>{rows.map((r) => <tr key={r.id} data-kind={r.kind} title={fmtStamp(r.at)}><td className="l mut num al-t">{fmtWhen(r.at)}</td><td className="l al-msg">{isNews(r) && r.url ? <><a href={r.url} target="_blank" rel="noreferrer" title="Open the article">{r.msg}</a>{hasPage(r) && <span className="lnk alpg" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}> ›</span>}</> : hasPage(r) ? <span className="lnk" title={`Open ${r.name}`} onClick={() => { setOpen(false); openAsset(r.symbol); }}>{r.msg}</span> : r.msg}{isSigma(r) && r.note && <small className="alnote">{r.note}</small>}{deskLim && r.pct != null && chip(r)}</td><td className="l mut al-kind">{isNews(r) || isSigma(r) ? KIND_LABEL[r.kind] : r.kind === "index" ? "index" : r.market}</td><td className={`num al-fig ${signCls(isSigma(r) ? r.sigma : r.pct, 1)}`}>{isNews(r) ? "" : isSigma(r) ? fmtSigma(r.sigma) : r.pct == null ? "" : fmtPct(r.pct, 1)}</td></tr>)}</tbody></table>
-          ) : <div className="empty">No excessive moves recorded yet.</div>}
+          ) : a.data ? <div className="empty">{NONE_YET}</div> : <ReadEmpty read={a} title={NONE_YET} />}
         </div>
       ))}
     </div>

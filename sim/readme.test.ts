@@ -9,7 +9,8 @@
 // and no sentence of either can stop a deploy. It reads files with Node's own fs and imports two files that import
 // nothing (jobs/probes/lib.ts, web/src/lib/labels.ts; [ST] loads jobs/lib/statsrun.ts, which imports nothing
 // either; [S9] imports web/src/lib/membersigma.ts, whose two imports, lib/fmt.ts and lib/time.ts, import nothing; [S10]
-// web/src/lib/contrib.ts, whose three, lib/fmt.ts, lib/labels.ts and lib/time.ts, import nothing), so
+// web/src/lib/contrib.ts, whose three, lib/fmt.ts, lib/labels.ts and lib/time.ts, import nothing; [FL3] loads
+// web/src/lib/prefs.ts, which imports nothing), so
 // jobs/ alone installed is enough; and it runs web/e2e/run.cjs --list, which needs only Node's own modules
 // and starts nothing (CI-3).
 import { existsSync, mkdtempSync, readdirSync, readdirSync as readDir, readFileSync as readText, rmSync, writeFileSync } from "node:fs";
@@ -2452,13 +2453,378 @@ console.log("\n[CI2] CI-2 (23 Dec 2026): limit-chip-5's checks two suites, limit
     wired && sections && adds, { wired, in5, in8, halves: halves?.slice(1), l4: l4?.slice(1) });
   // the history of the total: CI-2's entry after FOLLOW-2's, no check added, one suite more, its total the head's; the
   // untimed run names it, and the whole run's count is the head's
+  // (since FOLLOW-3, 24 Dec 2026, an entry follows it, which starts from its total and ends at the head's, the suites
+  // the head's and run.cjs's still: [FL3])
   const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
-  const last = /reading nothing of the page's place \(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and CI-2's split of `limit-chip-5` in two, `limit-chip-5` \((\d+)\) and `limit-chip-8` \((\d+)\), with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\)\)/.exec(flat);
+  const last = /reading nothing of the page's place \(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\), and CI-2's split of `limit-chip-5` in two, `limit-chip-5` \((\d+)\) and `limit-chip-8` \((\d+)\), with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\), and FOLLOW-3's /.exec(flat);
   const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat), untimed = /and FOLLOW-2's in [^.;]*? and CI-2's split of `limit-chip-5` (?:and [^.;]*? )?together is not timed/.test(flat);
   const runSuites = [...run.matchAll(/\{ name: "([^"]+)", needs:/g)].length;
-  const sums = !!head && !!last && n(last[1]) === n(last[5]) && n(last[6]) === n(last[2]) + 1 && n(last[3]) + n(last[4]) === n(l4?.[1]) + n(l4?.[2]) + n(l4?.[3]) && last[5] === head[1] && last[6] === head[2] && n(head[2]) === runSuites;
-  ck(`CI-2: the README's history of the browser checks moves ${last ? `${last[3]} + ${last[4]} checks into two suites: ${last[1]} in ${last[2]} suites to ${last[5]} in ${last[6]}` : "entry: none such"}, the total the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names the split among the checks not timed in one run (${untimed})`,
+  const sums = !!head && !!last && n(last[1]) === n(last[5]) && n(last[6]) === n(last[2]) + 1 && n(last[3]) + n(last[4]) === n(l4?.[1]) + n(l4?.[2]) + n(l4?.[3]) && last[6] === head[2] && n(head[2]) === runSuites;
+  ck(`CI-2: the README's history of the browser checks moves ${last ? `${last[3]} + ${last[4]} checks into two suites: ${last[1]} in ${last[2]} suites to ${last[5]} in ${last[6]}` : "entry: none such"}, followed by FOLLOW-3's entry, the suites the head gives (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites), the whole run's count the head's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), and names the split among the checks not timed in one run (${untimed})`,
     sums && !!whole && whole[1] === head?.[2] && whole[2] === head?.[1] && untimed, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1) });
+}
+
+console.log("\n[FL3] FOLLOW-3 (24 Dec 2026): no count, nor any word that says there is none, over a read on its way or failed with nothing on hand (a computer's RESULTS CALENDAR, which FOLLOW-2's review left, and the heads, lines and lists like it the sweep of 24 Dec 2026 found), each count kept over a re-read, and from its review UPD at the newest payload's arrival, as README.md says, held to the page's code and to the suites");
+{
+  const flat = readText(new URL("../README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
+  const src = (f: string): string => { try { return readText(new URL(`../${f}`, import.meta.url), "utf8"); } catch { return ""; } };   // a file not there fails its check, not the file
+  const w = (f: string) => src(`web/src/${f}`), titles = src("web/e2e/empty-titles.cjs"), dates = src("web/e2e/results-dates.cjs"), run = src("web/e2e/run.cjs");
+  // (1) the README: a computer's RESULTS CALENDAR and the classic phone layout's, every other head, line and list by name,
+  // each count given once its read has answered and kept while it is read again and where that read is refused
+  // (FOLLOW-3's review, 24 Dec 2026: the dash is one figure wide, so "keeps the note's length" is no longer said; UPD is
+  // the newest payload's arrival, no longer health's alone)
+  const said = {
+    results: flat.includes(`a computer's RESULTS CALENDAR said "0 companies" there until FOLLOW-3;`) && flat.includes(`until then), and so does a computer's RESULTS CALENDAR beside its picks, and the classic phone layout's, a dash in its place until then, "– companies · Yahoo Finance · …" (since FOLLOW-3, 24 Dec 2026, \`results-dates\`;`)
+      && !flat.includes(`a computer's RESULTS CALENDAR still says "0 companies"`) && !flat.includes("so that the note keeps its length")
+      && flat.includes(`on a computer and in the classic phone layout the count of companies beside the calendar's picks only once its dates are read, never beside "Loading results dates" or "Not read", where a dash stands in its place and the picks' row, with the stand-in's 43 companies, is as tall as once read, and kept while they are read again and where that read is refused, since FOLLOW-3, 24 Dec 2026)`),
+    rest: flat.includes("nor does any other head, line or list give a count, or say there is none, over a read on its way or failed with nothing on hand, and a computer's UPD gives no time until a payload has landed (since FOLLOW-3, 24 Dec 2026, `empty-titles`;")
+      && flat.includes("each count is given once its read has answered, a count of none too, and kept while it is read again and where that read is refused, the data on hand;")
+      && flat.includes(`a kind with nothing listed cannot be picked, as before, and says "(to be added)" only once both reads have answered;`)
+      && flat.includes("and UPD gives the arrival of the newest payload of the visit, whichever request it answered, and is kept over a refresh where none lands") && !flat.includes("UPD is set only when health's answer lands")
+      && flat.includes(`RESEARCH's count is "– of –" until both reads have answered, and a phone's "– of – pieces", the line kept so that the list under it does not move, at the sizes given below (left out,`),
+  };
+  // (2) the code: each count from its read's data on hand, whatever is on its way or has failed since (a read asked again
+  // over data on hand, or refused over it, keeps it); a chart head's period and MY NAMES' "times in SGT" stay; UPD from
+  // the arrival of an answer api() reads whole with an ok status and a body that parses as JSON (the parse before
+  // landed(): the second re-check of FOLLOW-3's review, 24 Dec 2026), and from nothing App.tsx sets; the alert line's
+  // list's two heads with a dash for the count, "Last – alerts", until the alerts are read (since the fourth re-check of
+  // FOLLOW-3's review, 24 Dec 2026, where both left the count out with no dash), and no head that leaves it out
+  const market = w("views/Market.tsx"), rates = w("views/RatesFx.tsx"), ratesP = w("views/RatesPhone.tsx"), research = w("views/Research.tsx"), researchP = w("views/ResearchPhone.tsx"), alerts = w("components/Alerts.tsx"), app = w("App.tsx");
+  const api = w("lib/api.ts"), net = w("lib/net.ts"), topbar = w("components/Topbar.tsx");
+  const code = {
+    results: w("components/Earnings.tsx").includes('{e.data ? rows.length : "–"} companies · {RESULTS_NOTE} · {MARKS_NOTE}</span>'),
+    charts: market.includes("aux={read.data != null ? `${rows.length} panels · ${period}` : period}") && rates.includes("aux={table.data ? `${fx.length} panels · ${period}` : period}") && rates.includes("aux={table.data ? `${rates.length} panels · ${period}` : period}"),
+    lists: ratesP.includes('aux={table.data ? `${fx.length} pairs` : ""}') && ratesP.includes('aux={table.data ? `${rates.length} instruments` : ""}')
+      && w("views/Equities.tsx").includes('aux={table.data ? `${support.length} of 4` : ""}') && w("views/EquitiesPhone.tsx").includes('aux={table.data ? `${support.length} of 4` : ""}')
+      && w("views/Watchlist.tsx").includes('aux={<>{list.data ? <>{rows.length} name{rows.length === 1 ? "" : "s"}{sources ? ` · ${sources}` : ""} · </> : ""}times in SGT</>}'),
+    research: research.includes("const read = list.data != null;") && research.includes('(read ? `${shown} of ${listed}` : "– of –")') && research.includes('<span className="cnt">{countOf(shown.length, items.length, read)}</span>') && research.includes("label: has(k) || !read ? k : `${k} (to be added)`, disabled: !has(k)")
+      && researchP.includes("const list = allRead(reports, notes), read = list.data != null;") && researchP.includes("sub={`${countOf(shown.length, items.length, read)} pieces`}") && [research, researchP].every((f) => f.includes("options={kindOptions(has, read)}")),
+    alerts: (alerts.match(/`Last \$\{a\.data \? rows\.length : "–"\} alerts · times in SGT[` ]/g) ?? []).length === 2 && !/a\.data \? `Last /.test(alerts) && (alerts.match(/a\.data \? <div className="empty">\{NONE_YET\}<\/div> : <ReadEmpty read=\{a\} title=\{NONE_YET\} \/>/g) ?? []).length === 2,
+    curves: market.includes('{emptyOf(read) === "loading" ? "loading…" : read.error ?? "no curve yet"}') && !market.includes('{err ?? "no curve yet"}'),
+    upd: /\n {2}let body: unknown = null;\n {2}try \{ body = text \? JSON\.parse\(text\) : null; \} catch \{ throw new ApiError\(r\.status, `Bad response \(\$\{r\.status\}\)`\); \}\n {2}if \(!r\.ok\) throw new ApiError\([^\n]*\);\n {2}if \(text\) landed\(arrived\);[^\n]*\n {2}return body as T;/.test(api) && (api.match(/landed\(/g) ?? []).length === 1
+      && net.includes("export function landed(at: number): void { if (landedAt != null && at <= landedAt) return; landedAt = at; window.dispatchEvent(new Event(LANDED)); }") && net.includes("export function useLanded(): number | null {")
+      && topbar.includes("const landedAt = useLanded();") && topbar.includes('title="When the last payload landed, Singapore time">{landedAt != null ? `UPD ${fmtWhen(landedAt)} SGT` : ""}</span>')
+      && !/updatedAt/.test(app) && !/updatedAt/.test(topbar),
+    updSaid: net.replace(/\n\/\/ /g, " ").includes("A payload is an answer to api() (lib/api.ts), read whole with an ok status and a body that parses as JSON: health, every panel's read, the account's own record (`me`), the watchlist's, the paper book's and the notifications' reads and writes, search, and the manager's list of accounts.")
+      && src("sim/logic.test.ts").includes("landed: FOLLOW-3's review, 24 Dec 2026, which api() calls at an ok answer with a body that parses as JSON, for the header's UPD, not drawn here)"),
+  };
+  // (3) the suites: empty-titles for each head, line and list over a read held and failed, its re-reads and the counts
+  // once read with none, and from the review UPD with health refused or cut while the table lands, and kept over a refresh
+  // where nothing lands, and the curve tiles once read with none; results-dates for a computer's RESULTS CALENDAR and the
+  // classic phone layout's, and the re-read
+  // (since the third re-check of FOLLOW-3's review, 24 Dec 2026: empty-titles' heading of FOLLOW-3's checks with UPD apart
+  // from the counts, as the README's history entry has it, where UPD stood under "no count, nor any word that says there
+  // is none", and on main it gave a time with nothing landed)
+  // (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: the alert line's list's head with its dash, on its way
+  // and refused, on a computer and on a phone, and as tall, with the box under it where it stood, on its way, refused
+  // and once read, on a computer, in the classic phone layout at 320, 390 and 412 px and in a phone's new layout at 260,
+  // 280 and 390 px: `alertHead`, where no check held the head's height, and one that left the count out passed)
+  const suites = {
+    titles: titles.includes("[FOLLOW-3: the alert line's list, its read on its way and then refused") && titles.includes("[FOLLOW-3: the header's UPD where no answer has landed")
+      && titles.includes("[FOLLOW-3: MARKETS' yield curve tiles under an answered table, their reads on their way and then refused") && titles.includes("its count kept while read again and over a refused re-read")
+      && titles.includes("same(h1[drivers], [\"\"]) && same(h2[drivers], [\"\"])") && titles.includes('gs.every((h) => same(h1[h], ["12M"]) && same(h2[h], ["12M"]))') && titles.includes('same(h1[names], ["times in SGT"]) && same(h2[names], ["times in SGT"])')
+      && titles.includes("ready(v0) && a1 > 0 && barred && same(v1, v0) && a2 > 0 && same(v2, v0)") && titles.includes('u1.chip === "DATA ✕" && u1b.upd === "" && a2 && u2.chip === "DATA ✕" && u2.upd === ""')
+      && titles.includes('const UNCOUNTED = { cnt: "– of –", sub: "– of – pieces" };') && titles.includes("g1 != null && g1 > 0 && g1 === g2")
+      && titles.includes("[FOLLOW-3: the alert line's list, its alerts read with none") && titles.includes('/^Last 0 alerts · times in SGT · /.test(l.head) && l.title === null && l.line === "No excessive moves recorded yet."'),
+    // (the alert line's list's head with a dash for its count while the alerts are on their way and refused, and as tall
+    // then as once read: on a computer, in the classic phone layout at 320, 390 and 412 px and in a phone's new layout at
+    // 260, 280 and 390 px; the fourth re-check of FOLLOW-3's review, 24 Dec 2026)
+    alertHead: titles.includes("const rules = pc ? /^Last – alerts · times in SGT · stock ±5% intraday \\(large companies\\) or ±7% · index ±3% · σ moves from 2\\.5σ · buybacks and guidance \\(USD 5bn\\+ companies\\) · M&A \\(USD 1bn\\+\\)$/ : /^Last – alerts · times in SGT$/;")
+      && titles.includes("[l1, l2].every((l) => rules.test(l.head) && !/\\d+ alerts/.test(l.head) && !/Last 0/.test(l.head) && l.rows === 0)") && !titles.includes("/^times in SGT\\b/")
+      && titles.includes("headAt.held = l1; headAt.refused = l2;") && titles.includes("const { held: h1, refused: h2 } = headAt, tall = [h1, h2, l].map((x) => x?.hh), tops = [h1, h2, l].map((x) => x?.top);")
+      && titles.includes("!!h1 && !!h2 && !!l && h1.hh > 0 && tall.every((x) => x === h1.hh) && h1.top > 0 && tops.every((x) => x === h1.top) && errs.length === 0")
+      && titles.includes('const PHONES = [["the classic phone layout (?phone=old)", "?phone=old", [320, 390, 412], { rows: [] }, / · stock ±5% intraday \\(large companies\\) or ±7% · /],')
+      && titles.includes('["a phone\'s new layout (?phone=new)", "?phone=new", [260, 280, 390], { rows: S.alerts.slice(0, 5) }, /^Last [–\\d]+ alerts · times in SGT$/]];')
+      && titles.includes("const PH = { viewport: { width: WIDE[0], height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }, seen = {}, cerrs = [], n = answer.rows.length;")
+      && titles.includes('await page(b, PH, qq, "#market", { hold: ["alerts"], fail: { alerts: how } });') && titles.includes('for (const [k, how] of [["refused", DB], ["read", (r) => J(r, 200, answer)]]) {')
+      && titles.includes("all.length === 4 && all.every((x) => !!x && rules.test(x.head)) && h.hh > 0 && all.every((x) => x.hh === h.hh && x.top === h.top)")
+      && titles.includes('was.every((x) => x.head.startsWith("Last – alerts · times in SGT") && x.rows === 0) && v.read.head.startsWith(`Last ${n} alerts · times in SGT`) && v.read.rows === n')
+      && titles.includes('v["refused: on its way"].title === "Loading" && v["read: on its way"].title === "Loading" && v.refused.title === "Not read" && v.refused.line === DB_UNREAD')
+      && titles.includes('(n ? v.read.title === null && v.read.line === null : v.read.title === null && v.read.line === "No excessive moves recorded yet.") && cerrs.length === 0')
+      && titles.includes("hh: m ? r2(m.getBoundingClientRect().height) : null, top: m?.nextElementSibling ? r2(m.nextElementSibling.getBoundingClientRect().top - d.getBoundingClientRect().top) : null"),
+    heading: titles.replace(/\n\s*\/\/\s*/g, " ").includes("12. FOLLOW-3 (24 Dec 2026; on main too): no count, nor any word that says there is none, over a read on its way or failed with nothing on hand (the checks of 1, 3, 4, 6, 7 and the ERR-2's review's RESEARCH above, and results-dates for a computer's RESULTS CALENDAR), and no time in a computer's UPD until a payload has landed; here (a) the alert line's list,")
+      && titles.replace(/\n\s*\/\/\s*/g, " ").includes("(c) on a computer, the header's UPD, \"When the last payload landed\", where health's read got no connection and then the server's error with every other read held: it said \"UPD 13:58 SGT\", no payload having landed;"),
+    review: titles.includes("[FOLLOW-3's review: the header's UPD, the newest payload's time whichever request it answered, health ${start === \"cut\" ? \"with no connection\" : \"refused\"} from the start, ${layout}]") && titles.includes('for (const start of ["cut", "500"])')
+      && titles.includes("tables > 0 && u1.chip === \"DATA ✕\" && u1.upd === upd(T1)") && titles.includes("a2 && u2.chip === \"DATA ✕\" && u2.upd === upd(T1 + 2 * MIN)") && titles.includes("a4 && u4.upd === upd(T1 + 4 * MIN) && u4.chip === \"DATA ✕\"")
+      && titles.includes("[FOLLOW-3's review: MARKETS' yield curve tiles under an answered table, their reads on their way and then answered with none, ${layout}]") && titles.includes('same(t1, ["loading…", "loading…"]) && same(t2, NO_CURVE) && same(t3, NO_CURVE) && errs.length === 0, { t1, t2, t3, errs });')
+      && titles.includes('      if (start === "500") {\n        const a2 = await later(T1 + 2 * MIN)'),
+    dates: dates.includes("[FOLLOW-3: NEWS › Results calendar, ${lay}: its count of companies once its dates are read;") && dates.includes('v1.title === "Loading results dates" && bare(v1.note) && v2.title === "Not read"')
+      && dates.includes("a3 && v5.rows === v3b.rows && counted(v5, v3b.rows)") && dates.includes('"the classic phone layout (?phone=old)"') && dates.includes('(phone ? "?phone=old" : "")')
+      && dates.includes("const bare = (n) => /^– companies · Yahoo Finance · ") && dates.includes("v1.row > 0 && v1.row === v3b.row && v2b.row === v3b.row"),
+  };
+  ck(`FOLLOW-3: the README says no count is given over a read on its way or failed, a computer's RESULTS CALENDAR among them, each kept over a re-read, and UPD at the newest payload's arrival (${Object.entries(said).map(([k, v]) => `${k} ${v}`).join(", ")}); the page's code draws each from its read's data on hand, and UPD from api()'s answers read whole with a body that parses as JSON (${Object.entries(code).map(([k, v]) => `${k} ${v}`).join(", ")}); empty-titles and results-dates have the checks (${Object.entries(suites).map(([k, v]) => `${k} ${v}`).join(", ")})`,
+    [said, code, suites].every((o) => Object.values(o).every(Boolean)), { said, code, suites });
+  // (4) FOLLOW-3's review (24 Dec 2026): the README's other FOLLOW-3 sentences, each as written, which nothing held (a
+  // sentence deleted, or a figure changed, passed every check): the alert line's list and the curve tiles, a chart head's
+  // period, RESEARCH's count line, main's words, the forms of an unknown count by layout, the payloads UPD counts and how
+  // FOLLOW-3 first set UPD, and the history entry's list; and the figures of the list's move and of the picks' row, the
+  // same as the code's comments give them
+  // (since the re-check of FOLLOW-3's review, 24 Dec 2026: the move by size, which grows with the page's zoom, each
+  // figure over its size's zoom by lib/prefs.ts's autoZoom the same within 0.15 px in each layout (the classic layout's
+  // and a computer's, COMPACT's scrolling layout's, the one-screen layout's), and where each zoom stops as prefs.ts stops
+  // it, where "8 to 20 px" held only at the sizes sampled; what FOLLOW-3 and its review said; the list of
+  // counts the picks' row was measured with, the same as Earnings.tsx's comment gives it, and the counts the classic
+  // row grows with; a computer's widths with the count left out, every px, and their count; the results-dates comment's
+  // figures the README's; empty-titles' comment's figures of the move the README's; and whose measures the README's and
+  // Earnings.tsx's parentheses name)
+  // (since the second re-check of FOLLOW-3's review, 24 Dec 2026: each figure of the move the value measured, rounded,
+  // where the 0.15 px a unit of zoom let a figure 0.1 to 0.3 px wrong through if written alike in the README and
+  // Research.tsx; the zoom put to prefs.ts's own autoZoom, loaded, where its source was matched as written, so that the
+  // same rule written otherwise failed; the stand-in's count the figures were measured with, 45 pieces, and the text
+  // size and COMPACT they were measured at, as the README gives them for the move, the count line and the picks' row;
+  // the move's sentence from "left out" on, in the README and in Research.tsx; empty-titles' comment as written, which
+  // now gives no figure of the move but countOf's; and, measured again in the same round, the move larger with the zoom
+  // in each layout, not across them, where a phone's new layout, drawn at a zoom of 1, moved 8.3 px and the classic
+  // layout at 0.88 14.0, its zoom applyPrefs's, loaded; a phone's head shorter, where it was two lines shorter from 240
+  // to 254 px wide with 45 pieces, not one; the 18.1 px in a phone's new layout, where the classic layout did not move;
+  // and the list in the one-screen layout less than 0.1 px lower, 0.02 to 0.06 px at each of the 38 widths, where its
+  // tops rounded to 0.1 px had differed at 32)
+  // (since the third re-check of FOLLOW-3's review, 24 Dec 2026: the classic layout 14.0 px up to 720 px wide, upright
+  // or on its side, and on its side from 721 px as on a computer, its zoom applyPrefs's, loaded, where "on its side as
+  // on a computer" covered a phone up to 720 px wide on its side, which moved 14.0 px at 0.88, as upright; UPD apart
+  // from the counts in the README's sentence and its history entry (and in empty-titles' heading, held in (3)), where on
+  // main it gave a time with nothing landed, not a count; and the results note's figures each the value measured, where
+  // a figure written alike in the README and Earnings.tsx passed. Tied to the values measured: the move's figures
+  // (MEASURED), the stand-in's 45 pieces, and the results note's widths swept, 300 to 500 px and 721 to 1,920 (201 and
+  // 1,200, each its span), its 55 widths, 390 px among them, where results-dates checks it, a computer's 54, 727 to 780,
+  // the 16 px, the counts the row was measured with, 143 and 956 among them, 335 to 340 px, 115.4 and 131.4 px
+  // (NOTE_MEASURED). Tied to prefs.ts's code, loaded: the zoom of each size (autoZoom and applyPrefs). Held as written:
+  // the sentences below, the 18.1 px among them. Tied only between files: what FOLLOW-3 and its review said, 12 to 15
+  // and 8 to 20, the same in the README, Research.tsx and empty-titles; and in (7) CI-2's replayed times, the same in the
+  // README, run.cjs and deploy-web.yml, which no check held on main)
+  // (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: the alert line's list's sentence with its head's dash,
+  // its forms by layout, what FOLLOW-3 first did and the sizes measured, and the comments of Alerts.tsx and empty-titles
+  // on it, held as written (`alertCurve`, `alertSaid`); and the classic layout's zoom at every height that draws it, each
+  // px (`classicSide`), and lib/prefs.ts's autoZoom for a computer at eight widths at every height from 300 to 2,400 px,
+  // each px (`pcTall`), where a few heights were tried)
+  // (since the fifth re-check of FOLLOW-3's review, 25 Dec 2026: those sentences and comments as rewritten, held as
+  // written; `pcTall` the zoom applyPrefs sets, the page's zoom and its --z, at every width from 720 to 2,800 px and
+  // every height from 300 to 2,400 px, each px, where autoZoom alone at eight widths let a zoom by the height in
+  // applyPrefs, or in autoZoom at another width, pass; and `setZoom`, which `classicSide` and `phoneAt1` read, the
+  // page's zoom and its --z alike, where --z alone was read)
+  const flatOf = (t: string) => t.replace(/\n\s*(?:\*|\/\/)\s*/g, " ").replace(/\s+/g, " "), earnC = flatOf(w("components/Earnings.tsx")), resC = flatOf(research);
+  const N = (m: RegExpExecArray | null, from = 1) => (m ? m.slice(from).join(" / ") : "none");
+  const MOVE = (why: string) => String.raw`in each layout by more the larger the page's zoom${why}, with the stand-in's (\d+) pieces at text AUTO: with COMPACT off ([\d.]+) px in a phone's new layout 240 to 254 px wide, ([\d.]+) from 255 to 350 and ([\d.]+) wider, on its side too, at a zoom of 1, ([\d.]+) in the classic layout up to 720 px wide, upright or on its side, and on its side from 721 px as on a computer, on a computer ([\d.]+) up to 1,350 px wide, ([\d.]+) at 1,920, ([\d.]+) at 2,560 and ([\d.]+) from 2,700, where its zoom stops at ([\d.]+), and with COMPACT on, in its scrolling layout ([\d.]+) up to 1,350 px wide and ([\d.]+) from 2,700, and in the one-screen layout ([\d.]+) at 1,280 x 720, ([\d.]+) at 1,440 x 900, ([\d.]+) at 1,920 x 1,080, ([\d.]+) at 2,560 x 1,440, ([\d.]+) at 3,840 x 2,160 and ([\d.]+) from 4,320 x 2,400, where its zoom stops at ([\d.]+)`;
+  const SAID = String.raw`FOLLOW-3 said (\d+) to (\d+), and its review (\d+) to (\d+) at the sizes it measured`;
+  const rMove = new RegExp(`\\(left out, the search row on a computer and a phone's head under the title were shorter, and the list moved as the reads landed, ${MOVE("")}; ${SAID}; its re-check measured it by size, 24 Dec 2026\\)`).exec(flat);
+  const cMove = new RegExp(`Left out, the count's line went, the search row on a computer and the screen's head on a phone shorter, and the list stood higher until both reads had answered, ${MOVE(String.raw` \(lib\/prefs\.ts autoZoom\)`)} \\(FOLLOW-3's review and its re-check, 24 Dec 2026; ${SAID}\\)`).exec(resC);
+  // (the move as FOLLOW-3's review's re-check measured it, 24 Dec 2026, on the stand-in with its 45 pieces and the count
+  // left out, both reads held and then answered, at text AUTO, COMPACT off but in COMPACT's two layouts: how far the
+  // list's top moved, in px, unrounded, by MOVE's group that gives it; the README's figure is each rounded to 0.1, so a
+  // figure changed in the README and Research.tsx alike fails until it is measured again and its value changed here. The
+  // stand-in's count is the README's "6 of 6" and "39 of 39")
+  const PIECES = 45;
+  const MEASURED: Array<[number, number]> = [[2, 26.406], [3, 8.281], [4, 12.484], [5, 14.047], [6, 14.359], [7, 20.406], [8, 27.219], [9, 28.703],
+    [11, 12.875], [12, 25.734], [13, 11.906], [14, 13.234], [15, 17.641], [16, 23.563], [17, 35.344], [18, 39.734]];
+  const stand = /the stand-in's six weekly reports "(\d+) of \d+" and a phone's "\d+ of \d+ pieces", Weekly listed, and its notes "(\d+) of \d+"/.exec(flat);
+  const asMeasured = !!rMove && MEASURED.every(([k, v]) => rMove[k] === v.toFixed(1)) && rMove[1] === String(PIECES) && !!stand && Number(stand[1]) + Number(stand[2]) === PIECES;
+  // (the zoom of each size the README names: lib/prefs.ts's own autoZoom, which imports nothing, loaded as [ST] loads
+  // statsrun.ts and put to a window of that size, rounded to 0.001 as applyPrefs rounds it: a phone's classic layout up to
+  // 720 px and a computer's scrolling layout by the width, the one-screen layout by the width and the height. The phone's
+  // new layout is drawn at a zoom of 1, as the README says (applyPrefs, put to a phone's window at text AUTO with COMPACT
+  // off, the zoom it sets read back). Each move measured over its size's zoom is the same within 0.03 px in each layout,
+  // the classic layout's and a computer's, COMPACT's scrolling layout's, the one-screen layout's; and the README's
+  // "where its zoom stops" and the sizes it gives at each stop are autoZoom's)
+  const pure = !/^\s*(?:import|export\s[^\n]*\sfrom)\s/m.test(w("lib/prefs.ts")) && src("sim/readme.test.ts").split("\nimport ")[0].replace(/\n\/\/ /g, " ").includes("[FL3] loads web/src/lib/prefs.ts, which imports nothing)");   // (the file's head)
+  let PZ: { autoZoom?: (term: boolean) => number; applyPrefs?: (p: { size: string; compact: boolean }, full: boolean, phoneApp?: boolean) => boolean } = {}; try { PZ = createRequire(import.meta.url)("../web/src/lib/prefs.ts") as typeof PZ; } catch { PZ = {}; }
+  const nm = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const r3 = (v: number) => Math.round(v * 1000) / 1000, G = globalThis as { window?: unknown };
+  const zoomAt = (x: number, y: number, term: boolean): number => {
+    if (typeof PZ.autoZoom !== "function") return NaN;
+    const was = G.window; G.window = { innerWidth: x, innerHeight: y };
+    try { return r3(PZ.autoZoom(term)); } catch { return NaN; } finally { if (was === undefined) delete G.window; else G.window = was; }
+  };
+  const zPc = (x: number) => zoomAt(x, 900, false), zOne = (x: number, y: number) => zoomAt(x, y, true), FAR = 100000;
+  // (setZoom: the zoom applyPrefs sets, its --z where the page's own zoom, <body>'s style.zoom, is the same and NaN where
+  // it is not; since the fifth re-check of FOLLOW-3's review, 25 Dec 2026, where --z alone was read)
+  const setZoom = (x: number, y: number, phoneApp: boolean): number => {
+    if (typeof PZ.applyPrefs !== "function") return NaN;
+    const D = globalThis as { document?: unknown }, was = [G.window, D.document], got: Record<string, string> = {}, sty = { setProperty: (k: string, v: string) => { got[k] = v; }, zoom: "" };
+    G.window = { innerWidth: x, innerHeight: y }; D.document = { body: { style: sty, classList: { toggle: () => false } } };
+    try { PZ.applyPrefs({ size: "AUTO", compact: false }, false, phoneApp); const z = Number(got["--z"]); return Number(sty.zoom) === z ? z : NaN; } catch { return NaN; }
+    finally { if (was[0] === undefined) delete G.window; else G.window = was[0]; if (was[1] === undefined) delete D.document; else D.document = was[1]; }
+  };
+  const phoneAt1 = [[240, 844], [254, 844], [255, 844], [350, 844], [351, 844], [720, 844], [844, 390]].every(([x, y]) => setZoom(x, y, true) === 1);
+  // (the classic layout, which applyPrefs zooms as a computer's scrolling layout, by the width alone: on its side up to
+  // 720 px wide at the zoom it has upright, the 14.0's, and from 721 px at a computer's zoom for the same width, the
+  // 14.4's from 721 to 1,350 px and a computer's wider; the third re-check of FOLLOW-3's review, 24 Dec 2026)
+  // (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: at every size that draws the layout, each px, where
+  // the widths past 720 px were tried 390 to 500 px high and those up to 720 px 320 to 720 px high, so that a zoom by
+  // the height too, for a phone on its side 342 to 380 px high or one upright 915 to 932 px high, passed: every width
+  // from 240 to 720 px, upright or on its side, 300 to 1,600 px high (a tall phone upright, 430 x 932 and 412 x 915,
+  // among them), and every width from 721 to 2,800 px on its side, 300 to 540 px high, the heights at which a touch
+  // screen draws it there (lib/phone.ts: max-height 540px; 750 x 342, 740 x 360, 812 x 375, 863 x 360 and 814 x 380
+  // among them), where a zoom on its side from 1,401 to 1,899 px wide also passed. A computer's zoom, zPc, is autoZoom's
+  // at 900 px high, where its moves were measured)
+  // (`pcTall`, since the fifth re-check of FOLLOW-3's review, 25 Dec 2026: the zoom applyPrefs sets, the page's zoom
+  // and its --z alike, text AUTO with COMPACT off, outside a phone's new layout, is zPc's for the same width at every
+  // width from 720 to 2,800 px and every height from 300 to 2,400 px, each px, 720 px the classic layout's widest;
+  // where it held autoZoom alone, at 720, 721, 1,350, 1,351, 1,920, 2,560, 2,699 and 2,700 px. `zoomEvery` calls
+  // applyPrefs as setZoom does, with the window and the page stubbed once for all the windows of the grid rather than
+  // once for each)
+  const each = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const classicSide = each(240, 720).every((x) => each(300, 1600).every((y) => setZoom(x, y, false) === zPc(720)))
+    && each(721, 2800).every((x) => { const z = zPc(x); return each(300, 540).every((y) => setZoom(x, y, false) === z); })
+    && setZoom(721, 400, false) === zPc(1350) && setZoom(720, 400, false) !== setZoom(721, 400, false);
+  const zoomEvery = (xs: number[], ys: number[], want: (x: number) => number): boolean => {
+    if (typeof PZ.applyPrefs !== "function") return false;
+    const wants = xs.map(want), D = globalThis as { document?: unknown }, was = [G.window, D.document], got: Record<string, string> = {}, win = { innerWidth: 0, innerHeight: 0 };
+    const sty = { setProperty: (k: string, v: string) => { got[k] = v; }, zoom: "" };
+    G.window = win; D.document = { body: { style: sty, classList: { toggle: () => false } } };
+    try {
+      for (let i = 0; i < xs.length; i++) { win.innerWidth = xs[i];
+        for (const y of ys) { win.innerHeight = y; got["--z"] = sty.zoom = ""; PZ.applyPrefs({ size: "AUTO", compact: false }, false, false);
+          if (Number(got["--z"]) !== wants[i] || Number(sty.zoom) !== wants[i]) return false; } }
+      return xs.length > 0 && ys.length > 0;
+    } catch { return false; }
+    finally { if (was[0] === undefined) delete G.window; else G.window = was[0]; if (was[1] === undefined) delete D.document; else D.document = was[1]; }
+  };
+  const pcTall = zoomEvery(each(720, 2800), each(300, 2400), zPc);
+  const layouts: Array<[string, Array<[number, number]>]> = [   // a layout, and each of its groups with its size's zoom
+    ["on a computer and in the classic layout", [[5, zPc(720)], [6, zPc(1350)], [7, zPc(1920)], [8, zPc(2560)], [9, zPc(2700)]]],
+    ["in COMPACT's scrolling layout", [[11, zPc(1350)], [12, zPc(2700)]]],
+    ["in the one-screen layout", [[13, zOne(1280, 720)], [14, zOne(1440, 900)], [15, zOne(1920, 1080)], [16, zOne(2560, 1440)], [17, zOne(3840, 2160)], [18, zOne(4320, 2400)]]],
+  ];
+  const measured = (k: number) => MEASURED.find(([g]) => g === k)?.[1] ?? NaN;
+  const perZoom = (a: Array<[number, number]>) => a.map(([k, z]) => measured(k) / z);
+  const spread = (v: number[]) => Math.max(...v) - Math.min(...v);
+  const zoomed = !!rMove && pure && phoneAt1 && classicSide && pcTall && layouts.every(([, a]) => a.every(([, z]) => z > 0) && spread(perZoom(a)) <= 0.03)
+    && rMove[10] === String(zPc(FAR)) && zPc(2700) === zPc(FAR) && zPc(2699) < zPc(FAR) && zPc(1350) === zPc(721) && zPc(1351) > zPc(1350) && zPc(720) !== zPc(721)
+    && rMove[19] === String(zOne(FAR, FAR)) && zOne(4320, 2400) === zOne(FAR, FAR) && zOne(4319, 2400) < zOne(FAR, FAR) && zOne(4320, 2399) < zOne(FAR, FAR);
+  const zoomSay = layouts.map(([l, a]) => `${l} ${perZoom(a).map((v) => v.toFixed(2)).join(", ")}`).join(", ") + ` px at a zoom of 1; a phone's new layout at a zoom of 1 (${phoneAt1}); the classic layout at every height that draws it, at its upright zoom up to 720 px and on its side a computer's from 721 (${classicSide}); the page's zoom at every width from 720 to 2,800 px and every height from 300 to 2,400 px a computer's at 900 px high (${pcTall})`;
+  // (empty-titles' comment points to countOf for the move by size, and gives what FOLLOW-3 and its review said)
+  const tMove = !!rMove && flatOf(titles).includes(`(FOLLOW-3, 24 Dec 2026: RESEARCH's count keeps its line while both reads are on their way, "– of –", so the list under it does not move when they land here (Research.tsx's countOf gives the other sizes measured, and where it still moved): left out, the search row and a phone's head were shorter until then, and the list stood higher, in each layout by more the larger the page's zoom (countOf gives it by size, as FOLLOW-3's review and its re-check measured it, 24 Dec 2026; FOLLOW-3 said ${rMove[20]} to ${rMove[21]}, and its review ${rMove[22]} to ${rMove[23]} at the sizes it measured))`);
+  const rNote = /left out, with the stand-in's \d+ companies at text AUTO with COMPACT off, the classic layout's note was a line shorter until the dates came at (\d+) of the (\d+) widths from (\d+) to (\d+) px \((\d+) px among them\), and a computer's at (\d+) of the ([\d,]+) from (\d+) to ([\d,]+) px, every px from (\d+) to (\d+), and the list under it moved (\d+) px when they did\); the dash is one figure wide, so the note keeps its length for a count of one figure and is one or two characters longer once read for a count of two or three \(FOLLOW-3 said the dash kept the note's length; its review measured it, 24 Dec 2026\): at text AUTO with COMPACT off, with ([\d, and]+) companies the picks' row is as tall while the dates are on their way as once read at every 8 px from 760 to 1,920 px on a computer and every px from 300 to 500 px in the classic layout, but for ([\d, and]+) there at (\d+) to (\d+) px, where the note takes one more line once read and the row grows from ([\d.]+) to ([\d.]+) px, as on main/.exec(flat);
+  const cNote = /Measured at text AUTO with COMPACT off, the picks' row is as tall while the dates are on their way as once read, with ([\d, and]+) companies, at every 8 px from 760 to 1,920 px on a computer, and with ([\d, and]+) at every px from 300 to 500 px in the classic phone layout; with ([\d, or]+) the classic layout's note takes one more line once read at (\d+) to (\d+) px wide, and the row grows from ([\d.]+) to ([\d.]+) px, as on main \("0 companies" there\)\. With the count left out \(the stand-in's \d+ companies, text AUTO, COMPACT off\) the classic layout's note was a line shorter until the dates came at (\d+) of those (\d+) widths \((\d+) px among them\), and a computer's at (\d+) of the ([\d,]+) from (\d+) to ([\d,]+) px, every px from (\d+) to (\d+) \(FOLLOW-3's review and its re-check, 24 Dec 2026\), and the list stood (\d+) px higher there/.exec(earnC);
+  const left = (m: RegExpExecArray | null, a: number[]) => (m ? a.map((k) => m[k]).join(" / ") : "none");
+  // (a list of counts as written, "5, 43, 95, 143 and 956", "143 or 956": its figures in order)
+  const counts = (x?: string) => (x ?? "").trim().split(/,\s+|\s+(?:and|or)\s+/).filter(Boolean);
+  const rAll = counts(rNote?.[13]), rBut = counts(rNote?.[14]), cAll = counts(cNote?.[1]), cClassic = counts(cNote?.[2]), cBut = counts(cNote?.[3]);
+  // (the count the note was measured with left out, the stand-in's, among those the row was measured with)
+  const co = [/left out, with the stand-in's (\d+) companies at text AUTO with COMPACT off, the classic layout's note/.exec(flat)?.[1], /With the count left out \(the stand-in's (\d+) companies, text AUTO, COMPACT off\)/.exec(earnC)?.[1], /the picks' row, with the stand-in's (\d+) companies, is as tall/.exec(flat)?.[1]];
+  const companies = !!co[0] && co.every((x) => x === co[0]) && rAll.includes(co[0]);
+  const lists = rAll.length > 0 && rBut.length > 0 && JSON.stringify(rAll) === JSON.stringify(cAll) && JSON.stringify(rBut) === JSON.stringify(cBut)
+    && rBut.every((k) => rAll.includes(k)) && JSON.stringify(cClassic) === JSON.stringify(rAll.filter((k) => !rBut.includes(k)));
+  // (the widths' counts their ranges: every px)
+  const span = (a?: string, b?: string) => nm(b) - nm(a) + 1;
+  const widths = !!rNote && span(rNote[3], rNote[4]) === nm(rNote[2]) && span(rNote[8], rNote[9]) === nm(rNote[7]) && span(rNote[10], rNote[11]) === nm(rNote[6]) && nm(rNote[8]) <= nm(rNote[10]) && nm(rNote[11]) <= nm(rNote[9]);
+  // (results-dates' comment: the classic layout's width it checks, among the README's, and where the row grows)
+  const rdC = flatOf(dates), rdSaid = !!rNote && rdC.includes(`the classic layout's note was a line shorter here, at ${rNote[5]} px, and the list under it stood ${rNote[12]} px higher until the dates came;`)
+    && rdC.includes(`and at ${rNote[15]} to ${rNote[16]} px wide the classic layout's row one line taller, as on main`);
+  // (the results note as FOLLOW-3's review and its re-check measured it on the stand-in, 24 Dec 2026, and the fix of its
+  // third re-check again, there with the classic layout 844 px high and a computer 900 px high, at text AUTO with
+  // COMPACT off, the dates' read held and then answered: with the count left out and the stand-in's 43 companies, the
+  // widths swept, every px, each run of widths where the note was a line shorter until the dates came, and how far the
+  // list under it moved there, in px, unrounded, and in the classic layout the width results-dates checks it at, one of
+  // them (its PHONE, an iPhone 13, 390 px wide); with the dash, the counts the picks' row was measured with, those it grew
+  // with once read in the classic layout, where, and its height before and after, in px, unrounded. The README's figures
+  // are these, counted or rounded, so a figure changed in the README and Earnings.tsx alike fails until it is measured
+  // again and its value changed here)
+  const NOTE_MEASURED = {
+    classic: { swept: [300, 500], runs: [[308, 334], [381, 400], [493, 500]], moved: 15.938, at: 390 },
+    computer: { swept: [721, 1920], runs: [[727, 780]], moved: 16.313 },
+    row: { counts: [5, 43, 95, 143, 956], grew: [143, 956], runs: [[335, 340]], from: 115.44, to: 131.38 },
+  };
+  const NM = NOTE_MEASURED, runsN = (r: number[][]) => r.reduce((t, [a, b]) => t + b - a + 1, 0), among = (r: number[][], x: number) => r.some(([a, b]) => a <= x && x <= b);
+  const sweptAs = (w: { swept: number[]; runs: number[][] }, from?: string, to?: string) => nm(from) === w.swept[0] && nm(to) === w.swept[1] && w.runs.every(([a, b]) => w.swept[0] <= a && b <= w.swept[1]);
+  const noteMeasured = !!rNote && nm(rNote[1]) === runsN(NM.classic.runs) && sweptAs(NM.classic, rNote[3], rNote[4]) && nm(rNote[5]) === NM.classic.at && among(NM.classic.runs, NM.classic.at)
+    && dates.includes('const DESK = { viewport: { width: 1440, height: 900 } }, PHONE = devices["iPhone 13"];')
+    && nm(rNote[6]) === runsN(NM.computer.runs) && sweptAs(NM.computer, rNote[8], rNote[9]) && NM.computer.runs.length === 1 && rNote[10] === String(NM.computer.runs[0][0]) && rNote[11] === String(NM.computer.runs[0][1])
+    && [NM.classic.moved, NM.computer.moved].every((v) => Math.round(v) === nm(rNote[12]))
+    && JSON.stringify(rAll) === JSON.stringify(NM.row.counts.map(String)) && JSON.stringify(rBut) === JSON.stringify(NM.row.grew.map(String))
+    && NM.row.runs.length === 1 && rNote[15] === String(NM.row.runs[0][0]) && rNote[16] === String(NM.row.runs[0][1]) && rNote[17] === NM.row.from.toFixed(1) && rNote[18] === NM.row.to.toFixed(1);
+  const figures = !!rMove && !!cMove && N(rMove) === N(cMove) && asMeasured && zoomed && tMove && companies && !!rNote && !!cNote && left(rNote, [1, 2, 5, 6, 7, 8, 9, 10, 11, 12]) === left(cNote, [8, 9, 10, 11, 12, 13, 14, 15, 16, 17])
+    && left(rNote, [15, 16, 17, 18]) === left(cNote, [4, 5, 6, 7]) && lists && widths && rdSaid && noteMeasured;
+  const sentences = {
+    alertCurve: flat.includes(`the alert line's list says "Loading", or "Not read" over its read's words, as a box does, under a head with a dash for its count until its read has answered, "Last – alerts · times in SGT · …" on a computer and in the classic phone layout and "Last – alerts · times in SGT" in a phone's new layout and the Home Screen frame, so that the list under it does not move when the alerts are read (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was first written the head left the count out until then, with no dash, and was shorter at some widths, so that the list under it moved when the alerts came, at text AUTO with COMPACT off, as installed: in the classic layout, where the head is a computer's over a list 79% of the window wide and wraps over two to seven lines, a line shorter, 12.1 px, at 184 of the 481 widths from 240 to 720 px, 844 px high (240 to 246, 269 to 290, 320 to 356, 401 to 459 and 593 to 651 px), read with none, 5, 12 or 50 alerts, and in a phone's new layout and the Home Screen frame, where the head is never less than the 44 px of its "Notifications…", 22.0 px from 240 to 269 px, where its words took two lines against four once read, and 5.5 px from 270 to 284 px, one line against three, read with 5, 12 or 50, and from 285 px, where they took one line fewer or as many, not at all; on main the head said "Last 0 alerts" there and kept its height): at text AUTO with COMPACT off, as installed, the head is as tall, and the box under it where it stood, while the alerts are on their way and once their read is refused as once read with none, 5, 12 or 50 (with 12 and 50, a character longer than with the dash, its words took one more line only in a phone's new layout and the Home Screen frame from 393 to 400 px, inside the head's 44 px), at every px from 240 to 720 px, 844 px high, in the classic layout and, with 5, 12 or 50, in a phone's new layout and the Home Screen frame (read with none, a phone draws no alert line), and every 8 px from 760 to 1,920 px, 900 px high, on a computer, and as tall as main's head in each of those states at each of those sizes, but for the table of the alerts once read in the classic layout, which stands below the head's "Notifications…" and so 7.7 px lower than "Loading" at 137 of those widths with 5 alerts and 139 with 12 or 50, the two more at 695 and 696 px, where a count of two figures takes "Notifications…" a line down, under the head's words, as on main, and for the list as a whole on a computer from 762 px wide, whose alert line, once it says more than "loading…", goes to the header's next row and takes the list 35.2 px down with it, as on main, up to a width set by the line's words: with the stand-in's 5, 12 or 50 alerts to 997 px while it says "NEW ALERT" over the newest, raised minutes before, and to 964 px once it says "ALERT", the same alerts two hours older, the newest raised that day in both, with none to 820 px and refused to 779 px (every px near each end, every 8 px between); with GitHub's letter placement, measured the same way, the head is as tall, and the box under it where it stood, in each state at each of those sizes, but for the table of the alerts, 7.7 px lower than "Loading" in the classic layout at 136 of those widths with 5 alerts and 138 with 12 or 50 (the two more at 694 and 695 px) and 9.7 px lower on a computer at 1,664 px, where "Notifications…" stands on a third line (at every px near it, from 1,659 to 1,665 px with 5, 12 or 50 alerts, and from 1,666 to 1,668 px with 12 or 50, where a count of two figures takes it there, 9.7 to 9.8 px), and for the list as a whole, which moves from 765 px to 1,002 px while the line says "NEW ALERT" and to 969 px once it says "ALERT", with none to 824 px and refused to 782 px, each as on main; the curve tiles say "loading…", as a chart's tile beside them, and "no curve yet" once read with none, on both layouts; and UPD`),
+    period: flat.includes(`a chart head keeps its period and MY NAMES "times in SGT"; RESEARCH's count`),
+    countLine: flat.includes(`the count stands on a line of its own, under the search box on a computer and in the classic layout and under the title in a phone's new layout and the Home Screen frame, and that line is as tall once read with 5, 45 and 150 pieces as with the dash, at text AUTO, with COMPACT off at every px from 300 to 500 px in a phone's new layout and in the classic layout and every 8 px from 760 to 1,920 px on a computer, with COMPACT on every 20 px from 1,180 to 1,920 px in the one-screen layout, 760 px high (where the list is less than 0.1 px lower once read, with each count), and with COMPACT off at every px from 255 to 299 px in a phone's new layout with 45 pieces; in a phone's new layout 240 to 254 px wide, with COMPACT off, the list stood 18.1 px lower once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec 2026);`)
+      && resC.includes(`the title in a phone's new layout), and that line keeps its height: measured at text AUTO with 5, 45 and 150 pieces ("150 of 150" four characters longer than "– of –"), the list does not move as the reads land, with COMPACT off at every px from 300 to 500 px in a phone's new layout and in the classic layout and every 8 px from 760 to 1,920 px on a computer, with COMPACT on every 20 px from 1,180 to 1,920 px in the one-screen layout, 760 px high (the list less than 0.1 px lower once read, with each count), and with COMPACT off at every px from 255 to 299 px in a phone's new layout with 45 pieces; in a phone's new layout 240 to 254 px wide, with COMPACT off, the list stood 18.1 px lower once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec 2026). Left out, the count's line went,`),
+    onMain: flat.includes(`on main too: EQUITIES' DRIVERS "0 of 4", RATES & FX's FX CHARTS and YIELD CHARTS and MARKETS' four chart groups "0 panels · 12M", a phone's FX and Rates "0 pairs" and "0 instruments", WATCHLIST's MY NAMES "0 names · times in SGT" with names on the list, RESEARCH's "0 of 0" and a phone's "0 of 0 pieces", with every kind in its Kind pick "(to be added)", while neither read had listed a piece (both on their way or failed, or one read with none and the other on its way or failed), and with one read listed and the other on its way or failed that read's count alone, with every kind it did not list "(to be added)": the stand-in's six weekly reports "6 of 6" and a phone's "6 of 6 pieces", Weekly listed, and its notes "39 of 39", Daily listed, the alert line's list "Last 0 alerts" over "No excessive moves recorded yet.", and MARKETS' yield curve tiles "no curve yet" while their reads were on their way; and a computer's UPD, "When the last payload landed", gave a time where health got no connection or the server's error and nothing had landed)`),
+    forms: flat.includes(`a computer's RESULTS CALENDAR said "0 companies" there until FOLLOW-3; in the new layout and the Home Screen frame the note, under the list, reads "Yahoo Finance · …" until then), and so does a computer's RESULTS CALENDAR beside its picks, and the classic phone layout's, a dash in its place until then, "– companies · Yahoo Finance · …"`)
+      && flat.includes(`a phone's RESEARCH says "– of – pieces" under its title while its reads are on their way and where they failed, where a phone's MARKETS, EQUITIES, RATES & FX and WATCHLIST say "loading…" and then their read's failure (NEWS says "times in SGT" throughout), the owner to rule which form they keep;`),
+    updWhy: flat.includes("and UPD gives the arrival of the newest payload of the visit, whichever request it answered, and is kept over a refresh where none lands (since FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was first written it was set only when health's answer landed, and stood blank, or at an older time, beside a market table that had landed where health was refused or cut): a payload is an answer to `api()`"),
+    payload: flat.includes("a payload is an answer to `api()` (`web/src/lib/api.ts`) read whole with an ok status and a body that parses as JSON: health, every panel's read, the account's own record (`me`), the watchlist's, the paper book's and the notifications' reads and writes, search, and the manager's list of accounts; not a refusal (a 404's too), an answer cut off or none, nor a kept copy drawn without a connection, nor an answer to `post()` or `authInfo()` there, the sign-in screens' requests (a sign-in, a sign-up and the question of how an account is opened), a new password, and the manager's approve, enable, disable, reset and test email, which answer the person's action with its outcome (a token, a sent email, a temporary password);"),
+    // (the fourth re-check of FOLLOW-3's review, 24 Dec 2026: the comments of Alerts.tsx and empty-titles on the alert
+    // line's list's head, as written, the last two since its critic)
+    alertSaid: flatOf(alerts).includes(`Until then a dash stands for the count, "Last – alerts", as RESEARCH's "– of –", so that the head keeps its height when the alerts are read, at each size README.md gives; there, at some widths, a count of two figures still takes the head's "Notifications…" a line down, under its words, and the table of the alerts with it, as on main, and README.md names them (the fourth re-check of FOLLOW-3's review, 24 Dec 2026: as FOLLOW-3 was first written the count was left out with no dash, and the head was shorter at some widths, so the list moved when they came, at text AUTO with COMPACT off, as installed, 12.1 px in the classic phone layout, which draws a computer's head over a list 79% of the window wide, where its words took a line fewer, at 184 of the 481 widths from 240 to 720 px, and 22.0 or 5.5 px in a phone's new layout from 240 to 284 px, where they took two lines fewer).`)
+      && flatOf(titles).includes(`(since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: the list's head with a dash for its count while the alerts are on their way and where their read failed, "Last – alerts · times in SGT · …" on a computer and in the classic phone layout and "Last – alerts · times in SGT" on a phone, as RESEARCH's "– of –", so that the list under it does not move when they are read. As FOLLOW-3 was first written the head left the count out there with no dash, and was shorter at some widths, at text AUTO with COMPACT off, as installed: in the classic layout, where it is a computer's head over a list 79% of the window wide, a line shorter at 184 of the 481 widths from 240 to 720 px, 844 px high, 320 and 412 px among them, where the list moved 12.1 px when the alerts came, and in a phone's new layout from 240 to 284 px, where its words took two lines fewer and the list moved 22.0 px up to 269 px and 5.5 px from 270 px; at 390 px it did not move in either. Below, on a computer at this size, in the classic layout at 320, 390 and 412 px and in a phone's new layout at 260, 280 and 390 px: the head's height, and the top of what stands under it, the same while the alerts are on their way, once refused and once read, with none, or with five in a phone's new layout, which draws no alert line when none is read)`)
+      && flatOf(titles).includes(`the alert line's list as it stands open: its head's words (without "Notifications…"), and the box under it; with its head's height and the top of what stands under the head, from the list's top, in px to 0.01 (the fourth re-check of FOLLOW-3's review)`)
+      && flatOf(titles).includes(`(and in the classic phone layout, a computer's head over a list 79% of the window wide, and in a phone's new layout: in each, one page whose alerts are refused and one whose alerts are read, with none in the classic layout and with five in the new one, which draws no alert line when none is read; each held first, and the page resized to each width while the list is open)`),
+    history: /and FOLLOW-3's \d+ more, \d+ in `empty-titles` for no count, and no word that says there is none, over a read on its way or failed with nothing on hand \(EQUITIES' DRIVERS, RATES & FX's chart panels and a phone's lists, MARKETS' chart groups and yield curve tiles, WATCHLIST's MY NAMES, RESEARCH's count, a dash for each figure with its line kept, and Kind pick, and the alert line's list, a dash for its count with its head kept\), each count kept while its read is asked again and where that read is refused, and each drawn once read with none, and for no time in a computer's UPD until a payload has landed, and from its review MARKETS' yield curve tiles once read with none, on both layouts, and UPD at the newest payload's arrival whichever request it answered, with health refused or cut from the start and refused on a later refresh, and kept over a refresh where nothing lands, and from its fourth re-check the alert line's list's head as tall while its alerts are on their way and refused as once read, on a computer, in the classic phone layout at 320, 390 and 412 px and in a phone's new layout at 260, 280 and 390 px, and \d+ in `results-dates` for a computer's and the classic phone layout's RESULTS CALENDAR, its count of companies only once its dates are read, a dash in its place until then with the picks' row as tall as once read with the stand-in's 43 companies, kept while they are read again and where that read is refused \(/.test(flat),
+  };
+  ck(`FOLLOW-3's review: the README's FOLLOW-3 sentences as written (${Object.entries(sentences).map(([k, v]) => `${k} ${v}`).join(", ")}); RESEARCH's move with the count left out as the README gives it (${N(rMove)} px) and Research.tsx's comment (${N(cMove)}), each figure the value measured with the stand-in's ${PIECES} pieces, rounded (${asMeasured}), each measure over its size's zoom by prefs.ts's autoZoom, loaded (it imports nothing: ${pure}; ${zoomSay}: ${zoomed}), and empty-titles' comment (${tMove}); the results note left out, a line shorter, and the classic row's growth with a count of three figures, as the README gives them (${left(rNote, [1, 2, 5, 6, 7, 8, 9, 10, 11, 12, 15, 16, 17, 18])}), Earnings.tsx's comment (${left(cNote, [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 4, 5, 6, 7])}) and results-dates' (${rdSaid}), the widths every px (${widths}), and each figure the value measured, counted or rounded (${noteMeasured}); the count it was left out with, the stand-in's (${co.join(" / ")}: ${companies}); the counts measured, ${rAll.join(", ") || "none"}, growing with ${rBut.join(", ") || "none"}, as Earnings.tsx gives them (${cAll.join(", ") || "none"}; ${cClassic.join(", ") || "none"} in the classic layout, ${cBut.join(", ") || "none"} growing: ${lists}); the same (${figures})`,
+    Object.values(sentences).every(Boolean) && figures, { sentences, rMove: rMove?.slice(1), cMove: cMove?.slice(1), asMeasured, zoomed, tMove, co, rNote: rNote?.slice(1), cNote: cNote?.slice(1), lists, widths, rdSaid, noteMeasured });
+  // (5) the history of the total: FOLLOW-3's entry after CI-2's, its parts adding to its count and its total the head's,
+  // no suite added; the untimed run names its checks, the whole run's count is the head's, and the timing note names the
+  // two suites in the parts run.cjs puts them in
+  const head = /\(`web\/e2e`, ([\d,]+) checks in (\d+) suites on/.exec(flat);
+  const last = /with no check added or left out \(([\d,]+) in (\d+) suites, [^;()]*; GitHub's letter placement counts 2 more\), and FOLLOW-3's (\d+) more, (\d+) in `empty-titles` [^;]*?, and (\d+) in `results-dates` [^;]*?\(([\d,]+) in (\d+) suites, counted on the engineer's machine; GitHub's letter placement counts 2 more\)\)/.exec(flat);
+  const n = (x?: string) => Number((x ?? "").replace(/,/g, ""));
+  const runSuites = [...run.matchAll(/\{ name: "([^"]+)", needs:/g)].length, part = (k: string) => (new RegExp(`const ${k} = \\[([^\\]]*)\\]`).exec(run)?.[1] ?? "");
+  const whole = /\(the whole run for the (\d+) suites and ([\d,]+) checks of P-2\.1,/.exec(flat);
+  const sums = !!head && !!last && n(last[1]) + n(last[3]) === n(last[6]) && n(last[4]) + n(last[5]) === n(last[3]) && last[2] === last[7] && last[6] === head[1] && last[7] === head[2] && n(head[2]) === runSuites && !!whole && whole[1] === head[2] && whole[2] === head[1];
+  const untimed = /and CI-2's split of `limit-chip-5` and FOLLOW-3's checks in `empty-titles` and `results-dates` (?:and [^.;]*? )?together is not timed/.test(flat);
+  const parts = !!last && flat.includes(`FOLLOW-3 (24 Dec 2026) adds ${last[4]} checks to \`empty-titles\` (part 3) and ${last[5]} to \`results-dates\` (part 1)`) && part("PART_THREE").includes('"empty-titles"') && part("PART_ONE").includes('"results-dates"');
+  // (since the fourth re-check of FOLLOW-3's review, 24 Dec 2026: empty-titles' count the timing note's 42 of FOLLOW-3
+  // and its review and its 7 of the fourth re-check, and those 7 the suite's, one on a computer and one at each width of
+  // each phone layout it opens, where the entry's counts and the total changed alike passed)
+  const before4 = /`empty-titles` took \d+ to \d+ s with the (\d+) of FOLLOW-3 and its review/.exec(flat), with4 = /With the (\d+) of the fourth re-check of FOLLOW-3's review/.exec(flat);
+  const widths4 = [...titles.matchAll(/\["[^"]+", "\?phone=(?:old|new)", \[([\d, ]+)\], \{ rows: /g)].flatMap((m) => m[1].split(/,\s*/));
+  const counted = !!last && !!before4 && !!with4 && n(last[4]) === n(before4[1]) + n(with4[1]) && n(with4[1]) === 1 + widths4.length && widths4.length > 0;
+  ck(`FOLLOW-3: the README's history of the browser checks adds its ${last ? `${last[3]} (${last[4]} + ${last[5]}): ${last[1]} in ${last[2]} suites to ${last[6]} in ${last[7]}` : "entry: none such"}, the head's (${head ? `${head[1]} in ${head[2]}` : "none"}; run.cjs has ${runSuites} suites) and the whole run's (${whole ? `${whole[2]} in ${whole[1]}` : "none"}), names its checks among those not timed in one run (${untimed}), and its timing note gives the two suites the parts run.cjs runs them in (${parts}); empty-titles' ${last?.[4] ?? "none"} the note's ${before4?.[1] ?? "none"} and the fourth re-check's ${with4?.[1] ?? "none"}, one on a computer and one at each of the suite's ${widths4.length} phone widths (${counted})`,
+    sums && untimed && parts && counted, { head: head?.slice(1), last: last?.slice(1), whole: whole?.slice(1), untimed, parts, counted, before4: before4?.[1], with4: with4?.[1], widths4 });
+  // (6) FOLLOW-3's review: the timing note, which nothing held, as written: the two suites' times on this machine, GitHub's
+  // runs' and the parts' margins by CI-2's replay; run.cjs's comment giving empty-titles' times (main's, FOLLOW-3's first
+  // and now) inside the note's ranges, and CI-2's paragraph giving FOLLOW-3's margins as the note does
+  // (since the re-check of FOLLOW-3's review, 24 Dec 2026: run.cjs's times with FOLLOW-3's first checks and with its
+  // review's are the note's medians, rounded, and the comment names the review's checks)
+  const timesSaid = "On a four-core machine, one suite at a time against a copy's own dev server, `empty-titles` took 170 to 171 s with the 42 of FOLLOW-3 and its review (161 to 163 s with FOLLOW-3's first 36, 1c28d7f's; 117 to 118 s without, main's), `results-dates` 34 to 36 s (21 s); every check passed. With the 7 of the fourth re-check of FOLLOW-3's review, on a four-core machine in the same way, `empty-titles` took 180 to 182 s in three runs, and 170 s in two without them (9a7d08e's); every check passed.";
+  const githubSaid = "On GitHub, PR #140's run 51563008366 of 1c28d7f (24 Dec) took 172 s (`test-3-installed`) and 178 s (`test-3`) for `empty-titles` with FOLLOW-3's first 36, and 36 s (`test-installed`) and 40 s (`test`) for `results-dates`, where main's publish run 51518486063 of 3e26a62 earlier that day took 117 and 130 s, and 22 and 21 s: 55 and 48 s more, and 14 and 19 s. Neither is near its six minutes.";
+  const marginsSaid = "By CI-2's replay above (each suite's slowest time, and its median, in the jobs of 23 Dec it reads, in the runner's order and lanes), with `empty-titles` 55 s longer, GitHub's most, and 8 s more for the 6 checks of FOLLOW-3's review (this machine's medians, 170.2 against 162.2 s) and 10 s more for the 7 of its fourth re-check (the medians of those runs, 180.3 against 169.9 s), and `results-dates` 19 s, part 1 takes 1,021 s of suites and part 3 1,114 s, so a job with the 628 s set-up has 0.9 to 1.6 min to spare at the slowest (2.8 to 4.1 min by the medians), with 302 s 6.3 to 7.1 min and with up to 70 s 10.2 to 10.9 min; with up to 70 s a suite's first try stopped at its six minutes takes a job to 25.8 min at most at the slowest (29.7 min with 302 s; with the 628 s set-up it would not fit, as before).";
+  const asWritten = { times: flat.includes(timesSaid), github: flat.includes(githubSaid), margins: flat.includes(marginsSaid) };
+  const local = /`empty-titles` took (\d+)(?: to (\d+))? s with the 42 of FOLLOW-3 and its review \((\d+) to (\d+) s with FOLLOW-3's first 36, 1c28d7f's; (\d+)(?: to (\d+))? s without, main's\)/.exec(flat);
+  // (the fourth re-check of FOLLOW-3's review, 24 Dec 2026: empty-titles with its 7 checks and without them, on a
+  // four-core machine, and the medians the replay adds; run.cjs's comment gives the time with them, the median rounded)
+  const local4 = /With the 7 of the fourth re-check of FOLLOW-3's review, on a four-core machine in the same way, `empty-titles` took (\d+) to (\d+) s in three runs, and (\d+) s in two without them \(9a7d08e's\)/.exec(flat);
+  const medians4 = /and (\d+) s more for the 7 of its fourth re-check \(the medians of those runs, ([\d.]+) against ([\d.]+) s\)/.exec(flat);
+  const runC = /(\d+) s with FOLLOW-1's and FOLLOW-2's checks, (\d+) s with FOLLOW-3's, 24 Dec 2026: no count over a read on its way or failed, each count kept over a re-read; and (\d+) s with FOLLOW-3's and its review's, 24 Dec 2026: UPD at the newest payload's arrival, the curve tiles once read with none; and (\d+) s with the fourth re-check of its review's, 24 Dec 2026: the alert line's list's head as tall as once read\)/.exec(flatOf(run));
+  const medians = /\(this machine's medians, ([\d.]+) against ([\d.]+) s\)/.exec(flat);
+  const within = (x: string | undefined, lo: string | undefined, hi: string | undefined) => x != null && lo != null && n(lo) <= n(x) && n(x) <= n(hi ?? lo);
+  const tied = !!local && !!runC && within(runC[3], local[1], local[2]) && within(runC[2], local[3], local[4]) && within(runC[1], local[5], local[6])
+    && !!medians && n(runC[3]) === Math.round(n(medians[1])) && n(runC[2]) === Math.round(n(medians[2]))
+    && !!local4 && !!medians4 && within(runC[4], local4[1], local4[2]) && n(runC[4]) === Math.round(n(medians4[2])) && within(medians4[2], local4[1], local4[2])
+    && Math.round(n(medians4[3])) === n(local4[3]) && n(medians4[1]) === Math.round(n(medians4[2]) - n(medians4[3]));
+  const pointer = /Since FOLLOW-3 and its review, by the same replay, ([\d.]+) to ([\d.]+) min to spare at the slowest with the 628 s set-up, and with up to 70 s ([\d.]+) min at most with a stopped first try \(below\)\./.exec(flat);
+  const note = /so a job with the 628 s set-up has ([\d.]+) to ([\d.]+) min to spare at the slowest .*? takes a job to ([\d.]+) min at most at the slowest \(/.exec(flat);
+  const same3 = !!pointer && !!note && pointer.slice(1).join(" / ") === note.slice(1).join(" / ");
+  ck(`FOLLOW-3's review: the README's timing note as written (${Object.entries(asWritten).map(([k, v]) => `${k} ${v}`).join(", ")}); run.cjs's comment gives empty-titles ${runC ? `${runC[1]} s without FOLLOW-3, ${runC[2]} s with its first 36 and ${runC[3]} s now` : "no times"}, inside the note's ${local ? `${local[5]}${local[6] ? ` to ${local[6]}` : ""}, ${local[3]} to ${local[4]} and ${local[1]}${local[2] ? ` to ${local[2]}` : ""} s` : "none"}, the last two the note's medians, rounded (${medians ? `${medians[1]} and ${medians[2]} s` : "none"}): ${tied}; CI-2's paragraph gives FOLLOW-3's margins (${pointer ? pointer.slice(1).join(" / ") : "none"}) as the note does (${note ? note.slice(1).join(" / ") : "none"}: ${same3})`,
+    Object.values(asWritten).every(Boolean) && tied && same3, { asWritten, local: local?.slice(1), runC: runC?.slice(1), pointer: pointer?.slice(1), note: note?.slice(1), medians: medians?.slice(1) });
+  // (7) the re-check of FOLLOW-3's review (24 Dec 2026): CI-2's replayed parts and margins, which the README, run.cjs and
+  // deploy-web.yml still gave in the present tense beside FOLLOW-3's longer part 1 and part 3: each in the past tense, the
+  // same in the three (the parts by the slowest times, the medians and each run's own times), and beside them FOLLOW-3's
+  // as its timing note gives them
+  const wfC = readText(new URL("../.github/workflows/deploy-web.yml", import.meta.url), "utf8").replace(/\n\s*#\s*/g, " ").replace(/\s+/g, " ");
+  const ci2R = /By the same times the four parts took ([\d,]+) s, ([\d,]+) s, ([\d,]+) s and ([\d,]+) s of suites \(part 1 has the logic checks after them, 52 to 75 s; since FOLLOW-3 and its review, by the same replay, part 1 takes ([\d,]+) s and part 3 ([\d,]+) s, below\), ([\d,]+), ([\d,]+), ([\d,]+) and ([\d,]+) s by the medians, and ([\d,]+) to ([\d,]+) s, ([\d,]+) to ([\d,]+) s, ([\d,]+) to ([\d,]+) s and ([\d,]+) to ([\d,]+) s by each run's own times\. A job with the 628 s set-up then had ([\d.]+) to ([\d.]+) min to spare at the slowest \(3\.5 to 4\.1 min by the medians\), with 302 s ([\d.]+) to ([\d.]+) min and with up to 70 s ([\d.]+) to ([\d.]+) min; with up to 70 s, a suite's first try stopped at its six minutes took a job to ([\d.]+) min at most at the slowest \(([\d.]+) min with 302 s;/.exec(flat);
+  const ci2C = /By the same replay the four parts took ([\d,]+), ([\d,]+), ([\d,]+) and ([\d,]+) s of suites at the slowest \(part 1 has test's logic checks after them, 52 to 75 s\), ([\d,]+), ([\d,]+), ([\d,]+) and ([\d,]+) s by the medians, and ([\d,]+) to ([\d,]+), ([\d,]+) to ([\d,]+), ([\d,]+) to ([\d,]+) and ([\d,]+) to ([\d,]+) s by each run's own times: a job with the 628 s set-up had ([\d.]+) to ([\d.]+) min to spare at the slowest, with 302 s ([\d.]+) to ([\d.]+) min, with up to 70 s ([\d.]+) to ([\d.]+) min, and with up to 70 s a suite's first try stopped at its six minutes took a job to ([\d.]+) min at most \(([\d.]+) min with 302 s\)\. Since FOLLOW-3 and its review \(24 Dec 2026: empty-titles and results-dates longer\), by the same replay, part 1 takes ([\d,]+) s and part 3 ([\d,]+) s at the slowest, so a job with the 628 s set-up has ([\d.]+) to ([\d.]+) min to spare at the slowest, and with up to 70 s a suite's first try stopped at its six minutes takes a job to ([\d.]+) min at most \(([\d.]+) min with 302 s; README\.md, "Tests", gives FOLLOW-3's times\)/.exec(flatOf(run));
+  const ci2W = /by those times the four parts' suites took ([\d,]+) to ([\d,]+) s, and since FOLLOW-3 and its review \(24 Dec 2026\) by the same replay ([\d,]+) to ([\d,]+) s \(README\.md, "Tests", and run\.cjs say how\)/.exec(wfC);
+  const f3 = /part 1 takes ([\d,]+) s of suites and part 3 ([\d,]+) s, so a job with the 628 s set-up has ([\d.]+) to ([\d.]+) min to spare at the slowest .*? takes a job to ([\d.]+) min at most at the slowest \(([\d.]+) min with 302 s;/.exec(flat);
+  const ci2Same = !!ci2R && !!ci2C && left(ci2R, [1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26]) === left(ci2C, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24]);
+  const f3Same = !!f3 && !!ci2R && !!ci2C && left(ci2R, [5, 6]) === left(f3, [1, 2]) && left(ci2C, [25, 26, 27, 28, 29, 30]) === left(f3, [1, 2, 3, 4, 5, 6]);
+  const range = (a: string[]) => `${Math.min(...a.map(n)).toLocaleString("en-US")} / ${Math.max(...a.map(n)).toLocaleString("en-US")}`;
+  const ci2Parts = ci2R ? [ci2R[1], ci2R[2], ci2R[3], ci2R[4]] : [], f3Parts = ci2R && f3 ? [f3[1], ci2R[2], f3[2], ci2R[4]] : [];
+  const wfSame = !!ci2W && ci2Parts.length === 4 && f3Parts.length === 4 && left(ci2W, [1, 2]) === range(ci2Parts) && left(ci2W, [3, 4]) === range(f3Parts);
+  const tense = !flat.includes("By the same times the four parts take") && !run.includes("the four parts take 1,") && !wfC.includes("suites take 1,0");
+  // (since the second re-check of FOLLOW-3's review, 24 Dec 2026: CI-2's bound on any four parts and its rules, which
+  // followed FOLLOW-3's times in the present tense, "by those times", in the past tense by CI-2's times, as written in the
+  // README and in run.cjs)
+  const best = {
+    readme: flat.includes("No four parts did much better by CI-2's times: the suites outside the built site's lane took 8,369 s, so with part 1's logic checks the longest job took at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s at best, with 37 suites or more moved). The rules held by those times: the built site's suites, `letter-placement` and `header` in part 2 and `portfolio` in part 1 (part 4, as part 3, holds none of the suites whose widths the jobs print); `standin-words` and `index-room-2` in part 1, `index-room-2` after `header-wide`, starting 77 to 216 s after `standin-words` has ended when `standin-words` takes both its six minutes (212 to 288 s when its second try passes in its time); `index-room` and `standin-words-2` in part 3, `standin-words-2` second to last (after `limit-chip-6` there now), starting 122 to 303 s after `index-room`'s two six-minute tries; `layout-guard-2` 30 to 49 s after `phone-equities` has ended; `index-room-2` now 101 to 125 s after `header-wide` has started (21 to 70 s with CI-1's parts); `stale-review`, `pf-refused` and `pf-ticket` still in part 1 and `sigma-moves` in part 2."),
+    run: flatOf(run).includes("No four parts did much better by CI-2's times: the suites outside the built site's lane took 8,369 s, so with part 1's logic checks the longest job took at least about 1,068 s of suites and checks (a search with every suite free to move found 1,069 s at best, with 37 suites or more moved). The rules held by those times: the built site's suites, letter-placement and header in part 2 and portfolio in part 1 (part 4, as part 3, holds none of the suites whose widths the jobs print, and its jobs say so in one line); standin-words and index-room-2 in part 1, index-room-2 after header-wide, starting 77 to 216 s after standin-words ends when standin-words takes both its six minutes (212 to 288 s when its second try passes in its time); index-room and standin-words-2 in part 3, standin-words-2 second to last (after limit-chip-6 now: limit-chip-7 runs in part 4), starting 122 to 303 s after index-room's two six-minute tries; layout-guard-2 30 to 49 s after phone-equities ends; index-room-2 now 101 to 125 s after header-wide starts (21 to 70 s with CI-1's parts)."),
+    tense: ![flat, flatOf(run)].some((t) => t.includes("No four parts do much better") || t.includes("The rules hold by those times")),
+  };
+  ck(`the re-check of FOLLOW-3's review: CI-2's four parts in the past tense (${tense}), and its bound on any four parts and its rules by CI-2's times, as written (README ${best.readme}, run.cjs ${best.run}, past tense ${best.tense}), ${ci2R ? `${left(ci2R, [1, 2, 3, 4])} s, ${left(ci2R, [11, 12, 13, 14, 15, 16, 17, 18])} s by each run's own times, ${left(ci2R, [19, 20])} min to spare with the 628 s set-up and ${ci2R[25]} min with a stopped first try` : "none"} in the README, the same in run.cjs (${ci2Same}) and deploy-web.yml's ${ci2W ? `${ci2W[1]} to ${ci2W[2]} s` : "none"} (${wfSame}); since FOLLOW-3, part 1 and part 3 ${ci2R ? `${ci2R[5]} and ${ci2R[6]} s` : "none"} in the README's CI-2 paragraph and ${ci2C ? `${left(ci2C, [25, 26])} s, ${left(ci2C, [27, 28])} min and ${ci2C[29]} min` : "none"} in run.cjs, as FOLLOW-3's note gives them (${f3 ? left(f3, [1, 2, 3, 4, 5, 6]) : "none"}: ${f3Same}), deploy-web.yml's ${ci2W ? `${ci2W[3]} to ${ci2W[4]} s` : "none"}`,
+    tense && Object.values(best).every(Boolean) && ci2Same && f3Same && wfSame, { tense, best, ci2R: ci2R?.slice(1), ci2C: ci2C?.slice(1), ci2W: ci2W?.slice(1), f3: f3?.slice(1) });
 }
 
 console.log("\n" + (fail ? `✗ ${fail} failed, ${pass} passed` : `✓ all ${pass} passed`) + "\n");

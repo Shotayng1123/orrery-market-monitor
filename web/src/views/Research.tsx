@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Empty, Panel, ReadEmpty } from "../components/Panel";
 import { Md } from "../components/Md";
-import { Pick } from "../components/Pick";
+import { Pick, type PickOption } from "../components/Pick";
 import { Overnight, WeeklyTables, type Pack, type WeeklyPack } from "../components/NoteTables";
 import { useApi } from "../lib/useApi";
 import { allRead, failedTitle } from "../lib/failed";
@@ -16,6 +16,32 @@ import { fmtStampSafe } from "./shared";
 export const KINDS = ["Daily", "Weekly", "Alpha", "Deep-dive"] as const;
 export type Kind = (typeof KINDS)[number];
 export const kindOf = (k: string | undefined): Kind => { const s = (k ?? "").toLowerCase(); return s.startsWith("week") ? "Weekly" : s.startsWith("alpha") ? "Alpha" : s.startsWith("deep") ? "Deep-dive" : "Daily"; };
+/** The Kind pick's options (both layouts): a kind with nothing listed cannot be picked, as before, and says "(to be
+ *  added)" only once both reads have answered (`read`; FOLLOW-3, 24 Dec 2026: it said so while they were on their way or
+ *  had failed). */
+export const kindOptions = (has: (k: Kind) => boolean, read: boolean): PickOption<Kind | "All">[] =>
+  [{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) || !read ? k : `${k} (to be added)`, disabled: !has(k) }))];
+/** The list's count (both layouts): the pieces shown of those listed once both reads have answered (`read`), and until
+ *  then a dash for each figure, as the Monitor writes a figure it does not know (FOLLOW-3, 24 Dec 2026: "0 of 0" stood
+ *  there). The count stands on a line of its own (under the search box on a computer and in the classic layout, under
+ *  the title in a phone's new layout), and that line keeps its height: measured at text AUTO with 5, 45 and 150 pieces
+ *  ("150 of 150" four characters longer than "– of –"), the list does not move as the reads land, with COMPACT off at
+ *  every px from 300 to 500 px in a phone's new layout and in the classic layout and every 8 px from 760 to 1,920 px on
+ *  a computer, with COMPACT on every 20 px from 1,180 to 1,920 px in the one-screen layout, 760 px high (the list less
+ *  than 0.1 px lower once read, with each count), and with COMPACT off at every px from 255 to 299 px in a phone's new
+ *  layout with 45 pieces; in a phone's new layout 240 to 254 px wide, with COMPACT off, the list stood 18.1 px lower
+ *  once read with 45 pieces than under the dash (FOLLOW-3's re-check, 24 Dec 2026). Left out, the count's line went,
+ *  the search row on a computer and the screen's head on a phone shorter, and the list stood higher until both reads
+ *  had answered, in each layout by more the larger the page's zoom (lib/prefs.ts autoZoom), with the stand-in's 45
+ *  pieces at text AUTO: with COMPACT off 26.4 px in a phone's new layout 240 to 254 px wide, 8.3 from 255 to 350 and
+ *  12.5 wider, on its side too, at a zoom of 1, 14.0 in the classic layout up to 720 px wide, upright or on its side,
+ *  and on its side from 721 px as on a computer, on a computer 14.4 up to 1,350 px wide, 20.4 at 1,920, 27.2 at 2,560
+ *  and 28.7 from 2,700, where its zoom stops at 1.8, and with COMPACT on, in its scrolling layout 12.9 up to 1,350 px
+ *  wide and 25.7 from 2,700, and in the one-screen layout 11.9 at 1,280 x 720, 13.2 at 1,440 x 900, 17.6 at 1,920 x
+ *  1,080, 23.6 at 2,560 x 1,440, 35.3 at 3,840 x 2,160 and 39.7 from 4,320 x 2,400, where its zoom stops at 3
+ *  (FOLLOW-3's review and its re-check, 24 Dec 2026; FOLLOW-3 said 12 to 15, and its review 8 to 20 at the sizes it
+ *  measured). */
+export const countOf = (shown: number, listed: number, read: boolean): string => (read ? `${shown} of ${listed}` : "– of –");
 /** The daily note's opening summary (yesterday in brief, then today's view): shown under the title, above the tables. */
 const IN_BRIEF = /^in brief/i;
 /** A piece's date as every date on the Monitor (the designer's D-16; I-5): "15 Nov 2026", from a date (YYYY-MM-DD,
@@ -73,10 +99,16 @@ export function ResearchView({ tick, sub, onSub }: { tick: number; sub?: string;
   // the list's two reads as one (ERR-2): "Not read" where one failed with nothing of it on hand, "Loading" while one is
   // on its way; with nothing listed, the document pane says the same, where it offered a piece to select
   const list = allRead(reports, notes);
+  // FOLLOW-3 (24 Dec 2026): the count beside the search box, and a kind's "(to be added)", only once both reads have
+  // answered (`read`): "0 of 0" stood over "Loading" and over "Not read", and "6 of 6" with the reports read and the
+  // notes on their way or failed, and every kind "(to be added)" while the reads that would list them were on their way
+  // or had failed. Until then the count is "– of –" (countOf above), and a kind with nothing listed still cannot be
+  // picked, with no words of its own
+  const read = list.data != null;
   return (
     <>
-      {(!phone || !reading) && <Panel no="01" title="RESEARCH" span={4} k="replist" aux={<span className="chips" style={{ margin: 0 }}><Pick<Kind | "All"> label="Kind" value={filter} options={[{ value: "All" }, ...KINDS.map((k) => ({ value: k, label: has(k) ? k : `${k} (to be added)`, disabled: !has(k) }))]} onChange={setFilter} /></span>}>
-        <div className="searchrow"><input type="text" placeholder="search titles, e.g. nvidia or 14 nov" value={find} onChange={(e) => setFind(e.target.value)} /><span className="cnt">{shown.length} of {items.length}</span></div>
+      {(!phone || !reading) && <Panel no="01" title="RESEARCH" span={4} k="replist" aux={<span className="chips" style={{ margin: 0 }}><Pick<Kind | "All"> label="Kind" value={filter} options={kindOptions(has, read)} onChange={setFilter} /></span>}>
+        <div className="searchrow"><input type="text" placeholder="search titles, e.g. nvidia or 14 nov" value={find} onChange={(e) => setFind(e.target.value)} /><span className="cnt">{countOf(shown.length, items.length, read)}</span></div>
         <div className="reprows">{shown.length ? (
           <table className="mini repT">
             <colgroup><col className="dt" /><col className="kd" /><col /></colgroup>

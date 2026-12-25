@@ -13,6 +13,7 @@ import { fmtClock, fmtWhen, SGT, TZ_ABBR } from "../lib/time";
 import { PORTFOLIO, TAB } from "../lib/labels";
 import { paperShown, usePaper } from "../lib/paper";
 import { SIZES, termWhy, type Prefs, type SizeKey } from "../lib/prefs";
+import { useLanded } from "../lib/net";
 
 export type ViewId = "market" | "news" | "research" | "equities" | "rates" | "watch" | "asset" | "portfolio";
 /** The tabs, in the glossary's words (lib/labels.ts): MARKETS · NEWS · RESEARCH · EQUITIES · RATES & FX · WATCHLIST,
@@ -31,7 +32,6 @@ export interface TopbarProps {
   onNav: (v: ViewId) => void;
   userId: string | null;
   onSignOut: () => void;
-  updatedAt: Date | null;
   nextAt: { current: number | null };   // when the next refresh is due (epoch ms); read every second with the clock
   polling: boolean;               // false when the refresh loop is off (signed out, or no API configured)
   hit: boolean;                   // a payload just landed (green flash)
@@ -55,6 +55,8 @@ const COMPACT_OFF = {
 export function Topbar(p: TopbarProps) {
   const VIEWS = tabsFor(usePaper() !== "off");
   const [now, setNow] = useState(() => new Date());
+  // UPD: when the newest payload of this visit landed, whichever request it answered (lib/net.ts landed(); FOLLOW-3's review)
+  const landedAt = useLanded();
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(t); }, []);
   // seconds to the next refresh, from the clock this bar already keeps; null when the loop is off or not yet timed
   const nextIn = p.polling && p.nextAt.current != null ? Math.max(0, Math.round((p.nextAt.current - now.getTime()) / 1000)) : null;
@@ -114,7 +116,7 @@ export function Topbar(p: TopbarProps) {
         </span>
         {/* in the one-screen layout "07:10 SGT": the seconds and the other two clocks are in the tooltip and the menu */}
         <span id="clock" title={p.term ? `${clocks} · Singapore time (default), Tokyo, New York` : "Singapore time (default), Tokyo, New York"}><b>{sgt.slice(0, 5)}<span className="ss">{sgt.slice(5)}</span></b> SGT<span className="zz"> · {fmtClock(now, "Asia/Tokyo")} JST · {fmtClock(now, "America/New_York")} ET</span></span>
-        <span id="upd" className="mut" title="When the last payload landed, Singapore time">{p.updatedAt ? `UPD ${fmtWhen(p.updatedAt)} SGT` : ""}</span>
+        <span id="upd" className="mut" title="When the last payload landed, Singapore time">{landedAt != null ? `UPD ${fmtWhen(landedAt)} SGT` : ""}</span>
         <span id="nxt" className={`chip-sm${p.hit ? " hit" : nextIn == null ? " stale" : ""}`} title="Time to the next automatic refresh. Click to refresh now" onClick={p.onRefresh}>
           &#8635; {nextIn == null ? "–:––" : `${Math.floor(nextIn / 60)}:${String(nextIn % 60).padStart(2, "0")}`}
         </span>
